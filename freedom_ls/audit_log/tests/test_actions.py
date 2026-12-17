@@ -233,6 +233,33 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
             {"target_kind": "time_limit", "collection_item": None, "days": 1},
             "Course time limit -1 day",
         ),
+        (
+            "deadline_override.created",
+            {
+                "collection_item": "Week 1",
+                "value_before": None,
+                "value_after": "fixed:2026-03-20",
+            },
+            "Week 1: None \u2192 20 Mar 2026",
+        ),
+        (
+            "deadline_override.changed",
+            {
+                "collection_item": None,
+                "value_before": "relative:14",
+                "value_after": "fixed:2026-03-20T09:30",
+            },
+            "Time limit: 14 days after registration \u2192 20 Mar 2026, 09:30",
+        ),
+        (
+            "deadline_override.deleted",
+            {
+                "collection_item": "Week 1",
+                "value_before": "none",
+                "value_after": None,
+            },
+            "Week 1: No deadline \u2192 None",
+        ),
     ],
 )
 # The expected strings are English: the month name and the day plural follow

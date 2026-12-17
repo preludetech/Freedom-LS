@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date, time
+
 import pytest
 
 from django.core.exceptions import ValidationError
@@ -7,9 +9,14 @@ from django.core.exceptions import ValidationError
 from freedom_ls.deadlines.forms import (
     COURSE_DATE_MESSAGE,
     DAYS_OR_DATE_MESSAGE,
+    FIXED_DATE_MESSAGE,
+    RELATIVE_DAYS_MESSAGE,
+    DeadlineValueForm,
     ExtendDeadlineForm,
     ReminderDaysField,
 )
+from freedom_ls.deadlines.models import DeadlineKind
+from freedom_ls.deadlines.resolver import DeadlineValue
 
 FIELD = ReminderDaysField(required=False)
 
@@ -103,3 +110,74 @@ def test_days_outside_the_range_are_refused(days: str) -> None:
 
 def test_a_target_outside_the_choices_is_refused() -> None:
     assert "target" in _extend(target="collection_item:nope", days="1").errors
+
+
+def _value(*, is_time_limit: bool = False, **data: str) -> DeadlineValueForm:
+    form = DeadlineValueForm(data, is_time_limit=is_time_limit, zone_name="UTC")
+    form.is_valid()
+    return form
+
+
+def test_use_default_gives_no_value_whatever_else_was_typed() -> None:
+    form = _value(choice="default", due_date="2026-05-01")
+
+    assert form.is_valid()
+    assert form.cleaned_data["value"] is None
+
+
+def test_a_fixed_date_with_a_time_gives_a_fixed_value() -> None:
+    form = _value(choice="fixed", due_date="2026-05-01", due_time="09:30")
+
+    assert form.cleaned_data["value"] == DeadlineValue(
+        DeadlineKind.FIXED, due_date=date(2026, 5, 1), due_time=time(9, 30)
+    )
+
+
+def test_a_fixed_date_without_a_time_leaves_the_time_unset() -> None:
+    assert _value(choice="fixed", due_date="2026-05-01").cleaned_data[
+        "value"
+    ] == DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 5, 1))
+
+
+def test_days_after_registration_give_a_relative_value() -> None:
+    form = _value(choice="relative", due_days_after_registration="14")
+
+    assert form.cleaned_data["value"] == DeadlineValue(
+        DeadlineKind.RELATIVE, due_days_after_registration=14
+    )
+
+
+def test_no_deadline_gives_a_none_value() -> None:
+    assert _value(choice="none").cleaned_data["value"] == DeadlineValue(
+        DeadlineKind.NONE
+    )
+
+
+def test_a_fixed_choice_without_a_date_is_a_field_error() -> None:
+    assert _value(choice="fixed").errors["due_date"] == [FIXED_DATE_MESSAGE]
+
+
+def test_a_relative_choice_without_days_is_a_field_error() -> None:
+    assert _value(choice="relative").errors["due_days_after_registration"] == [
+        RELATIVE_DAYS_MESSAGE
+    ]
+
+
+def test_the_time_limit_form_has_no_time_field() -> None:
+    form = DeadlineValueForm(None, is_time_limit=True, zone_name="UTC")
+
+    assert "due_time" not in form.fields
+
+
+def test_the_time_label_names_the_site_zone() -> None:
+    form = DeadlineValueForm(None, is_time_limit=False, zone_name="SAST")
+
+    assert form.fields["due_time"].label == (
+        "Time (defaults to end of day, 23:59 SAST)"
+    )
+
+
+def test_use_default_is_the_first_choice() -> None:
+    form = DeadlineValueForm(None, is_time_limit=False, zone_name="UTC")
+
+    assert next(value for value, _ in form.fields["choice"].choices) == "default"

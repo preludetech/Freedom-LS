@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from panel_framework.actions import ConfirmAction, refusal_response
+from panel_framework.actions import ConfirmAction, changed_response, refusal_response
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
@@ -19,7 +19,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.base.date_display import days_text
+from freedom_ls.base.date_display import days_text, display_date
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.actions import (
     DeadlineActionError,
@@ -28,9 +28,23 @@ from freedom_ls.deadlines.actions import (
     resume_course,
     revoke_extension,
 )
-from freedom_ls.deadlines.models import DeadlineExtension, ExtensionTarget
+from freedom_ls.deadlines.forms import USE_DEFAULT, DeadlineValueForm
+from freedom_ls.deadlines.models import (
+    DeadlineExtension,
+    DeadlineKind,
+    ExtensionTarget,
+    LearnerDeadlineOverride,
+)
+from freedom_ls.deadlines.overrides import (
+    clear_learner_deadline_override,
+    set_learner_deadline_override,
+)
+from freedom_ls.deadlines.queries import layers_beneath
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
+    DeadlineLayer,
+    DeadlineSource,
+    DeadlineValue,
     ResolvedDeadline,
     course_deadlines,
 )
@@ -55,6 +69,7 @@ from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "NOT_OFFERED_MESSAGE",
+    "SOURCE_LABELS",
     "STALE_MESSAGE",
     "TIME_LIMIT_LABEL",
     "DeadlineActionMixin",
@@ -63,9 +78,18 @@ __all__ = [
     "PauseCourse",
     "ResumeCourse",
     "RevokeExtension",
+    "SetDeadline",
+    "deadline_value_text",
+    "default_line",
     "extension_target_label",
     "record_deadlines",
 ]
+
+SOURCE_LABELS = {
+    DeadlineSource.CONTENT: "Course default",
+    DeadlineSource.COHORT_REGISTRATION: "Cohort",
+    DeadlineSource.LEARNER: "This learner",
+}
 
 TIME_LIMIT_PARAM = "time_limit"
 TIME_LIMIT_LABEL = "Time limit"
@@ -108,6 +132,29 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
 
     def deadlines(self, ctx: PanelContext) -> CourseDeadlines:
         return record_deadlines(ctx, self.course_progress(ctx))
+
+    def course_items(self, ctx: PanelContext) -> dict[UUID, ContentCollectionItem]:
+        record = self.course_progress(ctx)
+        return {
+            item.pk: item
+            for item in record.course.viewable_collection_items(include_retired=True)
+        }
+
+    def deadline_item(
+        self, ctx: PanelContext, value: str
+    ) -> ContentCollectionItem | None:
+        """The item a row's `deadline` parameter names, or None for the time limit. Anything
+        that is not the time limit or an item of the record's course is a 404."""
+        if value == TIME_LIMIT_PARAM:
+            return None
+        try:
+            item_id = UUID(value)
+        except ValueError:
+            raise Http404("No such deadline") from None
+        item = self.course_items(ctx).get(item_id)
+        if item is None:
+            raise Http404("No such deadline")
+        return item
 
     def permission_object(self, ctx: PanelContext) -> Model | None:
         # A Learner scope lets cohort grants pass through the learner's memberships.
@@ -298,28 +345,15 @@ class ExtendDeadline(DeadlineActionMixin):
     template_name = "educator_interface/modal/deadline_extend.html"
     preview_template_name = "educator_interface/partials/deadline_extend_preview.html"
 
-    def _course_items(self, ctx: PanelContext) -> dict[UUID, ContentCollectionItem]:
-        record = self.course_progress(ctx)
-        return {
-            item.pk: item
-            for item in record.course.viewable_collection_items(include_retired=True)
-        }
-
     def initial_target(self, ctx: PanelContext) -> str:
-        """The target the dialog opens on, from the row's `deadline` parameter. Anything
-        that is not the time limit or an item of the record's course is a 404."""
+        """The target the dialog opens on, from the row's `deadline` parameter."""
         value = _action_params(ctx.request).get(DEADLINE_PARAM, "")
         if not value:
             return ExtensionTarget.COURSE
-        if value == TIME_LIMIT_PARAM:
+        item = self.deadline_item(ctx, value)
+        if item is None:
             return ExtensionTarget.TIME_LIMIT
-        try:
-            item_id = UUID(value)
-        except ValueError:
-            raise Http404("No such deadline") from None
-        if item_id not in self._course_items(ctx):
-            raise Http404("No such deadline")
-        return f"{ExtensionTarget.COLLECTION_ITEM}:{item_id}"
+        return f"{ExtensionTarget.COLLECTION_ITEM}:{item.pk}"
 
     def target_choices(self, ctx: PanelContext) -> list[tuple[str, str]]:
         """Whole course, the time limit when there is one, then each item with a deadline."""
@@ -329,7 +363,7 @@ class ExtendDeadline(DeadlineActionMixin):
             choices.append(
                 (ExtensionTarget.TIME_LIMIT.value, ExtensionTarget.TIME_LIMIT.label)
             )
-        for item_id, item in self._course_items(ctx).items():
+        for item_id, item in self.course_items(ctx).items():
             resolved = deadlines.items.get(item_id)
             if resolved is not None and resolved.due_at is not None:
                 title = item.child.title if item.child is not None else str(item_id)
@@ -359,7 +393,7 @@ class ExtendDeadline(DeadlineActionMixin):
         kind, _, item_id = value.partition(":")
         if kind != ExtensionTarget.COLLECTION_ITEM:
             return kind, None
-        return kind, self._course_items(ctx).get(UUID(item_id))
+        return kind, self.course_items(ctx).get(UUID(item_id))
 
     def _target_due_at(
         self, ctx: PanelContext, kind: str, item: ContentCollectionItem | None
@@ -516,3 +550,145 @@ class RevokeExtension(DeadlineActionMixin):
         revoke_extension(
             self.extension(ctx), actor=cast(User, ctx.request.user), reason=ctx.reason
         )
+
+
+NO_DEADLINE_TEXT = "No deadline"
+
+
+def deadline_value_text(value: DeadlineValue | None) -> str:
+    """A deadline value as an educator reads it: a date, "N days after registration" or
+    "No deadline", with the time of day when the value sets one."""
+    if value is None or value.kind == DeadlineKind.NONE:
+        return NO_DEADLINE_TEXT
+    if value.kind == DeadlineKind.FIXED and value.due_date is not None:
+        text = display_date(value.due_date)
+    else:
+        text = f"{days_text(value.due_days_after_registration or 0)} after registration"
+    return f"{text}, {value.due_time:%H:%M}" if value.due_time else text
+
+
+def default_line(layers: Sequence[DeadlineLayer]) -> str:
+    """ "Default: <value> (<source>)" for the first layer of `layers` that holds a value,
+    which is what applies when no override is set."""
+    for layer in layers:
+        if layer.value is not None:
+            return (
+                f"Default: {deadline_value_text(layer.value)} "
+                f"({SOURCE_LABELS[layer.source]})"
+            )
+    return f"Default: {NO_DEADLINE_TEXT} ({SOURCE_LABELS[DeadlineSource.CONTENT]})"
+
+
+def override_initial(row: LearnerDeadlineOverride | None) -> dict[str, object]:
+    """The `DeadlineValueForm` initial data for an override row, or for "Use default" when
+    there is none."""
+    if row is None:
+        return {"choice": USE_DEFAULT}
+    return {
+        "choice": row.kind,
+        "due_date": row.due_date,
+        "due_time": row.due_time,
+        "due_days_after_registration": row.due_days_after_registration,
+    }
+
+
+class SetDeadline(DeadlineActionMixin):
+    """Replaces one deadline of the record with a date, a number of days after
+    registration or no deadline, or hands it back to the default beneath. The row's
+    `deadline` parameter names the deadline: an item of the record's course or
+    `time_limit`. The last save wins, so the dialog carries no stale-state guard."""
+
+    label = confirm_label = "Set deadline"
+    action_name = "set_deadline"
+    renders_in_footer = False
+    stale_guarded = False
+    loading_text = "Saving…"
+    template_name = "educator_interface/modal/deadline_override.html"
+
+    def row_item(self, ctx: PanelContext) -> ContentCollectionItem | None:
+        """The row's item, None for the time limit. A missing or unknown row is a 404."""
+        value = _action_params(ctx.request).get(DEADLINE_PARAM, "")
+        if not value:
+            raise Http404("No such deadline")
+        return self.deadline_item(ctx, value)
+
+    def row_label(self, ctx: PanelContext) -> str:
+        item = self.row_item(ctx)
+        if item is None:
+            return TIME_LIMIT_LABEL
+        return item.child.title if item.child is not None else str(item.pk)
+
+    def current_override(self, ctx: PanelContext) -> LearnerDeadlineOverride | None:
+        return LearnerDeadlineOverride.objects.filter(
+            course_progress=self.course_progress(ctx),
+            collection_item=self.row_item(ctx),
+        ).first()
+
+    def get_title(self, ctx: PanelContext) -> str:
+        return "Deadline override"
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        fields = super().get_hidden_fields(ctx)
+        self.row_item(ctx)
+        fields[DEADLINE_PARAM] = _action_params(ctx.request)[DEADLINE_PARAM]
+        return fields
+
+    def get_value_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> DeadlineValueForm:
+        return DeadlineValueForm(
+            data,
+            is_time_limit=self.row_item(ctx) is None,
+            zone_name=self.deadlines(ctx).zone.key,
+            initial=override_initial(self.current_override(ctx)),
+        )
+
+    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        record = self.course_progress(ctx)
+        beneath = LearnerDeadlineOverride(
+            site=record.site,
+            course_progress=record,
+            collection_item=self.row_item(ctx),
+        )
+        current = self.current_override(ctx)
+        return {
+            "row_label": self.row_label(ctx),
+            "default_text": default_line(layers_beneath(beneath)),
+            "value_form": self.get_value_form(ctx),
+            "current_reason": current.reason if current else "",
+        }
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        value_form = self.get_value_form(ctx, ctx.request.POST)
+        if not value_form.is_valid():
+            reason_form = self.get_reason_form(ctx, ctx.request.POST)
+            reason_form.is_valid()
+            context = {
+                **self.get_context_data(ctx),
+                "value_form": value_form,
+                "reason_form": reason_form,
+            }
+            return HttpResponse(
+                render_to_string(
+                    self.get_fragment_template_name(), context, request=ctx.request
+                ),
+                status=422,
+            )
+        record = self.course_progress(ctx)
+        item = self.row_item(ctx)
+        actor = cast(User, ctx.request.user)
+        value = cast("DeadlineValue | None", value_form.cleaned_data["value"])
+        try:
+            if value is None:
+                changed = clear_learner_deadline_override(
+                    record, item, actor=actor, reason=ctx.reason
+                )
+            else:
+                changed = set_learner_deadline_override(
+                    record, item, value, actor=actor, reason=ctx.reason
+                )
+        except DeadlineActionError as error:
+            return refusal_response(ctx, title=self.refused_title(), message=str(error))
+        if not changed:
+            return changed_response({})
+        return registration_changed_response(record.learner)

@@ -1,8 +1,9 @@
 {% comment %}
-The Extend deadline trigger on a row of the Deadlines table. row_action_urls comes
-from the panel, which lists an action only while the user may use it. The row's own
-`deadline_param` travels as the action's parameter.
+The Extend deadline and Set deadline triggers on a row of the Deadlines table.
+row_action_urls comes from the panel, which lists an action only while the user may use
+it. The row's own `deadline_param` travels as the action's parameter.
 {% endcomment %}
 <c-data-table-actions>
     {% if object.has_deadline and row_action_urls.extend_deadline_row %}<c-panel-button-table-cell url="{{ row_action_urls.extend_deadline_row }}?deadline={{ object.deadline_param }}" label="Extend deadline" aria_label="Extend deadline for {{ object.label }}" />{% endif %}
+    {% if row_action_urls.set_deadline %}<c-panel-button-table-cell url="{{ row_action_urls.set_deadline }}?deadline={{ object.deadline_param }}" label="Set deadline" aria_label="Set deadline for {{ object.label }}" />{% endif %}
 </c-data-table-actions>
