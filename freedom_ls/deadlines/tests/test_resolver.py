@@ -1444,3 +1444,25 @@ def test_course_deadlines_keep_a_retired_collection_item_when_asked(
     )
 
     assert outside_item.pk in deadlines.items
+
+
+@pytest.mark.django_db
+def test_course_deadlines_lists_extensions_newest_granted_first(mock_site_context):
+    record = course_progress_record(CourseFactory(), UserFactory())
+    older = DeadlineExtensionFactory(
+        course_progress=record, granted_at=datetime(2026, 3, 1, tzinfo=UTC)
+    )
+    newer = DeadlineExtensionFactory(
+        course_progress=record, granted_at=datetime(2026, 3, 5, tzinfo=UTC)
+    )
+
+    deadlines = course_deadlines(record)
+
+    assert deadlines.extensions == (newer, older)
+
+
+@pytest.mark.django_db
+def test_course_deadlines_has_no_extensions_when_none_were_granted(mock_site_context):
+    record = course_progress_record(CourseFactory(), UserFactory())
+
+    assert course_deadlines(record).extensions == ()

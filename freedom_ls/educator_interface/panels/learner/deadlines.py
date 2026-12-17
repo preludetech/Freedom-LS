@@ -9,23 +9,34 @@ from datetime import datetime
 from typing import cast
 from uuid import UUID
 
-from panel_framework.panels import DataTablePanel
+from panel_framework.actions import PanelAction
+from panel_framework.panels import DataTablePanel, Panel
 from panel_framework.tables import BadgeColumn, Column, DataTable
 from panel_framework.views import StatusBadge
 
 from django.http import HttpRequest
 from django.utils import timezone
 
-from freedom_ls.base.date_display import days_text
+from freedom_ls.base.date_display import days_text, display_date
+from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     DeadlineSource,
     ResolvedDeadline,
-    course_deadlines,
     is_overdue,
 )
+from freedom_ls.deadlines.self_pause import self_pause_decision
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
-from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    PauseCourse,
+    ResumeCourse,
+    record_deadlines,
+)
+from freedom_ls.learner_management.capabilities import (
+    CHANGE_DEADLINES,
+    VIEW_DEADLINES,
+    can,
+)
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import completed_collection_item_ids
 from freedom_ls.site_aware_models.time_zones import site_zone_text
@@ -34,6 +45,7 @@ __all__ = [
     "DeadlineRow",
     "LearnerCourseDeadlinesPanel",
     "LearnerCourseDeadlinesTable",
+    "LearnerCoursePausePanel",
     "deadline_rows",
 ]
 
@@ -171,9 +183,7 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         record = cast(CourseProgress, self.instance)
-        deadlines = self.ctx.once(
-            ("course_deadlines", record.pk), lambda: course_deadlines(record)
-        )
+        deadlines = record_deadlines(self.ctx, record)
         titles = {
             item.pk: item.child.title if item.child is not None else str(item.pk)
             for item in record.course.viewable_collection_items()
@@ -184,3 +194,88 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
             completed_collection_item_ids(record),
             timezone.now(),
         )
+
+
+@dataclass(frozen=True)
+class PauseLine:
+    """What the panel says about the learner's open pause."""
+
+    # "Paused since 10 Mar 2026, 12:00 UTC".
+    since_text: str
+    # "Resumes 20 Mar 2026", or "" when no resume date was planned.
+    resumes_text: str
+    # The pausing educator's name, or "System" when the pause has no recorded actor.
+    paused_by: str
+    # The reason given, "" when none was given or the viewer may not read it.
+    reason: str
+
+
+@dataclass(frozen=True)
+class PolicyRow:
+    label: str
+    value: str
+
+
+def pause_line(deadlines: CourseDeadlines, *, show_reason: bool) -> PauseLine | None:
+    pause = deadlines.pause
+    if pause is None:
+        return None
+    return PauseLine(
+        since_text=f"Paused since {site_zone_text(pause.started_at)}",
+        resumes_text=(
+            f"Resumes {display_date(pause.planned_resume_on)}"
+            if pause.planned_resume_on
+            else ""
+        ),
+        paused_by=pause.started_by.display_name if pause.started_by else "System",
+        reason=pause.reason if show_reason else "",
+    )
+
+
+def policy_rows(record: CourseProgress) -> list[PolicyRow]:
+    """The pause policy the learner is under and how much of it they have used."""
+    policy = get_deadline_policy().resolve(record)
+    used = self_pause_decision(record, policy=policy).pauses_used
+    return [
+        PolicyRow("Learners may pause", "Yes" if policy.learners_may_pause else "No"),
+        PolicyRow(
+            "Pauses allowed",
+            str(policy.max_pauses) if policy.max_pauses else "No limit",
+        ),
+        PolicyRow(
+            "Longest pause",
+            days_text(policy.max_pause_days) if policy.max_pause_days else "No limit",
+        ),
+        PolicyRow("Pauses used", str(used)),
+    ]
+
+
+class LearnerCoursePausePanel(Panel):
+    """Whether the learner's course is paused, the pause policy they are under, and the
+    buttons that pause or resume it. Shown only to a viewer who may see the learner's
+    deadlines."""
+
+    model = CourseProgress
+    title = "Pause and policy"
+    template_name = "educator_interface/panels/learner_course_deadlines.html"
+    refresh_events = (LEARNER_CHANGED,)
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        return super().has_permission(request) and can(
+            request.user, VIEW_DEADLINES, cast(CourseProgress, self.instance).learner
+        )
+
+    def get_actions(self) -> list[PanelAction]:
+        return [PauseCourse(), ResumeCourse()]
+
+    def get_context_data(self) -> dict[str, object]:
+        record = cast(CourseProgress, self.instance)
+        user = self.request.user
+        return {
+            **super().get_context_data(),
+            "pause": pause_line(
+                record_deadlines(self.ctx, record),
+                show_reason=can(user, CHANGE_DEADLINES, record.learner),
+            ),
+            "policy_rows": policy_rows(record),
+        }

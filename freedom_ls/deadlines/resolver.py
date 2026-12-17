@@ -163,6 +163,8 @@ class CourseDeadlines:
     zone: ZoneInfo
     # The record's open pause, when it has one.
     pause: CoursePause | None = None
+    # Every extension the record holds, newest `granted_at` first.
+    extensions: tuple[DeadlineExtension, ...] = ()
 
 
 class DeadlineOverrideRow(Protocol):
@@ -459,5 +461,12 @@ def course_deadlines_for(
             time_limit=time_limit,
             zone=tz,
             pause=open_by_record.get(record.pk),
+            extensions=tuple(
+                sorted(
+                    extensions_by_record.get(record.pk, []),
+                    key=lambda extension: extension.granted_at,
+                    reverse=True,
+                )
+            ),
         )
     return result
