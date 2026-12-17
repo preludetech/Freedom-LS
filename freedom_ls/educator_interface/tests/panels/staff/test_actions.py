@@ -3953,6 +3953,43 @@ def test_pressing_a_search_match_with_script_off_lands_on_the_role_step_for_that
 
 
 @pytest.mark.django_db
+def test_an_address_typed_after_a_search_with_script_off_is_the_one_looked_up(
+    admin_client, organisation
+):
+    """Pressing Next posts the re-rendered dialog's hidden `email` with the
+    newly typed `q`, so that hidden field must not carry the old search term."""
+    page = _interface_url(organisation.slug, "staff")
+    url = _add_staff_member_url(organisation)
+    searched = _open_dialog_form(
+        _plain_post(
+            admin_client,
+            url,
+            {"step": "lookup", "q": "quill", REFRESH_SUBMIT_NAME: "1"},
+            page,
+        ),
+        page,
+    )
+    (hidden_email,) = searched.cssselect("input[type='hidden'][name='email']")
+
+    response = _plain_post(
+        admin_client,
+        url,
+        {
+            "step": "lookup",
+            "email": hidden_email.get("value") or "",
+            "q": "frank@example.com",
+        },
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert dialog.cssselect("input[name='role']")
+    (email,) = dialog.cssselect("input[name='email']")
+    assert email.get("value") == "frank@example.com"
+
+
+@pytest.mark.django_db
 def test_the_search_submit_is_the_first_submit_in_the_email_step_form(
     admin_client, organisation
 ):

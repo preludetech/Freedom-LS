@@ -2870,6 +2870,48 @@ def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
 
 
 @pytest.mark.django_db
+def test_a_move_to_a_destination_other_than_the_one_shown_shows_it_and_moves_nothing(
+    staff_client: Client,
+):
+    """With script off the select can be changed after "Show what changes"
+    without the dialog updating, so Move must not act on a destination whose
+    changes were never shown."""
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    shown = CohortFactory(organisation=organisation)
+    chosen = CohortFactory(organisation=organisation)
+    page = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/overview")
+    url = _move_url_from_learner(organisation, learner)
+    refreshed = lxml.html.fromstring(
+        staff_client.post(
+            url,
+            {
+                "cohort": str(source.pk),
+                "destination": str(shown.pk),
+                REFRESH_SUBMIT_NAME: "1",
+                "next": page,
+            },
+        ).content.decode()
+    )
+    (form,) = refreshed.cssselect("#app-modal form[method='post']")
+    posted = {
+        field.get("name"): field.get("value") or ""
+        for field in form.cssselect("input[type='hidden']")
+    }
+
+    response = staff_client.post(url, {**posted, "destination": str(chosen.pk)})
+
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    (selected,) = dialog.cssselect("select[name='destination'] option[selected]")
+    assert response.status_code == 200
+    assert selected.get("value") == str(chosen.pk)
+    assert list(CohortMembership.objects.filter(learner=learner)) == [
+        CohortMembership.objects.get(learner=learner, cohort=source)
+    ]
+
+
+@pytest.mark.django_db
 def test_confirming_a_move_after_a_refresh_answers_303_to_next(staff_client: Client):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)

@@ -529,6 +529,9 @@ class RemoveFromCohortAction(EducatorReasonMixin, ConfirmAction, MembershipActio
         }
 
 
+SHOWN_DESTINATION_NAME = "shown_destination"
+
+
 class MoveToCohortAction(MembershipAction):
     """Moves a learner from the cohort on the row to an active cohort the user
     may add to. Choosing a destination re-renders the fragment with what the
@@ -589,6 +592,7 @@ class MoveToCohortAction(MembershipAction):
                 "other_side": other_side,
                 "action_url": self.get_action_url(ctx),
                 "refresh_name": REFRESH_SUBMIT_NAME,
+                "shown_destination_name": SHOWN_DESTINATION_NAME,
             }
         )
         if form.is_bound and form.is_valid():
@@ -621,7 +625,7 @@ class MoveToCohortAction(MembershipAction):
         learner, source = self._pair(ctx)
         if not self._is_member(learner, source):
             return self._not_a_member_response(ctx, learner, source)
-        if REFRESH_SUBMIT_NAME in ctx.request.POST:
+        if REFRESH_SUBMIT_NAME in ctx.request.POST or self._changed_since_shown(ctx):
             return self.render_fragment(ctx)
         form = self._picker(ctx, learner)
         if not form.is_valid():
@@ -642,6 +646,12 @@ class MoveToCohortAction(MembershipAction):
             return self._refusal(ctx, str(error))
         ids = [str(learner.pk), str(source.pk), str(destination.pk)]
         return _membership_changed_response(ids, ids)
+
+    def _changed_since_shown(self, ctx: PanelContext) -> bool:
+        """Without script the select can change after its changes were shown,
+        and the dialog does not update, so the move waits for them to be shown."""
+        shown = ctx.request.POST.get(SHOWN_DESTINATION_NAME)
+        return shown is not None and shown != ctx.request.POST.get("destination")
 
     def _refusal(self, ctx: PanelContext, reason: str) -> HttpResponse:
         learner, source = self._pair(ctx)

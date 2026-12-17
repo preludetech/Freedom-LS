@@ -80,6 +80,7 @@ from freedom_ls.learner_progress.utils import (
     calculate_course_progress_percentage,
     ensure_course_progress_record,
 )
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.answers import pin_to_latest_versions
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
@@ -349,18 +350,25 @@ def _ensure_recommendation(
     return recommendation
 
 
-def _learner_for(user: User, site: Site) -> Learner:
+def _learner_for(
+    user: User, site: Site, organisation: Organisation | None = None
+) -> Learner:
     return cast(
         Learner,
         LearnerFactory(
-            user=user, organisation=get_default_organisation(site), site=site
+            user=user,
+            organisation=organisation or get_default_organisation(site),
+            site=site,
         ),
     )
 
 
-def _register(user: User, course: Course, site: Site) -> CourseProgress:
-    """Register the learner individually and return their progress record."""
-    learner = _learner_for(user, site)
+def _register(
+    user: User, course: Course, site: Site, organisation: Organisation | None = None
+) -> CourseProgress:
+    """Register the learner individually, in the site's default organisation
+    unless one is given, and return their progress record."""
+    learner = _learner_for(user, site, organisation)
     # Not get_or_create: its create runs inside an `except DoesNotExist` block, so the
     # on-commit hooks of the new registration fire there and every log record they emit
     # (the webhook task's, for one) carries that DoesNotExist traceback.

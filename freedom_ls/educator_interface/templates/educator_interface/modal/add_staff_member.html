@@ -27,7 +27,7 @@ scope, current_entries, after_entries, already_held and staff_member_state.
          x-on:htmx:after-swap="afterSwap"
          x-on:htmx:before-request="beforeRequest">
         {% include "panel_framework/partials/error_summary.html" with autofocus_summary=return_url %}
-        <input type="hidden" name="email" value="{{ form.email.value|default:'' }}">
+        <input type="hidden" name="email" value="">
         <div>
         <label for="staff-search-input" class="mb-1 block font-semibold">Email address</label>
         <input type="text"

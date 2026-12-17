@@ -3,7 +3,8 @@
 Run ``create_demo_data --yes`` (DemoDev, demodev@email.com, the default
 organisation with "Cohort 2025.03.04" holding 50 learners and the empty
 "Cohort 2025.04.06") and ``content_save demo_content DemoDev`` first. This
-command then builds, idempotently, in the site's default organisation:
+command then builds, idempotently, in ``--organisation-slug`` (the site's default
+organisation when it is not given):
 
 * The QA admin (demodev@email.com) gets an active StaffMember row,
   site_admin and organisation_admin, and a profile picture when it has none.
@@ -188,6 +189,7 @@ def command(
                 _get_or_create_user(site, _email(first, last), first, last),
                 course,
                 site,
+                organisation,
             )
 
         staff: list[tuple[User, str]] = []
