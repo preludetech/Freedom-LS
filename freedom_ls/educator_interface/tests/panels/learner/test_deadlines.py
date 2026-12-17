@@ -413,6 +413,19 @@ def test_a_paused_course_shows_since_the_start_with_the_zone(
     assert "Paused since 9 Mar 2026, 08:30 UTC" in _pause_line(document)
 
 
+def test_the_pause_start_shows_in_the_site_zone_not_utc(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The pause start used to print in UTC while the deadlines beside it read in the
+    site zone."""
+    SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
+    started = datetime(2026, 3, 9, 8, 30, tzinfo=UTC)
+
+    document = _paused_page(logged_in_client, started_at=started, reason="")
+
+    assert "Paused since 9 Mar 2026, 10:30 SAST" in _pause_line(document)
+
+
 def test_a_planned_resume_shows_its_date_with_no_time(
     logged_in_client: Callable[[User], Client],
 ) -> None:
