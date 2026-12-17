@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import cast
 
 import pytest
@@ -31,6 +32,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormStrategy,
 )
+from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.qa_helpers.management.commands.qa_create_quiz_declaration_scenario import (
@@ -81,7 +83,11 @@ def _course() -> Course:
     return course
 
 
-def _run() -> None:
+def _course_and_extra_course() -> tuple[Course, Course]:
+    return _course(), cast(Course, CourseFactory(slug="qa-extra-course"))
+
+
+def _run(extra_course_slug: str = COURSE_SLUG) -> None:
     call_command(
         "qa_create_quiz_declaration_scenario",
         "DemoDev",
@@ -92,7 +98,7 @@ def _run() -> None:
         "--email-c",
         "qa-c@example.com",
         "--extra-course-slug",
-        COURSE_SLUG,
+        extra_course_slug,
     )
 
 
@@ -120,3 +126,35 @@ def test_rerun_resets_scenario_sittings_and_spares_other_learners(
     assert failed.passed() is False
     assert FormDeclaration._base_manager.filter(form_progress=failed).exists()
     assert rows.filter(user=bystander.learner.user).count() == 1
+
+
+# transaction=True so the registration's commit hooks fire inside the command, as they do on
+# a real database, and a traceback they log is captured here.
+@pytest.mark.django_db(transaction=True)
+def test_first_run_with_an_extra_course_logs_no_traceback(
+    qa_site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    _, extra_course = _course_and_extra_course()
+
+    with caplog.at_level(logging.DEBUG):
+        _run(extra_course.slug)
+
+    assert [r.getMessage() for r in caplog.records if r.exc_info] == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_second_run_with_an_extra_course_completes_with_one_registration_per_course(
+    qa_site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    course, extra_course = _course_and_extra_course()
+    _run(extra_course.slug)
+
+    with caplog.at_level(logging.DEBUG):
+        _run(extra_course.slug)
+
+    assert [r.getMessage() for r in caplog.records if r.exc_info] == []
+    registrations = LearnerCourseRegistration._base_manager.filter(
+        learner__user__email="qa-a@example.com"
+    )
+    assert registrations.filter(course=course).count() == 1
+    assert registrations.filter(course=extra_course).count() == 1
