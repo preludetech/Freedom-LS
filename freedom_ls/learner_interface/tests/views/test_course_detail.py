@@ -1997,7 +1997,7 @@ def test_an_ended_learner_is_told_their_access_ended(mock_site_context, client):
     )
 
     assert (
-        "Your access to this course ended on 31 Mar 2026, 23:59 UTC . "
+        "Your access to this course ended on 31 Mar 2026 . "
         "Your progress is saved. Ask your educator to restore it." in text
     )
 

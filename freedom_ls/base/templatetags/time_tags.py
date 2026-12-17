@@ -3,9 +3,11 @@ from typing import Literal
 
 from django import template
 from django.template import Context
+from django.utils import formats
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString
 
+from freedom_ls.base.date_display import DATE_DISPLAY_FORMAT
 from freedom_ls.site_aware_models.time_zones import has_set_time, site_zone_text
 
 register = template.Library()
@@ -40,20 +42,29 @@ def local_time(
     outside the date-time format a browser is promised to parse.
 
     "short" asks the browser for the day and month only, or "Today" when the instant falls on
-    the viewer's own date, plus the time when the deadline has one (data-timed)."""
+    the viewer's own date, plus the time when the deadline has one (data-timed).
+
+    A deadline set as a date alone is a calendar date, not a moment. Its element carries the
+    site-zone date (data-date) and the text has no time or zone, so it reads as that date in
+    every viewer zone instead of being converted."""
     if format not in FORMATS:
         raise ValueError(f"local_time format must be one of {FORMATS}, not {format!r}.")
     instant = value.astimezone(UTC).isoformat(timespec="seconds")
     show_zone = "true" if context.get("show_time_zone_to_learners") else "false"
     attrs: list[tuple[str, str]] = []
+    date_only = not has_set_time(value)
+    if date_only:
+        attrs.append(("data-date", value.date().isoformat()))
     if format == "short":
         attrs.append(("data-format", "short"))
-        if has_set_time(value):
+        if not date_only:
             attrs.append(("data-timed", "true"))
     return format_html(
         '<time datetime="{}" x-data="localTime" data-show-zone="{}"{}>{}</time>',
         instant,
         show_zone,
         format_html_join("", ' {}="{}"', attrs),
-        site_zone_text(value, short=format == "short"),
+        formats.date_format(value, DATE_DISPLAY_FORMAT)
+        if date_only and format != "short"
+        else site_zone_text(value, short=format == "short"),
     )

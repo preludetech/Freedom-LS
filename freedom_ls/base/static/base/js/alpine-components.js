@@ -674,6 +674,28 @@ document.addEventListener("alpine:init", () => {
             const instant = new Date(this.$el.getAttribute("datetime"));
             if (Number.isNaN(instant.getTime())) return;
             const showZone = this.$el.dataset.showZone === "true";
+            // A deadline set as a date alone is a calendar date, not a moment: it is
+            // written as that date in every zone, never converted into the viewer's.
+            const calendarDate = this.$el.dataset.date;
+            if (calendarDate) {
+                const [year, month, day] = calendarDate.split("-").map(Number);
+                const monthName = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
+                    "en-US",
+                    { month: "short", timeZone: "UTC" },
+                );
+                const now = new Date();
+                const isToday =
+                    now.getFullYear() === year &&
+                    now.getMonth() === month - 1 &&
+                    now.getDate() === day;
+                let text = `${day} ${monthName}`;
+                if (this.$el.dataset.format !== "short" || now.getFullYear() !== year) {
+                    text += ` ${year}`;
+                }
+                this.$el.textContent =
+                    this.$el.dataset.format === "short" && isToday ? "Today" : text;
+                return;
+            }
             // en-US parts in a fixed order, so every browser locale reads "3 Nov 2026, 07:37".
             const parts = (options) => {
                 const found = {};

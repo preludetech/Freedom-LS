@@ -54,3 +54,49 @@ def test_local_time_uses_the_project_format_in_any_browser_locale(
                 ).to_have_text(expected)
         finally:
             context.close()
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_a_date_only_deadline_is_not_shifted_into_a_zone_east_of_the_site(
+    browser: Browser, live_server: LiveServer, live_server_site: Site
+) -> None:
+    """A deadline set as a date alone reads as its own calendar date with no time.
+
+    It used to be converted into the viewer's zone, so 18 Dec at the end of the day in
+    UTC read "19 Dec, 01:59" for a viewer in Johannesburg. A deadline with a set time
+    still converts.
+    """
+    context = browser.new_context(locale="en-US", timezone_id="Africa/Johannesburg")
+    page = context.new_page()
+    try:
+        page.goto(live_server.url)
+        for html, expected in (
+            (
+                '<time id="when" datetime="2099-12-18T23:59:59+00:00" x-data="localTime" '
+                'data-show-zone="false" data-date="2099-12-18" data-format="short">x</time>',
+                "18 Dec 2099",
+            ),
+            (
+                '<time id="when" datetime="2027-01-06T23:59:59+00:00" x-data="localTime" '
+                'data-show-zone="false" data-date="2027-01-06">x</time>',
+                "6 Jan 2027",
+            ),
+            (
+                '<time id="when" datetime="2027-01-06T09:00:00+00:00" x-data="localTime" '
+                'data-show-zone="false">x</time>',
+                "6 Jan 2027, 11:00",
+            ),
+        ):
+            page.evaluate(
+                """([html]) => {
+                    document.getElementById("when")?.remove();
+                    const holder = document.createElement("div");
+                    holder.innerHTML = html;
+                    document.body.appendChild(holder.firstElementChild);
+                }""",
+                [html],
+            )
+            expect(page.locator("#when")).to_have_text(expected)
+    finally:
+        context.close()

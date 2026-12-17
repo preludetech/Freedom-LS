@@ -4577,7 +4577,7 @@ def test_header_line_reads_closed_with_the_close_time_on_the_closed_item_page(
     html = _player_html(client, course)
 
     assert CLOSED_NOTICE in html
-    assert _header_deadline_text(html).startswith("Closed 4 Jan 2020, 23:59 UTC")
+    assert _header_deadline_text(html).startswith("Closed 4 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -4627,8 +4627,8 @@ def test_a_topic_inside_the_grace_window_opens_and_the_outline_says_when_it_clos
     html = _player_html(client, course)
 
     assert CLOSED_NOTICE not in html
-    assert "Closes 4 Jan 2020, 23:59 UTC" in _header_deadline_text(html)
-    assert "Closes 4 Jan 2020, 23:59 UTC" in (_outline_deadline(html) or "")
+    assert "Closes 4 Jan 2020" in _header_deadline_text(html)
+    assert "Closes 4 Jan 2020" in (_outline_deadline(html) or "")
 
 
 @pytest.mark.django_db
@@ -4639,7 +4639,7 @@ def test_a_topic_past_its_close_instant_opens_as_a_closed_notice(closing_topic_c
     html = _player_html(client, course)
     record = course_progress_record(course, user)
 
-    assert "Closed on 4 Jan 2020, 23:59 UTC ." in _visible_text(html)
+    assert "Closed on 4 Jan 2020 ." in _visible_text(html)
     assert CLOSED_NOTICE in html
     assert record.last_accessed_item is None
     assert record.last_accessed_time is None
@@ -4667,7 +4667,7 @@ def test_the_closed_notice_is_not_a_callout(closing_topic_course):
     [notice] = lxml.html.fromstring(html).cssselect('[data-testid="item-closed"]')
     content = notice.getparent()
 
-    assert "Closed on 4 Jan 2020, 23:59 UTC." in " ".join(notice.text_content().split())
+    assert "Closed on 4 Jan 2020." in " ".join(notice.text_content().split())
     assert not [
         node
         for node in content.iter()
@@ -5345,7 +5345,7 @@ def test_outline_deadline_says_when_a_deadline_in_its_grace_window_closes(
 
     assert deadline is not None
     assert deadline.startswith("Missed deadline")
-    assert "Closes 4 Jan 2020, 23:59 UTC" in deadline
+    assert "Closes 4 Jan 2020" in deadline
 
 
 @pytest.mark.django_db

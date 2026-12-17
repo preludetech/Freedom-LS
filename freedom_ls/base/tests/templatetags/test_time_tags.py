@@ -131,3 +131,26 @@ def test_wait_duration_reads_the_way_the_countdown_does(
     )
 
     assert rendered == expected
+
+
+def test_a_date_only_deadline_carries_its_site_zone_calendar_date():
+    """A deadline given as a date alone reads as that date everywhere. The element
+    carries the date for the browser to write as it is, and the server text has no
+    time or zone."""
+    rendered = _render_with_format("", _end_of_day(date(2027, 1, 6)))
+
+    assert 'data-date="2027-01-06"' in rendered
+    assert ">6 Jan 2027</time>" in rendered
+
+
+@time_machine.travel(datetime(2026, 6, 1, tzinfo=UTC), tick=False)
+def test_a_short_date_only_deadline_carries_its_calendar_date():
+    rendered = _render_with_format("short", _end_of_day(date(2026, 12, 18)))
+
+    assert 'data-date="2026-12-18"' in rendered
+    assert ">18 Dec</time>" in rendered
+
+
+def test_an_instant_with_a_set_time_carries_no_calendar_date():
+    assert "data-date" not in _render()
+    assert "data-date" not in _render_with_format("short")
