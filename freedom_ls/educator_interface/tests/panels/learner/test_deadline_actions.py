@@ -200,6 +200,26 @@ def test_a_planned_resume_of_today_answers_422_with_the_service_message(
     assert not CoursePause.objects.exists()
 
 
+def test_a_refused_pause_keeps_the_form_and_the_date_entered(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """A submit the service refuses re-renders the form with the message and the date
+    the educator typed. It used to swap the form for a message dialog with only Close."""
+    page = _page()
+    client = _admin(page, logged_in_client)
+
+    with time_machine.travel(NOW, tick=False):
+        response = page.post(
+            client, "pause_course", planned_resume_on=date(2026, 3, 10).isoformat()
+        )
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    (field,) = dialog.cssselect("form input[name=planned_resume_on]")
+    assert field.get("value") == "2026-03-10"
+    (summary,) = dialog.cssselect("form [data-error-summary]")
+    assert "Pick a resume date after today." in summary.text_content()
+
+
 def test_the_pause_dialog_labels_the_date_with_the_site_zone(
     logged_in_client: Callable[[User], Client],
 ) -> None:

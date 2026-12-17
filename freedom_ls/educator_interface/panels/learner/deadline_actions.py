@@ -231,13 +231,32 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
         when the service refuses it."""
         raise NotImplementedError
 
+    def refused_form_response(
+        self, ctx: PanelContext, message: str, **context: object
+    ) -> HttpResponse:
+        """The dialog re-rendered with 422 and the service's message above the form,
+        keeping what was entered, so the educator can correct it and submit again."""
+        reason_form = self.get_reason_form(ctx, ctx.request.POST)
+        reason_form.is_valid()
+        html = render_to_string(
+            self.get_fragment_template_name(),
+            {
+                **self.get_context_data(ctx),
+                "reason_form": reason_form,
+                "refusal": message,
+                **context,
+            },
+            request=ctx.request,
+        )
+        return HttpResponse(html, status=422)
+
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
         form = self.get_reason_form(ctx, ctx.request.POST)
         form.is_valid()
         try:
             self.apply_change(ctx, form.cleaned_data)
         except DeadlineActionError as error:
-            return refusal_response(ctx, title=self.refused_title(), message=str(error))
+            return self.refused_form_response(ctx, str(error))
         return registration_changed_response(self.course_progress(ctx).learner)
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
@@ -701,7 +720,7 @@ class SetDeadline(DeadlineActionMixin):
                     record, item, value, actor=actor, reason=ctx.reason
                 )
         except DeadlineActionError as error:
-            return refusal_response(ctx, title=self.refused_title(), message=str(error))
+            return self.refused_form_response(ctx, str(error), value_form=value_form)
         if not changed:
             return changed_response({})
         return registration_changed_response(record.learner)
