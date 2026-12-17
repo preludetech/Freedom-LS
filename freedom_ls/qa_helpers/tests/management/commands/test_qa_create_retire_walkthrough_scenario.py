@@ -42,6 +42,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
+    CohortMembershipFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -244,20 +245,25 @@ def test_each_cohort_member_has_three_registrations_through_the_cohort(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_cohort_loses_registrations_an_earlier_version_made_on_other_courses(
+def test_the_cohort_stays_active_only_on_the_seeds_courses_after_an_earlier_version(
     qa_site: Site, unrelated_course: Course
 ) -> None:
-    cohort = CohortFactory(
-        name=COHORT_NAME, organisation=ensure_your_brand_organisation(qa_site)
-    )
+    organisation = ensure_your_brand_organisation(qa_site)
+    cohort = CohortFactory(name=COHORT_NAME, organisation=organisation)
     CohortCourseRegistrationFactory(cohort=cohort, course=unrelated_course)
+    CohortMembershipFactory(
+        learner__user=UserFactory(email=COHORT_LEARNERS[0].email),
+        learner__organisation=organisation,
+        cohort=cohort,
+    )
+    assert CourseProgress._base_manager.filter(course=unrelated_course).exists()
 
     call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
 
     assert set(
-        CohortCourseRegistration.objects.filter(cohort=cohort).values_list(
-            "course_id", flat=True
-        )
+        CohortCourseRegistration.objects.filter(
+            cohort=cohort, is_active=True
+        ).values_list("course_id", flat=True)
     ) == {COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID}
 
 
