@@ -215,6 +215,10 @@ FLS calls the same rule functions on its templates and code.
     `bg-error/` or `bg-warning/` in an educator or accounts template outside the callout, the
     field-error partial and the components the test lists.
   - `test_no_educator_module_sets_the_modal_trigger_template_by_hand`.
+  - `test_every_dialog_form_that_posts_through_htmx_posts_plainly`: runs
+    `dialog_forms_that_cannot_post_plainly` over the educator dialogs and the accounts modal
+    templates. A dialog `<form hx-post>` with no `method="post"`, `action` or `{% csrf_token %}`
+    fails it, because it cannot submit with JavaScript off.
 - `freedom_ls/base/tests/invariants/test_panel_action_placement.py` runs
   `panel_framework.testing.action_rules.add_actions_not_in_header` over every FLS `PanelAction`: an
   action whose label starts with Add, Create, Register, Import or New and that renders in the
