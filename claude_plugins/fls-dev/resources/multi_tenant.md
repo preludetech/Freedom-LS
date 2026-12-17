@@ -7,6 +7,7 @@ The Django Sites framework isolates sites automatically.
 - **SiteAwareModelBase** - Adds `site` ForeignKey + SiteAwareManager
 - **SiteAwareModel** - Extends SiteAwareModelBase with UUID primary key
 - **CurrentSiteMiddleware** - Stores current request in thread-local (`_thread_locals.request`)
+- **ForcedSiteHostMiddleware** - Dev only. With `FORCE_SITE_NAME` set, makes Django's `get_current_site(request)` return the forced Site on any host, so admin and allauth work on any dev port. Put it in development settings only: system check `freedom_ls_site_aware_models.E001` refuses it when `DEBUG` is False. It must sit directly before `CurrentSiteMiddleware`
 
 ## How It Works
 
