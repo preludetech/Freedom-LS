@@ -9,7 +9,7 @@ creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
    with its first topic, "Receiving Deliveries", complete. So the "Stock Handling
    Quiz" is open to them, and neither has sat it.
 2. Cohort "Warehouse Induction Retire Review" in the Your Brand organisation,
-   registered on all three courses, with members ``yusuf.karim@yourbrand.test``,
+   registered on all three courses and no others, with members ``yusuf.karim@yourbrand.test``,
    ``ingrid.olsen@yourbrand.test`` and ``thandi.nkosi@yourbrand.test`` (password
    equals the email).
 3. Topic progress: Yusuf Karim has completed two topics of "Forklift Operator Induction"
@@ -44,7 +44,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.factories import CohortFactory
-from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.models import Cohort, CohortCourseRegistration
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
@@ -140,6 +140,16 @@ def _get_or_create_cohort(site: Site, organisation: Organisation) -> Cohort:
     )
 
 
+def _drop_other_registrations(
+    cohort: Cohort, courses: tuple[Course, ...], site: Site
+) -> None:
+    """Keep the cohort on the seed's own courses: a database seeded when the cohort sat
+    on demo courses still holds those registrations."""
+    CohortCourseRegistration._base_manager.filter(cohort=cohort, site=site).exclude(
+        course__in=courses
+    ).delete()
+
+
 def _complete_topics(
     record: CourseProgress, course: Course, topic_ids: tuple[UUID, ...]
 ) -> None:
@@ -218,6 +228,7 @@ def command(site_name: str) -> None:
     content = build_seed_owned_content(site)
     organisation = ensure_your_brand_organisation(site)
     cohort = _get_or_create_cohort(site, organisation)
+    _drop_other_registrations(cohort, content.courses, site)
     for course in content.courses:
         _register_cohort(cohort, course, site)
     # Registrations create the progress records on commit, so they are made first.

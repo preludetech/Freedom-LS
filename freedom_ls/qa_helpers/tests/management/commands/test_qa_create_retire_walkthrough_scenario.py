@@ -39,6 +39,10 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionOption,
 )
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+)
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -64,7 +68,10 @@ from freedom_ls.qa_helpers.retirement_content import (
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
-from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
+from freedom_ls.qa_helpers.your_brand import (
+    YOUR_BRAND_SLUG,
+    ensure_your_brand_organisation,
+)
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -234,6 +241,24 @@ def test_each_cohort_member_has_three_registrations_through_the_cohort(
         ).count()
         == 9
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_cohort_loses_registrations_an_earlier_version_made_on_other_courses(
+    qa_site: Site, unrelated_course: Course
+) -> None:
+    cohort = CohortFactory(
+        name=COHORT_NAME, organisation=ensure_your_brand_organisation(qa_site)
+    )
+    CohortCourseRegistrationFactory(cohort=cohort, course=unrelated_course)
+
+    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
+
+    assert set(
+        CohortCourseRegistration.objects.filter(cohort=cohort).values_list(
+            "course_id", flat=True
+        )
+    ) == {COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID}
 
 
 @pytest.mark.django_db(transaction=True)
