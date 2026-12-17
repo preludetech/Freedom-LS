@@ -803,6 +803,31 @@ class TestSwitcherRendering:
             for option in options
         ] == ["OA", "OB"]
 
+    def test_the_tiles_draw_the_letters_the_organisation_mark_draws(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        northside = OrganisationFactory(name="Northside")
+        acme = OrganisationFactory(name="Acme Corp Ltd")
+        educator = UserFactory(staff=True)
+        assign_object_role(educator, northside, "organisation_admin")
+        assign_object_role(educator, acme, "organisation_admin")
+        client = logged_in_client(educator)
+
+        response = client.get(_interface_url(northside.slug, "cohorts"))
+
+        switcher = lxml.html.fromstring(_switcher(response))
+        (trigger,) = switcher.cssselect("button[aria-haspopup='menu']")
+        (trigger_tile,) = trigger.cssselect("[data-scope-initials]")
+        assert trigger_tile.text_content().strip() == "NO"
+        options = switcher.cssselect("[role='menuitemradio']")
+        assert {
+            (
+                option.cssselect("span.wrap-anywhere")[0].text_content().strip(),
+                option.cssselect("[data-scope-initials]")[0].text_content().strip(),
+            )
+            for option in options
+        } == {("Acme Corp Ltd", "AC"), ("Northside", "NO")}
+
     def test_the_single_organisation_shell_carries_the_tile_but_no_caret(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:

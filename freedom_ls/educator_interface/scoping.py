@@ -26,6 +26,7 @@ __all__ = [
     "EDUCATOR_SCOPE",
     "INTERFACE_URL_NAME",
     "may_create_organisation",
+    "organisation_initials",
     "organisation_mark_url",
     "resolve_organisation",
 ]
@@ -41,7 +42,7 @@ def may_create_organisation(user: AbstractBaseUser) -> bool:
 def organisation_mark_url(scope: Model) -> str | None:
     """The image the switcher draws beside an organisation's name: the same
     one <c-organisation-mark> draws, its profile logo, else its logo. None
-    leaves the switcher's initials tile."""
+    leaves the switcher drawing `organisation_initials`."""
     organisation = cast(Organisation, scope)
     for field in (organisation.profile_logo, organisation.logo):
         if field:
@@ -65,6 +66,13 @@ def refuse_role_without_staff_member(request: HttpRequest, slug: str | None) -> 
     )
 
 
+def organisation_initials(scope: Model) -> str | None:
+    """The letters the switcher draws for an organisation with no logo: the
+    same ones <c-organisation-mark> draws. None, for a name with no
+    letters, makes the switcher draw its unknown icon, as the mark does."""
+    return cast(Organisation, scope).initials
+
+
 EDUCATOR_SCOPE = ScopeConfig(
     model=Organisation,
     accessible_to=organisations_accessible_to,
@@ -78,6 +86,7 @@ EDUCATOR_SCOPE = ScopeConfig(
     create_url_name="educator_interface:scope_create",
     image_url_of=organisation_mark_url,
     refuse=refuse_role_without_staff_member,
+    initials_of=organisation_initials,
 )
 
 

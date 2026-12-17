@@ -20,6 +20,7 @@ from freedom_ls.educator_interface.scoping import (
     EDUCATOR_SCOPE,
     INTERFACE_URL_NAME,
     may_create_organisation,
+    organisation_initials,
     organisation_mark_url,
     resolve_organisation,
 )
@@ -155,6 +156,22 @@ class TestOrganisationMarkUrl:
 
     def test_the_educator_scope_draws_the_mark_in_the_switcher(self) -> None:
         assert EDUCATOR_SCOPE.image_url_of is organisation_mark_url
+
+
+class TestOrganisationInitials:
+    """The switcher draws the letters <c-organisation-mark> draws."""
+
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [("Northside", "NO"), ("Acme Corp Ltd", "AC"), ("123", None)],
+    )
+    def test_the_letters_are_the_organisations_initials(
+        self, name: str, expected: str | None
+    ) -> None:
+        assert organisation_initials(Organisation(name=name)) == expected
+
+    def test_the_educator_scope_draws_the_organisations_initials(self) -> None:
+        assert EDUCATOR_SCOPE.initials_of is organisation_initials
 
 
 @pytest.mark.django_db
