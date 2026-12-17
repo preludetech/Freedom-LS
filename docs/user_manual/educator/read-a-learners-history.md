@@ -25,7 +25,7 @@ captured: 6be80386d
 # How to read a learner's history
 
 See who changed what about one learner, when, and why. This example signs in as Amara Okafor,
-an administrator at Your Brand, and reads the history of the learner Carla Botha.
+an administrator at Your Brand, and reads the history of the learner Zinhle Dlamini.
 
 ## Who this is for
 
@@ -73,26 +73,26 @@ organisation admins only.
 
 3. Type the learner's name or email address in **Search**, then select their name.
 
-   ![The Learners page searched for Carla, with one row. Carla Botha's name and email are outlined.](../images/educator-read-a-learners-history-03.png)
+   ![The Learners page searched for Zinhle, with one row. Zinhle Dlamini's name and email are outlined.](../images/educator-read-a-learners-history-03.png)
 
    *As Amara Okafor: search by full name, first name, last name or email address.*
 
    On a phone: each learner is a card. Select the name at the top of the card.
 
-   ![The Learners list on a phone, searched for Carla. The name at the top of Carla Botha's card is outlined.](../images/educator-read-a-learners-history-03-phone.png)
+   ![The Learners list on a phone, searched for Zinhle. The name at the top of Zinhle Dlamini's card is outlined.](../images/educator-read-a-learners-history-03-phone.png)
 
    *As Amara Okafor, on a phone: the card shows the learner's status, cohorts and courses.*
 
 4. On the learner's page, select the **History** tab.
 
-   ![Carla Botha's page with the tabs Overview, Courses, Messages, Settings and History. History is outlined.](../images/educator-read-a-learners-history-04.png)
+   ![Zinhle Dlamini's page with the tabs Overview, Courses, Messages, Settings and History. History is outlined.](../images/educator-read-a-learners-history-04.png)
 
    *As Amara Okafor: History is the last tab.*
 
    On a phone: the tabs don't all fit across the screen. Swipe the row of tabs to the left to
    reach **History**.
 
-   ![Carla Botha's page on a phone, with the row of tabs swiped to the left. History is outlined.](../images/educator-read-a-learners-history-04-phone.png)
+   ![Zinhle Dlamini's page on a phone, with the row of tabs swiped to the left. History is outlined.](../images/educator-read-a-learners-history-04-phone.png)
 
    *As Amara Okafor, on a phone: Overview is cut off at the left once the row is swiped.*
 
@@ -100,13 +100,13 @@ organisation admins only.
    the columns **When**, **Who** and **What**. It has no **Target** column, because every row is
    about this learner.
 
-   ![Carla Botha's History tab with two rows: Learner reactivated and Learner deactivated, both by Amara Okafor. The table is outlined.](../images/educator-read-a-learners-history-05.png)
+   ![Zinhle Dlamini's History tab with five rows, from Learner reactivated at the top down to Learner added to cohort. The table is outlined.](../images/educator-read-a-learners-history-05.png)
 
    *As Amara Okafor: read from the bottom up for the learner's story.*
 
    On a phone: each entry is a card.
 
-   ![Carla Botha's History on a phone, shown as two cards. The cards are outlined.](../images/educator-read-a-learners-history-05-phone.png)
+   ![Zinhle Dlamini's History on a phone, shown as five cards. The cards are outlined.](../images/educator-read-a-learners-history-05-phone.png)
 
    *As Amara Okafor, on a phone: each card gives When and Who under the kind of change.*
 
@@ -118,20 +118,20 @@ organisation admins only.
 
    On a phone: the arrow sits beside the kind of change on the card.
 
-   ![Carla Botha's History on a phone. The arrow beside Learner deactivated is outlined.](../images/educator-read-a-learners-history-06-phone.png)
+   ![Zinhle Dlamini's History on a phone. The arrow beside Learner deactivated is outlined.](../images/educator-read-a-learners-history-06-phone.png)
 
    *As Amara Okafor, on a phone: the arrow opens the card.*
 
 7. Read the row's details: the whole **Description**, when the entry has one, and the
    **Reason** the staff member gave.
 
-   ![The History table with the Learner deactivated row opened, showing Reason Left the programme. The table is outlined.](../images/educator-read-a-learners-history-07.png)
+   ![The History table with the Learner deactivated row opened, showing Reason Left the programme after the March intake. The table is outlined.](../images/educator-read-a-learners-history-07.png)
 
-   *As Amara Okafor: Carla Botha was deactivated because she left the programme.*
+   *As Amara Okafor: Priya Naidoo deactivated Zinhle Dlamini, who left the programme after the March intake.*
 
    On a phone: the details open at the bottom of the card.
 
-   ![The Learner deactivated card opened on a phone, with Reason Left the programme. The card is outlined.](../images/educator-read-a-learners-history-07-phone.png)
+   ![The Learner deactivated card opened on a phone, with Reason Left the programme after the March intake. The card is outlined.](../images/educator-read-a-learners-history-07-phone.png)
 
    *As Amara Okafor, on a phone: the card grows to show the Reason.*
 
