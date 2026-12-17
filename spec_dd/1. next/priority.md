@@ -12,7 +12,6 @@ in.
 - `deactivated-learner-self-registration`
 - `panel-framework-dialogs-without-javascript`
 - `forced-site-name-for-host-based-site-lookup`
-- `settings-defaults-tests-assert-against-the-downstream-config-package`
 - `qa-declaration-scenario-first-run-error`
 - `faster-test-runs-12-reliable-full-run-record`
 

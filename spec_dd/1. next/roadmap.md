@@ -14,7 +14,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
-- 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 
@@ -140,7 +139,6 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `forced-site-name-for-host-based-site-lookup` — **in progress** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
-- `settings-defaults-tests-assert-against-the-downstream-config-package` — **in progress** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
 - `qa-declaration-scenario-first-run-error` — **in progress** — `qa_create_quiz_declaration_scenario` completes on its first run against a clean database instead of raising `DoesNotExist`.
 
 ### Ready to start
