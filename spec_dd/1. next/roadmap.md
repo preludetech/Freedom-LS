@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### In progress
 
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
+- 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
 - 🟢 Low · `organisation-switcher-initials-match-mark` (Educator interface)
 
@@ -23,7 +24,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟡 Medium · `panel-framework-close-and-toast-response` (Panel framework)
 - 🟡 Medium · `content-widget-sayit-reveal-4-audio-access-control` (Audio content widgets)
 - 🟡 Medium · `learner-interface-features-4-flashcards` (Learner interface features, via `content-widget-sayit-reveal`)
-- 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟡 Medium · `deadlines-7-educator-at-risk` (Deadlines)
 - 🟡 Medium · `form-engine-branch-logic-2-and-conditions` (Forms and applications)
 - 🟡 Medium · `messaging-drafts` (User communication)
@@ -226,9 +226,12 @@ Priority: 🟡 Medium
 
 Due dates and course time limits, with consequences, pause, reminders and at-risk views. Parent: `deadlines`.
 
+### In progress
+
+- `deadlines-6-educator-management` — **in progress** — Staff set and extend deadlines (also in bulk) and pause or resume courses in the educator interface, all audit-logged.
+
 ### Ready to start
 
-- `deadlines-6-educator-management` — **ready** — Staff set and extend deadlines (also in bulk) and pause or resume courses in the educator interface, all audit-logged.
 - `deadlines-7-educator-at-risk` — **ready** — Overdue and due-soon learners appear in Needs attention and on the dashboard, and the cohort report gets an at-risk rule.
 
 ![Deadlines](roadmap_diagrams/deadlines.svg)
