@@ -177,6 +177,14 @@ Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
   consequences. A Deactivate confirm says what deactivating changes and that it can be undone, and
   says nothing about deleting.
 - Restart course cannot be undone, so its confirm is `error`.
+- An action on a record someone else already changed refuses in the dialog. Deactivating a
+  registration that is already inactive shows "Registration already deactivated" with "Someone
+  else already deactivated this registration, so nothing was changed."; Reactivate and Restart
+  course refuse the same way.
+- A list a person picks from with JavaScript on stays pickable with it off: inside `<noscript>`,
+  each entry is a `<c-panel-button type="submit">` showing the entry's name and detail, and one
+  press does what a click on the entry does with JavaScript on. The search matches in Add staff
+  member are the example: each goes straight to the role step.
 - A confirm that would change nothing shows "Nothing to change: all 3 selected learners will be
   skipped." in a warning callout.
 - The shell side panel (the `side-panel-dialog` `<dialog>` in `panel_framework/shell/base.html`: the educator navigation,
@@ -243,6 +251,7 @@ The generic checklist is `visual_checklist.md` in the plugin
 page at every viewport. These items are FLS's:
 
 - No dialog body repeats its title, and a Deactivate dialog does not mention deleting.
+- With JavaScript off, every entry of a pick list in a dialog is a button, never plain text.
 - A numbered list with per-entry actions (the course outline) is a data table: rows spaced by their
   cell padding only, the chevron and the small action button inside the row next to its text. A
   short editable list is an `EditableListPanel`.

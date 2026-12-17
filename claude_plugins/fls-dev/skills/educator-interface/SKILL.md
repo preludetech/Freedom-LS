@@ -142,6 +142,11 @@ opens its quick view.
 - An organisation role in a cohort's Staff list reads "Organisation admin" and nothing more: no
   note saying it is set for the whole organisation, no link to Staff.
 - A role confirm dialog states the role's description and its scope, and nothing more.
+- With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
+  The person then presses a match, or Next for a typed address. The dialog has no hidden first
+  submit.
+- Deactivating or reactivating a registration shows no success message, with or without
+  JavaScript. The row's status badge changing is the confirmation.
 
 ## Audit log and History tables
 
