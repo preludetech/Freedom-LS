@@ -14,7 +14,8 @@ source_files:
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/messaging_policy/templates/messaging_policy/partials/default_line.html
-captured: f6467699e
+  - freedom_ls/messaging_policy/admin.py
+captured: a4cb51273
 ---
 
 # About messaging settings
@@ -128,7 +129,8 @@ An organisation that chooses roles and ticks none offers its learners none of th
 **Cohort admin** cannot change any messaging setting. Each save in the educator interface is
 recorded in the organisation's **Audit log** as **Messaging settings changed**. A change to a
 cohort, a learner or one of their course registrations also shows on that cohort's or learner's
-**History** tab.
+**History** tab. The log also records a change at the site level in the Admin Panel, as a
+site-wide entry that only site admins see in each organisation's **Audit log**.
 
 ## Related pages
 

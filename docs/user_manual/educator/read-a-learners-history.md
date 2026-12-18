@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/history.html
-captured: 6be80386d
+captured: a4cb51273
 ---
 
 # How to read a learner's history
@@ -71,7 +71,8 @@ organisation admins only.
 
    *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
-3. Type the learner's name or email address in **Search**, then select their name.
+3. Type the learner's name or email address in **Search**, then select their name. The eye
+   icon beside the name opens a quick view of the learner, not their page.
 
    ![The Learners page searched for Zinhle, with one row. Zinhle Dlamini's name and email are outlined.](../images/educator-read-a-learners-history-03.png)
 
@@ -98,11 +99,15 @@ organisation admins only.
 
 5. Read the table. The **History** tab lists every entry about this learner, newest first, with
    the columns **When**, **Who** and **What**. It has no **Target** column, because every row is
-   about this learner.
+   about this learner. Under the last row, **History starts on** gives the date of the oldest
+   entry the log holds. The log has nothing from before that date.
 
-   ![Zinhle Dlamini's History tab with five rows, from Learner reactivated at the top down to Learner added to cohort. The table is outlined.](../images/educator-read-a-learners-history-05.png)
+   ![Zinhle Dlamini's History tab with five rows, from Learner reactivated down to Learner added to cohort, then History starts on 4 Aug 2025. The table is outlined.](../images/educator-read-a-learners-history-05.png)
 
    *As Amara Okafor: read from the bottom up for the learner's story.*
+
+   The tab leaves out site-wide entries, such as an edit to the person's account in the Django
+   admin. Site admins find those in the organisation's **Audit log**.
 
    On a phone: each entry is a card.
 
@@ -125,7 +130,7 @@ organisation admins only.
 7. Read the row's details: the whole **Description**, when the entry has one, and the
    **Reason** the staff member gave.
 
-   ![The History table with the Learner deactivated row opened, showing Reason Left the programme after the March intake. The table is outlined.](../images/educator-read-a-learners-history-07.png)
+   ![The History table with the Learner deactivated row opened. Its Reason, Left the programme after the March intake, is outlined.](../images/educator-read-a-learners-history-07.png)
 
    *As Amara Okafor: Priya Naidoo deactivated Zinhle Dlamini, who left the programme after the March intake.*
 

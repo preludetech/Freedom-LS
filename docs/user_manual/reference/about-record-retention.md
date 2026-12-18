@@ -21,7 +21,8 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/audit_log/management/commands/prune_audit_log.py
   - config/settings_prod.py
-captured: d6520e8ac
+  - freedom_ls/educator_interface/panels/audit_log/data_tables.py
+captured: a4cb51273
 ---
 
 # About record retention
@@ -88,8 +89,9 @@ it applies to every site on that server. A site can't change it from the Admin P
 Audit log entries stay until an operator deletes them. Nobody can edit or delete an entry from the
 learning system. The operator runs `prune_audit_log` on the server, with `--older-than` and the
 age in days, or sets `AUDIT_LOG_RETENTION_DAYS` for it to use. The command deletes only the entries
-older than that age. `--dry-run` counts them without deleting. Housekeeping never runs it. See
-[About audit log entries](about-audit-log-entries.md).
+older than that age. `--dry-run` counts them without deleting. Housekeeping never runs it. After a
+prune, the **History starts on** line at the end of the **Audit log** gives the date of the oldest
+entry left. See [About audit log entries](about-audit-log-entries.md).
 
 ## Related pages
 

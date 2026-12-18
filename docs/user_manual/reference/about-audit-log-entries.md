@@ -17,7 +17,13 @@ source_files:
   - freedom_ls/educator_interface/panels/organisation_settings/actions.py
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
-captured: f48fa60c5
+  - freedom_ls/audit_log/admin_hooks.py
+  - freedom_ls/educator_interface/panels/audit_log/scope.py
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
+  - freedom_ls/registration_rules/evaluation.py
+  - freedom_ls/reports/services.py
+  - freedom_ls/role_based_permissions/utils.py
+captured: a4cb51273
 ---
 
 # About audit log entries
@@ -38,7 +44,7 @@ it.
 | When | The moment of the change. |
 | Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. The name is saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
 | What | The kind of change, from the table below. |
-| Target | The learner, cohort, staff member, quiz attempt, organisation or messaging settings the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. |
+| Target | The learner, cohort, staff member, quiz attempt, organisation, messaging settings or Django admin record the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. An entry that belongs to no organisation shows **Site-wide** under its target. |
 | Description | A one-line summary of the details, for the kinds that have one. |
 | Reason | The reason the staff member typed, when the action asked for one. Up to 500 characters. Only staff see it. |
 
@@ -68,8 +74,53 @@ cohort they hold. Entries about the learner alone show to site and organisation 
   settings changed. A change to a course registration's setting shows on the cohort's or
   learner's tab, whichever holds the registration. A change to the organisation's own messaging
   settings shows only on the **Audit log**.
-- **User force deleted** belongs to no organisation, so it shows on no educator screen. The
-  matching **Learner force deleted** entry shows in each organisation the person was a learner in.
+- **Cohort report created** and **Cohort report exported** target the cohort, so they show on
+  the cohort's **History** tab and on the **Audit log**.
+- The matching **Learner force deleted** entry for a **User force deleted** shows in each
+  organisation the person was a learner in.
+
+### Site-wide entries
+
+Some entries belong to no organisation:
+
+- **User force deleted**
+- a role assigned or deactivated on the site or on the system
+- **API key issued** and **API key revoked**
+- **Messaging settings changed** for the whole site
+- a Django admin change to something no organisation owns, such as a person's account
+
+Only site admins see them. They show in every organisation's **Audit log**, marked
+**Site-wide**, with the note **Site-wide entries show in every organisation's log.** above the
+table. Organisation admins and cohort admins never see them, and no **History** tab shows them.
+
+## Where the history starts
+
+The **Audit log** and each **History** tab end, under the last row of the last page, with
+**History starts on** and a date. The date is that of the oldest entry the learning system holds,
+in the site's time zone. The log has no changes from before it. When a **When** filter reaches
+back past that date and nothing matches, the empty table shows the same line.
+
+## Changes made in the Django admin
+
+Adding, changing, deleting and exporting in the Django admin writes an entry, and its
+Description ends **in the Django admin**. A bulk admin action, such as deleting several rows at
+once, writes one entry per row and a **Bulk action completed** summary for each organisation.
+
+Each entry names the fields that changed. It keeps the old and new values only for fields that
+admin allows, such as whether an account is active, an organisation's name, or a registration
+rule's name, course and whether it is enabled. Any other field shows by its name alone, with no
+value. For example, a corrected name reads **First name; Last name in the Django admin**. A
+password change names the password field and never stores the password.
+
+Where a more exact kind exists, the admin writes that instead: issuing an API key writes **API
+key issued**, and changing the site's messaging settings writes **Messaging settings changed**.
+
+## Changes a registration rule makes
+
+When a registration rule registers a learner for a course, or deactivates or reactivates their
+registration, **Who** reads **System** and the Description names the rule, such as **Customer
+Service Basics by rule New starters**. A rule run that changed anything ends with a **Bulk action
+completed** summary, with the rule's name as its reason.
 
 ## Every kind of entry
 
@@ -99,9 +150,9 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Learner registered for course** | The learner | The course. |
-| **Learner course registration reactivated** | The learner | The course, with **(self-registered)** when the learner's own registration did it. |
-| **Learner course registration deactivated** | The learner | The course. |
+| **Learner registered for course** | The learner | The course, then **by rule** and the rule's name when a registration rule did it. |
+| **Learner course registration reactivated** | The learner | The course, with **(self-registered)** when the learner's own registration did it, or **by rule** and the rule's name. |
+| **Learner course registration deactivated** | The learner | The course, then **by rule** and the rule's name when a registration rule did it. |
 | **Learner course registration restarted** | The learner | The course, and **(earlier run through** a cohort**)** when the earlier run came through one. |
 
 ### Course progress
@@ -131,7 +182,7 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Role assigned** | The person | The role **on** the organisation or cohort it covers. |
+| **Role assigned** | The person | The role **on** the organisation, cohort or site it covers, or **on the system**. |
 | **Role deactivated** | The person | The role **on** what it covered. |
 | **Role removed** | The person | The role **on** the cohort it covered. Written when that cohort is deleted. |
 | **Staff member added** | The staff member | None. |
@@ -155,13 +206,13 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Messaging settings changed** | **Messaging settings of** the organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Use default to Open**. For the organisation's **Educators learners can message**, the role names. |
+| **Messaging settings changed** | **Messaging settings of** the site, organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Use default to Open**. For the organisation's **Educators learners can message**, the role names. |
 
 ### Other
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Bulk action completed** | The organisation | How many learners were **changed**, **skipped** and **failed**. Its details list the entries, up to 50, then **and N more**. |
+| **Bulk action completed** | The organisation, or the site for a Django admin action on site-wide rows | How many were **changed**, **skipped** and **failed**. Its details list the entries, up to 50, then **and N more**. |
 | **Import committed** | The organisation | How many rows were **changed**, **skipped** and **failed**. |
 | **Conversation viewed** | The conversation, **for** the learner in it | None. |
 | **Question detail viewed** | The course, the cohort, or the quiz attempt **for** the learner who sat it | Where the questions were shown (**Course preview**, **Cohort report** or **Attempt review**), then the quizzes. |
@@ -169,7 +220,13 @@ row's grey summary says, with example values.
 | **API key issued** | The API key | None. |
 | **API key revoked** | The API key | None. |
 | **Audit log exported** | The organisation | The learner or cohort when one **History** tab was exported, the number of entries, and the filters applied. |
-| **User force deleted** | The person's account | None. Not shown on any educator screen. |
+| **User force deleted** | The person's account | None. A site-wide entry. |
+| **Record created** | The added row, under its name | Each field set, by name, then **in the Django admin**. |
+| **Record changed** | The changed row | Each field that changed: **changed from** the old value **to** the new one where the admin keeps values, the field's name alone otherwise. Rows added, changed or deleted in a form's inline tables are listed too. |
+| **Record deleted** | The deleted row, under the name it had | The kind of row, then **deleted in the Django admin**. |
+| **Records exported** | The site | How many rows, the filters applied, and **with a search** when a search narrowed it. The entry leaves out the search text. |
+| **Cohort report created** | The cohort | None. Written when someone asks for the report. |
+| **Cohort report exported** | The cohort | **From the educator interface** or **From the Django admin**. Each download writes one. |
 
 Your site can add kinds of its own. They show under **Other**, with no description.
 

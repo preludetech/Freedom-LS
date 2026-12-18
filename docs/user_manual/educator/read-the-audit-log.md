@@ -13,6 +13,8 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/panels/audit_log/filters.py
   - freedom_ls/educator_interface/panels/audit_log/targets.py
+  - freedom_ls/educator_interface/panels/audit_log/scope.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/audit_log_intro.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_person.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_who.html
@@ -20,7 +22,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
-captured: 6be80386d
+captured: a4cb51273
 ---
 
 # How to read the audit log
@@ -54,8 +56,9 @@ entries about their cohorts (see [How to read a learner's history](read-a-learne
 ## What the audit log holds
 
 The learning system writes one entry each time a staff member, or the system itself, changes
-something about a learner, a cohort, a course registration or the staff. Nobody can edit or
-delete an entry. A bulk action shows as one summary row.
+something about a learner, a cohort, a course registration or the staff. It also records changes
+made in the Django admin. Nobody can edit or delete an entry. A bulk action shows as one
+summary row.
 [About audit log entries](../reference/about-audit-log-entries.md) lists every kind of entry and
 what its row says.
 
@@ -66,6 +69,11 @@ what its row says.
 | **What** | The kind of change, then a short grey summary when the entry has one. |
 | **Target** | The learner, cohort, staff member or organisation the change was made to. For something a learner owns, such as a quiz attempt, it names that thing, then **for**, then the learner. |
 | The arrow at the start of a row | Opens the row's details: the whole **Description** and the **Reason** the staff member typed. A row with no arrow has nothing more to show. |
+| **Site-wide** under the target | The entry belongs to no organisation, such as an edit to a person's account in the Django admin. Only site admins see these entries, in every organisation's log. |
+| **History starts on** | Under the last row of the last page: the date of the oldest entry. The log holds no changes from before that date. |
+
+A site admin also sees the note **Site-wide entries show in every organisation's log.** above
+the table. Organisation admins never see site-wide entries.
 
 ## Steps
 
@@ -87,14 +95,14 @@ what its row says.
 3. Read the table. The **Audit log** page lists every entry in the organisation, newest first,
    25 to a page.
 
-   ![The Audit log page: a table with When, Who, What and Target columns. Rows include two role assignments, a course restart and extra quiz attempts.](../images/educator-read-the-audit-log-03.png)
+   ![The Audit log page: a table with When, Who, What and Target columns. The top row, Record changed in the Django admin, is marked Site-wide.](../images/educator-read-the-audit-log-03.png)
 
-   *As Amara Okafor: each row names when, who, what and to whom.*
+   *As Amara Okafor: each row names when, who, what and to whom. The top row is a site-wide change to a person's account.*
 
    On a phone: each entry is a card, with **When**, **Who** and **Target** under the kind of
    change.
 
-   ![The Audit log on a phone, shown as cards. The first card, Role assigned, is outlined.](../images/educator-read-the-audit-log-03-phone.png)
+   ![The Audit log on a phone, shown as cards. The first card, Record changed, marked Site-wide, is outlined.](../images/educator-read-the-audit-log-03-phone.png)
 
    *As Amara Okafor, on a phone: the arrow beside the kind of change opens the card's details.*
 
@@ -116,7 +124,7 @@ what its row says.
 
 5. Select the arrow at the start of the row you want to read.
 
-   ![The Audit log filtered to Learner deactivated, with five rows. The arrow at the start of Zinhle Dlamini's row is outlined.](../images/educator-read-the-audit-log-05.png)
+   ![The Audit log filtered to Learner deactivated, with one row for Zinhle Dlamini. Its arrow is outlined. History starts on 4 Aug 2025 sits below.](../images/educator-read-the-audit-log-05.png)
 
    *As Amara Okafor: the chip above the table shows the filter. Select its cross to remove it.*
 
