@@ -615,6 +615,7 @@ def _run_in_batches[PK: (UUID, int)](
         # One transaction per batch, re-reading the rule under a row lock, so a
         # rule disabled or a switch turned off mid-run takes effect at the next
         # batch rather than after the whole organisation.
+        part = run.part() if run else None
         with transaction.atomic():
             rule = (
                 RegistrationRule._base_manager.select_for_update(no_key=True)
@@ -623,7 +624,9 @@ def _run_in_batches[PK: (UUID, int)](
             )
             if rule is None or not rules_enabled_for(rule.organisation_id):
                 return result
-            result = result.merged_with(step(rule, list(batch), run))
+            result = result.merged_with(step(rule, list(batch), part))
+        if run and part:
+            run.merge(part)
     # update(), not save(): a finished run is not an edit of the rule.
     RegistrationRule._base_manager.filter(pk=rule_id, site_id=site_id).update(
         last_evaluated_at=started_at
@@ -650,13 +653,20 @@ def evaluate_rule(rule_id: UUID, site_id: int) -> EvaluationResult:
             None,
         )
     run = RunSummaries(rule.site)
-    result = _run_in_batches(
-        rule_id, site_id, started_at, _register_scope(rule, state), _register_step, run
-    )
-    # After the batches, and even when a mid-run switch stopped them early:
-    # the batches that finished committed their entries.
-    run.write(actor=None, reason=rule.name)
-    return result
+    try:
+        return _run_in_batches(
+            rule_id,
+            site_id,
+            started_at,
+            _register_scope(rule, state),
+            _register_step,
+            run,
+        )
+    finally:
+        # Even when a mid-run switch stopped the batches or one raised: the
+        # batches that finished committed their entries, which show on the
+        # organisation's Audit log only under a summary.
+        run.write(actor=None, reason=rule.name)
 
 
 def evaluate_learner(learner_id: UUID, site_id: int) -> EvaluationResult:

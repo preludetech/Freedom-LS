@@ -14,3 +14,7 @@ class RecommendedCourseAdmin(SiteAwareModelAdmin):
     list_filter: list[str | type[admin.SimpleListFilter]] = ["created_at"]
     readonly_fields = ["created_at"]
     exclude = ["site"]
+
+    def audit_target_label(self, obj: RecommendedCourse) -> str:
+        """Names the user as every other user entry does, not by email."""
+        return f"Course recommendation for {obj.user.display_name}: {obj.course.title}"

@@ -170,6 +170,16 @@ class RunSummaries:
     def count(self, bulk_action: str, organisation: Organisation | None) -> None:
         self._changed[(bulk_action, organisation)] += 1
 
+    def part(self) -> RunSummaries:
+        """A counter for one transaction of the run, under the run's id. Merge
+        it once that transaction commits, so a rolled-back one counts nothing."""
+        part = RunSummaries(self._site)
+        part.run_id = self.run_id
+        return part
+
+    def merge(self, part: RunSummaries) -> None:
+        self._changed.update(part._changed)
+
     def write(self, actor: User | None, reason: str = "") -> None:
         for (bulk_action, organisation), changed in self._changed.items():
             record_run_summary(

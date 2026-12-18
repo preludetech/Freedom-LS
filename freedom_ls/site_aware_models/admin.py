@@ -168,7 +168,12 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
                 return str(choice["display"])
         lookup_kwarg = getattr(filter_spec, "lookup_kwarg", None)
         lookup_choices = getattr(filter_spec, "lookup_choices", None)
-        value = filter_spec.used_parameters.get(lookup_kwarg) if lookup_kwarg else None
+        value: object = (
+            filter_spec.used_parameters.get(lookup_kwarg) if lookup_kwarg else None
+        )
+        # Django's field filters keep each parameter as the list of its values.
+        if isinstance(value, list):
+            value = value[-1] if value else None
         if value is None or lookup_choices is None:
             return None
         for pk_value, text in lookup_choices:

@@ -411,6 +411,20 @@ def _record_export(
     return rows.exclude(pk=entry.pk)
 
 
+_RunKey = tuple[UUID, UUID | None, str | None]
+
+
+def _summary_key(row: AuditLogEntry) -> _RunKey:
+    """The run, organisation and, when the summary names one, bulk action
+    whose per-object entries a summary row lists."""
+    bulk_action = row.details.get("bulk_action")
+    return (
+        cast(UUID, row.run_id),
+        row.organisation_id,
+        bulk_action if isinstance(bulk_action, str) else None,
+    )
+
+
 class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
     empty_message = "Nothing has been recorded for this organisation yet."
 
@@ -441,35 +455,47 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
             )
             return page_obj
         # A run's entries belong to its summary's own organisation (none, for
-        # a site-level summary), so a run that spans organisations never mixes them.
+        # a site-level summary), so a run that spans organisations never mixes
+        # them. A summary naming its bulk action lists only that action's
+        # entries: one rule run writes a summary per action it took.
         in_runs = Q()
-        for run_id, organisation_id in {
-            (row.run_id, row.organisation_id) for row in summaries
-        }:
-            in_runs |= Q(run_id=run_id, organisation_id=organisation_id)
+        for run_id, organisation_id, action in {_summary_key(row) for row in summaries}:
+            in_run = Q(run_id=run_id, organisation_id=organisation_id)
+            in_runs |= in_run if action is None else in_run & Q(action=action)
         per_object = AuditLogEntry.objects.filter(in_runs).exclude(
             action__in=SUMMARY_ACTIONS
         )
-        entries_by_run: dict[tuple[UUID, UUID | None], list[AuditLogEntry]] = {}
+        entries_by_run: dict[_RunKey, list[AuditLogEntry]] = {}
         for entry in per_object.annotate(
             position=Window(
                 RowNumber(),
-                partition_by=[F("run_id"), F("organisation_id")],
+                partition_by=[F("run_id"), F("organisation_id"), F("action")],
                 order_by=[F("created_at").desc(), F("id").desc()],
             )
         ).filter(position__lte=RUN_ROWS_KEPT):
-            key = (cast(UUID, entry.run_id), entry.organisation_id)
+            key = (cast(UUID, entry.run_id), entry.organisation_id, entry.action)
             entries_by_run.setdefault(key, []).append(entry)
-        totals = {
-            (run_id, organisation_id): total
-            for run_id, organisation_id, total in per_object.values_list(
-                "run_id", "organisation_id"
+        totals: dict[_RunKey, int] = {
+            (run_id, organisation_id, action): total
+            for run_id, organisation_id, action, total in per_object.values_list(
+                "run_id", "organisation_id", "action"
             ).annotate(total=Count("pk"))
         }
         for row in summaries:
-            key = (row.run_id, row.organisation_id)
-            row.run_entries = entries_by_run.get(key, [])
-            row.run_entry_total = totals.get(key, 0)
+            run_id, organisation_id, action = _summary_key(row)
+            keys = [
+                key
+                for key in totals
+                if key[:2] == (run_id, organisation_id)
+                and (action is None or key[2] == action)
+            ]
+            entries = sorted(
+                (entry for key in keys for entry in entries_by_run.get(key, [])),
+                key=lambda entry: (entry.created_at, entry.id),
+                reverse=True,
+            )
+            row.run_entries = entries[:RUN_ROWS_KEPT]
+            row.run_entry_total = sum(totals[key] for key in keys)
             row.run_entries_more = row.run_entry_total - len(row.run_entries)
         _attach_people(
             request,

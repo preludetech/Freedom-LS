@@ -210,6 +210,36 @@ def test_a_run_summary_lists_and_counts_only_its_own_organisations_entries(
 
 
 @pytest.mark.django_db
+def test_each_summary_of_a_run_lists_only_the_entries_of_its_own_action(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    run_id = uuid4()
+    for action, count in (("registration.added", 3), ("registration.deactivated", 2)):
+        for _ in range(count):
+            AuditLogEntryFactory(
+                target=organisation,
+                organisation=organisation,
+                action=action,
+                run_id=run_id,
+            )
+        AuditLogEntryFactory(
+            target=organisation,
+            action="bulk_action.completed",
+            run_id=run_id,
+            details={
+                "counts": {"changed": count, "skipped": 0, "failed": 0},
+                "bulk_action": action,
+            },
+        )
+
+    document = _audit_log_document(staff_client, organisation)
+
+    details = document.cssselect("tbody tr[data-row-detail]")
+    assert sorted(len(detail.cssselect("li")) for detail in details) == [2, 3]
+
+
+@pytest.mark.django_db
 def test_a_site_level_run_summary_lists_only_site_level_run_entries(
     staff_client: Client,
 ):

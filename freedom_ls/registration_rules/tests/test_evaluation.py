@@ -2104,6 +2104,37 @@ def test_a_batch_that_raises_after_writing_entries_rolls_them_back(
 
 
 @pytest.mark.django_db
+def test_a_run_that_fails_in_a_later_batch_summarises_the_batches_it_committed(
+    mock_site_context, settings, monkeypatch
+):
+    # Arrange
+    settings.REGISTRATION_RULE_BATCH_SIZE = 2
+    rule = _enabled_rule()
+    LearnerFactory.create_batch(4, organisation=rule.organisation)
+    drop_ambient_request()
+    write_entry = evaluation.record_learner_entry
+    calls: list[int] = []
+
+    def fail_on_the_third(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 3:
+            raise RuntimeError("the second batch fails")
+        write_entry(*args, **kwargs)
+
+    monkeypatch.setattr(evaluation, "record_learner_entry", fail_on_the_third)
+
+    # Act
+    with pytest.raises(RuntimeError):
+        evaluate_rule(rule.pk, rule.site_id)
+
+    # Assert
+    summary = _summaries().get()
+    entries = _rule_entries()
+    assert (summary.details["counts"]["changed"], entries.count()) == (2, 2)
+    assert {entry.run_id for entry in entries} == {summary.run_id}
+
+
+@pytest.mark.django_db
 def test_a_run_that_changes_nothing_writes_no_summary(title_rule, unmatched_learner):
     # Arrange
     drop_ambient_request()

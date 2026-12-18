@@ -83,6 +83,11 @@ class SiteAwareEmailAddressAdmin(AuditedAdminMixin[EmailAddress], EmailAddressAd
         site: Site = obj.user.site
         return site
 
+    def audit_target_label(self, obj: EmailAddress) -> str:
+        """Names the address by its user, so the entry holds no address."""
+        name: str = obj.user.display_name
+        return f"Email address of {name}"
+
     def get_queryset(self, request: HttpRequest) -> QuerySet[EmailAddress]:
         queryset: QuerySet[EmailAddress] = super().get_queryset(request)
         return queryset.filter(user__in=User.objects.all())

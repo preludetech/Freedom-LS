@@ -419,7 +419,9 @@ def test_admin_user_forms_render_no_fls_show_hide_widget(staff_client: Client) -
 def test_an_email_address_edit_takes_the_users_site_and_stores_no_address(
     staff_client, mock_site_context
 ):
-    address = EmailAddressFactory(verified=False)
+    address = EmailAddressFactory(
+        verified=False, user__first_name="Ann", user__last_name="Lee"
+    )
 
     staff_client.post(
         reverse("admin:account_emailaddress_change", args=[address.pk]),
@@ -428,10 +430,11 @@ def test_an_email_address_edit_takes_the_users_site_and_stores_no_address(
 
     [entry] = AuditLogEntry.objects.filter(action="record.changed")
     email = str(address.email)
-    assert (entry.site_id, email in str(entry.details)) == (
-        address.user.site_id,
-        False,
-    )
+    assert (
+        entry.site_id,
+        email in str(entry.details),
+        email in entry.target_label,
+    ) == (address.user.site_id, False, False)
 
 
 _NO_CONSENT_ROWS = {

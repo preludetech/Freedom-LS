@@ -139,11 +139,12 @@ def test_the_description_gives_the_count_filters_search_and_where(staff_client, 
 
 class _FormOnlyFilter:
     """A filter whose choices are one form and carry no ``selected`` flag, as
-    Unfold's related dropdown filter yields them."""
+    Unfold's related dropdown filter yields them. Its parameter value is a
+    list, as Django's field filters store it."""
 
     def __init__(self, value: str | None, lookup_choices: list[tuple[int, str]] | None):
         self.lookup_kwarg = "course__id__exact"
-        self.used_parameters = {} if value is None else {self.lookup_kwarg: value}
+        self.used_parameters = {} if value is None else {self.lookup_kwarg: [value]}
         if lookup_choices is not None:
             self.lookup_choices = lookup_choices
 
