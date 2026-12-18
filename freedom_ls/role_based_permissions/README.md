@@ -183,6 +183,8 @@ Checks:
 
 2. **Role assignment** — Calling `assign_*_role()` creates (or reactivates) a role assignment record and syncs guardian permissions. Assignments use soft-delete (`is_active=False`) rather than hard deletion.
 
+   Every assign and deactivate, at all three scopes, writes a `role.assigned` or `role.deactivated` audit entry, and only when the row changed. A system role entry is site-level: it has no organisation and reads "on the system".
+
 3. **Permission sync** — When syncing, the system computes the desired permissions from all active roles, compares against current guardian permissions, and applies the diff. Only permissions matching the target object's content type are synced (a guardian requirement).
 
 4. **Permission checking** — Application code checks permissions through Django/guardian's standard API. The role system is transparent at check time.
