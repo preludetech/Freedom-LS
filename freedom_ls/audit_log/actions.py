@@ -99,7 +99,7 @@ def _value_text(value: object) -> object:
 def _field_clauses(details: Mapping[str, object]) -> list[str]:
     """One clause per item of `details["fields"]`: "<label> changed from <old>
     to <new>" when both values were stored, "<label> set to <value>" when only
-    a new one was, the label and its `change` when that was stored, the label
+    a new one, or a `value` (stored on create), was, the label and its `change` when that was stored, the label
     alone otherwise. Each item carries its own label, so this module needs
     nothing from the app that wrote it."""
     fields = details.get("fields")
@@ -117,8 +117,9 @@ def _field_clauses(details: Mapping[str, object]) -> list[str]:
                 f"{label} changed from {_value_text(item['old'])}"
                 f" to {_value_text(item['new'])}"
             )
-        elif "new" in item:
-            clauses.append(f"{label} set to {_value_text(item['new'])}")
+        elif "new" in item or "value" in item:
+            value = item["new"] if "new" in item else item["value"]
+            clauses.append(f"{label} set to {_value_text(value)}")
         else:
             clauses.append(str(label))
     return clauses

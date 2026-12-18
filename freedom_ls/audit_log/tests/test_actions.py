@@ -486,6 +486,32 @@ def test_record_created_describes_each_field_and_where_it_was_made(
     assert entry.description == expected
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (True, "Is staff set to True"),
+        (False, "Is staff set to False"),
+        (0, "Is staff set to 0"),
+        (None, "Is staff set to (empty)"),
+        ("", "Is staff set to (empty)"),
+        ("hi", "Is staff set to hi"),
+    ],
+)
+def test_record_created_shows_the_value_stored_for_a_field(
+    mock_site_context: object, value: object, expected: str
+) -> None:
+    """An add entry stores `value`, which used to be dropped, leaving the label alone."""
+    entry = AuditLogEntryFactory.build(
+        action="record.created",
+        details={
+            "fields": [{"field": "is_staff", "label": "Is staff", "value": value}]
+        },
+    )
+
+    assert entry.description == expected
+
+
 def test_record_changed_and_deleted_are_registered_under_other() -> None:
     labels = {
         code: (get_audit_action(code).label, get_audit_action(code).group)

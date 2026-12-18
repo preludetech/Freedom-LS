@@ -307,6 +307,19 @@ def test_a_create_stores_value_for_an_allowlisted_field(admin_client):
     ]
 
 
+def test_the_description_of_a_create_names_the_allowed_value(admin_client):
+    """An add entry used to read "Note", leaving out what the note was set to."""
+    admin_client.post(
+        _add_url(),
+        {"name": "Sprocket", "colour": "red", "note": "hi", **_inline_payload()},
+    )
+
+    [entry] = _entries()
+    assert entry.description == (
+        "Widget name; Colour; Note set to hi in the Django admin"
+    )
+
+
 def test_a_foreign_key_stores_the_related_objects_text(admin_client, widget):
     other = StubWidget.objects.create(name="Gear")
 
