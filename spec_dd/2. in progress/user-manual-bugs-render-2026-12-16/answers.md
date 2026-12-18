@@ -10,3 +10,4 @@ Asked by `/sdd:start` before the spec was written.
 - Q: Should DemoDev get a logo in the seeds (A7)? → A: No, it keeps its initials tile. (asked at the end of the spec review)
 - Q: Demo courses keep their names, so what does the manual do about them? → A: Manual flows show only courses the seeds create, never demo courses. Demo content is exempt from being realistic. (asked at the end of the spec review)
 - Q: Section D roughly doubles this spec. Keep it here or split it into its own spec? → A: Keep it in this spec. (asked after the spec review)
+- Q: What should the pictures in the seeded "add media to a topic" course be, with no workplace photographs in the repo? → A: Drawn images made with code (a labelled delivery note and a damaged-carton diagram), committed under `freedom_ls/qa_helpers/fixtures/seeded_courses/`. (asked at the end of the plan)
