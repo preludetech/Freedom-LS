@@ -7,8 +7,9 @@ from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.import_export.forms import ExportForm
 
 from django.contrib import admin
+from django.contrib.admin import ListFilter
 from django.contrib.admin.exceptions import NotRegistered
-from django.contrib.admin.views.main import SEARCH_VAR
+from django.contrib.admin.views.main import SEARCH_VAR, ChangeList
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db.models import Model, QuerySet
@@ -142,14 +143,7 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
                 for parameter in filter_spec.expected_parameters()
             ):
                 continue
-            selected = next(
-                (
-                    str(choice["display"])
-                    for choice in filter_spec.choices(changelist)
-                    if choice["selected"]
-                ),
-                None,
-            )
+            selected = self._selected_choice_text(filter_spec, changelist)
             if selected is None:
                 values = [
                     request.GET[parameter]
@@ -160,6 +154,27 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
             title = str(filter_spec.title)
             labels.append({"label": title[:1].upper() + title[1:], "value": selected})
         return labels
+
+    @staticmethod
+    def _selected_choice_text(
+        filter_spec: ListFilter, changelist: ChangeList
+    ) -> str | None:
+        """The text of the choice the filter has selected, or None when it
+        cannot say. Some filters (a dropdown over a related model) yield a form
+        and no ``selected`` flag, so those fall back to the related object's
+        text, matched on the value in the filter's own parameter."""
+        for choice in filter_spec.choices(changelist):
+            if choice.get("selected"):
+                return str(choice["display"])
+        lookup_kwarg = getattr(filter_spec, "lookup_kwarg", None)
+        lookup_choices = getattr(filter_spec, "lookup_choices", None)
+        value = filter_spec.used_parameters.get(lookup_kwarg) if lookup_kwarg else None
+        if value is None or lookup_choices is None:
+            return None
+        for pk_value, text in lookup_choices:
+            if str(pk_value) == str(value):
+                return str(text)
+        return None
 
 
 class GuardedSiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin, GuardedModelAdmin):

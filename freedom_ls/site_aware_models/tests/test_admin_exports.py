@@ -21,7 +21,10 @@ from freedom_ls.site_aware_models.admin_exports import (
     IsoDateWidget,
     SpreadsheetBooleanWidget,
 )
-from freedom_ls.site_aware_models.tests.admin_export_stubs import StubExportRow
+from freedom_ls.site_aware_models.tests.admin_export_stubs import (
+    StubExportRow,
+    StubExportRowAdmin,
+)
 
 pytestmark = [
     pytest.mark.django_db,
@@ -132,6 +135,35 @@ def test_the_description_gives_the_count_filters_search_and_where(staff_client, 
     assert _entry().description == (
         "2 rows, filtered by Colour: red, with a search in the Django admin"
     )
+
+
+class _FormOnlyFilter:
+    """A filter whose choices are one form and carry no ``selected`` flag, as
+    Unfold's related dropdown filter yields them."""
+
+    def __init__(self, value: str | None, lookup_choices: list[tuple[int, str]] | None):
+        self.lookup_kwarg = "course__id__exact"
+        self.used_parameters = {} if value is None else {self.lookup_kwarg: value}
+        if lookup_choices is not None:
+            self.lookup_choices = lookup_choices
+
+    def choices(self, changelist: object) -> list[dict[str, object]]:
+        return [{"form": object()}]
+
+
+def test_a_filter_whose_choices_lack_selected_is_worded_from_the_related_text():
+    filter_spec = _FormOnlyFilter("2", [(1, "Algebra"), (2, "Geometry")])
+
+    assert StubExportRowAdmin._selected_choice_text(filter_spec, object()) == "Geometry"
+
+
+def test_a_filter_whose_choices_lack_selected_and_text_falls_back_to_none():
+    for filter_spec in (
+        _FormOnlyFilter("9", [(1, "Algebra")]),
+        _FormOnlyFilter("2", None),
+        _FormOnlyFilter(None, [(1, "Algebra")]),
+    ):
+        assert StubExportRowAdmin._selected_choice_text(filter_spec, object()) is None
 
 
 def _rows(body: str) -> list[list[str]]:
