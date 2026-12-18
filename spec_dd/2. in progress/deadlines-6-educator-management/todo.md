@@ -26,7 +26,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: Placement rows for Set deadline, Extend deadline, Revoke, Pause course, Resume course, Edit deadlines, Extend for cohort and bulk Extend deadlines; the learner course page's panel list (new `deadlines` panel); the Courses tab link rule (links for `view_deadlines` holders); and the Visual checklist (spec "Documentation and downstream")
+- [ ] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: Placement rows for Set deadline, Extend deadline, Revoke, Pause course, Resume course, Edit deadlines, Extend for cohort and bulk Extend deadlines; the learner course page's panel list (new `pause`, `deadlines` and `extensions` panels); the Courses tab link rule (links for `view_deadlines` holders); and the Visual checklist (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
