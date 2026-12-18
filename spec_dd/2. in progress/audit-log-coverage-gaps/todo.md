@@ -30,6 +30,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Refresh the manual flow read-the-audit-log (affected by freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html)
 - [x] (cmd) Refresh the manual flow read-a-learners-history (affected by freedom_ls/educator_interface/panels/audit_log/data_table_panels.py)
+- [x] (cmd) Refresh the manual flow force-delete-a-user (affected by freedom_ls/site_aware_models/admin.py)
+- [x] (cmd) Refresh the manual flow open-a-cohort-report (affected by freedom_ls/educator_interface/panels/cohort/report_download.py)
 - [x] (cmd) Update `freedom_ls/audit_log/README.md` (from `1. spec.md`, Vocabulary and Django admin hooks): the six `record.*`/`report.*` rows in the action table, the `via` key, the `rule` key on registration entries, the `site` value of `owner` on `messaging_config.changed`, the new site-level entries, and the `site_aware_models`/`accounts` → `audit_log` edges in the dependency list
 - [x] (cmd) Add the nouns `record` and `report` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` ("Changes"), with the meanings in `1. spec.md`'s Terminology table, and note the narrowed `record` under the words already taken
 - [x] (cmd) Update `freedom_ls/role_based_permissions/README.md` (from `1. spec.md`, Documentation and downstream): system role assign and deactivate now write audit entries
