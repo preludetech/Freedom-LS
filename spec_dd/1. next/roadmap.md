@@ -245,18 +245,15 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
 ![Deadlines](roadmap_diagrams/deadlines.svg)
 
 **Notes**
-- `deadlines-4-learner-self-pause`, `deadlines-5-reminders`, `deadlines-6-educator-management` and `deadlines-7-educator-at-risk` run in parallel.
-- Collision: `deadlines-7-educator-at-risk` edits `reports/at_risk.py`.
+- `deadlines-6-educator-management` and `deadlines-7-educator-at-risk` run in parallel.
 - Decided: pause stops the clock and nothing opens while paused. Learners self-pause with no approval. Once a time limit ends access, only staff can restore it. Policy lives in the Django admin.
 - Assumed: a deadline attaches to the placement (`ContentCollectionItem`). The start is `CourseProgress.created_at`. The most permissive deadline wins. Ending access leaves `is_active` alone.
 - Assumed notifications: staff pauses and extensions notify the learner; self-pauses don't. Reminders stay in-app until `user-communication-2-notification-email` lands.
 - Settled in code:
   - Records: `CoursePause` (one open per course progress record, with a reason, optional planned resume date and the resume fields) and `DeadlineExtension` (`days` on a collection item, the time limit or the whole course). Staff act on the course progress record through `pause_course`, `resume_course`, `announce_planned_resume` and `extend_deadline` in `freedom_ls/deadlines/actions.py`.
   - Shift rule: whole days, rounded up, added to the deadline's local date. It is computed when read, never stored, and an open pause counts up to now. It applies to an item only if the item was unmet when the shift began. Extensions stack by addition.
-  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited (`deadlines-4-learner-self-pause`).
-- Open questions:
-  - reminder offsets and the educator rollup (`deadlines-5-reminders`);
-  - the due-soon window (`deadlines-7-educator-at-risk`).
+  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited.
+- Open: the due-soon window (`deadlines-7-educator-at-risk`).
 - Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
 
 ## Forms and applications
@@ -373,8 +370,7 @@ Developer tooling, deployment and downstream fixes.
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
 **Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
-- `qa-declaration-scenario-first-run-error`: `qa_create_fresh_course_learners` once raised the same `LearnerCourseRegistration.DoesNotExist` on a first run; its fix may show the cause.
+- `housekeeping-sentry-cron-checkin`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
 
 ## Registration rules
 
@@ -415,11 +411,10 @@ Cut the time and machine load of test runs so several worktrees can work at once
 ![Faster test runs](roadmap_diagrams/faster-test-runs.svg)
 
 **Notes**
-- Every spec can start now and run in parallel, except `faster-test-runs-7-claude-cloud-test-runs` and the two below.
-- `faster-test-runs-11-record-failed-full-runs` extends the record `faster-test-runs-12-reliable-full-run-record` makes reliable; `faster-test-runs-13-checkpoint-shared-paths` changes the test selector.
+- Every spec except `faster-test-runs-7-claude-cloud-test-runs` can start now and run in parallel.
+- `faster-test-runs-11-record-failed-full-runs` extends the full-run record; `faster-test-runs-13-checkpoint-shared-paths` changes the test selector.
 - Suggested order by saving: `faster-test-runs-2-reuse-test-database` first, then the rest.
 - `faster-test-runs-7-claude-cloud-test-runs` waits on the others because the owner wants it only if they are not enough.
-- Collision shares code: both may change the test runner.
 - Decision: generic `sdd` and `ds` plugins stay generic; project values reach them through per-project configuration.
 - Decision: no spec reduces what is tested without naming the test that still covers it.
 - Assumption: every spec reports its before and after timings against `faster-test-runs/research_test_timings.md`.
@@ -475,8 +470,7 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - Decided: deactivate, never delete. Admins grant only their own level and below, inside their own scope. Only `site_admin` grants `site_admin`.
 - `admin-dashboard-signal-cards` and `staff-person-profile-by-email` are pull-ins from First-Class-LMS; `staff-person-profile-by-email` must settle its app and access first.
 - Access rules: anything outside the user's scope returns 404. An action the user has lost permission for returns 403 with a message. Controls the user can't use are hidden. No new dependencies.
-- `educator-interface-data-table-columns-and-filters` waits for the panel framework package and lands in it.
-- Collision shares code: both change the learner quick view and learner page.
+- `educator-interface-data-table-columns-and-filters` lands in the `django-panel-framework` package.
 - Designs needed before `/sdd:spec_from_idea`: every columns, staff and message spec names its screens under Resources.
 - References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`.
 
@@ -531,7 +525,7 @@ Find tests that pass without checking what they should, by mutating code with mu
 - The norm they implement is "When to run it" in `docs/how tos/mutation-testing.md`: per spec on changed logic, plus a weekly one-app sweep.
 - Settled: one child only, never in CI or the normal test runs, no mutation-score threshold.
 - Out of scope: django-panel-framework, control_plane_plugins scripts, parallel children.
-- References: `spec_dd/2. in progress/mutation-testing/findings.md`.
+- References: `spec_dd/3. done/2026-12-14_19:03_mutation-testing/findings.md`.
 
 ## Content repos
 
