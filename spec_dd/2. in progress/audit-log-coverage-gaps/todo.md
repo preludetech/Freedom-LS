@@ -18,17 +18,22 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 - [x] (cmd) Route the report admin change page's file link through the audited download, so every admin download writes `report.exported`
 - [x] (cmd) Leave the messaging flags out of the `record.created` entry a site messaging config add writes, matching changes
+- [ ] (cmd) Fix `record.created` descriptions: `admin_hooks._field_entry` stores an allowed value under `value`, but `actions._field_clauses` renders only `new`, so add entries never show allowed values
+- [ ] (cmd) Show a user's name, not their email, as the target of a Django-admin `record.*` entry on a user (matching how `role.assigned` names user targets)
+- [ ] (cmd) Make the `record.exported` description name the admin's filters in words, not raw lookups like `is_staff__exact=1`
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) Update `freedom_ls/audit_log/README.md` (from `1. spec.md`, Vocabulary and Django admin hooks): the six `record.*`/`report.*` rows in the action table, the `via` key, the `rule` key on registration entries, the `site` value of `owner` on `messaging_config.changed`, the new site-level entries, and the `site_aware_models`/`accounts` → `audit_log` edges in the dependency list
-- [ ] (cmd) Add the nouns `record` and `report` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` ("Changes"), with the meanings in `1. spec.md`'s Terminology table, and note the narrowed `record` under the words already taken
-- [ ] (cmd) Update `freedom_ls/role_based_permissions/README.md` (from `1. spec.md`, Documentation and downstream): system role assign and deactivate now write audit entries
-- [ ] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` "Audit log and History tables" (from `1. spec.md`, Site-level entries and "History starts on"): site-wide rows and their note for site-level admins, no site-level entry on History tabs, and the "History starts on" line
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Refresh the manual flow read-the-audit-log (affected by freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html)
+- [x] (cmd) Refresh the manual flow read-a-learners-history (affected by freedom_ls/educator_interface/panels/audit_log/data_table_panels.py)
+- [x] (cmd) Update `freedom_ls/audit_log/README.md` (from `1. spec.md`, Vocabulary and Django admin hooks): the six `record.*`/`report.*` rows in the action table, the `via` key, the `rule` key on registration entries, the `site` value of `owner` on `messaging_config.changed`, the new site-level entries, and the `site_aware_models`/`accounts` → `audit_log` edges in the dependency list
+- [x] (cmd) Add the nouns `record` and `report` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` ("Changes"), with the meanings in `1. spec.md`'s Terminology table, and note the narrowed `record` under the words already taken
+- [x] (cmd) Update `freedom_ls/role_based_permissions/README.md` (from `1. spec.md`, Documentation and downstream): system role assign and deactivate now write audit entries
+- [x] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` "Audit log and History tables" (from `1. spec.md`, Site-level entries and "History starts on"): site-wide rows and their note for site-level admins, no site-level entry on History tabs, and the "History starts on" line
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
