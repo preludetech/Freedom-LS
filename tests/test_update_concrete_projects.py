@@ -63,7 +63,7 @@ PROMPTS_BY_DESIGN = [
 
 
 def allow_pattern_to_regex(pattern: str) -> re.Pattern[str]:
-    """An inner `*` stands for one placeholder word, a trailing `*` for the rest of the line.
+    """A `*` matches any run of characters, spaces included, as Claude Code's wildcard does.
 
     A trailing `:*` is Claude Code's prefix form: the command, then optionally its arguments.
     """
@@ -71,7 +71,7 @@ def allow_pattern_to_regex(pattern: str) -> re.Pattern[str]:
         return re.compile(re.escape(pattern.removesuffix(":*")) + r"(?: .*)?")
     trailing = pattern.endswith("*")
     body = pattern.removesuffix("*")
-    regex = r"\S+".join(re.escape(part) for part in body.split("*"))
+    regex = r".+".join(re.escape(part) for part in body.split("*"))
     return re.compile(regex + (".*" if trailing else ""))
 
 
@@ -99,7 +99,6 @@ def test_config_local_template_has_an_empty_concrete_projects_section() -> None:
         "Bash(git -C * log*)",
         "Bash(git -C * diff*)",
         "Bash(git -C * fetch origin main)",
-        "Bash(git -C * submodule status*)",
         "Bash(git -C * remote get-url *)",
         "Bash(git -C * add *)",
         "Bash(git -C * branch --show-current)",
@@ -112,7 +111,7 @@ def test_config_local_template_has_an_empty_concrete_projects_section() -> None:
         "Bash(uv run --directory * python manage.py check*)",
         "Bash(uv run --directory * python manage.py makemigrations --check*)",
         "Bash(uv run --directory * git commit *)",
-        "Bash(uv sync --directory *)",
+        "Bash(uv sync *)",
         "Bash(npm --prefix * run tailwind_build*)",
         "Bash(claude_plugins/fls-dev/scripts/concrete_pointer_move.sh:*)",
         "Bash(claude_plugins/fls-dev/scripts/concrete_rollback.sh:*)",
