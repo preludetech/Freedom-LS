@@ -200,8 +200,8 @@ No screenshot.
 - **FIXED** (commit: 191277dcf) — B4: The Extend preview logs an hx-disabled-elt console error on every request
 - **FIXED** (commit: 770c89887) — B5: Deadline override audit text prints the literal word None for a missing override
 - **FIXED** (commit: dd1743b4e) — B6: The Edit deadlines dialog column header row never shows (the local Tailwind build was stale; rebuilt, and a test now checks the compiled stylesheet has `md:grid`)
-- **UNRESOLVED** — B7: The bulk extend form refresh wipes a Reason typed during the refresh (reason: the cause is in django-panel-framework's bulk picker: the whole picker re-renders on `change`, Confirm posts hidden copies of the fields from the last refresh, and focus jumps to Cancel after each refresh. The fix belongs in the package worktree)
-- **UNRESOLVED** — B8: The Deadlines column header shows on the cohort Courses tab for staff without view_deadlines (reason: the QA plan and the implementation plan disagree; the plan chose an always-declared column that renders empty)
+- **FIXED** (commit: django-panel-framework 5550b12 and db4c3f7, pinned in FLS) — B7: The bulk extend form refresh wipes a Reason typed during the refresh. Confirm now posts the live picker fields; a refresh keeps fields edited while it was in flight, leaves focus in the field, and refreshes once more so the title and preview match the fields — after the fix: ![](screenshots/fixed/fixed-b7-before-confirm-desktop.png) ![](screenshots/fixed/fixed-b7-result-desktop.png)
+- **FIXED** (commit: 0afab0415) — B8: The Deadlines column header shows on the cohort Courses tab for staff without view_deadlines (decided: hide it, as the QA plan says) — after the fix: ![](screenshots/fixed/fixed-b8-moderator-desktop.png) ![](screenshots/fixed/fixed-b8-moderator-tablet.png) ![](screenshots/fixed/fixed-b8-moderator-mobile.png)
 - Test run after the fixes (targeted over fdfdab16b..HEAD): 23391 passed, 0 failed, 118 skipped.
 
 ## General notes
@@ -216,4 +216,4 @@ No screenshot.
 - **Unrelated files in the screenshots folder.** The folder holds files from an earlier session (timestamps 08:34 to 08:37) and one unreferenced PNG (`page-2026-12-17T17-35-00-288Z.png`), probably an intermediate state from 7.3.
 
 status: ok
-reason: 8 bugs — 6 fixed, 2 unresolved; report rendered, screenshots verified
+reason: 8 bugs — 8 fixed, 0 unresolved; report rendered, screenshots verified
