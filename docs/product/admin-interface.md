@@ -1,6 +1,6 @@
 # Admin Interface
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-18_
 
 ## Summary
 
@@ -24,6 +24,7 @@ _Last updated: 2026-12-14_
 - Webhook endpoints have a test-send action for verifying configuration without waiting for a real event.
 - API keys are issued and revoked in the admin. A key's text is shown once, when it is issued, and a key cannot be deleted. See [API Keys](#api-keys).
 - Users cannot be deleted in the admin the ordinary way: the record is kept and the user is deactivated instead. Only a superuser can force delete users, or a learner, after a confirmation page that lists what will be erased and requires a reason. Each force delete is recorded in the audit log. See [Deleting Users](#deleting-users).
+- Changes made in the admin are recorded in the audit log: records added, changed, deleted and exported, inline changes, and bulk actions. By default an entry names the fields that changed without their old and new values; each admin chooses which fields keep values. See [Audit Log Coverage](#audit-log-coverage).
 - Superusers can see outgoing email, with its status and last error but never its body, and resend one that failed. See [Outgoing Email](#outgoing-email).
 
 ## Unfold
@@ -70,6 +71,14 @@ A superuser can instead force delete, for the rare case where erasure is require
 Each force delete is written to the audit log with the reason and the counts erased, and shows in the audit log of every organisation the user belonged to.
 
 The Users list shows when each user was last active, which helps find accounts that have gone quiet.
+
+## Audit Log Coverage
+
+Changes made in the admin are written to the audit log: a record added, changed or deleted, an inline change, and an export. A bulk action writes one entry for each record it touches and one summary entry for the run. This covers every admin built on FLS's site-aware admin bases, including a project's own admins built on them. Entries show in the educator interface's Audit log and on the History tabs of the learners and cohorts they concern; see [Audit log](./educator-interface.md#audit-log).
+
+By default an entry records which fields changed, not their old and new values. An integrator configures, per admin, which fields keep their values. Only those fields are stored, so a field holding personal or sensitive data stays out of the log unless it is named.
+
+Admins that are not built on the site-aware bases are not recorded.
 
 ## Pausing and extending
 

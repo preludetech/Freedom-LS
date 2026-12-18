@@ -1,6 +1,6 @@
 # Cohort Reports
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-18_
 
 ## Summary
 
@@ -59,7 +59,7 @@ A report is requested from the cohort's Report tab in the educator interface, or
 
 The Report tab also shows the report's figures on screen, so an educator can check a cohort without generating a PDF. Those figures are recalculated every few minutes, so they can lag very recent progress; a PDF is always built from current data. See the [educator interface](./educator-interface.md#reporting).
 
-See [admin interface](./admin-interface.md#cohort-progress-reports) for the admin flow, and [security and data handling](./security-and-data-handling.md) for the access and privacy posture — a generated report holds learner names and scores, but no individual answers, and is served through a permission-checked download rather than a media URL.
+See [admin interface](./admin-interface.md#cohort-progress-reports) for the admin flow, and [security and data handling](./security-and-data-handling.md) for the access and privacy posture — a generated report holds learner names and scores, but no individual answers, and is served through a permission-checked download rather than a media URL. Requesting a report and downloading one, from the educator interface or the Django admin, are each recorded in the organisation's [Audit log](./educator-interface.md#audit-log), so an administrator can see who asked for a report and who downloaded it, and when.
 
 ## Limits
 

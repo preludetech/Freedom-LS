@@ -1,6 +1,6 @@
 # Roadmap
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-18_
 
 ## Summary
 
@@ -53,7 +53,7 @@ Not built:
 - **Educator-interface screens** for the attribute lists and the rules; both are Django admin only. A registration's source is not shown in the educator interface, and no admin page shows which rule made a registration.
 - **CSV import** of attributes.
 - **A wider rule language**: only attribute matching exists; there are no other rule kinds, no rules that register cohorts, no exclusion conditions, and no "or" across attributes.
-- **Rule administration extras**: no bulk enable or disable, no periodic reconcile job, and no audit log of rule changes.
+- **Rule administration extras**: no bulk enable or disable and no periodic reconcile job.
 
 Not planned: syncing attributes from SSO or SCIM, line managers, relative due dates, recertification, and organisation-defined custom attributes.
 
@@ -101,7 +101,7 @@ Role assignments decide who can use the educator interface and who can generate 
 
 - **Site admin is assigned by a developer.** Neither the educator interface nor the Django admin can grant or remove it.
 - **No notification** tells a person that a role was granted or removed.
-- **The audit log has gaps.** Role, membership, learner and cohort changes made through FLS are recorded (see [educator interface](./educator-interface.md#history)), but system administrator role changes and records edited directly in the Django admin are not. Nothing before the audit log was introduced is recorded, and report downloads are not logged.
+- **The audit log does not record logins or history before it started.** Role changes, including system administrator roles, are recorded, as are Django admin edits and registration-rule changes. Admins not built on FLS's site-aware bases, such as a third-party admin, are not covered, and there is no backfill of earlier history. See [educator interface](./educator-interface.md#history) for what is and is not recorded.
 
 ## Per-Request Media Access Control
 

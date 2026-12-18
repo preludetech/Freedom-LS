@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Summary
 
@@ -15,7 +15,7 @@ _Last updated: 2026-12-17_
 - The Courses list shows each course's visibility and interest count. A course's page shows its details and registrations, where cohorts and learners can be registered, deactivated and reactivated, and an outline of its content and reference material, where any topic or form can be previewed as a learner would see it, stepping from one item to the next, without recording progress. Visibility is read-only here. See [Courses](#courses).
 - Organisation admins add staff, assign and deactivate their roles, and deactivate or reactivate them. Cohort admins manage staff on their own cohorts, and two viewer roles can read the staff list. See [Staff and roles](#staff-and-roles).
 - Organisation admins and site admins set the organisation's logos and bio, and its messaging settings, from Organisation settings under Administration. Cohort and learner pages carry their own messaging settings, each showing the default it inherits. Cohort admins see none of this. See [Organisation settings](#organisation-settings).
-- Site and organisation admins see who changed what and when, on learner and cohort pages and in an Audit log, and a cohort admin sees it on the cohorts they administer and, for those cohorts only, on their learners. See [History](#history).
+- Site and organisation admins see who changed what and when, including changes made in the Django admin, on learner and cohort pages and in an Audit log, and a cohort admin sees it on the cohorts they administer and, for those cohorts only, on their learners. Each log says when its history starts. See [History](#history).
 - A cohort's progress report shows on screen, with a PDF to download. See [Reports](#reports).
 - Access is granted by role: site admin, organisation admin, organisation staff viewer, organisation staff and roles viewer, question bank viewer, mark moderator, cohort admin or cohort viewer. See [Access control](#access-control).
 - Quiz questions, options and correct answers are shown only to a question bank viewer, and every view is recorded in the Audit log. See [Courses](#courses) and [Staff and roles](#staff-and-roles).
@@ -178,7 +178,7 @@ Every change is recorded in the [Audit log](#audit-log) with each setting's old 
 
 ![A cohort's History tab listing when, who, what, target and details for each change](screenshots/educator_history.png)
 
-The educator interface records who changed what, and when, for the actions educators take here: learner changes, cohort membership and course registrations, extra quiz attempts given and revoked, cohort changes, and staff roles and deactivations. The record shows as a **History** tab on a learner's page and on a cohort's page. A move between cohorts appears on the learner and on both cohorts. Each entry is one line showing when, who and what, with any description, reason and, for a bulk change, the entries it made opening beneath it; the cohort tab also names the person each row is about. A History tab sorts on its columns and filters by who, what and when, as the Audit log does. Deleting a cohort also records each role that went with it, and the learner's History tab shows each time an admin opened one of the learner's conversations and each time a question bank viewer reviewed one of the learner's quiz attempts. Changes with no user behind them show as "System".
+FLS records who changed what, and when, for the actions educators take here and for changes made in the Django admin: learner changes, cohort membership and course registrations, extra quiz attempts given and revoked, cohort changes, and staff roles and deactivations. The record shows as a **History** tab on a learner's page and on a cohort's page. A move between cohorts appears on the learner and on both cohorts. Each entry is one line showing when, who and what, with any description, reason and, for a bulk change, the entries it made opening beneath it; the cohort tab also names the person each row is about. A History tab sorts on its columns and filters by who, what and when, as the Audit log does. Deleting a cohort also records each role that went with it, and the learner's History tab shows each time an admin opened one of the learner's conversations and each time a question bank viewer reviewed one of the learner's quiz attempts. Changes with no user behind them show as "System". A History tab shows no site-wide entries (see [Audit log](#audit-log)). It ends with a "History starts on" line giving the date of the site's first recorded entry, so nothing earlier should be expected.
 
 ### Reasons
 
@@ -192,6 +192,8 @@ Confirming a removal or deactivation (removing a learner from a cohort, deactiva
 
 The Audit log, under Administration, lists the current organisation's entries, newest first, sorted by any column and filtered by who, by what and by when, and names the person each row is about. The Audit log and both History tabs export to CSV with their current filters, and each export is itself recorded in the Audit log. Only site admins and organisation admins see the Audit log. A cohort admin sees the History tab of a cohort they administer and of each learner in it. On a learner, they see only the entries about the cohorts they administer, such as a move in or out with its reason, and their export holds the same entries; entries about the learner alone, and about other cohorts, stay with site and organisation admins. Cohort viewers see none of these.
 
+The Audit log also holds changes made in the Django admin: records added, changed, deleted and exported, and bulk admin actions. It also holds changes to site administrator roles, changes to registration rules and each time a rule runs, and each cohort report request and download. Some entries belong to no organisation, for example an edit to a user. Site admins see these in every organisation's Audit log, marked "Site-wide". Organisation admins and cohort admins never see them, and History tabs show none. The Audit log ends with a "History starts on" line, so a reader can tell the log has nothing from before that date. For which admin fields keep old and new values, see [admin interface](./admin-interface.md#audit-log-coverage).
+
 Every time question detail is viewed, in a course preview, a cohort's Report tab or a learner's quiz attempt, the Audit log records who viewed it, which quizzes it covered and where. Superusers are logged like everyone else. The entry belongs to the viewer's organisation, so for a course shared from another organisation the owning organisation's Audit log does not show it.
 
 Every mark change is recorded in the Audit log and the learner's History tab, with the quiz, attempt and question, the old and new mark, the quiz score before and after, the mark moderator and their reason.
@@ -200,7 +202,7 @@ Every give and revoke of extra attempts is recorded in the Audit log and the lea
 
 A superuser who force deletes a learner, or a user with learners, leaves a "Learner force deleted" entry in each affected organisation's log, with the reason; see [security and data handling](./security-and-data-handling.md).
 
-Not recorded: anything before the feature was installed (there is no backfill), logins, and records edited directly in the Django admin. The log has no search, and entries cannot be edited or undone. For how long entries are kept and how they are protected, see [security and data handling](./security-and-data-handling.md#audit-log-built).
+Not recorded: logins, changes made in a Django admin that is not built on the site-aware bases, and anything before the "History starts on" date (there is no backfill). The log has no search, and entries cannot be edited or undone. For how long entries are kept and how they are protected, see [security and data handling](./security-and-data-handling.md#audit-log-built).
 
 ## Reports
 
