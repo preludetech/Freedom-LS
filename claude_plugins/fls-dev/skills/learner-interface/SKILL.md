@@ -54,6 +54,8 @@ coursework and nobody learns from them, so their titles and text do not matter.
 
 - A demo course changes only to demonstrate a feature or widget. Its title and text stay as they
   are: no rewrite to match a title, to read more realistically, or to suit a manual screenshot.
+- Demo content is exempt from the realistic-data rules that bind seeds and the user manual. The
+  manual shows only courses the flow seeds build, never a demo course.
 - QA checks that each widget on a demo course renders and works: the video plays, the image loads,
   the quiz scores.
 - QA does not check whether a video, image or diagram matches the text around it, or whether the
