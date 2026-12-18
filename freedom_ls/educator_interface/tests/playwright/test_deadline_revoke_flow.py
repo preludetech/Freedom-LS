@@ -66,7 +66,7 @@ def test_staff_revoke_an_extension_and_the_row_is_marked_revoked(
     extensions = page.locator("#learner_course_extensions-table")
 
     extensions.get_by_role(
-        "button", name="Revoke 5 days extension on Time limit"
+        "link", name="Revoke 5 days extension on Time limit"
     ).first.click()
     expect(modal.get_by_test_id("revoke-preview")).to_contain_text("After:")
     for viewport in QA_VIEWPORTS:
@@ -76,4 +76,4 @@ def test_staff_revoke_an_extension_and_the_row_is_marked_revoked(
     expect(modal).to_be_hidden()
 
     expect(extensions.get_by_text("Revoked", exact=True).first).to_be_visible()
-    expect(extensions.get_by_role("button", name="Revoke 5 days")).to_have_count(0)
+    expect(extensions.get_by_role("link", name="Revoke 5 days")).to_have_count(0)

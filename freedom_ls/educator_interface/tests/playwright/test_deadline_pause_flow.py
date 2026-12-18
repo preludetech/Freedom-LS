@@ -61,7 +61,7 @@ def test_staff_pause_with_a_planned_resume_then_resume(
     panel = page.locator("section[data-panel='pause']")
     expect(panel.get_by_text("This course is not paused.")).to_be_visible()
 
-    panel.get_by_role("button", name="Pause course").click()
+    panel.get_by_role("link", name="Pause course").click()
     expect(modal.get_by_role("heading", name="Pause course")).to_be_visible()
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
@@ -74,9 +74,9 @@ def test_staff_pause_with_a_planned_resume_then_resume(
 
     expect(panel.get_by_text("Paused since")).to_be_visible()
     expect(panel.get_by_text("Resumes")).to_be_visible()
-    expect(panel.get_by_role("button", name="Pause course")).to_have_count(0)
+    expect(panel.get_by_role("link", name="Pause course")).to_have_count(0)
 
-    panel.get_by_role("button", name="Resume course").click()
+    panel.get_by_role("link", name="Resume course").click()
     expect(modal.get_by_role("heading", name="Resume course")).to_be_visible()
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
