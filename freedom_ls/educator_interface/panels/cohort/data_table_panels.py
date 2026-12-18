@@ -34,6 +34,7 @@ from freedom_ls.educator_interface.panels.cohort.actions import (
 )
 from freedom_ls.educator_interface.panels.cohort.data_tables import (
     CohortCourseRegistrationDataTable,
+    CohortCourseRegistrationWithoutDeadlinesDataTable,
 )
 from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
     COHORT_COURSES_TABLE_KEY,
@@ -125,10 +126,15 @@ class CohortCoursesPanel(DataTablePanel):
         ]
 
     def get_context_data(self) -> dict[str, object]:
-        context = super().get_context_data()
-        context["can_view_deadlines"] = can(
+        can_view_deadlines = can(
             self.request.user, VIEW_DEADLINES, cast(Cohort, self.instance)
         )
+        # The permission is held per cohort, which the table's request-only
+        # column hook cannot see, so the panel picks the table it renders.
+        if not can_view_deadlines:
+            self.data_table = CohortCourseRegistrationWithoutDeadlinesDataTable
+        context = super().get_context_data()
+        context["can_view_deadlines"] = can_view_deadlines
         context["contributed_row_triggers"] = contributed_row_triggers(
             self.available_actions,
             COHORT_REGISTRATION_ROW_ACTIONS,

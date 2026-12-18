@@ -497,6 +497,29 @@ def test_the_deadlines_cell_is_empty_without_view_deadlines(
     assert "cohort-deadlines" not in body
 
 
+def test_the_courses_tab_has_no_deadlines_column_without_view_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """A viewer without view_deadlines used to get a Deadlines header over
+    empty cells."""
+    cohort_course = _cohort_course()
+    client = _client(logged_in_client, "mark_moderator", cohort_course.cohort)
+
+    document = lxml.html.fromstring(
+        client.get(
+            _cohort_url(
+                cohort_course.cohort.organisation,
+                cohort_course.cohort,
+                "/__tabs/courses",
+            )
+        ).content.decode()
+    )
+
+    headers = [" ".join(th.text_content().split()) for th in document.cssselect("th")]
+    assert "Course" in headers
+    assert "Deadlines" not in headers
+
+
 def test_a_cohort_admin_of_another_cohort_gets_404_on_edit_deadlines(
     logged_in_client: Callable[[User], Client],
 ) -> None:
