@@ -582,6 +582,12 @@ class LearnerCourseRegistrationDeadlineConfigAdmin(_DeadlineConfigAdmin):
     ) -> Sequence[models.Model]:
         return [obj.learner_registration.learner]
 
+    def audit_target_label(self, obj: LearnerCourseRegistrationDeadlineConfig) -> str:
+        """Names the learner as every other user entry does, not by email."""
+        registration = obj.learner_registration
+        name = registration.learner.user.display_name
+        return f"Deadline config for {name} - {registration.course.title}"
+
 
 # A user force delete takes these rows, though their admins refuse delete.
 USER_ERASURE_CASCADE_MODELS.update({CoursePause, DeadlineExtension})

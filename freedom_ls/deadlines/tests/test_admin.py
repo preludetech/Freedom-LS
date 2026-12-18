@@ -1006,3 +1006,21 @@ def test_a_learner_registration_config_entry_belongs_to_the_learner(
         model_admin.audit_organisation(config),
         list(model_admin.audit_subjects(config)),
     ) == (learner.organisation, [learner])
+
+
+@pytest.mark.django_db
+def test_a_learner_config_entry_names_the_learner_without_their_email(
+    mock_site_context,
+):
+    config = LearnerCourseRegistrationDeadlineConfigFactory(
+        learner_registration__learner__user__first_name="Ann",
+        learner_registration__learner__user__last_name="Lee",
+    )
+    model_admin = LearnerCourseRegistrationDeadlineConfigAdmin(
+        LearnerCourseRegistrationDeadlineConfig, admin.site
+    )
+
+    label = model_admin.audit_target_label(config)
+
+    registration = config.learner_registration
+    assert label == f"Deadline config for Ann Lee - {registration.course.title}"
