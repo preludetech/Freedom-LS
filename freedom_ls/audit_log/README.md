@@ -83,9 +83,9 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `cohort_membership.added` | Learner added to cohort | Cohort membership | learner | cohort | `cohort` |
 | `cohort_membership.removed` | Learner removed from cohort | Cohort membership | learner | cohort | `cohort` |
 | `cohort_membership.moved` | Learner moved between cohorts | Cohort membership | learner | both cohorts | `source`, `destination`, `move_id` |
-| `registration.added` | Learner registered for course | Course registrations | learner | | `course` |
-| `registration.reactivated` | Learner course registration reactivated | Course registrations | learner | | `course`; `self_service`, when a self-registration did it |
-| `registration.deactivated` | Learner course registration deactivated | Course registrations | learner | | `course` |
+| `registration.added` | Learner registered for course | Course registrations | learner | | `course`; `rule`, `rule_id`, when a registration rule did it |
+| `registration.reactivated` | Learner course registration reactivated | Course registrations | learner | | `course`; `self_service`, when a self-registration did it; `rule`, `rule_id`, when a registration rule did it |
+| `registration.deactivated` | Learner course registration deactivated | Course registrations | learner | | `course`; `rule`, `rule_id`, when a registration rule did it |
 | `registration.restarted` | Learner course registration restarted | Course registrations | learner | | `course_id`, `course_title`, `previous_registration_id`, `previous_registration_kind`, `previous_course_progress_id`, `registration_id`; `cohort_id`, `cohort_name`, when the earlier run was a cohort registration |
 | `course.paused` | Course paused | Course progress | learner | the course | `planned_resume_on`, when a planned resume was set |
 | `course.resumed` | Course resumed | Course progress | learner | the course | `shift_days` |
@@ -109,20 +109,38 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `application.approved` | Application approved | Applications | application | the course, the applicant `User` | `from`, `to` |
 | `application.rejected` | Application rejected | Applications | application | the course, the applicant `User` | `from`, `to` |
 | `organisation.changed` | Organisation settings changed | Organisation settings | organisation | | `fields`: one item per changed field with `field`, `label` and either `old` and `new` or `change` (`set` or `cleared`) |
-| `messaging_config.changed` | Messaging settings changed | Messaging settings | messaging_config | | `owner` (`organisation`), `flags`: one item per changed flag with `flag`, `label`, `old` and `new` (`inherit`, `open` or `closed`) |
+| `messaging_config.changed` | Messaging settings changed | Messaging settings | messaging_config | | `owner` (`organisation`, `site`), `flags`: one item per changed flag with `flag`, `label`, `old` and `new` (`inherit`, `open` or `closed`) |
 | `bulk_action.completed` | Bulk action completed | Other | organisation | | `counts`, `rows`, `truncated`, `bulk_action` |
 | `import.committed` | Import committed | Other | organisation | | `counts`, `rows`, `truncated` |
 | `conversation.viewed` | Conversation viewed | Other | the conversation | the learner | |
 | `question.viewed` | Question detail viewed | Other | per surface: the course (`preview`), the cohort (`cohort_report`), the quiz attempt (`attempt_review`) | the learner (`attempt_review` only) | `surface` (`preview`, `cohort_report`, `attempt_review`), `forms` (`id` and `title` of each quiz; one for `preview` and `attempt_review`, every quiz with a question shown for `cohort_report`), `page` (`id`, `number`; `preview` only) |
 | `mark.moderated` | Quiz mark moderated | Other | the quiz sitting | the learner | `question_id`, `question_number`, `question_label`, `form_title`, `attempt_number`, `system_mark`, `old_mark`, `new_mark`, `old_score`, `new_score`, `max_score`; the entry's reason is the moderator's reason |
 | `audit_log.exported` | Audit log exported | Other | organisation | | `scope` (`organisation`, `learner`, `cohort`), `scope_label`, `count`, `filters` |
-| `record.created` | Record created | Other | the added object | | `via` (`django_admin`), `model`, `fields`: one item per field set, with `field` and `label` |
+| `record.created` | Record created | Other | the added object | from the admin's `audit_subjects` | `via` (`django_admin`), `model`, `fields`: one item per field set, with `field`, `label` and `value` for an allowlisted field |
+| `record.changed` | Record changed | Other | the changed object | from the admin's `audit_subjects` | `via`, `model`, `fields`: as for `record.created` with `old` and `new` in place of `value`, `inlines`: one item per inline row, with `model`, `change` (`added`, `changed`, `deleted`) and `label` |
+| `record.deleted` | Record deleted | Other | the deleted object | from the admin's `audit_subjects` | `via`, `model` |
+| `record.exported` | Records exported | Other | the `Site` | | `via`, `model`, `count`, `filters`, `search` |
+| `report.created` | Cohort report created | Other | the cohort | | `report_id` |
+| `report.exported` | Cohort report exported | Other | the cohort | | `report_id`, `surface` (`educator_interface`, `django_admin`) |
 | `user.deleted` | User force deleted | Other | user | the user's learners | `counts`, `unlinked`, `organisations`; the entry has no organisation |
 
 The Target of an entry whose target is not a person names the person subjects too: the target's
 label, "for", then each person subject (a `Learner` or `User`) under their current name, or "a deleted
 learner" / "a deleted person" once they are gone. A person target shows alone. The History tab and
 the CSV export read the same text (`educator_interface/panels/audit_log/targets.py`).
+
+`via` is `django_admin` on every entry the Django admin writes; its description ends "in the Django
+admin". The admin stores a changed field's old and new values only for the fields on the admin's
+`audit_value_fields`, as display text, and the field's name alone for every other, so a field
+holding personal data or a secret never reaches the log. `record.changed` for a password change
+names the `password` field with no value. An admin that writes its own entry for a change returns
+`True` from `audit_skip_generic`, so the change is not logged twice.
+
+A rule's registration entries are written as the system (no actor), with the rule's name in `rule`.
+
+An entry with no organisation is a site-level entry: it targets a row that reaches no organisation
+(a webhook endpoint, the site's signup policy, a user, the site's messaging settings) or the `Site`
+itself. It shows in every organisation's Audit log to site-level admins only, and on no History tab.
 
 `bulk_action.completed` and `import.committed` are the summary actions; `record_run_summary`
 accepts nothing else. `role.deactivated`
@@ -222,5 +240,8 @@ to run. It deletes through `prune_before(cutoff)`, the queryset's one delete pat
 ## Dependencies
 
 `audit_log` imports `accounts`, `base`, `organisations` and `site_aware_models` only.
-`role_based_permissions`, `learner_management` and `educator_interface` import it. The organisation
+`role_based_permissions`, `learner_management` and `educator_interface` import it, and so do
+`site_aware_models` and `accounts`, for `AuditedAdminMixin` in `admin_hooks.py`. Those two edges
+close an app-level cycle, accepted: `admin_hooks.py` imports only `audit_log.writer`,
+`audit_log.actions` and models, never `audit_log.admin`, so no module cycle follows. The organisation
 an entry belongs to comes from `organisations.utils.organisation_of`.
