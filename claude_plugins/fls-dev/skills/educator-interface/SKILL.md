@@ -164,6 +164,18 @@ tab alike.
   the learner (extra attempts, mark moderation, deactivation) and entries about other cohorts stay
   hidden. A filtered viewer sees "Showing entries about the cohorts you administer." above the
   table, and the export is filtered the same way. A cohort viewer gets no History tab.
+- A site-level admin's organisation Audit log also lists the site's entries that belong to no
+  organisation, marked "Site-wide" beside the target, and the page carries the note "Site-wide
+  entries show in every organisation's log." Every other viewer, organisation admins included,
+  sees none of those rows, their actors or their count, in the table, the Who filter or the
+  export. Read the viewer's rights through `sees_site_level_entries` and its queryset through
+  `organisation_entries` (`panels/audit_log/scope.py`); never re-derive either.
+- A History tab shows no site-level entry to anyone, site-level admins included.
+- The last page of the Audit log and of each History tab ends with "History starts on <date>.",
+  from `AuditLogEntryTable.get_end_note`, never a per-table template edit. The date is the site's
+  oldest entry in the site's time zone, the same on every tab, not the tab's own oldest entry. It
+  hides when the site has no entries. An empty page shows it only when the When filter's period
+  starts before that date. The export does not carry it.
 
 ## Course outline and content previews
 
