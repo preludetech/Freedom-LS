@@ -25,6 +25,7 @@ from freedom_ls.learner_management.queries import cohorts_visible_to
 
 __all__ = [
     "CohortCourseRegistrationDataTable",
+    "CohortCourseRegistrationWithoutDeadlinesDataTable",
     "CohortDataTable",
     "LearnerCohortDataTable",
 ]
@@ -192,4 +193,19 @@ class CohortCourseRegistrationDataTable(DataTable):
                 template_name="educator_interface/data-table-cells/deactivate_registration.html",
                 card="secondary",
             ),
+        ]
+
+
+class CohortCourseRegistrationWithoutDeadlinesDataTable(
+    CohortCourseRegistrationDataTable
+):
+    """The cohort's course registrations for a viewer without `view_deadlines`
+    on the cohort: the same table with no Deadlines column."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            column
+            for column in CohortCourseRegistrationDataTable.get_columns()
+            if column.header != "Deadlines"
         ]
