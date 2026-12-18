@@ -595,6 +595,18 @@ def test_record_deleted_names_the_model_and_where_it_was_made(
             },
             "2 rows, filtered by colour=red, size=s, with a search in the Django admin",
         ),
+        (
+            {
+                "count": 3,
+                "filters": {"is_staff__exact": "1"},
+                "filter_labels": [
+                    {"label": "Is staff", "value": "Yes"},
+                    {"label": "Active", "value": "No"},
+                ],
+                "via": "django_admin",
+            },
+            "3 rows, filtered by Is staff: Yes, Active: No in the Django admin",
+        ),
     ],
 )
 def test_record_exported_describes_the_rows_filters_and_search(

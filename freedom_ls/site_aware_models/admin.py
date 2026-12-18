@@ -115,6 +115,7 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
                 "model": str(self.model._meta.verbose_name),
                 "count": queryset.count(),
                 "filters": self._declared_filter_values(request),
+                "filter_labels": self._active_filter_labels(request),
                 "search": bool(request.GET.get(SEARCH_VAR)),
             },
         )
@@ -129,6 +130,36 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
             for parameter in filter_spec.expected_parameters()
         }
         return {name: value for name, value in request.GET.items() if name in expected}
+
+    def _active_filter_labels(self, request: HttpRequest) -> list[JSONValue]:
+        """Each filter the request narrowed by, as the sidebar words it: the
+        filter's title and the selected choice's text."""
+        changelist = self.get_changelist_instance(request)
+        labels: list[JSONValue] = []
+        for filter_spec in changelist.filter_specs:
+            if not any(
+                parameter in request.GET
+                for parameter in filter_spec.expected_parameters()
+            ):
+                continue
+            selected = next(
+                (
+                    str(choice["display"])
+                    for choice in filter_spec.choices(changelist)
+                    if choice["selected"]
+                ),
+                None,
+            )
+            if selected is None:
+                values = [
+                    request.GET[parameter]
+                    for parameter in filter_spec.expected_parameters()
+                    if parameter in request.GET
+                ]
+                selected = ", ".join(values)
+            title = str(filter_spec.title)
+            labels.append({"label": title[:1].upper() + title[1:], "value": selected})
+        return labels
 
 
 class GuardedSiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin, GuardedModelAdmin):

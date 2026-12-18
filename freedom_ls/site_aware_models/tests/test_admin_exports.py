@@ -58,6 +58,7 @@ def test_export_button_writes_the_count_filter_and_search_flag(staff_client, row
         "model": "stub export row",
         "count": 1,
         "filters": {"colour": "red"},
+        "filter_labels": [{"label": "Colour", "value": "red"}],
         "search": True,
     }
 
@@ -108,6 +109,7 @@ def test_the_export_action_writes_the_selected_row_count(staff_client, rows):
         "model": "stub export row",
         "count": 2,
         "filters": {},
+        "filter_labels": [],
         "search": False,
     }
 
@@ -128,7 +130,7 @@ def test_the_description_gives_the_count_filters_search_and_where(staff_client, 
     staff_client.get(_export_url(), {"colour": "red", "q": "o"})
 
     assert _entry().description == (
-        "2 rows, filtered by colour=red, with a search in the Django admin"
+        "2 rows, filtered by Colour: red, with a search in the Django admin"
     )
 
 

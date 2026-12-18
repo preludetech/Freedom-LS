@@ -119,7 +119,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `record.created` | Record created | Other | the added object | from the admin's `audit_subjects` | `via` (`django_admin`), `model`, `fields`: one item per field set, with `field`, `label` and `value` for an allowlisted field |
 | `record.changed` | Record changed | Other | the changed object | from the admin's `audit_subjects` | `via`, `model`, `fields`: as for `record.created` with `old` and `new` in place of `value`, `inlines`: one item per inline row, with `model`, `change` (`added`, `changed`, `deleted`) and `label` |
 | `record.deleted` | Record deleted | Other | the deleted object | from the admin's `audit_subjects` | `via`, `model` |
-| `record.exported` | Records exported | Other | the `Site` | | `via`, `model`, `count`, `filters`, `search` |
+| `record.exported` | Records exported | Other | the `Site` | | `via`, `model`, `count`, `filters`, `filter_labels`, `search` |
 | `report.created` | Cohort report created | Other | the cohort | | `report_id` |
 | `report.exported` | Cohort report exported | Other | the cohort | | `report_id`, `surface` (`educator_interface`, `django_admin`) |
 | `user.deleted` | User force deleted | Other | user | the user's learners | `counts`, `unlinked`, `organisations`; the entry has no organisation |

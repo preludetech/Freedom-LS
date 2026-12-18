@@ -294,7 +294,13 @@ def _describe_record_export(entry: AuditLogEntry) -> str:
     count = int(entry.details.get("count", 0))
     parts = [f"{count} {'row' if count == 1 else 'rows'}"]
     filters = entry.details.get("filters")
-    if isinstance(filters, dict) and filters:
+    labels = entry.details.get("filter_labels")
+    if isinstance(labels, list) and labels:
+        parts.append(
+            "filtered by "
+            + ", ".join(f"{item['label']}: {item['value']}" for item in labels)
+        )
+    elif isinstance(filters, dict) and filters:
         parts.append(
             "filtered by "
             + ", ".join(f"{name}={value}" for name, value in filters.items())
