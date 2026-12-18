@@ -242,7 +242,7 @@ fails a code that steps outside this section.
 
 The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membership`, `registration`
 (a `LearnerCourseRegistration`), `cohort_registration`, `role`, `staff_member` (a `StaffMember`),
-`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension, or one unmet deadline), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row). The verb comes from this list and nowhere else:
+`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension, or one unmet deadline), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row), `record` (a row of any model edited or exported through the Django admin that no more specific code names), `report` (a `GeneratedReport`, the cohort report PDF). The verb comes from this list and nowhere else:
 
 | Verb | Means | Not |
 | --- | --- | --- |
@@ -309,6 +309,8 @@ Do not give these a second meaning.
 | **suspend** | Retired. Pausing a learner's course is a `CoursePause`; the verbs are `paused` and `resumed`. | pause, `CoursePause` |
 | **callout** | `<c-callout>` (`freedom_ls/base/templates/cotton/callout.html`): a static, toned status box in an app page, panel or dialog. Framework templates call `<c-panel-callout>`, which FLS overrides with a thin wrapper around `<c-callout>`. | **admonition** for the box in authored course content (`<c-admonition>`); **toast** for the dismissible, fixed-position message from Django's messages framework; **notification** for a `Notification` row. "Alert" is only the ARIA role (`role="alert"`), never a component name. |
 | **moderation** (bare) | Message moderation (`user-communication-6-moderation`). | **mark moderation** for a `MarkModeration`; **mark moderator** for the role. Never bare "moderation" or "moderator" for marks. |
+| **record** (audit noun) | Narrowed in an audit action code only (`record.changed`): a row of any model edited or exported through the Django admin that no more specific code names. Bare "record" elsewhere keeps its meanings: `CourseProgress`, "form progress record", the `record_*` writer functions. | A specific noun (`cohort`, `learner`, `registration`) whenever one exists. |
+| **report** (audit noun) | A `GeneratedReport` (`reports/models.py`), the cohort report PDF: `report.created`, `report.exported`. | Not a table or export of rows; that is `record.exported`. |
 | **withdraw** | The applicant closing their own open application (`CourseApplication.State.WITHDRAWN`), the only sense that is a `state`. Elsewhere "withdrawn" means a deactivated registration or learner (`registration_rules/signals.py`, `learner_management/queries.py`), and `qa_reset_course_application` uses it for deletion. | Deactivate for an `is_active` flip, delete for a deleted row. |
 
 ## Prose vs. code
