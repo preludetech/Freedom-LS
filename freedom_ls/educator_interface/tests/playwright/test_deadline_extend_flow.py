@@ -57,7 +57,7 @@ def test_staff_extend_the_time_limit_by_five_days(
     deadlines = page.locator("#learner_course_deadlines-table")
     due_before = deadlines.locator("tbody tr").first.locator("td").nth(1).inner_text()
 
-    deadlines.get_by_role("button", name="Extend deadline for Time limit").click()
+    deadlines.get_by_role("link", name="Extend deadline for Time limit").click()
     expect(modal.get_by_role("heading", name="Extend deadline")).to_be_visible()
     modal.get_by_label("Days to add").fill("5")
     expect(modal.get_by_test_id("extend-preview")).to_contain_text("After:")

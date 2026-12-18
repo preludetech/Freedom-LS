@@ -72,6 +72,13 @@ NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 WAIT_MINUTES = 60
 
 
+def _warm_process_caches(client: Client, url: str) -> None:
+    """Render the page once so the ContentType and Site caches are filled. They
+    outlive a test, so without this a query budget would depend on which test ran
+    first."""
+    client.get(url)
+
+
 def _learner(organisation: Organisation) -> Learner:
     return cast(
         Learner,
@@ -731,6 +738,7 @@ def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
     client = _admin_client(organisation, logged_in_client)
     _sit(record, quiz, 1, days_ago=30)
     _sit(record, quiz, 2, days_ago=29)
+    _warm_process_caches(client, _url(organisation, record))
     with django_assert_max_num_queries(PAGE_QUERY_BOUND):
         client.get(_url(organisation, record))
     for day in range(18):
@@ -1319,6 +1327,7 @@ def test_the_page_with_extra_attempts_buttons_holds_one_query_bound_for_any_quiz
     organisation = OrganisationFactory()
     record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(PAGE_QUERY_BOUND):
         response = client.get(_url(organisation, record))
@@ -1492,6 +1501,7 @@ def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
     for number in range(quiz_count):
         _give(record, f"Quiz {number}")
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
         response = client.get(_url(organisation, record))
@@ -1643,6 +1653,7 @@ def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
     for number in range(quiz_count):
         _give(record, f"Quiz {number}")
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
         response = client.get(_url(organisation, record))

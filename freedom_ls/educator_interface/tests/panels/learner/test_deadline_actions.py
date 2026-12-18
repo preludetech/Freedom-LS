@@ -70,6 +70,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
+from freedom_ls.tests.panel_triggers import trigger_url
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -144,9 +145,9 @@ def _admin(page: Page, logged_in_client: Callable[[User], Client]) -> Client:
 
 def _buttons(document: lxml.html.HtmlElement) -> list[str]:
     return [
-        str(url).rsplit("/", 1)[-1]
-        for url in document.xpath("//@hx-get")
-        if "/__panels/pause/__actions/" in str(url)
+        trigger_url(trigger).rsplit("/", 1)[-1]
+        for trigger in document.xpath("//*[@hx-get]")
+        if "/__panels/pause/__actions/" in trigger_url(trigger)
     ]
 
 
@@ -664,7 +665,9 @@ def test_row_triggers_carry_distinct_accessible_names(
 
     names = [
         element.get("aria-label")
-        for element in document.cssselect("#learner_course_deadlines-table button")
+        for element in document.cssselect(
+            "#learner_course_deadlines-table a[aria-haspopup='dialog'][hx-get]"
+        )
         if (element.get("aria-label") or "").startswith("Extend deadline")
     ]
     assert sorted(set(names)) == [
@@ -789,7 +792,7 @@ def test_a_revoked_row_shows_a_badge_who_and_when_and_no_trigger(
     assert "Revoked by" in text
     assert not [
         element
-        for element in table.cssselect("button")
+        for element in table.cssselect("a[aria-haspopup='dialog'][hx-get]")
         if "Revoke" in (element.get("aria-label") or "")
     ]
 
@@ -810,7 +813,9 @@ def test_only_an_unrevoked_row_has_a_trigger_named_for_its_days_and_target(
 
     names = [
         element.get("aria-label")
-        for element in document.cssselect("#learner_course_extensions-table button")
+        for element in document.cssselect(
+            "#learner_course_extensions-table a[aria-haspopup='dialog'][hx-get]"
+        )
         if (element.get("aria-label") or "").startswith("Revoke")
     ]
     assert set(names) == {"Revoke 3 days extension on Time limit"}
@@ -1153,7 +1158,9 @@ def test_set_deadline_triggers_carry_distinct_accessible_names(
 
     names = [
         element.get("aria-label")
-        for element in document.cssselect("#learner_course_deadlines-table button")
+        for element in document.cssselect(
+            "#learner_course_deadlines-table a[aria-haspopup='dialog'][hx-get]"
+        )
         if (element.get("aria-label") or "").startswith("Set deadline")
     ]
     assert sorted(set(names)) == [
