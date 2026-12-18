@@ -16,12 +16,13 @@ source_files:
   - freedom_ls/educator_interface/panels/cohort/report_download.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/cohort_report_body_region.html
   - freedom_ls/reports/report_data.py
+  - freedom_ls/reports/services.py
   - freedom_ls/reports/gather.py
   - freedom_ls/reports/templates/reports/partials/mark_moderation_record.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: f9d0c1c0e
 ends_on: Report
 ---
 
@@ -172,10 +173,14 @@ each moderated mark beside the system mark (see [How to moderate a quiz mark](mo
 You have a PDF of the cohort's progress at the moment you made it. Earlier reports stay listed on
 the **Downloads** card, so you can download one again later.
 
+Making a report adds a **Cohort report created** entry, and each download a **Cohort report
+exported** entry. Both show on the cohort's **History** tab and on the organisation's **Audit
+log** (see [How to read the audit log](read-the-audit-log.md)).
+
 ## Related pages
 
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md)
 - [How to spot retired content](spot-retired-content.md)
 - [How to view quiz questions](view-quiz-questions.md)
-- [How to moderate a quiz mark](moderate-a-quiz-mark.md)
+- [How to read the audit log](read-the-audit-log.md)
 - [About educator roles](../reference/about-educator-roles.md)

@@ -29,9 +29,10 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/config.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
+  - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: 9c3025a26
+captured: f9d0c1c0e
 ---
 
 # How to force delete a user
@@ -98,9 +99,11 @@ the reason and how many of each record went.
   one **Learner force deleted** entry in each organisation the person belonged to.
 - A learner force delete writes one **Learner force deleted** entry in that organisation.
 
-The Django admin lists a **Learner force deleted** entry as **learner.removed**. The
-**user.deleted** entry shows only in the Django admin. Each organisation's admins see their
-**Learner force deleted** entry in that organisation's **Audit log** in the educator interface.
+The Django admin lists a **Learner force deleted** entry as **learner.removed**, and a **User
+force deleted** entry as **user.deleted**. Each organisation's admins see their **Learner force
+deleted** entry in that organisation's **Audit log** in the educator interface. The **User force
+deleted** entry is site-wide: only site admins see it there, marked **Site-wide**, in every
+organisation's **Audit log** (see [About audit log entries](../reference/about-audit-log-entries.md)).
 
 ### Last active
 
@@ -184,11 +187,12 @@ someone you believe has left.
 11. To see what an organisation's admins see, select your initials, then **Educator Interface**.
     The sidebar names the organisation at the top. Choose another one there if you need it.
     Select **Audit log** under **Administration**. The **Learner force deleted** row is at the
-    top. Select its arrow to read the reason.
+    top. Select its arrow to read the reason. As a site admin you also see the **User force
+    deleted** row, marked **Site-wide**. The organisation's own admins don't see that row.
 
-    ![The educator Audit log for Your Brand. The top row, Learner force deleted by Samuel Adeyemi, is outlined and open on its reason.](../images/admin-force-delete-a-user-11.png)
+    ![The educator Audit log for Your Brand. The Learner force deleted row, open on its reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-11.png)
 
-    *As Samuel Adeyemi: each organisation's audit log shows its own loss.*
+    *As Samuel Adeyemi: each organisation's audit log shows its own loss, and site admins see the site-wide entry too.*
 
 ## Force delete several users at once
 
@@ -243,8 +247,8 @@ each. The **Users** or **Learners** list confirms how many were force deleted.
 ## Related pages
 
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
+- [About audit log entries](../reference/about-audit-log-entries.md)
 - [How to open the Admin Panel](open-the-admin-panel.md)
 - [How to review automatic exits](review-automatic-exits.md)
-- [How to choose who learners can message](choose-who-learners-can-message.md)
 - [Administrator pages](index.md)
 - [User manual](../index.md)
