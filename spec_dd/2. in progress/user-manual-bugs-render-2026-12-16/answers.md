@@ -9,3 +9,4 @@ Asked by `/sdd:start` before the spec was written.
 - Q: Which time zone do both quiz attempt pages use (A1)? → A: The viewer's browser zone on both pages. (asked at the end of the spec review)
 - Q: Should DemoDev get a logo in the seeds (A7)? → A: No, it keeps its initials tile. (asked at the end of the spec review)
 - Q: Demo courses keep their names, so what does the manual do about them? → A: Manual flows show only courses the seeds create, never demo courses. Demo content is exempt from being realistic. (asked at the end of the spec review)
+- Q: Section D roughly doubles this spec. Keep it here or split it into its own spec? → A: Keep it in this spec. (asked after the spec review)
