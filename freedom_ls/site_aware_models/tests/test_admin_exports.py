@@ -117,6 +117,25 @@ def test_the_export_action_writes_the_selected_row_count(staff_client, rows):
     }
 
 
+def test_the_export_action_stores_no_filters_from_the_changelist_url(
+    staff_client, rows
+):
+    staff_client.post(
+        f"{_changelist_url()}?colour=red",
+        {
+            "action": "export_admin_action",
+            "_selected_action": [str(rows[0].pk)],
+        },
+    )
+
+    details = _entry().details
+    assert (details["count"], details["filters"], details["filter_labels"]) == (
+        1,
+        {},
+        [],
+    )
+
+
 def test_an_export_of_zero_rows_still_writes(staff_client, mock_site_context):
     staff_client.get(_export_url())
 

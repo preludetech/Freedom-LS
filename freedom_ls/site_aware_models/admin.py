@@ -9,6 +9,7 @@ from unfold.contrib.import_export.forms import ExportForm
 from django.contrib import admin
 from django.contrib.admin import ListFilter
 from django.contrib.admin.exceptions import NotRegistered
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.views.main import SEARCH_VAR, ChangeList
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
@@ -105,6 +106,9 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
         site = get_cached_site(request)
         if not isinstance(site, Site):
             raise TypeError("an admin export needs a stored Site to record against")
+        # The export action posts back to the changelist URL, whose query
+        # string still holds the sidebar filters; its rows were picked by hand.
+        picked = ACTION_CHECKBOX_NAME in request.POST
         record_entry(
             action="record.exported",
             actor=acting_user(request),
@@ -115,8 +119,8 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
                 "via": VIA_DJANGO_ADMIN,
                 "model": str(self.model._meta.verbose_name),
                 "count": queryset.count(),
-                "filters": self._declared_filter_values(request),
-                "filter_labels": self._active_filter_labels(request),
+                "filters": {} if picked else self._declared_filter_values(request),
+                "filter_labels": [] if picked else self._active_filter_labels(request),
                 "search": bool(request.GET.get(SEARCH_VAR)),
             },
         )

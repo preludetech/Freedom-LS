@@ -32,6 +32,7 @@ from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import RunSummaries, acting_user, record_entry
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import organisation_of
+from freedom_ls.site_aware_models.models import get_cached_site
 
 #: `details["via"]` on an entry written by an admin hook.
 VIA_DJANGO_ADMIN = "django_admin"
@@ -109,7 +110,10 @@ def _audit_run(request: HttpRequest) -> Iterator[RunSummaries]:
     """Entries written through the request while this is open share one
     `run_id`, and the summaries are written last, in the same transaction, so
     a run that raises leaves neither."""
-    run = RunSummaries(Site.objects.get_current(request))
+    site = get_cached_site(request)
+    if not isinstance(site, Site):
+        raise TypeError("an admin bulk run needs a stored Site to record against")
+    run = RunSummaries(site)
     setattr(request, RUN_ATTR, run)
     try:
         with transaction.atomic():

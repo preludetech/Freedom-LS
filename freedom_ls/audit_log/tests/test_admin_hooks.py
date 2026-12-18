@@ -419,6 +419,24 @@ def test_the_site_level_summary_targets_the_site(admin_client, widget):
     assert summary.target_label == Site.objects.get_current().name
 
 
+def test_a_pinned_site_names_the_runs_site_whatever_the_host(
+    admin_client, widget, settings, mock_site_context, monkeypatch
+):
+    settings.FORCE_SITE_NAME = mock_site_context.name
+    host_site = Site.objects.create(domain="host.example.com", name="Host")
+
+    # Undone before the site fixture undoes its own patch of the same method:
+    # the other order would leave the fixture's mock in place for later tests.
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "django.contrib.sites.models.SiteManager.get_current",
+            lambda self, request=None: host_site,
+        )
+        _delete_selected(admin_client, widget)
+
+    assert _summaries()[None].site_id == mock_site_context.id
+
+
 def test_the_confirmation_page_writes_nothing(admin_client, widget):
     admin_client.post(
         _changelist_url(),
