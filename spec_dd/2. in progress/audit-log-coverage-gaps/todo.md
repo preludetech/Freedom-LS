@@ -21,9 +21,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Review the QA report and ask for any further fixes
 - [x] (cmd) Route the report admin change page's file link through the audited download, so every admin download writes `report.exported`
 - [x] (cmd) Leave the messaging flags out of the `record.created` entry a site messaging config add writes, matching changes
-- [ ] (cmd) Fix `record.created` descriptions: `admin_hooks._field_entry` stores an allowed value under `value`, but `actions._field_clauses` renders only `new`, so add entries never show allowed values
-- [ ] (cmd) Show a user's name, not their email, as the target of a Django-admin `record.*` entry on a user (matching how `role.assigned` names user targets)
-- [ ] (cmd) Make the `record.exported` description name the admin's filters in words, not raw lookups like `is_staff__exact=1`
+- [x] (cmd) Fix `record.created` descriptions: `admin_hooks._field_entry` stores an allowed value under `value`, but `actions._field_clauses` renders only `new`, so add entries never show allowed values
+- [x] (cmd) Show a user's name, not their email, as the target of a Django-admin `record.*` entry on a user (matching how `role.assigned` names user targets)
+- [x] (cmd) Make the `record.exported` description name the admin's filters in words, not raw lookups like `is_staff__exact=1`
 
 ## 4. Documentation and pull request
 

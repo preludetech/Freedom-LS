@@ -98,6 +98,10 @@ Screenshots: ![](screenshots/page-2026-12-17T19-26-19-690Z.png) ![](screenshots/
 |---|---|---|
 | B1 | A False field value renders as (empty) in record entry descriptions | **FIXED** (commit: 844272b4f). Re-verified: the entry now reads "Is staff changed from False to True in the Django admin". |
 | — | Test run after the fixes | **FIXED** (commit: 844272b4f) — test run after the fixes: 23441 passed, 0 failed |
+| F1 | `record.created` descriptions never showed allowed values | **FIXED** (commit: c29d2720d) — `record.created` descriptions never showed allowed values — after the fix: ![](screenshots/fixed/page-2026-12-18T15-50-58-492Z.png) ![](screenshots/fixed/page-2026-12-18T15-52-00-674Z.png) |
+| F2 | A Django-admin `record.*` entry on a user named the user by email | **FIXED** (commit: 70daa6827) — A Django-admin `record.*` entry on a user named the user by email — after the fix: ![](screenshots/fixed/page-2026-12-18T15-50-58-492Z.png) ![](screenshots/fixed/page-2026-12-18T15-51-41-101Z.png) ![](screenshots/fixed/page-2026-12-18T15-52-00-674Z.png) |
+| F3 | The `record.exported` description showed raw filter lookups | **FIXED** (commits: 92c5656d2, 379cbb63f) — The `record.exported` description showed raw filter lookups — after the fix: ![](screenshots/fixed/page-2026-12-18T15-50-58-492Z.png) ![](screenshots/fixed/page-2026-12-18T15-51-49-823Z.png) |
+| — | Test run after the follow-up fixes | **FIXED** (commit: 379cbb63f) — full run: 23852 passed, 0 failed, 110 skipped |
 
 ## General notes
 
@@ -106,4 +110,4 @@ Screenshots: ![](screenshots/page-2026-12-17T19-26-19-690Z.png) ![](screenshots/
 - Before the history seed, Thandi's History tab was empty and showed no "History starts on" line with no When filter. This matches the spec: the empty state shows the line only for a When period starting before the oldest entry.
 - The plan's label "Staff status" does not apply to FLS's User model, which labels the field "Is staff". The plan wording is stale.
 
-status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 4 bugs — 4 fixed, 0 unresolved; report rendered, screenshots verified
