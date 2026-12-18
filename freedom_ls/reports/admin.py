@@ -35,7 +35,11 @@ class GeneratedReportAdmin(SiteAwareModelAdmin):
     ]
     list_select_related = ["cohort__organisation", "requested_by"]
     list_filter = ["status", "requested_at", "cohort__organisation"]
+    # `file` is left out so the page links the audited download, never the
+    # stored file.
+    exclude = ["file"]
     readonly_fields = [
+        "download",
         "cohort",
         "requested_by",
         "status",

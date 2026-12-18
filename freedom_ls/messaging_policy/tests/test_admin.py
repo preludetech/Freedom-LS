@@ -299,6 +299,20 @@ def test_a_flags_only_change_writes_no_record_changed_entry(
     assert not AuditLogEntry.objects.filter(action="record.changed").exists()
 
 
+def test_an_add_writes_record_created_naming_no_flags(
+    staff_client: Client,
+) -> None:
+    staff_client.post(
+        reverse(ADD_URL),
+        {**POST_DATA, "offered_educator_roles": ["cohort_admin"]},
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.created")
+    assert [item["field"] for item in entry.details["fields"]] == [
+        "offered_educator_roles"
+    ]
+
+
 def test_a_roles_change_writes_record_changed_naming_only_the_roles_field(
     staff_client: Client,
 ) -> None:

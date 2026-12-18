@@ -98,6 +98,24 @@ class TestGeneratedReportAdminChangelist:
         assert report.file.url not in response.content.decode()
 
 
+class TestGeneratedReportAdminChangeView:
+    def test_change_view_links_the_audited_download_not_the_stored_file(
+        self, mock_site_context: object, client: object
+    ) -> None:
+        cohort = CohortFactory()
+        report = GeneratedReportFactory(
+            cohort=cohort, status=GeneratedReport.STATUS_READY
+        )
+        report.file.save("cohort-report.pdf", ContentFile(b"%PDF-1.4 test"), save=True)
+        client.force_login(_superuser())
+
+        response = client.get(_change_url(report.pk))
+
+        content = response.content.decode()
+        assert _download_url(report.pk) in content
+        assert report.file.url not in content
+
+
 class TestGeneratedReportAdminPermissions:
     def test_add_view_is_blocked(
         self, mock_site_context: object, client: object

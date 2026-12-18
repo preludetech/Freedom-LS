@@ -19,6 +19,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
+- [x] (cmd) Route the report admin change page's file link through the audited download, so every admin download writes `report.exported`
+- [x] (cmd) Leave the messaging flags out of the `record.created` entry a site messaging config add writes, matching changes
 
 ## 4. Documentation and pull request
 

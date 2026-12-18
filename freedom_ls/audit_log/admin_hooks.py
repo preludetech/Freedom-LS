@@ -181,8 +181,8 @@ class AuditedAdminMixin[ModelT: Model]:
         return False
 
     def audit_changed_fields(self, obj: ModelT, changed: list[str]) -> list[str]:
-        """The changed field names an entry should name. An admin whose own
-        entry already records some of them drops those here."""
+        """The changed field names an add or change entry should name. An
+        admin whose own entry already records some of them drops those here."""
         return changed
 
     def audit_target_label(self, obj: ModelT) -> str:
@@ -246,17 +246,14 @@ class AuditedAdminMixin[ModelT: Model]:
     ) -> LogEntry:
         result = cast(ModelAdmin, super()).log_addition(request, obj, message)
         if not self.audit_skip_generic(request, obj, change=False):
-            self._write(request, obj, "record.created", stash=_stash_of(obj))
+            self._write(request, obj, "record.created", stash=self._audit_stash(obj))
         return result
 
     def log_change(
         self, request: HttpRequest, obj: ModelT, message: str | list[object]
     ) -> LogEntry:
         result = cast(ModelAdmin, super()).log_change(request, obj, message)
-        stash = _stash_of(obj)
-        stash = replace(
-            stash, changed=self.audit_changed_fields(obj, list(stash.changed))
-        )
+        stash = self._audit_stash(obj)
         changed = stash.changed
         inlines = _inline_changes(message)
         if (changed or inlines) and not self.audit_skip_generic(
@@ -277,6 +274,12 @@ class AuditedAdminMixin[ModelT: Model]:
         for obj in objects:
             self._write(request, obj, "record.deleted", stash=AuditStash(changed=[]))
         return result
+
+    def _audit_stash(self, obj: ModelT) -> AuditStash:
+        stash = _stash_of(obj)
+        return replace(
+            stash, changed=self.audit_changed_fields(obj, list(stash.changed))
+        )
 
     def _write(
         self,

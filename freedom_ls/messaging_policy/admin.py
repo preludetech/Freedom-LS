@@ -33,7 +33,7 @@ class SiteMessagingConfigAdmin(SiteAwareModelAdmin):
         self, obj: SiteMessagingConfig, changed: list[str]
     ) -> list[str]:
         """The flags have their own `messaging_config.changed` entry, so only
-        the other fields reach `record.changed`."""
+        the other fields reach `record.created` and `record.changed`."""
         return [name for name in changed if name not in FLAG_NAMES]
 
     def save_model(
