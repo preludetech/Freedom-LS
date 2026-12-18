@@ -7,6 +7,8 @@ import codecs
 import csv
 import io
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 from tablib import Dataset
@@ -24,6 +26,7 @@ from freedom_ls.site_aware_models.admin_exports import (
 from freedom_ls.site_aware_models.tests.admin_export_stubs import (
     StubExportRow,
     StubExportRowAdmin,
+    stub_export_admin_site,
 )
 
 pytestmark = [
@@ -134,6 +137,88 @@ def test_the_export_action_stores_no_filters_from_the_changelist_url(
         {},
         [],
     )
+
+
+def test_the_export_action_over_all_matching_rows_stores_the_filters(
+    staff_client, rows
+):
+    staff_client.post(
+        f"{_changelist_url()}?colour=red&q=o",
+        {
+            "action": "export_admin_action",
+            "_selected_action": [str(rows[0].pk)],
+            "select_across": "1",
+        },
+    )
+
+    details = _entry().details
+    assert (
+        details["count"],
+        details["filters"],
+        details["filter_labels"],
+        details["search"],
+    ) == (2, {"colour": "red"}, [{"label": "Colour", "value": "red"}], True)
+
+
+def test_the_export_action_on_picked_rows_stores_no_search(staff_client, rows):
+    staff_client.post(
+        f"{_changelist_url()}?q=o",
+        {
+            "action": "export_admin_action",
+            "_selected_action": [str(rows[0].pk)],
+        },
+    )
+
+    assert _entry().details["search"] is False
+
+
+class _RangeFilter:
+    """A filter reading two parameters, whose form submits both, filled or not."""
+
+    title = "created at"
+    used_parameters: ClassVar[dict[str, object]] = {}
+
+    def expected_parameters(self) -> list[str]:
+        return ["created_from", "created_to"]
+
+    def choices(self, changelist: object) -> list[dict[str, object]]:
+        return [{"form": object()}]
+
+
+@pytest.mark.parametrize(
+    ("query", "filters", "labels"),
+    [
+        ({"created_from": "", "created_to": ""}, {}, []),
+        (
+            {"created_from": "2026-01-01", "created_to": ""},
+            {"created_from": "2026-01-01"},
+            [{"label": "Created at", "value": "2026-01-01"}],
+        ),
+    ],
+)
+def test_a_parameter_left_blank_is_not_a_filter(
+    rf, monkeypatch, query, filters, labels
+):
+    model_admin = StubExportRowAdmin(StubExportRow, stub_export_admin_site)
+    changelist = SimpleNamespace(filter_specs=[_RangeFilter()])
+    monkeypatch.setattr(
+        model_admin, "get_changelist_instance", lambda request: changelist
+    )
+    request = rf.get("/", query)
+
+    assert (
+        model_admin._declared_filter_values(request),
+        model_admin._active_filter_labels(request),
+    ) == (filters, labels)
+
+
+def test_a_blank_value_that_is_a_selected_choice_is_a_filter(staff_client, rows):
+    StubExportRow.objects.create(name="Plain", colour="")
+
+    staff_client.get(_export_url(), {"colour": ""})
+
+    details = _entry().details
+    assert (details["count"], details["filters"]) == (1, {"colour": ""})
 
 
 def test_an_export_of_zero_rows_still_writes(staff_client, mock_site_context):

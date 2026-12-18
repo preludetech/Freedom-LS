@@ -563,3 +563,23 @@ def test_a_second_make_verified_on_the_same_addresses_writes_nothing(staff_clien
     _post_make_verified(staff_client, address)
 
     assert AuditLogEntry.objects.count() == written
+
+
+@pytest.mark.django_db
+def test_disabling_a_users_password_writes_an_entry_naming_the_field(staff_client):
+    user = UserFactory()
+
+    staff_client.post(
+        reverse("admin:freedom_ls_accounts_user_password_change", args=[user.pk]),
+        {
+            "usable_password": "false",  # pragma: allowlist secret
+            "unset-password": "1",
+        },
+    )
+
+    user.refresh_from_db()
+    [entry] = AuditLogEntry.objects.filter(action="record.changed")
+    assert (
+        user.has_usable_password(),
+        [field["field"] for field in entry.details["fields"]],
+    ) == (False, ["password"])

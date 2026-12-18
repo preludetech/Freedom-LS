@@ -493,6 +493,24 @@ def test_the_wrapped_delete_selected_keeps_its_description_and_permission(
     assert func is not delete_selected
 
 
+def test_an_admins_own_delete_selected_runs_in_place_of_djangos(
+    admin_client, widget, monkeypatch
+):
+    def delete_selected(self, request, queryset):
+        queryset.update(note="archived")
+
+    delete_selected.short_description = "Archive selected"
+    monkeypatch.setattr(
+        StubWidgetAdmin, "delete_selected", delete_selected, raising=False
+    )
+    monkeypatch.setattr(StubWidgetAdmin, "actions", ["delete_selected"])
+
+    _delete_selected(admin_client, widget)
+
+    widget.refresh_from_db()
+    assert widget.note == "archived"
+
+
 def _list_editable_payload(*widgets: StubWidget, **colours: str) -> dict[str, str]:
     payload = {
         "form-TOTAL_FORMS": str(len(widgets)),

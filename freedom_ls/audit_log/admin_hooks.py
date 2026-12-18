@@ -19,7 +19,6 @@ from functools import wraps
 from typing import cast
 
 from django.contrib.admin import ModelAdmin
-from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.models import LogEntry
 from django.contrib.sites.models import Site
 from django.core.exceptions import FieldDoesNotExist
@@ -41,6 +40,9 @@ VIA_DJANGO_ADMIN = "django_admin"
 #: An admin action as `get_actions` returns it: function, name, description.
 #: The signature matches the one `ForceDeleteAdminMixin` overrides it with.
 ActionEntry = tuple[Callable[..., str], str, str]
+
+#: A "delete selected" action as Django calls it.
+DeleteAction = Callable[[ModelAdmin, HttpRequest, QuerySet[Model]], HttpResponse | None]
 
 STASH_ATTR = "_audit_stash"
 
@@ -200,11 +202,12 @@ class AuditedAdminMixin[ModelT: Model]:
         )
         entry = actions.get("delete_selected")
         if entry is not None:
-            _, name, description = entry
+            func, name, description = entry
             # Django's stubs type an action as returning `str`; it returns a
             # response or None.
             actions["delete_selected"] = cast(
-                ActionEntry, (_audited_delete_selected, name, description)
+                ActionEntry,
+                (_audited_delete(cast(DeleteAction, func)), name, description),
             )
         return actions
 
@@ -322,15 +325,18 @@ class AuditedAdminMixin[ModelT: Model]:
             run.count(action, organisation)
 
 
-@wraps(delete_selected)
-def _audited_delete_selected(
-    modeladmin: ModelAdmin, request: HttpRequest, queryset: QuerySet[Model]
-) -> HttpResponse | None:
-    """Django's "delete selected" run as one audited bulk run. Its confirmation
-    page deletes nothing, so it writes nothing."""
-    with _audit_run(request):
-        response: HttpResponse | None = delete_selected(modeladmin, request, queryset)
-    return response
+def _audited_delete(func: DeleteAction) -> DeleteAction:
+    """The admin's "delete selected", Django's or its own, run as one audited
+    bulk run. Django's confirmation page deletes nothing, so it writes nothing."""
+
+    @wraps(func)
+    def audited(
+        modeladmin: ModelAdmin, request: HttpRequest, queryset: QuerySet[Model]
+    ) -> HttpResponse | None:
+        with _audit_run(request):
+            return func(modeladmin, request, queryset)
+
+    return audited
 
 
 @contextmanager

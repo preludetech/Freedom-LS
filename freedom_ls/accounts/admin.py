@@ -52,16 +52,8 @@ USER_ERASURE_UNLINKED_RECORDS: list[
 ] = []
 
 
-def _changed_field_labels(message: str | list[object]) -> list[str]:
-    """The lower-cased field labels a change message names as changed."""
-    if isinstance(message, str):
-        return []
-    labels: list[str] = []
-    for item in message:
-        body = item.get("changed") if isinstance(item, dict) else None
-        if isinstance(body, dict):
-            labels.extend(str(label).lower() for label in body.get("fields", []))
-    return labels
+#: The request attribute marking a post through the password change view.
+CREDENTIAL_VIEW_ATTR = "_credential_change_view"
 
 
 # Unregister Django's default Group
@@ -203,6 +195,7 @@ class UserAdmin(SiteAwareExportModelAdmin):
     ) -> HttpResponse:
         # Django's view saves the new password and writes its log entry in
         # separate steps, so the audit entry needs the same transaction.
+        setattr(request, CREDENTIAL_VIEW_ATTR, True)
         with transaction.atomic():
             response: HttpResponse = DjangoUserAdmin.user_change_password(
                 cast(DjangoUserAdmin, self), request, id, form_url
@@ -213,10 +206,9 @@ class UserAdmin(SiteAwareExportModelAdmin):
         self, request: HttpRequest, obj: User, message: str | list[object]
     ) -> LogEntry:
         # Django's password view logs through here without going through
-        # `save_model`, so nothing has stashed the changed field.
-        if not hasattr(obj, STASH_ATTR) and _changed_field_labels(message) == [
-            "password"
-        ]:
+        # `save_model`, so nothing has stashed the changed field. Its message
+        # names no field when the password is disabled.
+        if getattr(request, CREDENTIAL_VIEW_ATTR, False):
             setattr(obj, STASH_ATTR, AuditStash(changed=["password"]))
         return super().log_change(request, obj, message)
 

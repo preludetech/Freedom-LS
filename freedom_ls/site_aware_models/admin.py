@@ -1,4 +1,5 @@
 import contextlib
+from collections.abc import Iterator
 
 from guardian.admin import GuardedModelAdmin
 from import_export.admin import ExportActionMixin
@@ -107,8 +108,12 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
         if not isinstance(site, Site):
             raise TypeError("an admin export needs a stored Site to record against")
         # The export action posts back to the changelist URL, whose query
-        # string still holds the sidebar filters; its rows were picked by hand.
-        picked = ACTION_CHECKBOX_NAME in request.POST
+        # string still holds the filters and search. They describe the export
+        # only when it covers every matching row, not rows picked by hand.
+        picked = (
+            ACTION_CHECKBOX_NAME in request.POST
+            and request.POST.get("select_across") != "1"
+        )
         record_entry(
             action="record.exported",
             actor=acting_user(request),
@@ -121,7 +126,7 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
                 "count": queryset.count(),
                 "filters": {} if picked else self._declared_filter_values(request),
                 "filter_labels": [] if picked else self._active_filter_labels(request),
-                "search": bool(request.GET.get(SEARCH_VAR)),
+                "search": not picked and bool(request.GET.get(SEARCH_VAR)),
             },
         )
         return response
@@ -129,35 +134,51 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
     def _declared_filter_values(self, request: HttpRequest) -> dict[str, JSONValue]:
         """The query-string values the changelist's declared filters read, so a
         hand-typed lookup never reaches an entry."""
-        expected = {
-            parameter
-            for filter_spec in self.get_changelist_instance(request).filter_specs
-            for parameter in filter_spec.expected_parameters()
+        return {
+            name: value
+            for _, _, values in self._active_filters(request)
+            for name, value in values.items()
         }
-        return {name: value for name, value in request.GET.items() if name in expected}
 
     def _active_filter_labels(self, request: HttpRequest) -> list[JSONValue]:
         """Each filter the request narrowed by, as the sidebar words it: the
         filter's title and the selected choice's text."""
-        changelist = self.get_changelist_instance(request)
         labels: list[JSONValue] = []
+        for filter_spec, selected, values in self._active_filters(request):
+            title = str(filter_spec.title)
+            labels.append(
+                {
+                    "label": title[:1].upper() + title[1:],
+                    "value": ", ".join(values.values())
+                    if selected is None
+                    else selected,
+                }
+            )
+        return labels
+
+    def _active_filters(
+        self, request: HttpRequest
+    ) -> Iterator[tuple[ListFilter, str | None, dict[str, str]]]:
+        """Each declared filter the request narrowed by, with its selected
+        choice's text and its parameters. A filter form submits the boxes left
+        empty too, so a blank value counts only where it is itself a choice."""
+        changelist = self.get_changelist_instance(request)
         for filter_spec in changelist.filter_specs:
-            if not any(
-                parameter in request.GET
-                for parameter in filter_spec.expected_parameters()
-            ):
+            sent = {
+                name: request.GET[name]
+                for name in filter_spec.expected_parameters()
+                if name in request.GET
+            }
+            if not sent:
                 continue
             selected = self._selected_choice_text(filter_spec, changelist)
-            if selected is None:
-                values = [
-                    request.GET[parameter]
-                    for parameter in filter_spec.expected_parameters()
-                    if parameter in request.GET
-                ]
-                selected = ", ".join(values)
-            title = str(filter_spec.title)
-            labels.append({"label": title[:1].upper() + title[1:], "value": selected})
-        return labels
+            values = {
+                name: value
+                for name, value in sent.items()
+                if value or selected is not None
+            }
+            if values:
+                yield filter_spec, selected, values
 
     @staticmethod
     def _selected_choice_text(
