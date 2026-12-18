@@ -135,6 +135,8 @@ admin". The admin stores a changed field's old and new values only for the field
 holding personal data or a secret never reaches the log. `record.changed` for a password change
 names the `password` field with no value. An admin that writes its own entry for a change returns
 `True` from `audit_skip_generic`, so the change is not logged twice.
+An admin names its target through `audit_target_label`, which defaults to the object's text; `UserAdmin`
+overrides it so a user is named by display name, as every other user entry names one, not by email.
 
 A rule's registration entries are written as the system (no actor), with the rule's name in `rule`.
 

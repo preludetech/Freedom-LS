@@ -462,6 +462,28 @@ def test_a_user_admin_is_staff_flip_stores_old_and_new(staff_client):
 
 
 @pytest.mark.django_db
+def test_a_user_admin_entry_names_the_user_by_display_name_not_email(staff_client):
+    """`record.changed` for a user used to carry the email as `target_label`."""
+    user = UserFactory(staff=False, first_name="Ann", last_name="Lee")
+    url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
+
+    staff_client.post(
+        url,
+        {
+            "email": user.email,
+            "first_name": "Ann",
+            "last_name": "Lee",
+            "is_staff": "on",
+            "is_active": "on",
+            **_NO_CONSENT_ROWS,
+        },
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert entry.target_label == "Ann Lee"
+
+
+@pytest.mark.django_db
 def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
     user = UserFactory(staff=False, first_name="Ann")
     url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])

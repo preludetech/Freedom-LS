@@ -180,6 +180,10 @@ class UserAdmin(SiteAwareExportModelAdmin):
     audit_value_fields = ("is_active", "is_staff", "is_superuser")
     resource_classes = [UserResource]
 
+    def audit_target_label(self, obj: User) -> str:
+        """Entries name a user as every other user entry does, not by email."""
+        return obj.display_name
+
     # Forms loaded from `unfold.forms`
     form = UserChangeForm
     add_form = UserCreationForm
