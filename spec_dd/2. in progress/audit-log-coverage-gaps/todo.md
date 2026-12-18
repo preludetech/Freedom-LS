@@ -34,7 +34,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Add the nouns `record` and `report` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` ("Changes"), with the meanings in `1. spec.md`'s Terminology table, and note the narrowed `record` under the words already taken
 - [x] (cmd) Update `freedom_ls/role_based_permissions/README.md` (from `1. spec.md`, Documentation and downstream): system role assign and deactivate now write audit entries
 - [x] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` "Audit log and History tables" (from `1. spec.md`, Site-level entries and "History starts on"): site-wide rows and their note for site-level admins, no site-level entry on History tabs, and the "History starts on" line
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
 
