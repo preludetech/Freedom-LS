@@ -22,7 +22,7 @@ Every record belongs to a Site, so give created data the site the tester browses
 
 ## Seed identities
 
-The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no `@qa.test`, `qa_*` or `qa-*` email. A new seed follows the same rules.
+The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no `@qa.test`, `qa_*` or `qa-*` email. A new seed follows the same rules. These rules exist because user-manual flows reuse the seeds; only data a manual capture shows must be realistic. Other QA data, dev data and demo course content may be made up, and their realism is never a bug, an idea or a question for the owner.
 
 - Organisations: seeds build in Your Brand (`ensure_your_brand_organisation(site)`, slug `your-brand`, from `freedom_ls/qa_helpers/your_brand.py`). A scenario that needs a second organisation uses Northwind Logistics (`ensure_northwind_logistics(site)`, slug `northwind-logistics`, from `freedom_ls/dev_tools/demo_organisations.py`). Both are reused when they exist.
 - People: emails are `first.last@yourbrand.test` with a realistic name, for example `tumelo.sithole@yourbrand.test` (`qa_create_deadlines_seed`) and `lindiwe.dlamini@yourbrand.test` (`qa_create_course_content_preview`). Cohorts read like real ones, for example "Warehouse Induction Cohort" and "Northwind Drivers Cohort".
