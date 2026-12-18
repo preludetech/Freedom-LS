@@ -47,6 +47,17 @@ if not TESTING:
         "debug_toolbar.middleware.DebugToolbarMiddleware",
         *MIDDLEWARE,  # noqa: F405
     ]
+    # The Templates panel keeps a copy of the context of every template it
+    # sees. A page that renders thousands of partials, such as the course
+    # outline of a long course, then runs the dev server out of memory. The
+    # first two entries are the toolbar's own defaults, which this replaces.
+    DEBUG_TOOLBAR_CONFIG = {
+        "DISABLE_PANELS": {
+            "debug_toolbar.panels.profiling.ProfilingPanel",
+            "debug_toolbar.panels.redirects.RedirectsPanel",
+            "debug_toolbar.panels.templates.TemplatesPanel",
+        },
+    }
 
 # django_browser_reload is excluded above during TESTING: its /__reload__/events/
 # view is an infinite StreamingHttpResponse (a server-sent-events ping loop) that
