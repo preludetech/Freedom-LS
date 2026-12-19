@@ -90,7 +90,7 @@ A deadline policy decides what a missed deadline leads to. Administrators set it
 
 A learner's course progress page shows the policy that applies to them and which level set each value. With no policy set anywhere, nothing closes and no access ends; the deployment-wide default is described in [configuration and extension](./configuration-and-extension.md#deadline-policy). What learners see is covered in [learner experience](./learner-experience.md#deadlines).
 
-Policy is admin-only: the educator interface has no screen for it. Nothing in the product restores ended access.
+Policy is admin-only: the educator interface has no screen for it. Access that has ended comes back only when the time limit moves later, for example when an educator [extends it](./educator-interface.md#deadlines-and-pauses).
 
 ## Site Time Zone
 
