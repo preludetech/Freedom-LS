@@ -3,6 +3,8 @@ question before its first sitting and makes nothing twice on a re-run."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from django.conf import settings
@@ -16,12 +18,18 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.models import (
+    Form,
     FormProgress,
     FormQuestion,
     FormQuestionVersion,
     QuestionAnswer,
 )
-from freedom_ls.learner_management.models import Cohort, Learner
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    CohortMembership,
+    Learner,
+)
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario import (
     C1_LEARNER,
@@ -32,6 +40,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario
     L1,
     L2,
     L3,
+    SOURCE_COMMIT,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
@@ -43,6 +52,7 @@ from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 
 NORTHWIND_LOGISTICS_SLUG = "northwind-logistics"
+SCENARIO_WORDS = re.compile(r"legacy|revised|removed|\\bquiz [a-d]\\b", re.IGNORECASE)
 COMMAND = "qa_create_attempt_review_scenario"
 EMAILS = [person.email for person in (L1, L2, L3, C1_LEARNER, EDUCATOR)]
 
@@ -68,11 +78,15 @@ def _seeded_questions() -> list[FormQuestion]:
     )
 
 
-def test_a_rerun_makes_no_second_person_cohort_or_sitting(seeded: Site) -> None:
-    def counts() -> tuple[int, int, int, int]:
+def test_a_rerun_makes_no_second_row(seeded: Site) -> None:
+    def counts() -> tuple[int, ...]:
         return (
             User.objects.filter(email__in=EMAILS).count(),
             Cohort.objects.filter(name__in=[C1_NAME, C2_NAME]).count(),
+            CohortMembership.objects.count(),
+            Course.objects.count(),
+            Form.objects.count(),
+            FormQuestion._base_manager.count(),
             FormProgress.objects.count(),
             FormQuestionVersion.unfiltered.count(),
         )
@@ -128,11 +142,47 @@ def test_every_seeded_answer_is_bound_to_a_version(seeded: Site) -> None:
     assert unbound.count() == 0
 
 
-def test_no_person_or_cohort_reads_as_test_data(seeded: Site) -> None:
+def test_no_person_cohort_or_content_reads_as_test_data(seeded: Site) -> None:
+    course = Course.objects.get(slug=COURSE_SLUG)
+    forms = [item.child for item in course.viewable_collection_items()]
+
     assert (
         identities_that_read_as_test_data(
             User.objects.filter(email__in=EMAILS),
             Cohort.objects.filter(name__in=[C1_NAME, C2_NAME]),
+            courses=[course],
+            forms=forms,
+            form_questions=_seeded_questions(),
         )
         == []
     )
+
+
+def test_no_title_describes_the_scenario(seeded: Site) -> None:
+    course = Course.objects.get(slug=COURSE_SLUG)
+    titles = [course.title, course.description] + [
+        item.child.title for item in course.viewable_collection_items()
+    ]
+
+    assert [t for t in titles if SCENARIO_WORDS.search(t)] == []
+
+
+def test_the_first_learner_is_in_a_cohort_registered_for_the_course(
+    seeded: Site,
+) -> None:
+    course = Course.objects.get(slug=COURSE_SLUG)
+    cohorts = CohortMembership.objects.filter(learner__user__email=L1.email).values(
+        "cohort"
+    )
+
+    assert CohortCourseRegistration.objects.filter(
+        course=course, cohort__in=cohorts
+    ).exists()
+
+
+def test_every_seeded_version_records_a_commit(seeded: Site) -> None:
+    versions = FormQuestionVersion.unfiltered.filter(question__in=_seeded_questions())
+
+    assert versions.exists()
+    assert {version.source_commit for version in versions} == {SOURCE_COMMIT}
+    assert re.fullmatch(r"[0-9a-f]{40}", SOURCE_COMMIT)

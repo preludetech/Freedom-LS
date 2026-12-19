@@ -58,3 +58,19 @@ def test_a_question_with_a_version_gains_no_second(
     save_missing_question_versions(form)
 
     assert _versions(question) == 1
+
+
+def test_a_commit_is_recorded_on_the_version(
+    form: Form, question: FormQuestion
+) -> None:
+    save_missing_question_versions(form, "a" * 40)
+
+    version = FormQuestionVersion.unfiltered.get(question=question)
+    assert version.source_commit == "a" * 40
+
+
+def test_no_commit_records_an_empty_one(form: Form, question: FormQuestion) -> None:
+    save_missing_question_versions(form)
+
+    version = FormQuestionVersion.unfiltered.get(question=question)
+    assert version.source_commit == ""
