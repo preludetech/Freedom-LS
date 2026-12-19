@@ -83,6 +83,9 @@ class AccountAdapter(DefaultAccountAdapter):
             "request": request,
             "email": email,
             "current_site": current_site,
+            "email_host": (
+                request.get_host() if request is not None else current_site.domain
+            ),
             **self._email_branding_context(request, current_site),
             **asdict(get_email_theme()),
         }

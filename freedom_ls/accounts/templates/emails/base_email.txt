@@ -5,5 +5,5 @@
 {% include "emails/includes/sign_off.txt" %}
 
 ---
-{{ email_label|default:current_site.name }} | {{ current_site.domain }}
+{{ email_label|default:current_site.name }} | {{ email_host|default:current_site.domain }}
 {% endautoescape %}
