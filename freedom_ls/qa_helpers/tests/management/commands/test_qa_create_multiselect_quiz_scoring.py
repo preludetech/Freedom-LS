@@ -133,3 +133,18 @@ def test_pages_and_options_read_as_real_text(seeded_site: Site) -> None:
         for text in row
         if re.search(r"QA|qa-|option [A-C]\b|MC |No-pct", text)
     ] == []
+
+
+def test_the_summary_names_the_learner_the_seed_created(
+    seeded_site: Site, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+
+    call_command("qa_create_multiselect_quiz_scoring", site_name=seeded_site.name)
+
+    login_line = next(
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if "learner login:" in line
+    )
+    assert seed.LEARNER_EMAIL in login_line

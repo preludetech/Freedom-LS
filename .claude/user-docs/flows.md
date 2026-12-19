@@ -76,7 +76,7 @@
 
 - Topic: Courses and content
 - Focus: Work through a course's items in order and read the Course outline; not a locked item opened from a saved link, and not retrying a failed quiz.
-- Seed: uv run python manage.py qa_create_seeded_courses DemoDev; uv run python manage.py qa_create_fresh_course_learners DemoDev --email chloe.martin@yourbrand.test --course-slug warehouse-induction
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email chloe.martin@yourbrand.test --course-slug warehouse-induction
 - Start: /courses/warehouse-induction/
 - Personas:
   - learner | learner | chloe.martin@yourbrand.test | manual-pass-2026 | Chloe Martin  # pragma: allowlist secret
