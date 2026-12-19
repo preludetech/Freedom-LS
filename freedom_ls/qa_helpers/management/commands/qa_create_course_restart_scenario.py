@@ -23,8 +23,10 @@ educator interface uses (``register_for_course``, ``add_to_cohort``,
 Every persona's password is PASSWORD, with a verified primary EmailAddress.
 
 Idempotent: a re-run adds nothing already there and restarts Gia's timed
-sitting clock. A learner whose C1 run has already been restarted is left alone,
-so a re-run never writes progress onto a restarted run.
+sitting clock. Claire Dubois is kept restartable: when her C1 run has been
+restarted, a re-run removes the restarted run's registration and progress record
+and reopens her original run. Any other learner whose C1 run has been restarted
+is left alone, so a re-run never writes progress onto a restarted run.
 
 Usage:
     uv run python manage.py qa_create_course_restart_scenario
@@ -40,6 +42,7 @@ import djclick as click
 from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
+from django.db import transaction
 from django.http import QueryDict
 from django.utils import timezone
 
@@ -125,12 +128,12 @@ C2_PART_WAY = (
 )
 K1_NAME, K2_NAME = "Winter Intake", "Night School"
 EDUCATOR_EMAIL = "kim.tanaka@yourbrand.test"
-WEBHOOK_DESCRIPTION = "QA course restart: all events"
+WEBHOOK_DESCRIPTION = "Learning records sync: all events"
 # .invalid is reserved (RFC 2606) and never resolves: deliveries are logged, never sent.
-WEBHOOK_URL = "https://qa-course-restart.example.invalid/hook"
+WEBHOOK_URL = "https://records.yourbrand.example.invalid/learning-events"
 LEARNER_DEADLINE_DAYS = 30
 COHORT_DEADLINE_DAYS = 45
-REASON = "QA: course restart scenario"
+REASON = "Winter intake onboarding"
 
 #: letter -> (email, first name, last name).
 LEARNERS = {
@@ -181,6 +184,27 @@ def _was_restarted(learner: Learner, course: Course) -> bool:
     return LearnerCourseRegistration._base_manager.filter(
         learner=learner, course=course, start_reason=RunStartReason.RESTARTED
     ).exists()
+
+
+def _reopen_original_run(learner: Learner, course: Course) -> None:
+    """Undo the learner's restarts of the course, newest first, until the run the
+    seed registered is current again."""
+    while True:
+        restarted = LearnerCourseRegistration._base_manager.filter(
+            learner=learner,
+            course=course,
+            start_reason=RunStartReason.RESTARTED,
+            superseded_at__isnull=True,
+        ).first()
+        if restarted is None:
+            return
+        previous = restarted.previous_learner_registration
+        with transaction.atomic():
+            CourseProgress._base_manager.filter(learner_registration=restarted).delete()
+            restarted.delete()
+            if previous is not None:
+                previous.superseded_at = None
+                previous.save(update_fields=["superseded_at"])
 
 
 def _items(
@@ -371,6 +395,8 @@ def _seed(site: Site, time_limit: int) -> None:
     k1_reg = CohortCourseRegistration._base_manager.get(cohort=k1, course=c1)
     for letter in "def":
         add_to_cohort(learners[letter], k1, actor=admin, reason=REASON)
+
+    _reopen_original_run(learners["c"], c1)
 
     hal = learners["h"]
     if not LearnerCourseRegistration._base_manager.filter(
