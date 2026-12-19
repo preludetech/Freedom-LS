@@ -4,13 +4,13 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. "Aviation Safety Fundamentals", placing in order:
 
-   1. Quiz A - QUIZ, pass mark 60, shuffle pages/questions/options on. Page 1
+   1. Instruments and Pre-flight Checks (quiz A) - QUIZ, pass mark 60, shuffle pages/questions/options on. Page 1
       holds a content block, a multiple-choice question and a checkboxes
       question; page 2 an optional dropdown question and a long-text question
       (no correct option, so it never scores).
-   2. Quiz B - QUIZ, no pass mark.
-   3. Quiz C - QUIZ, pass mark 50.
-   4. Quiz D - QUIZ, pass mark 50, its third question optional.
+   2. Weather for Pilots (quiz B) - QUIZ, no pass mark.
+   3. Radio Procedures (quiz C) - QUIZ, pass mark 50.
+   4. Airspace and Charts (quiz D) - QUIZ, pass mark 50, its third question optional.
    5. A survey - UNSCORED.
 
 2. The admin (demodev@email.com) as organisation admin of Your Brand
@@ -26,7 +26,8 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
    completed Quiz A sitting.
 5. Cohorts C1 and C2 in Your Brand, both registered on the
    course; a learner in each (the C2 one is L3) with one completed Quiz A
-   sitting; educator E holding ``cohort_viewer`` on C1 only.
+   sitting; L1 is also a member of C1; educator E holding ``cohort_viewer`` on C1
+   only.
 
 Every sitting goes through ``get_or_create_incomplete`` (so it has its
 CourseFormAttempt), ``build_served_paper`` (the product's own shuffler) and
@@ -115,8 +116,10 @@ from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
 COURSE_TITLE = "Aviation Safety Fundamentals"
-COURSE_SLUG = "qa-attempt-review-course"
-FILE_PATH_ROOT = "qa/attempt_review"
+COURSE_SLUG = "aviation-safety-fundamentals"
+FILE_PATH_ROOT = "aviation-safety"
+# The commit of the content repository the seeded question versions were saved from.
+SOURCE_COMMIT = "9f2c4e7a1b8d3056ac4e91f7d20b6c38e5a1f947"  # pragma: allowlist secret
 SERVED_PAPER_TRIES = 1000
 
 
@@ -178,8 +181,8 @@ AnswerPlan = dict[str, tuple[str, ...] | str]
 
 
 QUIZ_A = FormSpec(
-    title="Aviation Safety Quiz A",
-    slug="qa-attempt-review-quiz-a",
+    title="Instruments and Pre-flight Checks",
+    slug="aviation-safety-instruments-and-checks",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=60,
     shuffle=True,
@@ -238,8 +241,8 @@ QUIZ_A = FormSpec(
 )
 
 QUIZ_B = FormSpec(
-    title="Aviation Safety Quiz B (legacy)",
-    slug="qa-attempt-review-quiz-b",
+    title="Weather for Pilots",
+    slug="aviation-safety-weather",
     strategy=FormStrategy.QUIZ,
     pages=(
         PageSpec(
@@ -271,8 +274,8 @@ QUIZ_B = FormSpec(
 )
 
 QUIZ_C = FormSpec(
-    title="Aviation Safety Quiz C (revised)",
-    slug="qa-attempt-review-quiz-c",
+    title="Radio Procedures",
+    slug="aviation-safety-radio-procedures",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=50,
     pages=(
@@ -309,8 +312,8 @@ QUIZ_C_OLD_CORRECT = "7600"
 QUIZ_C_NEW_CORRECT = "7700"
 
 QUIZ_D = FormSpec(
-    title="Aviation Safety Quiz D (item removed)",
-    slug="qa-attempt-review-quiz-d",
+    title="Airspace and Charts",
+    slug="aviation-safety-airspace",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=50,
     pages=(
@@ -357,8 +360,8 @@ QUIZ_D = FormSpec(
 QUIZ_D_DELETED_SLOT = "d3"
 
 SURVEY = FormSpec(
-    title="Aviation Safety Survey",
-    slug="qa-attempt-review-survey",
+    title="Aviation Safety Course Feedback",
+    slug="aviation-safety-course-feedback",
     strategy=FormStrategy.UNSCORED,
     pages=(
         PageSpec(
@@ -415,8 +418,8 @@ L2 = PersonSpec("L2", "liam.naidoo@yourbrand.test", "Liam", "Naidoo")
 L3 = PersonSpec("L3", "lungi.dube@yourbrand.test", "Lungi", "Dube")
 C1_LEARNER = PersonSpec("C1 learner", "carla.botha@yourbrand.test", "Carla", "Botha")
 EDUCATOR = PersonSpec("E", "esi.mensah@yourbrand.test", "Esi", "Mensah")
-C1_NAME = "Aviation Safety Cohort 1"
-C2_NAME = "Aviation Safety Cohort 2"
+C1_NAME = "Aviation Safety Spring Intake"
+C2_NAME = "Aviation Safety Winter Intake"
 
 
 def _file_path(*parts: str, root: str = FILE_PATH_ROOT) -> str:
@@ -424,7 +427,7 @@ def _file_path(*parts: str, root: str = FILE_PATH_ROOT) -> str:
     return "/".join([root, *parts])
 
 
-def _create_form(spec: FormSpec, site: Site) -> Form:
+def _create_form(spec: FormSpec, site: Site, source_commit: str = "") -> Form:
     form = cast(
         Form,
         FormFactory(
@@ -499,17 +502,17 @@ def _create_form(spec: FormSpec, site: Site) -> Form:
                     ),
                     site=site,
                 )
-            save_question_version(question, list(question.options.all()), "")
+            save_question_version(question, list(question.options.all()), source_commit)
     return form
 
 
-def _build_form(spec: FormSpec, site: Site) -> BuiltForm:
+def _build_form(spec: FormSpec, site: Site, source_commit: str = "") -> BuiltForm:
     """Create the form from its spec, or return the existing one by slug."""
     form: Form | None = Form.objects.filter(slug=spec.slug, site=site).first()
     if form is None:
-        form = _create_form(spec, site)
+        form = _create_form(spec, site, source_commit)
     else:
-        save_missing_question_versions(form)
+        save_missing_question_versions(form, source_commit)
     by_text = {q.question: q for q in FormQuestion.objects.filter(form_page__form=form)}
     questions = {
         question_spec.slot: by_text[question_spec.text]
@@ -529,7 +532,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="A course for the educator quiz attempt review page.",
+            description="Flight safety for new pilots: instruments, weather, radio calls and airspace.",
             file_path=_file_path("courses", f"{COURSE_SLUG}.md"),
             site=site,
         ),
@@ -761,11 +764,11 @@ def _seed_and_report(site: Site) -> None:
         assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
 
     forms = {
-        "A": _build_form(QUIZ_A, site),
-        "B": _build_form(QUIZ_B, site),
-        "C": _build_form(QUIZ_C, site),
-        "D": _build_form(QUIZ_D, site),
-        "S": _build_form(SURVEY, site),
+        "A": _build_form(QUIZ_A, site, SOURCE_COMMIT),
+        "B": _build_form(QUIZ_B, site, SOURCE_COMMIT),
+        "C": _build_form(QUIZ_C, site, SOURCE_COMMIT),
+        "D": _build_form(QUIZ_D, site, SOURCE_COMMIT),
+        "S": _build_form(SURVEY, site, SOURCE_COMMIT),
     }
     course = _get_or_create_course(site)
     _place_forms(course, [built.form for built in forms.values()], site)
@@ -784,6 +787,7 @@ def _seed_and_report(site: Site) -> None:
     for cohort, spec in ((c1, C1_LEARNER), (c2, L3)):
         _register_cohort(cohort, course, site)
         _add_member(users[spec.label], cohort, site)
+    _add_member(users[L1.label], c1, site)
     assign_object_role(users[EDUCATOR.label], c1, "cohort_viewer", assigned_by=admin)
 
     if not _has_sittings(users[L1.label], course):
