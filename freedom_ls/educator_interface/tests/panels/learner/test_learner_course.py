@@ -25,6 +25,7 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.panels.learner.learner_course import _quiz_row
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -64,9 +65,18 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
-PAGE_QUERY_BOUND = 60
+# Includes the pause panel's policy resolution and pause count, which cost the same
+# whatever the number of quizzes.
+PAGE_QUERY_BOUND = 65
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 WAIT_MINUTES = 60
+
+
+def _warm_process_caches(client: Client, url: str) -> None:
+    """Render the page once so the ContentType and Site caches are filled. They
+    outlive a test, so without this a query budget would depend on which test ran
+    first."""
+    client.get(url)
 
 
 def _learner(organisation: Organisation) -> Learner:
@@ -728,6 +738,7 @@ def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
     client = _admin_client(organisation, logged_in_client)
     _sit(record, quiz, 1, days_ago=30)
     _sit(record, quiz, 2, days_ago=29)
+    _warm_process_caches(client, _url(organisation, record))
     with django_assert_max_num_queries(PAGE_QUERY_BOUND):
         client.get(_url(organisation, record))
     for day in range(18):
@@ -975,7 +986,7 @@ def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
     assert [
         section.get("data-panel")
         for section in document.cssselect("main section[data-panel]")
-    ][:3] == ["figures", "learning_time", "quizzes"]
+    ][:6] == ["figures", "pause", "deadlines", "extensions", "learning_time", "quizzes"]
 
 
 def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
@@ -1316,6 +1327,7 @@ def test_the_page_with_extra_attempts_buttons_holds_one_query_bound_for_any_quiz
     organisation = OrganisationFactory()
     record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(PAGE_QUERY_BOUND):
         response = client.get(_url(organisation, record))
@@ -1489,6 +1501,7 @@ def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
     for number in range(quiz_count):
         _give(record, f"Quiz {number}")
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
         response = client.get(_url(organisation, record))
@@ -1640,9 +1653,56 @@ def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
     for number in range(quiz_count):
         _give(record, f"Quiz {number}")
     client = _admin_client(organisation, logged_in_client)
+    _warm_process_caches(client, _url(organisation, record))
 
     with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
         response = client.get(_url(organisation, record))
 
     assert response.status_code == 200
     assert len(_revoke_buttons(lxml.html.fromstring(response.content))) == quiz_count
+
+
+def _figures_text(document: lxml.html.HtmlElement) -> str:
+    (main,) = document.cssselect("main")
+    return _text(main)
+
+
+def test_the_figures_panel_shows_paused_for_a_paused_run_to_a_deadline_holder(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    CoursePauseFactory(course_progress=record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "Paused" in _figures_text(document)
+
+
+def test_the_figures_panel_shows_no_paused_badge_to_a_viewer_without_view_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    CoursePauseFactory(course_progress=record)
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, "mark_moderator")
+
+    document = _page(logged_in_client(viewer), organisation, record)
+
+    assert "Paused" not in _figures_text(document)
+
+
+def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "Paused" not in _figures_text(document)

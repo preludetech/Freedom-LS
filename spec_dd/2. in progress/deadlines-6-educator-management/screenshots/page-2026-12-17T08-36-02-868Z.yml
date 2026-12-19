@@ -1,0 +1,349 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, none new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f3e15] [cursor=pointer]:
+          - generic [ref=f3e16]:
+            - generic [ref=f3e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e19]:
+    - generic [ref=f3e20]:
+      - heading "All Courses" [level=1] [ref=f3e21]
+      - list [ref=f3e22]:
+        - listitem [ref=f3e23]:
+          - article [ref=f3e24]:
+            - generic [ref=f3e28]:
+              - generic [ref=f3e32]:
+                - generic [ref=f3e33]: "Original price:"
+                - text: ZAR1,499.00
+                - generic [ref=f3e34]: "Now:"
+                - text: ZAR999.00
+              - heading [level=3] [ref=f3e35]:
+                - link "Advanced Site Safety Programme" [ref=f3e36] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-application-gated-course/detail/
+              - link "Details for Advanced Site Safety Programme" [ref=f3e40] [cursor=pointer]:
+                - /url: /courses/functionality-demo-application-gated-course/detail/
+                - text: Details
+                - generic [ref=f3e41]: for Advanced Site Safety Programme
+        - listitem [ref=f3e45]:
+          - article [ref=f3e46]:
+            - generic [ref=f3e50]:
+              - heading [level=3] [ref=f3e51]:
+                - link "Assessment Integrity Briefing" [ref=f3e52] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-quiz-declaration/detail/
+              - link "Details for Assessment Integrity Briefing" [ref=f3e56] [cursor=pointer]:
+                - /url: /courses/functionality-demo-quiz-declaration/detail/
+                - text: Details
+                - generic [ref=f3e57]: for Assessment Integrity Briefing
+        - listitem [ref=f3e61]:
+          - article [ref=f3e62]:
+            - generic [ref=f3e66]:
+              - generic [ref=f3e67]: Coming soon
+              - heading [level=3] [ref=f3e73]:
+                - link "Content Widgets - Demo Reference" [ref=f3e74] [cursor=pointer]:
+                  - /url: /courses/content-widgets-demo-reference/detail/
+              - link "Details for Content Widgets - Demo Reference" [ref=f3e78] [cursor=pointer]:
+                - /url: /courses/content-widgets-demo-reference/detail/
+                - text: Details
+                - generic [ref=f3e79]: for Content Widgets - Demo Reference
+        - listitem [ref=f3e83]:
+          - article [ref=f3e84]:
+            - generic [ref=f3e88]:
+              - generic [ref=f3e89]: Price on request
+              - heading [level=3] [ref=f3e93]:
+                - link "Corporate Leadership Workshop" [ref=f3e94] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-on-request/detail/
+              - link "Details for Corporate Leadership Workshop" [ref=f3e98] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-on-request/detail/
+                - text: Details
+                - generic [ref=f3e99]: for Corporate Leadership Workshop
+        - listitem [ref=f3e103]:
+          - article [ref=f3e104]:
+            - generic [ref=f3e108]:
+              - generic [ref=f3e109]: From ZAR1,200.00
+              - heading [level=3] [ref=f3e113]:
+                - link "Customer Service Skills" [ref=f3e114] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-range/detail/
+              - link "Details for Customer Service Skills" [ref=f3e118] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-range/detail/
+                - text: Details
+                - generic [ref=f3e119]: for Customer Service Skills
+        - listitem [ref=f3e123]:
+          - article [ref=f3e124]:
+            - generic [ref=f3e128]:
+              - paragraph [ref=f3e131]:
+                - generic "Northwind Logistics" [ref=f3e133]
+              - heading [level=3] [ref=f3e134]:
+                - link "Forklift Safety Basics" [ref=f3e135] [cursor=pointer]:
+                  - /url: /courses/forklift-safety-basics/detail/
+              - link "Details for Forklift Safety Basics" [ref=f3e139] [cursor=pointer]:
+                - /url: /courses/forklift-safety-basics/detail/
+                - text: Details
+                - generic [ref=f3e140]: for Forklift Safety Basics
+        - listitem [ref=f3e144]:
+          - article [ref=f3e145]:
+            - generic [ref=f3e149]:
+              - generic [ref=f3e153]:
+                - generic [ref=f3e154]: "Original price:"
+                - text: €400.00
+                - generic [ref=f3e155]: "Now:"
+                - text: €300.00
+              - heading [level=3] [ref=f3e156]:
+                - link "Introduction to Bookkeeping" [ref=f3e157] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-sale-with-an-end-date/detail/
+              - link "Details for Introduction to Bookkeeping" [ref=f3e161] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-sale-with-an-end-date/detail/
+                - text: Details
+                - generic [ref=f3e162]: for Introduction to Bookkeeping
+        - listitem [ref=f3e166]:
+          - article [ref=f3e167]:
+            - generic [ref=f3e171]:
+              - heading [level=3] [ref=f3e172]:
+                - link "Loading Bay Safety" [ref=f3e173] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/detail/
+              - link "Details for Loading Bay Safety" [ref=f3e177] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/detail/
+                - text: Details
+                - generic [ref=f3e178]: for Loading Bay Safety
+        - listitem [ref=f3e182]:
+          - article [ref=f3e183]:
+            - generic [ref=f3e187]:
+              - generic [ref=f3e188]: From ZAR500.00
+              - heading [level=3] [ref=f3e192]:
+                - link "Project Planning Fundamentals" [ref=f3e193] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-from/detail/
+              - link "Details for Project Planning Fundamentals" [ref=f3e197] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-from/detail/
+                - text: Details
+                - generic [ref=f3e198]: for Project Planning Fundamentals
+        - listitem [ref=f3e202]:
+          - article [ref=f3e203]:
+            - generic [ref=f3e207]:
+              - generic [ref=f3e208]: ZAR800.00
+              - heading [level=3] [ref=f3e212]:
+                - link "Public Speaking Essentials" [ref=f3e213] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-expired-sale/detail/
+              - link "Details for Public Speaking Essentials" [ref=f3e217] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-expired-sale/detail/
+                - text: Details
+                - generic [ref=f3e218]: for Public Speaking Essentials
+        - listitem [ref=f3e222]:
+          - article [ref=f3e223]:
+            - generic [ref=f3e227]:
+              - heading [level=3] [ref=f3e228]:
+                - link "Reading a Delivery Schedule" [ref=f3e229] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+              - link "Details for Reading a Delivery Schedule" [ref=f3e233] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+                - text: Details
+                - generic [ref=f3e234]: for Reading a Delivery Schedule
+        - listitem [ref=f3e238]:
+          - article [ref=f3e239]:
+            - generic [ref=f3e243]:
+              - heading [level=3] [ref=f3e244]:
+                - link "Reading Skills Practice" [ref=f3e245] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-question-pools/detail/
+              - link "Details for Reading Skills Practice" [ref=f3e249] [cursor=pointer]:
+                - /url: /courses/functionality-demo-question-pools/detail/
+                - text: Details
+                - generic [ref=f3e250]: for Reading Skills Practice
+        - listitem [ref=f3e254]:
+          - article [ref=f3e255]:
+            - generic [ref=f3e259]:
+              - heading [level=3] [ref=f3e260]:
+                - link "Receiving Goods Basics" [ref=f3e261] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-topic/detail/
+              - link "Details for Receiving Goods Basics" [ref=f3e265] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-topic/detail/
+                - text: Details
+                - generic [ref=f3e266]: for Receiving Goods Basics
+        - listitem [ref=f3e270]:
+          - article [ref=f3e271]:
+            - generic [ref=f3e275]:
+              - heading [level=3] [ref=f3e276]:
+                - link "Safe Manual Handling" [ref=f3e277] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/detail/
+              - link "Details for Safe Manual Handling" [ref=f3e281] [cursor=pointer]:
+                - /url: /courses/functionality-demo-minimum-learning-time/detail/
+                - text: Details
+                - generic [ref=f3e282]: for Safe Manual Handling
+        - listitem [ref=f3e286]:
+          - article [ref=f3e287]:
+            - generic [ref=f3e291]:
+              - heading [level=3] [ref=f3e292]:
+                - link "Shift Supervisor Essentials" [ref=f3e293] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+              - link "Details for Shift Supervisor Essentials" [ref=f3e297] [cursor=pointer]:
+                - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+                - text: Details
+                - generic [ref=f3e298]: for Shift Supervisor Essentials
+        - listitem [ref=f3e302]:
+          - article [ref=f3e303]:
+            - generic [ref=f3e307]:
+              - generic [ref=f3e308]: $250.00
+              - heading [level=3] [ref=f3e312]:
+                - link "Spreadsheet Basics" [ref=f3e313] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-fixed/detail/
+              - link "Details for Spreadsheet Basics" [ref=f3e317] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-fixed/detail/
+                - text: Details
+                - generic [ref=f3e318]: for Spreadsheet Basics
+        - listitem [ref=f3e322]:
+          - article [ref=f3e323]:
+            - generic [ref=f3e327]:
+              - generic [ref=f3e328]: Beginner
+              - heading [level=3] [ref=f3e331]:
+                - link "Standard Markdown - Demo Finance" [ref=f3e332] [cursor=pointer]:
+                  - /url: /courses/standard-markdown-demo-finance/detail/
+              - link "Details for Standard Markdown - Demo Finance" [ref=f3e336] [cursor=pointer]:
+                - /url: /courses/standard-markdown-demo-finance/detail/
+                - text: Details
+                - generic [ref=f3e337]: for Standard Markdown - Demo Finance
+        - listitem [ref=f3e341]:
+          - article [ref=f3e342]:
+            - generic [ref=f3e346]:
+              - heading [level=3] [ref=f3e347]:
+                - link "Stock Count Practice" [ref=f3e348] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-shuffled-quiz/detail/
+              - link "Details for Stock Count Practice" [ref=f3e352] [cursor=pointer]:
+                - /url: /courses/functionality-demo-shuffled-quiz/detail/
+                - text: Details
+                - generic [ref=f3e353]: for Stock Count Practice
+        - listitem [ref=f3e357]:
+          - article [ref=f3e358]:
+            - generic [ref=f3e362]:
+              - heading [level=3] [ref=f3e363]:
+                - link "Timed Safety Check" [ref=f3e364] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-timed-quiz/detail/
+              - link "Details for Timed Safety Check" [ref=f3e368] [cursor=pointer]:
+                - /url: /courses/functionality-demo-timed-quiz/detail/
+                - text: Details
+                - generic [ref=f3e369]: for Timed Safety Check
+        - listitem [ref=f3e373]:
+          - article [ref=f3e374]:
+            - generic [ref=f3e378]:
+              - generic [ref=f3e379]: ¥15,000
+              - heading [level=3] [ref=f3e383]:
+                - link "Time Management for Teams" [ref=f3e384] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+              - link "Details for Time Management for Teams" [ref=f3e388] [cursor=pointer]:
+                - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+                - text: Details
+                - generic [ref=f3e389]: for Time Management for Teams
+        - listitem [ref=f3e393]:
+          - article [ref=f3e394]:
+            - generic [ref=f3e398]:
+              - heading [level=3] [ref=f3e399]:
+                - link "Warehouse Induction Programme" [ref=f3e400] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/detail/
+              - link "Details for Warehouse Induction Programme" [ref=f3e404] [cursor=pointer]:
+                - /url: /courses/functionality-demo-course-parts/detail/
+                - text: Details
+                - generic [ref=f3e405]: for Warehouse Induction Programme
+        - listitem [ref=f3e409]:
+          - article [ref=f3e410]:
+            - generic [ref=f3e414]:
+              - heading [level=3] [ref=f3e415]:
+                - link "Warehouse Reference Library" [ref=f3e416] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-reference-material/detail/
+              - link "Details for Warehouse Reference Library" [ref=f3e420] [cursor=pointer]:
+                - /url: /courses/functionality-demo-reference-material/detail/
+                - text: Details
+                - generic [ref=f3e421]: for Warehouse Reference Library
+        - listitem [ref=f3e425]:
+          - article [ref=f3e426]:
+            - generic [ref=f3e430]:
+              - paragraph [ref=f3e433]:
+                - generic "Northwind Logistics" [ref=f3e435]
+              - heading [level=3] [ref=f3e436]:
+                - link "Workplace Safety Essentials" [ref=f3e437] [cursor=pointer]:
+                  - /url: /courses/workplace-safety-essentials-2/detail/
+              - link "Details for Workplace Safety Essentials" [ref=f3e441] [cursor=pointer]:
+                - /url: /courses/workplace-safety-essentials-2/detail/
+                - text: Details
+                - generic [ref=f3e442]: for Workplace Safety Essentials
+  - contentinfo [ref=f3e446]:
+    - generic [ref=f3e447]:
+      - paragraph [ref=f3e448]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e449]:
+        - link "Terms and Conditions" [ref=f3e450] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e451] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e452] [cursor=pointer]: deadlines-6-educator-management
+  - list [ref=f3e454]:
+    - listitem [ref=f3e455]:
+      - link "Hide »" [ref=f3e456] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e457]:
+      - link "Toggle Theme" [ref=f3e458] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e461]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e462] [cursor=pointer]
+      - link "History /courses/" [ref=f3e463] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e464]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e465] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f3e466] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e467]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e468] [cursor=pointer]
+      - 'link "Time CPU: 431.12ms (588.41ms)" [ref=f3e469] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e470]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e471] [cursor=pointer]
+      - link "Settings" [ref=f3e472] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e473]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e474] [cursor=pointer]
+      - link "Headers" [ref=f3e475] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e476]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e477] [cursor=pointer]
+      - link "Request all_courses" [ref=f3e478] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e479]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e480] [cursor=pointer]
+      - link "SQL 15 queries in 112.53ms" [ref=f3e481] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e482]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e483] [cursor=pointer]
+      - link "Static files 9 files used" [ref=f3e484] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e485]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e486] [cursor=pointer]
+      - link "Templates learner_interface/all_courses.html" [ref=f3e487] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e488]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e489] [cursor=pointer]
+      - link "Alerts" [ref=f3e490] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e491]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e492] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e493] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e494]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e495] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f3e496] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e497]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e498] [cursor=pointer]
+      - link "Community" [ref=f3e499] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e500]:
+      - checkbox "Enable for next and successive requests" [ref=f3e501] [cursor=pointer]
+      - generic [ref=f3e502]: Intercept redirects
+    - listitem [ref=f3e503]:
+      - checkbox "Enable for next and successive requests" [ref=f3e504] [cursor=pointer]
+      - generic [ref=f3e505]: Profiling

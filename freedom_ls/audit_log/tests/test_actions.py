@@ -204,6 +204,7 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
     ("code", "details", "expected"),
     [
         ("course.paused", {"planned_resume_on": "2026-03-20"}, "Until 20 Mar 2026"),
+        ("course.paused", {"planned_resume_on": "2027-03-03"}, "Until 3 Mar 2027"),
         ("course.paused", {"planned_resume_on": None}, "No planned resume"),
         ("course.resumed", {"shift_days": 1}, "Deadlines moved by 1 day"),
         ("course.resumed", {"shift_days": 4}, "Deadlines moved by 4 days"),
@@ -222,6 +223,43 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
             {"target_kind": "course", "collection_item": None, "days": 5},
             "Whole course +5 days",
         ),
+        (
+            "deadline.revoked",
+            {"target_kind": "collection_item", "collection_item": "Week 1", "days": 3},
+            "Week 1 -3 days",
+        ),
+        (
+            "deadline.revoked",
+            {"target_kind": "time_limit", "collection_item": None, "days": 1},
+            "Course time limit -1 day",
+        ),
+        (
+            "deadline_override.created",
+            {
+                "collection_item": "Week 1",
+                "value_before": None,
+                "value_after": "fixed:2026-03-20",
+            },
+            "Week 1: Default \u2192 20 Mar 2026",
+        ),
+        (
+            "deadline_override.changed",
+            {
+                "collection_item": None,
+                "value_before": "relative:14",
+                "value_after": "fixed:2026-03-20T09:30",
+            },
+            "Time limit: 14 days after registration \u2192 20 Mar 2026, 09:30",
+        ),
+        (
+            "deadline_override.deleted",
+            {
+                "collection_item": "Week 1",
+                "value_before": "none",
+                "value_after": None,
+            },
+            "Week 1: No deadline \u2192 Default",
+        ),
     ],
 )
 # The expected strings are English: the month name and the day plural follow
@@ -233,6 +271,26 @@ def test_course_progress_actions_describe_their_details(
     entry = AuditLogEntryFactory.build(action=code, details=details)
 
     assert get_audit_action(code).describe(entry) == expected
+
+
+@pytest.mark.django_db
+@translation.override("en")
+def test_deleted_deadline_override_reads_default_not_none(mock_site_context):
+    """A removed override reads "Default", the dialog's own word. The History used
+    to print the literal "None", which looked like a code value and was easy to
+    confuse with "No deadline"."""
+    entry = AuditLogEntryFactory.build(
+        action="deadline_override.deleted",
+        details={
+            "collection_item": "Knowledge Check",
+            "value_before": "fixed:2027-01-05",
+            "value_after": None,
+        },
+    )
+
+    description = get_audit_action("deadline_override.deleted").describe(entry)
+
+    assert description == "Knowledge Check: 5 Jan 2027 \u2192 Default"
 
 
 def test_question_viewed_is_registered_under_other() -> None:

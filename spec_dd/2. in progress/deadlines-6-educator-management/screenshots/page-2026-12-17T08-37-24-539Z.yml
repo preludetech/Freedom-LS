@@ -1,0 +1,162 @@
+- generic [active] [ref=f33e1]:
+  - banner [ref=f33e2]:
+    - link [ref=f33e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f33e4]
+      - heading "FirstClass" [level=1] [ref=f33e5]
+    - navigation [ref=f33e6]:
+      - generic [ref=f33e7]:
+        - generic [ref=f33e8]:
+          - button "Notifications, none new" [ref=f33e9]
+          - status:
+            - generic [ref=f33e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f33e15] [cursor=pointer]:
+          - generic [ref=f33e16]:
+            - generic [ref=f33e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f33e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f33e19]:
+    - generic [ref=f33e21]:
+      - link "Back" [ref=f33e22] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f33e27]:
+        - generic [ref=f33e28]: Start here
+        - heading "Receiving Goods Basics" [level=1] [ref=f33e29]
+        - paragraph [ref=f33e30]: Receiving goods at the dock
+        - generic [ref=f33e32]:
+          - generic [ref=f33e36]:
+            - paragraph [ref=f33e37]: Lessons
+            - paragraph [ref=f33e38]: 6 lessons
+          - generic [ref=f33e42]:
+            - paragraph [ref=f33e43]: Enrolment
+            - paragraph [ref=f33e44]: Free · open
+      - generic [ref=f33e45]:
+        - complementary [ref=f33e46]:
+          - generic [ref=f33e48]:
+            - link "Start course" [ref=f33e49] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-topic/1/
+            - generic [ref=f33e50]:
+              - heading "This course includes" [level=3] [ref=f33e51]
+              - list [ref=f33e52]:
+                - listitem [ref=f33e53]: 6 lessons
+                - listitem [ref=f33e54]: Includes assessments
+        - generic [ref=f33e55]:
+          - generic [ref=f33e56]:
+            - heading "About this course" [level=2] [ref=f33e57]
+            - paragraph [ref=f33e59]: Receiving goods means checking each delivery against its paperwork before it goes into stock. This course walks through the checks in order.
+          - generic [ref=f33e60]:
+            - heading "Course content" [level=2] [ref=f33e61]
+            - navigation "Course outline" [ref=f33e63]:
+              - list [ref=f33e64]:
+                - listitem [ref=f33e65]:
+                  - generic [ref=f33e66]:
+                    - generic [ref=f33e67]: "1."
+                    - generic [ref=f33e68]: In progress
+                    - link "Checking a delivery" [ref=f33e74] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-show-end-with-topic/1/
+                - listitem [ref=f33e75]:
+                  - generic [ref=f33e76]:
+                    - generic [ref=f33e77]: "2."
+                    - generic [ref=f33e78]: Locked
+                    - generic [ref=f33e82]: Callouts
+                - listitem [ref=f33e84]:
+                  - generic [ref=f33e85]:
+                    - generic [ref=f33e86]: "3."
+                    - generic [ref=f33e87]: Locked
+                    - generic [ref=f33e91]: Course Feedback Survey
+                - listitem [ref=f33e93]:
+                  - generic [ref=f33e94]:
+                    - generic [ref=f33e95]: "4."
+                    - generic [ref=f33e96]: Locked
+                    - generic [ref=f33e100]: Pictures
+                - listitem [ref=f33e102]:
+                  - generic [ref=f33e103]:
+                    - generic [ref=f33e104]: "5."
+                    - generic [ref=f33e105]: Locked
+                    - generic [ref=f33e109]: YouTube Videos
+                - listitem [ref=f33e111]:
+                  - generic [ref=f33e112]:
+                    - generic [ref=f33e113]: "6."
+                    - generic [ref=f33e114]: Locked
+                    - generic [ref=f33e118]: Markdown Tables
+                - listitem [ref=f33e120]:
+                  - generic [ref=f33e121]:
+                    - generic [ref=f33e122]: "7."
+                    - generic [ref=f33e123]: Locked
+                    - generic [ref=f33e127]: Code Snippets
+  - contentinfo [ref=f33e129]:
+    - generic [ref=f33e130]:
+      - paragraph [ref=f33e131]: © 2026 FirstClass
+      - navigation "Legal" [ref=f33e132]:
+        - link "Terms and Conditions" [ref=f33e133] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f33e134] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f33e135] [cursor=pointer]: deadlines-6-educator-management
+  - list [ref=f33e137]:
+    - listitem [ref=f33e138]:
+      - link "Hide »" [ref=f33e139] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e140]:
+      - link "Toggle Theme" [ref=f33e141] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e144]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e145] [cursor=pointer]
+      - link "History /courses/functionality-demo-show-end-with-topic/detail/" [ref=f33e146] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e147]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e148] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f33e149] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e150]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e151] [cursor=pointer]
+      - 'link "Time CPU: 209.97ms (303.54ms)" [ref=f33e152] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f33e153]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e154] [cursor=pointer]
+      - link "Settings" [ref=f33e155] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e156]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e157] [cursor=pointer]
+      - link "Headers" [ref=f33e158] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e159]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e160] [cursor=pointer]
+      - link "Request course_detail" [ref=f33e161] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e162]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e163] [cursor=pointer]
+      - link "SQL 42 queries in 76.46ms" [ref=f33e164] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e165]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e166] [cursor=pointer]
+      - link "Static files 10 files used" [ref=f33e167] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e168]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e169] [cursor=pointer]
+      - link "Templates learner_interface/course_detail.html" [ref=f33e170] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e171]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e172] [cursor=pointer]
+      - link "Alerts" [ref=f33e173] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e174]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e175] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f33e176] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e177]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e178] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f33e179] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e180]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f33e181] [cursor=pointer]
+      - link "Community" [ref=f33e182] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f33e183]:
+      - checkbox "Enable for next and successive requests" [ref=f33e184] [cursor=pointer]
+      - generic [ref=f33e185]: Intercept redirects
+    - listitem [ref=f33e186]:
+      - checkbox "Enable for next and successive requests" [ref=f33e187] [cursor=pointer]
+      - generic [ref=f33e188]: Profiling

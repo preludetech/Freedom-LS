@@ -111,12 +111,14 @@ def _extension(
     *,
     collection_item_id: UUID | None = None,
     granted_at: datetime = START,
+    revoked_at: datetime | None = None,
 ) -> DeadlineExtension:
     return DeadlineExtension(
         target_kind=target_kind,
         days=days,
         collection_item_id=collection_item_id,
         granted_at=granted_at,
+        revoked_at=revoked_at,
     )
 
 
@@ -230,3 +232,27 @@ def test_a_time_limit_extension_moves_no_item():
     )
 
     assert shift_for_collection_item(sources, uuid4(), NOW, AMSTERDAM) == 0
+
+
+def test_a_revoked_extension_moves_neither_the_item_nor_the_time_limit():
+    item_id = uuid4()
+    sources = ShiftSources(
+        pauses=[],
+        extensions=[
+            _extension(
+                ExtensionTarget.COLLECTION_ITEM,
+                7,
+                collection_item_id=item_id,
+                revoked_at=NOW,
+            ),
+            _extension(ExtensionTarget.COLLECTION_ITEM, 2, collection_item_id=item_id),
+            _extension(ExtensionTarget.TIME_LIMIT, 4, revoked_at=NOW),
+            _extension(ExtensionTarget.COURSE, 5, revoked_at=NOW),
+        ],
+        completed_at={},
+    )
+
+    assert (
+        shift_for_collection_item(sources, item_id, NOW, AMSTERDAM),
+        shift_for_time_limit(sources, NOW, AMSTERDAM),
+    ) == (2, 0)

@@ -25,6 +25,8 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.resolver import course_deadlines
+from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
     attempt_status_lines,
@@ -32,6 +34,11 @@ from freedom_ls.educator_interface.panels.common.attempt_status import (
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
+)
+from freedom_ls.educator_interface.panels.learner.deadlines import (
+    LearnerCourseDeadlinesPanel,
+    LearnerCourseExtensionsPanel,
+    LearnerCoursePausePanel,
 )
 from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
     GiveExtraAttemptsOnCourse,
@@ -49,6 +56,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     openable_sitting_ids,
 )
 from freedom_ls.educator_interface.paths import interface_path
+from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempts import AttemptStanding
@@ -366,11 +374,23 @@ class LearnerCourseFiguresPanel(Panel):
     model = CourseProgress
     title = "Progress"
     template_name = "educator_interface/panels/learner_course_figures.html"
+    refresh_events = (LEARNER_CHANGED,)
 
     def get_context_data(self) -> dict[str, object]:
+        record = cast(CourseProgress, self.instance)
+        facts = _facts(record, self.request)
+        detail = facts.detail
         return {
             **super().get_context_data(),
-            "detail": _facts(self.instance, self.request).detail,
+            "detail": detail,
+            # The pause is told to those who may see deadlines, and only on a current run.
+            # The deadlines are shared with the Deadlines panel, which reads them too.
+            "paused": detail.run.is_current
+            and can(self.request.user, VIEW_DEADLINES, record.learner)
+            and self.ctx.once(
+                ("course_deadlines", record.pk), lambda: course_deadlines(record)
+            ).pause
+            is not None,
         }
 
 
@@ -756,6 +776,9 @@ class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
         "figures": LearnerCourseFiguresPanel,
+        "pause": LearnerCoursePausePanel,
+        "deadlines": LearnerCourseDeadlinesPanel,
+        "extensions": LearnerCourseExtensionsPanel,
         "learning_time": LearnerCourseLearningTimePanel,
         "quizzes": LearnerCourseQuizResultsPanel,
         "extra_attempts": LearnerCourseExtraAttemptsPanel,

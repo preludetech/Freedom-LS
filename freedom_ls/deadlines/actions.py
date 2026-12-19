@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
+from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.base.date_display import DATE_DISPLAY_FORMAT, days_text
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.models import ContentCollectionItem
@@ -41,7 +42,7 @@ from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
     require_current_run,
 )
-from freedom_ls.site_aware_models.time_zones import site_time_zone
+from freedom_ls.site_aware_models.time_zones import site_time_zone, site_zone_text
 
 # Lazy because they are built at import time, before any language is active.
 RESTARTED_MESSAGE = gettext_lazy("This course was restarted.")
@@ -68,20 +69,30 @@ def locked_record(record: CourseProgress) -> CourseProgress:
     )
 
 
-def _check(record: CourseProgress, reason: str) -> str:
-    """Return the reason as it is stored, so the row and the audit entry cannot differ."""
+def _check_reason(reason: str) -> str:
+    """Return the reason as it is stored, so the row and the audit entry cannot differ.
+    A reason is optional: an empty one is stored as an empty string."""
     reason = reason.strip()
-    if not reason:
-        raise DeadlineActionError(_("Give a reason."))
     if len(reason) > REASON_LENGTH:
         raise DeadlineActionError(
             _("Keep the reason to %(limit)d characters or fewer.")
             % {"limit": REASON_LENGTH}
         )
+    return reason
+
+
+def _check_current_run(record: CourseProgress) -> None:
     try:
         require_current_run(record)
     except EarlierRunError:
         raise DeadlineActionError(str(RESTARTED_MESSAGE)) from None
+
+
+def _check(record: CourseProgress, reason: str) -> str:
+    """Refuse an action on an earlier run or a completed course, and return the reason as
+    it is stored."""
+    reason = _check_reason(reason)
+    _check_current_run(record)
     if record.completed_time is not None:
         raise DeadlineActionError(str(COMPLETE_MESSAGE))
     return reason
@@ -115,7 +126,7 @@ def pause_course(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     planned_resume_on: date | None = None,
     now: datetime | None = None,
 ) -> CoursePause:
@@ -189,7 +200,7 @@ def resume_course(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     now: datetime | None = None,
 ) -> CoursePause | None:
     """End the record's open pause, moving its deadlines by the days paused. None, writing
@@ -317,7 +328,7 @@ def extend_deadline(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     target_kind: str,
     collection_item: ContentCollectionItem | None = None,
     days: int | None = None,
@@ -362,45 +373,23 @@ def extend_deadline(
             set_by=actor,
         )
         after = course_deadlines(locked, now=now)
-        due_before: datetime | None = None
-        due_after: datetime | None = None
-        if target_kind == ExtensionTarget.COLLECTION_ITEM and collection_item:
-            due_before = before.items[collection_item.pk].due_at
-            due_after = after.items[collection_item.pk].due_at
-        elif target_kind == ExtensionTarget.TIME_LIMIT:
-            due_before = before.time_limit.due_at
-            due_after = after.time_limit.due_at
-        item_child = collection_item.child if collection_item else None
-        item_title = item_child.title if item_child else None
+        due_before, due_after = _target_due_instants(
+            before, after, target_kind, collection_item
+        )
+        item_title = _item_title(collection_item)
         record_learner_entry(
             locked.learner,
             "deadline.extended",
             actor,
             reason=reason,
             subjects=[locked.course],
-            details={
-                "course": locked.course.title,
-                "target_kind": target_kind,
-                "collection_item": item_title,
-                "days": days,
-                "due_at_before": due_before.isoformat() if due_before else None,
-                "due_at_after": due_after.isoformat() if due_after else None,
-            },
+            details=_extension_details(
+                locked, extension, item_title, due_before, due_after
+            ),
         )
         fire_webhook_event_on_commit(
             "deadline.extended",
-            {
-                **course_webhook_payload(locked),
-                "extension_id": str(extension.pk),
-                "target_kind": target_kind,
-                "collection_item_id": (
-                    str(collection_item.pk) if collection_item else None
-                ),
-                "days": days,
-                "due_at_before": due_before.isoformat() if due_before else None,
-                "due_at_after": due_after.isoformat() if due_after else None,
-                "actor_id": str(actor.pk) if actor else None,
-            },
+            _extension_webhook_payload(locked, extension, actor, due_before, due_after),
             locked.site,
         )
         values = {
@@ -428,6 +417,145 @@ def extend_deadline(
             summary = _("Your educator moved your deadlines in %(course)s by %(days)s.")
         _notify(locked, actor, "deadline.extended", {"summary": summary % values})
     return GrantedExtension(extension=extension, due_at=due_after)
+
+
+@dataclass(frozen=True)
+class RevokedExtension:
+    """The revoked row, and the deadline it moved once revoked: None for the whole
+    course, which has no single deadline."""
+
+    extension: DeadlineExtension
+    due_at: datetime | None
+
+
+def revoke_extension(
+    extension: DeadlineExtension,
+    *,
+    actor: User,
+    reason: str = "",
+    now: datetime | None = None,
+) -> RevokedExtension:
+    """Take an extension back. The row stays, marked revoked, and its days stop moving
+    any deadline."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        # The record lock serialises every change to this record's extensions.
+        locked = locked_record(extension.course_progress)
+        reason = _check(locked, reason)
+        row = DeadlineExtension._base_manager.select_related("collection_item").get(
+            pk=extension.pk, course_progress=locked
+        )
+        if row.revoked_at is not None:
+            raise DeadlineActionError(_("This extension is already revoked."))
+        before = course_deadlines(locked, now=now)
+        row.revoked_at = now
+        row.revoked_by = actor
+        row.revoked_reason = reason
+        row.save(
+            update_fields=["revoked_at", "revoked_by", "revoked_reason", "updated_at"]
+        )
+        after = course_deadlines(locked, now=now)
+        due_before, due_after = _target_due_instants(
+            before, after, row.target_kind, row.collection_item
+        )
+        record_learner_entry(
+            locked.learner,
+            "deadline.revoked",
+            actor,
+            reason=reason,
+            subjects=[locked.course],
+            details=_extension_details(
+                locked, row, _item_title(row.collection_item), due_before, due_after
+            ),
+        )
+        fire_webhook_event_on_commit(
+            "deadline.revoked",
+            _extension_webhook_payload(locked, row, actor, due_before, due_after),
+            locked.site,
+        )
+        values = {"course": locked.course.title}
+        if due_after is None:
+            summary = _(
+                "Your educator revoked an extension on %(course)s. "
+                "Your deadlines moved back by %(days)s."
+            )
+            values["days"] = days_text(row.days)
+        else:
+            summary = _(
+                "Your educator revoked an extension on %(course)s. "
+                "Your deadline is now %(due)s."
+            )
+            values["due"] = site_zone_text(due_after)
+            if due_after < now:
+                summary += _(" That deadline has passed.")
+        _notify(locked, actor, "deadline.revoked", {"summary": summary % values})
+    return RevokedExtension(extension=row, due_at=due_after)
+
+
+def _item_title(collection_item: ContentCollectionItem | None) -> str | None:
+    child = collection_item.child if collection_item else None
+    return child.title if child else None
+
+
+def _target_due_instants(
+    before: CourseDeadlines,
+    after: CourseDeadlines,
+    target_kind: str,
+    collection_item: ContentCollectionItem | None,
+) -> tuple[datetime | None, datetime | None]:
+    """The target's due instant in each snapshot. None for the whole course, which has no
+    single deadline."""
+    if target_kind == ExtensionTarget.COLLECTION_ITEM and collection_item:
+        return (
+            before.items[collection_item.pk].due_at,
+            after.items[collection_item.pk].due_at,
+        )
+    if target_kind == ExtensionTarget.TIME_LIMIT:
+        return before.time_limit.due_at, after.time_limit.due_at
+    return None, None
+
+
+def _isoformat(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _extension_details(
+    record: CourseProgress,
+    extension: DeadlineExtension,
+    item_title: str | None,
+    due_before: datetime | None,
+    due_after: datetime | None,
+) -> dict[str, JSONValue]:
+    """The audit details of a granted or revoked extension."""
+    return {
+        "course": record.course.title,
+        "target_kind": extension.target_kind,
+        "collection_item": item_title,
+        "days": extension.days,
+        "due_at_before": _isoformat(due_before),
+        "due_at_after": _isoformat(due_after),
+    }
+
+
+def _extension_webhook_payload(
+    record: CourseProgress,
+    extension: DeadlineExtension,
+    actor: User | None,
+    due_before: datetime | None,
+    due_after: datetime | None,
+) -> dict[str, object]:
+    return {
+        **course_webhook_payload(record),
+        "extension_id": str(extension.pk),
+        "target_kind": extension.target_kind,
+        "collection_item_id": (
+            str(extension.collection_item_id) if extension.collection_item_id else None
+        ),
+        "days": extension.days,
+        "due_at_before": _isoformat(due_before),
+        "due_at_after": _isoformat(due_after),
+        "actor_id": str(actor.pk) if actor else None,
+    }
 
 
 def _extension_target(

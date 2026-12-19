@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5790fa55c
 ---
 
 # How to read a learner's earlier course run
@@ -63,8 +63,8 @@ When a course is restarted, the run the learner had becomes an **earlier run**. 
 | Quiz attempts | Every attempt, with the learner's answers, the score and the result. |
 | How a quiz ended | An attempt that was open at the restart shows **Course restarted** as its completion reason. |
 
-An earlier run can't be changed. It offers no extra attempts and no restart, and the learner can't
-add to it. The one exception is a mark moderator, who can still
+An earlier run can't be changed. It offers no extra attempts, no restart and no deadline
+changes, and the learner can't add to it. The one exception is a mark moderator, who can still
 [moderate a mark](moderate-a-quiz-mark.md) on one of its attempts. The moderated mark sits beside
 the original score, which stays visible. A deactivated learner's earlier runs stay on record in
 the same way.
@@ -89,7 +89,7 @@ Learners can't see their earlier runs. Only staff read them.
 
 2. Read the **Progress** panel. It shows the **Earlier run** badge, the run number and how the run
    started, then the run's progress, items completed, quizzes passed and last completed item. The
-   run's page shows its progress, quiz results and completed items.
+   run's page shows its progress, deadlines, quiz results and completed items.
 
    ![The earlier run's page. The Progress panel, outlined, shows Earlier run, Run 1, 25%, 1 of 4 items and 0 of 2 quizzes passed.](../images/educator-read-an-earlier-course-run-02.png)
 

@@ -25,6 +25,7 @@ from freedom_ls.learner_management.queries import cohorts_visible_to
 
 __all__ = [
     "CohortCourseRegistrationDataTable",
+    "CohortCourseRegistrationWithoutDeadlinesDataTable",
     "CohortDataTable",
     "LearnerCohortDataTable",
 ]
@@ -168,12 +169,13 @@ class CohortCourseRegistrationDataTable(DataTable):
     def get_queryset(request: HttpRequest) -> QuerySet:
         request = cast(OrganisationScopedRequest, request)
         visible_cohorts = cohorts_visible_to(request.user, request.organisation)
-        return (
+        registrations: QuerySet[CohortCourseRegistration] = (
             CohortCourseRegistration.objects.select_related("course", "cohort")
             .prefetch_related("course__organisations")
             .filter(cohort__in=visible_cohorts)
-            .order_by("course__title")
+            .annotate(deadline_override_count=Count("deadline_overrides"))
         )
+        return registrations.order_by("course__title")
 
     @staticmethod
     def get_columns() -> list[Column]:
@@ -183,8 +185,27 @@ class CohortCourseRegistrationDataTable(DataTable):
             ),
             *_registration_columns(),
             Column(
+                header="Deadlines",
+                template_name="educator_interface/data-table-cells/cohort_deadlines.html",
+            ),
+            Column(
                 header="",
                 template_name="educator_interface/data-table-cells/deactivate_registration.html",
                 card="secondary",
             ),
+        ]
+
+
+class CohortCourseRegistrationWithoutDeadlinesDataTable(
+    CohortCourseRegistrationDataTable
+):
+    """The cohort's course registrations for a viewer without `view_deadlines`
+    on the cohort: the same table with no Deadlines column."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            column
+            for column in CohortCourseRegistrationDataTable.get_columns()
+            if column.header != "Deadlines"
         ]

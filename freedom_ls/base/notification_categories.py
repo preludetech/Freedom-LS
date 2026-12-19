@@ -83,6 +83,15 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         rollup=False,
     ),
     NotificationCategory(
+        key="deadline.revoked",
+        label=_("Deadline extension revoked"),
+        icon="deadline",
+        message=_("%(summary)s"),
+        url_builder="freedom_ls.learner_interface.notification_urls.course_detail_url",
+        colour=NotificationColour.WARNING,
+        rollup=False,
+    ),
+    NotificationCategory(
         key="deadline.approaching",
         label=_("Deadline approaching"),
         icon="deadline",

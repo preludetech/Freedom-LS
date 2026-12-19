@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, cast
 
 import lxml.html
@@ -27,9 +29,12 @@ from django.test import Client, RequestFactory
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.content_engine.models import CourseVisibility
+from freedom_ls.content_engine.models import Course, CourseVisibility
+from freedom_ls.deadlines.models import DeadlineExtension
 from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
 )
@@ -37,6 +42,7 @@ from freedom_ls.educator_interface.panels.learner.bulk_actions import (
     AddToCohortBulkAction,
     DeactivateLearnersBulkAction,
     DeactivateRegistrationBulkAction,
+    ExtendDeadlineBulkAction,
     RegisterForCourseBulkAction,
     RemoveFromCohortBulkAction,
 )
@@ -76,13 +82,17 @@ from freedom_ls.learner_management.queries import (
     VIEW_LEARNER,
 )
 from freedom_ls.learner_management.tests.scenario_world import custom_role_config
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 if TYPE_CHECKING:
-    pass
+    from pytest_django.fixtures import SettingsWrapper
+
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 # bulk learner state actions
@@ -1446,6 +1456,7 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
     assert labels(f"{menu}:not(.lg\\:hidden)") == [
         "Deactivate a course registration",
         "Resend setup email",
+        "Extend deadlines",
         "Remove from cohort",
     ]
     assert labels(menu) == [
@@ -1455,5 +1466,315 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
         "Register for a course",
         "Deactivate a course registration",
         "Resend setup email",
+        "Extend deadlines",
         "Remove from cohort",
     ]
+
+
+def _extendable(
+    organisation: Organisation, course: Course, **fields: object
+) -> Learner:
+    """A learner with a live record on `course`, which has a time limit."""
+    learner = _bulk_learner(organisation=organisation)
+    CourseProgressFactory(learner=learner, course=course, **fields)
+    return learner
+
+
+def _extend_fields(course: Course, **overrides: str) -> dict[str, str]:
+    return {
+        "course": str(course.pk),
+        "target": "time_limit",
+        "days": "3",
+        "reason": "Illness",
+        **overrides,
+    }
+
+
+def _extend_confirm(
+    client: Client,
+    organisation: Organisation,
+    learners: list[Learner],
+    course: Course,
+    **overrides: str,
+) -> _MonkeyPatchedWSGIResponse:
+    return _bulk_confirm_with(
+        client,
+        organisation,
+        "extend_deadlines",
+        learners,
+        **_extend_fields(course, **overrides),
+    )
+
+
+def _classify(
+    user: User, organisation: Organisation, learners: list[Learner], course: Course
+) -> dict[str, BulkOutcome]:
+    outcomes = ExtendDeadlineBulkAction().classify_all(
+        _scoped_request(user, organisation),
+        Learner.objects.filter(pk__in=[learner.pk for learner in learners]),
+        {"course": course, "target": "time_limit", "days": 3, "reason": ""},
+    )
+    assert outcomes is not None
+    return outcomes
+
+
+@pytest.mark.django_db
+def test_bulk_extend_moves_the_registered_learners_and_names_those_not_registered(
+    staff_client: Client,
+    mock_site_context: Site,
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(title="Algebra", time_limit_days=30)
+    registered = [_extendable(organisation, course) for _ in range(3)]
+    unregistered = [_bulk_learner(organisation=organisation) for _ in range(2)]
+    everyone = [*registered, *unregistered]
+
+    preview = _bulk_post(
+        staff_client,
+        organisation,
+        "extend_deadlines",
+        everyone,
+        refresh="1",
+        **_extend_fields(course),
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        result = _extend_confirm(staff_client, organisation, everyone, course)
+
+    assert "Extend Algebra deadlines by 3 days for 3 learners?" in _bulk_text(preview)
+    assert "2 are not registered for this course and will be skipped." in _bulk_text(
+        preview
+    )
+    assert "Each learner's deadlines move 3 days later" in _bulk_text(preview)
+    assert "3 learners changed." in _bulk_text(result)
+    assert "2 were not registered for this course." in _bulk_text(result)
+    entries = AuditLogEntry.objects.filter(action="deadline.extended")
+    assert entries.count() == 3
+    assert {entry.reason for entry in entries} == {"Illness"}
+    assert Notification.objects.filter(category="deadline.extended").count() == 3
+    assert DeadlineExtension.objects.count() == 3
+
+
+@pytest.mark.django_db
+def test_bulk_extend_labels_each_skip_group(
+    logged_in_client: Callable[[User], Client], mock_site_context: Site
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(time_limit_days=30)
+    actor = UserFactory(superuser=True)
+    own = _bulk_learner(organisation=organisation, user=actor)
+    CourseProgressFactory(learner=own, course=course)
+    inactive = _extendable(organisation, course)
+    Learner.objects.filter(pk=inactive.pk).update(is_active=False)
+    inactive_registration = _extendable(organisation, course)
+    LearnerCourseRegistration.objects.filter(learner=inactive_registration).update(
+        is_active=False
+    )
+    complete = _extendable(organisation, course, completed_time=timezone.now())
+    unlimited = CourseFactory(time_limit_days=None)
+    no_limit = _extendable(organisation, unlimited)
+    unregistered = _bulk_learner(organisation=organisation)
+    changes = _extendable(organisation, course)
+    learners = [
+        own,
+        inactive,
+        inactive_registration,
+        complete,
+        unregistered,
+        changes,
+    ]
+
+    outcomes = _classify(actor, organisation, learners, course)
+    no_deadline = _classify(actor, organisation, [no_limit], unlimited)
+
+    assert {
+        key: outcome.reason
+        for key, outcome in outcomes.items()
+        if outcome.status == "skipped"
+    } == {
+        str(own.pk): "your own learner",
+        str(inactive.pk): "inactive",
+        str(inactive_registration.pk): "inactive",
+        str(complete.pk): "course complete",
+        str(unregistered.pk): "not registered for this course",
+    }
+    assert outcomes[str(changes.pk)] == BulkOutcome("changed")
+    assert no_deadline[str(no_limit.pk)] == BulkOutcome(
+        "skipped", "no deadline to extend"
+    )
+
+
+@pytest.mark.django_db
+def test_bulk_extend_of_the_whole_course_skips_a_learner_with_nothing_unmet_and_no_limit(
+    mock_site_context: Site,
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(time_limit_days=None)
+    learner = _extendable(organisation, course)
+    actor = UserFactory(superuser=True)
+
+    outcomes = ExtendDeadlineBulkAction().classify_all(
+        _scoped_request(actor, organisation),
+        Learner.objects.filter(pk=learner.pk),
+        {"course": course, "target": "course", "days": 3, "reason": ""},
+    )
+
+    assert outcomes == {
+        str(learner.pk): BulkOutcome("skipped", "no deadline to extend")
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.django_db
+def test_a_forged_key_for_a_learner_of_another_organisation_is_never_extended(
+    staff_client: Client, mock_site_context: Site
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(time_limit_days=30)
+    mine = _extendable(organisation, course)
+    theirs = _extendable(OrganisationFactory(), course)
+
+    _bulk_post(
+        staff_client,
+        organisation,
+        "extend_deadlines",
+        [mine, theirs],
+        confirmed="on",
+        expected_count="1",
+        **_extend_fields(course),
+    )
+
+    assert (
+        DeadlineExtension.objects.filter(course_progress__learner=theirs).count() == 0
+    )
+    assert DeadlineExtension.objects.filter(course_progress__learner=mine).count() == 1
+
+
+@pytest.mark.django_db
+def test_a_user_who_is_a_learner_in_two_organisations_is_extended_on_this_ones_record_only(
+    staff_client: Client, mock_site_context: Site
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(time_limit_days=30)
+    here = _extendable(organisation, course)
+    elsewhere = _bulk_learner(organisation=OrganisationFactory(), user=here.user)
+
+    result = _bulk_post(
+        staff_client,
+        organisation,
+        "extend_deadlines",
+        [here, elsewhere],
+        confirmed="on",
+        expected_count="1",
+        **_extend_fields(course),
+    )
+
+    assert "1 learner changed." in _bulk_text(result)
+    assert list(
+        DeadlineExtension.objects.values_list("course_progress__learner", flat=True)
+    ) == [here.pk]
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_extends_only_the_members_of_their_cohort(
+    logged_in_client: Callable[[User], Client], mock_site_context: Site
+):
+    organisation = OrganisationFactory()
+    c1 = cast(Cohort, CohortFactory(organisation=organisation))
+    c2 = cast(Cohort, CohortFactory(organisation=organisation))
+    course = CourseFactory(time_limit_days=30)
+    mine = _extendable(organisation, course)
+    theirs = _extendable(organisation, course)
+    CohortMembershipFactory(cohort=c1, learner=mine)
+    CohortMembershipFactory(cohort=c2, learner=theirs)
+    client_user = _cohort_admin_on(organisation, c1)
+    client = logged_in_client(client_user)
+
+    outcomes = _classify(client_user, organisation, [mine, theirs], course)
+    result = _bulk_post(
+        client,
+        organisation,
+        "extend_deadlines",
+        [mine, theirs],
+        confirmed="on",
+        expected_count="1",
+        **_extend_fields(course),
+    )
+
+    assert outcomes == {
+        str(mine.pk): BulkOutcome("changed"),
+        str(theirs.pk): BulkOutcome(
+            "skipped", "learners you don't have permission to change"
+        ),
+    }
+    assert "1 learner changed." in _bulk_text(result)
+    assert list(
+        DeadlineExtension.objects.values_list("course_progress__learner", flat=True)
+    ) == [mine.pk]
+
+
+@pytest.mark.django_db
+def test_a_learner_whose_course_completes_after_the_preview_fails_that_row_and_the_run_goes_on(
+    staff_client: Client, mock_site_context: Site, mocker: MockerFixture
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory(time_limit_days=30)
+    finished = _extendable(organisation, course)
+    ongoing = _extendable(organisation, course)
+    CourseProgress.objects.filter(learner=finished).update(
+        completed_time=timezone.now()
+    )
+    # The skip check ran before the course was completed, so every row reaches `perform`.
+    mocker.patch.object(ExtendDeadlineBulkAction, "_reason_to_skip", return_value=None)
+
+    result = _extend_confirm(staff_client, organisation, [finished, ongoing], course)
+
+    assert "1 learner changed." in _bulk_text(result)
+    assert "1 could not be extended" in _bulk_text(result)
+    assert DeadlineExtension.objects.filter(course_progress__learner=ongoing).exists()
+    assert not DeadlineExtension.objects.filter(
+        course_progress__learner=finished
+    ).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_background_bulk_extend_is_polled_from_the_cohort_learners_tab(
+    staff_client: Client,
+    settings: SettingsWrapper,
+    database_task_backend: None,
+    mock_site_context: Site,
+):
+    settings.BULK_BACKGROUND_THRESHOLD = 1
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    course = CourseFactory(time_limit_days=30)
+    learners = [_bulk_learner(organisation=organisation) for _ in range(2)]
+    for learner in learners:
+        # The registration's commit hook creates the progress record.
+        LearnerCourseRegistrationFactory(learner=learner, course=course)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+    tab_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners")
+
+    response = staff_client.post(
+        f"{tab_url}/__actions/extend_deadlines",
+        {
+            "keys": [str(learner.pk) for learner in learners],
+            "confirmed": "on",
+            "expected_count": "2",
+            **_extend_fields(course),
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    run = BulkActionRun.objects.get()
+    status_url = json.loads(response["HX-Trigger"])["bulkRunStarted"]["status_url"]
+    assert run.status == RunStatus.QUEUED
+    assert status_url.endswith(f"/__runs/{run.pk}")
+    assert not DeadlineExtension.objects.exists()
+    assert staff_client.get(status_url, HTTP_HX_REQUEST="true").status_code == 204
+
+    run_bulk_action(str(run.pk), mock_site_context.pk)
+
+    polled = staff_client.get(status_url, HTTP_HX_REQUEST="true")
+    assert "2 learners changed." in _bulk_text(polled)
+    assert DeadlineExtension.objects.count() == 2

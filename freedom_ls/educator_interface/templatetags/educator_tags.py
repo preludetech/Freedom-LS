@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Mapping
+from datetime import datetime
 from typing import cast
 from uuid import UUID
 
@@ -33,6 +34,7 @@ from freedom_ls.educator_interface.panels.learner.data_tables import (
 )
 from freedom_ls.learner_management.models import Learner, RunStartReason
 from freedom_ls.reports.report_data import AtRiskFlag
+from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 register = template.Library()
 
@@ -79,6 +81,18 @@ def passed_badge_tag(passed: bool) -> StatusBadge:
     return (
         StatusBadge("success", "Passed") if passed else StatusBadge("error", "Failed")
     )
+
+
+@register.simple_tag(name="paused_badge")
+def paused_badge_tag() -> StatusBadge:
+    """The Paused badge of a course whose clock is stopped, for `{% paused_badge as badge %}`."""
+    return StatusBadge("warning", "Paused")
+
+
+@register.filter(name="site_zone_text")
+def site_zone_text_filter(instant: datetime) -> str:
+    """An instant in the site zone with the zone named, for `{{ due_at|site_zone_text }}`."""
+    return site_zone_text(instant)
 
 
 @register.simple_tag(takes_context=True, name="course_shared_by")

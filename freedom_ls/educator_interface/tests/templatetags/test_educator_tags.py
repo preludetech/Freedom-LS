@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from panel_framework.views import StatusBadge
+
 from freedom_ls.educator_interface.avatars import PersonAvatar
 from freedom_ls.educator_interface.templatetags.educator_tags import (
     RowAvatar,
     learner_avatar_tag,
+    paused_badge_tag,
 )
 
 
@@ -38,3 +41,7 @@ def test_avatars_missing_from_the_context_falls_back_to_the_learner_id() -> None
     learner_id = uuid4()
 
     assert learner_avatar_tag("", learner_id) == RowAvatar(str(learner_id), "")
+
+
+def test_the_paused_badge_is_a_status_badge_reading_paused() -> None:
+    assert paused_badge_tag() == StatusBadge("warning", "Paused")

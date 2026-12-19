@@ -12,6 +12,13 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.forms import (
+    ExtensionFieldsForm,
+    check_extension_choice,
+    days_field,
+    extend_target_fields,
+)
+from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
 from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -245,6 +252,46 @@ class CoursePickerForm(forms.Form):
         if isinstance(course, Course):
             self.cleaned_data.update(course_target(course, self.organisation))
         return cleaned
+
+
+class ExtendDaysForm(ExtensionFieldsForm):
+    """What to move and the days to add, for an extension over many learners at once.
+    The days are required: such an extension has no date to work back from."""
+
+    TARGET_CHOICES = (
+        (ExtensionTarget.COURSE.value, ExtensionTarget.COURSE.label),
+        (ExtensionTarget.TIME_LIMIT.value, ExtensionTarget.TIME_LIMIT.label),
+    )
+
+    def __init__(self, data: Mapping[str, str] | None = None) -> None:
+        super().__init__(data)
+        self.fields["target"] = forms.ChoiceField(
+            choices=self.TARGET_CHOICES,
+            label="Extend",
+            initial=ExtensionTarget.COURSE.value,
+            error_messages=choice_error("Extend"),
+        )
+        days = days_field()
+        days.required = True
+        days.error_messages["required"] = (
+            f"Give between 1 and {MAX_EXTENSION_DAYS} days."
+        )
+        self.fields["days"] = days
+        self.order_fields(["target", "days", "reason"])
+
+
+class ExtendDeadlinesForm(CoursePickerForm, ExtendDaysForm):
+    """Picks the course, then what to move on it and the days to add."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        queryset: QuerySet[Course],
+        organisation: Organisation,
+    ) -> None:
+        super().__init__(data, queryset=queryset, organisation=organisation)
+        self.order_fields(["course", "target", "days", "reason"])
 
 
 class CohortForm(ConstraintValidationFormMixin):
@@ -564,3 +611,48 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
                 required=False, label="Let them start now"
             )
         self.order_fields(["count", "start_now", "reason"])
+
+
+class ExtendDeadlineReasonForm(EducatorReasonForm):
+    """The reason dialog plus what to extend and by how much."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        target_choices: Sequence[tuple[str, str]],
+        initial_target: str,
+        required: bool = False,
+        choices: Sequence[tuple[str, str]] = (),
+    ) -> None:
+        super().__init__(data, required=required, choices=choices)
+        self.fields.update(extend_target_fields(target_choices))
+        self.fields["target"].initial = initial_target
+        self.order_fields(["target", "days", "requested_date", "reason"])
+
+    def clean(self) -> dict[str, object]:
+        cleaned_data = super().clean() or {}
+        if not self.errors:
+            check_extension_choice(cleaned_data)
+        return cleaned_data
+
+
+class PauseCourseReasonForm(EducatorReasonForm):
+    """The reason dialog plus the date the pause should end on, when there is one."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        zone_name: str,
+        required: bool = False,
+        choices: Sequence[tuple[str, str]] = (),
+    ) -> None:
+        super().__init__(data, required=required, choices=choices)
+        self.fields["planned_resume_on"] = forms.DateField(
+            required=False,
+            label=f"Resume on (optional, {zone_name})",
+            help_text="The course resumes at the start of this day. Leave it empty to resume it by hand.",
+            widget=forms.DateInput(attrs={"type": "date"}),
+        )
+        self.order_fields(["planned_resume_on", "reason"])

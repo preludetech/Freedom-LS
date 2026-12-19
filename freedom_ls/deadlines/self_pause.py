@@ -78,6 +78,13 @@ class SelfPauseDecision:
         return self.enabled and self.refusal == used_up_message(self.max_pauses)
 
 
+def count_pauses(record: CourseProgress) -> int:
+    """Every pause on the record, staff and system pauses included: the count the pause
+    limit is checked against."""
+    # _base_manager: the count must be right with no site in the ambient context.
+    return CoursePause._base_manager.filter(course_progress=record).count()
+
+
 def self_pause_decision(
     record: CourseProgress,
     *,
@@ -102,8 +109,7 @@ def self_pause_decision(
             max_pause_days=policy.max_pause_days,
             latest_resume_on=None,
         )
-    # _base_manager: the count must be right with no site in the ambient context.
-    pauses_used = CoursePause._base_manager.filter(course_progress=record).count()
+    pauses_used = count_pauses(record)
     latest = (
         local_today(record, now) + timedelta(days=policy.max_pause_days)
         if policy.max_pause_days
@@ -184,6 +190,9 @@ def self_pause_course(
                     gettext("Pick a resume date on or before %(date)s.")
                     % {"date": formats.date_format(latest, DATE_DISPLAY_FORMAT)}
                 )
+        # Staff may pause with no reason; a learner pausing themselves must give one.
+        if not reason.strip():
+            raise DeadlineActionError(gettext("Give a reason."))
         return pause_course(
             locked,
             actor=locked.learner.user,

@@ -482,7 +482,7 @@ class CoursePause(SiteAwareModel, TimestampedModel):
     started_at = models.DateTimeField()
     planned_resume_on = models.DateField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
-    reason = models.TextField()
+    reason = models.TextField(blank=True)
     ended_reason = models.TextField(blank=True)
     started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -574,7 +574,7 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
     # When the extension takes effect: an item completed before it keeps its date under a
     # whole-course extension.
     granted_at = models.DateTimeField(default=timezone.now)
-    reason = models.TextField()
+    reason = models.TextField(blank=True)
     set_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -582,8 +582,25 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # A revoked extension stays as a record but moves no deadline.
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    revoked_reason = models.TextField(blank=True)
 
     class Meta:
+        permissions = [
+            ("view_deadlines", "Can view learners' deadlines and pause state"),
+            (
+                "change_deadlines",
+                "Can change learners' deadlines, extensions and pauses",
+            ),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -613,6 +630,10 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
             f"{record.learner} on {record.course}: +{self.days} days "
             f"({self.target_kind})"
         )
+
+    @property
+    def is_revoked(self) -> bool:
+        return self.revoked_at is not None
 
     def clean(self) -> None:
         if not self.course_progress_id or self.collection_item is None:

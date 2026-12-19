@@ -99,6 +99,8 @@ PERMISSIONS: dict[str, str] = {
     # "freedom_ls_course_recommendations.delete_recommendedcourse": "Can delete recommended course",
     # --- learner_progress app (label: freedom_ls_learner_progress) ---
     "freedom_ls_form_engine.moderate_quiz_marks": "Can moderate the marks of a quiz attempt",
+    "freedom_ls_deadlines.view_deadlines": "Can view learners' deadlines and pause state",
+    "freedom_ls_deadlines.change_deadlines": "Can change learners' deadlines, extensions and pauses",
     # "freedom_ls_form_engine.view_formprogress": "Can view form progress",
     # "freedom_ls_form_engine.add_formprogress": "Can add form progress",
     # "freedom_ls_form_engine.change_formprogress": "Can change form progress",

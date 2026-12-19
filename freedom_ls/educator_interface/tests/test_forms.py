@@ -11,6 +11,7 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseVisibility
+from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS
 from freedom_ls.educator_interface.forms import (
     AddLearnerForm,
     AddStaffMemberForm,
@@ -19,6 +20,7 @@ from freedom_ls.educator_interface.forms import (
     CohortForm,
     CohortSetForm,
     EducatorReasonForm,
+    ExtendDeadlinesForm,
     ExtraAttemptsReasonForm,
     LearnerNameForm,
     LearnerPickerForm,
@@ -35,7 +37,10 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import Cohort, Learner
-from freedom_ls.learner_management.queries import registerable_courses_for
+from freedom_ls.learner_management.queries import (
+    registerable_courses,
+    registerable_courses_for,
+)
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
 from freedom_ls.organisations.models import LOGO_FIELD_NAMES
@@ -469,3 +474,39 @@ def test_logo_requirements_are_label_and_value_pairs_from_the_validators() -> No
         "Shape",
         "Square, 128 \N{MULTIPLICATION SIGN} 128 px or more",
     )
+
+
+def _extend_deadlines_form(**fields: str) -> ExtendDeadlinesForm:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    return ExtendDeadlinesForm(
+        {"course": str(course.pk), "target": "course", "days": "3", **fields},
+        queryset=registerable_courses(organisation),
+        organisation=organisation,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+class TestExtendDeadlinesForm:
+    def test_it_accepts_each_target_with_days_in_range(self) -> None:
+        for target in ("course", "time_limit"):
+            for days in ("1", str(MAX_EXTENSION_DAYS)):
+                form = _extend_deadlines_form(target=target, days=days)
+                assert form.is_valid(), form.errors
+
+    @pytest.mark.parametrize("days", ["0", str(MAX_EXTENSION_DAYS + 1), ""])
+    def test_it_refuses_days_outside_the_range_or_missing(self, days: str) -> None:
+        form = _extend_deadlines_form(days=days)
+
+        assert not form.is_valid()
+        assert form.errors["days"] == [f"Give between 1 and {MAX_EXTENSION_DAYS} days."]
+
+    @pytest.mark.parametrize("target", ["collection_item", "nonsense", ""])
+    def test_it_refuses_a_target_outside_course_and_time_limit(
+        self, target: str
+    ) -> None:
+        form = _extend_deadlines_form(target=target)
+
+        assert not form.is_valid()
+        assert "target" in form.errors

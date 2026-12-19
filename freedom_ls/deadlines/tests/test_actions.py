@@ -24,6 +24,7 @@ from freedom_ls.deadlines.actions import (
     extend_deadline,
     pause_course,
     resume_course,
+    revoke_extension,
 )
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
@@ -211,8 +212,8 @@ class TestPauseCourse:
 
     @pytest.mark.parametrize(
         "reason",
-        ["", "   ", "x" * (REASON_LENGTH + 1)],
-        ids=["blank", "whitespace", "too long"],
+        ["x" * (REASON_LENGTH + 1)],
+        ids=["too long"],
     )
     def test_refuses_an_unusable_reason(self, mock_site_context, reason):
         record = CourseProgressFactory()
@@ -423,11 +424,16 @@ class TestResumeCourse:
 
         assert (result, AuditLogEntry.unscoped.count()) == (None, 0)
 
-    def test_refuses_a_blank_reason(self, mock_site_context):
+    def test_refuses_an_over_long_reason(self, mock_site_context):
         record, _pause = self._paused()
 
         with pytest.raises(DeadlineActionError):
-            resume_course(record, actor=UserFactory(), reason=" ", now=NOW)
+            resume_course(
+                record,
+                actor=UserFactory(),
+                reason="x" * (REASON_LENGTH + 1),
+                now=NOW,
+            )
 
     def test_a_rolled_back_resume_writes_and_fires_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -593,6 +599,42 @@ def _item_due(record: CourseProgress, item: ContentCollectionItem) -> datetime:
     due_at = course_deadlines(record, now=NOW).items[item.pk].due_at
     assert due_at is not None
     return due_at
+
+
+@pytest.mark.django_db
+class TestReasonIsOptional:
+    @pytest.mark.parametrize("reason", ["", "   "], ids=["empty", "whitespace"])
+    def test_pause_and_resume_store_an_empty_reason(self, mock_site_context, reason):
+        record = CourseProgressFactory()
+
+        pause = pause_course(record, actor=UserFactory(), reason=reason, now=NOW)
+        resume_course(record, actor=UserFactory(), reason=reason, now=NOW)
+
+        pause.refresh_from_db()
+        assert (pause.reason, pause.ended_reason) == ("", "")
+
+    def test_pause_and_resume_default_to_no_reason(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        pause = pause_course(record, actor=UserFactory(), now=NOW)
+        resume_course(record, actor=UserFactory(), now=NOW)
+
+        pause.refresh_from_db()
+        assert (pause.reason, pause.ended_reason) == ("", "")
+
+    def test_extend_stores_an_empty_reason(self, mock_site_context):
+        record, item = _record_with_a_dated_topic()
+
+        extension = extend_deadline(
+            record,
+            actor=UserFactory(),
+            target_kind=ExtensionTarget.COLLECTION_ITEM,
+            collection_item=item,
+            days=3,
+            now=NOW,
+        ).extension
+
+        assert extension.reason == ""
 
 
 @pytest.mark.django_db
@@ -837,8 +879,8 @@ class TestExtendDeadline:
 
     @pytest.mark.parametrize(
         "reason",
-        ["", "   ", "x" * (REASON_LENGTH + 1)],
-        ids=["blank", "whitespace", "too long"],
+        ["x" * (REASON_LENGTH + 1)],
+        ids=["too long"],
     )
     def test_refuses_an_unusable_reason(self, mock_site_context, reason):
         record, item = _record_with_a_dated_topic()
@@ -1091,9 +1133,241 @@ class TestExtendDeadline:
 
 
 @pytest.mark.django_db
+class TestRevokeExtension:
+    def _extended(
+        self, days: tuple[int, ...] = (4,), **record_kwargs: object
+    ) -> tuple[CourseProgress, ContentCollectionItem, list[DeadlineExtension]]:
+        record, item = _record_with_a_dated_topic(**record_kwargs)
+        extensions = [
+            extend_deadline(
+                record,
+                actor=UserFactory(),
+                reason="Late",
+                target_kind=ExtensionTarget.COLLECTION_ITEM,
+                collection_item=item,
+                days=count,
+                now=NOW,
+            ).extension
+            for count in days
+        ]
+        return record, item, extensions
+
+    def test_revoking_one_of_three_stacked_extensions_moves_back_exactly_its_days(
+        self, mock_site_context
+    ):
+        record, item, extensions = self._extended((2, 3, 4))
+        due_before = _item_due(record, item)
+        actor = UserFactory()
+
+        revoked = revoke_extension(
+            extensions[1], actor=actor, reason=" Mistake ", now=NOW
+        )
+
+        assert _item_due(record, item) == due_before - timedelta(days=3)
+        assert revoked.due_at == _item_due(record, item)
+        row = DeadlineExtension._base_manager.get(pk=extensions[1].pk)
+        assert (row.revoked_at, row.revoked_by, row.revoked_reason) == (
+            NOW,
+            actor,
+            "Mistake",
+        )
+        assert DeadlineExtension._base_manager.count() == 3
+        assert len(course_deadlines(record, now=NOW).extensions) == 3
+
+    def test_a_second_revoke_of_the_same_row_is_refused(self, mock_site_context):
+        _record, _item, (extension,) = self._extended()
+        revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        with pytest.raises(DeadlineActionError, match="already revoked"):
+            revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+    def test_an_extension_of_another_record_is_not_found(self, mock_site_context):
+        record, _item, _extensions = self._extended()
+        _other, _other_item, (stranger,) = self._extended()
+
+        stranger.course_progress = record
+
+        with pytest.raises(DeadlineExtension.DoesNotExist):
+            revoke_extension(stranger, actor=UserFactory(), now=NOW)
+
+    def test_refuses_a_complete_record(self, mock_site_context):
+        record, _item, (extension,) = self._extended()
+        CourseProgress._base_manager.filter(pk=record.pk).update(completed_time=NOW)
+
+        with pytest.raises(DeadlineActionError):
+            revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+    def test_an_empty_reason_is_accepted(self, mock_site_context):
+        _record, _item, (extension,) = self._extended()
+
+        revoked = revoke_extension(extension, actor=UserFactory(), now=NOW).extension
+
+        assert revoked.revoked_reason == ""
+
+    def test_refuses_an_overlong_reason(self, mock_site_context):
+        _record, _item, (extension,) = self._extended()
+
+        with pytest.raises(DeadlineActionError):
+            revoke_extension(
+                extension,
+                actor=UserFactory(),
+                reason="x" * (REASON_LENGTH + 1),
+                now=NOW,
+            )
+
+    def test_writes_the_entry_with_the_days_and_both_instants(self, mock_site_context):
+        record, item, (extension,) = self._extended((4,))
+        due_before = _item_due(record, item)
+        actor = UserFactory()
+        assert item.child is not None
+
+        revoke_extension(extension, actor=actor, reason="Mistake", now=NOW)
+
+        entry = AuditLogEntry.unscoped.get(action="deadline.revoked")
+        assert (
+            entry.actor,
+            entry.target_object_id,
+            entry.organisation,
+            entry.reason,
+            entry.details,
+        ) == (
+            actor,
+            str(record.learner.pk),
+            record.learner.organisation,
+            "Mistake",
+            {
+                "course": record.course.title,
+                "target_kind": "collection_item",
+                "collection_item": item.child.title,
+                "days": 4,
+                "due_at_before": due_before.isoformat(),
+                "due_at_after": (due_before - timedelta(days=4)).isoformat(),
+            },
+        )
+
+    def test_fires_the_webhook_after_commit(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, item, (extension,) = self._extended((4,))
+        actor = UserFactory()
+        due_before = _item_due(record, item)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            revoke_extension(extension, actor=actor, reason="Private words", now=NOW)
+
+        (event,) = _events("deadline.revoked")
+        assert event.payload["extension_id"] == str(extension.pk)
+        assert (
+            event.payload["days"],
+            event.payload["due_at_before"],
+            event.payload["due_at_after"],
+            event.payload["actor_id"],
+        ) == (
+            4,
+            due_before.isoformat(),
+            (due_before - timedelta(days=4)).isoformat(),
+            str(actor.pk),
+        )
+        assert "Private words" not in str(event.payload)
+
+    def test_a_rolled_back_revoke_writes_sends_and_fires_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        _record, _item, (extension,) = self._extended()
+        Notification.objects.all().delete()
+        _fired[0].reset_mock()
+
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(RuntimeError),
+        ):
+            _then_roll_back(
+                lambda: revoke_extension(extension, actor=UserFactory(), now=NOW)
+            )
+
+        assert (
+            DeadlineExtension._base_manager.get(pk=extension.pk).revoked_at,
+            AuditLogEntry.unscoped.filter(action="deadline.revoked").count(),
+            Notification.objects.count(),
+            len(_events("deadline.revoked")),
+        ) == (None, 0, 0, 0)
+
+    def test_the_notification_names_the_restored_deadline_with_its_zone(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _item, (extension,) = self._extended((4,))
+        Notification.objects.all().delete()
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        notification = Notification.objects.get()
+        assert (notification.user, notification.category) == (
+            record.learner.user,
+            "deadline.revoked",
+        )
+        summary = notification.data["summary"]
+        assert "Your educator revoked an extension on" in summary
+        assert "Your deadline is now 20 Mar 2026" in summary
+        assert "UTC" in summary
+        assert "That deadline has passed." not in summary
+
+    def test_the_notification_says_when_the_restored_deadline_has_passed(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        _record, _item, (extension,) = self._extended((4,))
+        Notification.objects.all().delete()
+        later = datetime(2026, 4, 1, 10, 0, tzinfo=UTC)
+
+        with (
+            time_machine.travel(later, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            revoke_extension(extension, actor=UserFactory(), now=later)
+
+        assert "That deadline has passed." in Notification.objects.get().data["summary"]
+
+    def test_a_whole_course_revoke_says_how_far_the_deadlines_moved_back(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _item = _record_with_a_dated_topic()
+        extension = extend_deadline(
+            record,
+            actor=UserFactory(),
+            target_kind=ExtensionTarget.COURSE,
+            days=5,
+            now=NOW,
+        ).extension
+        Notification.objects.all().delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            revoked = revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        assert revoked.due_at is None
+        assert (
+            "Your deadlines moved back by 5 days."
+            in (Notification.objects.get().data["summary"])
+        )
+
+    def test_the_actor_is_not_notified_of_their_own_revoke(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _item, (extension,) = self._extended()
+        Notification.objects.all().delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            revoke_extension(extension, actor=record.learner.user, now=NOW)
+
+        assert Notification.objects.count() == 0
+
+
+@pytest.mark.django_db
 class TestEarlierRun:
     @pytest.mark.parametrize("cohort", [False, True])
-    @pytest.mark.parametrize("action", ["pause", "resume", "extend"])
+    @pytest.mark.parametrize("action", ["pause", "resume", "extend", "revoke"])
     def test_an_action_on_an_earlier_run_is_refused(
         self, mock_site_context: Site, cohort: bool, action: str
     ) -> None:
@@ -1110,6 +1384,9 @@ class TestEarlierRun:
                 reason="Late",
                 target_kind=ExtensionTarget.COURSE,
                 days=3,
+            ),
+            "revoke": lambda: revoke_extension(
+                DeadlineExtensionFactory(course_progress=earlier), actor=UserFactory()
             ),
         }
 

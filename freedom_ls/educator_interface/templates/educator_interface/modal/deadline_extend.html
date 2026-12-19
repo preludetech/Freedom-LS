@@ -1,0 +1,14 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog an ExtendDeadline GET returns. Context: learner_name, reason_form (the
+target, days, date and reason), preview_template_name and refusal on a 422 re-render.
+{% endcomment %}
+
+{% block body %}
+    <p>{{ learner_name }} is told their deadline moved.</p>
+{% endblock body %}
+
+{% block reason %}
+    {{ block.super }}
+    {% include preview_template_name %}
+{% endblock reason %}

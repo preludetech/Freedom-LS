@@ -168,13 +168,47 @@ def _describe_resumed(entry: AuditLogEntry) -> str:
     return f"Deadlines moved by {days_text(days)}"
 
 
-def _describe_extended(entry: AuditLogEntry) -> str:
+def _extension_target_text(entry: AuditLogEntry) -> str:
     target = entry.details.get("collection_item")
     if not target:
         kind = entry.details.get("target_kind")
         target = "Course time limit" if kind == "time_limit" else "Whole course"
+    return str(target)
+
+
+def _describe_extended(entry: AuditLogEntry) -> str:
     days = int(str(entry.details.get("days", 0)))
-    return f"{target} +{days_text(days)}"
+    return f"{_extension_target_text(entry)} +{days_text(days)}"
+
+
+def _describe_revoked(entry: AuditLogEntry) -> str:
+    return f"{_extension_target_text(entry)} -{days_text(int(str(entry.details.get('days', 0))))}"
+
+
+def _override_value_text(canonical: object) -> str:
+    """A stored override value as a person reads it: a date, "N days after registration"
+    or "No deadline". `canonical` is `DeadlineValue.canonical()`; None is no override,
+    which reads "Default", the deadline dialog's own word for it."""
+    if not canonical:
+        return "Default"
+    kind, _, rest = str(canonical).partition(":")
+    if kind == "none":
+        return "No deadline"
+    detail, _, time_text = rest.partition("T")
+    if kind == "fixed":
+        text = display_date(date.fromisoformat(detail))
+    else:
+        text = f"{days_text(int(detail))} after registration"
+    return f"{text}, {time_text}" if time_text else text
+
+
+def _describe_override(entry: AuditLogEntry) -> str:
+    """The item (or the time limit) and its value before and after."""
+    details = entry.details
+    target = details.get("collection_item") or "Time limit"
+    before = _override_value_text(details.get("value_before"))
+    after = _override_value_text(details.get("value_after"))
+    return f"{target}: {before} \u2192 {after}"
 
 
 def _describe_extra_attempts(entry: AuditLogEntry) -> str:
@@ -318,6 +352,30 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "deadline.extended",
         "Deadline extended",
         _describe_extended,
+        group="Course progress",
+    ),
+    AuditAction(
+        "deadline.revoked",
+        "Deadline extension revoked",
+        _describe_revoked,
+        group="Course progress",
+    ),
+    AuditAction(
+        "deadline_override.created",
+        "Deadline override created",
+        _describe_override,
+        group="Course progress",
+    ),
+    AuditAction(
+        "deadline_override.changed",
+        "Deadline override changed",
+        _describe_override,
+        group="Course progress",
+    ),
+    AuditAction(
+        "deadline_override.deleted",
+        "Deadline override deleted",
+        _describe_override,
         group="Course progress",
     ),
     AuditAction(

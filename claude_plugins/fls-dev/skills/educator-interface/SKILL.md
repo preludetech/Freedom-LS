@@ -26,15 +26,37 @@ instance pages that puts each action here:
 | An attempt review's Summary panel | Give extra attempts (same offer rules, for the sitting's own run and quiz) |
 | A learner course page's Extra attempts panel | Revoke extra attempts on a quiz row while the learner has unused extra attempts, on the current run only |
 | An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
-| A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
+| A learner's Registrations card (Overview tab) | Deactivate / Reactivate a registration; on the row the learner's unfinished current run came through, Extend deadline and Pause course or Resume course |
+| A learner course page's Pause and policy panel | Pause course or Resume course (header), never both |
+| A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row |
+| A learner course page's Extensions panel | Revoke on each extension not yet revoked |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
 | A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
-| A cohort's Learners tab | Add learners and Import learners (header), Remove, Move |
+| A cohort's Learners tab | Add learners and Import learners (header), Remove, Move; the selection bar's bulk actions, the same as on the Learners list |
+| A cohort's Courses tab, Deadlines column | Edit deadlines and Extend for cohort, on an active registration |
+| The selection bar of the Learners list and of a cohort's Learners tab | Extend deadlines, after the actions that came before it, so under More where the bar is full |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
 | The Organisation settings page | Two tabs. Profile: Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) |
 | A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
 | A cohort's Courses panel and a learner's Courses tab | Messaging settings on each registration's row: that registration's own override of the three flags |
+
+## Deadline actions
+
+- `view_deadlines` shows deadline state and `change_deadlines` shows the controls. Without
+  `view_deadlines` no deadline panel, column, summary or Paused badge renders, and the cohort
+  Courses tab has no Deadlines column header either.
+- No deadline action shows on an earlier run, a completed course or the viewer's own learner.
+- Reasons are optional, and show on the panels only to holders of `change_deadlines`. Copy a
+  learner reads never carries one.
+- A dialog says who the change reaches: Edit deadlines reaches learners who join the cohort later,
+  Extend for cohort does not.
+- Set deadline and Edit deadlines use the inheritance rows under "Settings pages": the default and
+  its source, then a control whose first choice is "Use default".
+- Extend and Revoke show the deadline now and after the change. Every time names its zone.
+- A submit the service refuses keeps the dialog open with what was typed and the message above
+  the form. A submit against a state that has since changed replaces it with "The deadlines changed
+  since you opened this."
 
 ## Settings pages
 
@@ -62,7 +84,11 @@ marked "Earlier run". Quiz results and completed items are on the learner course
 - An earlier run's course name opens the learner course page for that run's own course progress
   record, read-only, under the same rule as a current run.
 
-- A course name is a link to the learner course page, with a quick view button beside it, once
+- For a viewer who holds `view_deadlines`, every course name is a link to the learner course page,
+  with a quick view button beside it, so the deadlines of a course nobody has started can be read.
+- Under the status badges, the same viewer sees the next deadline and an Overdue badge, or a Paused
+  badge with the resume date. Earlier runs show none. The learner quick view shows the same summary.
+- For any other viewer a course name is that link once
   the learner has completed an item or sat a quiz on the course. A failed quiz counts, and the course
   reads "In progress" even at 0%: "Not started" means no recorded activity at all, and any
   recorded activity (an opened topic, a quiz sitting, failed ones included) reads "In progress".
@@ -85,12 +111,17 @@ learner's Courses tab and is not in the menu.
 - The back link reads "Back to <learner>" and returns to the learner's Courses tab.
 - The header holds the course title and the subtitle "<learner> · Individual registration" or
   "<learner> · via <cohort>". It has no badge and no stats.
-- Three panels, each doing one job:
+- Its panels, each doing one job, in this order:
   - **Figures**: the status and at-risk badges the Courses tab row shows, above four figures:
     Progress, Items completed, Quizzes passed, Last completed. A course that records learning
     time adds a Learning time tile before Last completed, with "Quiz minimum <time>" under it
-    when a quiz sets one.
-  - **Learning time**: only on a course that records it, between Figures and Quiz results. A
+    when a quiz sets one. A paused course adds a Paused badge.
+  - **Pause and policy**, **Deadlines**, **Extensions**: for a viewer who holds `view_deadlines`.
+    Pause state and the policy are one panel, and each table is its own, because the framework
+    refreshes only the table of a data table panel. Deadlines has one row per dated item, then the
+    time limit, with where the date was set (Course default, Cohort or This learner). A revoked
+    extension stays listed with a Revoked badge.
+  - **Learning time**: only on a course that records it, between Extensions and Quiz results. A
     muted line under the heading says it counts active time on topics only, not idle time,
     paused time or quiz time. One row per topic the learner has opened, in course order,
     unfinished topics included, plus a part row for each course part with a minimum, placed
@@ -274,16 +305,27 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   granting the same course, the other cohort's row has none, and the dialog names the clicked
   row's cohort.
 - A learner's Courses tab is the table of registrations and nothing else: a course's name is a link
-  with a quick view button beside it once the learner has completed an item or sat a quiz, and
-  plain text before that, or once it has recorded learning time. Its Learning time column is
+  with a quick view button beside it for a viewer who holds `view_deadlines`. For anyone else it is
+  plain text until the learner has completed an item, sat a quiz or recorded learning time. Its Learning time column is
   absent when no course has a minimum.
-- A learner course page has a "Back to <learner>" link, no header badge, and three panels:
-  badges above four figures, Quiz results with every quiz row collapsed and a "N quizzes" footer,
+- A learner course page has a "Back to <learner>" link, no header badge, and these panels:
+  badges above four figures, then Pause and policy, Deadlines and Extensions for a viewer who holds
+  `view_deadlines`, Quiz results with every quiz row collapsed and a "N quizzes" footer,
   Completed items with its footer count. On a course with a minimum there is also a Learning time
   tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
   panel with its muted note, a first column headed "Item", one row per opened topic in course
   order with a "Part" row before the topics of each part that has a minimum, and an items
   footer; a course with no minimum has none of these.
+- Pause and policy offers Pause course or Resume course, never both. A viewer without
+  `change_deadlines` sees the deadline panels with no buttons and no reasons, and an earlier run, a
+  completed course and the viewer's own learner page show no deadline buttons.
+- A cohort's Courses tab has a Deadlines column reading "Course default" or "N set for this cohort",
+  with Edit deadlines and Extend for cohort; for a viewer without `view_deadlines` the column is
+  absent, header included.
+- The Edit deadlines dialog has an Item, Default and Current setting header above its rows from 768
+  up, and stacked fields on a phone.
+- Every deadline, pause, granted and revoked time names the site's zone, never UTC unless that is
+  the site's zone.
 - A learner's Settings > Name opens with an Email row above the name fields.
 - An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
   "Current setting" control, with no Override button and no explanatory paragraph.
