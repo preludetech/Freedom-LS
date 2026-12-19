@@ -4,6 +4,7 @@ Courses tab, with a layout check at every QA viewport."""
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from typing import cast
 
 import pytest
@@ -12,6 +13,7 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.files.base import ContentFile
+from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.tests.profile_picture_samples import png_bytes
@@ -28,6 +30,8 @@ from freedom_ls.form_engine.factories import (
     served_paper_of,
 )
 from freedom_ls.form_engine.models import (
+    CompletionReason,
+    DisturbanceKind,
     Form,
     FormPage,
     FormQuestion,
@@ -494,3 +498,50 @@ def test_learner_settings_flow(
     educator_user.save()
     page.goto(settings_url)
     assert_no_space_below_field_row(page.locator("#learner-name-form"))
+
+
+@pytest.mark.browser_context_args(timezone_id="Pacific/Auckland", locale="en-NZ")
+def test_a_disturbance_time_reads_the_same_on_the_results_page_and_the_attempt_review(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """Both pages show the time in the browser's zone, so the educator and the
+    learner read one clock time for the same disturbance."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(organisation=organisation, user=educator_user)
+    course = CourseFactory(title="Algebra", slug="algebra")
+    quiz = quiz_form("Unit quiz", 50)
+    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=0)
+    LearnerCourseRegistrationFactory(learner=learner, course=course)
+    record = CourseProgress.objects.get(learner=learner, course=course)
+    sitting = form_progress(
+        record,
+        quiz,
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 2},
+        completion_reason=CompletionReason.DISTURBED_FAIL,
+        disturbance_kind=DisturbanceKind.AUTO_EXIT,
+        disturbed_at=datetime(2026, 3, 1, 22, 30, tzinfo=UTC),
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+
+    page.goto(
+        f"{live_server.url}"
+        f"{reverse('learner_interface:course_form_complete', kwargs={'course_slug': 'algebra', 'index': 1})}"
+    )
+    result_time = page.get_by_test_id("disturbance-note").locator("time")
+    # 22:30 UTC on 1 March is 11:30 on 2 March in Auckland.
+    expect(result_time).to_contain_text("11:30")
+    result_text = result_time.inner_text()
+    page.goto(
+        interface_url(live_server, organisation.slug, f"quiz-attempts/{sitting.pk}")
+    )
+    review_time = (
+        page.locator("section[data-panel='summary'] dl > div")
+        .filter(has_text="Disturbed at")
+        .locator("time")
+    )
+    expect(review_time).to_have_text(result_text)

@@ -15,7 +15,8 @@ from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.db import connection
 from django.http import HttpRequest
-from django.test import Client
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -39,6 +40,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
     quiz_attempt_paper_context,
@@ -255,6 +257,49 @@ def test_a_disturbed_sitting_shows_what_triggered_it_and_when(
 
     assert rows["Triggered by"] == "No activity (auto exit)"
     assert rows["Disturbed at"]
+
+
+def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_result(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(
+        LearnerFactory(organisation=organisation),
+        form_progress__completion_reason=CompletionReason.DISTURBED_FAIL,
+        form_progress__disturbance_kind=DisturbanceKind.AUTO_EXIT,
+        form_progress__disturbed_at=datetime(2026, 3, 1, 22, 30, tzinfo=UTC),
+    )
+
+    with timezone.override("Africa/Johannesburg"):
+        review = _page(
+            _admin_client(organisation, logged_in_client), organisation, sitting
+        )
+        note = lxml.html.fromstring(
+            render_to_string(
+                "learner_interface/partials/disturbance_note.html",
+                {"form_progress": sitting},
+            )
+        )
+
+    (review_row,) = [
+        row
+        for row in review.cssselect("section[data-panel='summary'] dl > div")
+        if _text(row.cssselect("dt")[0]) == "Disturbed at"
+    ]
+    (review_time,) = review_row.cssselect("time")
+    (note_time,) = note.cssselect("time")
+    assert review_time.get("datetime") == note_time.get("datetime")
+    assert review_time.get("x-data") == "localTime"
+    assert _text(review_time) == _text(note_time)
+
+
+def test_a_summary_time_row_with_no_value_shows_a_dash() -> None:
+    panel = QuizAttemptSummaryPanel.__new__(QuizAttemptSummaryPanel)
+    panel.request = RequestFactory().get("/")
+
+    row = panel._time_row("Completed", None)
+
+    assert row == {"label": "Completed", "value": "-", "kind": "text"}
 
 
 def test_an_undisturbed_sitting_shows_neither_disturbance_row(
@@ -820,8 +865,8 @@ def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_
         if "Next attempt opens" in _text(cell)
     ]
 
-    assert _text(review_row.cssselect("time")[0]) == _text(
-        course_cell.cssselect("time")[0]
+    assert review_row.cssselect("time")[0].get("datetime") == (
+        course_cell.cssselect("time")[0].get("datetime")
     )
 
 
