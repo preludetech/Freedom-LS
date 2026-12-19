@@ -22,6 +22,7 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.learner_management.models import (
     Cohort,
+    CohortCourseRegistration,
     CohortMembership,
     LearnerCourseRegistration,
 )
@@ -149,3 +150,20 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
         == []
     )
     assert [p.title for p in pages if "QA" in p.title or "qa-" in p.slug] == []
+
+
+def test_the_defaults_build_the_loading_dock_course_on_an_empty_database(
+    mock_site_context: Site,
+) -> None:
+    UserFactory(email="demodev@email.com", superuser=True)
+
+    call_command(
+        "qa_create_disturbance_quizzes",
+        site_name=mock_site_context.name,
+        cohort_name=COHORT_NAME,
+    )
+
+    assert Course.objects.filter(slug="loading-dock-safety").count() == 1
+    assert CohortCourseRegistration.objects.filter(
+        cohort__name=COHORT_NAME, course__slug="loading-dock-safety"
+    ).exists()

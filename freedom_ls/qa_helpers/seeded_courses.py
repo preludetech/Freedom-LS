@@ -15,6 +15,7 @@ from typing import cast
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -35,6 +36,7 @@ from freedom_ls.content_engine.models import (
     File,
     Topic,
 )
+from freedom_ls.form_engine.enums import Disturbance
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -1682,4 +1684,162 @@ def ensure_hazardous_goods_course(site: Site) -> Course:
     children: list[Topic | Form] = [topic, quiz]
     for order, child in enumerate(children):
         _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+LOADING_DOCK_TITLE = "Loading Dock Safety"
+LOADING_DOCK_SLUG = "loading-dock-safety"
+LOADING_DOCK_FIRST_TOPIC = "Before You Enter the Dock"
+LOADING_DOCK_PART = "Working at the Dock"
+LOADING_DOCK_INHERITING_TOPIC = "Trucks and Forklifts"
+LOADING_DOCK_UNTIMED_TOPIC = "Reading the Dock Log"
+LOADING_DOCK_QUIZ = "Dock Safety Check"
+LOADING_DOCK_DISTURBANCE_QUIZ = "Dock Safety Assessment"
+LOADING_DOCK_CLOSING_TOPIC = "Reporting a Hazard"
+
+_BEFORE_YOU_ENTER_THE_DOCK = """\
+Before you step onto a loading dock, stop and look. Check where the trucks are, where the
+forklifts are working and which doors are open. A few seconds of attention at the edge of the
+dock prevents most accidents.
+"""
+
+_TRUCKS_AND_FORKLIFTS = """\
+Trucks reverse into a bay with a limited view behind them, and forklifts carry loads that block
+the driver's view ahead. Keep to the marked walkways, make eye contact with a driver before you
+cross their path and never stand between a truck and the dock edge.
+"""
+
+_READING_THE_DOCK_LOG = """\
+The dock log lists every truck on the dock, the bay it is at and the time it arrived. Read it
+slowly: take your time over the entries, because a missed entry can mean a truck you did not
+expect.
+"""
+
+_REPORTING_A_HAZARD = """\
+If you see a hazard on the dock, tell your supervisor straight away and keep others clear until
+it is dealt with. Write the hazard in the dock log before the end of your shift.
+"""
+
+_DOCK_CHECK_PAGES = [
+    (
+        "Dock hazards",
+        (
+            QuestionSpec(
+                "Who should you tell first when you spot a hazard on the dock?",
+                (
+                    OptionSpec("The site supervisor", True),
+                    OptionSpec("Nobody until the end of the shift", False),
+                ),
+                "A supervisor can clear the area and act before anyone is hurt.",
+            ),
+        ),
+    ),
+    (
+        "Emergency procedures",
+        (
+            QuestionSpec(
+                "Where do you go when the fire alarm sounds?",
+                (
+                    OptionSpec("The nearest assembly point", True),
+                    OptionSpec("Back to your locker", False),
+                ),
+                "The assembly point is where everyone is counted.",
+            ),
+        ),
+    ),
+]
+
+
+def ensure_loading_dock_course(site: Site) -> Course:
+    """A course whose items each carry a different inactivity rule.
+
+    The first topic has its own rule: 45 seconds, a warning at 20 and a sign out. The part
+    has a 150 second rule that its first topic, its quiz and its disturbance quiz inherit,
+    while its second topic switches the rule off. The closing topic has no rule. The
+    disturbance quiz auto-fails a sitting the learner leaves.
+    """
+    slug = LOADING_DOCK_SLUG
+    course = _ensure_course(
+        site,
+        LOADING_DOCK_TITLE,
+        slug,
+        description="Working safely where trucks load and unload.",
+        access_config={"access_type": "free"},
+    )
+    first = _ensure_topic(
+        site,
+        f"{slug}-before-you-enter-the-dock",
+        LOADING_DOCK_FIRST_TOPIC,
+        _BEFORE_YOU_ENTER_THE_DOCK,
+        presence_timeout_seconds=45,
+        presence_warning_seconds=20,
+        presence_exit=PresenceExit.LOGOUT,
+    )
+    part = _ensure_part(
+        site,
+        f"{slug}-working-at-the-dock",
+        LOADING_DOCK_PART,
+        presence_timeout_seconds=150,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    inheriting = _ensure_topic(
+        site,
+        f"{slug}-trucks-and-forklifts",
+        LOADING_DOCK_INHERITING_TOPIC,
+        _TRUCKS_AND_FORKLIFTS,
+        presence_timeout_seconds=None,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    untimed = _ensure_topic(
+        site,
+        f"{slug}-reading-the-dock-log",
+        LOADING_DOCK_UNTIMED_TOPIC,
+        _READING_THE_DOCK_LOG,
+        presence_timeout_seconds=0,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    quiz = _ensure_form(
+        site,
+        f"{slug}-check",
+        LOADING_DOCK_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        disturbance=Disturbance.NONE,
+        presence_timeout_seconds=None,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    disturbance_quiz = _ensure_form(
+        site,
+        f"{slug}-assessment",
+        LOADING_DOCK_DISTURBANCE_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        disturbance=Disturbance.AUTO_FAIL,
+        presence_timeout_seconds=None,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    for form in (quiz, disturbance_quiz):
+        _ensure_questions(site, form, _DOCK_CHECK_PAGES)
+    closing = _ensure_topic(
+        site,
+        f"{slug}-reporting-a-hazard",
+        LOADING_DOCK_CLOSING_TOPIC,
+        _REPORTING_A_HAZARD,
+        presence_timeout_seconds=None,
+        presence_warning_seconds=None,
+        presence_exit=None,
+    )
+    part_children: list[Topic | Form] = [inheriting, untimed, quiz, disturbance_quiz]
+    for order, child in enumerate(part_children):
+        _place(site, part, child, order)
+    course_children: list[Topic | CoursePart] = [first, part, closing]
+    for order, member in enumerate(course_children):
+        _place(site, course, member, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))

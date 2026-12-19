@@ -467,8 +467,8 @@
 
 - Topic: Presence and inactivity
 - Focus: Set an inactivity rule, stay active on a page that has one, and read the records of automatic exits; what a rule does to a quiz attempt is only linked, to the quiz disturbance pages.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-presence-rule
-- Start: /courses/functionality-demo-presence-rule/
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug loading-dock-safety
+- Start: /courses/loading-dock-safety/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret

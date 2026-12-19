@@ -34,6 +34,7 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_TOPIC,
     HAZARDOUS_GOODS_QUIZ,
     HAZARDOUS_GOODS_TOPIC,
+    LOADING_DOCK_SLUG,
     SHIPPING_DOCUMENTS_QUIZ,
     SHIPPING_DOCUMENTS_TOPIC,
     STOCK_COUNTING_QUIZ,
@@ -42,6 +43,7 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ensure_delivery_schedules_course,
     ensure_forklift_refresher_course,
     ensure_hazardous_goods_course,
+    ensure_loading_dock_course,
     ensure_receiving_goods_course,
     ensure_safe_lifting_course,
     ensure_safety_programme_application_course,
@@ -605,6 +607,78 @@ def test_hazardous_goods_resets_a_hand_edited_time_limit(mock_site_context):
 
 def test_hazardous_goods_reads_as_real_content(mock_site_context):
     course = ensure_hazardous_goods_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def _presence(
+    item: Topic | CoursePart | Form,
+) -> tuple[int | None, int | None, str | None]:
+    return (
+        item.presence_timeout_seconds,
+        item.presence_warning_seconds,
+        item.presence_exit,
+    )
+
+
+def test_loading_dock_built_twice_is_one_course_with_a_rule_per_item(
+    mock_site_context,
+):
+    course = ensure_loading_dock_course(mock_site_context)
+    again = ensure_loading_dock_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug=LOADING_DOCK_SLUG).count() == 1
+    assert CoursePart.objects.count() == 1
+    assert Topic.objects.count() == 4
+    assert Form.objects.count() == 2
+    assert ContentCollectionItem.objects.count() == 3 + 4
+    first, part, closing = (_child(i) for i in _placements(course))
+    assert isinstance(part, CoursePart)
+    assert _presence(first) == (45, 20, "logout")
+    assert _presence(part) == (150, None, None)
+    assert _presence(closing) == (None, None, None)
+    inherits, switched_off, quiz, disturbance_quiz = (
+        _child(i) for i in _placements(part)
+    )
+    assert isinstance(quiz, Form)
+    assert isinstance(disturbance_quiz, Form)
+    assert _presence(inherits) == (None, None, None)
+    assert _presence(switched_off) == (0, None, None)
+    assert quiz.strategy == FormStrategy.QUIZ
+    assert quiz.disturbance == "none"
+    assert disturbance_quiz.disturbance == "auto_fail"
+    assert _presence(quiz) == (None, None, None)
+    assert _presence(disturbance_quiz) == (None, None, None)
+
+
+def test_loading_dock_resets_a_hand_edited_rule(mock_site_context):
+    course = ensure_loading_dock_course(mock_site_context)
+    _, part, closing = (_child(i) for i in _placements(course))
+    part.presence_timeout_seconds = 30
+    part.save()
+    closing.presence_timeout_seconds = 10
+    closing.save()
+
+    ensure_loading_dock_course(mock_site_context)
+
+    part.refresh_from_db()
+    closing.refresh_from_db()
+    assert part.presence_timeout_seconds == 150
+    assert closing.presence_timeout_seconds is None
+
+
+def test_loading_dock_reads_as_real_content(mock_site_context):
+    course = ensure_loading_dock_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(

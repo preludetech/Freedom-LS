@@ -1,6 +1,6 @@
 """Seed a course of three quizzes under a presence-timed part, one per disturbance setting.
 
-Mirrors the "Enforced part" of the ``functionality-demo-presence-rule`` demo course: a
+Mirrors the part of the seeded ``loading-dock-safety`` course that holds quizzes: a
 CoursePart with ``presence_timeout_seconds=150`` and the ``dashboard`` presence exit, whose
 quizzes inherit that rule. The three quizzes cover the disturbance settings a browser QA run
 needs side by side:
@@ -25,7 +25,7 @@ Usage:
     uv run python manage.py qa_create_disturbance_quizzes
     uv run python manage.py qa_create_disturbance_quizzes \
         --cohort-name "Timed Quiz Practice Cohort" \
-        --cohort-course-slug functionality-demo-presence-rule
+        --cohort-course-slug loading-dock-safety
 """
 
 from dataclasses import dataclass, field
@@ -72,6 +72,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
 )
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import (
+    LOADING_DOCK_SLUG,
+    ensure_loading_dock_course,
+)
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 LEARNER_EMAIL = "david.botha@yourbrand.test"
@@ -225,8 +229,15 @@ def _build_quiz(site: Site, spec: QuizSpec) -> Form:
     return form
 
 
+def _cohort_course(site: Site, course_slug: str) -> Course | None:
+    """The seeded Loading Dock Safety course, built when asked for; any other slug must exist."""
+    if course_slug == LOADING_DOCK_SLUG:
+        return ensure_loading_dock_course(site)
+    return Course.objects.filter(slug=course_slug, site=site).first()
+
+
 def _build_cohort(site: Site, name: str, course_slug: str) -> Cohort:
-    course: Course | None = Course.objects.filter(slug=course_slug, site=site).first()
+    course = _cohort_course(site, course_slug)
     if course is None:
         raise click.ClickException(
             f"Course '{course_slug}' not found on site '{site.name}'."
@@ -251,8 +262,8 @@ def _build_cohort(site: Site, name: str, course_slug: str) -> Cohort:
 )
 @click.option(
     "--cohort-course-slug",
-    default="functionality-demo-presence-rule",
-    help="Course the cohort is registered on.",
+    default=LOADING_DOCK_SLUG,
+    help="Course the cohort is registered on; the default is built when asked for.",
 )
 def command(site_name: str, cohort_name: str | None, cohort_course_slug: str) -> None:
     """Seed the disturbance quizzes course and register the learner."""
