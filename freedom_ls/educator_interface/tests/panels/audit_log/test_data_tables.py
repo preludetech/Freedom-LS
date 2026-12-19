@@ -540,7 +540,7 @@ def test_a_chip_for_a_user_with_no_name_takes_its_initials_from_the_email_label(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
-    user = UserFactory(first_name="", last_name="")
+    user = UserFactory(first_name="", last_name="", email="zed@example.com")
     AuditLogEntryFactory(
         target=organisation,
         target_label="Ours",
@@ -556,11 +556,10 @@ def test_a_chip_for_a_user_with_no_name_takes_its_initials_from_the_email_label(
 @pytest.mark.django_db
 def test_a_person_label_with_markup_renders_escaped(staff_client: Client):
     organisation = OrganisationFactory()
-    user = UserFactory()
     AuditLogEntryFactory(
         target=organisation,
         target_label="Ours",
-        actor=user,
+        actor=None,
         actor_label="<b>bold</b>",
     )
 
@@ -1531,3 +1530,96 @@ def test_a_history_tab_ends_with_the_sites_oldest_entry_date(staff_client: Clien
     document = _learner_page(staff_client, learner, "history")
 
     assert _end_note(document) == "History starts on 5 Jan 2025."
+
+
+def _named_after_entry(actor: User) -> None:
+    """Give `actor` a name after an entry stored their blank-name label."""
+    actor.first_name = "Grace"
+    actor.last_name = "Hopper"
+    actor.save()
+
+
+@pytest.mark.django_db
+def test_the_audit_log_cell_names_a_live_actor_by_their_current_name(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    actor = cast(User, UserFactory(first_name="", last_name=""))
+    AuditLogEntryFactory(
+        target=organisation,
+        target_label="Ours",
+        actor=actor,
+        actor_label=actor.display_name,
+    )
+    _named_after_entry(actor)
+
+    cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
+
+    assert _visible_text(cells["who"]).split() == ["GH", "Grace", "Hopper"]
+
+
+@pytest.mark.django_db
+def test_the_audit_log_run_entries_name_a_live_actor_by_their_current_name(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    actor = cast(User, UserFactory(first_name="", last_name=""))
+    run_id = uuid4()
+    record_entry(
+        action="learner.deactivated",
+        actor=actor,
+        target=LearnerFactory(organisation=organisation),
+        target_label="Spring cohort",
+        organisation=organisation,
+        run_id=run_id,
+    )
+    record_run_summary(
+        action="bulk_action.completed",
+        run_id=run_id,
+        organisation=organisation,
+        actor=actor,
+        counts={"changed": 1, "skipped": 0, "failed": 0},
+    )
+    _named_after_entry(actor)
+
+    document = _audit_log_document(staff_client, organisation)
+
+    (detail,) = document.cssselect("tbody tr[data-row-detail]")
+    text = " ".join(detail.text_content().split())
+    assert ("Grace Hopper" in text, actor.email in text) == (True, False)
+
+
+@pytest.mark.django_db
+def test_the_audit_log_shows_the_stored_name_once_the_actor_is_deleted(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    actor = cast(User, UserFactory())
+    AuditLogEntryFactory(
+        target=organisation,
+        target_label="Ours",
+        actor=actor,
+        actor_label="Gone Person",
+    )
+    actor.delete()
+
+    cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
+
+    assert "Gone Person" in _visible_text(cells["who"])
+
+
+@pytest.mark.django_db
+def test_the_audit_log_names_live_actors_within_a_query_budget(
+    staff_client: Client, django_assert_max_num_queries
+):
+    organisation = OrganisationFactory()
+    for _ in range(5):
+        actor = cast(User, UserFactory())
+        AuditLogEntryFactory(
+            target=organisation, actor=actor, actor_label=actor.display_name
+        )
+
+    with django_assert_max_num_queries(QUERY_BUDGET):
+        response = staff_client.get(_audit_log_url(organisation))
+
+    assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 5
