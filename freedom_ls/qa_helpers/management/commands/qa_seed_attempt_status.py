@@ -14,7 +14,7 @@ Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's defa
    Waiting quiz          3             [600]
    Open quiz             3             none
    Passed on last quiz   1             none
-   Wait-only quiz        0             [600]
+   Recertification quiz  0             [600]
    Unlimited quiz        0             none
    ====================  ============  ===================
 
@@ -24,7 +24,7 @@ Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's defa
 
    * Asha Spent -- also registered individually on Plain QA course; Spent
      quiz 3 failed, Waiting quiz 1 failed a minute ago, Open quiz 2 failed,
-     Passed on last quiz 1 passed, Wait-only quiz 1 failed a minute ago,
+     Passed on last quiz 1 passed, Recertification quiz 1 failed a minute ago,
      Unlimited quiz 2 failed.
    * Ben Clear -- one passed sitting at Open quiz.
    * Cara Waiting -- one failed sitting at Waiting quiz a minute ago.
@@ -153,7 +153,7 @@ SPENT = QuizSpec("spent", "Spent quiz", 3)
 WAITING = QuizSpec("waiting", "Waiting quiz", 3, (600,))
 OPEN = QuizSpec("open", "Open quiz", 3)
 PASSED_ON_LAST = QuizSpec("passed-on-last", "Passed on last quiz", 1)
-WAIT_ONLY = QuizSpec("wait-only", "Wait-only quiz", 0, (600,))
+WAIT_ONLY = QuizSpec("wait-only", "Recertification quiz", 0, (600,))
 UNLIMITED = QuizSpec("unlimited", "Unlimited quiz", 0)
 QUIZZES = (SPENT, WAITING, OPEN, PASSED_ON_LAST, WAIT_ONLY, UNLIMITED)
 

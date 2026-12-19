@@ -2,31 +2,31 @@
 
 Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the Your Brand organisation:
 
-1. Course "Extra attempts practice course" with four quizzes, each with a pass mark
+1. Course "Ground school refresher" with four quizzes, each with a pass mark
    of 80%:
 
-   =====================  ============  ===================
-   Quiz                   max_attempts  retry_wait_minutes
-   =====================  ============  ===================
-   Capped quiz            2             none
-   Capped quiz with wait  3             [60]
-   Wait-only quiz         0             [60]
-   Second capped quiz     2             none
-   =====================  ============  ===================
+   ============================  ============  ===================
+   Quiz                          max_attempts  retry_wait_minutes
+   ============================  ============  ===================
+   Navigation assessment         2             none
+   Meteorology assessment        3             [60]
+   Air law assessment            0             [60]
+   Human performance assessment  2             none
+   ============================  ============  ===================
 
-2. Cohort "Extra attempts practice cohort", registered on the course, with these
+2. Cohort "Ground school refresher cohort", registered on the course, with these
    learners (every password equals the email):
 
-   * Sam Dlamini -- failed Capped quiz twice: 2 of 2 used.
-   * Wren Fraser -- failed Capped quiz with wait once, a minute ago, and
-     Wait-only quiz once.
-   * Pat Nkosi -- passed Capped quiz on the first sitting.
-   * Gail Peters -- failed Capped quiz twice, was given 3 extra attempts, then
-     failed once more (2 unused); failed Second capped quiz once.
-   * Rae Jacobs -- failed Capped quiz twice, was given 1 extra attempt,
+   * Sam Dlamini -- failed Navigation assessment twice: 2 of 2 used.
+   * Wren Fraser -- failed Meteorology assessment once, a minute ago, and
+     Air law assessment once.
+   * Pat Nkosi -- passed Navigation assessment on the first sitting.
+   * Gail Peters -- failed Navigation assessment twice, was given 3 extra attempts, then
+     failed once more (2 unused); failed Human performance assessment once.
+   * Rae Jacobs -- failed Navigation assessment twice, was given 1 extra attempt,
      then had the course restarted.
    * Stan Naidoo -- an organisation admin who is also a learner in the cohort,
-     at 2 of 2 used on Capped quiz.
+     at 2 of 2 used on Navigation assessment.
 
 3. Vic Moyo, a staff member whose role cannot change learner
    registrations.
@@ -106,10 +106,10 @@ from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 PASS_MARK = 80
-SLUG_PREFIX = "extra-attempts-qa"
-COURSE_TITLE = "Extra attempts practice course"
-COURSE_SLUG = "extra-attempts-qa-course"
-COHORT_NAME = "Extra attempts practice cohort"
+SLUG_PREFIX = "ground-school-refresher"
+COURSE_TITLE = "Ground school refresher"
+COURSE_SLUG = "ground-school-refresher"
+COHORT_NAME = "Ground school refresher cohort"
 REASON = "Extra attempts scenario"
 
 
@@ -126,10 +126,10 @@ def _quiz(
     )
 
 
-CAPPED = _quiz("capped", "Capped quiz", 2)
-CAPPED_WITH_WAIT = _quiz("capped-wait", "Capped quiz with wait", 3, (60,))
-WAIT_ONLY = _quiz("wait-only", "Wait-only quiz", 0, (60,))
-SECOND_CAPPED = _quiz("second-capped", "Second capped quiz", 2)
+CAPPED = _quiz("capped", "Navigation assessment", 2)
+CAPPED_WITH_WAIT = _quiz("capped-wait", "Meteorology assessment", 3, (60,))
+WAIT_ONLY = _quiz("wait-only", "Air law assessment", 0, (60,))
+SECOND_CAPPED = _quiz("second-capped", "Human performance assessment", 2)
 QUIZZES = (CAPPED, CAPPED_WITH_WAIT, WAIT_ONLY, SECOND_CAPPED)
 
 
@@ -336,7 +336,7 @@ def _seed_and_report(site: Site) -> None:
 
 
 def _give(course: Course, user: User, count: int, admin: User) -> None:
-    """Give `count` extra attempts at Capped quiz on the learner's current run."""
+    """Give `count` extra attempts at the first quiz on the learner's current run."""
     record = course_progress_for(user, course)
     if record is None:
         raise click.ClickException(f"{user.email} has no record on {course.slug}.")
