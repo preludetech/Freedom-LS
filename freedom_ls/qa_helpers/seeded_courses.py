@@ -823,8 +823,6 @@ whose centre is further out reduces what the truck can safely carry.
 """
 
 _PRE_USE_CHECKLIST = """\
-## Pre-use checklist
-
 Complete this list at the start of every shift and sign the log.
 
 - Tyres and wheel nuts
@@ -946,8 +944,6 @@ person lifting it expected.
 """
 
 _LIFTING_TECHNIQUE = """\
-## The safe lifting technique
-
 A good lift is planned, slow and smooth. The technique below suits most loads you will
 meet in a warehouse, from a carton of stock to a full tote.
 
@@ -977,24 +973,18 @@ use equipment. No delivery is worth an injury.
 """
 
 _LIFTING_AS_A_TEAM = """\
-## Lifting as a team
-
 Some loads are too heavy or too long for one person. When you lift with a colleague,
 agree who leads before you start. The leader calls each stage: ready, lift, walk,
 lower. Keep your hands on the load until everyone has put it down.
 """
 
 _SETTING_A_LOAD_DOWN = """\
-## Setting a load down
-
 Check that the spot is clear and the surface can carry the weight. Lower the load
 slowly, keep your fingers out from under it, and let go only when it is fully
 supported.
 """
 
 _REPORTING_AN_INJURY = """\
-## Reporting an injury or near miss
-
 Tell your team leader as soon as you feel a strain, even a small one. Reporting early
 means the cause can be fixed before someone else is hurt. Near misses count too: a
 load that slipped or a route that was blocked is worth a report.
@@ -1121,8 +1111,6 @@ ASSESSMENT_INTEGRITY_OWN_QUIZ = "Referencing Your Sources"
 ASSESSMENT_INTEGRITY_DEFAULT_QUIZ = "Working Independently"
 
 _WHY_HONEST_WORK_MATTERS = """\
-# Why honest work matters
-
 A certificate says you can do something. It only says so truthfully when the work behind it
 is yours.
 
@@ -1234,8 +1222,6 @@ STOCK_COUNTING_TOPIC = "Why We Count Stock"
 STOCK_COUNTING_QUIZ = "Stock Counting Check"
 
 _WHY_WE_COUNT_STOCK = """\
-# Why we count stock
-
 A count that matches the system lets the warehouse promise a customer what it can ship.
 A count that drifts hides shortages until an order cannot be filled.
 
@@ -1363,8 +1349,6 @@ SHIPPING_DOCUMENTS_TOPIC = "The Papers That Travel With a Load"
 SHIPPING_DOCUMENTS_QUIZ = "Shipping Documents Check"
 
 _PAPERS_THAT_TRAVEL = """\
-# The papers that travel with a load
-
 Every load that leaves the dock carries paper: a delivery note, a bill of lading and,
 for some loads, a customs declaration. The driver, the receiver and the carrier each rely on
 the paper being right.
@@ -1595,8 +1579,6 @@ HAZARDOUS_GOODS_QUIZ = "Hazardous Goods Check"
 HAZARDOUS_GOODS_TIME_LIMIT_MINUTES = 10
 
 _RECOGNISING_HAZARDOUS_GOODS = """\
-# Recognising hazardous goods
-
 Hazardous goods carry a diamond-shaped label that names the danger: flammable, corrosive,
 toxic and so on. The label, and the safety data sheet that travels with the goods, tell you
 how to store and move them.

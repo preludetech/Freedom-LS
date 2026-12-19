@@ -690,3 +690,33 @@ def test_loading_dock_reads_as_real_content(mock_site_context):
         )
         == []
     )
+
+
+def test_no_seeded_topic_opens_with_a_heading_repeating_its_title(mock_site_context):
+    """The topic page already shows the title, so a topic's content must not open with
+    a heading that says it again. Four seeded topics used to."""
+    for build in (
+        ensure_warehouse_induction_course,
+        ensure_receiving_goods_course,
+        ensure_delivery_schedules_course,
+        ensure_safety_programme_application_course,
+        ensure_forklift_refresher_course,
+        ensure_safe_lifting_course,
+        ensure_assessment_integrity_course,
+        ensure_stock_counting_course,
+        ensure_shipping_documents_course,
+        ensure_hazardous_goods_course,
+        ensure_loading_dock_course,
+    ):
+        build(mock_site_context)
+
+    repeated = [
+        topic.title
+        for topic in Topic.objects.all()
+        if topic.content.strip().splitlines()[0].lstrip("#").strip().lower()
+        == topic.title.lower()
+        and topic.content.lstrip().startswith("#")
+    ]
+
+    assert Topic.objects.exists()
+    assert repeated == []
