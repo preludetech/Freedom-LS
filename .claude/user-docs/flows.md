@@ -89,7 +89,7 @@
 
 - Topic: Courses and content
 - Focus: Read what a course covers on its details page; not its reference material.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email kofi.mensah@yourbrand.test --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email kofi.mensah@yourbrand.test --course-slug forklift-operator-refresher
 - Start: /
 - Personas:
   - learner | learner | kofi.mensah@yourbrand.test | manual-pass-2026 | Kofi Mensah  # pragma: allowlist secret
