@@ -38,6 +38,7 @@ from freedom_ls.content_engine.models import (
     CourseVisibility,
 )
 from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
+from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -62,6 +63,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_s
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
     _site_context,
+)
+from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
+    _complete_form,
+    _complete_topic,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
@@ -164,7 +169,11 @@ def _ensure_progress(
     cohort_registration: CohortCourseRegistration,
     percentage: int,
 ) -> CourseProgress:
-    """The record for this learner under this cohort registration, at `percentage`.
+    """The record for this learner under this cohort registration, with about
+    `percentage` of the course's items completed.
+
+    The completions are real, so the record's percentage is recalculated from
+    them and a re-run completes nothing new.
 
     The membership signal normally mints the row on commit; a record without a
     membership (ben under Cohort A) is built by the factory.
@@ -183,10 +192,23 @@ def _ensure_progress(
                 cohort_registration=cohort_registration,
             ),
         )
-    progress.progress_percentage = percentage
-    progress.last_accessed_time = None
-    progress.save(update_fields=["progress_percentage", "last_accessed_time"])
+    _complete_share_of_items(site, progress, course, percentage)
+    progress.refresh_from_db()
     return progress
+
+
+def _complete_share_of_items(
+    site: Site, record: CourseProgress, course: Course, percentage: int
+) -> None:
+    """Complete the first items of the course that make up `percentage` of it,
+    at least one."""
+    items = list(course.viewable_collection_items())
+    count = max(1, round(len(items) * percentage / 100))
+    for item in items[:count]:
+        if isinstance(item.child, Form):
+            _complete_form(site, record, item)
+        else:
+            _complete_topic(site, record, item)
 
 
 def _seed(site: Site) -> None:

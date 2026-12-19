@@ -6,6 +6,7 @@ import pytest
 
 from django.conf import settings
 from django.core.management import call_command
+from django.db.models import Prefetch
 from django.test import override_settings
 
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
@@ -13,8 +14,18 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.educator_interface.panels.learner.data_tables import (
+    RankedCourseSummary,
+    ranked_course_summaries,
+)
 from freedom_ls.learner_management.learner_actions import deactivate_learner
-from freedom_ls.learner_management.models import Cohort, Learner
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    CohortMembership,
+    Learner,
+)
+from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_learner_administration_scenario import (
     COHORT_A,
@@ -30,7 +41,13 @@ from freedom_ls.qa_helpers.management.commands.qa_create_learner_administration_
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
+from freedom_ls.reports.at_risk import NoRecordedActivityRule
+from freedom_ls.reports.gather import (
+    active_registrations,
+    gather_learner_course_details,
+)
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.site_context import site_context
 
 pytestmark = [pytest.mark.fls_internal, pytest.mark.dev_tooling]
 
@@ -139,3 +156,64 @@ def test_a_rerun_reactivates_a_learner_a_qa_run_deactivated(
     _seed(mock_site_context)
 
     assert _learner(email).is_active is True
+
+
+def _ben_summaries(site) -> tuple[list[RankedCourseSummary], list]:
+    with site_context(site):
+        learner = (
+            Learner.objects.prefetch_related(
+                Prefetch(
+                    "cohortmembership_set",
+                    queryset=CohortMembership.objects.select_related("cohort"),
+                ),
+                Prefetch(
+                    "cohortmembership_set__cohort__course_registrations",
+                    queryset=CohortCourseRegistration.objects.filter(
+                        is_active=True
+                    ).select_related("course"),
+                ),
+                "learnercourseregistration_set",
+                "course_progress_records",
+            )
+            .select_related("user")
+            .get(user__email="ben.carter@yourbrand.test")
+        )
+        details = gather_learner_course_details(
+            learner, active_registrations(learner), site.pk
+        )
+        return ranked_course_summaries(learner, details), details
+
+
+@pytest.mark.django_db
+def test_bens_learners_row_shows_progress_from_completed_items(seeded_site) -> None:
+    summaries, details = _ben_summaries(seeded_site)
+
+    assert [s.course.title for s in summaries] == [PUB_COURSE[0]]
+    assert 0 < summaries[0].progress_percentage < 100
+    assert all(detail.completed_item_count > 0 for detail in details)
+
+
+@pytest.mark.django_db
+def test_ben_is_not_flagged_as_having_no_recorded_activity(seeded_site) -> None:
+    summaries, details = _ben_summaries(seeded_site)
+
+    assert all(
+        flag.rule_id != NoRecordedActivityRule.id for s in summaries for flag in s.flags
+    )
+    assert all(detail.has_any_progress for detail in details)
+    assert all(
+        flag.rule_id != NoRecordedActivityRule.id
+        for detail in details
+        for flag in detail.flags
+    )
+
+
+@pytest.mark.django_db
+def test_a_rerun_adds_no_topic_completions(seeded_site) -> None:
+    before = TopicProgress._base_manager.count()
+    assert before > 0
+
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_learner_administration_scenario")
+
+    assert TopicProgress._base_manager.count() == before
