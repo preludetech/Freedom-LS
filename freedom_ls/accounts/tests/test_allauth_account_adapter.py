@@ -190,6 +190,50 @@ def test_send_mail_logo_url_uses_request_absolute_uri(
 
 
 @pytest.mark.django_db
+def test_send_mail_footer_names_the_request_host(
+    mock_site_context: Site, settings
+) -> None:
+    settings.EMAIL_LOGO_STATIC_PATH = "images/test_logo.png"
+    settings.HEADER_LOGO_STATIC_PATH = None
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    user = UserFactory()
+    request = RequestFactory().get("/", HTTP_HOST="127.0.0.1:8001")
+
+    with request_context(request):
+        AccountAdapter().send_mail(
+            "account/email/password_reset_key",
+            user.email,
+            {
+                "password_reset_url": "http://127.0.0.1:8001/next/",  # pragma: allowlist secret
+                "user": user,
+            },
+        )
+
+    parts = _body_parts(mail.outbox[0].message())
+    html = next(p for p in parts if p.get_content_type() == "text/html")
+    text = next(p for p in parts if p.get_content_type() == "text/plain")
+    assert "| 127.0.0.1:8001</p>" in html.get_content()
+    assert "| 127.0.0.1:8001" in text.get_content()
+    assert "http://127.0.0.1:8001/static/" in html.get_content()
+
+
+@pytest.mark.django_db
+def test_send_mail_footer_names_the_site_domain_without_a_request(
+    mock_site_context: Site, settings
+) -> None:
+    settings.HEADER_TITLE = ""
+    user = UserFactory()
+
+    AccountAdapter().send_mail(
+        "account/email/password_reset_key", user.email, {"user": user}
+    )
+
+    parts = _body_parts(mail.outbox[0].message())
+    for part in parts:
+        assert f"| {mock_site_context.domain}" in part.get_content()
+
+
+@pytest.mark.django_db
 def test_send_mail_logo_url_uses_absolute_static_url_verbatim(
     mock_site_context, settings
 ) -> None:
