@@ -7,14 +7,14 @@ removed first, then rebuilt. Users, organisations and cohorts are reused.
 Builds on the site (default FORCE_SITE_NAME, else DemoDev), in the Your Brand
 organisation, with Northwind Logistics as the second organisation:
 
-- "Workplace Communication" (published, priced, category, difficulty,
+- "Professional Communication" (published, priced, category, difficulty,
   duration, time limit, two learning outcomes, About markdown) with the outline
   Welcome / Reading / Part "Giving feedback" (Inside the part, Module quiz) /
   Part "Further reading" / Feedback survey. Welcome holds a picture (a real
   uploaded PNG), a file download, a flashcard, a 10-column table and a code
   block with a 200-character line. Reading holds a content-link to Welcome.
 - "Customer Service Essentials" (published, no items).
-- "Workplace Communication Redesign" (the preview course's shape, own copies of
+- "Professional Communication Redesign" (the preview course's shape, own copies of
   every child, ``table_of_contents_in_development=True``, published).
 - "Warehouse Safety Basics" (published, one topic), an organisation course of
   Northwind Logistics only, registered to a cohort there and nowhere in Your Brand.
@@ -117,16 +117,16 @@ OTHER_ORG_COHORT = "Northwind Drivers Cohort"
 LEARNER_EMAIL = "thando.mabaso@yourbrand.test"
 OTHER_EDUCATOR_EMAIL = "anika.jansen@yourbrand.test"
 OTHER_LEARNER_EMAIL = "lindiwe.dlamini@yourbrand.test"
-CATEGORY_SLUG = "qa-preview-category"
+CATEGORY_SLUG = "workplace-skills"
 
-PREVIEW_SLUG = "qa-preview-course"
-EMPTY_SLUG = "qa-empty-course"
-DRAFT_SLUG = "qa-draft-outline"
-OTHER_SLUG = "qa-other-org-course"
+PREVIEW_SLUG = "professional-communication"
+EMPTY_SLUG = "customer-service-essentials"
+DRAFT_SLUG = "professional-communication-redesign"
+OTHER_SLUG = "warehouse-safety-basics"
 ALL_SLUGS = (PREVIEW_SLUG, EMPTY_SLUG, DRAFT_SLUG, OTHER_SLUG)
 
-PICTURE_NAME = "qa-preview-picture.png"
-HANDOUT_NAME = "qa-preview-handout.pdf"
+PICTURE_NAME = "communication-picture.png"
+HANDOUT_NAME = "communication-handout.pdf"
 
 CODE_LINE = (
     "2026-11-10T09:15:42Z INFO request_id=7f3a9c21 path=/educator/organisations/"
@@ -187,7 +187,7 @@ def _purge(site: Site) -> None:
                 f"  Form {form.pk} '{form}': progress {progress}, {form.delete()}"
             )
     for f in File._base_manager.filter(
-        site=site, file_path__startswith="qa-preview-files/"
+        site=site, file_path__startswith="communication-files/"
     ):
         f.file.delete(save=False)
         click.echo(f"  File {f.pk} '{f}': {f.delete()}")
@@ -252,7 +252,7 @@ def _png_bytes() -> bytes:
     draw = ImageDraw.Draw(image)
     draw.rectangle((80, 80, 1120, 620), outline=(250, 200, 60), width=12)
     draw.ellipse((420, 170, 780, 530), fill=(250, 200, 60))
-    draw.text((100, 100), "Workplace Communication", fill=(255, 255, 255))
+    draw.text((100, 100), "Professional Communication", fill=(255, 255, 255))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
@@ -264,7 +264,7 @@ def _pdf_bytes() -> bytes:
         b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
         b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R"
         b"/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
-        b"4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 20 70 Td (Workplace Communication handout) Tj ET\n"
+        b"4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 20 70 Td (Professional Communication handout) Tj ET\n"
         b"endstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
         b"trailer<</Root 1 0 R>>\n%%EOF\n"
     )
@@ -272,7 +272,7 @@ def _pdf_bytes() -> bytes:
 
 def _ensure_files(site: Site) -> None:
     FileFactory(
-        file_path=f"qa-preview-files/{PICTURE_NAME}",
+        file_path=f"communication-files/{PICTURE_NAME}",
         original_filename=PICTURE_NAME,
         mime_type="image/png",
         file_type=File.FileType.IMAGE,
@@ -281,7 +281,7 @@ def _ensure_files(site: Site) -> None:
         site=site,
     )
     FileFactory(
-        file_path=f"qa-preview-files/{HANDOUT_NAME}",
+        file_path=f"communication-files/{HANDOUT_NAME}",
         original_filename=HANDOUT_NAME,
         mime_type="application/pdf",
         file_type=File.FileType.DOCUMENT,
@@ -304,21 +304,21 @@ def _welcome_markdown() -> str:
             *("| " + " | ".join(row) + " |" for row in rows),
         ]
     )
-    return f"""Welcome to the Workplace Communication course. This topic exercises every widget the preview has to render.
+    return f"""Welcome to the Professional Communication course. This topic shows the widgets you will meet in the lessons.
 
-<c-picture src="../qa-preview-files/{PICTURE_NAME}" alt="A gold circle inside a gold frame on a dark blue background" title="The course picture" description="Click the picture to open it in the lightbox."></c-picture>
+<c-picture src="../communication-files/{PICTURE_NAME}" alt="A gold circle inside a gold frame on a dark blue background" title="The course picture" description="Click the picture to open it in the lightbox."></c-picture>
 
-<c-file-download src="../qa-preview-files/{HANDOUT_NAME}" text="Download the course handout"></c-file-download>
+<c-file-download src="../communication-files/{HANDOUT_NAME}" text="Download the course handout"></c-file-download>
 
 <c-flashcard>
 <c-slot name="front">
 
-**What does the educator preview show?**
+**Why put the main point first?**
 
 </c-slot>
 <c-slot name="back">
 
-Exactly what a learner sees, with nothing saved.
+The reader may stop after the first sentence.
 
 </c-slot>
 </c-flashcard>
@@ -583,10 +583,10 @@ def _course(site: Site, title: str, slug: str, **fields: object) -> Course:
 
 def _rich_fields(category: CourseCategory) -> dict[str, object]:
     return {
-        "subtitle": "Checking the content preview",
-        "description": "A course built to check the educator content preview.",
+        "subtitle": "Writing and speaking clearly at work",
+        "description": "How to give feedback, write clearly and keep conversations at work productive.",
         "content": (
-            "This course exists so educators can check **every** preview.\n\n"
+            "This course helps you communicate **clearly** with colleagues and customers.\n\n"
             "It covers topics, parts, a quiz and a survey."
         ),
         "dashboard_category": category,
@@ -594,8 +594,8 @@ def _rich_fields(category: CourseCategory) -> dict[str, object]:
         "estimated_duration": timedelta(hours=1, minutes=30),
         "time_limit_days": 90,
         "learning_outcomes": [
-            "Read a course outline in the educator interface",
-            "Preview a topic, a quiz and a survey without saving anything",
+            "Structure a message so the reader knows what to do next",
+            "Give feedback that a colleague can act on",
         ],
     }
 
@@ -629,7 +629,7 @@ def command(site_name: str) -> None:
 
         preview = _course(
             site,
-            "Workplace Communication",
+            "Professional Communication",
             PREVIEW_SLUG,
             price_kind=PriceKind.FIXED,
             price_amount=Decimal("49.00"),
@@ -643,7 +643,7 @@ def command(site_name: str) -> None:
 
         draft = _course(
             site,
-            "Workplace Communication Redesign",
+            "Professional Communication Redesign",
             DRAFT_SLUG,
             table_of_contents_in_development=True,
             **_rich_fields(category),
@@ -662,8 +662,8 @@ def command(site_name: str) -> None:
         other_topic = _topic(
             site,
             OTHER_SLUG,
-            "01_other_topic",
-            "Other org topic",
+            "01_loading_bay_rules",
+            "Loading bay rules",
             "Only Northwind Logistics sees this.",
         )
         other_item = _place(site, other, other_topic, 0)
@@ -708,7 +708,7 @@ def command(site_name: str) -> None:
     for label, built in (("Preview", preview_built), ("Draft", draft_built)):
         for title, item in built.items.items():
             click.echo(f"  {label} item '{title}': {item.pk}")
-    click.echo(f"  Other org item 'Other org topic': {other_item.pk}")
+    click.echo(f"  Northwind item 'Loading bay rules': {other_item.pk}")
     for course in (preview, empty, draft):
         click.echo(f"URL: /educator/organisations/{home_org.slug}/courses/{course.pk}")
     click.echo(

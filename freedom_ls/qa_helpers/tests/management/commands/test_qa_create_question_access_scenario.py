@@ -251,3 +251,17 @@ def test_nothing_the_seed_created_reads_as_test_data(your_brand_site: Site) -> N
 
     assert identities_that_read_as_test_data(users.distinct(), cohorts) == []
     assert [form.title for form in forms if "QA" in form.title] == []
+
+
+def test_the_report_cohorts_have_realistic_names(your_brand_site: Site) -> None:
+    for name in (scenario.REPORT_COHORT, scenario.CLEAN_COHORT):
+        assert "Report" not in name
+        assert "Clean" not in name
+
+
+def test_the_preview_course_lookup_follows_the_preview_seed_slug() -> None:
+    from freedom_ls.qa_helpers.management.commands import (
+        qa_create_course_content_preview as preview,
+    )
+
+    assert scenario.PREVIEW_SLUG == preview.PREVIEW_SLUG
