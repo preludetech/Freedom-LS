@@ -71,7 +71,7 @@ Cohort admins manage membership and course registrations within their own cohort
 
 A learner's page for a course lists each due date and the course time limit, whether it comes from the course, the cohort or the learner, how far it has moved, and whether it is overdue. It also shows any pause, every extension given, and the [deadline policy](./admin-interface.md#deadline-policy) on pausing. The learner's Courses tab and quick view show the next deadline, or that the course is overdue or paused.
 
-- **Set deadline** gives one learner their own due date or time limit, or no due date for an item, in place of the cohort's or the course's. **Use default** goes back.
+- **Set deadline** gives one learner their own due date or time limit, or none at all, in place of the cohort's or the course's. **Use default** goes back.
 - **Extend deadline** adds days to the whole course, the time limit or one item. An item or the time limit can be extended to a date instead.
 - **Revoke** takes an extension back. The deadline returns to its earlier date, which may already have passed, and the extension stays listed as revoked.
 - **Pause course** closes the course to the learner until staff choose **Resume course** or an optional resume date arrives. Deadlines not yet met move later by the days paused. The policy's limits on pausing do not apply to staff.
