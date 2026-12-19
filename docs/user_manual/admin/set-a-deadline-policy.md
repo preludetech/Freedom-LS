@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: d80dbad0a
+captured: 5b1e0063a
 ---
 
 # How to set a deadline policy
@@ -42,6 +42,8 @@ decides what a missed deadline leads to. Courses are self-paced: **until you swi
 a passed deadline locks nothing and blocks nothing.**
 
 The policy can't be set in the educator interface. It is set here, in the Admin Panel, only.
+Educators read it there, on a learner's course page, where they can also change or extend that
+learner's deadlines and pause their course.
 
 ## What the settings mean
 
@@ -63,7 +65,7 @@ up (see "Where a policy applies" below).
 The form also offers **Learners may pause**, **Max pauses** and **Max pause days**. They let
 learners pause their own course. A learner can pause only when **Learners may pause** is **On** and
 **Max pauses** is 1 or more; **Max pause days** limits how long each pause lasts. Every pause counts
-toward **Max pauses**, including one staff made.
+toward **Max pauses**, including one staff made. The limits don't apply to staff.
 
 ### Progress is never removed
 
@@ -73,8 +75,8 @@ Closing items and ending access keep everything the learner did:
 - A closed quiz with an attempt in progress lets the learner submit the answers they saved. A
   submitted attempt still shows its results, with no retry.
 - A closed item doesn't unlock the items after it.
-- Progress, attempts and the registration are kept. Nothing in the product restores access once
-  it has ended.
+- Progress, attempts and the registration are kept. An educator can give access back by
+  extending the learner's time limit.
 
 ## Where a policy applies
 

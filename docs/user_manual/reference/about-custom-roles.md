@@ -12,7 +12,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/messaging_policy/models.py
-captured: 6be80386d
+captured: 5b1e0063a
 ---
 
 # About custom roles
@@ -68,6 +68,7 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
 | Learners | See learners and their progress. Add learners. Change learners' details. Manage many learners at once. |
 | Cohorts | See cohorts. Create, change and delete cohorts. Add and remove a cohort's learners. Download the cohort report. |
 | Course registrations | Register cohorts and learners on courses, and change those registrations. |
+| Deadlines | See learners' deadlines and whether their course is paused. Change and extend deadlines, pause and resume a course, and read the reasons given. |
 | Organisations and staff | See the organisation. Change the organisation's settings: its logos, its bio and its messaging settings. See who is on its staff, with or without their roles. Add staff and change their details. |
 | Accounts | Change user accounts. |
 | History | See the history of changes. |

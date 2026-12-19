@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/educator_interface/panels/organisation_settings/actions.py
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
-captured: f48fa60c5
+captured: 5b1e0063a
 ---
 
 # About audit log entries
@@ -108,9 +108,13 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Course paused** | The learner | **Until** the planned resume date, or **No planned resume**. |
-| **Course resumed** | The learner | **Deadlines moved by** a number of days. |
-| **Deadline extended** | The learner | The item, **Whole course** or **Course time limit**, then the days added, such as **+7 days**. |
+| **Course paused** | The learner | **Until** the planned resume date, or **No planned resume**. A reason may be given. |
+| **Course resumed** | The learner | **Deadlines moved by** a number of days. A reason may be given. |
+| **Deadline extended** | The learner | The item, **Whole course** or **Course time limit**, then the days added, such as **+7 days**. A reason may be given. |
+| **Deadline extension revoked** | The learner | The same, with the days taken back, such as **-7 days**. A reason may be given. |
+| **Deadline override created** | The learner or the cohort | The item or **Time limit**, then the old and new setting, such as **Default → 5 Jan 2027**. A reason may be given. |
+| **Deadline override changed** | The learner or the cohort | The item or **Time limit**, then the old and new setting. A reason may be given. |
+| **Deadline override deleted** | The learner or the cohort | The item or **Time limit**, then the old setting and **Default**. A reason may be given. |
 | **Extra quiz attempts given** | The quiz on the learner's course run, **for** the learner | How many, at which quiz, and **ending the wait before the next attempt** when it did. The giver's reason. |
 | **Extra quiz attempts revoked** | The quiz on the learner's course run, **for** the learner | How many were taken back, at which quiz. The reason. |
 

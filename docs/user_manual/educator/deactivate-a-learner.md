@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5b1e0063a
 ---
 
 # How to deactivate a learner
