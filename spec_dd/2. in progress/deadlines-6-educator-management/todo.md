@@ -29,6 +29,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Refresh the manual flow follow-a-learners-progress (affected by freedom_ls/educator_interface/panels/learner/learner_course.py)
 - [x] (cmd) Refresh the manual flow deactivate-a-learner, step 13 on a phone (affected by freedom_ls/educator_interface/panels/learner/bulk_actions.py)
 - [x] (cmd) Refresh the manual pages set-a-deadline-policy, about-educator-roles, about-custom-roles and about-audit-log-entries, by text
+- [x] (cmd) Refresh the manual flows retire-content and restart-a-learners-course with /user-docs:document_flow
+- [x] (cmd) Document change-a-learners-deadlines, pause-a-learners-course and set-deadlines-for-a-cohort with /user-docs:document_flow
 - [x] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: Placement rows for Set deadline, Extend deadline, Revoke, Pause course, Resume course, Edit deadlines, Extend for cohort and bulk Extend deadlines; the learner course page's panel list (new `pause`, `deadlines` and `extensions` panels); the Courses tab link rule (links for `view_deadlines` holders); and the Visual checklist (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 

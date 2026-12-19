@@ -128,6 +128,9 @@ explanations the task pages rely on.
 ## Deadlines
 
 - [How to set a deadline policy](admin/set-a-deadline-policy.md): Decide what a missed deadline leads to, for a site, organisation, course, cohort or registration, and how much time learners get first.
+- [How to change a learner's deadlines](educator/change-a-learners-deadlines.md): Give one learner more time, set them a different due date, or take an extension back.
+- [How to pause a learner's course](educator/pause-a-learners-course.md): Stop the clock on a learner's course while they are away, then resume it with their deadlines moved later.
+- [How to set deadlines for a cohort](educator/set-deadlines-for-a-cohort.md): Give a cohort its own due dates on a course, or give all or some of its learners more time.
 
 ## By role
 

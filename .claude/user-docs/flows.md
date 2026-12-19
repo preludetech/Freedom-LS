@@ -607,3 +607,42 @@
   1. ada -> admin/set-a-deadline-policy.md
 - Uses:
   - ada | open-the-admin-panel
+
+## change-a-learners-deadlines
+
+- Topic: Deadlines
+- Focus: Extend one learner's deadline, set them a different one, and revoke an extension; not pausing, and not deadlines for a cohort.
+- Seed: uv run python manage.py qa_create_manual_deadline_changes
+- Start: /educator/organisations/your-brand/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/change-a-learners-deadlines.md
+- Uses:
+  - ada | follow-a-learners-progress
+
+## pause-a-learners-course
+
+- Topic: Deadlines
+- Focus: Pause one learner's course with a resume date and resume it early; the pause starts five days before the resume step, and the pause limits are explained but not set.
+- Seed: uv run python manage.py qa_create_manual_deadline_changes
+- Start: /educator/organisations/your-brand/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/pause-a-learners-course.md
+- Uses:
+  - ada | follow-a-learners-progress
+
+## set-deadlines-for-a-cohort
+
+- Topic: Deadlines
+- Focus: Set a cohort's deadlines on one course, extend them for the whole cohort, and extend them for selected learners.
+- Seed: uv run python manage.py qa_create_manual_deadline_changes
+- Start: /educator/organisations/your-brand/cohorts
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/set-deadlines-for-a-cohort.md
+- Uses:
+  - ada | navigate-to-educator-interface

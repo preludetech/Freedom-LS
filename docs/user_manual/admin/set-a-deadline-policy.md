@@ -42,8 +42,9 @@ decides what a missed deadline leads to. Courses are self-paced: **until you swi
 a passed deadline locks nothing and blocks nothing.**
 
 The policy can't be set in the educator interface. It is set here, in the Admin Panel, only.
-Educators read it there, on a learner's course page, where they can also change or extend that
-learner's deadlines and pause their course.
+Educators read it there, on a learner's course page, where they can also
+[change that learner's deadlines](../educator/change-a-learners-deadlines.md) and
+[pause their course](../educator/pause-a-learners-course.md).
 
 ## What the settings mean
 
