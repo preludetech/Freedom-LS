@@ -1,4 +1,4 @@
-{% load educator_tags %}
+{% load educator_tags time_tags %}
 
 <c-panel-definition-list columns="2">
     <c-panel-definition-row label="Result">
@@ -24,9 +24,9 @@
         {% if result.pass_percentage is not None %}{{ result.pass_percentage }}%{% else %}No pass mark{% endif %}
     </c-panel-definition-row>
     <c-panel-definition-row label="Started">
-        <c-datetime :value="sitting.start_time" />
+        {% local_time sitting.start_time %}
     </c-panel-definition-row>
     <c-panel-definition-row label="Completed">
-        <c-datetime :value="sitting.completed_time" />
+        {% if sitting.completed_time %}{% local_time sitting.completed_time %}{% else %}-{% endif %}
     </c-panel-definition-row>
 </c-panel-definition-list>
