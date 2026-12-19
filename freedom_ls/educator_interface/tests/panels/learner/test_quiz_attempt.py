@@ -943,9 +943,10 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
     )
     _answer(sitting, q_a, a_1)
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
+    text = _text(region)
 
     assert text.index("Page 1 of 2: Beta page") < text.index("Question C")
     assert text.index("Question C") < text.index("Page 2 of 2: Alpha page")
@@ -953,7 +954,9 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
     assert text.index("A two") < text.index("A one")
     assert "Question B" not in text
     assert str(q_b.id) not in text
-    assert str(q_a.id) in text
+    assert str(q_a.id) not in text
+    assert region.cssselect(f"#question-{q_a.id}")
+    assert not region.cssselect(f"#question-{q_b.id}")
     assert "predates" not in text
 
 
