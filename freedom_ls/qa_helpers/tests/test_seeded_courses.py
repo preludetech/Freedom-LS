@@ -32,6 +32,8 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
     ASSESSMENT_INTEGRITY_OWN_QUIZ,
     ASSESSMENT_INTEGRITY_TOPIC,
+    HAZARDOUS_GOODS_QUIZ,
+    HAZARDOUS_GOODS_TOPIC,
     SHIPPING_DOCUMENTS_QUIZ,
     SHIPPING_DOCUMENTS_TOPIC,
     STOCK_COUNTING_QUIZ,
@@ -39,6 +41,7 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ensure_assessment_integrity_course,
     ensure_delivery_schedules_course,
     ensure_forklift_refresher_course,
+    ensure_hazardous_goods_course,
     ensure_receiving_goods_course,
     ensure_safe_lifting_course,
     ensure_safety_programme_application_course,
@@ -553,6 +556,55 @@ def test_shipping_documents_pages_draw_from_a_pool_and_from_groups(mock_site_con
 
 def test_shipping_documents_reads_as_real_content(mock_site_context):
     course = ensure_shipping_documents_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_hazardous_goods_built_twice_is_one_course_with_a_timed_quiz(
+    mock_site_context,
+):
+    course = ensure_hazardous_goods_course(mock_site_context)
+    again = ensure_hazardous_goods_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="hazardous-goods-handling").count() == 1
+    assert Topic.objects.count() == 1
+    assert Form.objects.count() == 1
+    assert ContentCollectionItem.objects.count() == 2
+    assert FormPage.objects.count() == 2
+    assert FormQuestion.objects.count() == 4
+    topic, quiz = course.viewable_items()
+    assert topic.title == HAZARDOUS_GOODS_TOPIC
+    assert quiz.title == HAZARDOUS_GOODS_QUIZ
+    assert quiz.strategy == FormStrategy.QUIZ
+    assert quiz.time_limit_minutes == 10
+    for page in FormPage.objects.filter(form=quiz):
+        assert page.questions.count() == 2
+
+
+def test_hazardous_goods_resets_a_hand_edited_time_limit(mock_site_context):
+    course = ensure_hazardous_goods_course(mock_site_context)
+    quiz = course.viewable_items()[1]
+    quiz.time_limit_minutes = 90
+    quiz.save()
+
+    ensure_hazardous_goods_course(mock_site_context)
+
+    quiz.refresh_from_db()
+    assert quiz.time_limit_minutes == 10
+
+
+def test_hazardous_goods_reads_as_real_content(mock_site_context):
+    course = ensure_hazardous_goods_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(

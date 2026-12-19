@@ -1584,3 +1584,102 @@ def ensure_shipping_documents_course(site: Site) -> Course:
     for order, child in enumerate(children):
         _place(site, course, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+HAZARDOUS_GOODS_TITLE = "Hazardous Goods Handling"
+HAZARDOUS_GOODS_SLUG = "hazardous-goods-handling"
+HAZARDOUS_GOODS_TOPIC = "Recognising Hazardous Goods"
+HAZARDOUS_GOODS_QUIZ = "Hazardous Goods Check"
+HAZARDOUS_GOODS_TIME_LIMIT_MINUTES = 10
+
+_RECOGNISING_HAZARDOUS_GOODS = """\
+# Recognising hazardous goods
+
+Hazardous goods carry a diamond-shaped label that names the danger: flammable, corrosive,
+toxic and so on. The label, and the safety data sheet that travels with the goods, tell you
+how to store and move them.
+
+The quiz that follows asks about labels and about storing and moving hazardous goods. It has
+a time limit, so keep an eye on the clock.
+"""
+
+_HAZARD_LABELS_PAGE = (
+    "Hazard labels",
+    (
+        QuestionSpec(
+            "A pallet carries a red diamond with a flame. What does it warn of?",
+            (
+                OptionSpec("Flammable contents", True),
+                OptionSpec("Contents that must stay frozen", False),
+                OptionSpec("Contents that are fragile", False),
+            ),
+            "A flame on a red diamond marks goods that can catch fire.",
+        ),
+        QuestionSpec(
+            "Where do you find how to handle a chemical safely?",
+            (
+                OptionSpec("In its safety data sheet", True),
+                OptionSpec("On the pallet wrap's barcode", False),
+            ),
+            "The safety data sheet sets out the hazards and the handling steps.",
+        ),
+    ),
+)
+
+_STORING_AND_MOVING_PAGE = (
+    "Storing and moving",
+    (
+        QuestionSpec(
+            "Why are acids and flammable liquids kept in separate bays?",
+            (
+                OptionSpec("They can react dangerously if they mix", True),
+                OptionSpec("They are picked from different aisles", False),
+                OptionSpec("They are counted on different days", False),
+            ),
+            "Goods that react with each other are kept apart so a leak cannot mix them.",
+        ),
+        QuestionSpec(
+            "You find a leaking drum of hazardous goods. What do you do first?",
+            (
+                OptionSpec("Keep clear and report it to your supervisor", True),
+                OptionSpec("Wipe it up with a cloth", False),
+            ),
+            "Do not touch a spill you cannot identify. Report it so the right team deals with it.",
+        ),
+    ),
+)
+
+
+def ensure_hazardous_goods_course(site: Site) -> Course:
+    """A course of a topic and a quiz with a ten minute limit.
+
+    The quiz has two pages of two questions each and passes at 50%.
+    """
+    slug = HAZARDOUS_GOODS_SLUG
+    course = _ensure_course(
+        site,
+        HAZARDOUS_GOODS_TITLE,
+        slug,
+        description="Reading hazard labels and storing and moving hazardous goods.",
+        access_config={"access_type": "free"},
+    )
+    topic = _ensure_topic(
+        site,
+        f"{slug}-recognising-hazardous-goods",
+        HAZARDOUS_GOODS_TOPIC,
+        _RECOGNISING_HAZARDOUS_GOODS,
+    )
+    quiz = _ensure_form(
+        site,
+        f"{slug}-check",
+        HAZARDOUS_GOODS_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        time_limit_minutes=HAZARDOUS_GOODS_TIME_LIMIT_MINUTES,
+    )
+    _ensure_questions(site, quiz, [_HAZARD_LABELS_PAGE, _STORING_AND_MOVING_PAGE])
+    children: list[Topic | Form] = [topic, quiz]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
