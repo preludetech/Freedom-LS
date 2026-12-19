@@ -5,10 +5,10 @@ CoursePart with ``presence_timeout_seconds=150`` and the ``dashboard`` presence 
 quizzes inherit that rule. The three quizzes cover the disturbance settings a browser QA run
 needs side by side:
 
-1. "Auto-mark quiz" -- ``disturbance=auto_mark``.
-2. "Alias quiz" -- ``submit_on_exit=True`` with ``disturbance`` left at its default
+1. "Manual Handling Assessment" -- ``disturbance=auto_mark``.
+2. "Working at Height Assessment" -- ``submit_on_exit=True`` with ``disturbance`` left at its default
    (``none``), as a content file with no ``disturbance`` key saves it.
-3. "Limited auto-fail quiz" -- ``disturbance=auto_fail``, ``max_attempts=2``,
+3. "Fire Safety Assessment" -- ``disturbance=auto_fail``, ``max_attempts=2``,
    ``retry_wait_minutes=[5]``.
 
 Each quiz has a pass mark of 50 and two pages of one single-choice question each. The
@@ -18,8 +18,8 @@ Optionally (``--cohort-name``) a cohort in the Your Brand organisation is create
 holding the learner and registered on ``--cohort-course-slug``, so the educator cohort
 report for that course can be produced.
 
-The learner ``demodev@email.com`` must already exist; it is registered on the course. The
-login convention in this project is password == email address. Idempotent.
+The learner ``david.botha@yourbrand.test`` is created if missing and registered on the
+course. Idempotent.
 
 Usage:
     uv run python manage.py qa_create_disturbance_quizzes
@@ -35,6 +35,7 @@ import djclick as click
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, CoursePartFactory
 from freedom_ls.content_engine.models import Course, CoursePart
@@ -54,9 +55,10 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort, CohortMembership
 from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types import (
-    LEARNER_EMAIL,
-    _get_learner,
     _get_site,
+)
+from freedom_ls.qa_helpers.management.commands.qa_create_fresh_course_learners import (
+    _ensure_user,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _add_member,
@@ -72,12 +74,14 @@ from freedom_ls.qa_helpers.question_versions import save_missing_question_versio
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
+LEARNER_EMAIL = "david.botha@yourbrand.test"
+
 COURSE_TITLE = "Timed Quiz Practice"
-COURSE_SLUG = "qa-disturbance-quizzes"
+COURSE_SLUG = "timed-quiz-practice"
 COURSE_ACCESS_CONFIG: dict[str, str] = {"access_type": "free"}
 
-PART_TITLE = "Timed part"
-PART_SLUG = "qa-disturbance-timed-part"
+PART_TITLE = "Site Safety Assessments"
+PART_SLUG = "site-safety-assessments"
 PRESENCE_TIMEOUT_SECONDS = 150
 
 PASS_PERCENTAGE = 50
@@ -85,14 +89,14 @@ PASS_PERCENTAGE = 50
 # Each page's single question: the first option is the correct one.
 PAGES: list[tuple[str, str, list[tuple[str, bool]]]] = [
     (
-        "First page",
-        "Is this the first page of the quiz?",
-        [("Yes", True), ("No", False)],
+        "Hazard Identification",
+        "Who should you tell first when you spot a hazard on site?",
+        [("The site supervisor", True), ("Nobody until the end of the shift", False)],
     ),
     (
-        "Second page",
-        "Is this the last page of the quiz?",
-        [("Yes", True), ("No", False)],
+        "Emergency Procedures",
+        "Where do you go when the fire alarm sounds?",
+        [("The nearest assembly point", True), ("Back to your desk", False)],
     ),
 ]
 
@@ -109,23 +113,28 @@ class QuizSpec:
 
 QUIZZES: list[QuizSpec] = [
     QuizSpec(
-        title="Auto-mark quiz",
-        slug="qa-disturbance-auto-mark-quiz",
+        title="Manual Handling Assessment",
+        slug="manual-handling-assessment",
         disturbance=Disturbance.AUTO_MARK,
     ),
     QuizSpec(
-        title="Alias quiz",
-        slug="qa-disturbance-alias-quiz",
+        title="Working at Height Assessment",
+        slug="working-at-height-assessment",
         submit_on_exit=True,
     ),
     QuizSpec(
-        title="Limited auto-fail quiz",
-        slug="qa-disturbance-limited-auto-fail-quiz",
+        title="Fire Safety Assessment",
+        slug="fire-safety-assessment",
         disturbance=Disturbance.AUTO_FAIL,
         max_attempts=2,
         retry_wait_minutes=[5],
     ),
 ]
+
+
+def _get_learner(site: Site) -> User:
+    """The flow's learner persona, created or refreshed to active."""
+    return _ensure_user(site, LEARNER_EMAIL, None)
 
 
 def _get_or_create_course(site: Site) -> Course:
@@ -140,7 +149,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="One quiz per disturbance setting under a timed part.",
+            description="Short assessments for site staff, taken under a timed part.",
             access_config=COURSE_ACCESS_CONFIG,
             site=site,
         ),
@@ -262,7 +271,7 @@ def command(site_name: str, cohort_name: str | None, cohort_course_slug: str) ->
 
     click.secho("\n--- Disturbance quizzes QA course ---", fg="cyan", bold=True)
     click.secho(f"Site:   {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
-    click.secho(f"Login:  {LEARNER_EMAIL} / {LEARNER_EMAIL}", fg="green", bold=True)
+    click.secho(f"Login:  {LEARNER_EMAIL}", fg="green", bold=True)
     click.secho(f"Course: {course.title}  [slug: {course.slug}]", fg="cyan", bold=True)
     click.secho(
         f"Part:   {part.title}  presence_timeout_seconds="

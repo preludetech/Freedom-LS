@@ -487,8 +487,8 @@
 
 - Topic: Presence and inactivity
 - Focus: Choose what happens to a quiz attempt the learner leaves, leave such a quiz as a learner, and read why a learner's attempt ended; giving extra attempts is left out.
-- Seed: uv run python manage.py qa_create_disturbance_quizzes; uv run python manage.py qa_create_fresh_course_learners DemoDev --email david.botha@yourbrand.test --course-slug qa-disturbance-quizzes
-- Start: /courses/qa-disturbance-quizzes/
+- Seed: uv run python manage.py qa_create_disturbance_quizzes; uv run python manage.py qa_create_fresh_course_learners DemoDev --email david.botha@yourbrand.test --course-slug timed-quiz-practice
+- Start: /courses/timed-quiz-practice/
 - Personas:
   - author | author | none | none | Course author
   - dee | learner | david.botha@yourbrand.test | manual-pass-2026 | David Botha  # pragma: allowlist secret
