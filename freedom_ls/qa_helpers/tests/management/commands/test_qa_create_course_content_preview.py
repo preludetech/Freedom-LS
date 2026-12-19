@@ -12,8 +12,15 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import Course, CoursePart
+from freedom_ls.content_engine.models import (
+    Course,
+    CourseCategory,
+    CoursePart,
+    File,
+    Topic,
+)
 from freedom_ls.form_engine.models import (
+    Form,
     FormQuestion,
     FormQuestionVersion,
     save_question_version,
@@ -23,7 +30,11 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands import (
     qa_create_course_content_preview as seed,
 )
+from freedom_ls.qa_helpers.management.commands import (
+    qa_create_learner_administration_scenario as learner_administration,
+)
 from freedom_ls.qa_helpers.tests.seed_identity import (
+    TEST_DATA_PATTERN,
     identities_that_read_as_test_data,
 )
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
@@ -110,3 +121,75 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
 
     assert identities_that_read_as_test_data(users, cohorts, organisations) == []
     assert [title for title in titles if "QA" in title] == []
+
+
+def _seeded_courses() -> list[Course]:
+    return list(Course.objects.filter(slug__in=seed.ALL_SLUGS))
+
+
+def test_every_course_topic_and_form_the_seed_built_reads_as_real(
+    seeded_site: Site,
+) -> None:
+    topics = Topic.objects.filter(slug__startswith=seed.PREVIEW_SLUG) | (
+        Topic.objects.filter(slug__startswith=seed.OTHER_SLUG)
+    )
+    forms = Form.objects.filter(slug__startswith=seed.PREVIEW_SLUG)
+
+    assert topics.exists()
+    assert forms.exists()
+    assert (
+        identities_that_read_as_test_data(
+            [],
+            courses=_seeded_courses(),
+            topics=topics,
+            forms=forms,
+        )
+        == []
+    )
+
+
+def test_the_category_and_uploaded_files_read_as_real(seeded_site: Site) -> None:
+    texts = [seed.CATEGORY_SLUG]
+    texts += CourseCategory.objects.values_list("slug", flat=True)
+    texts += File.objects.values_list("file_path", flat=True)
+    texts += File.objects.values_list("original_filename", flat=True)
+
+    assert [text for text in texts if TEST_DATA_PATTERN.search(text)] == []
+
+
+def test_the_course_the_seed_builds_for_the_preview_has_its_own_title(
+    seeded_site: Site,
+) -> None:
+    titles = [course.title for course in _seeded_courses()]
+    learner_administration_titles = {
+        title
+        for title, _slug in (
+            learner_administration.PUB_COURSE,
+            learner_administration.HID_COURSE,
+            learner_administration.SOON_COURSE,
+            learner_administration.OTHER_COURSE,
+        )
+    }
+
+    assert len(titles) == len(set(titles))
+    assert set(titles).isdisjoint(learner_administration_titles)
+    assert "Workplace Communication" not in titles
+
+
+def test_a_second_run_adds_no_course_part_topic_or_form(qa_site: Site) -> None:
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+    counts = (
+        Course.objects.count(),
+        CoursePart.objects.count(),
+        Topic.objects.count(),
+        Form.objects.count(),
+    )
+
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+
+    assert counts == (
+        Course.objects.count(),
+        CoursePart.objects.count(),
+        Topic.objects.count(),
+        Form.objects.count(),
+    )

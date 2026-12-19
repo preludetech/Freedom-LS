@@ -1,11 +1,11 @@
 """Seed the browser-QA data set for the question_bank_viewer access feature.
 
 Run after ``create_demo_data``, ``qa_create_course_content_preview`` and
-``qa_create_attempt_review_scenario``: it builds on "Workplace Communication"
+``qa_create_attempt_review_scenario``: it builds on "Professional Communication"
 and the organisation they leave behind. Idempotent, on one site (default
 FORCE_SITE_NAME, else DemoDev), in the organisation given by
 ``--organisation-slug`` (default: "Your Brand", created with its logos and bio
-when it is missing). "Foundations Cohort" is registered on "Workplace
+when it is missing). "Foundations Cohort" is registered on "Professional
 Communication" when it is not already, so the cohort works in an organisation
 other than the one ``qa_create_course_content_preview`` seeded:
 
@@ -25,21 +25,21 @@ other than the one ``qa_create_course_content_preview`` seeded:
    as grantor. A re-run deactivates any question_bank_viewer grant a QA run
    left on the first four, and reactivates every persona's StaffMember row.
 
-2. "Workplace Communication" gains a two-page quiz ("Tools and tone quiz", top
+2. "Professional Communication" gains a two-page quiz ("Tools and tone quiz", top
    level) and a reference part ("Style guide") holding a single-page quiz
    ("Style guide quiz"), beside the single-page "Module quiz" already inside
    the "Giving feedback" part. Their slugs carry the course-slug prefix, so
    ``qa_create_course_content_preview`` removes them with the rest.
 
-3. Two report cohorts registered on "Workplace Communication", built by
+3. Two report cohorts registered on "Professional Communication", built by
    ``qa_create_report_cohort``'s ``build_report_cohort``: "Communication
-   Report Cohort" (six learners, some quiz answers wrong, so the Report tab
-   shows quiz confusion cards) and "Communication Clean Cohort" (one learner
-   who answers every quiz question correctly).
+   Skills March Intake" (six learners, some quiz answers wrong, so the Report
+   tab shows quiz confusion cards) and "Communication Skills June Intake" (one
+   learner who answers every quiz question correctly).
 
 4. A survey answer with an uploaded file: the "Upload your notes" question
    of the course's "Feedback survey", on a completed sitting of a
-   "Communication Report Cohort" learner.
+   "Communication Skills March Intake" learner.
 
 Usage:
     uv run python manage.py qa_create_question_access_scenario
@@ -129,8 +129,8 @@ from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 SUPERUSER_EMAIL = "demodev@email.com"
 QUESTION_ROLE = "question_bank_viewer"
-REPORT_COHORT = "Communication Report Cohort"
-CLEAN_COHORT = "Communication Clean Cohort"
+REPORT_COHORT = "Communication Skills March Intake"
+CLEAN_COHORT = "Communication Skills June Intake"
 UPLOAD_QUESTION = "Upload your notes"
 UPLOAD_FILENAME = "survey-notes.pdf"
 
