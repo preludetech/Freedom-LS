@@ -39,6 +39,16 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 DEV_PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
 
+def _name_from_email(email: str) -> tuple[str, str]:
+    """First and last name from the email's local part, title-cased.
+
+    ``rory.flynn@x.test`` gives ("Rory", "Flynn"); a local part with no dot is
+    the first name alone.
+    """
+    first, _, last = email.split("@", 1)[0].partition(".")
+    return first.title(), last.replace(".", " ").title()
+
+
 def _ensure_user(site: Site, email: str, password: str | None) -> User:
     """The learner, created or refreshed to active.
 
@@ -60,13 +70,13 @@ def _ensure_user(site: Site, email: str, password: str | None) -> User:
         existing.save(update_fields=update_fields)
         user = existing
     else:
-        local = email.split("@", 1)[0]
+        first_name, last_name = _name_from_email(email)
         user = cast(
             User,
             UserFactory(
                 email=email,
-                first_name="QA",
-                last_name=local,
+                first_name=first_name,
+                last_name=last_name,
                 is_active=True,
                 password=password or DEV_PASSWORD,
                 site=site,
