@@ -84,7 +84,7 @@ Where the badge appears:
 | The **Cohorts** page | A course in a cohort's list of courses |
 | A cohort's **Overview** tab | A course under **Course completion** |
 | The **Learners** page | A course in a learner's list of courses |
-| A learner's **Registrations** panel | A registered course |
+| A learner's **Registrations** panel | A registered course. Its row offers no **Extend deadline** or **Pause course** |
 | A learner's **Courses** tab | A course. Its row offers no **Restart course** |
 | A cohort's **Courses** tab | A registered course |
 | A quiz attempt's **Paper** | A question, in its version line: **Version 1 · Retired**. The paper still shows the wording the learner answered |
@@ -178,9 +178,10 @@ What retiring changes in the numbers:
    *As Amara Okafor, on a phone: long course names are cut short on the card.*
 
 7. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
-   **Retired** badge beside its **Active** status.
+   **Retired** badge beside its **Active** status. It has no **Extend deadline** or **Pause
+   course** button.
 
-   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Cold Store Procedures row, with Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
+   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Cold Store Procedures row, with Retired and Active badges and no buttons, is outlined.](../images/educator-spot-retired-content-07.png)
 
    *As Amara Okafor: the registration stays active, but Yusuf Karim can't open the course.*
 
