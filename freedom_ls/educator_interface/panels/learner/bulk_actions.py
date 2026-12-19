@@ -598,7 +598,7 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
         if registration is None or not registration.is_active:
             return "inactive"
         if record.completed_time is not None:
-            return "course complete"
+            return "already finished with this course"
         resolved = deadlines[record.pk]
         has_deadline = resolved.time_limit.due_at is not None or (
             whole_course
@@ -608,7 +608,7 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
                 for item_id, item in resolved.items.items()
             )
         )
-        return None if has_deadline else "no deadline to extend"
+        return None if has_deadline else "without a deadline to extend"
 
     def skip_reason(self, obj: Model, cleaned_data: dict[str, object]) -> str | None:
         return self.skip_reasons.get(obj.pk)

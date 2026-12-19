@@ -662,7 +662,7 @@ def test_extend_for_cohort_previews_who_changes_before_it_runs(
         f"Extend {cohort_course.course.title} deadlines by 2 days for 2 learners?"
         in text
     )
-    assert "1 is course complete and will be skipped." in text
+    assert "1 is already finished with this course and will be skipped." in text
     assert not DeadlineExtension.objects.exists()
 
 

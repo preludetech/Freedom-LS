@@ -162,8 +162,19 @@ class RegistrationRow:
         return (
             self.can_deactivate
             or self.can_be_reactivated
-            or self.course_progress_id is not None
+            or self.can_extend
+            or self.is_paused
         )
+
+    @property
+    def can_extend(self) -> bool:
+        """Whether the learner's deadlines on this registration can move. A retired
+        course is closed to them, so its row offers neither an extension nor a pause."""
+        return self.course_progress_id is not None and not self.course.is_retired
+
+    @property
+    def can_pause(self) -> bool:
+        return self.can_extend and not self.is_paused
 
     @property
     def badge(self) -> StatusBadge:

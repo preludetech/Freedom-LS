@@ -22,6 +22,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Review the QA report and ask for any further fixes
 - [x] (user) Decide what to do about QA bug: bulk Extend deadlines loses a Reason typed while the form refreshes; the cause is in django-panel-framework's bulk picker (whole-form re-render on change, Confirm posts stale hidden copies, focus jumps to Cancel), so the fix is a package change (TDD: failing test first, then fix)
 - [x] (user) Decide what to do about QA bug: the cohort Courses tab shows an empty Deadlines column to staff without `view_deadlines`; the QA plan says no column, the implementation plan chose an always-declared empty column, so pick one and fix the code or the QA plan (TDD: failing test first, then fix)
+- [x] (cmd) Reword the skip reasons in the extend dialogs so each reads as a sentence
+- [x] (cmd) Hide Extend deadline and Pause course for a retired course on a learner's Registrations card
 
 ## 4. Documentation and pull request
 

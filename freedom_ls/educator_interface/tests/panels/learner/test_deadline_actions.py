@@ -16,6 +16,7 @@ import pytest
 import time_machine
 
 from django.test import Client
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -26,7 +27,7 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
     DeadlineExtensionFactory,
@@ -46,6 +47,7 @@ from freedom_ls.deadlines.resolver import (
 )
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    NOT_OFFERED_MESSAGE,
     STALE_MESSAGE,
 )
 from freedom_ls.educator_interface.tests.helpers import (
@@ -1341,6 +1343,78 @@ def test_pause_and_resume_from_the_card_use_the_current_record(
     assert CoursePause.objects.filter(course_progress=card.page.record).count() == 1
     resume = client.get(card.url("registration_resume_course"), HTTP_HX_REQUEST="true")
     assert resume.status_code == 200
+
+
+def _retire_course(card: CardPage) -> None:
+    Course._base_manager.filter(pk=card.page.record.course_id).update(
+        retired_at=timezone.now()
+    )
+
+
+def _card_text(client: Client, card: CardPage) -> str:
+    learner = card.page.learner
+    url = _interface_url(learner.organisation.slug, f"learners/{learner.pk}")
+    (row,) = _get_document(client, url).cssselect("[data-testid=registration-row]")
+    return str(row.text_content())
+
+
+def test_the_card_offers_extend_and_pause_on_a_live_course_but_not_a_retired_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    card = _card_page()
+    client = _admin(card.page, logged_in_client)
+    live = _card_text(client, card)
+
+    _retire_course(card)
+    retired = _card_text(client, card)
+
+    assert "Extend deadline" in live
+    assert "Pause course" in live
+    assert "Retired" in retired
+    assert "Extend deadline" not in retired
+    assert "Pause course" not in retired
+
+
+def test_the_card_still_offers_resume_on_a_retired_course_that_is_paused(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    card = _card_page()
+    CoursePauseFactory(course_progress=card.page.record)
+    _retire_course(card)
+    client = _admin(card.page, logged_in_client)
+
+    text = _card_text(client, card)
+    resume = client.get(card.url("registration_resume_course"), HTTP_HX_REQUEST="true")
+
+    assert "Resume course" in text
+    assert "Extend deadline" not in text
+    assert NOT_OFFERED_MESSAGE not in resume.content.decode()
+
+
+@pytest.mark.parametrize(
+    "action", ["registration_extend_deadline", "registration_pause_course"]
+)
+def test_the_card_refuses_extend_and_pause_on_a_retired_course(
+    action: str, logged_in_client: Callable[[User], Client]
+) -> None:
+    card = _card_page()
+    _retire_course(card)
+    client = _admin(card.page, logged_in_client)
+
+    response = client.post(
+        card.url(action),
+        {
+            "deadline_state": ":",
+            "registration": str(card.registration.pk),
+            "target": "course",
+            "days": "5",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert NOT_OFFERED_MESSAGE in response.content.decode()
+    assert not CoursePause.objects.exists()
+    assert not DeadlineExtension.objects.exists()
 
 
 def test_a_registration_of_another_learner_answers_404(
