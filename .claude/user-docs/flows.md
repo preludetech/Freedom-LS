@@ -314,7 +314,7 @@
 - Topic: Quizzes
 - Focus: Require learners to sign a declaration before each quiz attempt, with your own wording or the site's default; the learner page signs once, on one quiz.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test
-- Start: /courses/functionality-demo-quiz-declaration/
+- Start: /courses/assessment-integrity/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret

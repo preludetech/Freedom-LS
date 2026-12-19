@@ -27,6 +27,10 @@ from freedom_ls.learner_progress.learning_time import (
 )
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seeded_courses import (
+    ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
+    ASSESSMENT_INTEGRITY_OWN_QUIZ,
+    ASSESSMENT_INTEGRITY_TOPIC,
+    ensure_assessment_integrity_course,
     ensure_delivery_schedules_course,
     ensure_forklift_refresher_course,
     ensure_receiving_goods_course,
@@ -421,4 +425,43 @@ def test_safe_lifting_reads_as_real_content(mock_site_context):
             *Topic.objects.values_list("slug", flat=True),
             *CoursePart.objects.values_list("slug", flat=True),
         ]
+    )
+
+
+def test_assessment_integrity_built_twice_is_one_course_with_two_declaration_quizzes(
+    mock_site_context,
+):
+    course = ensure_assessment_integrity_course(mock_site_context)
+    again = ensure_assessment_integrity_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="assessment-integrity").count() == 1
+    assert Topic.objects.count() == 1
+    assert Form.objects.count() == 2
+    assert ContentCollectionItem.objects.count() == 3
+    topic, own, default = course.viewable_items()
+    assert topic.title == ASSESSMENT_INTEGRITY_TOPIC
+    assert own.title == ASSESSMENT_INTEGRITY_OWN_QUIZ
+    assert default.title == ASSESSMENT_INTEGRITY_DEFAULT_QUIZ
+    for quiz in (own, default):
+        assert quiz.strategy == FormStrategy.QUIZ
+        assert quiz.requires_declaration is True
+        assert quiz.quiz_pass_percentage == 50
+        assert quiz.quiz_show_incorrect is True
+    assert own.declaration_text != ""
+    assert default.declaration_text == ""
+
+
+def test_assessment_integrity_reads_as_real_content(mock_site_context):
+    course = ensure_assessment_integrity_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
     )

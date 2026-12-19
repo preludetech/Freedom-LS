@@ -1,7 +1,7 @@
 """Create (or reset) three learners for QA of the quiz declaration.
 
-Works on the demo course ``functionality-demo-quiz-declaration`` (load it with
-``manage.py content_save demo_content DemoDev``), whose items are a topic, a
+Works on the "Assessment Integrity" course, built into the site by
+``seeded_courses.ensure_assessment_integrity_course``, whose items are a topic, a
 quiz with its own declaration text and a quiz with the site's default text.
 Every learner is active, has a verified primary email and is registered
 individually on the course:
@@ -62,11 +62,13 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _items,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
+from freedom_ls.qa_helpers.seeded_courses import (
+    ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
+    ASSESSMENT_INTEGRITY_OWN_QUIZ,
+    ASSESSMENT_INTEGRITY_TOPIC,
+    ensure_assessment_integrity_course,
+)
 
-COURSE_SLUG = "functionality-demo-quiz-declaration"
-TOPIC_TITLE = "The Sun and the Moon"
-OWN_DECLARATION_QUIZ = "Quiz with its own declaration"
-DEFAULT_DECLARATION_QUIZ = "Quiz with the default declaration"
 SIGNING_IP = "127.0.0.1"
 
 
@@ -186,10 +188,15 @@ def command(
 ) -> None:
     """Create or reset learners A, B and C for quiz declaration QA."""
     site = _get_site(site_name)
-    course = _get_course(site, COURSE_SLUG)
+    course = ensure_assessment_integrity_course(site)
     extra_courses = [_get_course(site, slug) for slug in extra_course_slugs]
     topic_item, own_item, default_item = _items(
-        course, (TOPIC_TITLE, OWN_DECLARATION_QUIZ, DEFAULT_DECLARATION_QUIZ)
+        course,
+        (
+            ASSESSMENT_INTEGRITY_TOPIC,
+            ASSESSMENT_INTEGRITY_OWN_QUIZ,
+            ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
+        ),
     )
     click.secho(f"Site: {site.name} ({site.domain})", fg="cyan", bold=True)
 
