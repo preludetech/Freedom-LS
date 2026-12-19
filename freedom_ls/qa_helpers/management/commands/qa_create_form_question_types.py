@@ -51,19 +51,19 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev@email.com"
 
-COURSE_TITLE = "QA Question Types Course"
-COURSE_SLUG = "qa-question-types-course"
+COURSE_TITLE = "Complaint Handling Essentials"
+COURSE_SLUG = "complaint-handling-essentials"
 
-FORM_TITLE = "QA All Question Types Form"
-FORM_SLUG = "qa-all-question-types-form"
+FORM_TITLE = "Complaint Handling Quiz"
+FORM_SLUG = "complaint-handling-quiz"
 
-PAGE_TITLE = "QA Question Types Page"
-PAGE_SLUG = "qa-question-types-page"
+PAGE_TITLE = "Handling a complaint"
+PAGE_SLUG = "handling-a-complaint"
 
-MC_QUESTION = "MC question"
-CHECKBOX_QUESTION = "Checkbox question"
-SHORT_TEXT_QUESTION = "Short text question"
-LONG_TEXT_QUESTION = "Long text question"
+MC_QUESTION = "What should you do first when a customer raises a complaint?"
+CHECKBOX_QUESTION = "Which of these belong in a complaint log entry?"
+SHORT_TEXT_QUESTION = "Which team approves refund requests?"
+LONG_TEXT_QUESTION = "Describe a time you turned around an unhappy customer."
 
 
 def _get_site(site_name: str) -> Site:
@@ -103,7 +103,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="Dedicated course for QA of the four form question types.",
+            description="How to receive, record and resolve a customer complaint.",
             site=site,
         ),
     )
@@ -155,7 +155,11 @@ def _build_form(site: Site) -> Form:
         ),
     )
     for i, (text, correct) in enumerate(
-        [("MC option A", True), ("MC option B", False), ("MC option C", False)]
+        [
+            ("Listen without interrupting", True),
+            ("Explain the company policy", False),
+            ("Pass the customer to a manager", False),
+        ]
     ):
         QuestionOptionFactory(
             question=mc,
@@ -180,9 +184,9 @@ def _build_form(site: Site) -> Form:
     )
     for i, (text, correct) in enumerate(
         [
-            ("Checkbox option A", True),
-            ("Checkbox option B", True),
-            ("Checkbox option C", False),
+            ("The date and time of the complaint", True),
+            ("What the customer is asking for", True),
+            ("Your opinion of the customer", False),
         ]
     ):
         QuestionOptionFactory(
