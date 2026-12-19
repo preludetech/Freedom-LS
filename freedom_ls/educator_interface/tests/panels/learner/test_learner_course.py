@@ -538,7 +538,7 @@ def test_the_quiz_table_starts_with_every_quiz_collapsed(
     region = _panel(document, "learner_course_quizzes-table")
     (toggle,) = region.cssselect("table button[aria-controls]")
     assert toggle.get("aria-label") == "Safety quiz"
-    assert region.cssselect("table[data-child-rows-collapsed]")
+    assert region.cssselect("[data-child-rows-collapsed] table")
 
 
 def test_an_attempt_row_opens_the_attempt_in_the_quick_view(
