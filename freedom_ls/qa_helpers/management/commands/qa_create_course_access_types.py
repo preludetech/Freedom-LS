@@ -1,4 +1,4 @@
-"""Create QA data for the "Course Access Types - Free & Application-Gated" feature.
+"""Create data for the "Course Access Types - Free & Application-Gated" feature.
 
 Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
@@ -39,17 +39,17 @@ from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
-LEARNER_EMAIL = "demodev_access_learner@email.com"
+LEARNER_EMAIL = "busisiwe.ngcobo@yourbrand.test"
 
-FREE_COURSE_TITLE = "QA Free Course (Access Types)"
-FREE_COURSE_SLUG = "qa-free-course-access-types"
+FREE_COURSE_TITLE = "Retail Customer Care"
+FREE_COURSE_SLUG = "retail-customer-care"
 
-GATED_COURSE_TITLE = "QA Application-Gated Course (Access Types)"
-GATED_COURSE_SLUG = "qa-application-gated-course-access-types"
+GATED_COURSE_TITLE = "Advanced Forklift Operation"
+GATED_COURSE_SLUG = "advanced-forklift-operation"
 
 
 def _get_or_create_learner(site: Site) -> User:
-    """Create the QA learner (password == email), or return the existing one."""
+    """Create the learner (password == email), or return the existing one."""
     existing: User | None = User.objects.filter(email=LEARNER_EMAIL).first()
     if existing is not None:
         existing.is_active = True
@@ -60,8 +60,8 @@ def _get_or_create_learner(site: Site) -> User:
         User,
         UserFactory(
             email=LEARNER_EMAIL,
-            first_name="DemoDev",
-            last_name="Access Learner",
+            first_name="Busisiwe",
+            last_name="Ngcobo",
             is_active=True,
             password=LEARNER_EMAIL,
             site=site,
@@ -106,8 +106,8 @@ def _get_or_create_course(
         topic = cast(
             Topic,
             TopicFactory(
-                title=f"{title} - Intro Topic",
-                content="# Welcome\n\nThis is a QA topic so the course player resolves.",
+                title=f"Introduction to {title}",
+                content=f"# Welcome\n\nThis topic introduces {title}.",
                 site=site,
             ),
         )
@@ -162,7 +162,7 @@ def command(site_name: str) -> None:
     ).count()
     app_count = CourseApplication.objects.filter(user=learner, site=site).count()
 
-    click.secho("\n--- Course Access Types QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Course Access Types data ---", fg="cyan", bold=True)
     click.secho(f"Site: {site.name} (domain: {site.domain})", fg="cyan")
     click.secho(
         f"Learner login: {learner.email} / {learner.email} "

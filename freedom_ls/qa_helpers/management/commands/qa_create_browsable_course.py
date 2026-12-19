@@ -48,46 +48,45 @@ from freedom_ls.learner_management.models import Learner, LearnerCourseRegistrat
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
-COURSE_TITLE = "QA Browsable Course"
-COURSE_SLUG = "qa-browsable-course"
+COURSE_TITLE = "Customer Service Fundamentals"
+COURSE_SLUG = "customer-service-fundamentals"
 COURSE_DESCRIPTION = (
-    "A minimal end-to-end course for manual QA of the catalogue, the course "
-    "detail page and the course player."
+    "A short course on serving customers well, with one part and three topics."
 )
 COURSE_CONTENT = (
     "## About this course\n\n"
-    "This course exists purely so a human can *browse* one in the browser. It "
-    "has a single part with three short topics.\n"
+    "This course covers the basics of serving customers well. It has a single "
+    "part with three short topics.\n"
 )
 
 PART_TITLE = "Part 1: Getting Started"
-PART_SLUG = "qa-browsable-part-1"
+PART_SLUG = "customer-service-part-1"
 
 # (slug, title, markdown content) in player order.
 TOPICS: list[tuple[str, str, str]] = [
     (
-        "qa-browsable-welcome",
+        "customer-service-welcome",
         "Welcome",
         "# Welcome\n\n"
-        "This is the **first** topic of the QA browsable course.\n\n"
+        "This is the **first** topic of the customer service course.\n\n"
         "- It renders real markdown\n"
         "- It has a list, so the prose styles are visible\n"
         "- It is item 1 in the player\n\n"
         "> Use the Next button to move on.\n",
     ),
     (
-        "qa-browsable-key-ideas",
+        "customer-service-key-ideas",
         "Key Ideas",
         "# Key Ideas\n\n"
-        "The second topic exists so the player's *Previous* and *Next* "
-        "navigation both have somewhere to go.\n\n"
+        "The second topic follows the welcome and leads into the wrap-up, so the "
+        "*Previous* and *Next* navigation both have somewhere to go.\n\n"
         "## A sub-heading\n\n"
         "Some inline `code`, a [link](https://example.com) and a second "
         "paragraph so the topic is not a single line.\n\n"
         "1. First\n2. Second\n3. Third\n",
     ),
     (
-        "qa-browsable-wrap-up",
+        "customer-service-wrap-up",
         "Wrap Up",
         "# Wrap Up\n\n"
         "The final topic. Completing it should take the course to 100% and "
@@ -98,7 +97,7 @@ TOPICS: list[tuple[str, str, str]] = [
 
 
 def _get_or_create_course(site: Site) -> Course:
-    """Create (or refresh) the published, free QA course on ``site``."""
+    """Create (or refresh) the published, free course on ``site``."""
     course: Course | None = Course.objects.filter(slug=COURSE_SLUG, site=site).first()
     if course is None:
         return cast(
@@ -242,7 +241,7 @@ def command(site_name: str, learner_email: str) -> None:
     fresh = Course.objects.get(pk=course.pk)
     viewables = fresh.viewable_items()
 
-    click.secho("\n--- Browsable course QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Browsable course data ---", fg="cyan", bold=True)
     click.secho(f"Site: {site.name} (pk={site.pk}, domain={site.domain})", fg="cyan")
     click.secho(
         f"Course: {fresh.title}  slug={fresh.slug}  visibility={fresh.visibility}  "

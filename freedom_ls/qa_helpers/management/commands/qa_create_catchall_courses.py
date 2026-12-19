@@ -1,7 +1,7 @@
 """Seed the two filler courses that make the dashboard's catch-all section page.
 
 Idempotently creates, on a single site (default: FORCE_SITE_NAME, else DemoDev), two published, free
-courses -- ``Catchall One`` and ``Catchall Two`` -- each with a single topic and
+courses -- ``Office Ergonomics`` and ``Time Management at Work`` -- each with a single topic and
 **no** ``dashboard_category`` and **no** ``categories`` m2m rows, so they fall
 through every category section into the dashboard's catch-all "Available
 courses" section.
@@ -26,6 +26,7 @@ from typing import cast
 import djclick as click
 
 from django.contrib.sites.models import Site
+from django.utils.text import slugify
 
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility, DifficultyLevel
@@ -36,29 +37,27 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
-CATCHALL_WORDS = ["One", "Two"]
-CATCHALL_SLUGS = [f"catchall-{word.lower()}" for word in CATCHALL_WORDS]
+CATCHALL_TITLES = ["Office Ergonomics", "Time Management at Work"]
 
 
-def _ensure_catchall_course(site: Site, word: str) -> Course:
-    """One published, free, *uncategorised* ``Catchall <word>`` course."""
-    title = f"Catchall {word}"
-    slug = f"catchall-{word.lower()}"
+def _ensure_catchall_course(site: Site, title: str) -> Course:
+    """One published, free, *uncategorised* course called ``title``."""
+    slug = slugify(title)
     fields = {
         "title": title,
         "description": (
-            f"Filler course {word}, seeded so the dashboard's catch-all "
+            f"{title}, seeded so the dashboard's catch-all "
             "'Available courses' section has enough courses to page."
         ),
         "content": (
-            f"# {title}\n\nA short QA course used to exercise dashboard "
-            "pagination. Open the lesson below to start it."
+            f"# {title}\n\nA short course that fills the dashboard's "
+            "catch-all section. Open the lesson below to start it."
         ),
         "access_config": {"access_type": "free"},
         "visibility": CourseVisibility.PUBLISHED,
         "difficulty": DifficultyLevel.BEGINNER,
         "estimated_duration": timedelta(minutes=15),
-        "learning_outcomes": [f"Recognise the {title} card on the dashboard"],
+        "learning_outcomes": [f"Apply the basics of {title.lower()}"],
         # The point of the fixture: no dashboard category, so the course falls
         # through to the catch-all section.
         "dashboard_category": None,
@@ -90,15 +89,15 @@ def _ensure_catchall_course(site: Site, word: str) -> Course:
 @click.command()
 @seed_site_name_argument()
 def command(site_name: str) -> None:
-    """Seed the uncategorised Catchall courses for the "Available courses" section.
+    """Seed the uncategorised catch-all courses for the "Available courses" section.
 
     SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site = _get_site(site_name)
     click.secho(f"Site: {site.name} ({site.domain})", fg="cyan", bold=True)
 
-    for word in CATCHALL_WORDS:
-        course = _ensure_catchall_course(site, word)
+    for title in CATCHALL_TITLES:
+        course = _ensure_catchall_course(site, title)
         click.secho(
             f"  {course.title} ({course.slug}) visibility={course.visibility} "
             f"access={course.access_config} dashboard_category="
