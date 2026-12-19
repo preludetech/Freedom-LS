@@ -63,6 +63,7 @@ from freedom_ls.form_engine.models import (
     QuestionType,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    LEARNER_EMAIL,
     _add_member,
     _add_options,
     _get_or_create_cohort,
@@ -71,8 +72,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _register_cohort,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-
-LEARNER_EMAIL = "demodev_quizqa@email.com"
 
 COURSE_TITLE = "QA Checkbox Scoring Quiz Course"
 COURSE_SLUG = "qa-checkbox-scoring-course"

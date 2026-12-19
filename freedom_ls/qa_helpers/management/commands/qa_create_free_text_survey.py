@@ -17,7 +17,7 @@ Builds, idempotently, on the requested site:
    ``long_text`` question, page 2 holds an optional one of each. Two pages so
    the runner's "Previous" link is available and QA can walk back to page 1 and
    see the saved free-text answers rendered into the input / textarea.
-3. Registration for the existing QA learner (``demodev_quizqa@email.com``,
+3. Registration for the existing QA learner (``sipho.nkosi@yourbrand.test``,
    password == email), created here if missing.
 
 Usage:
@@ -54,9 +54,10 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    LEARNER_EMAIL,
+)
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-
-LEARNER_EMAIL = "demodev_quizqa@email.com"
 
 COURSE_TITLE = "QA Free Text Survey Course"
 COURSE_SLUG = "qa-free-text-survey-course"

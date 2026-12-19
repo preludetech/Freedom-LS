@@ -23,7 +23,7 @@ The empty form is CATEGORY_VALUE_SUM rather than QUIZ: a pageless quiz would
 score 0 out of 0 questions if anyone completed it, and the point of the fixture
 is the start screen, not the scorer.
 
-Registration for ``demodev_quizqa@email.com`` (password == email) is created for
+Registration for ``sipho.nkosi@yourbrand.test`` (password == email) is created for
 both courses so the start pages open without an access redirect.
 
 Usage:
@@ -53,6 +53,7 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.form_engine.queries import count_form_questions
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    LEARNER_EMAIL,
     _add_options,
     _get_or_create_user,
     _register,
@@ -61,8 +62,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-
-LEARNER_EMAIL = "demodev_quizqa@email.com"
 
 SINGLE_COURSE_TITLE = "QA Single Question Course"
 SINGLE_COURSE_SLUG = "qa-single-question-course"

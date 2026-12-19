@@ -67,6 +67,17 @@ def test_the_cohort_learners_are_grace_and_daniel(seeded_site: Site) -> None:
     assert names == {"Grace Mokoena", "Daniel Smit"}
 
 
+def test_the_login_learner_is_sipho_nkosi_with_the_email_as_password(
+    seeded_site: Site,
+) -> None:
+    learner = User.objects.get(email="sipho.nkosi@yourbrand.test")
+
+    assert seed.LEARNER_EMAIL == "sipho.nkosi@yourbrand.test"
+    assert (learner.first_name, learner.last_name) == ("Sipho", "Nkosi")
+    assert learner.check_password(seed.LEARNER_EMAIL)
+    assert not User.objects.filter(email="demodev_quizqa@email.com").exists()
+
+
 def test_a_second_run_makes_one_row_per_person_cohort_and_sitting(
     seeded_site: Site,
 ) -> None:

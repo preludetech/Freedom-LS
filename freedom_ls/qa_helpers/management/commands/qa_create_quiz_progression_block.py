@@ -60,6 +60,7 @@ from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    LEARNER_EMAIL,
     _add_options,
     _get_or_create_user,
     _register,
@@ -68,8 +69,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-
-LEARNER_EMAIL = "demodev_quizqa@email.com"
 
 COURSE_TITLE = "QA Quiz Progression Block Course"
 COURSE_SLUG = "qa-progression-block-course"
