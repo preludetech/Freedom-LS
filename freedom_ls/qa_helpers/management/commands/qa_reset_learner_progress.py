@@ -20,9 +20,9 @@ learner's progress is cleared everywhere, so pass one when other fixtures rely
 on this learner's data.
 
 Usage:
-    uv run python manage.py qa_reset_learner_progress --learner demodev_quizqa@email.com
+    uv run python manage.py qa_reset_learner_progress --learner sipho.nkosi@yourbrand.test
     uv run python manage.py qa_reset_learner_progress \
-        --learner demodev_quizqa@email.com \
+        --learner sipho.nkosi@yourbrand.test \
         --course-slug qa-progression-block-course --include-topics
 """
 

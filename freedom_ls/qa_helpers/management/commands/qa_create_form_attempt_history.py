@@ -28,7 +28,7 @@ browser session would otherwise turn the start page into "Continue Form".
 Usage:
     uv run python manage.py qa_create_form_attempt_history
     uv run python manage.py qa_create_form_attempt_history \
-        --email demodev_quizqa@email.com \
+        --email sipho.nkosi@yourbrand.test \
         --course-slug qa-progression-block-course \
         --form-slug qa-progression-block-quiz \
         --scores 0,1,2,3,4,2
@@ -58,13 +58,16 @@ from freedom_ls.learner_progress.queries import (
 )
 from freedom_ls.learner_progress.utils import calculate_course_progress_percentage
 from freedom_ls.qa_helpers.management.commands.qa_complete_form import _course_placing
+from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    LEARNER_EMAIL,
+)
 from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _complete_attempt,
     _quiz_questions,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
-DEFAULT_EMAIL = "demodev_quizqa@email.com"
+DEFAULT_EMAIL = LEARNER_EMAIL
 DEFAULT_COURSE_SLUG = "qa-progression-block-course"
 DEFAULT_FORM_SLUG = "qa-progression-block-quiz"
 DEFAULT_SCORES = "0,1,2,3,4,2"

@@ -2,7 +2,7 @@
 
 Creates, idempotently, on the requested site:
 
-1. A dedicated login-ready learner (``demodev_quizqa@email.com``, password ==
+1. A dedicated login-ready learner (``sipho.nkosi@yourbrand.test``, password ==
    email, verified + primary allauth EmailAddress) so QA does not have to use
    the ``demodev@email.com`` superuser.
 2. Registration for the "all question types" course built by
@@ -89,7 +89,7 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
-LEARNER_EMAIL = "demodev_quizqa@email.com"
+LEARNER_EMAIL = "sipho.nkosi@yourbrand.test"
 
 NO_PCT_COURSE_TITLE = "Warehouse Safety Briefing"
 NO_PCT_COURSE_SLUG = "warehouse-safety-briefing"
