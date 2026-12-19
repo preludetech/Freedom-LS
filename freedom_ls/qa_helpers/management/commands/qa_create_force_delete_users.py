@@ -20,8 +20,11 @@ terms and privacy consents, and logs in with its own email as the password
 * ``willem.vanwyk@yourbrand.test``: a learner in Your Brand whose
   ``last_active`` is NULL.
 
-The quiz forms in the demo content have no file-upload question, so the file
-hangs off the answer to the quiz's first question.
+The seeded quizzes have no file-upload question, so the file hangs off the answer to
+the quiz's first question.
+
+The courses come from ``freedom_ls/qa_helpers/seeded_courses.py`` and are built on every
+run; the delivery schedules course is also opened to Northwind Logistics.
 
 Idempotent and additive: a row that already exists is reused, never rebuilt.
 Flags, password and the two timestamps the stale and never users exist for are
@@ -106,6 +109,16 @@ from freedom_ls.qa_helpers.management.commands.qa_create_standalone_form_sitting
     _sit_standalone,
 )
 from freedom_ls.qa_helpers.seed_defaults import default_seed_site_name
+from freedom_ls.qa_helpers.seeded_courses import (
+    DELIVERY_SCHEDULES_SLUG,
+    RECEIVING_GOODS_SLUG,
+    SAFETY_PROGRAMME_SLUG,
+    WAREHOUSE_INDUCTION_SLUG,
+    ensure_delivery_schedules_course,
+    ensure_receiving_goods_course,
+    ensure_safety_programme_application_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 TWO_ORG_EMAILS = (
@@ -132,10 +145,10 @@ PEOPLE_NAMES: dict[str, tuple[str, str]] = {
 COHORT_NAME = "Logistics Onboarding Cohort"
 
 #: Its two topics and two quizzes give each organisation its own placements.
-TWO_ORG_COURSE_SLUG = "functionality-demo-show-end-with-quiz"
-STALE_COURSE_SLUG = "functionality-demo-show-end-with-topic"
-STANDALONE_FORM_SLUG = "knowledge-check"
-APPLICATION_COURSE_SLUG = "functionality-demo-application-gated-course"
+TWO_ORG_COURSE_SLUG = DELIVERY_SCHEDULES_SLUG
+STALE_COURSE_SLUG = RECEIVING_GOODS_SLUG
+STANDALONE_FORM_SLUG = f"{WAREHOUSE_INDUCTION_SLUG}-knowledge-check"
+APPLICATION_COURSE_SLUG = SAFETY_PROGRAMME_SLUG
 
 UPLOAD_NAME = "qa-force-delete-upload.txt"
 UPLOAD_BYTES = b"QA force-delete upload.\n"
@@ -179,18 +192,6 @@ def _ensure_user(email: str, site: Site, *, superuser: bool = False) -> User:
     )
     _ensure_consents(site, user)
     return user
-
-
-def _get_course(site: Site, slug: str, organisations: list[Organisation]) -> Course:
-    course = Course._base_manager.filter(site=site, slug=slug).first()
-    if course is None:
-        raise click.ClickException(f"No course '{slug}' on site '{site.name}'.")
-    for organisation in organisations:
-        if not is_course_open_to_organisation(course, organisation):
-            raise click.ClickException(
-                f"Course '{slug}' is not open to organisation '{organisation.slug}'."
-            )
-    return course
 
 
 def _placements(course: Course, count: int) -> list[Placements]:
@@ -321,9 +322,10 @@ def _ensure_standalone_sitting(user: User, form: Form, site: Site) -> FormProgre
     return sitting or _sit_standalone(user, form, site)
 
 
-def _ensure_anonymous_application(site: Site, email: str) -> CourseApplication:
-    """An unclaimed applicant for `email` with a submitted application."""
-    course = _get_course(site, APPLICATION_COURSE_SLUG, [])
+def _ensure_anonymous_application(
+    site: Site, course: Course, email: str
+) -> CourseApplication:
+    """An unclaimed applicant for `email` with a submitted application to `course`."""
     if course.application_form is None:
         raise click.ClickException(f"Course '{course.slug}' has no application form.")
     applicant = AnonymousApplicant._base_manager.filter(
@@ -443,8 +445,23 @@ def command() -> None:
         # name, which need not be Your Brand; the report says which it is.
         home = ensure_your_brand_organisation(site)
         second = ensure_northwind_logistics(site)
-        two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])
-        stale_course = _get_course(site, STALE_COURSE_SLUG, [home])
+        # Building the seeded courses resets each one to Your Brand alone, so the
+        # two-organisation course is opened to Northwind Logistics after it.
+        ensure_warehouse_induction_course(site)
+        two_org_course = ensure_delivery_schedules_course(site)
+        two_org_course.organisations.add(second)
+        stale_course = ensure_receiving_goods_course(site)
+        application_course = ensure_safety_programme_application_course(site)
+        for course, organisations in (
+            (two_org_course, [home, second]),
+            (stale_course, [home]),
+        ):
+            for organisation in organisations:
+                if not is_course_open_to_organisation(course, organisation):
+                    raise click.ClickException(
+                        f"Course '{course.slug}' is not open to organisation "
+                        f"'{organisation.slug}'."
+                    )
         placements = _placements(two_org_course, 2)
         standalone_form = _get_form(STANDALONE_FORM_SLUG, site)
 
@@ -457,7 +474,9 @@ def command() -> None:
             two_org_users.append(user)
 
         applicant = _ensure_user(APPLICANT_EMAIL, site)
-        application = _ensure_anonymous_application(site, APPLICANT_EMAIL)
+        application = _ensure_anonymous_application(
+            site, application_course, APPLICANT_EMAIL
+        )
 
         superuser = _ensure_user(SUPER_EMAIL, site, superuser=True)
 

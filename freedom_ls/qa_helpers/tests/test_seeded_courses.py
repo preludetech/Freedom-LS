@@ -23,6 +23,7 @@ from freedom_ls.qa_helpers.question_versions import save_missing_question_versio
 from freedom_ls.qa_helpers.seeded_courses import (
     ensure_delivery_schedules_course,
     ensure_receiving_goods_course,
+    ensure_safety_programme_application_course,
     ensure_warehouse_induction_course,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
@@ -247,6 +248,43 @@ def test_delivery_schedules_quizzes_carry_their_settings(mock_site_context):
 
 def test_delivery_schedules_reads_as_real_content(mock_site_context):
     course = ensure_delivery_schedules_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_safety_programme_built_twice_is_one_course_with_an_application_form(
+    mock_site_context,
+):
+    course = ensure_safety_programme_application_course(mock_site_context)
+    again = ensure_safety_programme_application_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="safety-programme").count() == 1
+    assert course.title == "Safety Programme"
+    assert course.access_config == {"access_type": "application_gated"}
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    assert course.application_form is not None
+    assert course.application_form.title == "Safety Programme Application"
+    assert (
+        FormQuestion.objects.filter(form_page__form=course.application_form).count()
+        == 2
+    )
+    assert Form.objects.count() == 1
+    assert Topic.objects.count() == 1
+    assert ContentCollectionItem.objects.count() == 1
+
+
+def test_safety_programme_reads_as_real_content(mock_site_context):
+    course = ensure_safety_programme_application_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(
