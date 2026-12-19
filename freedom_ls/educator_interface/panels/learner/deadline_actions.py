@@ -139,6 +139,9 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
     capability = CHANGE_DEADLINES
     reason_required = False
     stale_guarded = True
+    # A retired course is closed to the learner, so only an action that ends or takes back
+    # an earlier change stays on offer.
+    offered_on_retired_course = False
 
     def course_progress(self, ctx: PanelContext) -> CourseProgress:
         return cast(CourseProgress, ctx.instance)
@@ -177,6 +180,7 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
         record = self.course_progress(ctx)
         return (
             record.completed_time is None
+            and (self.offered_on_retired_course or not record.course.is_retired)
             and not ctx.once(("earlier_run", record.pk), lambda: is_earlier_run(record))
             and ctx.request.user.pk != record.learner.user_id
         )
@@ -305,6 +309,7 @@ class ResumeCourse(DeadlineActionMixin):
     renders_in_header = True
     loading_text = "Resuming…"
     template_name = "educator_interface/modal/deadline_resume.html"
+    offered_on_retired_course = True
 
     def is_offered(self, ctx: PanelContext) -> bool:
         return super().is_offered(ctx) and self.deadlines(ctx).pause is not None
@@ -514,6 +519,7 @@ class RevokeExtension(DeadlineActionMixin):
     loading_text = "Revoking…"
     confirm_variant = "error"
     template_name = "educator_interface/modal/deadline_revoke.html"
+    offered_on_retired_course = True
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[DeadlineExtension]:
         return DeadlineExtension.objects.filter(
@@ -735,7 +741,6 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
     row_param = "registration"
     renders_in_header = False
     renders_in_footer = False
-    offered_on_retired_course = False
 
     def permission_object(self, ctx: PanelContext) -> Model | None:
         # The panel asks before any row is named, so permission rests on the learner.
@@ -748,11 +753,6 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
             ctx.request.POST.get(self.row_param) or ctx.request.GET.get(self.row_param)
         ):
             return True
-        if (
-            self.course_progress(ctx).course.is_retired
-            and not self.offered_on_retired_course
-        ):
-            return False
         return super().is_offered(ctx)
 
     def get_row_queryset(
@@ -827,5 +827,3 @@ class RegistrationPauseCourse(RegistrationRowDeadlineMixin, PauseCourse):
 class RegistrationResumeCourse(RegistrationRowDeadlineMixin, ResumeCourse):
     action_name = "registration_resume_course"
     renders_in_header = False
-    # A pause made before the course was retired can still be ended.
-    offered_on_retired_course = True

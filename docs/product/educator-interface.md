@@ -76,7 +76,7 @@ A learner's page for a course lists each due date and the course time limit, whe
 - **Revoke** takes an extension back. The deadline returns to its earlier date, which may already have passed, and the extension stays listed as revoked.
 - **Pause course** closes the course to the learner until staff choose **Resume course** or an optional resume date arrives. Deadlines not yet met move later by the days paused. The policy's limits on pausing do not apply to staff.
 
-The Registrations panel on a learner's page has **Extend deadline** and **Pause course** for each course, but not for a retired one.
+The Registrations panel on a learner's page also has **Extend deadline** and **Pause course** for each course. On a retired course, staff can only resume a pause or revoke an extension.
 
 On a cohort's Courses tab, **Edit deadlines** sets due dates and the time limit for the whole cohort, and learners who join later get them too. A learner who already has their own deadline keeps it. **Extend for cohort** adds days for the cohort's current learners only. **Extend deadlines** does the same for learners selected in a list (see [Bulk actions](#bulk-actions)).
 

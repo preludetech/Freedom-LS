@@ -89,7 +89,8 @@ again.
 | **No deadline** | No due date for an item, or no time limit for the course. |
 
 You can't give a deadline to an item that the course leaves without one. A completed course and an
-earlier run can be read but not changed.
+earlier run can be read but not changed. On a retired course you can **Revoke** an extension, but not
+extend or set a deadline.
 
 **Reasons are optional.** Only staff who can change deadlines see them. They are kept in the
 learner's history.

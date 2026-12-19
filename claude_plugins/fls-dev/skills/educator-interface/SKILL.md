@@ -27,9 +27,9 @@ instance pages that puts each action here:
 | A learner course page's Extra attempts panel | Revoke extra attempts on a quiz row while the learner has unused extra attempts, on the current run only |
 | An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
 | A learner's Registrations card (Overview tab) | Deactivate / Reactivate a registration; on the row the learner's unfinished current run came through, Extend deadline and Pause course or Resume course (a retired course offers only Resume course, and only while paused) |
-| A learner course page's Pause and policy panel | Pause course or Resume course (header), never both |
-| A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row |
-| A learner course page's Extensions panel | Revoke on each extension not yet revoked |
+| A learner course page's Pause and policy panel | Pause course or Resume course (header), never both; a retired course offers only Resume course, while paused |
+| A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row; none of them on a retired course |
+| A learner course page's Extensions panel | Revoke on each extension not yet revoked, on a retired course too |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
 | A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
@@ -318,7 +318,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   footer; a course with no minimum has none of these.
 - Pause and policy offers Pause course or Resume course, never both. A viewer without
   `change_deadlines` sees the deadline panels with no buttons and no reasons, and an earlier run, a
-  completed course and the viewer's own learner page show no deadline buttons.
+  completed course and the viewer's own learner page show no deadline buttons. A retired course
+  shows only Revoke, and Resume course while it is paused.
 - A cohort's Courses tab has a Deadlines column reading "Course default" or "N set for this cohort",
   with Edit deadlines and Extend for cohort; for a viewer without `view_deadlines` the column is
   absent, header included.
