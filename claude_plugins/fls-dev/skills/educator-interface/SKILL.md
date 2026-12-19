@@ -26,7 +26,7 @@ instance pages that puts each action here:
 | An attempt review's Summary panel | Give extra attempts (same offer rules, for the sitting's own run and quiz) |
 | A learner course page's Extra attempts panel | Revoke extra attempts on a quiz row while the learner has unused extra attempts, on the current run only |
 | An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
-| A learner's Registrations card (Overview tab) | Deactivate / Reactivate a registration; on the row the learner's unfinished current run came through, Extend deadline and Pause course or Resume course |
+| A learner's Registrations card (Overview tab) | Deactivate / Reactivate a registration; on the row the learner's unfinished current run came through, Extend deadline and Pause course or Resume course (a retired course offers only Resume course, and only while paused) |
 | A learner course page's Pause and policy panel | Pause course or Resume course (header), never both |
 | A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row |
 | A learner course page's Extensions panel | Revoke on each extension not yet revoked |

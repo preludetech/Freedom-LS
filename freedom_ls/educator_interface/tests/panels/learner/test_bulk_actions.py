@@ -1595,12 +1595,12 @@ def test_bulk_extend_labels_each_skip_group(
         str(own.pk): "your own learner",
         str(inactive.pk): "inactive",
         str(inactive_registration.pk): "inactive",
-        str(complete.pk): "course complete",
+        str(complete.pk): "already finished with this course",
         str(unregistered.pk): "not registered for this course",
     }
     assert outcomes[str(changes.pk)] == BulkOutcome("changed")
     assert no_deadline[str(no_limit.pk)] == BulkOutcome(
-        "skipped", "no deadline to extend"
+        "skipped", "without a deadline to extend"
     )
 
 
@@ -1620,7 +1620,7 @@ def test_bulk_extend_of_the_whole_course_skips_a_learner_with_nothing_unmet_and_
     )
 
     assert outcomes == {
-        str(learner.pk): BulkOutcome("skipped", "no deadline to extend")
+        str(learner.pk): BulkOutcome("skipped", "without a deadline to extend")
     }
 
 

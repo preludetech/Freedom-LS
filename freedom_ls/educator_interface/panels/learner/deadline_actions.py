@@ -735,6 +735,7 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
     row_param = "registration"
     renders_in_header = False
     renders_in_footer = False
+    offered_on_retired_course = False
 
     def permission_object(self, ctx: PanelContext) -> Model | None:
         # The panel asks before any row is named, so permission rests on the learner.
@@ -747,6 +748,11 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
             ctx.request.POST.get(self.row_param) or ctx.request.GET.get(self.row_param)
         ):
             return True
+        if (
+            self.course_progress(ctx).course.is_retired
+            and not self.offered_on_retired_course
+        ):
+            return False
         return super().is_offered(ctx)
 
     def get_row_queryset(
@@ -821,3 +827,5 @@ class RegistrationPauseCourse(RegistrationRowDeadlineMixin, PauseCourse):
 class RegistrationResumeCourse(RegistrationRowDeadlineMixin, ResumeCourse):
     action_name = "registration_resume_course"
     renders_in_header = False
+    # A pause made before the course was retired can still be ended.
+    offered_on_retired_course = True
