@@ -12,6 +12,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
+from freedom_ls.qa_helpers import seeded_courses
 
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 
@@ -44,4 +45,9 @@ def test_prints_each_course_and_a_second_run_adds_nothing(qa_site, capsys):
         CoursePart.objects.count(),
         ContentCollectionItem.objects.count(),
     )
-    assert counts[0] == 2
+    builders = [
+        name
+        for name in vars(seeded_courses)
+        if name.startswith("ensure_") and name.endswith("_course")
+    ]
+    assert counts[0] == len(builders)

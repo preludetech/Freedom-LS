@@ -502,3 +502,168 @@ def ensure_receiving_goods_course(site: Site) -> Course:
     for order, child in enumerate(children):
         _place(site, course, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+DELIVERY_SCHEDULES_TITLE = "Reading Delivery Schedules"
+DELIVERY_SCHEDULES_SLUG = "delivery-schedules"
+
+_DELIVERY_WINDOWS = """\
+Each supplier delivers inside an agreed window, and the delivery schedule lists every
+window for the week. A window is a start time, an end time and a dock door.
+
+A lorry that arrives early waits in the yard. A lorry that arrives late is booked into
+the next free window, so tell your team leader as soon as you know.
+"""
+
+_READING_A_SCHEDULE_LINE = """\
+A schedule line holds five things: the supplier, the order number, the dock door, the
+window and the number of pallets expected.
+
+Use the pallet count to plan your space. Ten pallets need ten floor locations cleared
+before the lorry backs on to the door.
+"""
+
+_SCHEDULE_CHECK_PAGES = (
+    (
+        "Windows and doors",
+        (
+            QuestionSpec(
+                "What happens to a lorry that arrives before its window?",
+                (
+                    OptionSpec("It waits in the yard", True),
+                    OptionSpec("It is unloaded at any free door", False),
+                    OptionSpec("It is sent away", False),
+                ),
+                "Early lorries wait in the yard so the dock doors stay free for the "
+                "deliveries booked into them.",
+            ),
+            QuestionSpec(
+                "What happens to a lorry that misses its window?",
+                (
+                    OptionSpec("It is unloaded straight away", False),
+                    OptionSpec("It is booked into the next free window", True),
+                    OptionSpec("It loses its order", False),
+                ),
+                "A late lorry is rebooked into the next free window.",
+            ),
+            QuestionSpec(
+                "Who do you tell when a delivery is running late?",
+                (
+                    OptionSpec("The driver", False),
+                    OptionSpec("The supplier", False),
+                    OptionSpec("Your team leader", True),
+                ),
+                "Your team leader can move the dock plan before the gap is wasted.",
+            ),
+        ),
+    ),
+    (
+        "Schedule lines",
+        (
+            QuestionSpec(
+                "Which of these is not on a schedule line?",
+                (
+                    OptionSpec("The dock door", False),
+                    OptionSpec("The driver's name", True),
+                    OptionSpec("The number of pallets expected", False),
+                ),
+                "A schedule line shows the supplier, order number, dock door, window and "
+                "pallet count, not the driver.",
+            ),
+            QuestionSpec(
+                "What do you use the pallet count for?",
+                (
+                    OptionSpec("To plan the floor space", True),
+                    OptionSpec("To check the driver's hours", False),
+                    OptionSpec("To price the order", False),
+                ),
+                "The count tells you how many floor locations to clear before the "
+                "lorry arrives.",
+            ),
+            QuestionSpec(
+                "Ten pallets are expected. How many floor locations do you clear?",
+                (
+                    OptionSpec("Five", False),
+                    OptionSpec("Ten", True),
+                    OptionSpec("Twenty", False),
+                ),
+                "Each pallet needs its own floor location.",
+            ),
+        ),
+    ),
+)
+
+_FINAL_ASSESSMENT_PAGE = (
+    "Final Assessment",
+    (
+        QuestionSpec(
+            "A schedule line gives a window of 10:00 to 11:00 at door 4. Where does the "
+            "lorry unload?",
+            (
+                OptionSpec("Door 4, between 10:00 and 11:00", True),
+                OptionSpec("Any door after 11:00", False),
+                OptionSpec("Door 1, at any time", False),
+            ),
+            "The window and the dock door both come from the schedule line.",
+        ),
+        QuestionSpec(
+            "Twelve pallets are expected and eight floor locations are free. What do you do?",
+            (
+                OptionSpec("Start unloading and find space later", False),
+                OptionSpec("Clear four more locations first", True),
+                OptionSpec("Turn the lorry away", False),
+            ),
+            "Space for every pallet is cleared before the lorry backs on to the door.",
+        ),
+    ),
+)
+
+
+def ensure_delivery_schedules_course(site: Site) -> Course:
+    """A course of a topic, a quiz, a topic and a quiz, both quizzes showing incorrect answers."""
+    slug = DELIVERY_SCHEDULES_SLUG
+    course = _ensure_course(
+        site,
+        DELIVERY_SCHEDULES_TITLE,
+        slug,
+        description="How to read a delivery schedule and plan for what it lists.",
+    )
+    check = _ensure_form(
+        site,
+        f"{slug}-schedule-check",
+        "Schedule Check",
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=80,
+        quiz_show_incorrect=True,
+        max_attempts=3,
+        retry_wait_minutes=[1, 2],
+    )
+    _ensure_questions(site, check, _SCHEDULE_CHECK_PAGES)
+    final = _ensure_form(
+        site,
+        f"{slug}-final-assessment",
+        "Final Assessment",
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        max_attempts=0,
+        retry_wait_minutes=[],
+    )
+    _ensure_questions(site, final, [_FINAL_ASSESSMENT_PAGE])
+
+    def topic(key: str, title: str, content: str) -> Topic:
+        return _ensure_topic(site, f"{slug}-{key}", title, content)
+
+    children: list[Topic | Form] = [
+        topic("delivery-windows", "Delivery Windows", _DELIVERY_WINDOWS),
+        check,
+        topic(
+            "reading-a-schedule-line",
+            "Reading a Schedule Line",
+            _READING_A_SCHEDULE_LINE,
+        ),
+        final,
+    ]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
