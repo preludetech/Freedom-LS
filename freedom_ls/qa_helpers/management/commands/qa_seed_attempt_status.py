@@ -4,30 +4,30 @@ current standing.
 
 Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's default organisation:
 
-1. Course "Attempt status QA", placing six quizzes in order, each with a pass
+1. Course "Flight deck procedures", placing six quizzes in order, each with a pass
    mark of 50%:
 
-   ====================  ============  ===================
-   Quiz                  max_attempts  retry_wait_minutes
-   ====================  ============  ===================
-   Spent quiz            3             none
-   Waiting quiz          3             [600]
-   Open quiz             3             none
-   Passed on last quiz   1             none
-   Recertification quiz  0             [600]
-   Unlimited quiz        0             none
-   ====================  ============  ===================
+   =========================  ============  ===================
+   Quiz                       max_attempts  retry_wait_minutes
+   =========================  ============  ===================
+   Instrument interpretation  3             none
+   Radio procedures           3             [600]
+   Pre-flight checks          3             none
+   Emergency procedures       1             none
+   Annual recertification     0             [600]
+   Aviation safety awareness  0             none
+   =========================  ============  ===================
 
-2. Course "Plain QA course": one topic, no quiz.
-3. Cohort "Attempt status QA cohort", registered on Attempt status QA.
+2. Course "Aviation safety basics": one topic ("Reporting safety concerns"), no quiz.
+3. Cohort "Flight deck procedures intake", registered on Flight deck procedures.
 4. Three learners in the cohort (password ``testpass123``, email verified):
 
-   * Asha Spent -- also registered individually on Plain QA course; Spent
-     quiz 3 failed, Waiting quiz 1 failed a minute ago, Open quiz 2 failed,
-     Passed on last quiz 1 passed, Recertification quiz 1 failed a minute ago,
-     Unlimited quiz 2 failed.
-   * Ben Clear -- one passed sitting at Open quiz.
-   * Cara Waiting -- one failed sitting at Waiting quiz a minute ago.
+   * Zinhle Mabuza -- also registered individually on Aviation safety basics;
+     Instrument interpretation 3 failed, Radio procedures 1 failed a minute
+     ago, Pre-flight checks 2 failed, Emergency procedures 1 passed, Annual
+     recertification 1 failed a minute ago, Aviation safety awareness 2 failed.
+   * Marcus Whitfield -- one passed sitting at Pre-flight checks.
+   * Priya Venkat -- one failed sitting at Radio procedures a minute ago.
 
 5. The admin (demodev@email.com) as organisation admin of the default
    organisation.
@@ -126,13 +126,13 @@ PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only Q
 PASS_MARK = 50
 FILE_PATH_ROOT = "qa/attempt_status"
 
-ATTEMPT_COURSE_TITLE = "Attempt status QA"
-ATTEMPT_COURSE_SLUG = "attempt-status-qa"
-PLAIN_COURSE_TITLE = "Plain QA course"
-PLAIN_COURSE_SLUG = "plain-qa-course"
-PLAIN_TOPIC_TITLE = "Plain QA topic"
-PLAIN_TOPIC_SLUG = "plain-qa-topic"
-COHORT_NAME = "Attempt status QA cohort"
+ATTEMPT_COURSE_TITLE = "Flight deck procedures"
+ATTEMPT_COURSE_SLUG = "flight-deck-procedures"
+PLAIN_COURSE_TITLE = "Aviation safety basics"
+PLAIN_COURSE_SLUG = "aviation-safety-basics"
+PLAIN_TOPIC_TITLE = "Reporting safety concerns"
+PLAIN_TOPIC_SLUG = "reporting-safety-concerns"
+COHORT_NAME = "Flight deck procedures intake"
 
 
 @dataclass(frozen=True)
@@ -142,19 +142,19 @@ class QuizSpec:
     max_attempts: int
     retry_wait_minutes: tuple[int, ...] = ()
     pass_mark: int = PASS_MARK
-    slug_prefix: str = "attempt-status-qa"
+    slug_prefix: str = ATTEMPT_COURSE_SLUG
 
     @property
     def slug(self) -> str:
         return f"{self.slug_prefix}-{self.label}-quiz"
 
 
-SPENT = QuizSpec("spent", "Spent quiz", 3)
-WAITING = QuizSpec("waiting", "Waiting quiz", 3, (600,))
-OPEN = QuizSpec("open", "Open quiz", 3)
-PASSED_ON_LAST = QuizSpec("passed-on-last", "Passed on last quiz", 1)
-WAIT_ONLY = QuizSpec("wait-only", "Recertification quiz", 0, (600,))
-UNLIMITED = QuizSpec("unlimited", "Unlimited quiz", 0)
+SPENT = QuizSpec("instruments", "Instrument interpretation", 3)
+WAITING = QuizSpec("radio", "Radio procedures", 3, (600,))
+OPEN = QuizSpec("checks", "Pre-flight checks", 3)
+PASSED_ON_LAST = QuizSpec("emergency", "Emergency procedures", 1)
+WAIT_ONLY = QuizSpec("recertification", "Annual recertification", 0, (600,))
+UNLIMITED = QuizSpec("safety", "Aviation safety awareness", 0)
 QUIZZES = (SPENT, WAITING, OPEN, PASSED_ON_LAST, WAIT_ONLY, UNLIMITED)
 
 # (question, correct option, wrong options) -- the same two questions on every quiz.
@@ -179,9 +179,9 @@ class PersonSpec:
     last_name: str
 
 
-ASHA = PersonSpec("qa_attempt_asha@email.com", "Asha", "Spent")
-BEN = PersonSpec("qa_attempt_ben@email.com", "Ben", "Clear")
-CARA = PersonSpec("qa_attempt_cara@email.com", "Cara", "Waiting")
+ASHA = PersonSpec("zinhle.mabuza@yourbrand.test", "Zinhle", "Mabuza")
+BEN = PersonSpec("marcus.whitfield@yourbrand.test", "Marcus", "Whitfield")
+CARA = PersonSpec("priya.venkat@yourbrand.test", "Priya", "Venkat")
 PEOPLE = (ASHA, BEN, CARA)
 
 
@@ -346,7 +346,7 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
         CourseFactory(
             title=ATTEMPT_COURSE_TITLE,
             slug=ATTEMPT_COURSE_SLUG,
-            description="QA course for the attempt status of attempt-limited quizzes.",
+            description="Instruments, radio, checks and emergencies for new flight deck crew.",
             file_path=file_path_for("courses", f"{ATTEMPT_COURSE_SLUG}.md"),
             site=site,
         ),
@@ -365,7 +365,7 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
         CourseFactory(
             title=PLAIN_COURSE_TITLE,
             slug=PLAIN_COURSE_SLUG,
-            description="A QA course with one topic and no quiz.",
+            description="How crew report a safety concern, and what happens next.",
             file_path=file_path_for("courses", f"{PLAIN_COURSE_SLUG}.md"),
             site=site,
         ),
@@ -375,7 +375,7 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
         TopicFactory(
             title=PLAIN_TOPIC_TITLE,
             slug=PLAIN_TOPIC_SLUG,
-            content="A short topic so the course has something to read.",
+            content="Report a concern as soon as you notice it, through the safety reporting form.",
             file_path=file_path_for("topics", f"{PLAIN_TOPIC_SLUG}.md"),
             site=site,
         ),
@@ -449,7 +449,7 @@ def sit(
 @click.command()
 @seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
-    """Seed the attempt status QA courses, cohort, learners and sittings."""
+    """Seed the flight deck courses, cohort, learners and sittings."""
     site = _get_site(site_name)
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
@@ -518,7 +518,7 @@ def _report(
 ) -> None:
     zone = site_time_zone(site)
     educator = f"/educator/organisations/{organisation.slug}"
-    click.secho("\n--- Attempt status QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Flight deck procedures data ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}], zone {zone}")
     click.echo(f"Organisation: {organisation.name} slug={organisation.slug}")
     click.echo(
