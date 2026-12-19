@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import time
+from datetime import time, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -19,6 +19,7 @@ from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
     CoursePartFactory,
+    CourseReferencePartFactory,
     FileFactory,
     TopicFactory,
 )
@@ -26,6 +27,8 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
+    CourseReferencePart,
+    DifficultyLevel,
     File,
     Topic,
 )
@@ -739,4 +742,148 @@ def ensure_safety_programme_application_course(site: Site) -> Course:
         application_form=application,
     )
     course.organisations.set([ensure_your_brand_organisation(site)])
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+FORKLIFT_REFRESHER_TITLE = "Forklift Operator Refresher"
+FORKLIFT_REFRESHER_SLUG = "forklift-operator-refresher"
+
+_PRE_OPERATION_CHECKS = """\
+## Before you start the truck
+
+Walk around the truck and look before you climb on. A fault found now costs a few
+minutes; a fault found with a load on the forks can cost a lot more.
+
+- Check the tyres for cuts and low pressure.
+- Look under the truck for oil or hydraulic leaks.
+- Test the horn, lights and seat belt.
+
+> If any check fails, tag the truck out of service and tell your team leader.
+"""
+
+_LOAD_HANDLING = """\
+## Picking up and carrying a load
+
+Approach the pallet square on, with the forks level and spread to fit it.
+
+1. Lift the load just clear of the floor.
+2. Tilt the mast back slightly.
+3. Travel with the load low, no more than 15 cm off the ground.
+
+| Situation | What to do |
+| --- | --- |
+| Going down a ramp | Drive with the load uphill |
+| Turning a corner | Slow down and sound the horn |
+| Vision blocked by the load | Travel in reverse |
+
+Never carry a passenger and never lift anyone on the forks.
+"""
+
+_LOAD_CAPACITY_CHARTS = """\
+## Reading a load capacity chart
+
+The plate on the truck gives the rated capacity at a stated load centre. Lifting a load
+whose centre is further out reduces what the truck can safely carry.
+
+| Load centre | Rated capacity |
+| --- | --- |
+| 500 mm | 2,500 kg |
+| 600 mm | 2,150 kg |
+| 700 mm | 1,850 kg |
+
+> When in doubt, treat the load as heavier and ask your team leader before lifting.
+"""
+
+_PRE_USE_CHECKLIST = """\
+## Pre-use checklist
+
+Complete this list at the start of every shift and sign the log.
+
+- Tyres and wheel nuts
+- Forks, mast and chains
+- Horn, lights and beacon
+- Brakes and parking brake
+- Seat belt and seat
+- Fluid levels and battery charge
+
+Report any fault in the truck log before you move the truck.
+"""
+
+
+def _ensure_reference_part(
+    site: Site, course: Course, order: int, slug: str, title: str, content: str
+) -> None:
+    """A part the course offers as reference material, holding one topic."""
+    part = _ensure_part(site, slug, title)
+    _place(site, part, _ensure_topic(site, f"{slug}-topic", title, content), 0)
+    reference = CourseReferencePart._base_manager.filter(
+        course=course, course_part=part
+    ).first()
+    if reference is None:
+        CourseReferencePartFactory(
+            site=site, course=course, course_part=part, order=order
+        )
+    elif reference.order != order:
+        reference.order = order
+        reference.save(update_fields=["order"])
+
+
+def ensure_forklift_refresher_course(site: Site) -> Course:
+    """A course with every details-page field set, one course part and two reference parts."""
+    slug = FORKLIFT_REFRESHER_SLUG
+    course = _ensure_course(
+        site,
+        FORKLIFT_REFRESHER_TITLE,
+        slug,
+        subtitle="Safe operation, load handling and daily checks",
+        description=(
+            "A refresher for operators who already hold a licence and want to "
+            "revisit the checks and habits that keep a warehouse floor safe."
+        ),
+        difficulty=DifficultyLevel.INTERMEDIATE,
+        estimated_duration=timedelta(minutes=45),
+        icon="notes",
+        learning_outcomes=[
+            "Carry out the daily pre-use checks on a forklift",
+            "Pick up, carry and set down a load safely",
+            "Read a load capacity chart before lifting",
+        ],
+    )
+    operating_safely = _ensure_part(
+        site, f"{slug}-operating-safely", "Operating Safely"
+    )
+    _place(site, course, operating_safely, 0)
+    _place(
+        site,
+        operating_safely,
+        _ensure_topic(
+            site,
+            f"{slug}-pre-operation-checks",
+            "Pre-operation Checks",
+            _PRE_OPERATION_CHECKS,
+        ),
+        0,
+    )
+    _place(
+        site,
+        operating_safely,
+        _ensure_topic(site, f"{slug}-load-handling", "Load Handling", _LOAD_HANDLING),
+        1,
+    )
+    _ensure_reference_part(
+        site,
+        course,
+        0,
+        f"{slug}-load-capacity-charts",
+        "Load Capacity Charts",
+        _LOAD_CAPACITY_CHARTS,
+    )
+    _ensure_reference_part(
+        site,
+        course,
+        1,
+        f"{slug}-pre-use-checklist",
+        "Pre-use Checklist",
+        _PRE_USE_CHECKLIST,
+    )
     return cast(Course, Course._base_manager.get(pk=course.pk))

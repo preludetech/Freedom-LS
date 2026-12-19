@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import time
+from datetime import time, timedelta
 
 import pytest
 
@@ -10,6 +10,7 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
+    CourseReferencePart,
     File,
     Topic,
 )
@@ -22,6 +23,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seeded_courses import (
     ensure_delivery_schedules_course,
+    ensure_forklift_refresher_course,
     ensure_receiving_goods_course,
     ensure_safety_programme_application_course,
     ensure_warehouse_induction_course,
@@ -285,6 +287,67 @@ def test_safety_programme_built_twice_is_one_course_with_an_application_form(
 
 def test_safety_programme_reads_as_real_content(mock_site_context):
     course = ensure_safety_programme_application_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_forklift_refresher_built_twice_is_one_course_with_details_and_two_reference_parts(
+    mock_site_context,
+):
+    course = ensure_forklift_refresher_course(mock_site_context)
+    again = ensure_forklift_refresher_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="forklift-operator-refresher").count() == 1
+    assert course.title == "Forklift Operator Refresher"
+    assert course.subtitle
+    assert course.description
+    assert course.difficulty == "intermediate"
+    assert course.estimated_duration == timedelta(minutes=45)
+    assert course.icon == "notes"
+    assert len(course.learning_outcomes) == 3
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    assert [_child_part(i).title for i in _placements(course)] == ["Operating Safely"]
+    assert CoursePart.objects.count() == 3
+    assert CourseReferencePart.objects.count() == 2
+
+
+def test_forklift_refresher_reference_parts_are_in_order(mock_site_context):
+    course = ensure_forklift_refresher_course(mock_site_context)
+
+    reference_parts = CourseReferencePart.objects.filter(course=course).order_by(
+        "order"
+    )
+
+    assert [r.course_part.title for r in reference_parts] == [
+        "Load Capacity Charts",
+        "Pre-use Checklist",
+    ]
+    assert all(_placements(r.course_part) for r in reference_parts)
+
+
+def test_forklift_refresher_topics_use_standard_markdown(mock_site_context):
+    ensure_forklift_refresher_course(mock_site_context)
+
+    content = "\n".join(t.content for t in Topic.objects.all())
+
+    assert "\n## " in content
+    assert "\n- " in content
+    assert "\n> " in content
+    assert "| --- |" in content or "|---|" in content
+
+
+def test_forklift_refresher_reads_as_real_content(mock_site_context):
+    course = ensure_forklift_refresher_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(
