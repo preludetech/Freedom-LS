@@ -1345,8 +1345,8 @@ def test_pause_and_resume_from_the_card_use_the_current_record(
     assert resume.status_code == 200
 
 
-def _retire_course(card: CardPage) -> None:
-    Course._base_manager.filter(pk=card.page.record.course_id).update(
+def _retire_course(page: Page) -> None:
+    Course._base_manager.filter(pk=page.record.course_id).update(
         retired_at=timezone.now()
     )
 
@@ -1365,7 +1365,7 @@ def test_the_card_offers_extend_and_pause_on_a_live_course_but_not_a_retired_one
     client = _admin(card.page, logged_in_client)
     live = _card_text(client, card)
 
-    _retire_course(card)
+    _retire_course(card.page)
     retired = _card_text(client, card)
 
     assert "Extend deadline" in live
@@ -1380,7 +1380,7 @@ def test_the_card_still_offers_resume_on_a_retired_course_that_is_paused(
 ) -> None:
     card = _card_page()
     CoursePauseFactory(course_progress=card.page.record)
-    _retire_course(card)
+    _retire_course(card.page)
     client = _admin(card.page, logged_in_client)
 
     text = _card_text(client, card)
@@ -1398,7 +1398,7 @@ def test_the_card_refuses_extend_and_pause_on_a_retired_course(
     action: str, logged_in_client: Callable[[User], Client]
 ) -> None:
     card = _card_page()
-    _retire_course(card)
+    _retire_course(card.page)
     client = _admin(card.page, logged_in_client)
 
     response = client.post(
@@ -1415,6 +1415,108 @@ def test_the_card_refuses_extend_and_pause_on_a_retired_course(
     assert NOT_OFFERED_MESSAGE in response.content.decode()
     assert not CoursePause.objects.exists()
     assert not DeadlineExtension.objects.exists()
+
+
+def _deadline_triggers(client: Client, page: Page) -> set[str]:
+    """The names of the deadline actions the learner course page has buttons for."""
+    return {
+        trigger_url(trigger).rsplit("/", 1)[-1].split("?")[0]
+        for trigger in _get_document(client, page.page_url).xpath("//*[@hx-get]")
+        if "/__actions/" in trigger_url(trigger)
+    } & {
+        "pause_course",
+        "resume_course",
+        "extend_deadline",
+        "extend_deadline_row",
+        "set_deadline",
+        "revoke_extension",
+    }
+
+
+def test_the_course_page_of_a_retired_course_offers_only_revoke(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, _extension = _revoke_page()
+    page = revoke.extend.page
+    client = _admin(page, logged_in_client)
+    live = _deadline_triggers(client, page)
+
+    _retire_course(page)
+
+    assert live == {
+        "pause_course",
+        "extend_deadline",
+        "extend_deadline_row",
+        "set_deadline",
+        "revoke_extension",
+    }
+    assert _deadline_triggers(client, page) == {"revoke_extension"}
+
+
+def test_a_pause_on_a_retired_course_can_be_ended_from_the_course_page(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    page = _page()
+    CoursePauseFactory(course_progress=page.record)
+    _retire_course(page)
+    client = _admin(page, logged_in_client)
+
+    triggers = _deadline_triggers(client, page)
+    response = page.post(client, "resume_course")
+
+    assert triggers == {"resume_course"}
+    assert response.status_code == 204
+    assert AuditLogEntry.unscoped.filter(action="course.resumed").exists()
+
+
+def test_an_extension_on_a_retired_course_can_be_revoked(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page()
+    _retire_course(revoke.extend.page)
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    response = revoke.post(client, extension)
+
+    assert response.status_code == 204
+    extension.refresh_from_db()
+    assert extension.is_revoked
+
+
+@pytest.mark.parametrize(
+    ("panel", "action", "fields"),
+    [
+        ("pause", "pause_course", {}),
+        ("deadlines", "extend_deadline", {"target": "course", "days": "5"}),
+        (
+            "deadlines",
+            "extend_deadline_row",
+            {"deadline": "time_limit", "target": "time_limit", "days": "5"},
+        ),
+        ("deadlines", "set_deadline", {"deadline": "time_limit", "choice": "none"}),
+    ],
+)
+def test_the_course_page_refuses_a_new_change_on_a_retired_course(
+    panel: str,
+    action: str,
+    fields: dict[str, str],
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    page = _extend_page().page
+    _retire_course(page)
+    client = _admin(page, logged_in_client)
+
+    response = client.post(
+        f"{page.page_url}/__panels/{panel}/__actions/{action}",
+        {"deadline_state": ":", **fields},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 422
+    assert NOT_OFFERED_MESSAGE in response.content.decode()
+    assert not CoursePause.objects.exists()
+    assert not DeadlineExtension.objects.exists()
+    assert not LearnerDeadlineOverride.objects.exists()
 
 
 def test_a_registration_of_another_learner_answers_404(

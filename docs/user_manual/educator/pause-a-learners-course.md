@@ -60,6 +60,8 @@ course** button. Ask someone who can [give a staff role](give-a-staff-role.md) f
 - **The learner is told** when you pause the course and when it resumes.
 - **Other courses and other learners don't change.** A pause covers one learner on one course. You
   can't pause a course for a whole cohort.
+- **A retired course can't be paused.** If it was paused before it was retired, you can still
+  select **Resume course**.
 
 Pause a course when the learner can't study at all. When they can still study but need more time,
 [extend their deadlines](change-a-learners-deadlines.md) instead.

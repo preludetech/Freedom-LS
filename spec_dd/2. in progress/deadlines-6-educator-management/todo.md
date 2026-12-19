@@ -24,6 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide what to do about QA bug: the cohort Courses tab shows an empty Deadlines column to staff without `view_deadlines`; the QA plan says no column, the implementation plan chose an always-declared empty column, so pick one and fix the code or the QA plan (TDD: failing test first, then fix)
 - [x] (cmd) Reword the skip reasons in the extend dialogs so each reads as a sentence
 - [x] (cmd) Hide Extend deadline and Pause course for a retired course on a learner's Registrations card
+- [x] (cmd) Offer only Resume course and Revoke for a retired course on the learner course page
 
 ## 4. Documentation and pull request
 
