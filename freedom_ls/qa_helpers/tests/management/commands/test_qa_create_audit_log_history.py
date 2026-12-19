@@ -114,3 +114,12 @@ def test_no_bulk_learner_takes_an_address_the_persona_map_gives_another_flow(
     ).values_list("email", flat=True)
     assert set(members) & persona_emails == set()
     assert len(set(members)) == qa_create_audit_log_history.BULK_COUNT + 2
+
+
+def test_bulk_names_leave_out_names_already_taken() -> None:
+    taken = {("Theo", "Delacroix")}
+
+    names = qa_create_audit_log_history._bulk_names(taken)
+
+    assert len(names) == len(set(names)) == qa_create_audit_log_history.BULK_COUNT
+    assert ("Theo", "Delacroix") not in names

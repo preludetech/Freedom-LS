@@ -25,9 +25,6 @@ Usage:
 
 from __future__ import annotations
 
-import itertools
-import re
-import unicodedata
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -53,12 +50,14 @@ from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _name_for,
+    names_taken_in,
 )
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     default_seed_site,
     seed_organisation,
 )
+from freedom_ls.qa_helpers.seed_names import email_local_part
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
@@ -75,29 +74,20 @@ PERSONA_MAP_EMAILS = frozenset({"ines.duarte@yourbrand.test"})
 
 def _email_for(first: str, last: str) -> str:
     """first.last@yourbrand.test, with accents and spaces removed."""
-    ascii_parts = [
-        re.sub(
-            r"[^a-z0-9-]",
-            "",
-            unicodedata.normalize("NFKD", part)
-            .encode("ascii", "ignore")
-            .decode()
-            .lower(),
-        )
-        for part in (first, last)
-    ]
-    return f"{ascii_parts[0]}.{ascii_parts[1]}@{EMAIL_DOMAIN}"
+    return f"{email_local_part(first, last)}@{EMAIL_DOMAIN}"
 
 
-def _bulk_names() -> list[tuple[str, str]]:
-    """BULK_COUNT names in `_name_for` order, leaving out any with a persona's address."""
-    names = (_name_for(n) for n in itertools.count(1))
-    return list(
-        itertools.islice(
-            (name for name in names if _email_for(*name) not in PERSONA_MAP_EMAILS),
-            BULK_COUNT,
-        )
-    )
+def _bulk_names(taken: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """BULK_COUNT names in `_name_for` order, leaving out any already taken or with a persona's address."""
+    names: list[tuple[str, str]] = []
+    index = 1
+    while len(names) < BULK_COUNT:
+        name = _name_for(index, taken)
+        taken.add(name)
+        index += 1
+        if _email_for(*name) not in PERSONA_MAP_EMAILS:
+            names.append(name)
+    return names
 
 
 def _user(organisation: Organisation, first: str, last: str) -> User:
@@ -203,7 +193,7 @@ def command(organisation_slug: str | None, admin_email: str) -> None:
 
         # One bulk run: per-object entries sharing a run_id, then the summary.
         run_id = uuid4()
-        for name in _bulk_names():
+        for name in _bulk_names(names_taken_in(organisation)):
             learner = _learner(organisation, *name)
             _add_membership(learner, cohort)
             _record_run_entry(learner, cohort, admin, run_id)

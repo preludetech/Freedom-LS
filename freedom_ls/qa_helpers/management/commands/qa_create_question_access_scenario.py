@@ -131,8 +131,6 @@ SUPERUSER_EMAIL = "demodev@email.com"
 QUESTION_ROLE = "question_bank_viewer"
 REPORT_COHORT = "Communication Report Cohort"
 CLEAN_COHORT = "Communication Clean Cohort"
-REPORT_PREFIX = "access-report"
-CLEAN_PREFIX = "access-clean"
 UPLOAD_QUESTION = "Upload your notes"
 UPLOAD_FILENAME = "survey-notes.pdf"
 
@@ -498,7 +496,6 @@ def command(site_name: str, organisation_slug: str | None) -> None:
             inactive_course_slugs=(),
             num_flagged=0,
             no_progress=False,
-            email_prefix=REPORT_PREFIX,
             educator_email=None,
             organisation=org,
         )
@@ -510,7 +507,6 @@ def command(site_name: str, organisation_slug: str | None) -> None:
             inactive_course_slugs=(),
             num_flagged=0,
             no_progress=False,
-            email_prefix=CLEAN_PREFIX,
             educator_email=None,
             organisation=org,
         )
