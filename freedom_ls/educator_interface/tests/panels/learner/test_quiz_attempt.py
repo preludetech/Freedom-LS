@@ -11,6 +11,7 @@ from uuid import UUID
 import lxml.html
 import pytest
 import time_machine
+from panel_framework.views import StatusBadge
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.db import connection
@@ -29,6 +30,9 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
 from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.educator_interface.panels.common.attempt_status import (
+    AttemptStatusLines,
+)
 from freedom_ls.educator_interface.panels.common.question_detail import (
     QUESTION_DETAIL_HIDDEN_NOTE,
 )
@@ -40,6 +44,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    QuestionVersionLine,
     QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
@@ -2390,7 +2395,7 @@ def test_a_version_row_shows_the_saved_date_and_the_short_commit(
 
     row = region.cssselect('[data-testid="question-version"]')[0]
     (time_element,) = row.cssselect("time")
-    assert time_element.get("datetime") == saved_at.isoformat()
+    assert time_element.get("datetime") == saved_at.isoformat(timespec="seconds")
     (code_element,) = row.cssselect("code")
     assert code_element.text_content() == commit[:7]
     assert code_element.get("title") == commit
@@ -2431,3 +2436,76 @@ def test_a_version_row_with_no_pinned_version_shows_no_date_and_no_commit(
     row = region.cssselect('[data-testid="question-version"]')[0]
     assert row.cssselect("time") == []
     assert row.cssselect("code") == []
+
+
+def test_the_quick_view_times_are_left_for_the_browser_to_put_in_its_own_zone(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """Started and Completed in the quick view were printed in the server zone,
+    where the review page's summary converts them in the browser."""
+    organisation = OrganisationFactory()
+    sitting = _sitting(
+        LearnerFactory(organisation=organisation),
+    )
+
+    response = _get_quick_view(
+        _admin_client(organisation, logged_in_client),
+        organisation,
+        f"quiz-attempts/{sitting.pk}",
+    )
+
+    quick_view = lxml.html.fromstring(response.content.decode())
+    times = {
+        _text(row.cssselect("dt")[0]): row.cssselect("time[x-data='localTime']")
+        for row in quick_view.cssselect("dl > div")
+        if _text(row.cssselect("dt")[0]) in {"Started", "Completed"}
+    }
+    assert [t.get("datetime") for t in times["Started"]] == [
+        sitting.start_time.astimezone(UTC).isoformat(timespec="seconds")
+    ]
+    assert [t.get("datetime") for t in times["Completed"]] == [
+        cast(datetime, sitting.completed_time)
+        .astimezone(UTC)
+        .isoformat(timespec="seconds")
+    ]
+
+
+def test_the_next_attempt_time_in_a_status_cell_is_left_for_the_browser_to_convert() -> (
+    None
+):
+    """The Quiz results cell printed "Next attempt opens" in the server zone."""
+    lines = AttemptStatusLines(
+        first_line="1 of 3 used",
+        opens_at=datetime(2026, 12, 18, 17, 21, tzinfo=UTC),
+    )
+
+    cell = lxml.html.fromstring(
+        render_to_string(
+            "educator_interface/partials/attempt_status_lines.html", {"lines": lines}
+        )
+    )
+
+    (opens,) = cell.cssselect("time[x-data='localTime']")
+    assert opens.get("datetime") == "2026-12-18T17:21:00+00:00"
+
+
+def test_the_saved_time_of_a_question_version_is_left_for_the_browser_to_convert() -> (
+    None
+):
+    """The paper printed a version's "Saved" time in the server zone."""
+    question = Mock(id=UUID(int=1))
+    line = QuestionVersionLine(
+        badge=StatusBadge("success", "Current"),
+        saved_at=datetime(2026, 12, 18, 17, 13, tzinfo=UTC),
+        source_commit="",
+    )
+
+    row = lxml.html.fromstring(
+        render_to_string(
+            "educator_interface/partials/quiz_attempt_version.html",
+            {"question": question, "question_versions": {question.id: line}},
+        )
+    )
+
+    (saved,) = row.cssselect("time[x-data='localTime']")
+    assert saved.get("datetime") == "2026-12-18T17:13:00+00:00"
