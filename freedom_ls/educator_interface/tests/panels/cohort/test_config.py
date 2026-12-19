@@ -250,7 +250,7 @@ def test_the_create_form_fragment_lists_cancel_before_submit_inside_the_form(
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")
-    buttons = form.cssselect("button")
+    buttons = [b for b in form.cssselect("button") if b.get("hidden") is None]
     assert buttons[0].text_content().strip() == "Cancel"
     assert buttons[-1].get("type") == "submit"
 

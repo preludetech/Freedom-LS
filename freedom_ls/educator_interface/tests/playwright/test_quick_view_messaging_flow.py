@@ -270,14 +270,14 @@ def test_messages_panel_opens_above_the_quick_view(
     box = messages_panel.bounding_box()
     assert box is not None
     assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, 390, 844)
-    sheet_centre_in_panel = page.evaluate(
+    # The sheet slides in from below the viewport, where its centre hits nothing.
+    page.wait_for_function(
         """() => {
             const r = document.querySelector("#quick-view").getBoundingClientRect();
             const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
             return hit !== null && hit.closest("#messages-panel") !== null;
         }"""
     )
-    assert sheet_centre_in_panel
     for property_name in ("top", "left", "max-height"):
         assert (
             messages_panel.evaluate(

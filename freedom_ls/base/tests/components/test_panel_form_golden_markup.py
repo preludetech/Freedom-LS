@@ -66,6 +66,8 @@ GOLDEN_MODAL_FORM_WITHOUT_FILE_FIELD = """
       hx-swap="innerHTML"
       hx-disabled-elt="#app-modal-body button[type='submit']">
 
+    <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+
 
 
 <div data-modal-scroll class="panel-surface space-y-4 py-5 text-sm " >
@@ -132,7 +134,6 @@ Cancel
     </div>
     <div class="flex min-w-0 grow flex-wrap items-center justify-end gap-3">
 
-        <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
 
 
 
