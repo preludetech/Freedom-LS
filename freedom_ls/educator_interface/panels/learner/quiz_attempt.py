@@ -26,11 +26,13 @@ from panel_framework.views import (
 
 from django.db.models import F, Model, prefetch_related_objects
 from django.http import Http404, HttpRequest
+from django.template import RequestContext
 from django.utils import timezone
 from django.utils.dateformat import format as format_date
 from django.utils.timezone import localtime
 
 from freedom_ls.accounts.models import User
+from freedom_ls.base.templatetags.time_tags import local_time
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.educator_interface.events import MARK_MODERATED
 from freedom_ls.educator_interface.panels.common.attempt_status import (
@@ -303,12 +305,19 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
 
         return [GiveExtraAttemptsFromReview()]
 
+    def _time_row(self, label: str, value: datetime | None) -> dict[str, object]:
+        """A time in the viewer's own zone, as the learner's result page shows it, so
+        both pages give the same clock time for one attempt."""
+        if value is None:
+            return self.detail_row(label, "-")
+        return self.detail_row(label, local_time(RequestContext(self.request), value))
+
     def get_rows(self) -> list[dict[str, object]]:
         sitting = cast(FormProgress, self.instance)
         pass_percentage = sitting.form.quiz_pass_percentage
         rows = [
-            self.detail_row("Started", sitting.start_time, "datetime"),
-            self.detail_row("Completed", sitting.completed_time, "datetime"),
+            self._time_row("Started", sitting.start_time),
+            self._time_row("Completed", sitting.completed_time),
             self.detail_row(
                 "Completion reason", sitting.get_completion_reason_display()
             ),
@@ -317,9 +326,7 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
             rows.append(
                 self.detail_row("Triggered by", sitting.get_disturbance_kind_display())
             )
-            rows.append(
-                self.detail_row("Disturbed at", sitting.disturbed_at, "datetime")
-            )
+            rows.append(self._time_row("Disturbed at", sitting.disturbed_at))
         # The limit recorded on the sitting, not the quiz's current one.
         if sitting.time_limit_minutes is not None:
             rows.append(
@@ -355,9 +362,7 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
             self.detail_row("Attempts (current standing)", attempt_status_text(lines))
         ]
         if lines.opens_at is not None:
-            rows.append(
-                self.detail_row("Next attempt opens", lines.opens_at, "datetime")
-            )
+            rows.append(self._time_row("Next attempt opens", lines.opens_at))
         return rows
 
 
