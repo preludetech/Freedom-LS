@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
-- 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
 - ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 
 ### Ready to start
@@ -447,10 +446,6 @@ Reference parts, such as regulations, that learners consult at any time beside a
 Priority: 🟢 Low
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
-
-### In progress
-
-- `audit-log-coverage-gaps` — **in progress** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 
 ### Ready to start
 
