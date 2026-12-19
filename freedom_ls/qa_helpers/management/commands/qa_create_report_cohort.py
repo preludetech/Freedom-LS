@@ -52,8 +52,8 @@ import djclick as click
 from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
+from django.db.models import Q
 from django.utils import timezone
-from django.utils.text import slugify
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -96,6 +96,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _site_context,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_names import email_local_part, organisation_email_domain
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 # 40 distinct surnames: the report sorts learners by surname, so creation order
@@ -199,9 +200,6 @@ STATE_STALE = "stale"
 
 RECENT_DAYS_AGO = 2
 STALE_DAYS_AGO = 30
-# Leaves room for the fixture prefix, the -NN index and the id suffix inside
-# the 64-character cap on an email local part.
-ORGANISATION_TOKEN_MAX_CHARS = 20
 ITEM_SPACING = timedelta(minutes=2)
 COURSE_SPACING = timedelta(hours=6)
 
@@ -281,11 +279,44 @@ def _get_or_create_user(
     return user
 
 
-def _name_for(index: int) -> tuple[str, str]:
+def _candidate_name(index: int) -> tuple[str, str]:
     first = FIRST_NAMES[index % len(FIRST_NAMES)]
     last = SURNAMES[index % len(SURNAMES)]
     lap = index // len(SURNAMES)
     return (first, last if lap == 0 else f"{last}-{lap + 1}")
+
+
+def _name_for(index: int, taken: set[tuple[str, str]]) -> tuple[str, str]:
+    """The first unused name from the index-th on, so two cohorts built in one organisation never share a person."""
+    candidate = index
+    while _candidate_name(candidate) in taken:
+        candidate += 1
+    return _candidate_name(candidate)
+
+
+def names_taken_in(
+    organisation: Organisation, exclude_cohort: Cohort | None = None
+) -> set[tuple[str, str]]:
+    """First and last names of the organisation's learners, and of anyone using its email domain.
+
+    People already using the domain count so a seeded learner never lands on
+    the address of someone another seed made. ``exclude_cohort``'s own members
+    are left out, so building that cohort again picks the same names.
+    """
+    people = User._base_manager.filter(
+        Q(learner__organisation=organisation)
+        | Q(
+            site=organisation.site,
+            email__iendswith=f"@{organisation_email_domain(organisation)}",
+        )
+    )
+    if exclude_cohort is not None:
+        people = people.exclude(
+            pk__in=CohortMembership._base_manager.filter(cohort=exclude_cohort).values(
+                "learner__user_id"
+            )
+        )
+    return set(people.values_list("first_name", "last_name"))
 
 
 def _learner_states(num_learners: int, num_flagged: int) -> list[str]:
@@ -623,28 +654,6 @@ def _generate_course_progress(
     _settle_record(record)
 
 
-def organisation_email_prefix(email_prefix: str, organisation: Organisation) -> str:
-    """The fixture email prefix, namespaced to one organisation.
-
-    User.email is globally unique and _get_or_create_user matches on it alone,
-    so without a per-organisation namespace every organisation's fixture matrix
-    is backed by one shared set of User rows. That makes the two matrices
-    inseparable: neither can be reset without deleting the other's learners.
-
-    ASCII, because an email local part is: a non-Latin slug transliterates to
-    nothing, so those organisations are keyed by their id instead. Truncated,
-    because the local part is capped at 64 characters and an organisation slug
-    can run to 150 -- and since truncating can make two distinct slugs equal,
-    anything that lost information carries the id too.
-    """
-    base = slugify(organisation.slug or organisation.name)
-    token = base[:ORGANISATION_TOKEN_MAX_CHARS]
-    if token != base or not token:
-        suffix = organisation.id.hex[:6]
-        token = f"{token}-{suffix}" if token else suffix
-    return f"{email_prefix}-{token}"
-
-
 def build_report_cohort(
     site: Site,
     cohort_name: str,
@@ -653,7 +662,6 @@ def build_report_cohort(
     inactive_course_slugs: tuple[str, ...],
     num_flagged: int,
     no_progress: bool,
-    email_prefix: str,
     educator_email: str | None,
     organisation: Organisation | None = None,
 ) -> Cohort:
@@ -716,10 +724,12 @@ def build_report_cohort(
     )
 
     learners: list[tuple[User, str]] = []
-    namespaced_prefix = organisation_email_prefix(email_prefix, organisation)
+    domain = organisation_email_domain(organisation)
+    taken = names_taken_in(organisation, exclude_cohort=cohort)
     for index in range(num_learners):
-        first_name, last_name = _name_for(index)
-        email = f"{namespaced_prefix}-{index + 1:02d}@email.com"
+        first_name, last_name = _name_for(index, taken)
+        taken.add((first_name, last_name))
+        email = f"{email_local_part(first_name, last_name)}@{domain}"
         user = _get_or_create_user(site, email, first_name, last_name)
         if not CohortMembership.objects.filter(
             learner__user=user, cohort=cohort, site=site
@@ -806,11 +816,6 @@ def build_report_cohort(
     help="Create members with no progress rows at all.",
 )
 @click.option(
-    "--email-prefix",
-    default="qa-report-learner",
-    help="Email stem; learners are <prefix>-01@email.com upwards.",
-)
-@click.option(
     "--educator-email",
     default=None,
     help="Optional educator to create and grant the 'cohort_viewer' role on this cohort.",
@@ -831,7 +836,6 @@ def command(
     inactive_course_slug: tuple[str, ...],
     num_flagged: int,
     no_progress: bool,
-    email_prefix: str,
     educator_email: str | None,
     organisation_slug: str | None,
 ) -> None:
@@ -848,7 +852,6 @@ def command(
         inactive_course_slugs=inactive_course_slug,
         num_flagged=num_flagged,
         no_progress=no_progress,
-        email_prefix=email_prefix,
         educator_email=educator_email,
         organisation=organisation,
     )
@@ -869,9 +872,18 @@ def command(
         fg="cyan",
     )
     click.secho(f"Learners: {member_count}", fg="cyan")
-    click.secho(
-        f"Logins:   {email_prefix}-NN@email.com (password == email)", fg="green"
+    first_member = (
+        CohortMembership.objects.filter(cohort=cohort, site=site)
+        .select_related("learner__user")
+        .order_by("created_at")
+        .first()
     )
+    if first_member is not None:
+        click.secho(
+            f"Logins:   {first_member.learner.user.email} and the other members "
+            "(password == email)",
+            fg="green",
+        )
     for registration in registrations:
         state = "active" if registration.is_active else "INACTIVE"
         click.secho(

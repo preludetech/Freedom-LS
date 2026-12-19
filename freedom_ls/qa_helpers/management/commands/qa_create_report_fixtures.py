@@ -33,7 +33,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.models import User
-from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.models import Cohort, CohortMembership
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -47,12 +47,12 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _get_organisation,
     _get_site,
     build_report_cohort,
-    organisation_email_prefix,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     build_report_course,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_names import organisation_email_domain
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -91,7 +91,6 @@ class CourseFixture:
 class CohortFixture:
     key: str
     cohort_name: str
-    email_prefix: str
     num_learners: int
     course_keys: tuple[str, ...]
     inactive_course_keys: tuple[str, ...]
@@ -165,7 +164,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="empty-cohort",
         cohort_name="QA Report Empty Cohort",
-        email_prefix="qa-report-empty",
         num_learners=0,
         course_keys=("short",),
         inactive_course_keys=(),
@@ -176,7 +174,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="no-registrations",
         cohort_name="QA Report No Registrations Cohort",
-        email_prefix="qa-report-noreg",
         num_learners=5,
         course_keys=(),
         inactive_course_keys=(),
@@ -187,7 +184,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="tiny-cohort-short-course",
         cohort_name="QA Report Tiny Cohort",
-        email_prefix="qa-report-tiny",
         num_learners=3,
         course_keys=("short",),
         inactive_course_keys=(),
@@ -198,7 +194,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="small-cohort-medium-course",
         cohort_name="QA Report Small Cohort",
-        email_prefix="qa-report-small",
         num_learners=9,
         course_keys=("medium",),
         inactive_course_keys=(),
@@ -209,7 +204,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="standard-cohort-medium-course",
         cohort_name="QA Report Standard Cohort",
-        email_prefix="qa-report-std",
         num_learners=9,
         course_keys=("medium",),
         inactive_course_keys=(),
@@ -220,7 +214,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="large-cohort-medium-course",
         cohort_name="QA Report Large Cohort",
-        email_prefix="qa-report-large",
         num_learners=25,
         course_keys=("medium",),
         inactive_course_keys=(),
@@ -231,7 +224,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="xl-cohort-long-course",
         cohort_name="QA Report XL Cohort",
-        email_prefix="qa-report-xl",
         num_learners=40,
         course_keys=("long",),
         inactive_course_keys=(),
@@ -242,7 +234,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="two-course-cohort",
         cohort_name="QA Report Two Course Cohort",
-        email_prefix="qa-report-two",
         num_learners=9,
         course_keys=("medium",),
         inactive_course_keys=("second",),
@@ -253,7 +244,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="no-progress-cohort",
         cohort_name="QA Report No Progress Cohort",
-        email_prefix="qa-report-noprog",
         num_learners=9,
         course_keys=("medium",),
         inactive_course_keys=(),
@@ -264,7 +254,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="blank-answer-cohort",
         cohort_name="QA Report Blank Answer Cohort",
-        email_prefix="qa-report-blank",
         num_learners=9,
         course_keys=("blank",),
         inactive_course_keys=(),
@@ -278,7 +267,6 @@ COHORT_FIXTURES: list[CohortFixture] = [
     CohortFixture(
         key="no-pass-mark-cohort",
         cohort_name="QA Report No Pass Mark Cohort",
-        email_prefix="qa-report-nopass",
         num_learners=9,
         course_keys=("nopass",),
         inactive_course_keys=(),
@@ -298,10 +286,10 @@ def _reset_fixtures(
     """Delete the given fixture cohorts and their learners, cascading progress.
 
     Scoped to QA-owned rows only: cohorts are matched by their fixture name
-    within the target organisation, and learners by the same organisation-
-    namespaced email prefix ``build_report_cohort`` minted them under, so
-    nothing a human created by hand -- and no same-named fixture cohort in
-    another organisation -- is touched. The QA report courses are left in place
+    within the target organisation, and learners by membership of those
+    cohorts plus the organisation's seed email domain, so nothing a human
+    created by hand -- and no same-named fixture cohort in another
+    organisation -- is touched. The QA report courses are left in place
     -- they are rebuilt idempotently and hold no per-learner state.
 
     CourseProgress.learner and .cohort_registration are both PROTECT, and a
@@ -311,19 +299,22 @@ def _reset_fixtures(
     and QuestionAnswer all cascade from the record, so nothing else needs
     clearing.
     """
-    deleted_learners = 0
-    for fixture in fixtures:
-        prefix = organisation_email_prefix(fixture.email_prefix, organisation)
-        learners = User.objects.filter(email__startswith=f"{prefix}-", site=site)
-        deleted_learners += learners.count()
-        CourseProgress.objects.filter(learner__user__in=learners, site=site).delete()
-        learners.delete()
-
     cohorts = Cohort.objects.filter(
         name__in=[fixture.cohort_name for fixture in fixtures],
         site=site,
         organisation=organisation,
     )
+    learners = User.objects.filter(
+        pk__in=CohortMembership.objects.filter(cohort__in=cohorts).values(
+            "learner__user_id"
+        ),
+        site=site,
+        email__iendswith=f"@{organisation_email_domain(organisation)}",
+    )
+    deleted_learners = learners.count()
+    CourseProgress.objects.filter(learner__user__in=learners, site=site).delete()
+    learners.delete()
+
     CourseProgress.objects.filter(
         cohort_registration__cohort__in=cohorts, site=site
     ).delete()
@@ -496,7 +487,6 @@ def command(
             ),
             num_flagged=fixture.num_flagged,
             no_progress=fixture.no_progress,
-            email_prefix=fixture.email_prefix,
             educator_email=EDUCATOR_EMAIL,
             organisation=organisation,
         )
@@ -506,12 +496,17 @@ def command(
             fg="green",
         )
         if fixture.num_learners:
-            # The learner logins, which are no longer guessable from the
-            # fixture key alone now that they carry the organisation.
-            prefix = organisation_email_prefix(fixture.email_prefix, organisation)
-            click.echo(
-                f"  {'':<30} logins {prefix}-01@email.com ... (password == email)"
+            first_member = (
+                CohortMembership.objects.filter(cohort=cohort, site=site)
+                .select_related("learner__user")
+                .order_by("created_at")
+                .first()
             )
+            if first_member is not None:
+                click.echo(
+                    f"  {'':<30} logins {first_member.learner.user.email} "
+                    "and the other members (password == email)"
+                )
 
     click.secho("\n=== Permission users ===", fg="cyan", bold=True)
     educator = _get_or_create_user(site, EDUCATOR_EMAIL, "Quinn", "Reporter")

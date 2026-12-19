@@ -113,7 +113,6 @@ class DemoCourse:
 @dataclasses.dataclass(frozen=True)
 class DemoCohort:
     name: str
-    email_prefix: str
     num_learners: int
     num_flagged: int
     course_slugs: tuple[str, ...]
@@ -492,14 +491,12 @@ DEMO_COURSES = (RPL_THEORY, RADIO, MAPPING)
 DEMO_COHORTS = (
     DemoCohort(
         name="RPL Intake October 2026",
-        email_prefix="dronex-rpl",
         num_learners=16,
         num_flagged=4,
         course_slugs=(RPL_THEORY.slug, RADIO.slug),
     ),
     DemoCohort(
         name="Survey and Mapping Cohort 2026",
-        email_prefix="dronex-map",
         num_learners=9,
         num_flagged=2,
         course_slugs=(MAPPING.slug,),
@@ -656,7 +653,6 @@ def command(site_name: str, output_dir: Path, no_render: bool) -> None:
             inactive_course_slugs=(),
             num_flagged=demo_cohort.num_flagged,
             no_progress=False,
-            email_prefix=demo_cohort.email_prefix,
             educator_email=None,
             organisation=organisation,
         )

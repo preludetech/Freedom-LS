@@ -173,7 +173,6 @@ def command(site_name: str) -> None:
             inactive_course_slugs=(),
             num_flagged=1,
             no_progress=False,
-            email_prefix="qa-checkpoint-learner",
             educator_email=None,
             organisation=north,
         )
@@ -194,7 +193,6 @@ def command(site_name: str) -> None:
             inactive_course_slugs=(),
             num_flagged=0,
             no_progress=True,
-            email_prefix="qa-overlimit-learner",
             educator_email=None,
             organisation=north,
         )
