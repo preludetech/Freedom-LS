@@ -2,7 +2,7 @@
 
 For QA of a course's quizzes from a clean start: each learner is active, has a
 verified primary email (allauth), is registered individually on every given
-course in the site's default organisation, and owns no ``FormProgress`` for any
+course in the Your Brand organisation, and owns no ``FormProgress`` for any
 form in those courses. Re-running resets an existing learner to that state:
 their attempts on those courses' forms are deleted (printed first, with the
 cascade counts). Nothing outside the given courses is touched.

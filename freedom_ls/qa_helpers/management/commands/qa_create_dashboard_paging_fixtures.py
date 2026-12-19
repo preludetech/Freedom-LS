@@ -81,9 +81,9 @@ from freedom_ls.learner_progress.utils import (
     ensure_course_progress_record,
 )
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.answers import pin_to_latest_versions
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 CATEGORY_SLUG = "start-here-demo"
 
@@ -357,7 +357,7 @@ def _learner_for(
         Learner,
         LearnerFactory(
             user=user,
-            organisation=organisation or get_default_organisation(site),
+            organisation=organisation or ensure_your_brand_organisation(site),
             site=site,
         ),
     )
@@ -366,7 +366,7 @@ def _learner_for(
 def _register(
     user: User, course: Course, site: Site, organisation: Organisation | None = None
 ) -> CourseProgress:
-    """Register the learner individually, in the site's default organisation
+    """Register the learner individually, in the Your Brand organisation
     unless one is given, and return their progress record."""
     learner = _learner_for(user, site, organisation)
     # Not get_or_create: its create runs inside an `except DoesNotExist` block, so the

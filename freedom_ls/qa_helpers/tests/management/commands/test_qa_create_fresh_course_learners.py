@@ -23,7 +23,8 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
-from freedom_ls.learner_management.models import LearnerCourseRegistration
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
+from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 # transaction=True so commit hooks run inside the command, as they do on a real database.
 pytestmark = [
@@ -127,3 +128,12 @@ def test_rerun_with_password_replaces_the_password(qa_site: Site) -> None:
 
     user = User.objects.get(email=EMAIL)
     assert user.check_password("replaced-pass-2026")  # pragma: allowlist secret
+
+
+def test_the_learner_lands_in_your_brand(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+
+    _run(course)
+
+    learner = Learner._base_manager.get(user__email=EMAIL)
+    assert learner.organisation.slug == YOUR_BRAND_SLUG
