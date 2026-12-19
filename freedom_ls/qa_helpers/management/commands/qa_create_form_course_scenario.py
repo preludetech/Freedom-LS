@@ -7,7 +7,7 @@ Idempotently creates, on one site (default: FORCE_SITE_NAME, else DemoDev):
    no minimum learning time), then the QUIZ form ``QA Quick Form``.
 2. ``QA Quick Form``: one page holding one required single-choice question
    with three options, one of them correct.
-3. ``qa.outline@example.com`` (shared with ``qa_create_outline_render_scenario``):
+3. ``thandiwe.mokoena@yourbrand.test`` (shared with ``qa_create_outline_render_scenario``):
    registered on the course with no progress at all.
 
 Each run puts the learner back in that starting state on this course only: it
@@ -52,6 +52,8 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_outline_render_scenario import (
     OUTLINE_EMAIL,
+    OUTLINE_FIRST_NAME,
+    OUTLINE_LAST_NAME,
     _ensure_course,
     _place,
     reset_record,
@@ -147,7 +149,7 @@ def reset_form_attempts(user: User, form: Form) -> None:
 @click.command()
 @seed_site_name_option()
 def command(site_name: str) -> None:
-    """Seed the topic-then-form course and register qa.outline@ with no progress."""
+    """Seed the topic-then-form course and register the outline learner with no progress."""
     site = _get_site(site_name)
 
     course = _ensure_course(
@@ -160,7 +162,9 @@ def command(site_name: str) -> None:
     form = _ensure_form(site)
     _place(site, course=course, child=form, order=1)
 
-    user = _get_or_create_user(site, OUTLINE_EMAIL, "Quinn", "Outline")
+    user = _get_or_create_user(
+        site, OUTLINE_EMAIL, OUTLINE_FIRST_NAME, OUTLINE_LAST_NAME
+    )
     record = _register(user, course, site)
     click.echo(f"User {user.pk} {OUTLINE_EMAIL}: record {record.pk}")
     reset_form_attempts(user, form)

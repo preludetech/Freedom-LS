@@ -1,26 +1,26 @@
-"""Seed the course-outline and dashboard-category render QA scenario.
+"""Seed the course-outline and dashboard-category render scenario.
 
 Idempotently creates, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. ``QA Outline Course`` (slug ``qa-outline-course``): published and free, five
-   topics in one level (no parts), ``Outline One`` .. ``Outline Five``, each a
-   paragraph of plain content with no minimum learning time.
-2. ``qa.outline@example.com``: registered on it with no progress at all. Its
+1. ``Warehouse Safety Essentials`` (slug ``warehouse-safety-essentials``):
+   published and free, five topics in one level (no parts), each a paragraph
+   of plain content with no minimum learning time.
+2. ``thandiwe.mokoena@yourbrand.test``: registered on it with no progress at all. Its
    progress record sits at 0% with no start, no resume pointer and no
    ``TopicProgress`` rows.
-3. ``qa.paused@example.com``: registered on it with ``Outline One`` complete
+3. ``hendrik.pretorius@yourbrand.test``: registered on it with the first topic complete
    and an open ``CoursePause`` on the progress record.
-4. ``QA Markdown Category``: shown on the dashboard, an inline-Markdown
-   description, holding the free published course ``QA Markdown Course``.
-5. ``QA Hostile Category``: shown on the dashboard, a description of raw HTML,
-   a script tag and a ``javascript:`` link, holding ``QA Hostile Course``.
+4. ``Regulated Training``: shown on the dashboard, an inline-Markdown
+   description, holding the free published course ``Compliance Refresher``.
+5. ``Partner Programmes``: shown on the dashboard, a description of raw HTML,
+   a script tag and a ``javascript:`` link, holding ``Partner Onboarding``.
 
 Neither learner is registered on the two category courses, so both courses stay
 in the discovery pool: a registered course drops out of the category sections.
 
 Each run puts the two learners back in their starting state. Opening a topic in
 the browser writes a ``TopicProgress`` row and a resume pointer, so the run
-deletes the learners' topic rows on ``QA Outline Course`` and clears the
+deletes the learners' topic rows on ``Warehouse Safety Essentials`` and clears the
 record's timings before rebuilding them. It deletes nothing else.
 
 The login convention in this project is password == email address.
@@ -66,19 +66,21 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
-OUTLINE_COURSE_SLUG = "qa-outline-course"
-OUTLINE_COURSE_TITLE = "QA Outline Course"
+OUTLINE_COURSE_SLUG = "warehouse-safety-essentials"
+OUTLINE_COURSE_TITLE = "Warehouse Safety Essentials"
 OUTLINE_TOPIC_TITLES = [
-    "Outline One",
-    "Outline Two",
-    "Outline Three",
-    "Outline Four",
-    "Outline Five",
+    "Welcome to the Warehouse",
+    "Manual Handling",
+    "Fire Safety",
+    "Hazard Reporting",
+    "Shift Handover",
 ]
 
-OUTLINE_EMAIL = "qa.outline@example.com"
-PAUSED_EMAIL = "qa.paused@example.com"
-PAUSE_REASON = "QA outline render: learner on leave."
+OUTLINE_EMAIL = "thandiwe.mokoena@yourbrand.test"
+OUTLINE_FIRST_NAME = "Thandiwe"
+OUTLINE_LAST_NAME = "Mokoena"
+PAUSED_EMAIL = "hendrik.pretorius@yourbrand.test"
+PAUSE_REASON = "Learner on parental leave."
 
 
 @dataclass(frozen=True)
@@ -92,27 +94,27 @@ class CategorySpec:
 
 
 MARKDOWN_CATEGORY = CategorySpec(
-    slug="qa-markdown-category",
-    title="QA Markdown Category",
+    slug="regulated-training",
+    title="Regulated Training",
     order=70,
     description=(
         "These are regulated. **IMPORTANT:** read the *rules* and the "
         "[guide](https://example.com) first. Use snake_case_names."
     ),
-    course_slug="qa-markdown-course",
-    course_title="QA Markdown Course",
+    course_slug="compliance-refresher",
+    course_title="Compliance Refresher",
 )
 
 HOSTILE_CATEGORY = CategorySpec(
-    slug="qa-hostile-category",
-    title="QA Hostile Category",
+    slug="partner-programmes",
+    title="Partner Programmes",
     order=71,
     description=(
         "# Heading <script>alert(1)</script> <img src=x onerror=alert(1)> "
         "[click](javascript:alert(1))"
     ),
-    course_slug="qa-hostile-course",
-    course_title="QA Hostile Course",
+    course_slug="partner-onboarding",
+    course_title="Partner Onboarding",
 )
 
 
@@ -162,8 +164,8 @@ def _ensure_course(
     """A published, free course holding ``topics`` (slug, title, content) in order."""
     fields = {
         "title": title,
-        "description": f"{title}, seeded for the outline and category render QA.",
-        "content": f"# {title}\n\nA short QA course.",
+        "description": f"{title}, seeded for the outline and category renders.",
+        "content": f"# {title}\n\nA short course.",
         "access_config": {"access_type": "free"},
         "visibility": CourseVisibility.PUBLISHED,
         "dashboard_category": category,
@@ -253,7 +255,7 @@ def _ensure_open_pause(
 @click.command()
 @seed_site_name_option()
 def command(site_name: str) -> None:
-    """Seed the outline course, its two learners and the two QA categories."""
+    """Seed the outline course, its two learners and the two dashboard categories."""
     site = _get_site(site_name)
     now = timezone.now()
 
@@ -266,7 +268,7 @@ def command(site_name: str) -> None:
             (
                 f"{OUTLINE_COURSE_SLUG}-{title.lower().replace(' ', '-')}",
                 title,
-                f"This is {title}, a plain paragraph of QA content with no "
+                f"This is {title}, a plain paragraph of content with no "
                 "minimum learning time.",
             )
             for title in OUTLINE_TOPIC_TITLES
@@ -277,12 +279,14 @@ def command(site_name: str) -> None:
     for item in items:
         click.echo(f"  item {item.pk} order={item.order} {item.child}")
 
-    outline_user = _get_or_create_user(site, OUTLINE_EMAIL, "Quinn", "Outline")
+    outline_user = _get_or_create_user(
+        site, OUTLINE_EMAIL, OUTLINE_FIRST_NAME, OUTLINE_LAST_NAME
+    )
     outline_record = _register(outline_user, course, site)
     click.echo(f"User {outline_user.pk} {OUTLINE_EMAIL}: record {outline_record.pk}")
     reset_record(outline_record)
 
-    paused_user = _get_or_create_user(site, PAUSED_EMAIL, "Pat", "Paused")
+    paused_user = _get_or_create_user(site, PAUSED_EMAIL, "Hendrik", "Pretorius")
     paused_record = _register(paused_user, course, site)
     click.echo(f"User {paused_user.pk} {PAUSED_EMAIL}: record {paused_record.pk}")
     reset_record(paused_record)

@@ -16,7 +16,7 @@ Courses created / ensured:
 
 3. ``qa-hidden-course`` — visibility=hidden, free access, one lesson.
 
-4. ``qa-free-course-access-types`` — topped up to 3 lesson (Topic) children so the
+4. ``retail-customer-care`` — topped up to 3 lesson (Topic) children so the
    "3 lessons" stat renders. This course is normally created by
    ``qa_create_course_access_types``; this command creates it (published, free)
    if absent and guarantees it has >= 3 lessons either way.
@@ -54,7 +54,7 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 TOC_NO_ASSESSMENT_SLUG = "qa-toc-in-development"
 TOC_WITH_ASSESSMENT_SLUG = "qa-toc-in-development-with-assessment"
 HIDDEN_SLUG = "qa-hidden-course"
-FREE_ACCESS_TYPES_SLUG = "qa-free-course-access-types"
+FREE_ACCESS_TYPES_SLUG = "retail-customer-care"
 
 
 def _get_or_create_course(
@@ -251,7 +251,7 @@ def command(site_name: str) -> None:
     #    Normally created by qa_create_course_access_types; create if absent.
     free_course = _get_or_create_course(
         site,
-        title="QA Free Course (Access Types)",
+        title="Retail Customer Care",
         slug=FREE_ACCESS_TYPES_SLUG,
         visibility=CourseVisibility.PUBLISHED,
         toc_in_development=False,
