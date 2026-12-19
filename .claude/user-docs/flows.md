@@ -358,8 +358,8 @@
 
 - Topic: Quizzes
 - Focus: Limit how many attempts a learner has at a quiz and how long they wait after a failed one; extra attempts are left to the give-extra-quiz-attempts page.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-show-end-with-quiz
-- Start: /courses/functionality-demo-show-end-with-quiz/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug delivery-schedules
+- Start: /courses/delivery-schedules/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
@@ -373,8 +373,8 @@
 
 - Topic: Quizzes
 - Focus: Choose whether learners see their incorrect answers, with the correct ones, after a quiz attempt.
-- Seed: uv run python manage.py qa_create_course_restart_scenario
-- Start: /courses/functionality-demo-show-end-with-quiz/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_course_restart_scenario
+- Start: /courses/delivery-schedules/
 - Personas:
   - author | author | none | none | Course author
   - cleo | learner | claire.dubois@yourbrand.test | manual-pass-2026 | Claire Dubois  # pragma: allowlist secret

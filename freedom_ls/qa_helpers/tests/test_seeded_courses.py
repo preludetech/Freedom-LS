@@ -21,6 +21,7 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_delivery_schedules_course,
     ensure_receiving_goods_course,
     ensure_warehouse_induction_course,
 )
@@ -190,6 +191,62 @@ def test_receiving_goods_second_topic_shows_its_pictures_and_video(
 
 def test_receiving_goods_reads_as_real_content(mock_site_context):
     course = ensure_receiving_goods_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_delivery_schedules_built_twice_is_one_course_of_four_items(
+    mock_site_context,
+):
+    course = ensure_delivery_schedules_course(mock_site_context)
+    again = ensure_delivery_schedules_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="delivery-schedules").count() == 1
+    assert course.title == "Reading Delivery Schedules"
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    children = [_child(item) for item in _placements(course)]
+    assert [child.title for child in children] == [
+        "Delivery Windows",
+        "Schedule Check",
+        "Reading a Schedule Line",
+        "Final Assessment",
+    ]
+    assert ContentCollectionItem.objects.count() == 4
+
+
+def test_delivery_schedules_quizzes_carry_their_settings(mock_site_context):
+    course = ensure_delivery_schedules_course(mock_site_context)
+    ensure_delivery_schedules_course(mock_site_context)
+    check, final = (
+        _child(item) for item in _placements(course) if isinstance(_child(item), Form)
+    )
+    assert isinstance(check, Form)
+    assert isinstance(final, Form)
+
+    assert check.strategy == FormStrategy.QUIZ
+    assert check.quiz_pass_percentage == 80
+    assert check.quiz_show_incorrect is True
+    assert check.max_attempts == 3
+    assert check.retry_wait_minutes == [1, 2]
+    page_sizes = [page.questions.count() for page in check.pages.order_by("order")]
+    assert page_sizes == [3, 3]
+    assert final.strategy == FormStrategy.QUIZ
+    assert final.quiz_pass_percentage == 50
+    assert final.quiz_show_incorrect is True
+
+
+def test_delivery_schedules_reads_as_real_content(mock_site_context):
+    course = ensure_delivery_schedules_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(
