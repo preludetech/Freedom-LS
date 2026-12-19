@@ -1,7 +1,7 @@
 """Seed the browser-QA data set for direct messaging.
 
 Organisations, cohorts and personas: Your Brand (Spring Intake with
-l1/l2/l3 registered for one published demo course, Evening Class with b1, and
+l1/l2/l3 registered for the seeded Warehouse Induction course, Evening Class with b1, and
 gus.herrera@yourbrand.test whose Your Brand Learner row is inactive and who is no longer in Spring
 Intake), Northwind Logistics (Depot Drivers with s1), and the educator accounts edu, edu2, viewer,
 south.admin and org.admin. Every persona's password is its own email address,
@@ -66,7 +66,6 @@ from freedom_ls.comms.models import (
     Message,
     Notification,
 )
-from freedom_ls.content_engine.models import Course
 from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import (
@@ -94,6 +93,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _site_context,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
@@ -102,7 +102,6 @@ from freedom_ls.role_based_permissions.models import (
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
-COURSE_SLUG = "functionality-demo-course-parts"
 DELETED_EMAIL = "dana.pillay@yourbrand.test"
 ORG_ADMIN_EMAIL = "oliver.grant@yourbrand.test"
 KEY_NAMESPACE = uuid.UUID("6f1b8a52-3c1e-4d55-9a0e-0d6c1f4e2b11")
@@ -421,11 +420,7 @@ def _prune_conversations(users: list[User], keep: list[Conversation]) -> None:
 
 
 def _seed(site: Site) -> None:
-    course = Course._base_manager.filter(site=site, slug=COURSE_SLUG).first()
-    if course is None:
-        raise click.ClickException(
-            f"Course {COURSE_SLUG!r} not on {site.name}; run content_save first."
-        )
+    course = ensure_warehouse_induction_course(site)
     north = ensure_your_brand_organisation(site)
     south = ensure_northwind_logistics(site)
     cohort_a = _ensure_cohort(site, north, "Spring Intake")

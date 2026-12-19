@@ -3,8 +3,7 @@ learner's registration as of now, and leaves other learners' rows alone."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
-from typing import cast
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -18,12 +17,8 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
@@ -40,7 +35,6 @@ from freedom_ls.deadlines.models import (
 )
 from freedom_ls.deadlines.queries import open_pause
 from freedom_ls.deadlines.resolver import course_deadlines
-from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -59,13 +53,9 @@ from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
     COHORT_NAME,
-    COURSE_FEEDBACK_ID,
-    KEY_IDEAS_ID,
-    KNOWLEDGE_CHECK_ID,
     PEOPLE_NAMES,
-    WELCOME_ID,
-    WHAT_TO_EXPECT_ID,
 )
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
@@ -83,35 +73,9 @@ def qa_site(mock_site_context) -> Site:
     return site
 
 
-def _parts_course() -> Course:
-    course = cast(
-        Course,
-        CourseFactory(slug="functionality-demo-course-parts", time_limit_days=90),
-    )
-    for title, child_id, due_date, due_time, days in (
-        ("Welcome", WELCOME_ID, None, None, 3),
-        ("What to Expect", WHAT_TO_EXPECT_ID, None, None, 7),
-        ("Key Ideas", KEY_IDEAS_ID, None, time(17, 0), 14),
-        ("Knowledge Check", KNOWLEDGE_CHECK_ID, None, None, 21),
-        ("Course Feedback", COURSE_FEEDBACK_ID, None, None, 30),
-    ):
-        ContentCollectionItemFactory(
-            collection_object=course,
-            child_object=(
-                FormFactory(id=child_id, title=title)
-                if title == "Knowledge Check"
-                else TopicFactory(id=child_id, title=title)
-            ),
-            due_date=due_date,
-            due_time=due_time,
-            due_days_after_registration=days,
-        )
-    return course
-
-
 @pytest.mark.django_db
 def test_seed_strips_qa_residue_and_spares_other_learners(qa_site):
-    parts = _parts_course()
+    parts = ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
     organisation = ensure_your_brand_organisation(qa_site)
     cohort_registration = CohortCourseRegistrationFactory(
@@ -176,7 +140,7 @@ def _seed_record(email: str, course: Course) -> CourseProgress:
 
 @pytest.mark.django_db
 def test_seed_twice_leaves_one_config_row_and_one_override_per_owner(qa_site):
-    _parts_course()
+    ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -196,7 +160,7 @@ def test_seed_twice_leaves_one_config_row_and_one_override_per_owner(qa_site):
 
 @pytest.mark.django_db
 def test_seed_resolves_the_documented_policies_and_restored_time_limit(qa_site):
-    parts = _parts_course()
+    parts = ensure_warehouse_induction_course(qa_site)
     plain = CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -230,7 +194,7 @@ def test_seed_resolves_the_documented_policies_and_restored_time_limit(qa_site):
 def test_seed_builds_solo_feedback_override_open_attempt_and_cohort_completion(
     qa_site,
 ):
-    parts = _parts_course()
+    parts = ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -270,7 +234,7 @@ PAUSE_AND_EXTENSION_EMAILS = (
 
 @pytest.fixture
 def seeded_once(qa_site) -> Course:
-    parts = _parts_course()
+    parts = ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
     call_command("qa_create_deadlines_seed")
     return parts
@@ -419,7 +383,7 @@ def test_rerun_leaves_three_pause_records_in_total(seeded_once):
 
 @pytest.mark.django_db
 def test_seed_twice_makes_one_person_per_email_and_one_cohort(qa_site):
-    _parts_course()
+    ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -432,7 +396,7 @@ def test_seed_twice_makes_one_person_per_email_and_one_cohort(qa_site):
 
 @pytest.mark.django_db
 def test_seed_builds_its_cohort_and_learners_in_your_brand(qa_site):
-    _parts_course()
+    ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -449,7 +413,7 @@ def test_seed_builds_its_cohort_and_learners_in_your_brand(qa_site):
 
 @pytest.mark.django_db
 def test_seed_names_every_person_and_nothing_reads_as_test_data(qa_site):
-    _parts_course()
+    ensure_warehouse_induction_course(qa_site)
     CourseFactory(slug="functionality-demo-show-end-with-topic")
 
     call_command("qa_create_deadlines_seed")
@@ -461,4 +425,26 @@ def test_seed_names_every_person_and_nothing_reads_as_test_data(qa_site):
             users, Cohort._base_manager.filter(name=COHORT_NAME)
         )
         == []
+    )
+
+
+@pytest.mark.django_db
+def test_seed_uses_the_induction_course_and_a_second_run_adds_no_course_content(
+    qa_site,
+):
+    CourseFactory(slug="functionality-demo-show-end-with-topic")
+    call_command("qa_create_deadlines_seed")
+    counts = (
+        Course._base_manager.count(),
+        CoursePart._base_manager.count(),
+        ContentCollectionItem._base_manager.count(),
+    )
+
+    call_command("qa_create_deadlines_seed")
+
+    assert Course._base_manager.filter(slug="warehouse-induction").count() == 1
+    assert counts == (
+        Course._base_manager.count(),
+        CoursePart._base_manager.count(),
+        ContentCollectionItem._base_manager.count(),
     )

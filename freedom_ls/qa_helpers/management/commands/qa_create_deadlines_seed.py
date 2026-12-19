@@ -51,8 +51,9 @@ course form attempts and form sittings, and zeroes their records' percentage, st
 completion and resume pointer, so nothing is completed. The four pause and extension learners are deleted along with
 their records and rebuilt, so their pauses and extensions are rebuilt too.
 
-The demo content must already be loaded (``content_save demo_content <SITE>``); the
-command checks the parts course's defaults and refuses to seed if they differ.
+The parts course is the seeded Warehouse Induction course, which the command builds (or
+re-sets) itself; the plain course is still read from the demo content
+(``content_save demo_content <SITE>``).
 
 Re-running is idempotent and destructive for the nine deadlines learners only.
 
@@ -60,9 +61,8 @@ Usage:
     uv run python manage.py qa_create_deadlines_seed [--site-name DemoDev]
 """
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
-from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import djclick as click
@@ -113,7 +113,9 @@ from freedom_ls.learner_progress.models import (
     TopicProgress,
 )
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import _items
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.your_brand import (
     YOUR_BRAND_NAME,
     ensure_your_brand_organisation,
@@ -122,7 +124,6 @@ from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 SUPERUSER_EMAIL = "demodev@email.com"
-PARTS_SLUG = "functionality-demo-course-parts"
 PLAIN_SLUG = "functionality-demo-show-end-with-topic"
 TIME_ZONE = "Africa/Johannesburg"
 ORG_NAME = YOUR_BRAND_NAME
@@ -143,20 +144,11 @@ GRACE_WINDOW = timedelta(days=3)
 COHORT_REG_DATE = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 SOLO_DAYS_AGO = 100
 
-WELCOME_ID = UUID("0eb87da8-da75-48ee-9477-25a497526ca2")
-WHAT_TO_EXPECT_ID = UUID("bf056825-d56f-4407-a6a2-4442ef4f2938")
-KEY_IDEAS_ID = UUID("bc4c9f84-01a3-4edd-b376-cbc9df2b12a4")
-KNOWLEDGE_CHECK_ID = UUID("eec5dcb1-9f14-4c37-a2a2-df11c3789fea")
-COURSE_FEEDBACK_ID = UUID("bf7051e3-c6b0-417a-b0d0-0c5c2f9f1e66")
-
-#: (child uuid, due_date, due_time, due_days_after_registration) the content must carry.
-EXPECTED_DUE_DEFAULTS: list[tuple[UUID, date | None, time | None, int | None]] = [
-    (WELCOME_ID, None, None, 3),
-    (WHAT_TO_EXPECT_ID, None, None, 7),
-    (KEY_IDEAS_ID, None, time(17, 0), 14),
-    (KNOWLEDGE_CHECK_ID, None, None, 21),
-    (COURSE_FEEDBACK_ID, None, None, 30),
-]
+WELCOME = "Welcome"
+WHAT_TO_EXPECT = "What to Expect"
+KEY_IDEAS = "Key Ideas"
+KNOWLEDGE_CHECK = "Knowledge Check"
+COURSE_FEEDBACK = "Course Feedback"
 
 #: (email, first name, last name) of every learner the seed makes.
 PEOPLE_NAMES: dict[str, tuple[str, str]] = {
@@ -190,28 +182,6 @@ def _get_course(site: Site, slug: str, site_name: str) -> Course:
             f"Course '{slug}' not on site '{site_name}'. Run: "
             f"uv run python manage.py content_save demo_content {site_name}"
         ) from e
-
-
-def _check_content_defaults(course: Course) -> None:
-    """Refuse to seed against content whose deadline defaults differ from the plan."""
-    if course.time_limit_days != 90:
-        raise click.ClickException(
-            f"{course.slug} time_limit_days is {course.time_limit_days}, expected 90."
-        )
-    by_child_id = {item.child_id: item for item in course.viewable_collection_items()}
-    for child_id, due_date, due_time, days in EXPECTED_DUE_DEFAULTS:
-        item = by_child_id.get(child_id)
-        actual = (
-            (item.due_date, item.due_time, item.due_days_after_registration)
-            if item
-            else None
-        )
-        if actual != (due_date, due_time, days):
-            raise click.ClickException(
-                f"{course.slug} item {child_id} due settings {actual}, "
-                f"expected {(due_date, due_time, days)}."
-            )
-    click.echo(f"Content defaults OK on {course.slug} (time limit 90 days).")
 
 
 def _ensure_user(email: str, site: Site, superuser: bool = False) -> User:
@@ -403,11 +373,8 @@ def _delete_owned_configs(
         click.echo(f"{label} removed: {_delete(queryset)}")
 
 
-def _item_with_child(course: Course, child_id: UUID) -> ContentCollectionItem:
-    for item in course.viewable_collection_items():
-        if item.child_id == child_id:
-            return item
-    raise click.ClickException(f"{course.slug} has no item {child_id}.")
+def _item_titled(course: Course, title: str) -> ContentCollectionItem:
+    return _items(course, (title,))[0]
 
 
 def _fixed_override(
@@ -486,9 +453,7 @@ def _seed_states(
         end_course_access=DeadlineSwitch.ON,
         after_access_ended=AfterAccessEnded.OUTLINE_AND_RESULTS,
     )
-    _complete_topic(
-        cohort_record, _item_with_child(parts, WELCOME_ID), site, timezone.now()
-    )
+    _complete_topic(cohort_record, _item_titled(parts, WELCOME), site, timezone.now())
 
     solo_parts_registration, solo_parts_record = solo_parts
     LearnerCourseRegistrationDeadlineConfig._base_manager.create(
@@ -502,9 +467,9 @@ def _seed_states(
         solo_parts_record,
         site,
         today - timedelta(days=1),
-        _item_with_child(parts, COURSE_FEEDBACK_ID),
+        _item_titled(parts, COURSE_FEEDBACK),
     )
-    _open_attempt(solo_parts_record, _item_with_child(parts, KNOWLEDGE_CHECK_ID), site)
+    _open_attempt(solo_parts_record, _item_titled(parts, KNOWLEDGE_CHECK), site)
 
     solo_plain_registration, solo_plain_record = solo_plain
     LearnerCourseRegistrationDeadlineConfig._base_manager.create(
@@ -544,15 +509,15 @@ def _seed_pause_and_extension_states(
         _set_created_at(record, now - PAUSE_RECORD_AGE)
         _complete_topic(
             record,
-            _item_with_child(parts, WELCOME_ID),
+            _item_titled(parts, WELCOME),
             site,
             now - WELCOME_COMPLETED_AGO,
         )
         records[email] = record
 
     paused = records[PAUSED_EMAIL]
-    _complete_topic(paused, _item_with_child(parts, WHAT_TO_EXPECT_ID), site, now)
-    _open_attempt(paused, _item_with_child(parts, KNOWLEDGE_CHECK_ID), site)
+    _complete_topic(paused, _item_titled(parts, WHAT_TO_EXPECT), site, now)
+    _open_attempt(paused, _item_titled(parts, KNOWLEDGE_CHECK), site)
     pause_course(
         paused,
         actor=actor,
@@ -571,7 +536,7 @@ def _seed_pause_and_extension_states(
     resume_course(resumed, actor=actor, reason=SEED_REASON, now=now - timedelta(days=3))
 
     extended = records[EXTENDED_EMAIL]
-    key_ideas = _item_with_child(parts, KEY_IDEAS_ID)
+    key_ideas = _item_titled(parts, KEY_IDEAS)
     for days in (7, 5):
         extend_deadline(
             extended,
@@ -598,9 +563,8 @@ def _seed_pause_and_extension_states(
 def command(site_name: str) -> None:
     """Seed the deadlines QA run on SITE_NAME."""
     site = _get_site(site_name)
-    parts = _get_course(site, PARTS_SLUG, site_name)
+    parts = ensure_warehouse_induction_course(site)
     plain = _get_course(site, PLAIN_SLUG, site_name)
-    _check_content_defaults(parts)
 
     superuser = _ensure_user(SUPERUSER_EMAIL, site, superuser=True)
     tz_config = _ensure_time_zone(site)

@@ -24,12 +24,15 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.learner_management.factories import CohortFactory
-from freedom_ls.learner_management.models import Cohort, StaffMember
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    StaffMember,
+)
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_direct_messaging_scenario import (
-    COURSE_SLUG,
     DELETED_EMAIL,
     PERSONAS,
     _client_key,
@@ -165,9 +168,8 @@ def test_prune_keeps_planned_and_unrelated_conversations(mock_site_context) -> N
     assert stray.pk not in remaining
 
 
-def _site_with_course(name: str) -> None:
-    site = SiteFactory(name=name)
-    CourseFactory(slug=COURSE_SLUG, site=site)
+def _site_named(name: str) -> None:
+    SiteFactory(name=name)
 
 
 def _seeded_persona_sites() -> list[str]:
@@ -179,7 +181,7 @@ def _seeded_persona_sites() -> list[str]:
 
 @pytest.mark.django_db
 def test_forced_site_is_seeded_when_no_site_name_is_given(mock_site_context) -> None:
-    _site_with_course("Pinned")
+    _site_named("Pinned")
     with override_settings(FORCE_SITE_NAME="Pinned"):
         call_command("qa_create_direct_messaging_scenario")
     assert _seeded_persona_sites() == ["Pinned"]
@@ -187,7 +189,7 @@ def test_forced_site_is_seeded_when_no_site_name_is_given(mock_site_context) -> 
 
 @pytest.mark.django_db
 def test_demodev_is_seeded_when_no_site_is_forced(mock_site_context) -> None:
-    _site_with_course("DemoDev")
+    _site_named("DemoDev")
     with override_settings(FORCE_SITE_NAME=None):
         call_command("qa_create_direct_messaging_scenario")
     assert _seeded_persona_sites() == ["DemoDev"]
@@ -196,7 +198,7 @@ def test_demodev_is_seeded_when_no_site_is_forced(mock_site_context) -> None:
 @pytest.mark.django_db
 def test_explicit_site_name_wins_over_the_forced_site(mock_site_context) -> None:
     SiteFactory(name="Pinned")
-    _site_with_course("Chosen")
+    _site_named("Chosen")
     with override_settings(FORCE_SITE_NAME="Pinned"):
         call_command("qa_create_direct_messaging_scenario", "--site-name", "Chosen")
     assert _seeded_persona_sites() == ["Chosen"]
@@ -213,7 +215,7 @@ def test_forced_site_that_does_not_exist_is_reported(mock_site_context) -> None:
 
 @pytest.fixture
 def seeded_site(mock_site_context):
-    _site_with_course("DemoDev")
+    _site_named("DemoDev")
     with override_settings(FORCE_SITE_NAME=None):
         call_command("qa_create_direct_messaging_scenario")
         call_command("qa_create_direct_messaging_scenario")
@@ -265,3 +267,34 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
         name__in=["Your Brand", "Northwind Logistics"]
     )
     assert identities_that_read_as_test_data(users, cohorts, organisations) == []
+
+
+@pytest.mark.django_db
+def test_spring_intake_is_registered_for_the_seeded_induction_course(
+    seeded_site,
+) -> None:
+    registration = CohortCourseRegistration._base_manager.get(
+        cohort__name="Spring Intake"
+    )
+    assert registration.course.slug == "warehouse-induction"
+
+
+@pytest.mark.django_db
+def test_a_second_run_adds_no_courses_course_parts_or_collection_items(
+    seeded_site,
+) -> None:
+    counts = (
+        Course._base_manager.count(),
+        CoursePart._base_manager.count(),
+        ContentCollectionItem._base_manager.count(),
+    )
+
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_direct_messaging_scenario")
+
+    assert counts == (
+        Course._base_manager.count(),
+        CoursePart._base_manager.count(),
+        ContentCollectionItem._base_manager.count(),
+    )
+    assert Course._base_manager.filter(slug="warehouse-induction").count() == 1

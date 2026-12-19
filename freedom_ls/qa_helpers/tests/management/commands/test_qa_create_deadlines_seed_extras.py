@@ -4,7 +4,6 @@ layer configs that would change the deadlines QA run."""
 from __future__ import annotations
 
 from datetime import date, time
-from typing import cast
 
 import pytest
 
@@ -16,11 +15,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
+from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import (
     CourseDeadlineConfigFactory,
@@ -36,9 +31,7 @@ from freedom_ls.deadlines.models import (
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
-    WHAT_TO_EXPECT_ID,
-)
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 pytestmark = pytest.mark.dev_tooling
@@ -56,11 +49,11 @@ def qa_site(mock_site_context) -> Site:
 def test_extras_build_today_item_and_long_course_and_strip_only_scoped_configs(
     qa_site,
 ):
-    parts = cast(Course, CourseFactory(slug="functionality-demo-course-parts"))
-    what_to_expect = ContentCollectionItemFactory(
-        collection_object=parts,
-        child_object=TopicFactory(id=WHAT_TO_EXPECT_ID, title="What to Expect"),
-        due_days_after_registration=7,
+    parts = ensure_warehouse_induction_course(qa_site)
+    what_to_expect = next(
+        item
+        for item in parts.viewable_collection_items()
+        if getattr(item.child, "title", None) == "What to Expect"
     )
     plain = CourseFactory(slug="functionality-demo-show-end-with-topic")
     organisation = ensure_your_brand_organisation(qa_site)
