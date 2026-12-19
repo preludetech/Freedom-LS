@@ -36,6 +36,7 @@ from freedom_ls.content_engine.models import (
     Topic,
 )
 from freedom_ls.form_engine.factories import (
+    FormContentFactory,
     FormFactory,
     FormPageFactory,
     FormQuestionFactory,
@@ -43,6 +44,7 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import (
     Form,
+    FormContent,
     FormPage,
     FormQuestion,
     FormStrategy,
@@ -65,6 +67,15 @@ class QuestionSpec:
     options: Sequence[OptionSpec]
     explanation: str = ""
     type: str = QuestionType.MULTIPLE_CHOICE
+    group: str = ""
+
+
+@dataclass(frozen=True)
+class PassageSpec:
+    """Text a learner reads before the questions that share its ``group``."""
+
+    text: str
+    group: str
 
 
 @dataclass(frozen=True)
@@ -253,6 +264,7 @@ def _ensure_question(
     question.type = spec.type
     question.required = True
     question.explanation = spec.explanation
+    question.group = spec.group
     question.save()
     for option_order, option_spec in enumerate(spec.options):
         _ensure_option(site, question, option_order, option_spec)
@@ -1337,6 +1349,237 @@ def ensure_stock_counting_course(site: Site) -> Course:
         quiz,
         [_CYCLE_COUNTS_PAGE, _COUNTING_A_LOCATION_PAGE, _RECORDING_A_VARIANCE_PAGE],
     )
+    children: list[Topic | Form] = [topic, quiz]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+SHIPPING_DOCUMENTS_TITLE = "Shipping Documents"
+SHIPPING_DOCUMENTS_SLUG = "shipping-documents"
+SHIPPING_DOCUMENTS_TOPIC = "The Papers That Travel With a Load"
+SHIPPING_DOCUMENTS_QUIZ = "Shipping Documents Check"
+
+_PAPERS_THAT_TRAVEL = """\
+# The papers that travel with a load
+
+Every load that leaves the dock carries paper: a delivery note, a bill of lading and,
+for some loads, a customs declaration. The driver, the receiver and the carrier each rely on
+the paper being right.
+
+The quiz that follows draws a different set of questions each time you sit it. Its first
+page draws three of six questions. Its second page draws two of three shipments, and each
+shipment brings its own questions.
+"""
+
+_BILL_OF_LADING_PAGE_QUESTIONS = (
+    QuestionSpec(
+        "What does a bill of lading prove?",
+        (
+            OptionSpec("The carrier has received the goods for carriage", True),
+            OptionSpec("The goods have been paid for", False),
+            OptionSpec("The goods have cleared customs", False),
+        ),
+        "It is the carrier's receipt, and the contract of carriage.",
+    ),
+    QuestionSpec(
+        "Who signs the bill of lading when the load leaves the dock?",
+        (
+            OptionSpec("The driver, for the carrier", True),
+            OptionSpec("The customer's accounts clerk", False),
+        ),
+        "The carrier signs to confirm what it took on.",
+    ),
+    QuestionSpec(
+        "The carton count on the paper is 24 and you load 23. What do you do?",
+        (
+            OptionSpec(
+                "Correct the paper or find the missing carton before release", True
+            ),
+            OptionSpec("Release the load and note it next week", False),
+            OptionSpec("Sign the paper as it stands", False),
+        ),
+        "The paper has to match what is on the truck.",
+    ),
+    QuestionSpec(
+        "Which detail identifies the load on every document?",
+        (
+            OptionSpec("The shipment reference", True),
+            OptionSpec("The driver's phone number", False),
+            OptionSpec("The pallet colour", False),
+        ),
+        "One reference ties the delivery note, the bill and the invoice together.",
+    ),
+    QuestionSpec(
+        "When is a delivery note signed as received?",
+        (
+            OptionSpec("When the receiver has counted the goods in", True),
+            OptionSpec("When the truck arrives at the gate", False),
+        ),
+        "A signature before the count says nothing about what arrived.",
+    ),
+    QuestionSpec(
+        "What should a clean bill of lading show about the goods?",
+        (
+            OptionSpec("That they were loaded in good order", True),
+            OptionSpec("That they were damaged on loading", False),
+            OptionSpec("Nothing about their condition", False),
+        ),
+        "Damage noted at loading makes the bill claused, not clean.",
+    ),
+)
+
+_COLD_CHAIN_GROUP = "cold-chain-load"
+_DANGEROUS_GOODS_GROUP = "dangerous-goods-load"
+_EXPORT_GROUP = "export-load"
+
+_SHIPMENT_PASSAGES_PAGE_CHILDREN = (
+    PassageSpec(
+        "A pallet of chilled dairy leaves for a supermarket depot. The load must stay "
+        "between 2 and 6 degrees and the receiver checks the temperature on arrival.",
+        _COLD_CHAIN_GROUP,
+    ),
+    QuestionSpec(
+        "Where does the temperature requirement for the chilled load appear?",
+        (
+            OptionSpec("On the delivery note and the transport instructions", True),
+            OptionSpec("Only on the pallet label", False),
+        ),
+        "The driver and the receiver both need the limit in writing.",
+        group=_COLD_CHAIN_GROUP,
+    ),
+    QuestionSpec(
+        "The chilled load arrives at 9 degrees. What does the receiver do?",
+        (
+            OptionSpec("Record the reading and refuse the load", True),
+            OptionSpec("Accept it and say nothing", False),
+        ),
+        "A reading outside the limit is recorded and the load is not accepted as sound.",
+        group=_COLD_CHAIN_GROUP,
+    ),
+    PassageSpec(
+        "Six drums of solvent leave for a manufacturer. The drums are a dangerous good, "
+        "so the load travels with a transport document that names the substance and its "
+        "hazard class.",
+        _DANGEROUS_GOODS_GROUP,
+    ),
+    QuestionSpec(
+        "What must the transport document name for the solvent drums?",
+        (
+            OptionSpec("The substance and its hazard class", True),
+            OptionSpec("Only the number of drums", False),
+        ),
+        "Emergency responders read the hazard class first.",
+        group=_DANGEROUS_GOODS_GROUP,
+    ),
+    QuestionSpec(
+        "Who keeps a copy of the dangerous goods document in the cab?",
+        (
+            OptionSpec("The driver", True),
+            OptionSpec("The receiving clerk", False),
+        ),
+        "It has to be within reach if the vehicle is stopped or involved in an incident.",
+        group=_DANGEROUS_GOODS_GROUP,
+    ),
+    PassageSpec(
+        "A container of machine parts leaves for a port to be shipped abroad. Customs at "
+        "the port needs a commercial invoice and an export declaration before it will let "
+        "the container through.",
+        _EXPORT_GROUP,
+    ),
+    QuestionSpec(
+        "Which papers does customs need for the container of machine parts?",
+        (
+            OptionSpec("A commercial invoice and an export declaration", True),
+            OptionSpec("A delivery note alone", False),
+        ),
+        "Without both, the container waits at the port.",
+        group=_EXPORT_GROUP,
+    ),
+    QuestionSpec(
+        "The invoice value and the declaration value differ. What happens first?",
+        (
+            OptionSpec("Customs may hold the container until they agree", True),
+            OptionSpec("The container is released and the gap is ignored", False),
+        ),
+        "A mismatch is the most common reason a container is held.",
+        group=_EXPORT_GROUP,
+    ),
+)
+
+
+def _ensure_passage(
+    site: Site, page: FormPage, order: int, spec: PassageSpec
+) -> FormContent:
+    passage = FormContent._base_manager.filter(
+        site=site, form_page=page, order=order
+    ).first()
+    if passage is None:
+        passage = cast(
+            FormContent,
+            FormContentFactory(site=site, form_page=page, order=order),
+        )
+    passage.content = spec.text
+    passage.group = spec.group
+    passage.save()
+    return passage
+
+
+def _ensure_drawing_page(
+    site: Site,
+    form: Form,
+    order: int,
+    title: str,
+    draw: int,
+    children: Sequence[QuestionSpec | PassageSpec],
+) -> None:
+    """A page that serves ``draw`` of its questions or groups to each sitting."""
+    page = _ensure_page(site, form, order, title)
+    page.draw = draw
+    page.save(update_fields=["draw"])
+    for child_order, child in enumerate(children):
+        if isinstance(child, PassageSpec):
+            _ensure_passage(site, page, child_order, child)
+        else:
+            _ensure_question(site, page, child_order, child)
+
+
+def ensure_shipping_documents_course(site: Site) -> Course:
+    """A course of a topic and a quiz whose pages each draw part of their questions.
+
+    The first page draws three of six questions. The second draws two of three
+    groups, each a passage and two questions.
+    """
+    slug = SHIPPING_DOCUMENTS_SLUG
+    course = _ensure_course(
+        site,
+        SHIPPING_DOCUMENTS_TITLE,
+        slug,
+        description="The papers that travel with a load and what each one proves.",
+        access_config={"access_type": "free"},
+    )
+    topic = _ensure_topic(
+        site,
+        f"{slug}-papers-that-travel",
+        SHIPPING_DOCUMENTS_TOPIC,
+        _PAPERS_THAT_TRAVEL,
+    )
+    quiz = _ensure_form(
+        site,
+        f"{slug}-check",
+        SHIPPING_DOCUMENTS_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        shuffle_questions=True,
+    )
+    _ensure_drawing_page(
+        site, quiz, 0, "Bills of lading", 3, _BILL_OF_LADING_PAGE_QUESTIONS
+    )
+    _ensure_drawing_page(
+        site, quiz, 1, "Papers for a shipment", 2, _SHIPMENT_PASSAGES_PAGE_CHILDREN
+    )
+    save_missing_question_versions(quiz)
     children: list[Topic | Form] = [topic, quiz]
     for order, child in enumerate(children):
         _place(site, course, child, order)

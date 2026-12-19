@@ -16,6 +16,7 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.form_engine.models import (
     Form,
+    FormContent,
     FormPage,
     FormQuestion,
     FormQuestionVersion,
@@ -31,6 +32,8 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
     ASSESSMENT_INTEGRITY_OWN_QUIZ,
     ASSESSMENT_INTEGRITY_TOPIC,
+    SHIPPING_DOCUMENTS_QUIZ,
+    SHIPPING_DOCUMENTS_TOPIC,
     STOCK_COUNTING_QUIZ,
     STOCK_COUNTING_TOPIC,
     ensure_assessment_integrity_course,
@@ -39,6 +42,7 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ensure_receiving_goods_course,
     ensure_safe_lifting_course,
     ensure_safety_programme_application_course,
+    ensure_shipping_documents_course,
     ensure_stock_counting_course,
     ensure_warehouse_induction_course,
 )
@@ -494,6 +498,61 @@ def test_stock_counting_built_twice_is_one_course_with_a_fully_shuffled_quiz(
 
 def test_stock_counting_reads_as_real_content(mock_site_context):
     course = ensure_stock_counting_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_shipping_documents_built_twice_is_one_course_with_two_drawing_pages(
+    mock_site_context,
+):
+    course = ensure_shipping_documents_course(mock_site_context)
+    again = ensure_shipping_documents_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="shipping-documents").count() == 1
+    assert Topic.objects.count() == 1
+    assert Form.objects.count() == 1
+    assert ContentCollectionItem.objects.count() == 2
+    assert FormPage.objects.count() == 2
+    assert FormQuestion.objects.count() == 12
+    assert FormContent.objects.count() == 3
+    topic, quiz = course.viewable_items()
+    assert topic.title == SHIPPING_DOCUMENTS_TOPIC
+    assert quiz.title == SHIPPING_DOCUMENTS_QUIZ
+    assert quiz.strategy == FormStrategy.QUIZ
+    assert quiz.shuffle_questions is True
+
+
+def test_shipping_documents_pages_draw_from_a_pool_and_from_groups(mock_site_context):
+    course = ensure_shipping_documents_course(mock_site_context)
+    quiz = course.viewable_items()[1]
+    pool_page, grouped_page = FormPage.objects.filter(form=quiz).order_by("order")
+
+    assert pool_page.draw == 3
+    assert pool_page.questions.count() == 6
+    assert pool_page.text_items.count() == 0
+    assert grouped_page.draw == 2
+    passages = list(grouped_page.text_items.all())
+    groups = {passage.group for passage in passages}
+    assert len(passages) == 3
+    assert "" not in groups
+    assert len(groups) == 3
+    for group in groups:
+        assert grouped_page.questions.filter(group=group).count() == 2
+    assert grouped_page.questions.filter(group="").count() == 0
+
+
+def test_shipping_documents_reads_as_real_content(mock_site_context):
+    course = ensure_shipping_documents_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(
