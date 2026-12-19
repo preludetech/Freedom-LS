@@ -296,8 +296,8 @@
 
 - Topic: Quizzes
 - Focus: Make each attempt draw a set number of questions, or grouped passages, from a quiz page; how content reaches the site is a link to About loading course content.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-question-pools
-- Start: /courses/functionality-demo-question-pools/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug shipping-documents
+- Start: /courses/shipping-documents/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
