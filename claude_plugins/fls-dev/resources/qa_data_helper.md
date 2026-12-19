@@ -8,7 +8,7 @@ Create data with factory_boy factories (conventions, including the `SiteAwareFac
 
 ## The `qa_helpers` app
 
-QA data scripts, management commands and helpers go in the `qa_helpers` app, commands in `qa_helpers/management/commands/`. A `qa_helpers` command carries no test unless it deletes data. A test for a deleting command carries the `dev_tooling` marker.
+QA data scripts, management commands and helpers go in the `qa_helpers` app, commands in `qa_helpers/management/commands/`. A seed carries a `dev_tooling` test of its re-run (a second run adds no rows, audit entries included) and of its names. Any other `qa_helpers` command carries no test unless it deletes data; a test for a deleting command carries the `dev_tooling` marker.
 
 ## Site-aware data
 
@@ -26,7 +26,9 @@ The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no 
 
 - Organisations: seeds build in Your Brand (`ensure_your_brand_organisation(site)`, slug `your-brand`, from `freedom_ls/qa_helpers/your_brand.py`). A scenario that needs a second organisation uses Northwind Logistics (`ensure_northwind_logistics(site)`, slug `northwind-logistics`, from `freedom_ls/dev_tools/demo_organisations.py`). Both are reused when they exist.
 - People: emails are `first.last@yourbrand.test` with a realistic name, for example `tumelo.sithole@yourbrand.test` (`qa_create_deadlines_seed`) and `lindiwe.dlamini@yourbrand.test` (`qa_create_course_content_preview`). Cohorts read like real ones, for example "Warehouse Induction Cohort" and "Northwind Drivers Cohort".
+- Courses, quizzes, questions and options: titles read like real training content ("Warehouse Induction", "Stock Counting"), never the scenario under test. Flows get their courses from `qa_create_seeded_courses`, which builds the courses in `freedom_ls/qa_helpers/seeded_courses.py`; extend those builders instead of making a second copy of a course.
 - Persona map: where a seed creates a person the map (`.claude/user-docs/personas.md`) names, it creates them under the map's email and name, for example `elena.rossi@yourbrand.test` (`qa_create_direct_messaging_scenario`), `claire.dubois@yourbrand.test` (`qa_create_course_restart_scenario`) and `moses.banda@yourbrand.test` (`qa_create_mark_moderation_scenario`). Read each seed's docstring for its people and cohorts rather than assuming.
+- Example seeds: `uv run python manage.py qa_create_seeded_courses` for the courses alone, then `uv run python manage.py qa_create_fresh_course_learners DemoDev --email rory.flynn@yourbrand.test --course-slug warehouse-induction` for a learner registered on one, or `uv run python manage.py qa_create_direct_messaging_scenario` for educators, learners and conversations.
 - Re-runs: a seed finds its records by email, slug, uuid or cohort name within the organisation, so running it twice makes no second copy. A rename does not break it.
 
 ## A demo site with courses and no users

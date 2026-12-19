@@ -4,7 +4,7 @@
 
 - Topic: Signing in
 - Focus: Sign up with an email address and a password, confirm the email, and reach the dashboard.
-- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email__in=['sam.taylor@yourbrand.test']).delete()"
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email__in=['sam.taylor@yourbrand.test']).delete()"
 - Start: /accounts/signup/
 - Personas:
   - sam | learner | sam.taylor@yourbrand.test | Learning-path-2026 | Sam Taylor  # pragma: allowlist secret
@@ -41,7 +41,7 @@
 
 - Topic: Getting around
 - Focus: Open the Admin Panel from the user menu; not what the dashboard cards count.
-- Seed: none
+- Seed: uv run python manage.py qa_create_seeded_courses
 - Start: /
 - Personas:
   - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
@@ -64,7 +64,7 @@
 - Topic: Getting around
 - Focus: Make a cohort's PDF report, download it, and read each of its pages.
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
-- Start: /educator/cohorts
+- Start: /educator/organisations/your-brand/cohorts
 - Personas:
   - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:
@@ -101,7 +101,7 @@
 - Topic: Courses and content
 - Focus: Open a course's Content tab and see its parts, topics and quizzes; not the Courses list's other columns.
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
-- Start: /educator/courses
+- Start: /educator/organisations/your-brand/courses
 - Personas:
   - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:
@@ -495,7 +495,7 @@
 - Topic: Users and roles
 - Focus: Give a staff member one more role from the Staff page. Leaves out Question bank viewer (the give-access-to-quiz-questions page owns it).
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
-- Start: /educator/staff
+- Start: /educator/organisations/your-brand/staff
 - Personas:
   - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:

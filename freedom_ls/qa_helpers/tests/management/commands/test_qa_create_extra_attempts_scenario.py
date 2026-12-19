@@ -15,6 +15,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     CHANGE_LEARNER_REGISTRATION,
@@ -222,3 +223,13 @@ def test_a_rerun_adds_no_courses_quizzes_or_cohorts(qa_site: Site) -> None:
         Form.objects.count(),
         Cohort.objects.count(),
     ) == counts
+
+
+@pytest.mark.django_db
+def test_a_rerun_writes_no_audit_entries(qa_site: Site) -> None:
+    call_command(COMMAND)
+    entries = AuditLogEntry._base_manager.count()
+
+    call_command(COMMAND)
+
+    assert AuditLogEntry._base_manager.count() == entries

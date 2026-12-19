@@ -12,8 +12,8 @@ Builds, on the named site:
     2026-03-01 10:00 UTC;
   - ``anele.zulu@yourbrand.test``: individual registration for the parts course, its
     record created 100 days before now; plus an individual registration for the plain course;
-  - ``megan.pretorius@yourbrand.test``: an individual parts-course registration made now (its
-    registration and record are deleted and rebuilt on every run);
+  - ``megan.pretorius@yourbrand.test``: an individual parts-course registration whose record
+    is dated now again on every run;
   - ``jabu.mkhize@yourbrand.test``: no registrations or memberships at all;
   - ``ruth.kgosana@yourbrand.test``: individual parts-course registration, its record
     created 100 days before now;
@@ -49,12 +49,15 @@ cohort registration's and the learners' registrations'), then produces these sta
 Every run also strips the five original learners' learner deadline overrides, topic progress,
 course form attempts and form sittings, and zeroes their records' percentage, start,
 completion and resume pointer, so nothing is completed. The four pause and extension learners are deleted along with
-their records and rebuilt, so their pauses and extensions are rebuilt too.
+their records and rebuilt, so their pauses and extensions are rebuilt too, unless all four
+already hold their records: audit entries, notifications and webhook events are
+append-only, so the pauses and extensions are made once and a later run leaves those four
+learners as they are.
 
 The parts course is the seeded Warehouse Induction course and the plain course the seeded
 Receiving Goods course; the command builds (or re-sets) both itself.
 
-Re-running is idempotent and destructive for the nine deadlines learners only.
+Re-running is idempotent and resets the deadlines learners only.
 
 Usage:
     uv run python manage.py qa_create_deadlines_seed [--site-name DemoDev]
@@ -480,6 +483,20 @@ def _seed_states(
     _fixed_override(restored_record, site, today + timedelta(days=30))
 
 
+def _existing_pause_records(
+    parts: Course, users: dict[str, User]
+) -> dict[str, CourseProgress] | None:
+    """Each pause and extension learner's record, or none unless all four have one."""
+    records = {
+        email: CourseProgress._base_manager.filter(
+            learner__user=user, course=parts
+        ).first()
+        for email, user in users.items()
+    }
+    found = {email: record for email, record in records.items() if record is not None}
+    return found if len(found) == len(users) else None
+
+
 def _seed_pause_and_extension_states(
     site: Site,
     parts: Course,
@@ -572,17 +589,12 @@ def command(site_name: str) -> None:
         email: _ensure_user(email, site)
         for email in (PAUSED_EMAIL, PAUSED_OPEN_EMAIL, RESUMED_EMAIL, EXTENDED_EMAIL)
     }
-    seeded_users = [
-        cohort_user,
-        solo_user,
-        fresh_user,
-        none_user,
-        restored_user,
-        *pause_users.values(),
-    ]
+    seeded_users = [cohort_user, solo_user, fresh_user, none_user, restored_user]
+    pause_records = _existing_pause_records(parts, pause_users)
+    if pause_records is None:
+        seeded_users += pause_users.values()
     _strip_progress(seeded_users)
     _delete_owned_configs(cohort_registration, seeded_users)
-    _wipe_enrolment(fresh_user)
     _wipe_enrolment(none_user)
 
     cohort_learner = _learner(cohort_user, organisation, site)
@@ -613,6 +625,7 @@ def command(site_name: str) -> None:
     fresh_record = _record_for(
         fresh_learner, parts, site, learner_registration=fresh_registration
     )
+    _set_created_at(fresh_record, timezone.now())
 
     restored_learner = _learner(restored_user, organisation, site)
     restored_registration = _individual_registration(restored_learner, parts, site)
@@ -632,9 +645,10 @@ def command(site_name: str) -> None:
         (restored_registration, restored_record),
     )
 
-    pause_records = _seed_pause_and_extension_states(
-        site, parts, organisation, pause_users, superuser
-    )
+    if pause_records is None:
+        pause_records = _seed_pause_and_extension_states(
+            site, parts, organisation, pause_users, superuser
+        )
 
     click.echo(f"\nSite time zone: {tz_config.pk} {tz_config}")
     click.echo(

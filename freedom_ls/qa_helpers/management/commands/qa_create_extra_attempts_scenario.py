@@ -35,8 +35,10 @@ The admin (demodev@email.com) gives the extra attempts and restarts the course.
 Sittings are real ``FormProgress`` rows made by the helpers in
 ``qa_seed_attempt_status``.
 
-Idempotent: each run first deletes the course, quizzes, cohort and users it
-owns, then builds them again in the same transaction.
+Audit entries are append-only, so a second run writes nothing: when the course, the
+cohort and every person already exist it reports that the scenario is already seeded.
+A run that finds only some of them deletes what it owns and builds it again in the
+same transaction.
 
 Usage:
     uv run python manage.py qa_create_extra_attempts_scenario
@@ -205,6 +207,17 @@ def _refuse_emails_taken_on_another_site(site: Site) -> None:
         )
 
 
+def _is_seeded(site: Site) -> bool:
+    """Whether the course, the cohort and every person a previous run made all exist."""
+    emails = [person.email for person in PEOPLE]
+    return (
+        Course._base_manager.filter(site=site, slug=COURSE_SLUG).exists()
+        and Cohort._base_manager.filter(site=site, name=COHORT_NAME).exists()
+        and User._base_manager.filter(site=site, email__in=emails).count()
+        == len(emails)
+    )
+
+
 def _teardown(site: Site) -> None:
     """Delete every record a previous run made, children before PROTECTed parents."""
     click.secho("Removing the previous run's records", fg="yellow")
@@ -272,6 +285,12 @@ def command(site_name: str) -> None:
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         _refuse_emails_taken_on_another_site(site)
+        if _is_seeded(site):
+            click.echo(
+                f"The extra attempts scenario is already seeded on {site.name}: "
+                f"{COURSE_SLUG!r} exists and audit entries are append-only."
+            )
+            return
         _teardown(site)
         _seed_and_report(site)
 

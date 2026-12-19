@@ -1,5 +1,5 @@
-"""The deadlines seed strips the QA learners' overrides and completions, rebuilds the fresh
-learner's registration as of now, and leaves other learners' rows alone."""
+"""The deadlines seed strips the QA learners' overrides and completions, dates the fresh
+learner's record as of now, and leaves other learners' rows alone."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
@@ -112,7 +113,7 @@ def test_seed_strips_qa_residue_and_spares_other_learners(qa_site):
         pk=learner_override.pk
     ).exists()
     assert not TopicProgress._base_manager.filter(pk=completion.pk).exists()
-    assert not LearnerCourseRegistration._base_manager.filter(
+    assert LearnerCourseRegistration._base_manager.filter(
         pk=old_registration.pk
     ).exists()
     assert LearnerDeadlineOverride._base_manager.filter(
@@ -442,3 +443,17 @@ def test_seed_uses_the_induction_course_and_a_second_run_adds_no_course_content(
         CoursePart._base_manager.count(),
         ContentCollectionItem._base_manager.count(),
     )
+
+
+@pytest.mark.django_db
+def test_a_rerun_writes_no_audit_entries_or_registrations(qa_site):
+    call_command("qa_create_deadlines_seed")
+    entries = AuditLogEntry._base_manager.count()
+    registrations = LearnerCourseRegistration._base_manager.count()
+
+    call_command("qa_create_deadlines_seed")
+
+    assert (
+        AuditLogEntry._base_manager.count(),
+        LearnerCourseRegistration._base_manager.count(),
+    ) == (entries, registrations)
