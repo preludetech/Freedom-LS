@@ -7,7 +7,7 @@ makes no copies.
 
 Usage:
     uv run python manage.py qa_create_seeded_courses
-    uv run python manage.py qa_create_seeded_courses DemoDev
+    uv run python manage.py qa_create_seeded_courses --site-name DemoDev
 """
 
 import djclick as click
@@ -16,11 +16,11 @@ from freedom_ls.qa_helpers import seeded_courses
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _get_site,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 @click.command()
-@seed_site_name_argument()
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Create or reset every seeded course and print its title and slug."""
     site = _get_site(site_name)

@@ -427,14 +427,14 @@ def command(site_name: str) -> None:
 
     attempts: list[tuple[User, Form, FormProgress]] = []
     for email, first_name, last_name, answer_correctly in COHORT_LEARNERS:
-        learner, _ = _get_or_create_user(site, email, first_name, last_name)
-        _add_member(learner, cohort, site)
+        cohort_learner, _ = _get_or_create_user(site, email, first_name, last_name)
+        _add_member(cohort_learner, cohort, site)
         for course, form in ((types_course, types_form), (no_pct_course, no_pct_form)):
-            _register(learner, course, site, organisation=organisation)
+            _register(cohort_learner, course, site, organisation=organisation)
             attempt = _complete_quiz_attempt(
-                learner, course, form, site, answer_correctly=answer_correctly
+                cohort_learner, course, form, site, answer_correctly=answer_correctly
             )
-            attempts.append((learner, form, attempt))
+            attempts.append((cohort_learner, form, attempt))
 
     click.secho("\n--- Multi-select quiz scoring QA data ---", fg="cyan", bold=True)
     click.secho(f"Site:  {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
