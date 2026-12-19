@@ -11,6 +11,8 @@ from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
 
+from freedom_ls.accounts.models import User
+
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
@@ -19,7 +21,7 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -41,8 +43,14 @@ from freedom_ls.qa_helpers.management.commands.qa_create_quiz_declaration_scenar
     OWN_DECLARATION_QUIZ,
     TOPIC_TITLE,
 )
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
 
 pytestmark = pytest.mark.dev_tooling
+
+PERSONA_MAP = settings.BASE_DIR / ".claude/user-docs/personas.md"
+DEFAULT_EXTRA_COURSE_SLUG = "functionality-demo-shuffled-quiz"
 
 
 @pytest.fixture
@@ -158,3 +166,74 @@ def test_second_run_with_an_extra_course_completes_with_one_registration_per_cou
     )
     assert registrations.filter(course=course).count() == 1
     assert registrations.filter(course=extra_course).count() == 1
+
+
+def _default_course_and_extra_course() -> tuple[Course, Course]:
+    course = cast(Course, CourseFactory(slug=COURSE_SLUG, title="Quiz declarations"))
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title=TOPIC_TITLE)
+    )
+    for title in (OWN_DECLARATION_QUIZ, DEFAULT_DECLARATION_QUIZ):
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=_quiz(title)
+        )
+    extra = cast(
+        Course,
+        CourseFactory(slug=DEFAULT_EXTRA_COURSE_SLUG, title="Shuffled quiz questions"),
+    )
+    return course, extra
+
+
+@pytest.mark.django_db(transaction=True)
+def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
+    qa_site: Site,
+) -> None:
+    course, extra = _default_course_and_extra_course()
+
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+    first_run = set(User._base_manager.values_list("pk", flat=True))
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+
+    users = list(User._base_manager.all())
+    assert {user.pk for user in users} == first_run
+    assert len(users) == 3
+    assert "aisha.khan@yourbrand.test" in {user.email for user in users}
+    assert (
+        identities_that_read_as_test_data(
+            users,
+            courses=[course, extra],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+        )
+        == []
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_signer_of_learner_c_is_their_full_name(qa_site: Site) -> None:
+    _default_course_and_extra_course()
+
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+
+    learner_c = User._base_manager.get(
+        pk=FormProgress._base_manager.filter(
+            form__title=DEFAULT_DECLARATION_QUIZ
+        ).values_list("user", flat=True)[0]
+    )
+    signers = set(FormDeclaration._base_manager.values_list("typed_name", flat=True))
+    assert signers == {f"{learner_c.first_name} {learner_c.last_name}"}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_persona_map_between_runs_leaves_one_user_per_address(
+    qa_site: Site,
+) -> None:
+    _default_course_and_extra_course()
+
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+    call_command("qa_apply_persona_map", str(PERSONA_MAP))
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+
+    emails = list(User._base_manager.values_list("email", flat=True))
+    assert len(emails) == len(set(emails)) == 3
+    assert not [email for email in emails if email.endswith("@persona-map.invalid")]

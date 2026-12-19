@@ -59,6 +59,7 @@ SEEDS: list[tuple[str, tuple[str, ...]]] = [
     ("qa_create_course_content_preview", ()),
     ("qa_create_course_structure_variants", ()),
     ("qa_create_question_access_scenario", ()),
+    ("qa_create_quiz_declaration_scenario", ()),
     (
         "qa_create_fresh_course_learners",
         (

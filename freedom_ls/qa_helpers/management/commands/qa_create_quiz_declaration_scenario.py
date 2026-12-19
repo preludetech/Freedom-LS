@@ -164,9 +164,9 @@ def _learner(
 
 @click.command()
 @seed_site_name_argument()
-@click.option("--email-a", default="qa-decl-a@example.com", show_default=True)
-@click.option("--email-b", default="qa-decl-b@example.com", show_default=True)
-@click.option("--email-c", default="qa-decl-c@example.com", show_default=True)
+@click.option("--email-a", default="aisha.khan@yourbrand.test", show_default=True)
+@click.option("--email-b", default="tendai.moyo@yourbrand.test", show_default=True)
+@click.option("--email-c", default="nokuthula.reid@yourbrand.test", show_default=True)
 @click.option(
     "--extra-course-slug",
     "extra_course_slugs",
@@ -203,11 +203,10 @@ def command(
 
     [record_c] = _learner(site, email_c, password, [course], "C")
     _complete_topic(site, record_c, topic_item)
-    passed = _completed_signed_sitting(record_c, own_item, "QA Decl C", passed=True)
+    signer = record_c.learner.user.display_name
+    passed = _completed_signed_sitting(record_c, own_item, signer, passed=True)
     click.echo(f"  {_describe(passed)}")
-    failed = _completed_signed_sitting(
-        record_c, default_item, "QA Decl C", passed=False
-    )
+    failed = _completed_signed_sitting(record_c, default_item, signer, passed=False)
     click.echo(f"  {_describe(failed)}")
 
     items = list(course.viewable_collection_items())
