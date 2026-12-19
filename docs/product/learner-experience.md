@@ -381,6 +381,6 @@ A paused learner sees the course as paused, until the resume date when there is 
 
 ![The course player while a course is paused](screenshots/learner_course_paused.png)
 
-Closing and ending never remove progress or the registration, and nothing in the product restores access once it has ended. A learner is notified in-app as each deadline approaches, on the day it is due, and when it is missed, once each per deadline; see [notifications](./notifications.md). There are no email or repeat reminders. The [educator interface](./educator-interface.md) shows no overdue, closed or ended items, and Needs attention and reports do not count them. See [roadmap](./roadmap.md#deadlines).
+Closing and ending never remove progress or the registration, and an educator can reopen a closed item or ended access by [extending its deadline](./educator-interface.md#deadlines-and-pauses) past today. A learner is notified in-app as each deadline approaches, on the day it is due, and when it is missed, once each per deadline; see [notifications](./notifications.md). There are no email or repeat reminders. Educators see which deadlines are overdue on a learner's pages, but not that an item has closed or access has ended, and Needs attention and reports count none of them. See [roadmap](./roadmap.md#deadlines).
 
 Authors set due dates and time limits as described in [content editing workflow](./content-editing-workflow.md#course-frontmatter-options); administrators set the site time zone as described in [admin interface](./admin-interface.md#site-time-zone).
