@@ -22,6 +22,7 @@ from django.test import override_settings
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
@@ -133,6 +134,38 @@ def test_strip_roles_leaves_other_users_grants(mock_site_context) -> None:
     assert list(StaffMember._base_manager.values_list("user_id", flat=True)) == [
         bystander.pk
     ]
+
+
+@pytest.mark.django_db
+def test_strip_roles_keeps_the_grants_the_seed_is_about_to_make(
+    mock_site_context,
+) -> None:
+    persona = cast(User, UserFactory(site=mock_site_context))
+    cohort = cast(Cohort, CohortFactory())
+    other_cohort = CohortFactory()
+    kept = cast(
+        ObjectRoleAssignment,
+        ObjectRoleAssignmentFactory(user=persona, target_object=cohort),
+    )
+    ObjectRoleAssignmentFactory(user=persona, target_object=other_cohort)
+
+    _strip_roles(mock_site_context, [persona], keep=[(persona, cohort, kept.role)])
+
+    assert list(ObjectRoleAssignment._base_manager.values_list("pk", flat=True)) == [
+        kept.pk
+    ]
+
+
+@pytest.mark.django_db
+def test_a_rerun_writes_no_audit_entries(mock_site_context) -> None:
+    _site_named("DemoDev")
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_direct_messaging_scenario")
+        entries = AuditLogEntry._base_manager.count()
+
+        call_command("qa_create_direct_messaging_scenario")
+
+    assert AuditLogEntry._base_manager.count() == entries
 
 
 @pytest.mark.django_db

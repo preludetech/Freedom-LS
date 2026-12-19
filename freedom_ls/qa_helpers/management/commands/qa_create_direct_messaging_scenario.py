@@ -41,6 +41,7 @@ With no --site-name the site is FORCE_SITE_NAME, else DemoDev.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import cast
@@ -49,6 +50,7 @@ import djclick as click
 from allauth.account.models import EmailAddress
 from guardian.models import UserObjectPermission
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -101,6 +103,7 @@ from freedom_ls.role_based_permissions.models import (
     SystemRoleAssignment,
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.site_aware_models.models import SiteAwareModelBase
 
 DELETED_EMAIL = "dana.pillay@yourbrand.test"
 ORG_ADMIN_EMAIL = "oliver.grant@yourbrand.test"
@@ -342,12 +345,28 @@ def _echo_delete(label: str, queryset: QuerySet) -> None:
     click.echo(f"  cascade: {queryset.delete()}")
 
 
-def _strip_roles(site: Site, users: list[User]) -> None:
+def _strip_roles(
+    site: Site,
+    users: list[User],
+    keep: Sequence[tuple[User, SiteAwareModelBase, str]] = (),
+) -> None:
     """Remove every grant an earlier run left on the personas, so the grants
-    below are the only ones they hold."""
+    below are the only ones they hold.
+
+    A grant in `keep` stays: assigning it again would add an audit entry, and
+    the audit log is append-only. Their users keep their StaffMember rows, which
+    the grants need."""
+    kept = Q(pk__in=[])
+    for user, target, role in keep:
+        kept |= Q(
+            user=user,
+            content_type=ContentType.objects.get_for_model(target),
+            object_id=str(target.pk),
+            role=role,
+        )
     _echo_delete(
         "object role assignment(s)",
-        ObjectRoleAssignment._base_manager.filter(user__in=users),
+        ObjectRoleAssignment._base_manager.filter(user__in=users).exclude(kept),
     )
     _echo_delete(
         "site role assignment(s)",
@@ -359,7 +378,9 @@ def _strip_roles(site: Site, users: list[User]) -> None:
     )
     _echo_delete(
         "StaffMember row(s)",
-        StaffMember._base_manager.filter(user__in=users),
+        StaffMember._base_manager.filter(user__in=users).exclude(
+            user__in=[user for user, _, _ in keep]
+        ),
     )
     # The guardian rows a grant syncs; deleting the assignment rows above in
     # bulk leaves them behind, still granting view_cohort and friends.
@@ -432,15 +453,19 @@ def _seed(site: Site) -> None:
         for email, (first, last) in PERSONAS.items()
     }
     personas = list(users.values())
-    _strip_roles(site, personas)
+    grants = [
+        (users["elena.rossi@yourbrand.test"], cohort_a, "cohort_admin"),
+        (users["eli.thompson@yourbrand.test"], cohort_b, "cohort_admin"),
+        (users["victor.ahmed@yourbrand.test"], cohort_a, "cohort_viewer"),
+        (users["sidra.patel@yourbrand.test"], south, "organisation_admin"),
+        (users[ORG_ADMIN_EMAIL], north, "organisation_admin"),
+    ]
+    _strip_roles(site, personas, keep=grants)
     _echo_delete(
         "notification(s)", Notification._base_manager.filter(user__in=personas)
     )
-    assign_object_role(users["elena.rossi@yourbrand.test"], cohort_a, "cohort_admin")
-    assign_object_role(users["eli.thompson@yourbrand.test"], cohort_b, "cohort_admin")
-    assign_object_role(users["victor.ahmed@yourbrand.test"], cohort_a, "cohort_viewer")
-    assign_object_role(users["sidra.patel@yourbrand.test"], south, "organisation_admin")
-    assign_object_role(users[ORG_ADMIN_EMAIL], north, "organisation_admin")
+    for user, target, role in grants:
+        assign_object_role(user, target, role)
 
     for email in (
         "lerato.molefe@yourbrand.test",
