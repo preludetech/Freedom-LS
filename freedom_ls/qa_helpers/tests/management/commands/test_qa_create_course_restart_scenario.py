@@ -30,12 +30,14 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import Form, FormStrategy
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.qa_helpers.management.commands.qa_create_course_restart_scenario import (
     C1_SLUG,
     C2_SLUG,
@@ -43,8 +45,12 @@ from freedom_ls.qa_helpers.management.commands.qa_create_course_restart_scenario
     K1_NAME,
     K2_NAME,
     LEARNER_EMAILS,
+    REASON,
+    WEBHOOK_DESCRIPTION,
+    WEBHOOK_URL,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
+    TEST_DATA_PATTERN,
     identities_that_read_as_test_data,
 )
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
@@ -185,3 +191,54 @@ def test_other_your_brand_seeds_leave_its_cohorts_alone(seeded_site: Site) -> No
     assert k1.is_active
     assert CohortMembership.objects.filter(cohort=k1).count() == 3
     assert not CohortMembership.objects.filter(cohort__name=K2_NAME).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_reason_and_webhook_read_as_a_real_organisations(seeded_site: Site) -> None:
+    texts = [REASON, WEBHOOK_DESCRIPTION, WEBHOOK_URL]
+
+    assert [text for text in texts if TEST_DATA_PATTERN.search(text)] == []
+    assert WEBHOOK_URL.split("/")[2].endswith(".invalid")
+
+
+def _registrations(email: str) -> list[LearnerCourseRegistration]:
+    return list(
+        LearnerCourseRegistration._base_manager.filter(
+            learner__user__email=email
+        ).order_by("registered_at", "pk")
+    )
+
+
+def _restart(email: str) -> None:
+    learner = Learner._base_manager.get(user__email=email, site__name="DemoDev")
+    restart_course(
+        learner,
+        Course._base_manager.get(slug=C1_SLUG),
+        actor=User._base_manager.get(email="demodev@email.com"),
+        reason="Returning after a break",
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_rerun_leaves_claire_restartable_and_other_restarts_alone(
+    seeded_site: Site,
+) -> None:
+    claire = "claire.dubois@yourbrand.test"
+    ada = "ada.nwosu@yourbrand.test"
+    _restart(claire)
+    _restart(ada)
+    ada_before = [(r.pk, r.superseded_at) for r in _registrations(ada)]
+    ada_records = CourseProgress._base_manager.filter(learner__user__email=ada).count()
+
+    call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
+
+    [original] = _registrations(claire)
+    assert original.superseded_at is None
+    assert CourseProgress._base_manager.filter(learner__user__email=claire).count() == 1
+    assert [(r.pk, r.superseded_at) for r in _registrations(ada)] == ada_before
+    assert (
+        CourseProgress._base_manager.filter(learner__user__email=ada).count()
+        == ada_records
+    )
+    _restart(claire)
+    assert len(_registrations(claire)) == 2
