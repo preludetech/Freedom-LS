@@ -26,6 +26,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 5b1e0063a
+ends_on: learner's course page
 ---
 
 # How to follow a learner's progress
@@ -176,5 +177,6 @@ any at-risk flags they carry.
 
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md)
 - [How to open a cohort report](open-a-cohort-report.md)
+- [How to change a learner's deadlines](change-a-learners-deadlines.md)
 - [How to message a learner](message-a-learner.md)
 - [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md)

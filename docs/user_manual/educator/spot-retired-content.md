@@ -38,7 +38,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 6be80386d
+captured: 5790fa55c
 ---
 
 # How to spot retired content
@@ -109,14 +109,14 @@ What retiring changes in the numbers:
 2. Under **Summary of learner progress**, find each course's table. Read **Last item completed**
    for a **Retired** badge. Each table lists the cohort's learners with how far they got.
 
-   ![The Warehouse Induction Programme summary table. The last item completed for Yusuf Karim, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
+   ![The Forklift Operator Induction summary table. The last item completed for Ingrid Olsen, Charging the Battery, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
-   *As Amara Okafor: the retired topic What to Expect is out of the item count, so Yusuf Karim shows 1 of 6 items.*
+   *As Amara Okafor: the retired topic Charging the Battery is out of the item count, so Ingrid Olsen shows 2 of 4 items.*
 
    On a phone: the table is wider than the screen. Swipe it to the left to reach **Last item
    completed**.
 
-   ![The Warehouse Induction Programme table on a phone, swiped to the left. What to Expect with its Retired badge is outlined.](../images/educator-spot-retired-content-02-phone.png)
+   ![The Forklift Operator Induction table on a phone, swiped to the left. Charging the Battery with its Retired badge is outlined.](../images/educator-spot-retired-content-02-phone.png)
 
    *As Amara Okafor, on a phone: the learner's name scrolls out of view as you swipe.*
 
@@ -124,7 +124,7 @@ What retiring changes in the numbers:
    reads **Progress as of**, then the day the course was retired. Every figure in the table is
    as it stood that day.
 
-   ![The Receiving Goods Basics summary table. Its heading, with a Retired badge and the line Progress as of 16 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
+   ![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 19 Dec 2026.](../images/educator-spot-retired-content-03.png)
 
    *As Amara Okafor: Yusuf Karim had finished 2 of the course's 7 items when it was retired.*
 
@@ -136,15 +136,15 @@ What retiring changes in the numbers:
    A retired question has a **Retired** badge after its wording. A retired option has one inside its chip, under the question or under
    **Incorrect answers chosen**.
 
-   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, Blue and Green, is outlined.](../images/educator-spot-retired-content-04.png)
+   ![The Stock Handling Quiz confusions table. The row for Where do damaged goods go?, with Retired badges on the question and two options, is outlined.](../images/educator-spot-retired-content-04.png)
 
-   *As Amara Okafor: Green ×1 means one learner chose Green on the retired question.*
+   *As Amara Okafor: Back on the shelf ×2 means two learners chose it on the retired question.*
 
    On a phone: swipe the table to the left to reach **Incorrect answers chosen**.
 
-   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×1 is outlined.](../images/educator-spot-retired-content-04-phone.png)
+   ![The quiz confusions table on a phone, swiped to the left. The chip Back on the shelf, Retired, ×2 is outlined.](../images/educator-spot-retired-content-04-phone.png)
 
-   *As Amara Okafor, on a phone: the question's wording is cut off at the left once the table is swiped.*
+   *As Amara Okafor, on a phone: the wrong answer sits beside the question.*
 
 ## Check a learner's courses
 
@@ -166,7 +166,7 @@ What retiring changes in the numbers:
    The eye icon beside the name opens the learner's quick view instead, and the cohort's
    name opens the cohort's page.
 
-   ![The Learners page searched for Yusuf Karim. The courses column lists Receiving Goods Basics with a Retired badge. The name Yusuf Karim is outlined.](../images/educator-spot-retired-content-06.png)
+   ![The Learners page searched for Yusuf Karim. The courses column lists Cold Store Procedures with a Retired badge. The name Yusuf Karim is outlined.](../images/educator-spot-retired-content-06.png)
 
    *As Amara Okafor: the retired course keeps its progress bar, at 29%.*
 
@@ -180,7 +180,7 @@ What retiring changes in the numbers:
 7. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
    **Retired** badge beside its **Active** status.
 
-   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Receiving Goods Basics row, with Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
+   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Cold Store Procedures row, with Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
 
    *As Amara Okafor: the registration stays active, but Yusuf Karim can't open the course.*
 
@@ -195,7 +195,7 @@ What retiring changes in the numbers:
    **Items** and **Progress** are as they stood when the course was retired. It has no
    **Restart course** button, because the learner can't go back into a retired course.
 
-   ![The Courses panel. The row for Receiving Goods Basics, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
+   ![The Courses panel. The row for Cold Store Procedures, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
 
    *As Amara Okafor: the live courses below it each offer Restart course.*
 

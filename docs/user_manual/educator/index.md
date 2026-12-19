@@ -25,6 +25,9 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to deactivate a learner](deactivate-a-learner.md): Stop a learner's access to your organisation's courses without losing their cohorts, registrations, progress or quiz attempts, and reactivate them when they return.
 - [How to restart a learner's course](restart-a-learners-course.md): Start a learner on a course again from zero, with a required reason, and keep their earlier run on record.
 - [How to read a learner's earlier course run](read-an-earlier-course-run.md): Open the run a learner had before a restart and read its progress, attempts and answers, which can't be changed.
+- [How to change a learner's deadlines](change-a-learners-deadlines.md): Give one learner more time, set them a different due date, or take an extension back.
+- [How to pause a learner's course](pause-a-learners-course.md): Stop the clock on a learner's course while they are away, then resume it with their deadlines moved later.
+- [How to set deadlines for a cohort](set-deadlines-for-a-cohort.md): Give a cohort its own due dates on a course, or give all or some of its learners more time.
 
 ## Reference
 

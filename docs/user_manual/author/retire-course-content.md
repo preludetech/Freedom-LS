@@ -15,7 +15,7 @@ source_files:
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml
-captured: 9cab7f447
+captured: 5790fa55c
 ---
 
 # How to retire course content
@@ -72,14 +72,14 @@ For learners, retired content is gone:
 Educators still see retired content, marked **Retired**, in cohort reports and on each
 learner's page.
 
-![The Warehouse Induction Programme summary table. The last item completed for Yusuf Karim, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
+![The Forklift Operator Induction summary table. The last item completed for Ingrid Olsen, Charging the Battery, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
 *As Amara Okafor, an educator: a retired topic keeps its place in the cohort report, with a Retired badge.*
 
 A retired whole course keeps its section in the cohort report, with a **Retired** badge. Its
 figures stay as they were on the day it was retired, and the report says that date.
 
-![The Receiving Goods Basics summary table. Its heading, with a Retired badge and the line Progress as of 16 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
+![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 19 Dec 2026.](../images/educator-spot-retired-content-03.png)
 
 *As Amara Okafor, an educator: each learner's progress on the retired course, as it stood when it was retired.*
 
