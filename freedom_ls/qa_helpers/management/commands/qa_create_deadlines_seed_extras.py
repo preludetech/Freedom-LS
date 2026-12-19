@@ -55,14 +55,15 @@ from freedom_ls.qa_helpers.management.commands.qa_create_deadline_outline_scenar
 from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
     FRESH_EMAIL,
     ORG_NAME,
-    PLAIN_SLUG,
     WHAT_TO_EXPECT,
-    _get_course,
     _get_site,
     _item_titled,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_receiving_goods_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 END_OF_DAY = time(23, 59)
@@ -191,7 +192,7 @@ def command(site_name: str) -> None:
     """Add the today item, the long-title course and strip layer configs on SITE_NAME."""
     site = _get_site(site_name)
     parts = ensure_warehouse_induction_course(site)
-    plain = _get_course(site, PLAIN_SLUG, site_name)
+    plain = ensure_receiving_goods_course(site)
     learner = _fresh_learner(site)
 
     _today_override(site, learner, parts)

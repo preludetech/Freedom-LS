@@ -51,9 +51,8 @@ course form attempts and form sittings, and zeroes their records' percentage, st
 completion and resume pointer, so nothing is completed. The four pause and extension learners are deleted along with
 their records and rebuilt, so their pauses and extensions are rebuilt too.
 
-The parts course is the seeded Warehouse Induction course, which the command builds (or
-re-sets) itself; the plain course is still read from the demo content
-(``content_save demo_content <SITE>``).
+The parts course is the seeded Warehouse Induction course and the plain course the seeded
+Receiving Goods course; the command builds (or re-sets) both itself.
 
 Re-running is idempotent and destructive for the nine deadlines learners only.
 
@@ -115,7 +114,10 @@ from freedom_ls.learner_progress.models import (
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import _items
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
-from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_receiving_goods_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.qa_helpers.your_brand import (
     YOUR_BRAND_NAME,
     ensure_your_brand_organisation,
@@ -124,7 +126,6 @@ from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 SUPERUSER_EMAIL = "demodev@email.com"
-PLAIN_SLUG = "functionality-demo-show-end-with-topic"
 TIME_ZONE = "Africa/Johannesburg"
 ORG_NAME = YOUR_BRAND_NAME
 COHORT_NAME = "Warehouse Induction Cohort"
@@ -171,16 +172,6 @@ def _get_site(site_name: str) -> Site:
         available = list(Site.objects.values_list("name", flat=True))
         raise click.ClickException(
             f"Site '{site_name}' not found. Available: {available}"
-        ) from e
-
-
-def _get_course(site: Site, slug: str, site_name: str) -> Course:
-    try:
-        return Course._base_manager.get(site=site, slug=slug)
-    except Course.DoesNotExist as e:
-        raise click.ClickException(
-            f"Course '{slug}' not on site '{site_name}'. Run: "
-            f"uv run python manage.py content_save demo_content {site_name}"
         ) from e
 
 
@@ -564,7 +555,7 @@ def command(site_name: str) -> None:
     """Seed the deadlines QA run on SITE_NAME."""
     site = _get_site(site_name)
     parts = ensure_warehouse_induction_course(site)
-    plain = _get_course(site, PLAIN_SLUG, site_name)
+    plain = ensure_receiving_goods_course(site)
 
     superuser = _ensure_user(SUPERUSER_EMAIL, site, superuser=True)
     tz_config = _ensure_time_zone(site)

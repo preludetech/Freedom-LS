@@ -52,7 +52,7 @@
 
 - Topic: Getting around
 - Focus: Open a registered course from the dashboard at the next item; not opening an item from a saved link.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email ines.duarte@yourbrand.test --course-slug functionality-demo-show-end-with-topic
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email ines.duarte@yourbrand.test --course-slug receiving-goods
 - Start: /
 - Personas:
   - learner | learner | ines.duarte@yourbrand.test | manual-pass-2026 | Ines Duarte  # pragma: allowlist secret
@@ -113,8 +113,8 @@
 
 - Topic: Courses and content
 - Focus: Write each media widget into a topic and see what learners get; the course files and how they are loaded are linked to About loading course content, not repeated.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email maria.santos@yourbrand.test --course-slug content-widgets-demo-reference --course-slug functionality-demo-show-end-with-topic
-- Start: /courses/content-widgets-demo-reference/2/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email maria.santos@yourbrand.test --course-slug receiving-goods
+- Start: /courses/receiving-goods/2/
 - Personas:
   - author | author | none | none | Course author
   - mia | learner | maria.santos@yourbrand.test | manual-pass-2026 | Maria Santos  # pragma: allowlist secret

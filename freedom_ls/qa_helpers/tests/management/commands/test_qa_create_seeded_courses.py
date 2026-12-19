@@ -37,9 +37,11 @@ def test_prints_each_course_and_a_second_run_adds_nothing(qa_site, capsys):
 
     assert "Warehouse Induction" in first_output
     assert "warehouse-induction" in first_output
+    assert "Receiving Goods" in first_output
+    assert "receiving-goods" in first_output
     assert counts == (
         Course.objects.count(),
         CoursePart.objects.count(),
         ContentCollectionItem.objects.count(),
     )
-    assert counts[0] == 1
+    assert counts[0] == 2
