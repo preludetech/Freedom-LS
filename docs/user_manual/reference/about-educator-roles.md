@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: a4cb51273
+captured: ded582f1a
 ---
 
 # About educator roles
@@ -66,9 +66,9 @@ Staff with one of these roles are the educators of the learners the role covers.
 
 | Role | Covers | What the person can do |
 | --- | --- | --- |
-| **Cohort viewer** | One cohort | See the cohort's learners and their progress, and download the cohort report. Changes nothing. |
-| **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
-| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff. Change the organisation's settings: its logos, its bio and who its learners can message. |
+| **Cohort viewer** | One cohort | See the cohort's learners, their progress, their deadlines and whether their course is paused, and download the cohort report. Changes nothing, and does not see the reasons given for deadline changes. |
+| **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, change and extend deadlines, pause and resume a learner's course, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
+| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff, including deadlines, extensions and pauses. Change the organisation's settings: its logos, its bio and who its learners can message. |
 | **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
 | **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. Also sees the site-wide entries in each organisation's **Audit log**. |
 

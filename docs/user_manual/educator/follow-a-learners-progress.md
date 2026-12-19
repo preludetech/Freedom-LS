@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5b1e0063a
 ---
 
 # How to follow a learner's progress
@@ -128,18 +128,19 @@ explains how each figure and each flag is worked out.
    *As Amara Okafor: the tabs sit under the learner's name.*
 
 6. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
-   instead. The **Courses** tab lists each course with its status, at-risk flags, progress, items
-   completed and the last item completed.
+   instead. The **Courses** tab lists each course with its status, at-risk flags, next deadline,
+   progress, items completed and the last item completed.
 
-   ![The Courses tab for Warehouse Induction Programme: In progress, Failed most recent quiz, 57%, 4 of 7 items, last completed Knowledge Check. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
+   ![The Courses tab for Warehouse Induction Programme: In progress, Failed most recent quiz, 57%, next deadline 9 Jan 2027, 4 of 7 items, last completed Knowledge Check. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
 
    *As Amara Okafor: the course shows its status, flags, progress and items.*
 
 7. Read the **Progress** card at the top of the learner's course page. It shows the status and
    flags, the progress percentage, items completed, quizzes passed and the last item completed.
-   Under it, **Quiz results** lists each quiz with its attempts, scores and result.
+   Below it, the page shows whether the course is paused, then the learner's deadlines and
+   extensions. **Quiz results**, further down, lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 14 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 17 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
    *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
 
@@ -153,7 +154,7 @@ explains how each figure and each flag is worked out.
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 14 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 17 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 
