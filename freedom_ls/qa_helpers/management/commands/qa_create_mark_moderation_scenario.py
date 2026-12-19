@@ -2,12 +2,12 @@
 
 Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. "Assessment Moderation Practice": a topic, Quiz M, then a topic that stays locked
-   until Quiz M is passed. Quiz M is a QUIZ with pass mark 80 and five
+1. "Private Pilot Ground Theory": a topic, the Airmanship Knowledge Check, then a topic that stays locked
+   until the knowledge check is passed. The check is a QUIZ with pass mark 80 and five
    questions: four option-backed (one correct option each) and one long-text
    question with no correct option, which counts toward the maximum score and
    never scores.
-2. Three learners in the cohort "Moderation Practice Cohort", each with one completed Quiz M
+2. Three learners in the cohort "Private Pilot Theory Cohort", each with one completed check
    sitting made through the product's own attempt, serving and completion code:
 
    - ``mara.jacobs@yourbrand.test``: 3/5 (60%), failed, one question short of
@@ -25,7 +25,7 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
      organisation and ``cohort_viewer`` on the cohort, so it sees the paper
      and the learners but not the control to change a mark.
    - ``sam.khumalo@yourbrand.test`` (Sam Khumalo): ``mark_moderator`` AND a learner
-     in the cohort with one completed 3/5 Quiz M sitting, to try moderating
+     in the cohort with one completed 3/5 check sitting, to try moderating
      their own mark.
    - ``nora.petersen@yourbrand.test`` (Nora Petersen): ``cohort_viewer`` on
      the cohort only, so they open the attempt reviews without
@@ -40,11 +40,14 @@ Usage:
     uv run python manage.py qa_create_mark_moderation_scenario --site-name DemoDev
 """
 
+from datetime import timedelta
 from typing import cast
+from unittest import mock
 
 import djclick as click
 
 from django.contrib.sites.models import Site
+from django.utils import timezone
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
@@ -97,15 +100,15 @@ from freedom_ls.reports.screen_cache import forget_cohort
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
-COURSE_TITLE = "Assessment Moderation Practice"
-COURSE_SLUG = "qa-mark-moderation-course"
-COHORT_NAME = "Moderation Practice Cohort"
-FILE_PATH_ROOT = "qa/mark_moderation"
+COURSE_TITLE = "Private Pilot Ground Theory"
+COURSE_SLUG = "private-pilot-ground-theory"
+COHORT_NAME = "Private Pilot Theory Cohort"
+FILE_PATH_ROOT = "ground_theory"
 
-FIRST_TOPIC_TITLE = "Moderation Practice: Before The Quiz"
-FIRST_TOPIC_SLUG = "qa-mark-moderation-topic-01"
-NEXT_TOPIC_TITLE = "Moderation Practice: After The Quiz"
-NEXT_TOPIC_SLUG = "qa-mark-moderation-topic-02"
+FIRST_TOPIC_TITLE = "Ground Theory: Introduction"
+FIRST_TOPIC_SLUG = "ground-theory-introduction"
+NEXT_TOPIC_TITLE = "Ground Theory: Flight Planning"
+NEXT_TOPIC_SLUG = "ground-theory-flight-planning"
 
 LEARNER = PersonSpec("Failing learner", "mara.jacobs@yourbrand.test", "Mara", "Jacobs")
 PASSER = PersonSpec(
@@ -139,21 +142,21 @@ def _mc(slot: str, text: str, correct: str, *wrong: str) -> QuestionSpec:
 
 
 QUIZ_M = FormSpec(
-    title="Moderation Practice Quiz M",
-    slug="qa-mark-moderation-quiz-m",
+    title="Airmanship Knowledge Check",
+    slug="airmanship-knowledge-check",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=80,
     file_path_root=FILE_PATH_ROOT,
     pages=(
         PageSpec(
-            title="Quiz M questions",
+            title="Airmanship questions",
             questions=(
                 _mc("q1", "Which instrument shows altitude?", "Altimeter", "Compass"),
                 _mc(
                     "q2",
                     "What does VFR stand for?",
                     "Visual Flight Rules",
-                    "Very Fast Rockets",
+                    "Voluntary Flight Rules",
                 ),
                 _mc(
                     "q3", "Which cloud brings thunderstorms?", "Cumulonimbus", "Cirrus"
@@ -202,7 +205,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="A course for moderating a quiz mark.",
+            description="Ground theory for private pilot candidates.",
             file_path=f"{FILE_PATH_ROOT}/courses/{COURSE_SLUG}.md",
             site=site,
         ),
@@ -224,15 +227,15 @@ def _seed_and_report(site: Site) -> None:
     admin = User.objects.get(email=ADMIN_EMAIL)
     assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
 
-    quiz = _build_form(QUIZ_M, site)
+    quiz = _build_quiz_before_the_sittings(site)
     first_topic = _get_or_create_topic(
-        site, FIRST_TOPIC_TITLE, FIRST_TOPIC_SLUG, "# Before the quiz\n"
+        site, FIRST_TOPIC_TITLE, FIRST_TOPIC_SLUG, "# Introduction\n"
     )
     next_topic = _get_or_create_topic(
         site,
         NEXT_TOPIC_TITLE,
         NEXT_TOPIC_SLUG,
-        "# After the quiz\n\nVisible only once Quiz M is passed.\n",
+        "# Flight planning\n\nVisible only once the knowledge check is passed.\n",
     )
     course = _get_or_create_course(site)
     # Every link is written before any viewable_items() read: the course
@@ -285,6 +288,19 @@ def _seed_and_report(site: Site) -> None:
     _report(site, organisation, course, quiz, users, cohort, next_topic)
 
 
+def _build_quiz_before_the_sittings(site: Site) -> BuiltForm:
+    """Build the quiz with the clock set two days back, so its saved question
+    versions predate the sittings, which begin a day ago.
+
+    A saved version is immutable (a database trigger refuses any update) and
+    its saved_at is set on insert, so the only way to date it earlier is to
+    insert it earlier.
+    """
+    built_at = timezone.now() - timedelta(days=2)
+    with mock.patch.object(timezone, "now", return_value=built_at):
+        return _build_form(QUIZ_M, site)
+
+
 def _clear_mark_moderations(
     user: User, course: Course, cohort: Cohort, site: Site
 ) -> None:
@@ -321,8 +337,8 @@ def _report(
     )
     click.echo(f"Course: '{course.title}' /courses/{course.slug}/")
     click.echo(
-        f"  Quiz M is item {_item_index(course, quiz.form)}; the topic after it is "
-        f"item {_item_index(course, next_topic)} (locked until Quiz M is passed)"
+        f"  The knowledge check is item {_item_index(course, quiz.form)}; the topic after it is "
+        f"item {_item_index(course, next_topic)} (locked until the knowledge check is passed)"
     )
     click.echo(f"Cohort: '{cohort.name}' pk={cohort.pk}")
     for label, user in users.items():
@@ -330,6 +346,6 @@ def _report(
     for spec, _plan in SITTING_PLANS:
         for sitting in _sittings_of(users[spec.label], course):
             click.echo(
-                f"{spec.label} Quiz M sitting {sitting.pk}: {_verdict(sitting)}\n"
+                f"{spec.label} knowledge check sitting {sitting.pk}: {_verdict(sitting)}\n"
                 f"  /educator/organisations/{organisation.slug}/quiz-attempts/{sitting.pk}"
             )

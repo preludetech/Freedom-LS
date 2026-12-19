@@ -13,11 +13,21 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.models import FormProgress, FormQuestion, MarkModeration
+from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.form_engine.models import (
+    Form,
+    FormProgress,
+    FormQuestion,
+    FormQuestionVersion,
+    MarkModeration,
+    QuestionOption,
+)
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 # The command reads records that on-commit receivers create mid-run, so the
@@ -28,6 +38,8 @@ LEARNER_EMAIL = "mara.jacobs@yourbrand.test"
 PASSER_EMAIL = "pieter.venter@yourbrand.test"
 SELF_MODERATOR_EMAIL = "sam.khumalo@yourbrand.test"
 FRESH_EMAIL = "fiona.ferreira@yourbrand.test"
+COURSE_SLUG = "private-pilot-ground-theory"
+COHORT_NAME = "Private Pilot Theory Cohort"
 
 
 @pytest.fixture
@@ -69,7 +81,7 @@ def test_the_passing_sitting_meets_the_pass_mark(seeded: Site) -> None:
 def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
     seeded: Site,
 ) -> None:
-    course = Course.objects.get(slug="qa-mark-moderation-course")
+    course = Course.objects.get(slug=COURSE_SLUG)
 
     kinds = [type(item).__name__ for item in course.viewable_items()]
 
@@ -77,7 +89,7 @@ def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
 
 
 def test_the_four_learners_are_in_the_cohort(seeded: Site) -> None:
-    cohort = Cohort.objects.get(name="Moderation Practice Cohort")
+    cohort = Cohort.objects.get(name=COHORT_NAME)
 
     emails = set(
         cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
@@ -182,3 +194,67 @@ def test_a_rerun_clears_the_fresh_learners_mark_moderations_in_place(
     assert not MarkModeration.objects.filter(form_progress=reset).exists()
     assert reset.moderated_scores is None
     assert quiz_verdict(reset.form, reset) is False
+
+
+def test_nothing_the_seed_built_reads_as_test_data(seeded: Site) -> None:
+    course = Course.objects.get(slug=COURSE_SLUG)
+    forms = Form.objects.filter(
+        pk__in=[item.child.pk for item in course.viewable_collection_items()]
+    )
+    topics = Topic.objects.filter(
+        pk__in=[item.child.pk for item in course.viewable_collection_items()]
+    )
+
+    assert (
+        identities_that_read_as_test_data(
+            User.objects.filter(email__endswith="@yourbrand.test"),
+            Cohort.objects.filter(name=COHORT_NAME),
+            courses=[course],
+            topics=topics,
+            forms=forms,
+            form_questions=FormQuestion.objects.filter(form_page__form__in=forms),
+        )
+        == []
+    )
+    option_texts = QuestionOption.objects.filter(
+        question__form_page__form__in=forms
+    ).values_list("text", flat=True)
+    assert not [text for text in option_texts if "Rockets" in text]
+    assert not [form.title for form in forms if "Moderation" in form.title]
+    assert not [
+        page.title
+        for form in forms
+        for page in form.pages.all()
+        if "Quiz M" in page.title
+    ]
+
+
+def test_a_second_run_adds_no_forms_topics_or_versions(seeded: Site) -> None:
+    before = (
+        Form.objects.count(),
+        Topic.objects.count(),
+        FormQuestionVersion.unfiltered.count(),
+        User.objects.count(),
+    )
+
+    call_command("qa_create_mark_moderation_scenario")
+
+    assert (
+        Form.objects.count(),
+        Topic.objects.count(),
+        FormQuestionVersion.unfiltered.count(),
+        User.objects.count(),
+    ) == before
+
+
+def test_every_question_version_predates_the_attempt(seeded: Site) -> None:
+    versions = list(FormQuestionVersion.unfiltered.all())
+    sittings = list(FormProgress.objects.all())
+
+    assert versions
+    assert sittings
+    assert all(
+        version.saved_at < sitting.start_time
+        for version in versions
+        for sitting in sittings
+    )
