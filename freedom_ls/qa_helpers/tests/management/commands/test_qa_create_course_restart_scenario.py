@@ -1,9 +1,6 @@
-"""The restart seed finds its demo items by content uuid, not by title."""
+"""The restart seed builds its two courses from the seeded courses and finds their items by title."""
 
 from __future__ import annotations
-
-from typing import cast
-from uuid import UUID
 
 import pytest
 
@@ -17,19 +14,8 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
-from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.factories import (
-    FormFactory,
-    FormPageFactory,
-    FormQuestionFactory,
-    QuestionOptionFactory,
-)
-from freedom_ls.form_engine.models import Form, FormStrategy
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.form_engine.models import Form, FormQuestion
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -39,8 +25,6 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.qa_helpers.management.commands.qa_create_course_restart_scenario import (
-    C1_SLUG,
-    C2_SLUG,
     EDUCATOR_EMAIL,
     K1_NAME,
     K2_NAME,
@@ -49,6 +33,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_course_restart_scenario
     WEBHOOK_DESCRIPTION,
     WEBHOOK_URL,
 )
+from freedom_ls.qa_helpers.seeded_courses import (
+    DELIVERY_SCHEDULES_SLUG,
+    WAREHOUSE_INDUCTION_SLUG,
+)
 from freedom_ls.qa_helpers.tests.seed_identity import (
     TEST_DATA_PATTERN,
     identities_that_read_as_test_data,
@@ -56,13 +44,6 @@ from freedom_ls.qa_helpers.tests.seed_identity import (
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 pytestmark = pytest.mark.dev_tooling
-
-TOPIC_1 = UUID("4d833e14-c954-4879-80c3-d841528fa2da")
-MID_QUIZ = UUID("9d27cbca-7111-4571-8389-3399645f73d5")
-TOPIC_2 = UUID("af88edc9-edd6-4f81-b0d5-7ea452f3fcd2")
-END_QUIZ = UUID("14d26cf3-4f47-4814-8eeb-eacfa1ef09d0")
-WELCOME = UUID("0eb87da8-da75-48ee-9477-25a497526ca2")
-WHAT_TO_EXPECT = UUID("bf056825-d56f-4407-a6a2-4442ef4f2938")
 
 
 @pytest.fixture
@@ -73,51 +54,11 @@ def qa_site(mock_site_context: object) -> Site:
     return site
 
 
-def _quiz(form_id: UUID, title: str) -> Form:
-    form = cast(
-        Form,
-        FormFactory(
-            id=form_id,
-            title=title,
-            strategy=FormStrategy.QUIZ,
-            quiz_pass_percentage=50,
-        ),
-    )
-    page = FormPageFactory(form=form)
-    question = FormQuestionFactory(form_page=page)
-    QuestionOptionFactory(question=question, correct=True, value="right")
-    QuestionOptionFactory(question=question, correct=False, value="wrong")
-    return form
-
-
-def _course(slug: str, children: list) -> Course:
-    course = cast(Course, CourseFactory(slug=slug))
-    for child in children:
-        ContentCollectionItemFactory(collection_object=course, child_object=child)
-    return course
-
-
 SEED_EMAILS = [*LEARNER_EMAILS, EDUCATOR_EMAIL]
 
 
 def _build_course_content() -> None:
     UserFactory(email="demodev@email.com", superuser=True)
-    _course(
-        C1_SLUG,
-        [
-            TopicFactory(id=TOPIC_1, title="Renamed opener"),
-            _quiz(MID_QUIZ, "Renamed middle check"),
-            TopicFactory(id=TOPIC_2, title="Renamed follow-up"),
-            _quiz(END_QUIZ, "Renamed final check"),
-        ],
-    )
-    _course(
-        C2_SLUG,
-        [
-            TopicFactory(id=WELCOME, title="Renamed greeting"),
-            TopicFactory(id=WHAT_TO_EXPECT, title="Renamed outlook"),
-        ],
-    )
 
 
 @pytest.fixture
@@ -130,8 +71,8 @@ def seeded_site(qa_site: Site) -> Site:
 
 # transaction=True so commit hooks run inside the command, as they do on a real database.
 @pytest.mark.django_db(transaction=True)
-def test_seed_finds_items_by_uuid_whatever_their_titles(seeded_site: Site) -> None:
-    assert Form.objects.get(pk=END_QUIZ).time_limit_minutes == 5
+def test_seed_builds_both_courses_and_times_the_final_quiz(seeded_site: Site) -> None:
+    assert Form.objects.get(title="Final Assessment").time_limit_minutes == 5
     assert LearnerCourseRegistration._base_manager.filter(
         learner__user__email="ada.nwosu@yourbrand.test"
     ).exists()
@@ -213,7 +154,7 @@ def _restart(email: str) -> None:
     learner = Learner._base_manager.get(user__email=email, site__name="DemoDev")
     restart_course(
         learner,
-        Course._base_manager.get(slug=C1_SLUG),
+        Course._base_manager.get(slug=DELIVERY_SCHEDULES_SLUG),
         actor=User._base_manager.get(email="demodev@email.com"),
         reason="Returning after a break",
     )
@@ -242,3 +183,32 @@ def test_a_rerun_leaves_claire_restartable_and_other_restarts_alone(
     )
     _restart(claire)
     assert len(_registrations(claire)) == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_second_run_adds_no_courses_or_items(seeded_site: Site) -> None:
+    slugs = [DELIVERY_SCHEDULES_SLUG, WAREHOUSE_INDUCTION_SLUG]
+    courses_before = Course.objects.count()
+    items_before = ContentCollectionItem.objects.count()
+
+    call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
+
+    assert Course.objects.count() == courses_before == 2
+    assert ContentCollectionItem.objects.count() == items_before
+    assert sorted(Course.objects.values_list("slug", flat=True)) == sorted(slugs)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_courses_the_seed_built_read_as_real(seeded_site: Site) -> None:
+    courses = Course.objects.all()
+
+    assert (
+        identities_that_read_as_test_data(
+            [],
+            courses=courses,
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )

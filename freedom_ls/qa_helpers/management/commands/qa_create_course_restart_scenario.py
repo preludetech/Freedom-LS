@@ -1,13 +1,13 @@
 """Seed the browser-QA data set for restarting a learner's course.
 
-Run ``content_save ./demo_content DemoDev`` first. In the Your Brand
-organisation this builds, through the services the
+Builds the two seeded courses it needs, then, in the Your Brand
+organisation, builds through the services the
 educator interface uses (``register_for_course``, ``add_to_cohort``,
 ``register_cohort_for_course``, ``deactivate_registration``):
 
-* C1, ``functionality-demo-show-end-with-quiz`` (two topics, two quizzes), with
-  a time limit set on its end quiz (the fifth item).
-* C2, ``functionality-demo-course-parts``.
+* C1, Reading Delivery Schedules (two topics, two quizzes), with
+  a time limit set on its end quiz (the fourth item).
+* C2, Warehouse Induction.
 * Individual C1 registrations: Ada (100%, passed quizzes), Ben (50%: a failed
   then a passed sitting of the mid quiz), Cleo (untouched), Gia (75%, an open
   timed end quiz sitting with one answer saved, started now), Hal
@@ -36,7 +36,6 @@ Usage:
 from __future__ import annotations
 
 from typing import cast
-from uuid import UUID
 
 import djclick as click
 from allauth.account.models import EmailAddress
@@ -48,7 +47,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.deadlines.factories import (
     CohortDeadlineConfigFactory,
     CohortDeadlineOverrideFactory,
@@ -91,9 +90,6 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort,
 )
-from freedom_ls.qa_helpers.management.commands.qa_create_dev_org_baseline import (
-    _course,
-)
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
     _site_context,
@@ -103,6 +99,10 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_topic,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_delivery_schedules_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.webhooks.config import config as webhooks_config
@@ -111,21 +111,15 @@ from freedom_ls.webhooks.models import WebhookEndpoint
 
 PASSWORD = "qa-password-123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 ADMIN_EMAIL = "demodev@email.com"
-C1_SLUG = "functionality-demo-show-end-with-quiz"
-C2_SLUG = "functionality-demo-course-parts"
-# Items are found by the content uuid in the demo files' front matter, so a
-# title change in the demo content does not break the seed.
+# Items are found by title, in the order the seeded courses place them.
 TOPIC_1, MID_QUIZ, TOPIC_2, END_QUIZ = (
-    UUID("4d833e14-c954-4879-80c3-d841528fa2da"),
-    UUID("9d27cbca-7111-4571-8389-3399645f73d5"),
-    UUID("af88edc9-edd6-4f81-b0d5-7ea452f3fcd2"),
-    UUID("14d26cf3-4f47-4814-8eeb-eacfa1ef09d0"),
+    "Delivery Windows",
+    "Schedule Check",
+    "Reading a Schedule Line",
+    "Final Assessment",
 )
 C1_ALL = (TOPIC_1, MID_QUIZ, TOPIC_2, END_QUIZ)
-C2_PART_WAY = (
-    UUID("0eb87da8-da75-48ee-9477-25a497526ca2"),
-    UUID("bf056825-d56f-4407-a6a2-4442ef4f2938"),
-)
+C2_PART_WAY = ("Welcome", "What to Expect")
 K1_NAME, K2_NAME = "Winter Intake", "Night School"
 EDUCATOR_EMAIL = "kim.tanaka@yourbrand.test"
 WEBHOOK_DESCRIPTION = "Learning records sync: all events"
@@ -207,18 +201,18 @@ def _reopen_original_run(learner: Learner, course: Course) -> None:
                 previous.save(update_fields=["superseded_at"])
 
 
-def _items(
-    course: Course, content_ids: tuple[UUID, ...]
-) -> list[ContentCollectionItem]:
-    """The course's viewable items whose content has these uuids, in the order given."""
-    by_id = {item.child_id: item for item in course.viewable_collection_items()}
-    missing = [str(content_id) for content_id in content_ids if content_id not in by_id]
+def _items(course: Course, titles: tuple[str, ...]) -> list[ContentCollectionItem]:
+    """The course's viewable items with these titles, in the order given."""
+    by_title = {
+        cast(Topic | Form, item.child).title: item
+        for item in course.viewable_collection_items()
+    }
+    missing = [title for title in titles if title not in by_title]
     if missing:
         raise click.ClickException(
-            f"{course.slug} has no item(s) with content uuid {missing}. "
-            f"Items: {[str(content_id) for content_id in by_id]}"
+            f"{course.slug} has no item(s) titled {missing}. Items: {list(by_title)}"
         )
-    return [by_id[content_id] for content_id in content_ids]
+    return [by_title[title] for title in titles]
 
 
 def _record(learner: Learner, course: Course) -> CourseProgress:
@@ -242,13 +236,13 @@ def _progress(
     site: Site,
     learner: Learner,
     course: Course,
-    content_ids: tuple[UUID, ...],
+    titles: tuple[str, ...],
     *,
     finish: bool = False,
 ) -> CourseProgress:
-    """Complete the items with these content uuids in order (quizzes passed), skipping done ones."""
+    """Complete the items with these titles in order (quizzes passed), skipping done ones."""
     record = _record(learner, course)
-    for item in _items(course, content_ids):
+    for item in _items(course, titles):
         if isinstance(item.child, Form):
             if not _completed_sittings(record, item):
                 _complete_form(site, record, item)
@@ -382,8 +376,8 @@ def _webhook(site: Site) -> WebhookEndpoint:
 def _seed(site: Site, time_limit: int) -> None:
     org = ensure_your_brand_organisation(site)
     admin = User._base_manager.get(email=ADMIN_EMAIL)
-    c1 = _course(site, C1_SLUG)
-    c2 = _course(site, C2_SLUG)
+    c1 = ensure_delivery_schedules_course(site)
+    c2 = ensure_warehouse_induction_course(site)
     end_quiz = cast(Form, _items(c1, (END_QUIZ,))[0].child)
     Form._base_manager.filter(pk=end_quiz.pk).update(time_limit_minutes=time_limit)
 
