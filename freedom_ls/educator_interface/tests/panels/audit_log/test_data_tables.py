@@ -82,6 +82,10 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
+from freedom_ls.role_based_permissions.utils import (
+    assign_object_role,
+    delete_role_rows_for,
+)
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
@@ -1511,3 +1515,48 @@ def test_the_audit_log_names_live_actors_within_a_query_budget(
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 5
+
+
+def _role_removed_target_cell(organisation: Organisation) -> str:
+    content = get_interface_page(
+        organisation, "audit-log", organisation_admin_viewer(organisation)
+    )
+    document = lxml.html.fromstring(content)
+    (cell,) = [
+        row.cssselect("td")[4]
+        for row in document.cssselect("tbody tr:not([data-row-detail])")
+        if "Role removed" in _visible_text(row)
+    ]
+    return str(lxml.html.tostring(cell, encoding="unicode"))
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+def test_a_role_removed_row_shows_the_existing_users_initials() -> None:
+    organisation = OrganisationFactory()
+    person = cast(User, UserFactory(first_name="Zed", last_name="Quill"))
+    assign_object_role(person, organisation, "organisation_admin")
+    delete_role_rows_for(organisation)
+
+    cell = _role_removed_target_cell(organisation)
+
+    assert "panel-avatar-" in cell
+    assert ">ZQ<" in cell.replace(" ", "").replace("\n", "")
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+def test_a_role_removed_row_for_a_deleted_user_shows_the_stored_name_and_neutral_icon() -> (
+    None
+):
+    organisation = OrganisationFactory()
+    person = cast(User, UserFactory(first_name="Zed", last_name="Quill"))
+    assign_object_role(person, organisation, "organisation_admin")
+    delete_role_rows_for(organisation)
+    stored_name = person.display_name
+    person.delete()
+
+    cell = _role_removed_target_cell(organisation)
+
+    assert stored_name in cell
+    assert "panel-avatar-" not in cell
