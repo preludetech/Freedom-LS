@@ -1,5 +1,7 @@
 """The multi-select quiz scoring seed builds in Your Brand and is safe to run twice."""
 
+import re
+
 import pytest
 
 from django.contrib.sites.models import Site
@@ -12,13 +14,22 @@ if app_not_installed("freedom_ls.qa_helpers"):
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.models import Form, FormProgress
+from freedom_ls.form_engine.models import (
+    Form,
+    FormPage,
+    FormProgress,
+    FormQuestion,
+    QuestionOption,
+)
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
     LearnerCourseRegistration,
 )
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.management.commands import (
+    qa_create_form_question_types as types_seed,
+)
 from freedom_ls.qa_helpers.management.commands import (
     qa_create_multiselect_quiz_scoring as seed,
 )
@@ -85,5 +96,29 @@ def test_the_data_is_in_your_brand(seeded_site: Site) -> None:
 def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
     users = User.objects.filter(email__in=SEED_EMAILS)
     cohorts = Cohort.objects.filter(name=seed.COHORT_NAME)
+    courses = Course.objects.filter(
+        slug__in=[seed.NO_PCT_COURSE_SLUG, types_seed.COURSE_SLUG]
+    )
+    forms = Form.objects.filter(slug__in=[seed.NO_PCT_FORM_SLUG, types_seed.FORM_SLUG])
+    questions = FormQuestion.objects.filter(form_page__form__in=forms)
 
-    assert identities_that_read_as_test_data(users, cohorts) == []
+    assert (
+        identities_that_read_as_test_data(
+            users, cohorts, courses=courses, forms=forms, form_questions=questions
+        )
+        == []
+    )
+
+
+def test_pages_and_options_read_as_real_text(seeded_site: Site) -> None:
+    texts = [
+        *FormPage.objects.values_list("title", "slug"),
+        *QuestionOption.objects.values_list("text"),
+    ]
+
+    assert [
+        text
+        for row in texts
+        for text in row
+        if re.search(r"QA|qa-|option [A-C]\b|MC |No-pct", text)
+    ] == []

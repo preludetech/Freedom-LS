@@ -91,24 +91,24 @@ from freedom_ls.role_based_permissions.utils import assign_object_role
 
 LEARNER_EMAIL = "demodev_quizqa@email.com"
 
-NO_PCT_COURSE_TITLE = "Quiz Without Pass Percentage"
-NO_PCT_COURSE_SLUG = "qa-quiz-no-pass-pct-course"
+NO_PCT_COURSE_TITLE = "Warehouse Safety Briefing"
+NO_PCT_COURSE_SLUG = "warehouse-safety-briefing"
 
-NO_PCT_FORM_TITLE = "Quiz Without Pass Percentage Form"
-NO_PCT_FORM_SLUG = "qa-quiz-no-pass-pct-form"
+NO_PCT_FORM_TITLE = "Warehouse Safety Check"
+NO_PCT_FORM_SLUG = "warehouse-safety-check"
 
-NO_PCT_PAGE_TITLE = "No Pass Percentage Page"
-NO_PCT_PAGE_SLUG = "qa-no-pass-pct-page"
+NO_PCT_PAGE_TITLE = "Safe lifting"
+NO_PCT_PAGE_SLUG = "safe-lifting"
 
-NO_PCT_CHECKBOX_QUESTION = "Which two of these are correct? (no pass mark set)"
-NO_PCT_MC_QUESTION = "Pick the one correct answer (no pass mark set)"
+NO_PCT_CHECKBOX_QUESTION = "Which two of these are safe lifting practices?"
+NO_PCT_MC_QUESTION = "How should you move a load too heavy for one person?"
 
 NO_PCT_CHECKBOX_OPTIONS: list[tuple[str, bool]] = [
-    ("No-pct checkbox option A", True),
-    ("No-pct checkbox option B", True),
-    ("No-pct checkbox option C", False),
+    ("Bend your knees and keep the load close", True),
+    ("Check the route is clear before you lift", True),
+    ("Twist your back to turn with the load", False),
 ]
-COHORT_NAME = "Multi-Select Quiz Scoring Cohort"
+COHORT_NAME = "Warehouse and customer service team"
 EDUCATOR_EMAIL = "thandi.mahlangu@yourbrand.test"
 
 # (email, first name, last name, answer every option-question correctly?)
@@ -118,9 +118,9 @@ COHORT_LEARNERS: list[tuple[str, str, str, bool]] = [
 ]
 
 NO_PCT_MC_OPTIONS: list[tuple[str, bool]] = [
-    ("No-pct MC option A", True),
-    ("No-pct MC option B", False),
-    ("No-pct MC option C", False),
+    ("Ask a colleague to help or use a trolley", True),
+    ("Lift it quickly to get it over with", False),
+    ("Drag it along the floor", False),
 ]
 
 
@@ -178,10 +178,7 @@ def _get_or_create_no_pct_course(site: Site) -> Course:
         CourseFactory(
             title=NO_PCT_COURSE_TITLE,
             slug=NO_PCT_COURSE_SLUG,
-            description=(
-                "Dedicated course for QA of quiz results when no pass "
-                "percentage is configured."
-            ),
+            description="The safety rules for lifting and moving stock in the warehouse.",
             site=site,
         ),
     )

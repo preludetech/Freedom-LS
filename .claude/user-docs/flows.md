@@ -346,7 +346,7 @@
 - Topic: Quizzes
 - Focus: Set the pass mark a quiz attempt must reach, and see what learners see when an attempt passes, fails or the quiz has no pass mark.
 - Seed: uv run python manage.py qa_create_multiselect_quiz_scoring
-- Start: /courses/qa-question-types-course/1/complete
+- Start: /courses/complaint-handling-essentials/1/complete
 - Personas:
   - author | author | none | none | Course author
   - quinn | learner | grace.mokoena@yourbrand.test | grace.mokoena@yourbrand.test | Grace Mokoena  # pragma: allowlist secret
