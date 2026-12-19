@@ -81,7 +81,6 @@ def test_flow_map_has_entries() -> None:
     assert load_flow_map()
 
 
-@pytest.mark.xfail(strict=True, reason="some flows still start on demo courses")
 def test_no_flow_seeds_or_starts_on_a_demo_course() -> None:
     offenders = {
         entry.name: DEMO_COURSE_SLUG.findall(" ".join([*entry.seeds, entry.start]))

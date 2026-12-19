@@ -66,8 +66,10 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
     ASSESSMENT_INTEGRITY_OWN_QUIZ,
     ASSESSMENT_INTEGRITY_TOPIC,
+    LOADING_DOCK_SLUG,
     STOCK_COUNTING_SLUG,
     ensure_assessment_integrity_course,
+    ensure_loading_dock_course,
     ensure_stock_counting_course,
 )
 
@@ -167,9 +169,12 @@ def _learner(
 
 
 def _extra_course(site: Site, slug: str) -> Course:
-    """The seeded Stock Counting course, built when asked for; any other slug must exist."""
+    """A seeded course (Stock Counting, Loading Dock Safety), built when asked for; any
+    other slug must exist."""
     if slug == STOCK_COUNTING_SLUG:
         return ensure_stock_counting_course(site)
+    if slug == LOADING_DOCK_SLUG:
+        return ensure_loading_dock_course(site)
     return _get_course(site, slug)
 
 

@@ -213,3 +213,15 @@ def test_seed_runs_with_no_demo_course_and_learner_c_has_a_pass_and_a_fail(
         OWN_DECLARATION_QUIZ: True,
         DEFAULT_DECLARATION_QUIZ: False,
     }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_loading_dock_extra_course_is_built_when_it_does_not_exist(
+    qa_site: Site,
+) -> None:
+    _run("loading-dock-safety")
+
+    assert Course.objects.filter(slug="loading-dock-safety").count() == 1
+    assert LearnerCourseRegistration.objects.filter(
+        learner__user__email="qa-a@example.com", course__slug="loading-dock-safety"
+    ).exists()
