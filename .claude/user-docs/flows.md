@@ -17,7 +17,7 @@
 
 - Topic: Signing in
 - Focus: Choose a new password through the link emailed to the learner.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email rory.flynn@yourbrand.test --course-slug functionality-demo-course-parts
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email rory.flynn@yourbrand.test --course-slug warehouse-induction
 - Start: /accounts/login/
 - Personas:
   - rory | learner | rory.flynn@yourbrand.test | manual-pass-2026 | Rory Flynn  # pragma: allowlist secret
@@ -163,7 +163,7 @@
 
 - Topic: Learner progress
 - Focus: Find a learner and read their progress on one course: the Progress card, Quiz results and the dated Completed items. Leaves out opening a quiz attempt.
-- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "Intake October 2027" --num-learners 9 --course-slug functionality-demo-course-parts --num-flagged 3 --organisation-slug your-brand
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_report_cohort --cohort-name "Intake October 2027" --num-learners 9 --course-slug warehouse-induction --num-flagged 3 --organisation-slug your-brand
 - Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
