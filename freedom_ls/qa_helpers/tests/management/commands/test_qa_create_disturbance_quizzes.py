@@ -11,7 +11,8 @@ if app_not_installed("freedom_ls.qa_helpers"):
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_engine.models import Course
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.models import Course, CoursePart
 from freedom_ls.form_engine.factories import FormQuestionFactory
 from freedom_ls.form_engine.models import (
     Form,
@@ -19,7 +20,11 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     FormQuestionVersion,
 )
-from freedom_ls.learner_management.models import Cohort, LearnerCourseRegistration
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortMembership,
+    LearnerCourseRegistration,
+)
 from freedom_ls.qa_helpers.management.commands import (
     qa_create_disturbance_quizzes as seed,
 )
@@ -31,6 +36,7 @@ from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 
 COHORT_NAME = "Timed Quiz Practice Cohort"
+LEARNER_EMAIL = "david.botha@yourbrand.test"
 COHORT_COURSE_SLUG = "disturbance-cohort-course"
 
 
@@ -106,7 +112,40 @@ def test_a_question_left_without_a_version_gains_one_on_the_next_run(
     assert FormQuestionVersion.unfiltered.filter(question=question).count() == 1
 
 
+def test_the_registered_learner_is_the_flow_persona(seeded_site: Site) -> None:
+    registrations = LearnerCourseRegistration.objects.filter(
+        course__slug=seed.COURSE_SLUG
+    )
+
+    assert [r.learner.user.email for r in registrations] == [LEARNER_EMAIL]
+    assert not LearnerCourseRegistration.objects.filter(
+        learner__user__email="demodev@email.com"
+    ).exists()
+    assert not CohortMembership.objects.filter(
+        learner__user__email="demodev@email.com"
+    ).exists()
+    assert CohortMembership.objects.filter(
+        learner__user__email=LEARNER_EMAIL, cohort__name=COHORT_NAME
+    ).exists()
+
+
 def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
     cohorts = Cohort.objects.filter(name=COHORT_NAME)
+    users = User.objects.filter(email=LEARNER_EMAIL)
+    courses = Course.objects.filter(slug=seed.COURSE_SLUG)
+    forms = Form.objects.filter(slug__in=[spec.slug for spec in seed.QUIZZES])
+    questions = FormQuestion.objects.filter(form_page__form__in=forms)
+    pages = FormPage.objects.filter(form__in=forms)
+    parts = CoursePart.objects.filter(slug=seed.PART_SLUG)
 
-    assert identities_that_read_as_test_data([], cohorts) == []
+    assert (
+        identities_that_read_as_test_data(
+            users,
+            cohorts,
+            courses=[*courses, *parts],
+            forms=forms,
+            form_questions=questions,
+        )
+        == []
+    )
+    assert [p.title for p in pages if "QA" in p.title or "qa-" in p.slug] == []
