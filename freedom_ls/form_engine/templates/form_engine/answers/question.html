@@ -1,23 +1,18 @@
 {% load fls_base_filters %}
 {% comment %}
-One question as a reader sees it once it is answered: its number, id and text,
+One question as a reader sees it once it is answered: its number and text,
 then the answer. Never a form field: a disabled field looks editable.
 
 Reads: question, question_positions, existing_answers, sitting_path (for
 {% question_options %}), plus the answer-key flag options.html reads.
 
-The heading reads "n. question text", with the question id on its own line
-under the text, small, muted and monospace.
+The heading reads "n. question text".
 {% endcomment %}
 <div class="flex flex-col gap-3" data-testid="answered-question">
     <div class="flex gap-1 font-semibold text-on-surface">
         {% with position=question_positions|get_dict_item:question.id %}<span class="flex-none">{{ position }}.</span>{% endwith %}
-        <div class="flex min-w-0 flex-col gap-0.5">
-            <div class="[&>p:first-child]:mt-0 [&>p:last-child]:mb-0"
-                 data-testid="question-text">{{ question.rendered_question }}</div>
-            <code class="break-all font-mono text-xs font-normal text-muted"
-                  data-testid="question-id">{{ question.id }}</code>
-        </div>
+        <div class="min-w-0 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0"
+             data-testid="question-text">{{ question.rendered_question }}</div>
     </div>
     {% with answer=existing_answers|get_dict_item:question.id %}
         {% if question.type == "multiple_choice" or question.type == "dropdown" %}

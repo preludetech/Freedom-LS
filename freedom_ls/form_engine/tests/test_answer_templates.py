@@ -65,26 +65,14 @@ def _rows(document: lxml.html.HtmlElement) -> list[str]:
     ]
 
 
-def test_the_question_shows_its_number_id_and_text() -> None:
+def test_the_question_shows_its_number_and_text_but_not_its_id() -> None:
     question = _question("long_text")
 
     text = _render(question, None).text_content()
 
     assert "3." in text
-    assert str(question.id) in text
+    assert str(question.id) not in text
     assert "Which one?" in text
-
-
-def test_the_question_id_sits_under_the_question_text_as_code() -> None:
-    question = _question("long_text")
-
-    document = _render(question, None)
-
-    (question_text,) = document.cssselect("[data-testid='question-text']")
-    (question_id,) = document.cssselect("[data-testid='question-id']")
-    assert question_id.tag == "code"
-    assert question_id.text_content() == str(question.id)
-    assert question_text.getnext() is question_id
 
 
 @pytest.mark.parametrize("question_type", ["long_text", "short_text", "number", "date"])
