@@ -114,6 +114,7 @@ class AuditLogEntry(SiteAwareModel):
     # entry names besides its target.
     target_is_person: bool
     target_user_pk: int | None
+    actor_name: str
     actor_picture_url: str | None
     target_picture_url: str | None
     person_subjects: list[PersonSubject]

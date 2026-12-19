@@ -1175,3 +1175,22 @@ def test_a_cohort_admins_learner_courses_tab_stays_within_budget(
         response = client.get(url)
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_history_tab_and_export_name_a_live_actor_by_their_current_name(
+    staff_client: Client,
+):
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    actor = cast(User, UserFactory(first_name="", last_name=""))
+    _history_entry(learner, actor=actor, actor_label=actor.display_name)
+    actor.first_name = "Grace"
+    actor.last_name = "Hopper"
+    actor.save()
+
+    rows = _history_rows(_learner_page(staff_client, learner, "history"))
+    _header, (export_row,), _disposition = _export_audit_csv(
+        staff_client, _history_export_url(learner)
+    )
+
+    assert ("Grace Hopper" in rows[0][1], export_row[1]) == (True, "Grace Hopper")

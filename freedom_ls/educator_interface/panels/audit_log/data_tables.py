@@ -51,6 +51,7 @@ __all__ = [
     "_export_when",
     "_export_who",
     "_record_export",
+    "actor_name",
 ]
 
 
@@ -84,6 +85,14 @@ def _mark_person_targets(
         if model is not None:
             by_model.setdefault(model, []).append(entry)
     return by_model
+
+
+def actor_name(entry: AuditLogEntry) -> str:
+    """The actor's current name while the account exists; the name stored with the
+    entry once it is gone. Entries are append-only, so a rename never rewrites them."""
+    if entry.actor is not None:
+        return entry.actor.display_name
+    return entry.actor_label
 
 
 def _attach_people(
@@ -134,6 +143,7 @@ def _attach_people(
         if pk is not None
     )
     for entry in entries:
+        entry.actor_name = actor_name(entry)
         entry.actor_picture_url = (
             None if entry.actor_id is None else urls.get(entry.actor_id)
         )
@@ -151,7 +161,7 @@ def _export_when(row: Model) -> str:
 
 
 def _export_who(row: Model) -> str:
-    return cast(AuditLogEntry, row).actor_label or "System"
+    return actor_name(cast(AuditLogEntry, row)) or "System"
 
 
 def _export_target(row: Model) -> str:
@@ -217,7 +227,9 @@ class AuditLogEntryTable(DataTable):
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:
         organisation = cast(OrganisationScopedRequest, request).organisation
-        return AuditLogEntry.objects.filter(organisation=organisation)
+        return AuditLogEntry.objects.filter(organisation=organisation).select_related(
+            "actor"
+        )
 
     @classmethod
     def get_rows(
@@ -404,9 +416,11 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
             return page_obj
         organisation = cast(OrganisationScopedRequest, request).organisation
         run_ids = {row.run_id for row in summaries}
-        per_object = AuditLogEntry.objects.filter(
-            organisation=organisation, run_id__in=run_ids
-        ).exclude(action__in=SUMMARY_ACTIONS)
+        per_object = (
+            AuditLogEntry.objects.filter(organisation=organisation, run_id__in=run_ids)
+            .select_related("actor")
+            .exclude(action__in=SUMMARY_ACTIONS)
+        )
         entries_by_run: dict[UUID, list[AuditLogEntry]] = {}
         for entry in per_object.annotate(
             position=Window(
