@@ -7,7 +7,7 @@ Every learner is active, has a verified primary email and is registered
 individually on the course:
 
 * **A** (``--email-a``) is also registered on every ``--extra-course-slug``
-  and holds no ``FormProgress`` at any form in those courses. The topics ahead
+  (the default is "Stock Counting", built into the site when it is named) and holds no ``FormProgress`` at any form in those courses. The topics ahead
   of each course's first form are complete, so that form's start screen is
   reachable and offers "Start Form" (a quiz after another quiz stays locked
   until the one before it is passed).
@@ -30,7 +30,7 @@ answers cascade with them) before the state above is rebuilt.
 Usage:
     uv run python manage.py qa_create_quiz_declaration_scenario
     uv run python manage.py qa_create_quiz_declaration_scenario DemoDev \
-        --extra-course-slug functionality-demo-shuffled-quiz
+        --extra-course-slug stock-counting
 """
 
 from typing import cast
@@ -66,7 +66,9 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
     ASSESSMENT_INTEGRITY_OWN_QUIZ,
     ASSESSMENT_INTEGRITY_TOPIC,
+    STOCK_COUNTING_SLUG,
     ensure_assessment_integrity_course,
+    ensure_stock_counting_course,
 )
 
 SIGNING_IP = "127.0.0.1"
@@ -164,6 +166,13 @@ def _learner(
     return records
 
 
+def _extra_course(site: Site, slug: str) -> Course:
+    """The seeded Stock Counting course, built when asked for; any other slug must exist."""
+    if slug == STOCK_COUNTING_SLUG:
+        return ensure_stock_counting_course(site)
+    return _get_course(site, slug)
+
+
 @click.command()
 @seed_site_name_argument()
 @click.option("--email-a", default="aisha.khan@yourbrand.test", show_default=True)
@@ -173,7 +182,7 @@ def _learner(
     "--extra-course-slug",
     "extra_course_slugs",
     multiple=True,
-    default=("functionality-demo-shuffled-quiz",),
+    default=(STOCK_COUNTING_SLUG,),
     show_default=True,
     help="Repeatable. Further courses learner A is registered on.",
 )
@@ -189,7 +198,7 @@ def command(
     """Create or reset learners A, B and C for quiz declaration QA."""
     site = _get_site(site_name)
     course = ensure_assessment_integrity_course(site)
-    extra_courses = [_get_course(site, slug) for slug in extra_course_slugs]
+    extra_courses = [_extra_course(site, slug) for slug in extra_course_slugs]
     topic_item, own_item, default_item = _items(
         course,
         (

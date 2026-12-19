@@ -16,6 +16,7 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.form_engine.models import (
     Form,
+    FormPage,
     FormQuestion,
     FormQuestionVersion,
     FormStrategy,
@@ -30,12 +31,15 @@ from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
     ASSESSMENT_INTEGRITY_OWN_QUIZ,
     ASSESSMENT_INTEGRITY_TOPIC,
+    STOCK_COUNTING_QUIZ,
+    STOCK_COUNTING_TOPIC,
     ensure_assessment_integrity_course,
     ensure_delivery_schedules_course,
     ensure_forklift_refresher_course,
     ensure_receiving_goods_course,
     ensure_safe_lifting_course,
     ensure_safety_programme_application_course,
+    ensure_stock_counting_course,
     ensure_warehouse_induction_course,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
@@ -454,6 +458,42 @@ def test_assessment_integrity_built_twice_is_one_course_with_two_declaration_qui
 
 def test_assessment_integrity_reads_as_real_content(mock_site_context):
     course = ensure_assessment_integrity_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_stock_counting_built_twice_is_one_course_with_a_fully_shuffled_quiz(
+    mock_site_context,
+):
+    course = ensure_stock_counting_course(mock_site_context)
+    again = ensure_stock_counting_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="stock-counting").count() == 1
+    assert Topic.objects.count() == 1
+    assert Form.objects.count() == 1
+    assert ContentCollectionItem.objects.count() == 2
+    topic, quiz = course.viewable_items()
+    assert topic.title == STOCK_COUNTING_TOPIC
+    assert quiz.title == STOCK_COUNTING_QUIZ
+    assert quiz.strategy == FormStrategy.QUIZ
+    assert quiz.shuffle_pages is True
+    assert quiz.shuffle_questions is True
+    assert quiz.shuffle_options is True
+    assert FormPage.objects.filter(form=quiz).count() == 3
+
+
+def test_stock_counting_reads_as_real_content(mock_site_context):
+    course = ensure_stock_counting_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(
