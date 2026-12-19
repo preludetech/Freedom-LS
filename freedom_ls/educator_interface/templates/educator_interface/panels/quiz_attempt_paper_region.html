@@ -7,6 +7,7 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
 {% endcomment %}
 
 {% block loaded_body %}
+    <div x-data="questionLinkScroll"></div>
     {% if question_detail_note %}
         <p>{{ question_detail_note }}</p>
     {% else %}

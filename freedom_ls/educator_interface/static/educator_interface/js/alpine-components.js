@@ -1,4 +1,31 @@
 document.addEventListener("alpine:init", () => {
+    // The lazily loaded attempt paper holds the question a link's #question-…
+    // hash names, but the browser looks for that target before the paper
+    // arrives. When the first load brings the paper in, scroll the named
+    // question into view below the sticky header. A later reload of the paper
+    // (a moderated mark, the quick view) leaves the page where it is.
+    let questionLinkScrolled = false;
+    Alpine.data("questionLinkScroll", () => ({
+        init() {
+            if (questionLinkScrolled) {
+                return;
+            }
+            questionLinkScrolled = true;
+            const id = decodeURIComponent(window.location.hash.slice(1));
+            if (!id.startsWith("question-")) {
+                return;
+            }
+            const target = document.getElementById(id);
+            if (target === null) {
+                return;
+            }
+            const header = document.querySelector("header.header");
+            const offset = header ? header.getBoundingClientRect().height : 0;
+            const top = target.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo(0, top - offset);
+        },
+    }));
+
     // The role radios of the Add member dialog. The cohorts block shows only
     // for a role that is given on cohorts, which each radio announces with
     // its data-needs-cohorts attribute. Choosing a role tells the checklist,
