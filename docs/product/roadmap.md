@@ -1,12 +1,12 @@
 # Roadmap
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-19_
 
 ## Summary
 
 - This is the canonical home for features that are planned, partially built, or not started. Other product docs link here rather than restating half-built status.
 - **Half-built:** course applications (apply flow, authored application form, and application states with withdraw and re-apply built; reviewer workflow not built), role-based access control (organisation and cohort roles are managed in the educator interface; site admin is still assigned by a developer, and records edited directly in the Django admin are not logged), notifications (in-app bell and notification centre built, off by default; email and most events not built), direct messaging (one-to-one conversations built, off by default; moderation, email, real-time delivery, group messaging and help requests from the course player not built), xAPI (non-functional stub), site-aware user groups (drafted, disabled), registration rules (HR attributes and rules that register learners built; rules that recommend, an edit screen for a learner's attributes, educator-interface screens for the lists and rules, and CSV import not built).
-- **Not built:** 2FA/MFA, deadline overrides, staff pausing and extending (not available anywhere until educator-interface screens exist), educator-interface management of the deadline policy, notify-on-launch for coming-soon courses, per-request access-controlled media downloads, data-retention/data-subject-rights tooling, the deliberately deferred organisation capabilities, and the deliberately deferred cohort report capabilities.
+- **Not built:** 2FA/MFA, educator-interface management of the deadline policy, notify-on-launch for coming-soon courses, per-request access-controlled media downloads, data-retention/data-subject-rights tooling, the deliberately deferred organisation capabilities, and the deliberately deferred cohort report capabilities.
 - Shipped features are documented in their own product docs; this one covers only what is incomplete.
 
 ## Organisation Deferrals
@@ -72,7 +72,7 @@ Not built:
 
 **Status: In-app notifications built; delivery and most events not built.**
 
-FLS has an in-app bell and notification centre, off by default, described in [notifications](./notifications.md). Notifications are raised when a learner is registered for a course by someone else, when staff restart a learner's course, when a background bulk action finishes, when a deadline is approaching, due today or missed, and when a paused course resumes. Pause and extension notifications exist but nothing can trigger them until [deadline overrides, pausing and extending](#deadlines) have educator-interface screens. [Direct messages](./messaging.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
+FLS has an in-app bell and notification centre, off by default, described in [notifications](./notifications.md). Notifications are raised when a learner is registered for a course by someone else, when staff restart a learner's course, when a background bulk action finishes, when a deadline is approaching, due today or missed, when staff extend a deadline or revoke an extension, and when a course is paused or resumed. [Direct messages](./messaging.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
 
 ## Direct Messaging
 
@@ -133,19 +133,19 @@ A site-scoped equivalent of Django's groups is written but commented out, so gro
 
 ## Educator Interface Gaps
 
-**Status: Deadline overrides and staff pausing and extending are not available anywhere; the deadline policy cannot be managed in the educator interface.**
+**Status: The deadline policy cannot be managed in the educator interface.**
 
-Deadline overrides, which would set or remove a due date or course time limit for a cohort course registration or a single learner, and staff pausing and extending a learner's course, are not available in the Django admin or the educator interface. Nobody on staff can do them through the product until educator-interface screens are built; learners can pause and resume their own course (see [Deadlines](#deadlines)). Pauses and extensions made earlier stay visible, read-only, in the Django admin, where a course that is still paused can be resumed. The [deadline policy](#deadlines) is still set by an administrator in the Django admin; see [admin interface](./admin-interface.md#deadline-policy).
+The [deadline policy](#deadlines) is still set by an administrator in the Django admin; see [admin interface](./admin-interface.md#deadline-policy).
 
 ## Deadlines
 
-**Status: Due dates, course time limits, the overdue mark, an administrator-set consequence policy, learner self-pause and in-app deadline reminders are built; overrides, staff pausing and extending, email reminders, extension requests and educator-interface screens are not available.**
+**Status: Due dates, course time limits, the overdue mark, an administrator-set consequence policy, deadline overrides, staff pausing and extending, learner self-pause and in-app deadline reminders are built; email reminders, extension requests and managing the policy in the educator interface are not available.**
 
-Authors can give topics and forms a due date and courses a time limit. Overriding them for a cohort registration or a learner is not available. Administrators set a deadline policy in the Django admin that can switch the Missed deadline mark off, close incomplete items after a grace window, and end course access once the time limit and a grace window have passed; see [admin interface](./admin-interface.md#deadline-policy). Closing and ending are off by default. Where the policy allows it, a learner can pause and resume their own course, within limits on how often and how long. Staff cannot pause a learner's course or extend a learner's deadlines. Pauses and extensions made earlier are shown read-only in the Django admin and still affect the learner's deadlines. Learners see the outcome described in [learner experience](./learner-experience.md#deadlines). Not built:
+Authors can give topics and forms a due date and courses a time limit. Educators can override them for a cohort or a learner, extend them, and pause a learner's course; see [educator interface](./educator-interface.md#deadlines-and-pauses). Administrators set a deadline policy in the Django admin that can switch the Missed deadline mark off, close incomplete items after a grace window, and end course access once the time limit and a grace window have passed; see [admin interface](./admin-interface.md#deadline-policy). Closing and ending are off by default. Where the policy allows it, a learner can pause and resume their own course, within limits on how often and how long. Learners see the outcome described in [learner experience](./learner-experience.md#deadlines). Not built:
 
 - **Reminder delivery beyond the bell** — reminders are in-app only. There is no email, digest, quiet hours or repeat reminder, and educators get no needs-attention list of overdue learners.
-- **Extension requests** — learners cannot ask for an extension, and staff cannot extend a deadline either.
-- **Educator-interface screens** — overrides and staff pausing and extending have no screen anywhere, and the policy is managed in the Django admin only; see [Educator Interface Gaps](#educator-interface-gaps).
+- **Extension requests** — learners cannot ask for an extension from FLS.
+- **Policy in the educator interface** — the policy is managed in the Django admin only; see [Educator Interface Gaps](#educator-interface-gaps).
 - **Overdue, closed and ended in educator views** — the "needs attention" lists and [cohort reports](./reports.md) do not flag these learners.
 
 ## Enforcing Content Security Policy

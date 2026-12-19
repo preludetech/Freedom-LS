@@ -1,6 +1,6 @@
 # Content Editing Workflow
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-19_
 
 ## Summary
 
@@ -93,7 +93,7 @@ dashboard_category: technical
 
 `dashboard_category` can be omitted when a course names exactly one category, and both keys can be left off entirely. Belonging to more than one category is recorded, but only the dashboard category is read anywhere today: there is no catalogue filtering by category yet, so a course's other categories have no visible effect. See [learner experience](./learner-experience.md) for what the dashboard does with them.
 
-**Due dates and time limits.** A topic or form can carry a due date in its own frontmatter, either a fixed `due_date` (such as `2026-03-14`) or `due_days_after_registration`, a number of days after the learner registered on the course. Either can take an optional `due_time`, a quoted 24-hour time such as `"17:00"`; without one, the item falls due at the end of that day in the site's time zone. A course can carry a `time_limit_days`, a whole number of days (at least 1) after registration. Nobody can override these for a single cohort registration or learner. What learners see is described in [learner experience](./learner-experience.md#deadlines). What happens once a date passes is set by the [deadline policy](./admin-interface.md#deadline-policy).
+**Due dates and time limits.** A topic or form can carry a due date in its own frontmatter, either a fixed `due_date` (such as `2026-03-14`) or `due_days_after_registration`, a number of days after the learner registered on the course. Either can take an optional `due_time`, a quoted 24-hour time such as `"17:00"`; without one, the item falls due at the end of that day in the site's time zone. A course can carry a `time_limit_days`, a whole number of days (at least 1) after registration. Staff can override these for a cohort or a single learner in the [educator interface](./educator-interface.md#deadlines-and-pauses). What learners see is described in [learner experience](./learner-experience.md#deadlines). What happens once a date passes is set by the [deadline policy](./admin-interface.md#deadline-policy).
 
 **Due dates that depend on where content sits.** A topic, form or part placed in more than one course does not have to share one date. A `children:` entry in `course.md` or `part.yaml` can carry the same due keys for that placement alone, or `no_due_date: true` to drop a date the file sets. A `course.md` entry that places a part can list the part's topics and forms by path and give each its own value for that course. The most specific value wins: the course's entry, then the part's, then the file's own.
 
