@@ -20,11 +20,17 @@ from freedom_ls.form_engine.models import (
     FormQuestionVersion,
     FormStrategy,
 )
+from freedom_ls.learner_progress.learning_time import (
+    part_minimum_seconds,
+    quiz_minimum_seconds,
+    topic_minimum_seconds,
+)
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seeded_courses import (
     ensure_delivery_schedules_course,
     ensure_forklift_refresher_course,
     ensure_receiving_goods_course,
+    ensure_safe_lifting_course,
     ensure_safety_programme_application_course,
     ensure_warehouse_induction_course,
 )
@@ -358,4 +364,61 @@ def test_forklift_refresher_reads_as_real_content(mock_site_context):
             form_questions=FormQuestion.objects.all(),
         )
         == []
+    )
+
+
+def test_safe_lifting_built_twice_is_one_course_with_each_minimum_set(
+    mock_site_context,
+):
+    course = ensure_safe_lifting_course(mock_site_context)
+    again = ensure_safe_lifting_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert course.title == "Safe Lifting at Work"
+    assert Course.objects.filter(slug="safe-lifting-at-work").count() == 1
+    assert CoursePart.objects.count() == 2
+    assert Topic.objects.count() == 5
+    assert Form.objects.count() == 1
+    assert ContentCollectionItem.objects.count() == 8
+    assert [type(item).__name__ for item in course.viewable_items()] == [
+        "Topic",
+        "Topic",
+        "Topic",
+        "Topic",
+        "Topic",
+        "Form",
+    ]
+
+    explicit, estimated, first, _last, read = course.viewable_items()[:5]
+    total_part = CoursePart.objects.get(title="Lifting and Carrying")
+    quiz_part = CoursePart.objects.get(title="Reporting and Review")
+    assert topic_minimum_seconds(explicit) == 60
+    assert topic_minimum_seconds(estimated) == estimated.estimated_learning_seconds > 60
+    assert topic_minimum_seconds(first) is None
+    assert part_minimum_seconds(course, total_part) == 120
+    assert (
+        part_minimum_seconds(course, quiz_part) == read.estimated_learning_seconds > 0
+    )
+    assert quiz_minimum_seconds(Form.objects.get()) == 240
+
+
+def test_safe_lifting_reads_as_real_content(mock_site_context):
+    course = ensure_safe_lifting_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+    assert not any(
+        "qa-mlt" in slug
+        for slug in [
+            *Topic.objects.values_list("slug", flat=True),
+            *CoursePart.objects.values_list("slug", flat=True),
+        ]
     )
