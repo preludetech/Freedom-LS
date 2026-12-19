@@ -288,14 +288,19 @@ def test_an_attempt_opens_from_the_learner_course_page_to_its_paper_and_back(
     )
     attempt_link.click()
     expect(quick_view.get_by_text("1/2").first).to_be_visible()
+    # The open quick view narrows the table into cards; the quiz stays open
+    # with the selected attempt listed under it.
+    expect(
+        page.get_by_role("button", name="Unit quiz").locator("visible=true")
+    ).to_have_attribute("aria-expanded", "true")
+    expect(attempt_link).to_be_visible()
 
     page.set_viewport_size(QA_VIEWPORTS[0])
     assert_no_horizontal_overflow(page)
-    # A phone shows the quizzes as cards, which open on their own chevron.
-    # The quick view's sheet may cover it, so the click is sent to the button.
-    page.get_by_role("button", name="Unit quiz").locator("visible=true").evaluate(
-        "button => button.click()"
-    )
+    # A phone shows the quizzes as cards, which carry the quiz's open state.
+    expect(
+        page.get_by_role("button", name="Unit quiz").locator("visible=true")
+    ).to_have_attribute("aria-expanded", "true")
     # An attempt trigger at its text height is too small to tap on a phone.
     box = (
         page.get_by_role("link", name="Attempt 1 of Unit quiz")

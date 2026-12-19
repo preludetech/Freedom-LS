@@ -236,7 +236,7 @@ def test_a_background_bulk_run_keeps_the_reader_on_the_table_until_it_finishes(
         "el => el.getBoundingClientRect().height"
     )
     assert bar_height < 120
-    checkboxes = table.locator("input[name='keys'], input[data-select-all]")
+    checkboxes = table.locator("input[data-key], input[data-select-all]")
     # A header, a mobile and a bar "select all", and a table and a card box per row.
     expect(checkboxes).to_have_count(3 + 2 * len(learners))
     for checkbox in checkboxes.all():
@@ -273,7 +273,7 @@ def test_a_background_bulk_run_keeps_the_reader_on_the_table_until_it_finishes(
     LearnerFactory(organisation=organisation)
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(learners_url)
-    table.locator("input[name='keys']:visible").first.check()
+    table.locator("input[data-key]:visible").first.check()
     expect(bar).to_be_visible()
     expect(bar.get_by_role("button", name="Clear", exact=True)).to_be_visible()
     assert_no_horizontal_overflow(page)
@@ -509,7 +509,7 @@ def test_learners_list_selection_flow(
     # Selection bar on a phone.
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(url)
-    checkboxes = page.locator("ul input[name='keys']")
+    checkboxes = page.locator("ul input[data-key]")
     checkboxes.first.check()
     checkboxes.last.scroll_into_view_if_needed()
     page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
@@ -537,6 +537,37 @@ def test_learners_list_selection_flow(
     expect(trigger, "More actions menu stayed open on scroll").to_have_attribute(
         "aria-expanded", "false"
     )
+
+
+def test_learners_ticked_in_the_table_stay_ticked_in_the_cards(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """Two learners ticked on a wide screen are two ticked cards on a phone,
+    and the selection bar still counts them."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    for _ in range(3):
+        LearnerFactory(organisation=organisation)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(interface_url(live_server, organisation.slug, "learners"))
+    boxes = page.locator("#learners-table tbody input[name='keys']")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    expect(page.locator("#learners-table").get_by_role("status")).to_have_text(
+        "2 selected"
+    )
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    cards = page.locator("#learners-table ul input[data-key]")
+    expect(cards.nth(0)).to_be_checked()
+    expect(cards.nth(1)).to_be_checked()
+    expect(cards.nth(2)).not_to_be_checked()
+    expect(page.locator("[data-total-count]").get_by_text("2 selected")).to_be_visible()
 
 
 @requires_tailwind_bundle
