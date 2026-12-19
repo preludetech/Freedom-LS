@@ -23,6 +23,9 @@ from freedom_ls.content_engine.factories import (
     FileFactory,
     TopicFactory,
 )
+from freedom_ls.content_engine.management.commands.content_save import (
+    estimated_learning_seconds,
+)
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
@@ -118,19 +121,28 @@ def ensure_course_with_topic(
     return course
 
 
-def _ensure_part(site: Site, slug: str, title: str) -> CoursePart:
+def _ensure_part(site: Site, slug: str, title: str, **fields: object) -> CoursePart:
+    """The part with ``slug``, its title and ``fields`` set again."""
     part = CoursePart._base_manager.filter(site=site, slug=slug).first()
     if part is None:
-        return cast(CoursePart, CoursePartFactory(site=site, slug=slug, title=title))
+        part = cast(CoursePart, CoursePartFactory(site=site, slug=slug, title=title))
     part.title = title
-    part.save(update_fields=["title"])
+    for name, value in fields.items():
+        setattr(part, name, value)
+    part.save(update_fields=["title", *fields])
     return part
 
 
 def _ensure_topic(
-    site: Site, slug: str, title: str, content: str, file_path: str = ""
+    site: Site,
+    slug: str,
+    title: str,
+    content: str,
+    file_path: str = "",
+    **fields: object,
 ) -> Topic:
-    """The topic with ``slug``; ``file_path`` is what its picture paths resolve against."""
+    """The topic with ``slug`` and ``fields`` set again; ``file_path`` is what its
+    picture paths resolve against."""
     topic = Topic._base_manager.filter(site=site, slug=slug).first()
     if topic is None:
         topic = cast(
@@ -140,7 +152,9 @@ def _ensure_topic(
     topic.content = content
     if file_path:
         topic.file_path = file_path
-    topic.save(update_fields=["title", "content", "file_path"])
+    for name, value in fields.items():
+        setattr(topic, name, value)
+    topic.save(update_fields=["title", "content", "file_path", *fields])
     return topic
 
 
@@ -886,4 +900,201 @@ def ensure_forklift_refresher_course(site: Site) -> Course:
         "Pre-use Checklist",
         _PRE_USE_CHECKLIST,
     )
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+SAFE_LIFTING_TITLE = "Safe Lifting at Work"
+SAFE_LIFTING_SLUG = "safe-lifting-at-work"
+SAFE_LIFTING_EXPLICIT_SLUG = f"{SAFE_LIFTING_SLUG}-assessing-a-load"
+SAFE_LIFTING_ESTIMATED_SLUG = f"{SAFE_LIFTING_SLUG}-the-lifting-technique"
+SAFE_LIFTING_FIRST_SLUG = f"{SAFE_LIFTING_SLUG}-lifting-as-a-team"
+SAFE_LIFTING_LAST_SLUG = f"{SAFE_LIFTING_SLUG}-setting-a-load-down"
+SAFE_LIFTING_READ_SLUG = f"{SAFE_LIFTING_SLUG}-reporting-an-injury"
+SAFE_LIFTING_TOTAL_PART_SLUG = f"{SAFE_LIFTING_SLUG}-lifting-and-carrying"
+SAFE_LIFTING_QUIZ_PART_SLUG = f"{SAFE_LIFTING_SLUG}-reporting-and-review"
+SAFE_LIFTING_QUIZ_SLUG = f"{SAFE_LIFTING_SLUG}-check"
+
+SAFE_LIFTING_EXPLICIT_MINUTES = 1
+SAFE_LIFTING_PART_TOTAL_MINUTES = 2
+SAFE_LIFTING_QUIZ_COURSE_MINUTES = 4
+
+_ASSESSING_A_LOAD = """\
+## Look before you lift
+
+Before you touch a load, stop for a minute and size it up. Most manual handling
+injuries start with a load that was heavier, more awkward or further away than the
+person lifting it expected.
+
+- Check the weight on the label, or test one corner before you commit.
+- Look at the shape: is it stable, slippery or sharp-edged?
+- Walk the route and clear anything you could trip over.
+- Decide where the load will go before you pick it up.
+"""
+
+_LIFTING_TECHNIQUE = """\
+## The safe lifting technique
+
+A good lift is planned, slow and smooth. The technique below suits most loads you will
+meet in a warehouse, from a carton of stock to a full tote.
+
+Start with your feet. Place them shoulder-width apart, with one foot slightly ahead of
+the other and pointing the way you intend to go. Stand as close to the load as you can.
+The further a load is from your body, the more force it puts on your lower back, so
+bring it in close before you lift.
+
+Bend your knees and keep your back straight and your chest forward. You are not
+aiming to keep your back vertical. You are aiming to avoid rounding it. Get a firm grip
+with the whole hand, not just the fingertips, and keep your arms close to your body.
+
+Lift smoothly by straightening your legs. Do not jerk the load, and do not twist your
+body as you lift. If you need to change direction, move your feet and turn your whole
+body so your shoulders and hips face the same way.
+
+Carry the load at waist height where you can. Hold it close and keep your head up so
+you can see where you are going. If the load blocks your view, ask someone to guide
+you or use a trolley instead.
+
+Put the load down the same way you picked it up: bend your knees, keep your back
+straight and lower it slowly. Set it down before you adjust it. Never try to shuffle a
+heavy load into place while you are still holding it.
+
+If at any point the load feels too heavy, stop, put it down safely and get help or
+use equipment. No delivery is worth an injury.
+"""
+
+_LIFTING_AS_A_TEAM = """\
+## Lifting as a team
+
+Some loads are too heavy or too long for one person. When you lift with a colleague,
+agree who leads before you start. The leader calls each stage: ready, lift, walk,
+lower. Keep your hands on the load until everyone has put it down.
+"""
+
+_SETTING_A_LOAD_DOWN = """\
+## Setting a load down
+
+Check that the spot is clear and the surface can carry the weight. Lower the load
+slowly, keep your fingers out from under it, and let go only when it is fully
+supported.
+"""
+
+_REPORTING_AN_INJURY = """\
+## Reporting an injury or near miss
+
+Tell your team leader as soon as you feel a strain, even a small one. Reporting early
+means the cause can be fixed before someone else is hurt. Near misses count too: a
+load that slipped or a route that was blocked is worth a report.
+"""
+
+_SAFE_LIFTING_CHECK_PAGE = (
+    "Safe lifting",
+    (
+        QuestionSpec(
+            "What should you do before you lift a load?",
+            (
+                OptionSpec("Check its weight, shape and the route first", True),
+                OptionSpec("Lift it and adjust your grip as you go", False),
+            ),
+            explanation="Planning the lift is the first step of a safe lift.",
+        ),
+    ),
+)
+
+
+def ensure_safe_lifting_course(site: Site) -> Course:
+    """A course whose topics, parts and quiz each carry a minimum learning time.
+
+    A topic with a fixed minimum, a topic with an estimated one, a part with a total
+    over two topics that set none of their own, and a part with an estimated minimum
+    that ends in a quiz with a course minimum. No item carries a presence rule.
+    """
+    slug = SAFE_LIFTING_SLUG
+    course = _ensure_course(
+        site,
+        SAFE_LIFTING_TITLE,
+        slug,
+        description="How to lift, carry and set down a load without hurting yourself.",
+        access_config={"access_type": "free"},
+    )
+
+    def topic(
+        topic_slug: str,
+        title: str,
+        content: str,
+        minutes: int | None = None,
+        estimated: bool = False,
+    ) -> Topic:
+        return _ensure_topic(
+            site,
+            topic_slug,
+            title,
+            content,
+            minimum_learning_minutes=minutes,
+            minimum_learning_estimated=estimated,
+            estimated_learning_seconds=estimated_learning_seconds(content, "", site),
+        )
+
+    explicit = topic(
+        SAFE_LIFTING_EXPLICIT_SLUG,
+        "Assessing a Load",
+        _ASSESSING_A_LOAD,
+        minutes=SAFE_LIFTING_EXPLICIT_MINUTES,
+    )
+    estimated = topic(
+        SAFE_LIFTING_ESTIMATED_SLUG,
+        "The Safe Lifting Technique",
+        _LIFTING_TECHNIQUE,
+        estimated=True,
+    )
+    total_part = _ensure_part(
+        site,
+        SAFE_LIFTING_TOTAL_PART_SLUG,
+        "Lifting and Carrying",
+        minimum_learning_minutes=SAFE_LIFTING_PART_TOTAL_MINUTES,
+        minimum_learning_estimated=False,
+    )
+    quiz_part = _ensure_part(
+        site,
+        SAFE_LIFTING_QUIZ_PART_SLUG,
+        "Reporting and Review",
+        minimum_learning_minutes=None,
+        minimum_learning_estimated=True,
+    )
+    quiz = _ensure_form(
+        site,
+        SAFE_LIFTING_QUIZ_SLUG,
+        "Safe Lifting Check",
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        minimum_course_learning_minutes=SAFE_LIFTING_QUIZ_COURSE_MINUTES,
+    )
+    _ensure_questions(site, quiz, [_SAFE_LIFTING_CHECK_PAGE])
+
+    placements: list[tuple[Course | CoursePart, list[Topic | CoursePart | Form]]] = [
+        (course, [explicit, estimated, total_part, quiz_part]),
+        (
+            total_part,
+            [
+                topic(SAFE_LIFTING_FIRST_SLUG, "Lifting as a Team", _LIFTING_AS_A_TEAM),
+                topic(
+                    SAFE_LIFTING_LAST_SLUG, "Setting a Load Down", _SETTING_A_LOAD_DOWN
+                ),
+            ],
+        ),
+        (
+            quiz_part,
+            [
+                topic(
+                    SAFE_LIFTING_READ_SLUG,
+                    "Reporting an Injury or Near Miss",
+                    _REPORTING_AN_INJURY,
+                ),
+                quiz,
+            ],
+        ),
+    ]
+    for collection, children in placements:
+        for order, child in enumerate(children):
+            _place(site, collection, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))

@@ -127,8 +127,8 @@
 
 - Topic: Courses and content
 - Focus: Set a minimum learning time, meet one as a learner, and read a learner's learning time on their course page; reaching that page is one linked step.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email mina.park@yourbrand.test --course-slug functionality-demo-minimum-learning-time
-- Start: /courses/functionality-demo-minimum-learning-time/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email mina.park@yourbrand.test --course-slug safe-lifting-at-work
+- Start: /courses/safe-lifting-at-work/
 - Personas:
   - author | author | none | none | Course author
   - mina | learner | mina.park@yourbrand.test | manual-pass-2026 | Mina Park  # pragma: allowlist secret
