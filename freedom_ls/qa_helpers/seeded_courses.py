@@ -1098,3 +1098,117 @@ def ensure_safe_lifting_course(site: Site) -> Course:
         for order, child in enumerate(children):
             _place(site, collection, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+ASSESSMENT_INTEGRITY_TITLE = "Assessment Integrity"
+ASSESSMENT_INTEGRITY_SLUG = "assessment-integrity"
+ASSESSMENT_INTEGRITY_TOPIC = "Why Honest Work Matters"
+ASSESSMENT_INTEGRITY_OWN_QUIZ = "Referencing Your Sources"
+ASSESSMENT_INTEGRITY_DEFAULT_QUIZ = "Working Independently"
+
+_WHY_HONEST_WORK_MATTERS = """\
+# Why honest work matters
+
+A certificate says you can do something. It only says so truthfully when the work behind it
+is yours.
+
+Before each quiz in this course you sign a short declaration. It confirms that the answers
+you give are your own and that you have not shared the questions with anyone else.
+"""
+
+_REFERENCING_DECLARATION = (
+    "I declare that every answer in this quiz is my own work, and that any source I used "
+    "is one I could name."
+)
+
+_REFERENCING_PAGE = (
+    "Referencing",
+    (
+        QuestionSpec(
+            "You use a colleague's published checklist in your own report. What do you do?",
+            (
+                OptionSpec("Name the checklist and its author", True),
+                OptionSpec("Leave the author out so the report reads as yours", False),
+            ),
+            "A source you name is a source you can be checked against.",
+        ),
+        QuestionSpec(
+            "Which of these needs a reference?",
+            (
+                OptionSpec("A figure copied from a safety bulletin", True),
+                OptionSpec("Your own count of the pallets on site", False),
+            ),
+            "Anything taken from someone else's work needs one.",
+        ),
+    ),
+)
+
+_INDEPENDENT_WORK_PAGE = (
+    "Independent work",
+    (
+        QuestionSpec(
+            "A teammate asks you to send them your quiz answers. What do you do?",
+            (
+                OptionSpec("Decline and suggest they sit the quiz themselves", True),
+                OptionSpec("Send them your answers this once", False),
+            ),
+            "Each learner's certificate has to rest on their own answers.",
+        ),
+        QuestionSpec(
+            "Can you ask a colleague to talk through the answers while you sit the quiz?",
+            (
+                OptionSpec("No, the answers have to be your own", True),
+                OptionSpec("Yes, if they only nod or shake their head", False),
+            ),
+            "Help during the quiz is the thing the declaration rules out.",
+        ),
+    ),
+)
+
+
+def ensure_assessment_integrity_course(site: Site) -> Course:
+    """A course of a topic and two quizzes that each need a signed declaration.
+
+    The first quiz has its own declaration text; the second has none, so it shows the
+    site's default. Both pass at 50% and show the incorrect answers.
+    """
+    slug = ASSESSMENT_INTEGRITY_SLUG
+    course = _ensure_course(
+        site,
+        ASSESSMENT_INTEGRITY_TITLE,
+        slug,
+        description="What honest work means when you sit an assessment.",
+        access_config={"access_type": "free"},
+    )
+    topic = _ensure_topic(
+        site,
+        f"{slug}-why-honest-work-matters",
+        ASSESSMENT_INTEGRITY_TOPIC,
+        _WHY_HONEST_WORK_MATTERS,
+    )
+    own = _ensure_form(
+        site,
+        f"{slug}-referencing-your-sources",
+        ASSESSMENT_INTEGRITY_OWN_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        requires_declaration=True,
+        declaration_text=_REFERENCING_DECLARATION,
+    )
+    _ensure_questions(site, own, [_REFERENCING_PAGE])
+    default = _ensure_form(
+        site,
+        f"{slug}-working-independently",
+        ASSESSMENT_INTEGRITY_DEFAULT_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        requires_declaration=True,
+        declaration_text="",
+    )
+    _ensure_questions(site, default, [_INDEPENDENT_WORK_PAGE])
+    children: list[Topic | Form] = [topic, own, default]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))

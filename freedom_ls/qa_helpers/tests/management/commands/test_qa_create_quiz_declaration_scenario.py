@@ -16,32 +16,21 @@ from freedom_ls.accounts.models import User
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
+from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, Topic
-from freedom_ls.form_engine.factories import (
-    FormFactory,
-    FormPageFactory,
-    FormQuestionFactory,
-    QuestionOptionFactory,
-)
-from freedom_ls.form_engine.models import (
-    Form,
-    FormDeclaration,
-    FormProgress,
-    FormStrategy,
-)
+from freedom_ls.form_engine.models import Form, FormDeclaration, FormProgress
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.qa_helpers.management.commands.qa_create_quiz_declaration_scenario import (
-    COURSE_SLUG,
-    DEFAULT_DECLARATION_QUIZ,
-    OWN_DECLARATION_QUIZ,
-    TOPIC_TITLE,
+from freedom_ls.qa_helpers.seeded_courses import (
+    ASSESSMENT_INTEGRITY_DEFAULT_QUIZ as DEFAULT_DECLARATION_QUIZ,
+)
+from freedom_ls.qa_helpers.seeded_courses import (
+    ASSESSMENT_INTEGRITY_OWN_QUIZ as OWN_DECLARATION_QUIZ,
+)
+from freedom_ls.qa_helpers.seeded_courses import (
+    ASSESSMENT_INTEGRITY_SLUG,
+    ensure_assessment_integrity_course,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
@@ -61,41 +50,15 @@ def qa_site(mock_site_context: object) -> Site:
     return site
 
 
-def _quiz(title: str) -> Form:
-    form = cast(
-        Form,
-        FormFactory(
-            title=title,
-            strategy=FormStrategy.QUIZ,
-            quiz_pass_percentage=50,
-            requires_declaration=True,
-        ),
-    )
-    page = FormPageFactory(form=form)
-    for order in range(2):
-        question = FormQuestionFactory(form_page=page, order=order)
-        QuestionOptionFactory(question=question, correct=True, value="right")
-        QuestionOptionFactory(question=question, correct=False, value="wrong")
-    return form
-
-
 def _course() -> Course:
-    course = cast(Course, CourseFactory(slug=COURSE_SLUG))
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(title=TOPIC_TITLE)
-    )
-    for title in (OWN_DECLARATION_QUIZ, DEFAULT_DECLARATION_QUIZ):
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=_quiz(title)
-        )
-    return course
+    return ensure_assessment_integrity_course(Site.objects.get_current())
 
 
 def _course_and_extra_course() -> tuple[Course, Course]:
     return _course(), cast(Course, CourseFactory(slug="qa-extra-course"))
 
 
-def _run(extra_course_slug: str = COURSE_SLUG) -> None:
+def _run(extra_course_slug: str = ASSESSMENT_INTEGRITY_SLUG) -> None:
     call_command(
         "qa_create_quiz_declaration_scenario",
         "DemoDev",
@@ -169,19 +132,11 @@ def test_second_run_with_an_extra_course_completes_with_one_registration_per_cou
 
 
 def _default_course_and_extra_course() -> tuple[Course, Course]:
-    course = cast(Course, CourseFactory(slug=COURSE_SLUG, title="Quiz declarations"))
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(title=TOPIC_TITLE)
-    )
-    for title in (OWN_DECLARATION_QUIZ, DEFAULT_DECLARATION_QUIZ):
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=_quiz(title)
-        )
     extra = cast(
         Course,
         CourseFactory(slug=DEFAULT_EXTRA_COURSE_SLUG, title="Shuffled quiz questions"),
     )
-    return course, extra
+    return _course(), extra
 
 
 @pytest.mark.django_db(transaction=True)
@@ -237,3 +192,19 @@ def test_persona_map_between_runs_leaves_one_user_per_address(
     emails = list(User._base_manager.values_list("email", flat=True))
     assert len(emails) == len(set(emails)) == 3
     assert not [email for email in emails if email.endswith("@persona-map.invalid")]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_seed_runs_with_no_demo_course_and_learner_c_has_a_pass_and_a_fail(
+    qa_site: Site,
+) -> None:
+    CourseFactory(slug=DEFAULT_EXTRA_COURSE_SLUG, title="Shuffled quiz questions")
+
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+
+    learner_c = User._base_manager.get(email="nokuthula.reid@yourbrand.test")
+    sittings = FormProgress._base_manager.filter(user=learner_c)
+    assert {s.form.title: s.passed() for s in sittings} == {
+        OWN_DECLARATION_QUIZ: True,
+        DEFAULT_DECLARATION_QUIZ: False,
+    }
