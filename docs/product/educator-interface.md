@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 ## Summary
 
@@ -10,6 +10,7 @@ _Last updated: 2026-12-18_
 - Educators can restart a learner's course, giving a reason. The learner starts again from the beginning, and the earlier run stays readable on the learner's page. See [The learner page](#the-learner-page).
 - A mark moderator can award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. The moderated result replaces the system's wherever educators see quiz results, with the system's result kept alongside it. See [The learner page](#the-learner-page).
 - An educator can give a learner extra attempts at a quiz with an attempt limit, giving a reason, and revoke the ones the learner has not used. See [The learner page](#the-learner-page).
+- Educators see each learner's deadlines, can change or extend them for one learner, a selection or a cohort, and can pause and resume a learner's course. See [Deadlines and pauses](#deadlines-and-pauses).
 - Educators can act on many learners or cohorts at once, including everything matching the current filter. See [Bulk actions](#bulk-actions).
 - Educators create, rename, deactivate and delete cohorts, and register a cohort for courses. See [Cohorts](#cohorts).
 - The Courses list shows each course's visibility and interest count. A course's page shows its details and registrations, where cohorts and learners can be registered, deactivated and reactivated, and an outline of its content and reference material, where any topic or form can be previewed as a learner would see it, stepping from one item to the next, without recording progress. Visibility is read-only here. See [Courses](#courses).
@@ -19,7 +20,7 @@ _Last updated: 2026-12-18_
 - A cohort's progress report shows on screen, with a PDF to download. See [Reports](#reports).
 - Access is granted by role: site admin, organisation admin, organisation staff viewer, organisation staff and roles viewer, question bank viewer, mark moderator, cohort admin or cohort viewer. See [Access control](#access-control).
 - Quiz questions, options and correct answers are shown only to a question bank viewer, and every view is recorded in the Audit log. See [Courses](#courses) and [Staff and roles](#staff-and-roles).
-- **Limits:** educators cannot see or set deadlines, or pause or extend a learner's course, and moving or deleting in bulk, restarting courses in bulk, and updating existing learners from a file are not built. See [Limits](#limits).
+- **Limits:** the deadline policy is set in the Django admin, overdue learners are not listed as needing attention, and moving or deleting in bulk, restarting courses in bulk, and updating existing learners from a file are not built. See [Limits](#limits).
 
 ## Dashboard
 
@@ -64,6 +65,21 @@ Each control sits beside what it changes:
 
 Cohort admins manage membership and course registrations within their own cohorts. Adding, deactivating and reactivating learners, and resending the account setup email, need an organisation admin or site admin. Learners are deactivated here, never deleted. Each action sends a [webhook](./webhooks.md) event.
 
+### Deadlines and pauses
+
+![A learner's course page with the pause state and policy, each deadline with its date and where it was set, and the extensions given](screenshots/educator_learner_course_deadlines.png)
+
+A learner's page for a course lists each due date and the course time limit, whether it comes from the course, the cohort or the learner, how far it has moved, and whether it is overdue. It also shows any pause, every extension given, and the [deadline policy](./admin-interface.md#deadline-policy) on pausing. The learner's Courses tab and quick view show the next deadline, or that the course is overdue or paused.
+
+- **Set deadline** gives one learner their own due date or time limit, or no due date for an item, in place of the cohort's or the course's. **Use default** goes back.
+- **Extend deadline** adds days to the whole course, the time limit or one item. An item or the time limit can be extended to a date instead.
+- **Revoke** takes an extension back. The deadline returns to its earlier date, which may already have passed, and the extension stays listed as revoked.
+- **Pause course** closes the course to the learner until staff choose **Resume course** or an optional resume date arrives. Deadlines not yet met move later by the days paused. The policy's limits on pausing do not apply to staff.
+
+On a cohort's Courses tab, **Edit deadlines** sets due dates and the time limit for the whole cohort, and learners who join later get them too. A learner who already has their own deadline keeps it. **Extend for cohort** adds days for the cohort's current learners only. **Extend deadlines** does the same for learners selected in a list (see [Bulk actions](#bulk-actions)).
+
+Organisation admins and cohort admins can do all of this, cohort admins for their own cohorts. A cohort viewer sees deadlines and pauses but not the reasons given. Nobody can change their own deadlines here, and a completed course or an earlier run can be read but not changed. A reason is optional, and the learner never sees it. The learner is [notified](./notifications.md) of an extension, a revoke, a pause and a resume, but not of a changed due date.
+
 ### Quick view
 
 ![Learners list with a learner's quick view open on the right, showing status, cohorts, course registrations and a message box](screenshots/educator_learner_quick_view.png)
@@ -92,9 +108,9 @@ The preview labels every row (new account, joined, reactivated, added to cohort,
 
 ![Bulk add to cohort confirmation, with the cohort picker above a sentence saying what will change](screenshots/educator_bulk_add_to_cohort.png)
 
-Tick rows in the Learners or Cohorts list and a selection bar takes the place of the search and filters above the table, at every screen size, and stays in view while the list scrolls. It shows how many rows are selected and up to four actions, with the rest under **More**, where a destructive action such as removing learners from a cohort is always listed last. **Select all N** extends the selection to every row the filter matches, across pages, and **Clear** empties it. Changing page, sort or filters clears the selection.
+Tick rows in the Learners or Cohorts list, or on a cohort's Learners tab, and a selection bar takes the place of the search and filters above the table, at every screen size, and stays in view while the list scrolls. It shows how many rows are selected and up to four actions, with the rest under **More**, where a destructive action such as removing learners from a cohort is always listed last. **Select all N** extends the selection to every row the filter matches, across pages, and **Clear** empties it. Changing page, sort or filters clears the selection.
 
-- **Learners**: add to a cohort, remove from a cohort, register for a course, deactivate a course registration, deactivate, reactivate, and resend the account setup email.
+- **Learners**: add to a cohort, remove from a cohort, register for a course, deactivate a course registration, extend a course's deadlines, deactivate, reactivate, and resend the account setup email.
 - **Cohorts**: register for a course, deactivate a course registration, deactivate and reactivate.
 
 Each action offers only what the educator could do to a single learner or cohort, and each row is checked on its own. Rows the educator may not change are skipped rather than blocking the rest. Nothing runs before a confirmation that says what will change and how many rows will be skipped, and why. Afterwards a result gives the counts (how many changed, how many were skipped and why) and names only the rows that failed. Each row is handled as if done by hand, so [webhook](./webhooks.md) events and emails fire once per learner or cohort changed. A run that happens within the request cannot be closed or cancelled until it finishes; if it fails, the educator is told to reload the list and run it again.
@@ -178,7 +194,7 @@ Every change is recorded in the [Audit log](#audit-log) with each setting's old 
 
 ![A cohort's History tab listing when, who, what, target and details for each change](screenshots/educator_history.png)
 
-FLS records who changed what, and when, for the actions educators take here and for changes made in the Django admin: learner changes, cohort membership and course registrations, extra quiz attempts given and revoked, cohort changes, and staff roles and deactivations. The record shows as a **History** tab on a learner's page and on a cohort's page. A move between cohorts appears on the learner and on both cohorts. Each entry is one line showing when, who and what, with any description, reason and, for a bulk change, the entries it made opening beneath it; the cohort tab also names the person each row is about. A History tab sorts on its columns and filters by who, what and when, as the Audit log does. Deleting a cohort also records each role that went with it, and the learner's History tab shows each time an admin opened one of the learner's conversations and each time a question bank viewer reviewed one of the learner's quiz attempts. Changes with no user behind them show as "System". A History tab shows no site-wide entries (see [Audit log](#audit-log)). It ends with a "History starts on" line giving the date of the site's first recorded entry, so nothing earlier should be expected.
+FLS records who changed what, and when, for the actions educators take here and for changes made in the Django admin: learner changes, cohort membership and course registrations, deadline changes, extensions and pauses, extra quiz attempts given and revoked, cohort changes, and staff roles and deactivations. The record shows as a **History** tab on a learner's page and on a cohort's page. A move between cohorts appears on the learner and on both cohorts. Each entry is one line showing when, who and what, with any description, reason and, for a bulk change, the entries it made opening beneath it; the cohort tab also names the person each row is about. A History tab sorts on its columns and filters by who, what and when, as the Audit log does. Deleting a cohort also records each role that went with it, and the learner's History tab shows each time an admin opened one of the learner's conversations and each time a question bank viewer reviewed one of the learner's quiz attempts. Changes with no user behind them show as "System". A History tab shows no site-wide entries (see [Audit log](#audit-log)). It ends with a "History starts on" line giving the date of the site's first recorded entry, so nothing earlier should be expected.
 
 ### Reasons
 
@@ -250,11 +266,11 @@ Not done: no screen reader (NVDA, VoiceOver or TalkBack) has been run through th
 
 These are not available in the educator interface:
 
-- **Bulk operations**: moving several learners between cohorts, deleting in bulk, and bulk actions on a cohort's Learners tab or on Staff. Imports cannot import anything but learners.
+- **Bulk operations**: moving several learners between cohorts, deleting in bulk, and bulk actions on Staff. Imports cannot import anything but learners.
 - **Email changes**: a learner's email is changed in the [Django admin](./admin-interface.md).
 - **Deleting a learner**: learners are deactivated, never deleted, here.
 - **Site admin**: the role is not assigned or deactivated from the educator interface, nor from the Django admin.
-- **Deadlines**: due dates, time limits, deadline overrides and overdue status are not shown or set here, and overdue learners do not appear in needs-attention lists. When the deadline policy's notify-educators setting is on, educators get a rolled-up "Missed deadlines" in-app notification that opens the cohort page, or the course page for individually registered learners; see [notifications](./notifications.md). Overrides, pauses and extensions cannot be set anywhere yet; see [roadmap](./roadmap.md#deadlines).
+- **Deadlines**: the deadline policy is set in the [Django admin](./admin-interface.md#deadline-policy), and overdue learners do not appear in needs-attention lists. When the deadline policy's notify-educators setting is on, educators get a rolled-up "Missed deadlines" in-app notification that opens the cohort page, or the course page for individually registered learners; see [notifications](./notifications.md). Learners cannot ask for an extension, and courses cannot be paused in bulk.
 - **Quiz attempts**: a learner's attempt count cannot be reset, extra attempts cannot be given to many learners at once or at a quiz with a wait but no attempt limit, and an organisation cannot turn extra attempts off; see [quiz attempt limits](./learner-experience.md#quiz-attempt-limits).
 - **Mark moderation**: marks change one question at a time in one attempt; a quiz's total cannot be overridden, one change cannot cover several attempts, and a learner cannot appeal a mark from FLS.
 - **Restarting a course**: a restart cannot be undone or done to many learners at once, and learners have no way to restart a course themselves.
