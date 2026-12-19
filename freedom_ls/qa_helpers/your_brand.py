@@ -6,6 +6,7 @@ from pathlib import Path
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.dev_tools.demo_organisations import ensure_demo_organisations
 from freedom_ls.dev_tools.organisation_logos import fill_empty_logos, logo_fixtures
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import ensure_organisation
@@ -23,12 +24,15 @@ def ensure_your_brand_organisation(site: Site) -> Organisation:
     """The "Your Brand" partner organisation, with its logos and bio.
 
     Each field is set only when empty, so a logo someone replaced by hand survives a re-run.
+    Also fills the demo organisations' empty logos: ``content_save`` can create Northwind
+    Logistics without them, and a flow that seeds into Your Brand still shows its logo.
     The slug is pinned to ``your-brand`` so a flow can always find it by slug.
     """
     organisation, _ = ensure_organisation(
         site, YOUR_BRAND_NAME, slug_base=YOUR_BRAND_SLUG
     )
     fill_empty_logos(organisation, YOUR_BRAND_LOGOS)
+    ensure_demo_organisations(site)
     if not organisation.bio:
         organisation.bio = YOUR_BRAND_BIO
         organisation.save(update_fields=["bio"])

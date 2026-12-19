@@ -9,7 +9,9 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from freedom_ls.dev_tools.demo_organisations import NORTHWIND_LOGISTICS_SLUG
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import ensure_organisation
 from freedom_ls.organisations.validators import validate_organisation_logo
 from freedom_ls.qa_helpers.your_brand import (
     YOUR_BRAND_LOGOS,
@@ -53,3 +55,21 @@ def test_logo_fixture_passes_logo_validation(field_name: str, path: Path):
     upload = SimpleUploadedFile(path.name, path.read_bytes(), content_type="image/png")
 
     validate_organisation_logo(upload)
+
+
+@pytest.mark.django_db
+def test_fills_logos_of_a_logo_less_northwind_logistics(mock_site_context, site):
+    northwind, _ = ensure_organisation(
+        site, "Northwind Logistics", slug_base=NORTHWIND_LOGISTICS_SLUG
+    )
+    other, _ = ensure_organisation(site, "Some Other Organisation")
+    assert not northwind.logo
+
+    ensure_your_brand_organisation(site)
+
+    northwind.refresh_from_db()
+    other.refresh_from_db()
+    assert northwind.logo
+    assert northwind.logo_on_dark
+    assert northwind.profile_logo
+    assert not other.logo
