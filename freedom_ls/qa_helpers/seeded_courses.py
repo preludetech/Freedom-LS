@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import time
+from pathlib import Path
 from typing import cast
 
 from django.contrib.contenttypes.models import ContentType
@@ -18,12 +19,14 @@ from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
     CoursePartFactory,
+    FileFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
+    File,
     Topic,
 )
 from freedom_ls.form_engine.factories import (
@@ -88,16 +91,41 @@ def _ensure_part(site: Site, slug: str, title: str) -> CoursePart:
     return part
 
 
-def _ensure_topic(site: Site, slug: str, title: str, content: str) -> Topic:
+def _ensure_topic(
+    site: Site, slug: str, title: str, content: str, file_path: str = ""
+) -> Topic:
+    """The topic with ``slug``; ``file_path`` is what its picture paths resolve against."""
     topic = Topic._base_manager.filter(site=site, slug=slug).first()
     if topic is None:
-        return cast(
+        topic = cast(
             Topic, TopicFactory(site=site, slug=slug, title=title, content=content)
         )
     topic.title = title
     topic.content = content
-    topic.save(update_fields=["title", "content"])
+    if file_path:
+        topic.file_path = file_path
+    topic.save(update_fields=["title", "content", "file_path"])
     return topic
+
+
+def ensure_picture_file(site: Site, path: str, data: bytes) -> File:
+    """The PNG ``File`` row at content-root ``path`` holding ``data``, made once."""
+    picture = File._base_manager.filter(site=site, file_path=path).first()
+    if picture is not None:
+        return picture
+    name = Path(path).name
+    return cast(
+        File,
+        FileFactory(
+            file_path=path,
+            original_filename=name,
+            mime_type="image/png",
+            file_type=File.FileType.IMAGE,
+            file__data=data,
+            file__filename=name,
+            site=site,
+        ),
+    )
 
 
 def _place(
@@ -370,4 +398,107 @@ def ensure_warehouse_induction_course(site: Site) -> Course:
     for part, children in placements:
         for order, (child, due) in enumerate(children):
             _place(site, part, child, order, due)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+RECEIVING_GOODS_TITLE = "Receiving Goods"
+RECEIVING_GOODS_SLUG = "receiving-goods"
+_RECEIVING_GOODS_PICTURES = Path(__file__).parent / "fixtures" / "seeded_courses"
+_RECEIVING_GOODS_FILES = f"{RECEIVING_GOODS_SLUG}-files"
+
+_CHECKING_A_DELIVERY = """\
+Every delivery is checked before it goes into stock. Compare what is on the pallet with
+the delivery note, and count the cartons yourself rather than trusting the total.
+
+1. Match the supplier and the order number to the delivery note.
+2. Count the cartons and compare the number with the "Received" column.
+3. Look over each carton before you accept it.
+"""
+
+_RECORDING_DAMAGED_STOCK = f"""\
+Write down damage before the driver leaves, not afterwards. The delivery note is the
+record, so every mark on it needs a matching note.
+
+<c-picture src="../{_RECEIVING_GOODS_FILES}/delivery-note.png" alt="A delivery note with the supplier, delivery date, carrier and a table of ordered and received quantities" title="A completed delivery note" description="Note any shortfall in the Received column and sign only once the count is right."></c-picture>
+
+A damaged carton is recorded where the damage shows, so a supplier can see what you saw.
+
+<c-picture src="../{_RECEIVING_GOODS_FILES}/damaged-carton.png" alt="A carton with a crushed corner, a torn side panel, a water stain on the base and split tape" title="Marks to record on a damaged carton" description="Photograph each mark and write it on the delivery note."></c-picture>
+
+This short video walks through a delivery schedule, so you can see when each delivery is due.
+
+<c-youtube video_id="IjfSA3kMQP0" video_title="Working through a delivery schedule">
+</c-youtube>
+"""
+
+_SIGNING_FOR_A_DELIVERY = """\
+Sign for a delivery only when the count is right and the damage is written down.
+Signing means you agree the goods arrived as the note describes.
+
+Give the driver their copy, keep yours with the goods-in paperwork and tell your team
+leader about anything you refused or recorded as damaged.
+"""
+
+_DELIVERY_FEEDBACK_PAGE = (
+    "Your feedback",
+    (
+        QuestionSpec(
+            "How confident are you about checking a delivery?",
+            (
+                OptionSpec("Very confident", None),
+                OptionSpec("Fairly confident", None),
+                OptionSpec("Not confident yet", None),
+            ),
+        ),
+        QuestionSpec(
+            "What would help you record damaged stock?",
+            (),
+            type=QuestionType.LONG_TEXT,
+        ),
+    ),
+)
+
+
+def ensure_receiving_goods_course(site: Site) -> Course:
+    """A course of topics and a survey that ends with a topic; one topic holds pictures and a video."""
+    slug = RECEIVING_GOODS_SLUG
+    course = _ensure_course(
+        site,
+        RECEIVING_GOODS_TITLE,
+        slug,
+        description="How to check a delivery, record damaged stock and sign for goods.",
+    )
+    for name in ("delivery-note.png", "damaged-carton.png"):
+        ensure_picture_file(
+            site,
+            f"{_RECEIVING_GOODS_FILES}/{name}",
+            (_RECEIVING_GOODS_PICTURES / name).read_bytes(),
+        )
+    survey = _ensure_form(
+        site,
+        f"{slug}-delivery-feedback",
+        "Delivery Feedback",
+        FormStrategy.UNSCORED,
+        quiz_pass_percentage=None,
+        quiz_show_incorrect=None,
+    )
+    _ensure_questions(site, survey, [_DELIVERY_FEEDBACK_PAGE])
+
+    def topic(key: str, title: str, content: str) -> Topic:
+        return _ensure_topic(site, f"{slug}-{key}", title, content, f"{slug}/{key}.md")
+
+    children: list[Topic | Form] = [
+        topic("checking-a-delivery", "Checking a delivery", _CHECKING_A_DELIVERY),
+        topic(
+            "recording-damaged-stock",
+            "Recording damaged stock",
+            _RECORDING_DAMAGED_STOCK,
+        ),
+        survey,
+        topic(
+            "signing-for-a-delivery", "Signing for a delivery", _SIGNING_FOR_A_DELIVERY
+        ),
+    ]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))

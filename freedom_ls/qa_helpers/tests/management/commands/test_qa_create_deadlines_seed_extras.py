@@ -15,7 +15,6 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import (
     CourseDeadlineConfigFactory,
@@ -31,7 +30,10 @@ from freedom_ls.deadlines.models import (
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_receiving_goods_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 pytestmark = pytest.mark.dev_tooling
@@ -55,7 +57,7 @@ def test_extras_build_today_item_and_long_course_and_strip_only_scoped_configs(
         for item in parts.viewable_collection_items()
         if getattr(item.child, "title", None) == "What to Expect"
     )
-    plain = CourseFactory(slug="functionality-demo-show-end-with-topic")
+    plain = ensure_receiving_goods_course(qa_site)
     organisation = ensure_your_brand_organisation(qa_site)
     fresh = LearnerFactory(
         user=UserFactory(email="megan.pretorius@yourbrand.test"),

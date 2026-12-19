@@ -10,6 +10,7 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
+    File,
     Topic,
 )
 from freedom_ls.form_engine.models import (
@@ -19,7 +20,10 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
 )
 from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
-from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.seeded_courses import (
+    ensure_receiving_goods_course,
+    ensure_warehouse_induction_course,
+)
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
@@ -131,6 +135,61 @@ def _version_count(form: Form) -> int:
 
 def test_warehouse_induction_reads_as_real_content(mock_site_context):
     course = ensure_warehouse_induction_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
+
+
+def test_receiving_goods_built_twice_is_one_course_ending_with_a_topic(
+    mock_site_context,
+):
+    course = ensure_receiving_goods_course(mock_site_context)
+    again = ensure_receiving_goods_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="receiving-goods").count() == 1
+    assert course.title == "Receiving Goods"
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    children = [_child(item) for item in _placements(course)]
+    assert [child.title for child in children] == [
+        "Checking a delivery",
+        "Recording damaged stock",
+        "Delivery Feedback",
+        "Signing for a delivery",
+    ]
+    assert isinstance(children[-1], Topic)
+    assert ContentCollectionItem.objects.count() == 4
+    assert File.objects.count() == 2
+
+
+def test_receiving_goods_second_topic_shows_its_pictures_and_video(
+    mock_site_context,
+):
+    course = ensure_receiving_goods_course(mock_site_context)
+    ensure_receiving_goods_course(mock_site_context)
+    topic = _child(_placements(course)[1])
+    assert isinstance(topic, Topic)
+
+    html = topic.rendered_content()
+
+    assert html.count("<img") >= 2
+    assert "Image not found" not in html
+    assert "https://www.youtube.com/embed/IjfSA3kMQP0" in html
+    for picture in File.objects.all():
+        assert picture.file.url in html
+        assert picture.file.size > 0
+
+
+def test_receiving_goods_reads_as_real_content(mock_site_context):
+    course = ensure_receiving_goods_course(mock_site_context)
 
     assert (
         identities_that_read_as_test_data(

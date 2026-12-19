@@ -109,6 +109,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator imp
     _ensure_consents,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import ensure_picture_file
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
@@ -271,15 +272,7 @@ def _pdf_bytes() -> bytes:
 
 
 def _ensure_files(site: Site) -> None:
-    FileFactory(
-        file_path=f"communication-files/{PICTURE_NAME}",
-        original_filename=PICTURE_NAME,
-        mime_type="image/png",
-        file_type=File.FileType.IMAGE,
-        file__data=_png_bytes(),
-        file__filename=PICTURE_NAME,
-        site=site,
-    )
+    ensure_picture_file(site, f"communication-files/{PICTURE_NAME}", _png_bytes())
     FileFactory(
         file_path=f"communication-files/{HANDOUT_NAME}",
         original_filename=HANDOUT_NAME,
