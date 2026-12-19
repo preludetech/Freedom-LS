@@ -317,8 +317,8 @@
 
 - Topic: Quizzes
 - Focus: Set a time limit on a quiz and see what learners see when it runs out.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-timed-quiz
-- Start: /courses/functionality-demo-timed-quiz/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug hazardous-goods-handling
+- Start: /courses/hazardous-goods-handling/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
