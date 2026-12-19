@@ -15,6 +15,7 @@ reaches these assertions.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import cast
@@ -153,3 +154,28 @@ def test_build_test_db_name_under_mutmut_keeps_two_cut_names_apart() -> None:
 
     assert first_name != second_name
     assert len(first_name) <= 63
+
+
+def test_dev_server_keeps_the_base_password_validators(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    monkeypatch.setattr(sys, "argv", ["manage.py", "runserver"])
+
+    pristine = _load_pristine_settings_dev()
+
+    validator_names = [v["NAME"] for v in pristine.AUTH_PASSWORD_VALIDATORS]
+    assert (
+        "django.contrib.auth.password_validation.MinimumLengthValidator"
+        in validator_names
+    )
+
+
+def test_test_runs_have_no_password_validators(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTEST_VERSION", "1")
+
+    pristine = _load_pristine_settings_dev()
+
+    assert pristine.AUTH_PASSWORD_VALIDATORS == []

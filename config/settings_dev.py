@@ -25,8 +25,12 @@ DEBUG = True
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = "django-insecure-j7(y+5*bk359kji$691f-gpevyhm*id37y_)7me%scmurdd&pv"  # noqa: S105
 
+TESTING = "test" in sys.argv or "PYTEST_VERSION" in os.environ
 
-AUTH_PASSWORD_VALIDATORS = []
+# The suite posts short passwords through signup and reset forms; tests that check
+# validation opt in with override_settings.
+if TESTING:
+    AUTH_PASSWORD_VALIDATORS = []
 
 
 INTERNAL_IPS = [
@@ -34,8 +38,6 @@ INTERNAL_IPS = [
     "127.0.0.1",
     # ...
 ]
-
-TESTING = "test" in sys.argv or "PYTEST_VERSION" in os.environ
 
 if not TESTING:
     INSTALLED_APPS = [
