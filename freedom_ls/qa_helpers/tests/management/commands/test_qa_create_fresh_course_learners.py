@@ -24,6 +24,7 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
+from freedom_ls.qa_helpers.tests.seed_identity import identities_that_read_as_test_data
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 # transaction=True so commit hooks run inside the command, as they do on a real database.
@@ -137,3 +138,47 @@ def test_the_learner_lands_in_your_brand(qa_site: Site) -> None:
 
     learner = Learner._base_manager.get(user__email=EMAIL)
     assert learner.organisation.slug == YOUR_BRAND_SLUG
+
+
+REAL_EMAIL = "rory.flynn@yourbrand.test"
+
+
+def _run_for(course: Course, email: str) -> None:
+    call_command(
+        "qa_create_fresh_course_learners",
+        "DemoDev",
+        "--email",
+        email,
+        "--course-slug",
+        course.slug,
+    )
+
+
+def test_a_dotted_email_makes_a_first_and_last_name(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+
+    _run_for(course, REAL_EMAIL)
+
+    user = User.objects.get(email=REAL_EMAIL)
+    assert (user.first_name, user.last_name) == ("Rory", "Flynn")
+    assert identities_that_read_as_test_data([user]) == []
+
+
+def test_an_email_without_a_dot_becomes_the_first_name(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+
+    _run_for(course, "rory@yourbrand.test")
+
+    user = User.objects.get(email="rory@yourbrand.test")
+    assert (user.first_name, user.last_name) == ("Rory", "")
+
+
+def test_a_second_run_adds_no_user(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+    _run_for(course, REAL_EMAIL)
+    count = User.objects.filter(email=REAL_EMAIL).count()
+
+    _run_for(course, REAL_EMAIL)
+
+    assert count == 1
+    assert User.objects.filter(email=REAL_EMAIL).count() == 1
