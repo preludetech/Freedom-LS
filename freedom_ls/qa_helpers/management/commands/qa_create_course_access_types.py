@@ -29,15 +29,10 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
-from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
+from freedom_ls.qa_helpers.seeded_courses import ensure_course_with_topic
 
 LEARNER_EMAIL = "busisiwe.ngcobo@yourbrand.test"
 
@@ -78,45 +73,6 @@ def _ensure_verified_email(user: User) -> None:
     )
 
 
-def _get_or_create_course(
-    site: Site, *, title: str, slug: str, access_config: dict
-) -> Course:
-    """Create a course with the given access_config and one viewable Topic.
-
-    Idempotent: keyed on (slug, site). On re-run, refreshes access_config and
-    guarantees at least one viewable Topic exists.
-    """
-    course: Course | None = Course.objects.filter(slug=slug, site=site).first()
-    if course is None:
-        course = cast(
-            Course,
-            CourseFactory(
-                title=title,
-                slug=slug,
-                access_config=access_config,
-                site=site,
-            ),
-        )
-    else:
-        course.title = title
-        course.access_config = access_config
-        course.save(update_fields=["title", "access_config"])
-
-    if not course.viewable_items():
-        topic = cast(
-            Topic,
-            TopicFactory(
-                title=f"Introduction to {title}",
-                content=f"# Welcome\n\nThis topic introduces {title}.",
-                site=site,
-            ),
-        )
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=topic, site=site
-        )
-    return course
-
-
 @click.command()
 @seed_site_name_argument()
 def command(site_name: str) -> None:
@@ -135,13 +91,13 @@ def command(site_name: str) -> None:
     learner = _get_or_create_learner(site)
     _ensure_verified_email(learner)
 
-    free_course = _get_or_create_course(
+    free_course = ensure_course_with_topic(
         site,
         title=FREE_COURSE_TITLE,
         slug=FREE_COURSE_SLUG,
         access_config={"access_type": "free"},
     )
-    gated_course = _get_or_create_course(
+    gated_course = ensure_course_with_topic(
         site,
         title=GATED_COURSE_TITLE,
         slug=GATED_COURSE_SLUG,

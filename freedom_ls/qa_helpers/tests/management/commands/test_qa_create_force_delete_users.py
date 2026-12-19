@@ -1,7 +1,5 @@
 """The force-delete QA seed writes to the default seed site."""
 
-from typing import cast
-
 import pytest
 
 from django.contrib.sites.models import Site
@@ -14,20 +12,8 @@ if app_not_installed("freedom_ls.qa_helpers"):
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import (
-    ContentCollectionItemFactory,
-    CourseFactory,
-    TopicFactory,
-)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.course_applications.models import AnonymousApplicant
-from freedom_ls.form_engine.factories import (
-    FormFactory,
-    FormPageFactory,
-    FormQuestionFactory,
-    QuestionOptionFactory,
-)
-from freedom_ls.form_engine.models import Form, FormStrategy
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
@@ -118,44 +104,8 @@ def qa_site(mock_site_context: object) -> Site:
     return site
 
 
-def _quiz(slug: str) -> Form:
-    form = cast(
-        Form,
-        FormFactory(slug=slug, strategy=FormStrategy.QUIZ, quiz_pass_percentage=50),
-    )
-    page = FormPageFactory(form=form)
-    question = FormQuestionFactory(form_page=page)
-    QuestionOptionFactory(question=question, correct=True, value="right")
-    QuestionOptionFactory(question=question, correct=False, value="wrong")
-    return form
-
-
-def _course(slug: str, children: list) -> Course:
-    course = cast(Course, CourseFactory(slug=slug))
-    for child in children:
-        ContentCollectionItemFactory(collection_object=course, child_object=child)
-    return course
-
-
-def _build_course_content() -> None:
-    _course(
-        qa_create_force_delete_users.TWO_ORG_COURSE_SLUG,
-        [TopicFactory(), _quiz("first-quiz"), TopicFactory(), _quiz("second-quiz")],
-    )
-    _course(qa_create_force_delete_users.STALE_COURSE_SLUG, [TopicFactory()])
-    _quiz(qa_create_force_delete_users.STANDALONE_FORM_SLUG)
-    application_form = FormFactory(slug="application-form")
-    FormQuestionFactory(form_page=FormPageFactory(form=application_form))
-    application_course = _course(
-        qa_create_force_delete_users.APPLICATION_COURSE_SLUG, []
-    )
-    application_course.application_form = application_form
-    application_course.save(update_fields=["application_form"])
-
-
 @pytest.fixture
 def seeded_site(qa_site: Site) -> Site:
-    _build_course_content()
     call_command("qa_create_force_delete_users")
     call_command("qa_create_force_delete_users")
     return qa_site
@@ -176,6 +126,35 @@ def test_a_second_run_makes_one_row_per_person_cohort_and_learner(
     assert AnonymousApplicant.objects.filter(email=APPLICANT_EMAIL).count() == 1
     assert CohortMembership.objects.count() == 4
     assert LearnerCourseRegistration.objects.count() == 5
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_second_run_adds_no_courses(qa_site: Site) -> None:
+    call_command("qa_create_force_delete_users")
+    count = Course.objects.count()
+
+    call_command("qa_create_force_delete_users")
+
+    assert count == 4
+    assert Course.objects.count() == count
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rebuilding_the_seeded_courses_first_leaves_the_scenario_intact(
+    qa_site: Site,
+) -> None:
+    call_command("qa_create_seeded_courses")
+    call_command("qa_create_force_delete_users")
+    call_command("qa_create_seeded_courses")
+    call_command("qa_create_force_delete_users")
+
+    course = Course.objects.get(slug=qa_create_force_delete_users.TWO_ORG_COURSE_SLUG)
+    assert {o.slug for o in course.organisations.all()} == {
+        YOUR_BRAND_SLUG,
+        NORTHWIND_SLUG,
+    }
+    assert LearnerCourseRegistration.objects.count() == 5
+    assert AnonymousApplicant.objects.filter(email=APPLICANT_EMAIL).count() == 1
 
 
 @pytest.mark.django_db(transaction=True)

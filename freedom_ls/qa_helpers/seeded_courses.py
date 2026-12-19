@@ -82,6 +82,39 @@ def _ensure_course(site: Site, title: str, slug: str, **fields: object) -> Cours
     return course
 
 
+def ensure_course_with_topic(
+    site: Site,
+    *,
+    title: str,
+    slug: str,
+    access_config: dict[str, str],
+    **fields: object,
+) -> Course:
+    """The course with ``slug`` on ``site``, its title, access config and ``fields`` set
+    again, holding at least one viewable topic."""
+    course = Course._base_manager.filter(site=site, slug=slug).first()
+    if course is None:
+        course = cast(Course, CourseFactory(site=site, title=title, slug=slug))
+    course.title = title
+    course.access_config = access_config
+    for name, value in fields.items():
+        setattr(course, name, value)
+    course.save()
+    if not course.viewable_items():
+        topic = cast(
+            Topic,
+            TopicFactory(
+                site=site,
+                title=f"Introduction to {title}",
+                content=f"# Welcome\n\nThis topic introduces {title}.",
+            ),
+        )
+        ContentCollectionItemFactory(
+            site=site, collection_object=course, child_object=topic
+        )
+    return course
+
+
 def _ensure_part(site: Site, slug: str, title: str) -> CoursePart:
     part = CoursePart._base_manager.filter(site=site, slug=slug).first()
     if part is None:
@@ -666,4 +699,44 @@ def ensure_delivery_schedules_course(site: Site) -> Course:
     ]
     for order, child in enumerate(children):
         _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+SAFETY_PROGRAMME_TITLE = "Safety Programme"
+SAFETY_PROGRAMME_SLUG = "safety-programme"
+
+_SAFETY_APPLICATION_PAGE = (
+    "About you",
+    (
+        QuestionSpec("What is your full name?", (), type=QuestionType.SHORT_TEXT),
+        QuestionSpec(
+            "Why do you want to join the safety programme?",
+            (),
+            type=QuestionType.LONG_TEXT,
+        ),
+    ),
+)
+
+
+def ensure_safety_programme_application_course(site: Site) -> Course:
+    """An application-gated course whose application form asks two questions."""
+    slug = SAFETY_PROGRAMME_SLUG
+    application = _ensure_form(
+        site,
+        f"{slug}-application",
+        "Safety Programme Application",
+        FormStrategy.UNSCORED,
+        quiz_pass_percentage=None,
+        quiz_show_incorrect=None,
+    )
+    _ensure_questions(site, application, [_SAFETY_APPLICATION_PAGE])
+    course = ensure_course_with_topic(
+        site,
+        title=SAFETY_PROGRAMME_TITLE,
+        slug=slug,
+        access_config={"access_type": "application_gated"},
+        description="A programme for people who want to take on a safety role.",
+        application_form=application,
+    )
+    course.organisations.set([ensure_your_brand_organisation(site)])
     return cast(Course, Course._base_manager.get(pk=course.pk))
