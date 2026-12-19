@@ -1,0 +1,144 @@
+"""The seeded courses build once, carry the settings flows rely on and read as real."""
+
+from __future__ import annotations
+
+from datetime import time
+
+import pytest
+
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
+from freedom_ls.form_engine.models import (
+    Form,
+    FormQuestion,
+    FormQuestionVersion,
+    FormStrategy,
+)
+from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
+from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
+
+pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
+
+
+def _placements(collection: Course | CoursePart) -> list[ContentCollectionItem]:
+    return list(
+        ContentCollectionItem.objects.filter(
+            collection_id=collection.pk, site=collection.site
+        ).order_by("order")
+    )
+
+
+def _child(item: ContentCollectionItem) -> Topic | CoursePart | Form:
+    child = item.child
+    assert isinstance(child, Topic | CoursePart | Form)
+    return child
+
+
+def _child_part(item: ContentCollectionItem) -> CoursePart:
+    child = item.child
+    assert isinstance(child, CoursePart)
+    return child
+
+
+def _due(item: ContentCollectionItem) -> tuple[int | None, time | None]:
+    return item.due_days_after_registration, item.due_time
+
+
+def test_warehouse_induction_built_twice_is_one_course_with_three_parts(
+    mock_site_context,
+):
+    course = ensure_warehouse_induction_course(mock_site_context)
+    again = ensure_warehouse_induction_course(mock_site_context)
+
+    assert again.pk == course.pk
+    assert Course.objects.filter(slug="warehouse-induction").count() == 1
+    assert course.title == "Warehouse Induction"
+    assert course.time_limit_days == 90
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    parts = [_child(item) for item in _placements(course)]
+    assert [part.title for part in parts] == [
+        "Getting Started",
+        "Core Concepts",
+        "Wrapping Up",
+    ]
+    assert CoursePart.objects.count() == 3
+
+
+def test_warehouse_induction_items_carry_their_due_settings(mock_site_context):
+    course = ensure_warehouse_induction_course(mock_site_context)
+    ensure_warehouse_induction_course(mock_site_context)
+
+    due = {
+        _child(item).title: _due(item)
+        for part_item in _placements(course)
+        for item in _placements(_child_part(part_item))
+    }
+
+    assert due == {
+        "Welcome": (3, None),
+        "What to Expect": (7, None),
+        "Key Ideas": (14, time(17, 0)),
+        "Going Deeper": (None, None),
+        "Knowledge Check": (21, None),
+        "Summary": (None, None),
+        "Course Feedback": (30, None),
+    }
+    assert ContentCollectionItem.objects.count() == 10
+
+
+def test_warehouse_induction_quiz_has_a_pass_mark_and_explained_questions(
+    mock_site_context,
+):
+    ensure_warehouse_induction_course(mock_site_context)
+    ensure_warehouse_induction_course(mock_site_context)
+
+    quiz = Form.objects.get(title="Knowledge Check")
+    questions = FormQuestion.objects.filter(form_page__form=quiz)
+
+    assert quiz.strategy == FormStrategy.QUIZ
+    assert quiz.quiz_pass_percentage == 80
+    assert quiz.quiz_show_incorrect is True
+    assert questions.count() == 3
+    assert all(question.explanation for question in questions)
+    assert all(
+        question.options.filter(correct=True).count() == 1 for question in questions
+    )
+    assert Form.objects.get(title="Course Feedback").strategy == FormStrategy.UNSCORED
+
+
+def test_warehouse_induction_quiz_questions_have_saved_versions(mock_site_context):
+    ensure_warehouse_induction_course(mock_site_context)
+    quiz = Form.objects.get(title="Knowledge Check")
+
+    versions_before = _version_count(quiz)
+    save_missing_question_versions(quiz)
+
+    assert versions_before == 3
+    assert _version_count(quiz) == 3
+
+
+def _version_count(form: Form) -> int:
+    return FormQuestionVersion.unfiltered.filter(question__form_page__form=form).count()
+
+
+def test_warehouse_induction_reads_as_real_content(mock_site_context):
+    course = ensure_warehouse_induction_course(mock_site_context)
+
+    assert (
+        identities_that_read_as_test_data(
+            users=[],
+            courses=[course],
+            topics=Topic.objects.all(),
+            forms=Form.objects.all(),
+            form_questions=FormQuestion.objects.all(),
+        )
+        == []
+    )
