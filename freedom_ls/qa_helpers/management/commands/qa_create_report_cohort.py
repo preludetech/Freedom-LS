@@ -280,14 +280,18 @@ def _get_or_create_user(
 
 
 def _candidate_name(index: int) -> tuple[str, str]:
+    """The index-th name: each later lap pairs every first name with a surname shifted by the lap number."""
     first = FIRST_NAMES[index % len(FIRST_NAMES)]
-    last = SURNAMES[index % len(SURNAMES)]
     lap = index // len(SURNAMES)
-    return (first, last if lap == 0 else f"{last}-{lap + 1}")
+    last = SURNAMES[(index + lap) % len(SURNAMES)]
+    return (first, last)
 
 
 def _name_for(index: int, taken: set[tuple[str, str]]) -> tuple[str, str]:
-    """The first unused name from the index-th on, so two cohorts built in one organisation never share a person."""
+    """The first unused name from the index-th on, so two cohorts built in one organisation never share a person.
+
+    A first name listed twice can repeat a pair on a later lap; skipping taken names covers that.
+    """
     candidate = index
     while _candidate_name(candidate) in taken:
         candidate += 1

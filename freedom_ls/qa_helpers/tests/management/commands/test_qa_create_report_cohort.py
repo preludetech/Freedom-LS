@@ -18,6 +18,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _name_for,
     build_report_cohort,
 )
+from freedom_ls.qa_helpers.seed_names import email_local_part
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
@@ -52,6 +53,23 @@ def test_name_for_skips_names_already_taken() -> None:
 
     assert _name_for(0, set()) == first
     assert _name_for(0, {first}) != first
+
+
+def test_names_past_the_end_of_the_list_are_real_and_distinct() -> None:
+    """Past the 40th learner the picker used to number surnames ("Okonkwo-2"); it now pairs real names."""
+    taken: set[tuple[str, str]] = set()
+    names = []
+    for index in range(130):
+        name = _name_for(index, taken)
+        taken.add(name)
+        names.append(name)
+
+    assert len(set(names)) == 130
+    assert names[:2] == [("Amara", "Okonkwo"), ("Theo", "Delacroix")]
+    assert not any(char.isdigit() for first, last in names for char in first + last)
+    assert all(first in FIRST_NAMES and last in SURNAMES for first, last in names)
+    emails = {email_local_part(*name) for name in names}
+    assert len(emails) == 130
 
 
 def test_two_cohorts_in_your_brand_share_no_person(mock_site_context: Site) -> None:
