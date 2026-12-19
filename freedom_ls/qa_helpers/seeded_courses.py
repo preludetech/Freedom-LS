@@ -1212,3 +1212,132 @@ def ensure_assessment_integrity_course(site: Site) -> Course:
     for order, child in enumerate(children):
         _place(site, course, child, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+STOCK_COUNTING_TITLE = "Stock Counting"
+STOCK_COUNTING_SLUG = "stock-counting"
+STOCK_COUNTING_TOPIC = "Why We Count Stock"
+STOCK_COUNTING_QUIZ = "Stock Counting Check"
+
+_WHY_WE_COUNT_STOCK = """\
+# Why we count stock
+
+A count that matches the system lets the warehouse promise a customer what it can ship.
+A count that drifts hides shortages until an order cannot be filled.
+
+The quiz that follows asks about cycle counts, counting a location and recording a variance.
+Its pages, its questions and the answer options under each question appear in a different
+order each time you sit it.
+"""
+
+_CYCLE_COUNTS_PAGE = (
+    "Cycle counts",
+    (
+        QuestionSpec(
+            "What is a cycle count?",
+            (
+                OptionSpec("A count of a few locations on a regular schedule", True),
+                OptionSpec("A count of the whole warehouse once a year", False),
+                OptionSpec("A count done only when a customer complains", False),
+            ),
+            "Counting a few locations often finds drift early without stopping work.",
+        ),
+        QuestionSpec(
+            "Why count the fastest-moving stock more often?",
+            (
+                OptionSpec("It changes the most, so it drifts the most", True),
+                OptionSpec("It is the cheapest to count", False),
+            ),
+            "The more a location is picked from, the more chances there are to miscount.",
+        ),
+    ),
+)
+
+_COUNTING_A_LOCATION_PAGE = (
+    "Counting a location",
+    (
+        QuestionSpec(
+            "You reach a bay with a pallet half-covered by another. What do you do?",
+            (
+                OptionSpec("Make the stock visible, then count it", True),
+                OptionSpec(
+                    "Estimate the covered part from the pallet beside it", False
+                ),
+                OptionSpec("Skip the bay and count the next one", False),
+            ),
+            "Every unit has to be seen to be counted.",
+        ),
+        QuestionSpec(
+            "Which of these should you check on the label before you count?",
+            (
+                OptionSpec("The product code and the unit of measure", True),
+                OptionSpec("The colour of the carton", False),
+            ),
+            "A right count of the wrong product, or in the wrong unit, is still a wrong count.",
+        ),
+    ),
+)
+
+_RECORDING_A_VARIANCE_PAGE = (
+    "Recording a variance",
+    (
+        QuestionSpec(
+            "Your count is two units short of the system. What do you do?",
+            (
+                OptionSpec("Recount, then record the variance with the location", True),
+                OptionSpec("Change the system quantity to match without a note", False),
+                OptionSpec("Leave it for the next counter to find", False),
+            ),
+            "A variance is recorded so someone can find out why it happened.",
+        ),
+        QuestionSpec(
+            "Who approves an adjustment to the system quantity?",
+            (
+                OptionSpec("The supervisor, after the recount", True),
+                OptionSpec("Whoever counted the location", False),
+            ),
+            "The person who counted should not also approve the change.",
+        ),
+    ),
+)
+
+
+def ensure_stock_counting_course(site: Site) -> Course:
+    """A course of a topic and a quiz whose pages, questions and options all shuffle.
+
+    The quiz has three pages of two questions each and passes at 50%.
+    """
+    slug = STOCK_COUNTING_SLUG
+    course = _ensure_course(
+        site,
+        STOCK_COUNTING_TITLE,
+        slug,
+        description="Counting stock in a location and recording what you find.",
+        access_config={"access_type": "free"},
+    )
+    topic = _ensure_topic(
+        site,
+        f"{slug}-why-we-count-stock",
+        STOCK_COUNTING_TOPIC,
+        _WHY_WE_COUNT_STOCK,
+    )
+    quiz = _ensure_form(
+        site,
+        f"{slug}-check",
+        STOCK_COUNTING_QUIZ,
+        FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        quiz_show_incorrect=True,
+        shuffle_pages=True,
+        shuffle_questions=True,
+        shuffle_options=True,
+    )
+    _ensure_questions(
+        site,
+        quiz,
+        [_CYCLE_COUNTS_PAGE, _COUNTING_A_LOCATION_PAGE, _RECORDING_A_VARIANCE_PAGE],
+    )
+    children: list[Topic | Form] = [topic, quiz]
+    for order, child in enumerate(children):
+        _place(site, course, child, order)
+    return cast(Course, Course._base_manager.get(pk=course.pk))

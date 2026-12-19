@@ -253,8 +253,8 @@
 
 - Topic: Quizzes
 - Focus: Leave a form part-way through and come back to the saved answers.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email rachel.ndlovu@yourbrand.test --course-slug functionality-demo-shuffled-quiz
-- Start: /courses/functionality-demo-shuffled-quiz/
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email rachel.ndlovu@yourbrand.test --course-slug stock-counting
+- Start: /courses/stock-counting/
 - Personas:
   - rae | learner | rachel.ndlovu@yourbrand.test | manual-pass-2026 | Rachel Ndlovu  # pragma: allowlist secret
 - Actors:
@@ -266,8 +266,8 @@
 
 - Topic: Quizzes
 - Focus: Shuffle a quiz's pages, questions and answer options, and keep an option or a passage with its questions in place; how content reaches the site is a link to About loading course content.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-shuffled-quiz
-- Start: /courses/functionality-demo-shuffled-quiz/
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug stock-counting
+- Start: /courses/stock-counting/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret

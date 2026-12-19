@@ -30,6 +30,7 @@ from freedom_ls.qa_helpers.seeded_courses import (
 )
 from freedom_ls.qa_helpers.seeded_courses import (
     ASSESSMENT_INTEGRITY_SLUG,
+    STOCK_COUNTING_SLUG,
     ensure_assessment_integrity_course,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
@@ -39,7 +40,6 @@ from freedom_ls.qa_helpers.tests.seed_identity import (
 pytestmark = pytest.mark.dev_tooling
 
 PERSONA_MAP = settings.BASE_DIR / ".claude/user-docs/personas.md"
-DEFAULT_EXTRA_COURSE_SLUG = "functionality-demo-shuffled-quiz"
 
 
 @pytest.fixture
@@ -131,20 +131,10 @@ def test_second_run_with_an_extra_course_completes_with_one_registration_per_cou
     assert registrations.filter(course=extra_course).count() == 1
 
 
-def _default_course_and_extra_course() -> tuple[Course, Course]:
-    extra = cast(
-        Course,
-        CourseFactory(slug=DEFAULT_EXTRA_COURSE_SLUG, title="Shuffled quiz questions"),
-    )
-    return _course(), extra
-
-
 @pytest.mark.django_db(transaction=True)
 def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
     qa_site: Site,
 ) -> None:
-    course, extra = _default_course_and_extra_course()
-
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
     first_run = set(User._base_manager.values_list("pk", flat=True))
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
@@ -156,7 +146,7 @@ def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
     assert (
         identities_that_read_as_test_data(
             users,
-            courses=[course, extra],
+            courses=Course.objects.all(),
             topics=Topic.objects.all(),
             forms=Form.objects.all(),
         )
@@ -165,9 +155,28 @@ def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_signer_of_learner_c_is_their_full_name(qa_site: Site) -> None:
-    _default_course_and_extra_course()
+def test_default_run_on_an_empty_site_builds_stock_counting_for_learner_a(
+    qa_site: Site,
+) -> None:
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
 
+    assert set(Course.objects.values_list("slug", flat=True)) == {
+        ASSESSMENT_INTEGRITY_SLUG,
+        STOCK_COUNTING_SLUG,
+    }
+    registered = LearnerCourseRegistration._base_manager.filter(
+        learner__user__email="aisha.khan@yourbrand.test"
+    )
+    assert set(registered.values_list("course__slug", flat=True)) == {
+        ASSESSMENT_INTEGRITY_SLUG,
+        STOCK_COUNTING_SLUG,
+    }
+    assert registered.count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_signer_of_learner_c_is_their_full_name(qa_site: Site) -> None:
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
 
     learner_c = User._base_manager.get(
@@ -183,8 +192,6 @@ def test_signer_of_learner_c_is_their_full_name(qa_site: Site) -> None:
 def test_persona_map_between_runs_leaves_one_user_per_address(
     qa_site: Site,
 ) -> None:
-    _default_course_and_extra_course()
-
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
     call_command("qa_apply_persona_map", str(PERSONA_MAP))
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
@@ -198,8 +205,6 @@ def test_persona_map_between_runs_leaves_one_user_per_address(
 def test_seed_runs_with_no_demo_course_and_learner_c_has_a_pass_and_a_fail(
     qa_site: Site,
 ) -> None:
-    CourseFactory(slug=DEFAULT_EXTRA_COURSE_SLUG, title="Shuffled quiz questions")
-
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
 
     learner_c = User._base_manager.get(email="nokuthula.reid@yourbrand.test")
