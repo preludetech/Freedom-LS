@@ -358,8 +358,9 @@ def test_the_course_content_and_reference_tables_start_collapsed(
     for name in ("content", "reference"):
         panel = _course_content_panel(staff_client, course, panel=name)
 
-        assert len(panel.cssselect("table[data-child-rows-collapsed]")) == 1
-        assert len(panel.cssselect("ul[data-child-rows-collapsed]")) == 1
+        (layouts,) = panel.cssselect("[data-child-rows-collapsed]")
+        assert len(layouts.cssselect("table")) == 1
+        assert len(layouts.cssselect("ul.divide-y")) == 1
 
 
 @pytest.mark.django_db
