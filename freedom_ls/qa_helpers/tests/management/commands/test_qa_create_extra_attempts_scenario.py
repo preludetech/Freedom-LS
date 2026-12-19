@@ -39,7 +39,8 @@ from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 pytestmark = pytest.mark.dev_tooling
 
 COMMAND = "qa_create_extra_attempts_scenario"
-COURSE_SLUG = "extra-attempts-qa-course"
+COURSE_SLUG = "ground-school-refresher"
+COHORT_NAME = "Ground school refresher cohort"
 EMAILS = (
     "sam.dlamini@yourbrand.test",
     "wren.fraser@yourbrand.test",
@@ -89,10 +90,10 @@ def test_the_course_holds_four_quizzes_with_an_80_percent_pass_mark(
         if isinstance(item.child, Form)
     }
     assert quizzes == {
-        "Capped quiz": (2, [], 80),
-        "Capped quiz with wait": (3, [60], 80),
-        "Wait-only quiz": (0, [60], 80),
-        "Second capped quiz": (2, [], 80),
+        "Navigation assessment": (2, [], 80),
+        "Meteorology assessment": (3, [60], 80),
+        "Air law assessment": (0, [60], 80),
+        "Human performance assessment": (2, [], 80),
     }
 
 
@@ -109,18 +110,18 @@ def test_a_rerun_leaves_one_of_each_user_and_course(qa_site: Site) -> None:
 def test_the_learners_hold_the_standings_the_scenario_names(qa_site: Site) -> None:
     call_command(COMMAND)
 
-    spent = _standings("sam.dlamini@yourbrand.test")["Capped quiz"]
+    spent = _standings("sam.dlamini@yourbrand.test")["Navigation assessment"]
     assert (spent.used, spent.max_attempts) == (2, 2)
     waiting = _standings("wren.fraser@yourbrand.test")
-    assert waiting["Capped quiz with wait"].used == 1
-    assert waiting["Wait-only quiz"].used == 1
-    passed = _standings("pat.nkosi@yourbrand.test")["Capped quiz"]
+    assert waiting["Meteorology assessment"].used == 1
+    assert waiting["Air law assessment"].used == 1
+    passed = _standings("pat.nkosi@yourbrand.test")["Navigation assessment"]
     assert passed.used == 1
     given = _standings("gail.peters@yourbrand.test")
-    assert given["Capped quiz"].used == 3
-    assert given["Capped quiz"].max_attempts == 5
-    assert given["Second capped quiz"].used == 1
-    staff = _standings("stan.naidoo@yourbrand.test")["Capped quiz"]
+    assert given["Navigation assessment"].used == 3
+    assert given["Navigation assessment"].max_attempts == 5
+    assert given["Human performance assessment"].used == 1
+    staff = _standings("stan.naidoo@yourbrand.test")["Navigation assessment"]
     assert (staff.used, staff.max_attempts) == (2, 2)
 
 
@@ -137,7 +138,7 @@ def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
         course=course,
         start_reason=RunStartReason.RESTARTED,
     ).exists()
-    assert _standings(restarted.email)["Capped quiz"].used == 0
+    assert _standings(restarted.email)["Navigation assessment"].used == 0
     assert ExtraAttemptEntry.objects.filter(
         course_progress__learner__user=restarted
     ).exists()
@@ -178,7 +179,7 @@ def test_a_rerun_leaves_one_cohort_in_your_brand(qa_site: Site) -> None:
     call_command(COMMAND)
 
     organisation = ensure_your_brand_organisation(qa_site)
-    cohorts = Cohort.objects.filter(name="Extra attempts practice cohort")
+    cohorts = Cohort.objects.filter(name=COHORT_NAME)
     assert [cohort.organisation for cohort in cohorts] == [organisation]
 
 
@@ -192,13 +193,32 @@ def test_the_learners_are_in_your_brand(qa_site: Site) -> None:
 
 
 @pytest.mark.django_db
-def test_no_person_or_cohort_reads_as_test_data(qa_site: Site) -> None:
+def test_nothing_the_seed_built_reads_as_test_data(qa_site: Site) -> None:
     call_command(COMMAND)
 
+    course = Course.objects.get(slug=COURSE_SLUG)
     assert (
         identities_that_read_as_test_data(
             User.objects.filter(email__in=EMAILS),
-            Cohort.objects.filter(name="Extra attempts practice cohort"),
+            Cohort.objects.filter(name=COHORT_NAME),
+            courses=[course],
+            forms=Form.objects.filter(
+                pk__in=[item.child.pk for item in course.viewable_collection_items()]
+            ),
         )
         == []
     )
+
+
+@pytest.mark.django_db
+def test_a_rerun_adds_no_courses_quizzes_or_cohorts(qa_site: Site) -> None:
+    call_command(COMMAND)
+    counts = (Course.objects.count(), Form.objects.count(), Cohort.objects.count())
+
+    call_command(COMMAND)
+
+    assert (
+        Course.objects.count(),
+        Form.objects.count(),
+        Cohort.objects.count(),
+    ) == counts

@@ -70,7 +70,7 @@ def test_a_rerun_replaces_every_record_the_previous_run_made(qa_site: Site) -> N
         "Waiting quiz": (1, AttemptRefusal.WAITING),
         "Open quiz": (2, None),
         "Passed on last quiz": (1, AttemptRefusal.PASSED),
-        "Wait-only quiz": (1, AttemptRefusal.WAITING),
+        "Recertification quiz": (1, AttemptRefusal.WAITING),
         "Unlimited quiz": (2, None),
     }
 
@@ -85,3 +85,13 @@ def test_a_learner_email_taken_on_another_site_stops_the_run_and_keeps_that_user
         call_command("qa_seed_attempt_status")
 
     assert User._base_manager.filter(pk=outsider.pk).exists()
+
+
+@pytest.mark.django_db
+def test_the_retry_window_quiz_title_reads_as_a_real_one(qa_site: Site) -> None:
+    call_command("qa_seed_attempt_status")
+
+    course = Course.objects.get(slug="attempt-status-qa")
+    titles = [item.child.title for item in course.viewable_collection_items()]
+    assert "Recertification quiz" in titles
+    assert "Wait-only quiz" not in titles
