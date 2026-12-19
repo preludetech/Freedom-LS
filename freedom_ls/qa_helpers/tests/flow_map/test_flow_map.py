@@ -192,6 +192,23 @@ def persona_accounts(entry: FlowEntry) -> list[Persona]:
     return [persona for persona in personas if persona.email != "none"]
 
 
+def personas_without_their_account(personas: list[Persona]) -> list[Persona]:
+    """The personas with no account under their email, name and password."""
+    users = {
+        user.email: user
+        for user in User._base_manager.filter(
+            email__in=[persona.email for persona in personas]
+        )
+    }
+    return [
+        persona
+        for persona in personas
+        if (user := users.get(persona.email)) is None
+        or f"{user.first_name} {user.last_name}" != persona.name
+        or not user.check_password(persona.password)
+    ]
+
+
 def run_seed_command(command: str) -> None:
     """Run one `Seed:` command the way the shell would, through `call_command`."""
     arguments = shlex.split(command.removeprefix(SEED_COMMAND_PREFIX))
@@ -262,21 +279,14 @@ def test_a_flows_personas_exist_and_its_start_page_opens(
     run_flow_seed(entry)
 
     personas = persona_accounts(entry)
-    users = {
-        persona.email: User._base_manager.filter(email=persona.email)
-        for persona in personas
-    }
+    first_user = User._base_manager.filter(email=personas[0].email).first()
     client = Client(HTTP_HOST=DEMO_DEV_DOMAIN)
     if entry.name in SIGNS_UP_IN_FLOW:
-        assert not users[personas[0].email].exists()
+        assert first_user is None
     else:
-        for persona in personas:
-            user = users[persona.email].get()
-            assert (
-                f"{user.first_name} {user.last_name}",
-                user.check_password(persona.password),
-            ) == (persona.name, True)
-        client.force_login(users[personas[0].email].get())
+        assert personas_without_their_account(personas) == []
+        assert first_user is not None
+        client.force_login(first_user)
     response = client.get(entry.start, follow=True)
 
     assert response.status_code == 200
