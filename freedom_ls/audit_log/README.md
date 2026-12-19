@@ -160,6 +160,8 @@ log and on neither History tab. `scope_label` is the learner's or cohort's name,
 organisation's log. `count` is the number of rows when the request was made, so rows written while
 the CSV streams do not change it; the export leaves out its own entry. `filters` is the applied
 filters' chip text, joined, and empty when none were applied.
+A site-level admin's file also holds site-level rows, but organisation admins read the entry, so
+`count` leaves those rows out and `filters` leaves out a Who value that matches only them.
 
 The codes follow the vocabulary in the domain glossary (`claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`,
 "Changes"): a glossary noun, then one of its verbs. `tests/invariants/test_vocabulary.py` fails a code that

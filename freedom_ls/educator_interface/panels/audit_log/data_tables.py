@@ -392,9 +392,22 @@ def _record_export(
     entry targets the organisation, so it appears on the organisation's
     Audit log and on neither History tab. Excluding its pk keeps a CSV from
     containing a record of its own download.
+
+    Organisation admins read the entry, so it describes only the
+    organisation's own rows: site-level rows in the file are not counted, nor
+    is a person named who acted only in those.
     """
     scoped = cast(OrganisationScopedRequest, request)
     query = table.parse_query(request, table_key)
+    who = AuditActorFilter()
+    own_entries = AuditLogEntry.objects.filter(organisation=scoped.organisation)
+    if (chosen := query.filters.get(who.key)) and not who.apply(
+        request, own_entries, chosen
+    ).exists():
+        query = replace(
+            query,
+            filters={k: v for k, v in query.filters.items() if k != who.key},
+        )
     entry = record_entry(
         action="audit_log.exported",
         actor=cast(User, request.user),
@@ -404,7 +417,7 @@ def _record_export(
         details={
             "scope": scope,
             "scope_label": scope_label,
-            "count": rows.count(),
+            "count": rows.filter(organisation=scoped.organisation).count(),
             "filters": ", ".join(table.applied_filter_text(request, query)),
         },
     )

@@ -170,6 +170,10 @@ tab alike.
   sees none of those rows, their actors or their count, in the table, the Who filter or the
   export. Read the viewer's rights through `sees_site_level_entries` and its queryset through
   `organisation_entries` (`panels/audit_log/scope.py`); never re-derive either.
+- An "Audit log exported" entry belongs to the organisation and describes only the organisation's
+  own rows, whoever exported: its count leaves out site-level rows, and its filters leave out a Who
+  value that matches only site-level entries. The exported file still holds every row the viewer
+  can read.
 - A History tab shows no site-level entry to anyone, site-level admins included.
 - The last page of the Audit log and of each History tab ends with "History starts on <date>.",
   from `AuditLogEntryTable.get_end_note`, never a per-table template edit. The date is the site's

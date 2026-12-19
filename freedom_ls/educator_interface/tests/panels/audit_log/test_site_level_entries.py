@@ -14,6 +14,7 @@ from django.test import Client, RequestFactory
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.educator_interface.panels.audit_log.scope import organisation_entries
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
@@ -179,6 +180,53 @@ def test_another_sites_site_level_entry_never_shows(staff_client: Client):
     _site_level_entry("Elsewhere", site=other_site)
 
     assert _targets(_audit_log_document(staff_client, organisation)) == []
+
+
+def _export_details(client: Client, organisation: Organisation, who: str = ""):
+    """The details of the entry an export of the log, narrowed to `who`, writes."""
+    response = client.get(
+        _audit_log_url(organisation),
+        {"audit_log-export": "csv", "audit_log-who": who},
+    )
+    assert response.status_code == 200
+    return AuditLogEntry.objects.get(action="audit_log.exported").details
+
+
+@pytest.mark.django_db
+def test_an_export_entry_counts_only_the_organisations_own_rows(staff_client: Client):
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(target=organisation, target_label="Ours")
+    _site_level_entry()
+
+    assert _export_details(staff_client, organisation)["count"] == 1
+
+
+@pytest.mark.django_db
+def test_an_export_entry_leaves_out_a_who_filter_matching_only_site_level_entries(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(target=organisation, target_label="Ours")
+    actor = UserFactory(first_name="Sitewide", last_name="Actor")
+    _site_level_entry(actor=actor)
+
+    details = _export_details(staff_client, organisation, who=str(actor.pk))
+
+    assert (details["count"], details["filters"]) == (0, "")
+
+
+@pytest.mark.django_db
+def test_an_export_entry_names_a_who_filter_the_organisations_own_rows_match(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    actor = UserFactory(first_name="Both", last_name="Sides")
+    AuditLogEntryFactory(target=organisation, actor=actor)
+    _site_level_entry(actor=actor)
+
+    details = _export_details(staff_client, organisation, who=str(actor.pk))
+
+    assert (details["count"], details["filters"]) == (1, "Who: Both Sides")
 
 
 @pytest.mark.django_db
