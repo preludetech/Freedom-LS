@@ -66,6 +66,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
+    CohortMembership,
     Learner,
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
@@ -389,6 +390,33 @@ def test_the_dialog_counts_current_learners_and_those_with_their_own_override(
     assert text.text_content() == (
         "Affects 3 current learners. 1 has their own learner override and keeps it."
     )
+
+
+def test_a_learner_who_left_the_cohort_is_not_counted_as_a_current_learner(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """A learner removed from the cohort whose run still points at the cohort's
+    registration used to be counted, and her override counted as a cohort learner's."""
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    leaver = cohort_course.add_learner()
+    LearnerDeadlineOverrideFactory(
+        course_progress=leaver,
+        collection_item=cohort_course.first,
+        kind=DeadlineKind.NONE,
+        due_date=None,
+        due_time=None,
+        due_days_after_registration=None,
+    )
+    CohortMembership.objects.get(
+        cohort=cohort_course.cohort, learner=leaver.learner
+    ).delete()
+    client = _admin(cohort_course, logged_in_client)
+
+    dialog = lxml.html.fromstring(cohort_course.open(client).content.decode())
+
+    (text,) = dialog.cssselect("[data-testid=deadline-affected]")
+    assert text.text_content() == "Affects 1 current learner."
 
 
 def test_a_learner_whose_run_was_closed_by_a_restart_is_not_counted(

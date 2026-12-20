@@ -91,10 +91,13 @@ def _current_runs(
 def current_learners_through(
     registration: CohortCourseRegistration,
 ) -> QuerySet[Learner]:
-    """The active learners whose current run of the course came through this
-    registration. A run a restart closed does not count."""
+    """The active members of the cohort whose current run of the course came through
+    this registration. A run a restart closed does not count, and neither does a
+    learner who has left the cohort."""
     return Learner.objects.filter(
-        is_active=True, course_progress_records__in=_current_runs(registration)
+        is_active=True,
+        cohortmembership__cohort=registration.cohort,
+        course_progress_records__in=_current_runs(registration),
     ).distinct()
 
 
