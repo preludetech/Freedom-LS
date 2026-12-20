@@ -988,6 +988,26 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
             ).exists()
         )
 
+    def _review_step(
+        self,
+        ctx: PanelContext,
+        user: User,
+        held: HeldRoles,
+        screen: RoleScreen,
+        changes: ReviewedChanges,
+        error: str = "",
+    ) -> dict[str, object]:
+        step = super()._review_step(ctx, user, held, screen, changes, error)
+        # A role given to a deactivated staff member is recorded but gives no
+        # access until they are reactivated.
+        step["waits_for_reactivation"] = bool(step["added"]) and (
+            not user._state.adding
+            and StaffMember.objects.filter(
+                organisation=_organisation(ctx), user=user, is_active=False
+            ).exists()
+        )
+        return step
+
     def _joins_staff(self, ctx: PanelContext, user: User) -> bool:
         """Whether the person has no StaffMember row and holds no staff role
         here, so a save with nothing ticked adds them to the staff."""

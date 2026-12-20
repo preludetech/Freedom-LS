@@ -1,7 +1,8 @@
 {% comment %}
 The review step of the Edit roles dialog. Context: added and deactivated
-(lines, either may be empty), joins_staff (true when nothing is added or
-deactivated and the person is only joining the staff, which Add staff member
+(lines, either may be empty), waits_for_reactivation (true when something is
+added for a deactivated staff member), joins_staff (true when nothing is added
+or deactivated and the person is only joining the staff, which Add staff member
 allows), person, and reason_form, shown only when something will be
 deactivated.
 {% endcomment %}
@@ -13,6 +14,9 @@ deactivated.
     <p class="font-semibold">Will be added</p>
     <ul>{% for line in added %}<li>{{ line }}</li>{% endfor %}</ul>
 </div>
+{% endif %}
+{% if waits_for_reactivation %}
+<c-panel-callout tone="info">{{ person.display_name }} is inactive here, so the role takes effect only once they are reactivated.</c-panel-callout>
 {% endif %}
 {% if deactivated %}
 <div>

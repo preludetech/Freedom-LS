@@ -644,6 +644,54 @@ def test_saving_gives_an_existing_staff_member_a_role_through_the_review(
     )
 
 
+def _deactivated_staff_member(cohort: Cohort) -> User:
+    user = _staff_member_holding("cohort_viewer", cohort, email="ada@example.com")
+    StaffMember.objects.filter(user=user).update(is_active=False)
+    return user
+
+
+@pytest.mark.django_db
+def test_the_review_for_a_deactivated_staff_member_given_a_role_says_it_waits_for_reactivation(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    _deactivated_staff_member(cohort)
+
+    response = _add_review(
+        admin_client, organisation, "ada@example.com", {cohort: "cohort_admin"}
+    )
+
+    assert "takes effect only once they are reactivated" in _text(response)
+
+
+@pytest.mark.django_db
+def test_the_review_for_an_active_staff_member_given_a_role_does_not_mention_reactivation(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    _staff_member_holding("cohort_viewer", cohort, email="ada@example.com")
+
+    response = _add_review(
+        admin_client, organisation, "ada@example.com", {cohort: "cohort_admin"}
+    )
+
+    assert "reactivated" not in _text(response)
+
+
+@pytest.mark.django_db
+def test_the_cohort_review_for_a_deactivated_staff_member_given_a_role_says_it_waits_for_reactivation(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    _deactivated_staff_member(cohort)
+
+    response = _cohort_add_review(
+        admin_client, organisation, cohort, {cohort: "cohort_admin"}
+    )
+
+    assert "takes effect only once they are reactivated" in _text(response)
+
+
 @pytest.mark.django_db
 def test_saving_a_cohort_row_gives_the_role_on_that_cohort(admin_client, organisation):
     cohort = _cohort(organisation)
