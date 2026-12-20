@@ -37,6 +37,9 @@ right and this file needs fixing.
 | **blog** | `freedom_ls/blog` | The public index that lists a site's published articles. |
 | **byline** | article page | The line under an article's title that shows its `published_on` date and its `author`, each only when shown. |
 | `File` | `files.py` | An uploaded file attached to content. |
+| `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo (`docs/product/content-editing-workflow.md`). The directory given to `content_save` stays a **source path**. |
+| **owner** (narrowed) | `ContentOwnership` in `content_repos.py` | Of a retirable row, the `ContentRepo` that last saved it in a repo-scoped save. A row with none is **unowned**. Not a course's **owning organisation** (`Course.organisations`). `content_save.py` also says "owner" for the row that holds a slug. |
+| **repo-scoped save** (coined) | `content_save --content-repo`, `save_content_to_db(content_repo=...)` | A save made as a `ContentRepo`: it owns every row it writes and retires only that repo's missing rows. Any other save is a **whole-site save**. |
 
 ### `ContentCollectionItem` — read this before naming anything nearby
 
