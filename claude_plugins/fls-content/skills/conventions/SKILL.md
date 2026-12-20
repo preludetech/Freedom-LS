@@ -117,10 +117,11 @@ After `content_save --generate-uuids`, the file gains a `uuid:` field; commit it
 
 ## Removing content (retire, never delete)
 
-`content_save` treats the paths it is given as the site's whole source. Any content row it does not find there (a course, part, topic, activity, article, form, page, question, option, category or file) is **retired**: learners no longer see it, but learners' progress and answers on it are kept and educators still see it, marked as retired.
+Without `--content-repo`, `content_save` treats the paths it is given as the site's whole source. Any content row it does not find there (a course, part, topic, activity, article, form, page, question, option, category or file) is **retired**: learners no longer see it, but learners' progress and answers on it are kept and educators still see it, marked as retired. With `--content-repo NAME` the paths are that content repo's whole source instead: the save owns every row it writes and retires only the missing rows that repo owns.
 
 - **To remove content, delete it from the source and commit.** Do not leave it in place with a note.
-- **Pass every source path in one run.** Running `content_save` on one course folder retires every other course of the site. A run that would retire a course is refused unless the author adds `--allow-course-retire`, so add that flag only when retiring a course is intended.
+- **Pass every source path in one run.** Without `--content-repo`, running `content_save` on one course folder retires every other course of the site. With `--content-repo NAME`, it retires only the other courses that content repo owns. Either way, a run that would retire a course is refused unless the author adds `--allow-course-retire`, so add that flag only when retiring a course is intended.
+- **A content repo's rows belong to it.** With `--content-repo NAME`, `content_save` refuses to write a live row that another content repo owns, and lists those rows with their owners. Remove the rows from one of the two repos, then run again. The name must be a content repo of the site, or `content_save` refuses and lists the site's repos.
 - **To bring content back, restore it with its original `uuid:`** (for example with `git revert`). The next run makes it live again. An image or other asset comes back by its path. A copy with a new UUID is a different item and learners' earlier work does not carry over.
 
 ## Quoting price amounts (load-bearing)
