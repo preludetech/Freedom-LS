@@ -15,9 +15,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
 - 🐞 Bug · `deadlines-6-educator-management` (Deadlines, via `bugs-noticed-while-onboarding`)
 - ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
+- ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
 
 ### Ready to start
 
+- 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -137,6 +139,18 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
   - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited.
 - Open: the due-soon window (`deadlines-7-educator-at-risk`).
 - Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
+
+## UX bugs and polish
+
+Priority: 🐞 Bug
+
+Layout, copy and callout fixes on learner and educator pages, found in user manual screenshots.
+
+### Ready to start
+
+- `ux-bugs-and-polish` — **ready** — Fix illegible disabled buttons; standard learner callouts and toasts; tidier progress, roles and attempt layouts; blunter quiz copy. Collides with `learner-quiz-ux`.
+
+![UX bugs and polish](roadmap_diagrams/ux-bugs-and-polish.svg)
 
 ## Learner public profiles
 
@@ -380,6 +394,10 @@ The icons app becomes an installable package another Django project can use and 
 Priority: 🟢 Low
 
 Developer tooling, deployment and downstream fixes.
+
+### In progress
+
+- `bugs-gneral-stupidity-and-wastefulness` — **in progress** — Cut demo, QA and seed content to the minimum; move educator things out of the Django admin.
 
 ### Ready to start
 

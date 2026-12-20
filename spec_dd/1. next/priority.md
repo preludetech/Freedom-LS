@@ -11,6 +11,7 @@ in.
 
 - `user-manual-bugs-render-2026-12-16`
 - `bugs-noticed-while-onboarding`
+- `ux-bugs-and-polish`
 
 ## Urgent
 
@@ -60,3 +61,4 @@ in.
 - `mutation-testing-3-changed-files-per-spec`
 - `mutation-testing-4-app-sweep`
 - `update_content_from_repos`
+- `bugs-gneral-stupidity-and-wastefulness`
