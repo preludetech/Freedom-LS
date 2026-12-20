@@ -1,0 +1,199 @@
+- generic [ref=f6e1]:
+  - banner [ref=f6e2]:
+    - link [ref=f6e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f6e4]
+      - heading "FirstClass" [level=1] [ref=f6e5]
+    - navigation [ref=f6e6]:
+      - generic [ref=f6e7]:
+        - generic [ref=f6e8]:
+          - button "Messages, none unread" [ref=f6e215]
+          - status:
+            - generic [ref=f6e216]: Messages, none unread
+        - generic [ref=f6e14]:
+          - button "Notifications, none new" [ref=f6e15]
+          - status:
+            - generic [ref=f6e19]: Notifications, none new
+        - button "Open user menu for Amara Okafor" [ref=f6e21] [cursor=pointer]:
+          - generic [ref=f6e22]:
+            - generic [ref=f6e23]: Open user menu for Amara Okafor
+            - generic [aria-hidden] [ref=f6e24]: AO
+  - generic:
+    - status
+    - alert
+  - generic [ref=f6e25]:
+    - generic [ref=f6e26]:
+      - dialog "Navigation" [ref=f6e27]:
+        - generic [ref=f6e29]:
+          - generic [ref=f6e30]:
+            - paragraph [ref=f6e31]: Organisation
+            - button "Switch organisation" [ref=f6e33] [cursor=pointer]:
+              - generic "Your Brand" [ref=f6e34]
+          - navigation "Sections" [ref=f6e37]:
+            - heading "Teaching" [level=2] [ref=f6e38]
+            - list [ref=f6e39]:
+              - listitem [ref=f6e40]:
+                - link "Dashboard" [ref=f6e41] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/dashboard
+              - listitem [ref=f6e46]:
+                - link "Cohorts" [ref=f6e47] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts
+              - listitem [ref=f6e52]:
+                - link "Learners" [ref=f6e53] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/learners
+              - listitem [ref=f6e58]:
+                - link "Courses" [ref=f6e59] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/courses
+            - heading "Administration" [level=2] [ref=f6e64]
+            - list [ref=f6e65]:
+              - listitem [ref=f6e66]:
+                - link "Staff" [ref=f6e67] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/staff
+              - listitem [ref=f6e72]:
+                - link "Audit log" [ref=f6e73] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/audit-log
+              - listitem [ref=f6e78]:
+                - link "Organisation settings" [ref=f6e79] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/organisation-settings
+          - generic [ref=f6e86]:
+            - generic [ref=f6e88]:
+              - generic [aria-hidden] [ref=f6e89]: AO
+              - generic [ref=f6e90]:
+                - generic [ref=f6e91]: Amara Okafor
+                - generic [ref=f6e92]: demodev@email.com
+            - link "Account settings" [ref=f6e93] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - main [ref=f6e98]:
+        - generic [ref=f6e99]:
+          - generic [ref=f6e100]:
+            - navigation "Back" [ref=f6e101]:
+              - link "Back to Carla Botha" [ref=f6e102] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/learners/cbe5b48a-5ae2-45c4-91e3-c50e535f7be5/__tabs/courses
+            - generic [ref=f6e108]:
+              - heading "Aviation Safety Fundamentals" [level=1] [ref=f6e111]
+              - paragraph [ref=f6e112]: Carla Botha · via Aviation Safety Spring Intake
+          - generic [ref=f6e114]:
+            - generic [ref=f6e116]:
+              - heading "Progress" [level=2] [ref=f6e119]
+              - generic [ref=f6e121]:
+                - generic [ref=f6e122]:
+                  - generic [ref=f6e123]: In progress
+                  - generic [ref=f6e124]: No activity recently
+                  - generic [ref=f6e125]: No activity recorded in over 7 days.
+                - generic [ref=f6e126]:
+                  - generic [ref=f6e127]:
+                    - term [ref=f6e128]: Progress
+                    - definition [ref=f6e129]: 20%
+                  - generic [ref=f6e130]:
+                    - term [ref=f6e131]: Items completed
+                    - definition [ref=f6e132]: 1 of 5
+                  - generic [ref=f6e133]:
+                    - term [ref=f6e134]: Quizzes passed
+                    - definition [ref=f6e135]: 1 of 3
+                  - generic [ref=f6e136]:
+                    - term [ref=f6e137]: Last completed
+                    - definition [ref=f6e138]:
+                      - time [ref=f6e139]: 13 Dec 2026
+                    - definition [ref=f6e140]: Instruments and Pre-flight Checks
+            - generic [ref=f6e142]:
+              - heading "Quiz results" [level=2] [ref=f6e145]
+              - generic [ref=f6e147]:
+                - list [ref=f6e230]:
+                  - listitem [ref=f6e231]:
+                    - button "Instruments and Pre-flight Checks" [expanded] [ref=f6e233]
+                    - generic [ref=f6e237]:
+                      - generic [ref=f6e238]: Instruments and Pre-flight Checks
+                      - generic [ref=f6e239]:
+                        - generic [ref=f6e240]:
+                          - term [ref=f6e241]: Attempts
+                          - definition [ref=f6e242]:
+                            - generic [ref=f6e243]: "1"
+                        - generic [ref=f6e245]:
+                          - term [ref=f6e246]: Best
+                          - definition [ref=f6e247]: 75%
+                        - generic [ref=f6e248]:
+                          - term [ref=f6e249]: Latest
+                          - definition [ref=f6e250]:
+                            - text: 75% ·
+                            - time [ref=f6e251]: 13 Dec 2026
+                        - generic [ref=f6e252]:
+                          - term [ref=f6e253]: Pass mark
+                          - definition [ref=f6e254]: 60%
+                        - generic [ref=f6e255]:
+                          - term [ref=f6e256]: Result
+                          - definition [ref=f6e257]:
+                            - generic [ref=f6e258]: Passed
+                  - listitem [ref=f6e259]:
+                    - generic [ref=f6e261]:
+                      - link "Attempt 1 of Instruments and Pre-flight Checks" [expanded] [ref=f6e263] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/quiz-attempts/5ee74599-9ed2-4c75-a08b-75753f5028f6
+                        - text: Attempt 1
+                      - generic [ref=f6e264]:
+                        - generic [ref=f6e265]:
+                          - term [ref=f6e266]: Score
+                          - definition [ref=f6e267]:
+                            - text: 75% (3/4) ·
+                            - time [ref=f6e268]: 13 Dec 2026
+                        - generic [ref=f6e269]:
+                          - term [ref=f6e270]: Result
+                          - definition [ref=f6e271]:
+                            - generic [ref=f6e272]: Passed
+                - paragraph [ref=f6e181]: 1 quiz
+            - generic [ref=f6e183]:
+              - heading "Completed items" [level=2] [ref=f6e186]
+              - generic [ref=f6e188]:
+                - region "Completed items" [ref=f6e190]:
+                  - table [ref=f6e191]:
+                    - caption [ref=f6e192]: Completed items
+                    - rowgroup [ref=f6e193]:
+                      - row [ref=f6e194]:
+                        - columnheader "Item" [ref=f6e195]
+                        - columnheader "Completed" [ref=f6e196]
+                    - rowgroup [ref=f6e197]:
+                      - row [ref=f6e198]:
+                        - cell "Instruments and Pre-flight Checks" [ref=f6e199]
+                        - cell [ref=f6e200]:
+                          - time [ref=f6e201]: 13 Dec 2026
+                - paragraph [ref=f6e203]: 1 completed item
+    - dialog [ref=f6e273]:
+      - banner [ref=f6e274]:
+        - paragraph [ref=f6e275]: Quick view
+        - link "Open full page" [ref=f6e276] [cursor=pointer]:
+          - /url: http://127.0.0.1:8199/educator/organisations/your-brand/quiz-attempts/5ee74599-9ed2-4c75-a08b-75753f5028f6
+        - button "Close" [ref=f6e279] [cursor=pointer]
+      - generic [ref=f6e282]:
+        - heading "Instruments and Pre-flight Checks, attempt 1" [active] [level=2] [ref=f6e283]
+        - paragraph [ref=f6e284]: Carla Botha
+        - generic [ref=f6e287]:
+          - generic [ref=f6e288]:
+            - term [ref=f6e289]: Result
+            - definition [ref=f6e290]:
+              - generic [ref=f6e291]: Passed
+          - generic [ref=f6e292]:
+            - term [ref=f6e293]: Score
+            - definition [ref=f6e294]: 3/4
+          - generic [ref=f6e295]:
+            - term [ref=f6e296]: Percentage
+            - definition [ref=f6e297]: 75%
+          - generic [ref=f6e298]:
+            - term [ref=f6e299]: Pass mark (current setting)
+            - definition [ref=f6e300]: 60%
+          - generic [ref=f6e301]:
+            - term [ref=f6e302]: Started
+            - definition [ref=f6e303]:
+              - time [ref=f6e304]: 13 Dec 2026, 08:56
+          - generic [ref=f6e305]:
+            - term [ref=f6e306]: Completed
+            - definition [ref=f6e307]:
+              - time [ref=f6e308]: 13 Dec 2026, 09:08
+    - generic [ref=f6e204]: Showing Instruments and Pre-flight Checks, attempt 1
+  - contentinfo [ref=f6e206]:
+    - generic [ref=f6e207]:
+      - paragraph [ref=f6e208]: © 2026 FirstClass
+      - navigation "Legal" [ref=f6e209]:
+        - link "Terms and Conditions" [ref=f6e210] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f6e211] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f6e212] [cursor=pointer]: user-manual-bugs-render-2026-12-16
+  - generic "Show toolbar" [ref=f6e214]: DJDT

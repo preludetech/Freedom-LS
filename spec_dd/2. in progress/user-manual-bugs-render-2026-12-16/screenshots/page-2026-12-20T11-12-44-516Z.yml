@@ -1,0 +1,159 @@
+- generic [ref=f42e20]:
+  - banner [ref=f42e21]:
+    - link [ref=f42e22] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f42e23]
+      - heading "FirstClass" [level=1] [ref=f42e24]
+    - navigation [ref=f42e25]:
+      - generic [ref=f42e26]:
+        - generic [ref=f42e27]:
+          - button "Messages, none unread" [ref=f42e28]
+          - status:
+            - generic [ref=f42e32]: Messages, none unread
+        - generic [ref=f42e33]:
+          - button "Notifications, none new" [ref=f42e34]
+          - status:
+            - generic [ref=f42e38]: Notifications, none new
+        - button "Open user menu for Amara Okafor" [ref=f42e40] [cursor=pointer]:
+          - generic [ref=f42e41]:
+            - generic [ref=f42e42]: Open user menu for Amara Okafor
+            - generic [aria-hidden] [ref=f42e43]: AO
+  - generic:
+    - status
+    - alert
+  - generic [ref=f42e44]:
+    - generic [ref=f42e45]:
+      - dialog "Navigation" [ref=f42e46]:
+        - generic [ref=f42e48]:
+          - generic [ref=f42e49]:
+            - paragraph [ref=f42e50]: Organisation
+            - button "Switch organisation" [ref=f42e52] [cursor=pointer]:
+              - generic "Your Brand" [ref=f42e53]
+          - navigation "Sections" [ref=f42e56]:
+            - heading "Teaching" [level=2] [ref=f42e57]
+            - list [ref=f42e58]:
+              - listitem [ref=f42e59]:
+                - link "Dashboard" [ref=f42e60] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/dashboard
+              - listitem [ref=f42e65]:
+                - link "Cohorts" [ref=f42e66] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts
+              - listitem [ref=f42e71]:
+                - link "Learners" [ref=f42e72] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/learners
+              - listitem [ref=f42e77]:
+                - link "Courses" [ref=f42e78] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/courses
+            - heading "Administration" [level=2] [ref=f42e83]
+            - list [ref=f42e84]:
+              - listitem [ref=f42e85]:
+                - link "Staff" [ref=f42e86] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/staff
+              - listitem [ref=f42e91]:
+                - link "Audit log" [ref=f42e92] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/audit-log
+              - listitem [ref=f42e97]:
+                - link "Organisation settings" [ref=f42e98] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/organisation-settings
+          - generic [ref=f42e105]:
+            - generic [ref=f42e107]:
+              - generic [aria-hidden] [ref=f42e108]: AO
+              - generic [ref=f42e109]:
+                - generic [ref=f42e110]: Amara Okafor
+                - generic [ref=f42e111]: demodev@email.com
+            - link "Account settings" [ref=f42e112] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - main [ref=f42e117]:
+        - generic [ref=f42e118]:
+          - generic [ref=f42e120]:
+            - heading "Learners" [level=1] [ref=f42e124]
+            - generic [ref=f42e125]:
+              - link "Add learner" [ref=f42e126] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/learners/__actions/add_learner?next=%2Feducator%2Forganisations%2Fyour-brand%2Flearners%3Flearners-q%3DTomas
+              - link "Import learners" [ref=f42e127] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/learners/import/
+          - generic [ref=f42e132]:
+            - generic [ref=f42e133]:
+              - generic [ref=f42e135]:
+                - generic [ref=f42e136]: Search
+                - searchbox "Search" [ref=f42e138]: Tomas
+              - generic [ref=f42e139]:
+                - group [ref=f42e140]:
+                  - 'generic "Status: Active, Pending" [ref=f42e141]':
+                    - 'generic "Status: Active, Pending" [ref=f42e143] [cursor=pointer]'
+                - group [ref=f42e146]:
+                  - generic "Add filter" [ref=f42e147]
+                - link "Export CSV" [ref=f42e151] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/learners?learners-q=Tomas&learners-export=csv
+            - status [ref=f42e155]
+            - region "Learners" [ref=f42e158]:
+              - table [ref=f42e159]:
+                - caption [ref=f42e160]: Learners
+                - rowgroup [ref=f42e161]:
+                  - row [ref=f42e162]:
+                    - columnheader [ref=f42e163]:
+                      - checkbox "Select all on this page" [ref=f42e164] [cursor=pointer]
+                    - columnheader [ref=f42e165]:
+                      - link "Learner" [ref=f42e166] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/learners?learners-q=Tomas&learners-sort=-user__first_name
+                    - columnheader "Status" [ref=f42e170]
+                    - columnheader "Cohorts" [ref=f42e171]
+                    - columnheader "Courses" [ref=f42e172]
+                    - columnheader [ref=f42e173]:
+                      - link "Last active" [ref=f42e174] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/learners?learners-q=Tomas&learners-sort=user__last_active
+                - rowgroup [ref=f42e178]:
+                  - row [ref=f42e179]:
+                    - cell [ref=f42e180]:
+                      - checkbox "Select Tomas Berg" [ref=f42e181] [cursor=pointer]
+                    - cell [ref=f42e182]:
+                      - generic [ref=f42e183]:
+                        - link "Tomas Berg tomas.berg@yourbrand.test" [ref=f42e185] [cursor=pointer]:
+                          - /url: /educator/organisations/your-brand/learners/98730921-6c80-4d35-afab-ed2bb3849f10
+                          - generic [ref=f42e186]:
+                            - generic [aria-hidden] [ref=f42e187]: TB
+                            - generic [ref=f42e188]:
+                              - generic [ref=f42e189]: Tomas Berg
+                              - generic [ref=f42e190]: tomas.berg@yourbrand.test
+                        - 'link "Quick view: Tomas Berg" [ref=f42e191] [cursor=pointer]':
+                          - /url: /educator/organisations/your-brand/learners/98730921-6c80-4d35-afab-ed2bb3849f10
+                    - cell "Active" [ref=f42e196]
+                    - cell [ref=f42e198]:
+                      - list [ref=f42e199]:
+                        - listitem [ref=f42e200]:
+                          - link "Spring Intake Cohort" [ref=f42e201] [cursor=pointer]:
+                            - /url: /educator/organisations/your-brand/cohorts/68b60658-220b-43b5-95a0-645b108145f9
+                        - listitem [ref=f42e202]:
+                          - link "Graduate Programme" [ref=f42e203] [cursor=pointer]:
+                            - /url: /educator/organisations/your-brand/cohorts/6f7abac4-9acc-4e81-82ed-1e43e3466421
+                    - cell "Project Management Basics No recorded activity 0 0%" [ref=f42e204]:
+                      - list [ref=f42e205]:
+                        - listitem [ref=f42e206]:
+                          - generic "Project Management Basics" [ref=f42e208]
+                          - generic [ref=f42e209]: No recorded activity
+                          - generic [ref=f42e211]:
+                            - progressbar "Project Management Basics progress" [ref=f42e212]: 0%
+                            - generic [ref=f42e213]: 0%
+                    - cell [ref=f42e214]:
+                      - time [ref=f42e215]: 19 Dec 2026
+            - paragraph [ref=f42e217]: 1 learner
+    - dialog [ref=f42e219]:
+      - status [ref=f42e2]: 1 learner changed.
+      - generic [ref=f42e3]:
+        - banner [ref=f42e220]:
+          - heading "Add to cohort" [level=2] [ref=f42e221]
+          - button "Close" [ref=f42e222] [cursor=pointer]
+        - paragraph [ref=f42e226]: 1 learner changed.
+        - contentinfo [ref=f42e227]:
+          - button "Close" [active] [ref=f42e229] [cursor=pointer]
+    - generic [ref=f42e230]: Showing 1–1 of 1, sorted by Learner
+  - contentinfo [ref=f42e231]:
+    - generic [ref=f42e232]:
+      - paragraph [ref=f42e233]: © 2026 FirstClass
+      - navigation "Legal" [ref=f42e234]:
+        - link "Terms and Conditions" [ref=f42e235] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f42e236] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f42e237] [cursor=pointer]: user-manual-bugs-render-2026-12-16
+  - generic "Show toolbar" [ref=f42e239]: DJDT

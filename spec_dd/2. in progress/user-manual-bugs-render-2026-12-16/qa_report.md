@@ -1,186 +1,121 @@
-# QA report: user-manual-bugs-render-2026-12-16
+# Frontend QA report: user manual bugs from the 2026-12-16 render
 
-This is the frontend QA run for the user manual render fixes. It tested 10 flows in a browser, on desktop, mobile and tablet. Four bugs were found. All four are fixed and re-checked in the browser.
+This is the second QA run. It re-checks the branch after the PR review fixes: the Who column now sorts on the live name in History and the audit log, seeded courses get organisations, the report-cohort seed writes proper emails, and the deadlines seed is atomic. Ten tests ran from `3. frontend_qa.md`. Nine passed. One check inside test 5 failed and is documented as B1.
 
 ## Methodology
 
-Every screenshot was collected into `screenshots/` beside this report, and every image linked below was checked and exists there. The dev database was dropped, created and migrated before the run, so that Test 10 could start on a database with no demo content. Data was then set up with `sdd:qa-data-helper`. See the Data changes section.
+Screenshots were collected into `spec_dd/2. in progress/user-manual-bugs-render-2026-12-16/screenshots/`. Every image linked below exists beside this report. Tests ran at 1280px unless noted, with extra 768px and 375px passes on tests 3, 4 and 10, and a 375px pass on tests 2 and 3. Tests 1 to 9 ran on the branch dev database. Test 10 ran on a dropped, recreated and migrated database with no demo content.
 
-The browser was set to Pacific/Auckland from test 1 on.
+| Test | Subject | Result |
+|---|---|---|
+| 1 | Quiz attempt times in the browser zone (Pacific/Auckland) | pass |
+| 2 | Quiz results stay expanded with the quick view open | pass |
+| 3 | Ticked learners survive a resize; bulk action names two learners | pass |
+| 4 | History and audit log name the actor by current name, including Who sort | pass |
+| 5 | The Paper shows no question id, anchors still work | pass |
+| 5 (versions) | Version line saved before the attempt | **fail, B1** |
+| 6 | Email footer and logo use the server's own host and port | pass |
+| 7 | Password validators on signup and reset | pass (see plan slips) |
+| 8 | Northwind logo, Ben Carter progress | pass |
+| 9 | Seeds read as real data and run twice | pass |
+| 10 | Manual flows on seeded courses only | pass (see plan slips) |
 
-The tests ran in the order 10, 1 to 7, 9, 8. Test 10 needs a database with no demo content, and test 8 loads demo content, so they sit at the start and the end.
+Result details by test:
+
+- **1.** David Botha was disturbed by signing out mid-quiz. The learner's note reads "21 Dec 2026, 00:14", and the educator review shows Started, Completed and Disturbed all at the same time (UTC 11:14). Undisturbed attempts have no Disturbed at row. The capped quiz with a wait shows "Next attempt opens 21 Dec 2026, 01:13" on both the attempt page and the learner course page.
+- **2.** Expanded and collapsed states hold when the quick view opens and closes, and across 1280 to 375 to 1280.
+- **3.** Two ticked learners stay ticked at 375px with select-all unticked. Unticking one at 375px gives one row ticked at 1280px. Select-all at 1280px ticks all 10 cards at 375px. The add-to-cohort dialog named two learners and exactly two gained the cohort.
+- **4.** The audit log Who column shows Amara Okafor for rows written before the persona map renamed her. The CSV does too (Amara Okafor x107, Priya Naidoo, Marcus Ellis, System). To check the sort fix, Priya Naidoo was renamed Abena in `/admin/`. Her rows then moved ahead of Amara Okafor ascending and after her descending, on the audit log and on Tomas Berg's History tab. The name was restored afterwards. A deactivated role shows the person's initials (NP) as the target. Deleted Marcus Ellis shows his stored name beside the neutral person icon.
+- **5.** Every Paper question shows number and text with no UUID. A `#question-<id>` URL scrolls to its question once the lazy paper arrives.
+- **6.** The text footer reads `FirstClass | 127.0.0.1:8199`, the HTML footer reads `© 2026 FirstClass | 127.0.0.1:8199`, and the reset link and logo URL both use `http://127.0.0.1:8199`. The admin's outbound email record scrubs the body after sending, so the message was read from Mailpit, the dev SMTP sink.
+- **7.** `short1` gives "too short". Password equal to the email gives "too similar". `1234567890123` gives "too common". Reset with `short1` gives too short and too common. A valid password reaches Verify Your Email Address. `demodev@email.com` still logs in.
+- **8.** Northwind Logistics and Harbour College show their logo images. DemoDev keeps its DE initials tile. Ben Carter shows Workplace Communication 33% with no "No recorded activity" flag.
+- **9.** Every listed seed ran twice with exit 0. The Learners CSV (112 rows) has no placeholder emails, no QA-style text and no duplicates. Cohorts (15) and Courses (22) read as real, and course slugs contain no `qa-`. Claire Dubois's restart is offered again after the seed re-runs, and it works.
+- **10.** Chloe's dashboard and `/courses/` list exactly the 11 seeded courses. Warehouse Induction has three parts with Welcome first. Receiving Goods item 2 shows both pictures and a YouTube embed, and the course ends with a topic. The Stock Counting quiz opened on different first pages for Chloe and Aisha. Assessment Integrity asks for a declaration. Hazardous Goods Handling shows a 10-minute limit. Claire Dubois's failed Schedule Check lists incorrect answers with the correct ones. The deadlines, direct-messaging and force-delete seeds each exit 0 without `content_save`. All six educator Start paths return 200. A second run of every seed leaves 11 courses with no duplicates.
 
 ## Diff scoping
 
-Class: FULL. The diff touched 118 files. Templates and panels changed, for example `freedom_ls/accounts/templates/emails/base_email.html`, `freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_who.html`, `freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html` and `freedom_ls/form_engine/templates/form_engine/answers/question.html`.
+Class: **FULL**. The changed files were templates and static files under `freedom_ls/educator_interface`, `freedom_ls/accounts/templates/emails` and `freedom_ls/form_engine/templates`, plus the `qa_helpers` seeds and tests. Nothing was skipped: desktop, tablet and mobile passes all ran where the tests call for them.
 
-Nothing was skipped. Desktop, mobile and tablet passes all ran where the tests apply to them.
+The frontend check was skipped. `handoff.md` has no `do_qa` qa-base line, so there is no earlier QA base to diff `main` against.
 
 ## Smoke gate
 
-Outcome: pass. The pages loaded were `/` and `/educator/organisations/your-brand/learners`. Both loaded cleanly (see the Layout probe rows with test id `smoke`). The run was not aborted.
+Passed. It loaded `/` and `/educator/organisations/your-brand/learners`.
 
 ## Design check
 
-No design states tested.
+No design tests exist in this plan, so no design states were tested.
 
-## Test records
+## Bug B1: Attempt review seed saves question versions after the backdated attempt
 
-| Test id | Viewport | Status | Notes |
-|---|---|---|---|
-| 10.1 | desktop | pass | `qa_create_seeded_courses` and the fresh-learner seed exit 0 on a database with no demo content |
-| 10.2 | desktop | pass | Dashboard and catalogue show only the 11 seeded courses |
-| 10.3 | desktop | pass | Warehouse Induction has three parts, Welcome first |
-| 10.4 | desktop | pass | Both pictures and the YouTube embed load; the course ends with a topic. A fresh learner opens topic 1 first, because topic 2 is locked until then (the page says so) |
-| 10.5 | desktop | pass | Pages, questions and options come in a different order for two learners |
-| 10.5-heading | desktop | fail | The topic "Why We Count Stock" repeats its title as the first heading of its text. The same happens in "Why Honest Work Matters", "The Papers That Travel With a Load" and "Recognising Hazardous Goods" (bug B1) |
-| 10.6 | desktop | pass | Assessment Integrity asks for a signed declaration; Hazardous Goods shows a 10 minute limit; Claire's failed sitting lists the incorrect answers with the correct ones |
-| 10.7 | desktop | pass | Deadlines, direct messaging and force-delete seeds exit 0 without asking for `content_save` |
-| 10.8 | desktop | pass | Every educator Start path loads; the course filter lists only seeded courses |
-| 10.9 | desktop | pass | All seeds run again: 11 courses, 42 users, 34 learners, 8 cohorts before and after; no duplicate titles |
-| 1.1-1.5 | desktop | pass | Browser zone Pacific/Auckland: the learner's note says 19:16; Started, Completed and Disturbed at on the review page say 19:16 too |
-| 1.6 | desktop | pass | An undisturbed attempt has no Disturbed at row; Next attempt opens shows 20:12 in the browser's zone |
-| 1-other-times | desktop | fail | Times of the same attempt are still in server time elsewhere: "Saved 06:13" on the Paper beside the 19:16 summary, "Next attempt opens 06:21" in Quiz results (19:21 on the review page), and Started and Completed in the attempt's quick view (06:13, 19:13 on the full page) (bug B3) |
-| 2 | desktop | pass | The quiz stays expanded and the attempt selected as the quick view turns the table into cards; stays expanded after closing; a collapsed quiz stays collapsed; each state survives 375px and back |
-| 3 | desktop | pass | Ticks and the "2 selected" count survive 1280 to 375 and back; unticking at 375 carries over; select-all ticks all 10 cards; Add to cohort changed exactly 2 learners |
-| 4 | desktop | pass | Who, row detail, CSV and the History tab say Amara Okafor (AO) |
-| 4.6 | desktop | pass | A role removed in the staff page names Vanessa Moyo with her initials; the deleted Marcus Ellis keeps his stored name beside the neutral person icon |
-| 5.2 | desktop | pass | No question id under the questions on the Paper |
-| 5.3 | desktop | fail | A question button opens the quick view. Its link opened directly (`...#question-<id>`) loads the page at the top and does not go to the question (bug B4) |
-| 6 | desktop | pass | Footer, reset link and logo all use 127.0.0.1:8277 in both the HTML and the text part. Read from Mailpit, because the app clears a sent email's body in the admin |
-| 7 | desktop | pass | Signup and reset refuse short, similar and all-numeric passwords; no account was made; a long password works; the old admin password still logs in. 1234567890123 reads as too common, which the signup form shows alone; an uncommon number reads as entirely numeric |
-| 8 | desktop | pass | Northwind had no logo after `content_save` and has one after the learner administration seed; DemoDev keeps its initials; Ben Carter shows 33% with no activity flag |
-| 9.1-9.2 | desktop | fail | No test-data wording and no repeated full name in 128 learners, 19 cohorts and 22 courses, but 32 learners have numbered surnames such as "Amara Okonkwo-2" and "Anush Sarkissian-2" (bug B2) |
-| 9.3 | desktop | pass | Claire's course restarts, the seed runs again, and it restarts a second time |
-| 9.4 | desktop | pass | No course URL contains `qa-` |
-| 1 | mobile | pass | Review page stacks cleanly and shows browser-zone times |
-| 4 | mobile | pass | Audit log reads as cards with the current name |
-| 2 | mobile | pass | Attempts listed under the expanded quiz |
-| 3 | mobile | pass | Selection bar and ticked cards fit 375px |
-| 10.4 | mobile | pass | Pictures scale to the width |
-| 1 | tablet | pass | Review page reads well |
-| 3 | tablet | pass | Two ticked cards, "2 selected" |
-| 4 | tablet | pass | Cards with the current name |
-| 10.4 | tablet | pass | Pictures and text fit |
+Manifestations:
 
-## Bug sections
+- test `5-versions`, desktop
 
-### B1: Four seeded topics repeat their title as a heading
+![](screenshots/page-2026-12-20T11-07-54-907Z.png)
 
-Manifestations: `10.5-heading` (desktop). No screenshot was taken.
+**Expected.** On the attempt review Paper, the version line above each question ("Version 1 · Current  Saved <date>") shows a save date before the attempt's Started time. `qa_create_mark_moderation_scenario` already does this, following spec B2: each `FormQuestionVersion.saved_at` falls before the backdated attempt's start.
 
-Expected: a topic page shows its title once, as Receiving Goods does.
-
-Actual: the title shows, then the same words again as the first heading of the text. The topics are Why We Count Stock, Why Honest Work Matters, The Papers That Travel With a Load and Recognising Hazardous Goods.
-
-### B2: Seeded learners get numbered surnames
-
-Manifestations: `9.1-9.2` (desktop).
-
-![](screenshots/page-2026-12-19T06-27-04-421Z.png)
-
-Expected: every learner the manual's seeds make has a name a person could have.
-
-Actual: when the name list runs out the seed adds a number, for example "Amara Okonkwo-2" and "Anush Sarkissian-2". 32 learners are affected, with emails to match.
-
-### B3: Some times of a quiz attempt still show server time
-
-Manifestations: `1-other-times` (desktop).
-
-![](screenshots/page-2026-12-19T06-16-55-524Z.png)
-
-![](screenshots/page-2026-12-19T06-17-27-926Z.png)
-
-Expected: every time shown for one attempt is in the viewer's browser zone.
-
-Actual: "Saved" on the Paper, "Next attempt opens" in Quiz results, and Started and Completed in the quick view show UTC server time. The review page beside them shows browser-zone times.
-
-### B4: A link to one question does not go to that question
-
-Manifestations: `5.3` (desktop). No screenshot was taken.
-
-Expected: opening the attempt review page with `#question-<id>` shows that question.
-
-Actual: the Paper loads after the page, so the browser finds no target and stays at the top.
-
+**Actual.** `qa_create_attempt_review_scenario` backdates the sittings. Carla Botha's attempt started 13 Dec 2026 08:56. It leaves `FormQuestionVersion.saved_at` at seed time, so every question reads "Saved 19 Dec 2026, 08:56", six days after the learner sat it. This seed feeds the review-a-quiz-attempt manual flow, whose focus is that version line. The spec fixed the same defect in the mark-moderation seed but not this one.
 
 ## Layout probe
 
-| Test id | Viewport | URL | Screenshot | Result |
+| Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| smoke | desktop | `/` | [screenshot](screenshots/page-2026-12-19T06-08-35-796Z.png) | clean |
-| smoke | desktop | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-08-45-133Z.png) | clean |
-| 1 | mobile | `/educator/organisations/your-brand/quiz-attempts/fdb4b8df-5e05-4c64-85d6-9a7fff824f11` | [screenshot](screenshots/page-2026-12-19T06-24-50-986Z.png) | clean |
-| 4 | mobile | `/educator/organisations/your-brand/audit-log` | [screenshot](screenshots/page-2026-12-19T06-24-52-441Z.png) | clean |
-| 2 | mobile | `/educator/organisations/your-brand/learner-courses/33647c49-dce1-4133-a531-11d81fb073fe` | [screenshot](screenshots/page-2026-12-19T06-24-54-882Z.png) | clean |
-| 3 | mobile | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-17-48-628Z.png) | clean |
-| 10.4 | mobile | `/courses/receiving-goods/2/` | [screenshot](screenshots/page-2026-12-19T06-25-21-351Z.png) | clean |
-| 1 | tablet | `/educator/organisations/your-brand/quiz-attempts/fdb4b8df-5e05-4c64-85d6-9a7fff824f11` | [screenshot](screenshots/page-2026-12-19T06-25-12-381Z.png) | clean |
-| 3 | tablet | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-25-14-360Z.png) | clean |
-| 4 | tablet | `/educator/organisations/your-brand/audit-log` | [screenshot](screenshots/page-2026-12-19T06-25-15-765Z.png) | clean |
-| 10.4 | tablet | `/courses/receiving-goods/2/` | [screenshot](screenshots/page-2026-12-19T06-25-20-718Z.png) | clean |
-| 10.4 | desktop | `/courses/receiving-goods/2/` | [screenshot](screenshots/page-2026-12-19T06-10-00-181Z.png) | clean |
-| 10.5 | desktop | `/courses/stock-counting/2/fill_form/2` | [screenshot](screenshots/page-2026-12-19T06-10-29-478Z.png) | clean |
-| 10.6 | desktop | `/courses/hazardous-goods-handling/2/` | [screenshot](screenshots/page-2026-12-19T06-11-09-502Z.png) | clean |
-| 10.6 | desktop | `/courses/assessment-integrity/2/` | [screenshot](screenshots/page-2026-12-19T06-11-10-796Z.png) | clean |
-| 10.6 | desktop | `/courses/delivery-schedules/2/complete` | [screenshot](screenshots/page-2026-12-19T06-11-35-353Z.png) | clean |
-| 10.8 | desktop | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-11-52-831Z.png) | clean |
-| 1 | desktop | `/courses/timed-quiz-practice/3/complete` | [screenshot](screenshots/page-2026-12-19T06-16-39-194Z.png) | clean |
-| 1 | desktop | `/educator/organisations/your-brand/quiz-attempts/fdb4b8df-5e05-4c64-85d6-9a7fff824f11` | [screenshot](screenshots/page-2026-12-19T06-16-55-524Z.png) | clean |
-| 2 | desktop | `/educator/organisations/your-brand/learner-courses/33647c49-dce1-4133-a531-11d81fb073fe` | [screenshot](screenshots/page-2026-12-19T06-17-27-926Z.png) | clean |
-| 2 | desktop | `/educator/organisations/your-brand/learner-courses/33647c49-dce1-4133-a531-11d81fb073fe` | [screenshot](screenshots/page-2026-12-19T06-17-39-213Z.png) | clean |
-| 3 | desktop | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-17-59-643Z.png) | clean |
-| 3 | desktop | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-18-06-308Z.png) | clean |
-| 4 | desktop | `/educator/organisations/your-brand/audit-log` | [screenshot](screenshots/page-2026-12-19T06-19-16-997Z.png) | clean |
-| 4 | desktop | `/educator/organisations/your-brand/learners/4e3b63dc-e06f-48fe-b238-8ff9ca0df0e1/__tabs/history` | [screenshot](screenshots/page-2026-12-19T06-19-38-015Z.png) | clean |
-| 4 | desktop | `/educator/organisations/your-brand/audit-log` | [screenshot](screenshots/page-2026-12-19T06-19-57-189Z.png) | clean |
-| 5 | desktop | `/educator/organisations/your-brand/quiz-attempts/cb3166d9-dd09-4a57-92cc-7752b7382c63` | [screenshot](screenshots/page-2026-12-19T06-20-12-560Z.png) | clean |
-| 9 | desktop | `/educator/organisations/your-brand/learners/73dda3c2-4120-4fea-975a-aba776a1466a/__tabs/courses` | [screenshot](screenshots/page-2026-12-19T06-23-28-559Z.png) | clean |
-| 8 | desktop | `/educator/organisations/your-brand/learners` | [screenshot](screenshots/page-2026-12-19T06-27-04-421Z.png) | clean |
+| 3 | desktop | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-20T11-04-52-313Z.png) | clean |
+| 3 | mobile | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-20T11-05-07-746Z.png) | clean |
+| 2 | desktop | `/educator/organisations/your-brand/learner-courses/5c9d951c-c9a8-4438-b3bb-0d2aa4f49ced` | ![](screenshots/page-2026-12-20T11-07-14-750Z.png) | clean |
+| 2 | mobile | `/educator/organisations/your-brand/learner-courses/5c9d951c-c9a8-4438-b3bb-0d2aa4f49ced` | ![](screenshots/page-2026-12-20T11-07-43-174Z.png) | clean |
+| 5 | desktop | `/educator/organisations/your-brand/quiz-attempts/5ee74599-9ed2-4c75-a08b-75753f5028f6` | ![](screenshots/page-2026-12-20T11-07-54-907Z.png) | clean |
+| 4 | desktop | `/educator/organisations/your-brand/audit-log` | ![](screenshots/page-2026-12-20T11-10-35-160Z.png) | clean |
+| 4-history | desktop | `/educator/organisations/your-brand/learners/98730921-6c80-4d35-afab-ed2bb3849f10/__tabs/history` | ![](screenshots/page-2026-12-20T11-13-11-558Z.png) | clean |
+| 1 | desktop | `/educator/organisations/your-brand/quiz-attempts/27c06c7a-2632-4063-b68d-88239b32ef23` | ![](screenshots/page-2026-12-20T11-14-47-116Z.png) | clean |
+| 1-learner | desktop | `/courses/timed-quiz-practice/1/complete` | ![](screenshots/page-2026-12-20T11-14-21-132Z.png) | clean |
+| 8 | desktop | `/educator/organisations/your-brand/dashboard` | ![](screenshots/page-2026-12-20T11-19-07-936Z.png) | clean |
+| 9 | desktop | `/educator/organisations/your-brand/learners/fbb82ba6-a703-46d3-8294-f6f07f587017/__tabs/courses` | ![](screenshots/page-2026-12-20T11-21-09-938Z.png) | clean |
+| 4 | tablet | `/educator/organisations/your-brand/audit-log` | ![](screenshots/page-2026-12-20T11-21-26-690Z.png) | clean |
+| 3 | tablet | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-20T11-21-36-279Z.png) | clean |
+| 10 | desktop | `/` | ![](screenshots/page-2026-12-20T11-25-12-990Z.png) | clean |
+| 10-receiving-goods | desktop | `/courses/receiving-goods/2/` | ![](screenshots/page-2026-12-20T11-26-47-006Z.png) | clean |
+| 10-declaration | desktop | `/courses/assessment-integrity/2/declaration` | ![](screenshots/page-2026-12-20T11-27-55-860Z.png) | clean |
+| 10-incorrect-answers | desktop | `/courses/delivery-schedules/2/complete` | ![](screenshots/page-2026-12-20T11-28-54-939Z.png) | clean |
+| 10 | mobile | `/educator/organisations/your-brand/courses` | ![](screenshots/page-2026-12-20T11-29-47-439Z.png) | clean |
+
+Screenshots without a layout row, referenced by tests above:
+
+- Test 3 dialog (add to cohort, empty submit gives 422 with "This field is required."): ![](screenshots/page-2026-12-20T11-05-38-403Z.png)
+- Test 6 (password reset email read from Mailpit): ![](screenshots/page-2026-12-20T11-17-08-043Z.png)
 
 ## Data changes
 
 | What changed | Made by | Files written |
 |---|---|---|
-| Dev database rebuilt with no demo content so Test 10 could run first | DB drop, DB create and migrate | none |
-| DemoDev site, organisations and superuser; `qa_create_seeded_courses`, fresh learners (chloe.martin, rachel.ndlovu, aisha.khan), quiz declaration, course restart, deadlines, direct messaging and force-delete seeds; persona map applied | `sdd:qa-data-helper` | none |
-| Test 10 seeds run a second time; disturbance, attempt review, audit log, mark moderation, extra attempts, report cohort, content preview and question access seeds run (the last four twice); Northwind's logo cleared; learner administration seed and persona map | `sdd:qa-data-helper` | none |
-| Course restart seed and persona map run again, which also put back the admin password changed in Test 7 | `sdd:qa-data-helper` | none |
-| Northwind's three logos cleared; `content_save demo_content DemoDev --allow-course-retire`, which retired the 23 seeded courses; learner administration seed and persona map run again | `sdd:qa-data-helper` | none |
-| Dev database rebuilt again with no demo content, to re-check the fixes on fresh seeds | DB drop, DB create and migrate | none |
-| DemoDev site, organisations and superuser; seeded courses, fresh learner (chloe.martin), attempt review, audit log, extra attempts, report cohort and content preview seeds; persona map applied. The audit log seed deletes its own Marcus Ellis user | `sdd:qa-data-helper` | none |
+| Ran the plan's test 1 to 9 seeds (seeded courses, disturbance quizzes, David Botha registration, attempt review, audit log history, mark moderation, extra attempts, learner administration, course restart, quiz declaration, report cohort Intake October 2027, content preview, question access) and `qa_apply_persona_map`. `content_save demo_content DemoDev` was refused because it would retire "Warehouse Safety Basics"; demo content was already present. | test plan seed list | none |
+| Added Amara Delacroix and Anjali Ravindran to the Graduate Programme cohort through the bulk action | browser (test 3 failure branch) | none |
+| Deactivated Nora Petersen's Cohort viewer role on Private Pilot Theory Cohort; added Tomas Berg to Graduate Programme; renamed Priya Naidoo in `/admin/` and restored the name | browser | none |
+| Second failed Meteorology assessment sitting for Wren Fraser completed 2026-12-20 11:13:50 UTC so the 60-minute retry wait is running; David Botha has one disturbed sitting of Manual Handling Assessment | sdd:qa-data-helper | none |
+| Signed up lerato.dube@yourbrand.test (unverified); requested two password resets for demodev@email.com (password unchanged) | browser | none |
+| Re-ran the test 9 seeds; restarted Claire Dubois's Reading Delivery Schedules twice | test plan seed list + browser | none |
+| Dropped, recreated and migrated the branch dev database so test 10 starts with no demo content | DB drop, DB create, Migrate | none |
+| On the empty database: DemoDev site only, superuser demodev@email.com, organisations DemoDev, Your Brand, Northwind Logistics and Harbour College, demodev as organisation_admin on Your Brand; then `qa_create_seeded_courses`, fresh learners chloe.martin and aisha.khan, quiz declaration and course restart seeds, persona map | sdd:qa-data-helper | three files under `.claude/agent-memory/sdd-qa-data-helper/` (a bootstrap script, a note and a MEMORY.md line). CLAUDE.md forbids memory, so they are left uncommitted. |
+| Ran `qa_create_deadlines_seed`, `qa_create_direct_messaging_scenario` and `qa_create_force_delete_users`, then every test 10 seed a second time; Chloe and Aisha each started the Stock Counting quiz; Aisha opened the Assessment Integrity declaration; Claire Dubois failed Schedule Check once | test plan seed list + browser | none |
 
 ## Bug status
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Four seeded topics repeat their title as a heading | **FIXED** (commit: 83a4293d1) |
-| B2 | Seeded learners get numbered surnames | **FIXED** (commit: cc33125a8) |
-| B3 | Some times of a quiz attempt still show server time | **FIXED** (commit: 8b7f665cc) |
-| B4 | A link to one question does not go to that question | **FIXED** (commit: 24ef97b17) |
-
-## Re-checks after the fixes
-
-Checked on a fresh database, with the browser in Pacific/Auckland.
-
-- B1: the first topics of Stock Counting, Receiving Goods and Warehouse Induction each show one heading. The fix covers nine topics, because five more repeated their title too, and a test covers all 11 seeded courses.
-- B2: none of the 87 users has a digit in their surname, and no two learners of Your Brand share a full name.
-- B3: "Next attempt opens" reads 20:55 in Quiz results and on both review pages. The Saved time on the Paper and the times in the quick view match the summary.
-- B4: opening the link to the last question scrolls the page to it at 1280px and 375px. The same page without the question in the link stays at the top.
-
-![](screenshots/page-2026-12-19T07-00-17-913Z.png)
-
-Tests after the last fix: 4,490 passed and 2 errored. The 2 errors came from an out-of-date generated CSS file on this machine, `tailwind.panel_framework.css`. Both tests passed once it was rebuilt, with no code change. The rebuilt stylesheet is identical to the one this QA run used.
+| B1 | Attempt review seed saves question versions after the backdated attempt | **FIXED** (commit: a04fc51a3). The seed now builds its forms with the clock set 40 days back, as the mark moderation seed does. Re-verified on a fresh run of the seed: Carla Botha's attempt started 15 Dec 2026, and its questions read "Saved 11 Nov 2026". ![](screenshots/page-2026-12-20T11-37-44-139Z.png) A database seeded before the fix keeps its old dates, because the seed only adds missing versions. |
 
 ## General notes
 
-- Tests ran in the order 10, 1 to 7, 9, 8, because test 10 needs a database with no demo content and test 8 loads it.
-- Test 8: `content_save` refuses to run over courses that have no files unless it is given `--allow-course-retire`. It retired the 23 seeded courses, and the seeds do not bring a retired course back, so a manual render needs a database without that retirement.
-- Test 4: no seed writes a role removal in Your Brand, so one was made from the Staff page.
-- Test 5 step 3: question buttons open the quick view in the page; only the link itself carries the anchor.
-- After the restart seed runs again, Claire's original run is active again with the progress she made in the browser (25%), not 0%.
-- The signup form shows only the first password error; the reset form shows them all.
-- In Add to cohort, pressing the button within milliseconds of choosing a cohort, before the dialog refreshes, gives "This field is required". A person cannot do this by hand at normal speed.
-- The browser was set to Pacific/Auckland from test 1 on.
+- **Plan slip, test 7.** Step 3 expects an "entirely numeric" error for `1234567890123`. The base validators have no `NumericPasswordValidator`, and spec C only asks the dev server to run the base list. The password was still refused, with "This password is too common." The plan's wording should change, not the code.
+- **Plan slip, test 10.** The Setup's DB drop, create and migrate leaves no DemoDev site, so every seed fails with "Site 'DemoDev' not found". The site, superuser and organisations were made through sdd:qa-data-helper, as in the previous QA run. The Setup should include that step.
+- `content_save demo_content DemoDev` refused to run for tests 8 and 9, because it would have retired "Warehouse Safety Basics". The demo content and Northwind already existed, so the tests did not need it.
+- The video frame on Receiving Goods renders blank in headless Chromium. The user accepted this in the last QA pass.
+- At 375px the collapsed Django Debug Toolbar tab sits over the selection bar's Clear area on the Learners page. It is dev tooling only.
+- The sdd-qa-data-helper wrote three files under `.claude/agent-memory/` despite CLAUDE.md saying not to use memory. They are uncommitted and `.claude/agent-memory/sdd-qa-data-helper/MEMORY.md` shows as modified in `git status`.
+- Screenshot `page-2026-12-20T11-19-17-556Z.png` is a stray: an admin media 404 from a truncated logo URL typed by hand during test 8. The real logo URLs load. It is not evidence of a bug and is not linked above.
+- Screenshots from 19 Dec in the folder belong to the first QA run and are not referenced here.
 
-status: ok · reason: 4 bugs documented, all fixed
+status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
