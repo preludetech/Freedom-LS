@@ -1,0 +1,356 @@
+- generic [active] [ref=f6e1]:
+  - generic [ref=f6e2]:
+    - navigation [ref=f6e5]:
+      - generic [ref=f6e7]:
+        - link "settings" [ref=f6e8] [cursor=pointer]:
+          - /url: /admin/
+        - link "Django administration" [ref=f6e13] [cursor=pointer]:
+          - /url: /admin/
+      - generic [ref=f6e14]:
+        - list [ref=f6e16]:
+          - listitem [ref=f6e17]:
+            - heading [level=2] [ref=f6e18]:
+              - link "Accounts" [ref=f6e19] [cursor=pointer]:
+                - /url: /admin/freedom_ls_accounts/
+            - list [ref=f6e20]:
+              - listitem [ref=f6e21]:
+                - link "Legal consents" [ref=f6e22] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_accounts/legalconsent/
+              - listitem [ref=f6e23]:
+                - link "Site signup policies" [ref=f6e24] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_accounts/sitesignuppolicy/
+              - listitem [ref=f6e25]:
+                - link "Users" [ref=f6e26] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_accounts/user/
+        - list [ref=f6e28]:
+          - listitem [ref=f6e29]:
+            - heading [level=2] [ref=f6e30]:
+              - link "API" [ref=f6e31] [cursor=pointer]:
+                - /url: /admin/freedom_ls_api/
+            - list [ref=f6e32]:
+              - listitem [ref=f6e33]:
+                - link "API keys" [ref=f6e34] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_api/apikey/
+        - list [ref=f6e36]:
+          - listitem [ref=f6e37]:
+            - heading [level=2] [ref=f6e38]:
+              - link "Audit log" [ref=f6e39] [cursor=pointer]:
+                - /url: /admin/freedom_ls_audit_log/
+            - list [ref=f6e40]:
+              - listitem [ref=f6e41]:
+                - link "Audit log entries" [ref=f6e42] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_audit_log/auditlogentry/
+        - list [ref=f6e44]:
+          - listitem [ref=f6e45]:
+            - heading [level=2] [ref=f6e46]:
+              - link "Axes" [ref=f6e47] [cursor=pointer]:
+                - /url: /admin/axes/
+            - list [ref=f6e48]:
+              - listitem [ref=f6e49]:
+                - link "Access attempts" [ref=f6e50] [cursor=pointer]:
+                  - /url: /admin/axes/accessattempt/
+              - listitem [ref=f6e51]:
+                - link "Access failures" [ref=f6e52] [cursor=pointer]:
+                  - /url: /admin/axes/accessfailurelog/
+              - listitem [ref=f6e53]:
+                - link "Access logs" [ref=f6e54] [cursor=pointer]:
+                  - /url: /admin/axes/accesslog/
+        - list [ref=f6e56]:
+          - listitem [ref=f6e57]:
+            - heading [level=2] [ref=f6e58]:
+              - link "Content engine" [ref=f6e59] [cursor=pointer]:
+                - /url: /admin/freedom_ls_content_engine/
+            - list [ref=f6e60]:
+              - listitem [ref=f6e61]:
+                - link "Content repos" [ref=f6e62] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_content_engine/contentrepo/
+        - list [ref=f6e64]:
+          - listitem [ref=f6e65]:
+            - heading [level=2] [ref=f6e66]:
+              - link "Course applications" [ref=f6e67] [cursor=pointer]:
+                - /url: /admin/freedom_ls_course_applications/
+            - list [ref=f6e68]:
+              - listitem [ref=f6e69]:
+                - link "Anonymous applicants" [ref=f6e70] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_applications/anonymousapplicant/
+              - listitem [ref=f6e71]:
+                - link "Course applications" [ref=f6e72] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_applications/courseapplication/
+        - list [ref=f6e74]:
+          - listitem [ref=f6e75]:
+            - heading [level=2] [ref=f6e76]:
+              - link "Course interest" [ref=f6e77] [cursor=pointer]:
+                - /url: /admin/freedom_ls_course_interest/
+            - list [ref=f6e78]:
+              - listitem [ref=f6e79]:
+                - link "Course interests" [ref=f6e80] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_interest/courseinterest/
+        - list [ref=f6e82]:
+          - listitem [ref=f6e83]:
+            - heading [level=2] [ref=f6e84]:
+              - link "Course recommendations" [ref=f6e85] [cursor=pointer]:
+                - /url: /admin/freedom_ls_course_recommendations/
+            - list [ref=f6e86]:
+              - listitem [ref=f6e87]:
+                - link "Recommended courses" [ref=f6e88] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_recommendations/recommendedcourse/
+        - list [ref=f6e90]:
+          - listitem [ref=f6e91]:
+            - heading [level=2] [ref=f6e92]:
+              - link "Deadlines" [ref=f6e93] [cursor=pointer]:
+                - /url: /admin/freedom_ls_deadlines/
+            - list [ref=f6e94]:
+              - listitem [ref=f6e95]:
+                - link "Cohort course registration deadline configs" [ref=f6e96] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/cohortcourseregistrationdeadlineconfig/
+              - listitem [ref=f6e97]:
+                - link "Cohort deadline configs" [ref=f6e98] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/cohortdeadlineconfig/
+              - listitem [ref=f6e99]:
+                - link "Course deadline configs" [ref=f6e100] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/coursedeadlineconfig/
+              - listitem [ref=f6e101]:
+                - link "Course pauses" [ref=f6e102] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/coursepause/
+              - listitem [ref=f6e103]:
+                - link "Deadline extensions" [ref=f6e104] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/deadlineextension/
+              - listitem [ref=f6e105]:
+                - link "Learner course registration deadline configs" [ref=f6e106] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/learnercourseregistrationdeadlineconfig/
+              - listitem [ref=f6e107]:
+                - link "Organisation deadline configs" [ref=f6e108] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/organisationdeadlineconfig/
+              - listitem [ref=f6e109]:
+                - link "Site deadline configs" [ref=f6e110] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/sitedeadlineconfig/
+        - list [ref=f6e112]:
+          - listitem [ref=f6e113]:
+            - heading [level=2] [ref=f6e114]:
+              - link "Email addresses" [ref=f6e115] [cursor=pointer]:
+                - /url: /admin/account/
+            - list [ref=f6e116]:
+              - listitem [ref=f6e117]:
+                - link "Email addresses" [ref=f6e118] [cursor=pointer]:
+                  - /url: /admin/account/emailaddress/
+        - list [ref=f6e120]:
+          - listitem [ref=f6e121]:
+            - heading [level=2] [ref=f6e122]:
+              - link "Form engine" [ref=f6e123] [cursor=pointer]:
+                - /url: /admin/freedom_ls_form_engine/
+            - list [ref=f6e124]:
+              - listitem [ref=f6e125]:
+                - link "Form progress records" [ref=f6e126] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_form_engine/formprogress/
+              - listitem [ref=f6e127]:
+                - link "Question answer files" [ref=f6e128] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_form_engine/questionanswerfile/
+              - listitem [ref=f6e129]:
+                - link "Question answers" [ref=f6e130] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_form_engine/questionanswer/
+        - list [ref=f6e132]:
+          - listitem [ref=f6e133]:
+            - heading [level=2] [ref=f6e134]:
+              - link "HR attributes" [ref=f6e135] [cursor=pointer]:
+                - /url: /admin/freedom_ls_hr_attributes/
+            - list [ref=f6e136]:
+              - listitem [ref=f6e137]:
+                - link "Departments" [ref=f6e138] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_hr_attributes/department/
+              - listitem [ref=f6e139]:
+                - link "Job titles" [ref=f6e140] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_hr_attributes/jobtitle/
+              - listitem [ref=f6e141]:
+                - link "Locations" [ref=f6e142] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_hr_attributes/location/
+        - list [ref=f6e144]:
+          - listitem [ref=f6e145]:
+            - heading [level=2] [ref=f6e146]:
+              - link "Learner management" [ref=f6e147] [cursor=pointer]:
+                - /url: /admin/freedom_ls_learner_management/
+            - list [ref=f6e148]:
+              - listitem [ref=f6e149]:
+                - link "Learners" [ref=f6e150] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_management/learner/
+        - list [ref=f6e152]:
+          - listitem [ref=f6e153]:
+            - heading [level=2] [ref=f6e154]:
+              - link "Learner progress" [ref=f6e155] [cursor=pointer]:
+                - /url: /admin/freedom_ls_learner_progress/
+            - list [ref=f6e156]:
+              - listitem [ref=f6e157]:
+                - link "Auto exits" [ref=f6e158] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/autoexit/
+              - listitem [ref=f6e159]:
+                - link "Course form attempts" [ref=f6e160] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/courseformattempt/
+              - listitem [ref=f6e161]:
+                - link "Course progress records" [ref=f6e162] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/courseprogress/
+              - listitem [ref=f6e163]:
+                - link "Extra attempts entries" [ref=f6e164] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/extraattemptentry/
+              - listitem [ref=f6e165]:
+                - link "Topic progress records" [ref=f6e166] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/topicprogress/
+        - list [ref=f6e168]:
+          - listitem [ref=f6e169]:
+            - heading [level=2] [ref=f6e170]:
+              - link "Mail" [ref=f6e171] [cursor=pointer]:
+                - /url: /admin/freedom_ls_mail/
+            - list [ref=f6e172]:
+              - listitem [ref=f6e173]:
+                - link "Outbound emails" [ref=f6e174] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_mail/outboundemail/
+        - list [ref=f6e176]:
+          - listitem [ref=f6e177]:
+            - heading [level=2] [ref=f6e178]:
+              - link "Messaging policy" [ref=f6e179] [cursor=pointer]:
+                - /url: /admin/freedom_ls_messaging_policy/
+            - list [ref=f6e180]:
+              - listitem [ref=f6e181]:
+                - link "Site messaging configs" [ref=f6e182] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
+        - list [ref=f6e184]:
+          - listitem [ref=f6e185]:
+            - heading [level=2] [ref=f6e186]:
+              - link "Organisations" [ref=f6e187] [cursor=pointer]:
+                - /url: /admin/freedom_ls_organisations/
+            - list [ref=f6e188]:
+              - listitem [ref=f6e189]:
+                - link "Organisations" [ref=f6e190] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_organisations/organisation/
+        - list [ref=f6e192]:
+          - listitem [ref=f6e193]:
+            - heading [level=2] [ref=f6e194]:
+              - link "Referral tracking" [ref=f6e195] [cursor=pointer]:
+                - /url: /admin/freedom_ls_referral_tracking/
+            - list [ref=f6e196]:
+              - listitem [ref=f6e197]:
+                - link "Attribution touches" [ref=f6e198] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/attributiontouch/
+              - listitem [ref=f6e199]:
+                - link "Conversions" [ref=f6e200] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/conversion/
+              - listitem [ref=f6e201]:
+                - link "First touch counts" [ref=f6e202] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/firsttouchcount/
+              - listitem [ref=f6e203]:
+                - link "Referral code hits" [ref=f6e204] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/referralcodehit/
+              - listitem [ref=f6e205]:
+                - link "Referral codes" [ref=f6e206] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/referralcode/
+              - listitem [ref=f6e207]:
+                - link "Signup attributions" [ref=f6e208] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/signupattribution/
+        - list [ref=f6e210]:
+          - listitem [ref=f6e211]:
+            - heading [level=2] [ref=f6e212]:
+              - link "Registration rules" [ref=f6e213] [cursor=pointer]:
+                - /url: /admin/freedom_ls_registration_rules/
+            - list [ref=f6e214]:
+              - listitem [ref=f6e215]:
+                - link "Registration rules" [ref=f6e216] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_registration_rules/registrationrule/
+        - list [ref=f6e218]:
+          - listitem [ref=f6e219]:
+            - heading [level=2] [ref=f6e220]:
+              - link "Reports" [ref=f6e221] [cursor=pointer]:
+                - /url: /admin/freedom_ls_reports/
+            - list [ref=f6e222]:
+              - listitem [ref=f6e223]:
+                - link "Generated reports" [ref=f6e224] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_reports/generatedreport/
+        - list [ref=f6e226]:
+          - listitem [ref=f6e227]:
+            - heading [level=2] [ref=f6e228]:
+              - link "Revision" [ref=f6e229] [cursor=pointer]:
+                - /url: /admin/freedom_ls_revision/
+            - list [ref=f6e230]:
+              - listitem [ref=f6e231]:
+                - link "Revision reviews" [ref=f6e232] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_revision/revisionreview/
+              - listitem [ref=f6e233]:
+                - link "Revision schedules" [ref=f6e234] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_revision/revisionschedule/
+        - list [ref=f6e236]:
+          - listitem [ref=f6e237]:
+            - heading [level=2] [ref=f6e238]:
+              - link "Site aware models" [ref=f6e239] [cursor=pointer]:
+                - /url: /admin/freedom_ls_site_aware_models/
+            - list [ref=f6e240]:
+              - listitem [ref=f6e241]:
+                - link "Site time zones" [ref=f6e242] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_site_aware_models/sitetimezoneconfig/
+        - list [ref=f6e244]:
+          - listitem [ref=f6e245]:
+            - heading [level=2] [ref=f6e246]:
+              - link "Tasks Database Backend" [ref=f6e247] [cursor=pointer]:
+                - /url: /admin/django_tasks_database/
+            - list [ref=f6e248]:
+              - listitem [ref=f6e249]:
+                - link "Task Results" [ref=f6e250] [cursor=pointer]:
+                  - /url: /admin/django_tasks_database/dbtaskresult/
+        - list [ref=f6e252]:
+          - listitem [ref=f6e253]:
+            - heading [level=2] [ref=f6e254]:
+              - link "Webhooks" [ref=f6e255] [cursor=pointer]:
+                - /url: /admin/freedom_ls_webhooks/
+            - list [ref=f6e256]:
+              - listitem [ref=f6e257]:
+                - link "Webhook deliveries" [ref=f6e258] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_webhooks/webhookdelivery/
+              - listitem [ref=f6e259]:
+                - link "Webhook endpoints" [ref=f6e260] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_webhooks/webhookendpoint/
+              - listitem [ref=f6e261]:
+                - link "Webhook events" [ref=f6e262] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_webhooks/webhookevent/
+              - listitem [ref=f6e263]:
+                - link "Webhook secrets" [ref=f6e264] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_webhooks/webhooksecret/
+      - generic [ref=f6e266] [cursor=pointer]:
+        - generic [ref=f6e268]: D
+        - generic [ref=f6e269]:
+          - generic [ref=f6e270]: demodev@email.com
+          - generic [ref=f6e271]: demodev@email.com
+        - generic [ref=f6e272]: unfold_more
+    - generic [ref=f6e275]:
+      - generic [ref=f6e279]:
+        - generic [ref=f6e280]:
+          - generic [ref=f6e281] [cursor=pointer]: left_panel_close
+          - heading "Content engine chevron_right Content repos" [level=1] [ref=f6e284]:
+            - link "Content engine" [ref=f6e285] [cursor=pointer]:
+              - /url: /admin/freedom_ls_content_engine/
+            - generic [ref=f6e286]: chevron_right
+            - link "Content repos" [ref=f6e287] [cursor=pointer]:
+              - /url: /admin/freedom_ls_content_engine/contentrepo/
+        - link "add" [ref=f6e290] [cursor=pointer]:
+          - /url: /admin/freedom_ls_content_engine/contentrepo/add/
+      - group [ref=f6e297]:
+        - generic [ref=f6e298]:
+          - generic [ref=f6e299]:
+            - generic [ref=f6e300]: Name*
+            - textbox "Name*" [ref=f6e304]
+          - generic [ref=f6e305]:
+            - generic [ref=f6e306]: Clone URL*
+            - textbox "Clone URL*" [ref=f6e310]
+          - generic [ref=f6e311]:
+            - generic [ref=f6e312]: Default branch*
+            - textbox "Default branch*" [ref=f6e316]: main
+          - generic [ref=f6e317]:
+            - generic [ref=f6e318]: Content path
+            - generic [ref=f6e320]:
+              - textbox "Content path" [ref=f6e322]
+              - generic [ref=f6e323]: Folder that holds the content. Blank for the repo root.
+          - generic [ref=f6e324]:
+            - generic [ref=f6e325]: Token
+            - generic [ref=f6e327]:
+              - textbox "Token" [ref=f6e328]
+              - generic [ref=f6e329]: No token is set.
+      - generic [ref=f6e333]:
+        - button "Save" [ref=f6e334] [cursor=pointer]
+        - button "Save and continue editing" [ref=f6e335] [cursor=pointer]
+        - button "Save and add another" [ref=f6e336] [cursor=pointer]
+  - generic "Show toolbar" [ref=f6e338]: DJDT

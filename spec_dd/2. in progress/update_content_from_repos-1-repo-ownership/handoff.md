@@ -13,3 +13,13 @@
 - **Gotchas:** fake token strings in tests need `# pragma: allowlist secret` or `# noqa: S105` to get past pre-commit.
 - **Tests:** tests: passed · summary: full: 23901 passed, 0 failed, 123 skipped in 602.0s · full-run: recorded 2e396b603
 - **Next:** QA the content repo admin: add, edit and delete; check the stored token never appears on the page; check delete is refused while the repo owns live rows; check another site's repos are not listed. A view-only staff user should see "Set" or "Not set" in place of the token.
+
+## do_qa
+
+- **Bugs:** none open. All Test 1–6 cases passed at desktop; Tests 1 and 5 passed at 375x812; a light tablet pass on the change page and change list passed.
+- **Observations, not bugs:** on a refused clone URL, the stock admin URL widget prints a "Currently: <link>" line with the just-typed URL, credentials included (add page too; nothing is stored). The cannot-delete page uses Django's stock "would require deleting the following protected related objects" wording, as the spec chose.
+- **Test data:** the dev DB was empty; `create_demo_data --yes` and `content_save demo_content DemoDev` rebuilt it. demodev@email.com is now enrolled in Workplace Safety Essentials. The QA staff user, temp git repos and every content repo were removed afterwards; the QA topics (Topic A1, A2, B1, B2) remain as retired rows on DemoDev.
+- **Gotchas:** the dev server's background task stops after 10 minutes unless started with a longer timeout. The Clone URL input is `type=url`, so the browser blocks `git@…` and `https://[` before the server sees them.
+- **Tests:** not run (QA only).
+- **Next:** the user reviews `qa_report.md`.
+qa-base: 3e874c65513de8e9b8f3184f995ed6a8c6d04cd5

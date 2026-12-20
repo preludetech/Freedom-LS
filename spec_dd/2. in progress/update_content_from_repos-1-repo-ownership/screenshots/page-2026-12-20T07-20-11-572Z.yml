@@ -1,0 +1,52 @@
+- generic [active] [ref=f87e1]:
+  - generic [ref=f87e3]:
+    - generic [ref=f87e7]:
+      - generic [ref=f87e8]:
+        - generic [ref=f87e9] [cursor=pointer]: left_panel_open
+        - heading "Content engine chevron_right Content repos chevron_right Repo A" [level=1] [ref=f87e12]:
+          - link "Content engine" [ref=f87e13] [cursor=pointer]:
+            - /url: /admin/freedom_ls_content_engine/
+          - generic [ref=f87e14]: chevron_right
+          - link "Content repos" [ref=f87e15] [cursor=pointer]:
+            - /url: /admin/freedom_ls_content_engine/contentrepo/
+          - generic [ref=f87e16]: chevron_right
+          - link "Repo A" [ref=f87e17] [cursor=pointer]:
+            - /url: /admin/freedom_ls_content_engine/contentrepo/44bf6229-9e9c-4199-99c5-6ff2f17bb033/change/
+      - generic [ref=f87e18]:
+        - link "more_horiz" [ref=f87e20] [cursor=pointer]:
+          - /url: "#"
+        - link "add" [ref=f87e23] [cursor=pointer]:
+          - /url: /admin/freedom_ls_content_engine/contentrepo/add/
+    - group [ref=f87e30]:
+      - generic [ref=f87e31]:
+        - generic [ref=f87e32]:
+          - generic [ref=f87e33]: Name*
+          - textbox "Name*" [ref=f87e37]: Repo A
+        - generic [ref=f87e38]:
+          - generic [ref=f87e39]: Clone URL*
+          - generic [ref=f87e42]:
+            - textbox "Clone URL*" [ref=f87e43]: https://example.com/org/repo-a.git
+            - paragraph [ref=f87e44]:
+              - text: "Currently:"
+              - link "https://example.com/org/repo-a.git" [ref=f87e45] [cursor=pointer]:
+                - /url: https://example.com/org/repo-a.git
+        - generic [ref=f87e46]:
+          - generic [ref=f87e47]: Default branch*
+          - textbox "Default branch*" [ref=f87e51]: main
+        - generic [ref=f87e52]:
+          - generic [ref=f87e53]: Content path
+          - generic [ref=f87e55]:
+            - textbox "Content path" [ref=f87e57]
+            - generic [ref=f87e58]: Folder that holds the content. Blank for the repo root.
+        - generic [ref=f87e59]:
+          - generic [ref=f87e60]: Token
+          - generic [ref=f87e62]:
+            - textbox "Token" [ref=f87e63]
+            - generic [ref=f87e64]: A token is set. Leave blank to keep it.
+    - generic [ref=f87e68]:
+      - button "Save" [ref=f87e69] [cursor=pointer]
+      - button "Save and continue editing" [ref=f87e70] [cursor=pointer]
+      - button "Save and add another" [ref=f87e71] [cursor=pointer]
+      - link "Delete content repo" [ref=f87e73] [cursor=pointer]:
+        - /url: /admin/freedom_ls_content_engine/contentrepo/44bf6229-9e9c-4199-99c5-6ff2f17bb033/delete/
+  - generic "Show toolbar" [ref=f87e75]: DJDT

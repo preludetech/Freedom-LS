@@ -1,0 +1,55 @@
+- generic [active] [ref=f88e1]:
+  - generic [ref=f88e3]:
+    - generic [ref=f88e7]:
+      - generic [ref=f88e8]:
+        - generic [ref=f88e9] [cursor=pointer]: left_panel_open
+        - heading "Content engine chevron_right Content repos" [level=1] [ref=f88e12]:
+          - link "Content engine" [ref=f88e13] [cursor=pointer]:
+            - /url: /admin/freedom_ls_content_engine/
+          - generic [ref=f88e14]: chevron_right
+          - link "Content repos" [ref=f88e15] [cursor=pointer]:
+            - /url: /admin/freedom_ls_content_engine/contentrepo/
+      - link "add" [ref=f88e18] [cursor=pointer]:
+        - /url: /admin/freedom_ls_content_engine/contentrepo/add/
+    - table [ref=f88e28]:
+      - rowgroup [ref=f88e29]:
+        - row [ref=f88e30]:
+          - columnheader [ref=f88e31]:
+            - checkbox "Select all objects on this page for an action" [ref=f88e35]: check_small
+          - columnheader [ref=f88e36]:
+            - link "Name" [ref=f88e39] [cursor=pointer]:
+              - /url: "?o=1"
+          - columnheader [ref=f88e40]:
+            - link "Clone URL" [ref=f88e43] [cursor=pointer]:
+              - /url: "?o=2"
+          - columnheader [ref=f88e44]:
+            - link "Default branch" [ref=f88e47] [cursor=pointer]:
+              - /url: "?o=3"
+          - columnheader [ref=f88e48]:
+            - link "Content path" [ref=f88e51] [cursor=pointer]:
+              - /url: "?o=4"
+          - columnheader "Token" [ref=f88e52]
+      - rowgroup [ref=f88e55]:
+        - row [ref=f88e56]:
+          - cell [ref=f88e57]:
+            - checkbox "Select record" [ref=f88e58]: check_small
+          - rowheader [ref=f88e59]:
+            - link "Repo A" [ref=f88e60] [cursor=pointer]:
+              - /url: /admin/freedom_ls_content_engine/contentrepo/44bf6229-9e9c-4199-99c5-6ff2f17bb033/change/
+          - cell "https://example.com/org/repo-a.git" [ref=f88e61]
+          - cell "main" [ref=f88e62]
+          - cell "-" [ref=f88e63]
+          - cell "Set" [ref=f88e64]
+      - rowgroup [ref=f88e65]:
+        - row [ref=f88e66]:
+          - cell [ref=f88e67]:
+            - checkbox "Select record" [ref=f88e68]: check_small
+          - rowheader [ref=f88e69]:
+            - link "Repo B" [ref=f88e70] [cursor=pointer]:
+              - /url: /admin/freedom_ls_content_engine/contentrepo/387a69d6-ca71-4355-84b7-c8e3f7a1ed81/change/
+          - cell "https://example.com/org/repo-b.git" [ref=f88e71]
+          - cell "main" [ref=f88e72]
+          - cell "-" [ref=f88e73]
+          - cell "Not set" [ref=f88e74]
+    - generic [ref=f88e75]: 2 content repos
+  - generic "Show toolbar" [ref=f88e80]: DJDT
