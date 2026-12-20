@@ -9,7 +9,6 @@ in.
 
 ## Bug
 
-- `user-manual-bugs-render-2026-12-16`
 - `bugs-noticed-while-onboarding`
 - `ux-bugs-and-polish`
 

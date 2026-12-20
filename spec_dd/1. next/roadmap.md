@@ -11,7 +11,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### In progress
 
-- 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
 - 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
 - 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
@@ -76,18 +75,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
-
-## User manual
-
-Priority: 🐞 Bug
-
-Bugs found while rendering the user manual: in the product, the demo content and the QA seeds.
-
-### In progress
-
-- `user-manual-bugs-render-2026-12-16` — **in progress** — Fix the product, demo-content and seed bugs the 2026-12-16 manual render recorded.
-
-![User manual](roadmap_diagrams/user-manual.svg)
 
 ## Bugs noticed while onboarding
 
