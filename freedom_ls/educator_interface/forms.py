@@ -69,7 +69,7 @@ class LineBreakNormalisingTextarea(forms.Textarea):
 
 class OrganisationAboutForm(forms.ModelForm):
     """The organisation's bio. The name is never a field here: it is the
-    organisation's identity and is changed only in the admin."""
+    organisation's identity and has its own panel."""
 
     use_required_attribute = False
 

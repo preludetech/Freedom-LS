@@ -1,4 +1,4 @@
-"""Saving the organisation's bio and logos from the organisation settings panels."""
+"""Saving the organisation's name, bio and logos from the organisation settings panels."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
 from freedom_ls.organisations.models import LOGO_FIELD_NAMES, Organisation
+from freedom_ls.tests.factories import SiteFactory
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -476,3 +477,102 @@ def test_the_change_dialog_opened_without_javascript_closes_back_to_the_page(
     links = dialog.cssselect("a[href]")
     assert len(links) == 2
     assert {link.get("href") for link in links} == {page}
+
+
+def _name_url(organisation: Organisation) -> str:
+    return _interface_url(
+        organisation.slug, "organisation-settings/__actions/edit_name"
+    )
+
+
+def _rename_entries(organisation: Organisation) -> list[AuditLogEntry]:
+    return list(
+        AuditLogEntry.unscoped.filter(
+            organisation=organisation, action="organisation.renamed"
+        )
+    )
+
+
+@pytest.mark.django_db
+def test_renaming_changes_the_name_keeps_the_slug_and_writes_one_entry(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory(name="Old name")
+    slug = organisation.slug
+
+    response = _post(staff_client, _name_url(organisation), {"name": "New name"})
+
+    organisation.refresh_from_db()
+    assert response.status_code == 200
+    assert "Name saved" in response.content.decode()
+    assert ORGANISATION_CHANGED in response.headers.get("HX-Trigger", "")
+    assert (organisation.name, organisation.slug) == ("New name", slug)
+    (entry,) = _rename_entries(organisation)
+    assert entry.details == {"old": "Old name", "new": "New name"}
+    assert entry.target_label == "New name"
+    assert entry.organisation == organisation
+
+
+@pytest.mark.django_db
+def test_saving_the_same_name_writes_no_entry(staff_client: Client) -> None:
+    organisation = OrganisationFactory(name="Same name")
+
+    response = _post(staff_client, _name_url(organisation), {"name": "Same name"})
+
+    assert response.status_code == 200
+    assert _rename_entries(organisation) == []
+
+
+@pytest.mark.django_db
+def test_a_name_another_organisation_holds_answers_422_with_a_field_error(
+    staff_client: Client,
+) -> None:
+    OrganisationFactory(name="Taken")
+    organisation = OrganisationFactory(name="Mine")
+
+    response = _post(staff_client, _name_url(organisation), {"name": "Taken"})
+
+    organisation.refresh_from_db()
+    assert response.status_code == 422
+    assert "Another organisation already has this name." in response.content.decode()
+    assert organisation.name == "Mine"
+    assert _rename_entries(organisation) == []
+
+
+@pytest.mark.django_db
+def test_a_name_held_on_another_site_saves(staff_client: Client) -> None:
+    OrganisationFactory(name="Elsewhere", site=SiteFactory())
+    organisation = OrganisationFactory(name="Mine")
+
+    response = _post(staff_client, _name_url(organisation), {"name": "Elsewhere"})
+
+    organisation.refresh_from_db()
+    assert response.status_code == 200
+    assert organisation.name == "Elsewhere"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("persona", ["cohort_admin", "other_organisation_admin"])
+def test_the_name_panel_and_action_refuse_anyone_without_the_organisations_settings(
+    mock_site_context: Site,
+    logged_in_client: Callable[..., Client],
+    persona: str,
+) -> None:
+    organisation = OrganisationFactory(name="Mine")
+    target = (
+        CohortFactory(organisation=organisation)
+        if persona == "cohort_admin"
+        else OrganisationFactory()
+    )
+    role = "cohort_admin" if persona == "cohort_admin" else "organisation_admin"
+    user = UserFactory(staff=True)
+    assign_role(UserFactory(superuser=True), user, role, target)
+    client = logged_in_client(user)
+
+    page = client.get(_interface_url(organisation.slug, "organisation-settings"))
+    response = _post(client, _name_url(organisation), {"name": "Hijacked"})
+
+    organisation.refresh_from_db()
+    assert page.status_code == 404
+    assert response.status_code == 404
+    assert organisation.name == "Mine"

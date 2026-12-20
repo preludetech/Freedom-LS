@@ -11,7 +11,7 @@ from freedom_ls.site_aware_models.admin import GuardedSiteAwareModelAdmin
 from freedom_ls.site_aware_models.models import get_cached_site
 from freedom_ls.site_aware_models.slugs import get_unique_slug, slug_base_for
 
-from .forms import OrganisationAdminForm
+from .forms import OrganisationNameForm
 from .models import Organisation
 
 #: Read-only summaries other apps add to the Organisation change page. Each one
@@ -31,7 +31,7 @@ SUMMARIES_FIELD = "contributed_summaries"
 @admin.register(Organisation)
 class OrganisationAdmin(GuardedSiteAwareModelAdmin):
     audit_value_fields = ("name",)
-    form = OrganisationAdminForm
+    form = OrganisationNameForm
     list_display = ["name", "slug"]
     search_fields = ["name"]
     ordering = ["name"]

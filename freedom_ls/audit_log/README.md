@@ -113,6 +113,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `application.approved` | Application approved | Applications | application | the course, the applicant `User` | `from`, `to` |
 | `application.rejected` | Application rejected | Applications | application | the course, the applicant `User` | `from`, `to` |
 | `organisation.changed` | Organisation settings changed | Organisation settings | organisation | | `fields`: one item per changed field with `field`, `label` and either `old` and `new` or `change` (`set` or `cleared`) |
+| `organisation.renamed` | Organisation renamed | Organisation settings | organisation | | `old`, `new`: the name before and after |
 | `messaging_config.changed` | Messaging settings changed | Messaging settings | messaging_config | | `owner` (`organisation`, `site`), `flags`: one item per changed flag with `flag`, `label`, `old` and `new` (`inherit`, `open` or `closed`) |
 | `bulk_action.completed` | Bulk action completed | Other | organisation | | `counts`, `rows`, `truncated`, `bulk_action` |
 | `import.committed` | Import committed | Other | organisation | | `counts`, `rows`, `truncated` |

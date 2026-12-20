@@ -29,11 +29,13 @@ from freedom_ls.educator_interface.panels.organisation_settings.previews import 
     organisation_preview,
 )
 from freedom_ls.learner_management.queries import CHANGE_ORGANISATION_SETTINGS
+from freedom_ls.organisations.forms import OrganisationNameForm
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "ChangeOrganisationLogoAction",
     "EditOrganisationAboutAction",
+    "EditOrganisationNameAction",
     "RemoveOrganisationLogoAction",
     "record_organisation_change",
 ]
@@ -57,19 +59,65 @@ def record_organisation_change(
     )
 
 
-class EditOrganisationAboutAction(EditAction):
+class _EditOrganisationFieldAction(EditAction):
+    """One organisation field edited in place in its own panel: a 422
+    re-renders the form there, and a save answers with the form and a toast."""
+
+    renders_in_footer = False
+    template_name = INLINE_FORM_TEMPLATE
+    autofocus_first_field = False
+    capability = CHANGE_ORGANISATION_SETTINGS
+
+    def get_capability(self, ctx: PanelContext) -> str | None:
+        # Named explicitly: EditAction falls back to the model's change
+        # permission, which no role holds on an organisation.
+        return self.capability
+
+
+class EditOrganisationNameAction(_EditOrganisationFieldAction):
+    """The organisation's name. The slug is never touched, so links and URLs
+    keep working after a rename."""
+
+    label = "Edit name"
+    action_name = "edit_name"
+    inline_form_id = "organisation-name-form"
+    success_message = "Name saved"
+
+    def __init__(self, organisation: Organisation) -> None:
+        super().__init__(
+            form_class=OrganisationNameForm,
+            form_title="Name",
+            instance=organisation,
+            success_events=(ORGANISATION_CHANGED,),
+        )
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        # The form has already bound the new name onto the organisation; its
+        # initial data still holds the stored one.
+        old_name = str(form.initial["name"])
+        organisation = cast(Organisation, cast(forms.ModelForm, form).instance)
+        with transaction.atomic():
+            response = super().form_valid(ctx, form)
+            if "name" in form.changed_data:
+                record_entry(
+                    action="organisation.renamed",
+                    actor=cast(User, ctx.request.user),
+                    target=organisation,
+                    target_label=organisation.name,
+                    organisation=organisation,
+                    details={"old": old_name, "new": organisation.name},
+                )
+        return response
+
+
+class EditOrganisationAboutAction(_EditOrganisationFieldAction):
     """The organisation's bio, a field in the About panel rather than a
-    dialog. A 422 re-renders the form in place; a save answers 200 with the
-    form re-rendered and a toast, and fires no event, so the Logos panel
-    keeps any file the person has chosen but not yet saved."""
+    dialog. A save fires no event, so the Logos panel keeps any file the
+    person has chosen but not yet saved."""
 
     label = "Edit about"
     action_name = "edit_about"
-    renders_in_footer = False
-    template_name = INLINE_FORM_TEMPLATE
     inline_form_id = "organisation-about-form"
-    autofocus_first_field = False
-    capability = CHANGE_ORGANISATION_SETTINGS
     success_message = "About saved"
 
     def __init__(self, organisation: Organisation) -> None:
@@ -78,11 +126,6 @@ class EditOrganisationAboutAction(EditAction):
             form_title="About",
             instance=organisation,
         )
-
-    def get_capability(self, ctx: PanelContext) -> str | None:
-        # Named explicitly: EditAction falls back to the model's change
-        # permission, which no role holds on an organisation.
-        return self.capability
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         # The form has already bound the new bio onto the organisation; its

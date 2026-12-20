@@ -472,6 +472,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         group="Organisation settings",
     ),
     AuditAction(
+        "organisation.renamed",
+        "Organisation renamed",
+        _describe_rename,
+        group="Organisation settings",
+    ),
+    AuditAction(
         "messaging_config.changed",
         "Messaging settings changed",
         _describe_messaging_change,

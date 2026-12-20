@@ -10,10 +10,12 @@ from panel_framework.views import InstanceView
 
 from freedom_ls.educator_interface.panels.organisation_settings.actions import (
     EditOrganisationAboutAction,
+    EditOrganisationNameAction,
 )
 from freedom_ls.educator_interface.panels.organisation_settings.panels import (
     OrganisationAboutPanel,
     OrganisationLogosPanel,
+    OrganisationNamePanel,
 )
 from freedom_ls.organisations.models import Organisation
 
@@ -26,11 +28,15 @@ __all__ = [
 
 
 class OrganisationProfileStack(PanelStack):
-    """What the organisation shows about itself: its logos and its bio."""
+    """What the organisation shows about itself: its name, logos and bio."""
 
     title = "Profile"
     model = Organisation
-    children = {"logos": OrganisationLogosPanel, "about": OrganisationAboutPanel}
+    children = {
+        "name": OrganisationNamePanel,
+        "logos": OrganisationLogosPanel,
+        "about": OrganisationAboutPanel,
+    }
 
 
 class OrganisationSettingsStack(PanelStack):
@@ -60,7 +66,10 @@ class OrganisationSettingsInstanceView(InstanceView):
     def get_actions(self) -> list[PanelAction]:
         # The panels draw the triggers, so the header draws none.
         organisation = cast(Organisation, self.instance)
-        return [EditOrganisationAboutAction(organisation)]
+        return [
+            EditOrganisationNameAction(organisation),
+            EditOrganisationAboutAction(organisation),
+        ]
 
     def get_subtitle(self) -> str:
         return "Organisation settings"

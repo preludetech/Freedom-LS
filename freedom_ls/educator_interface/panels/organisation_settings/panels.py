@@ -1,4 +1,4 @@
-"""The organisation settings page's Logos and About panels."""
+"""The organisation settings page's Name, Logos and About panels."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from freedom_ls.educator_interface.forms import LOGO_LABELS, LOGO_USES
 from freedom_ls.educator_interface.panels.organisation_settings.actions import (
     ChangeOrganisationLogoAction,
     EditOrganisationAboutAction,
+    EditOrganisationNameAction,
     RemoveOrganisationLogoAction,
 )
 from freedom_ls.educator_interface.panels.organisation_settings.previews import (
@@ -23,7 +24,21 @@ from freedom_ls.organisations.models import LOGO_FIELD_NAMES, Organisation
 __all__ = [
     "OrganisationAboutPanel",
     "OrganisationLogosPanel",
+    "OrganisationNamePanel",
 ]
+
+
+class OrganisationNamePanel(FormPanel):
+    """The organisation's name as a field with Save, posted inline to the
+    edit action."""
+
+    model = Organisation
+    title = "Name"
+    template_name = "educator_interface/panels/organisation_name.html"
+    capability = CHANGE_ORGANISATION_SETTINGS
+
+    def get_actions(self) -> list[PanelAction]:
+        return [EditOrganisationNameAction(cast(Organisation, self.instance))]
 
 
 class OrganisationAboutPanel(FormPanel):

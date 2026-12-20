@@ -699,3 +699,23 @@ def test_report_actions_carry_their_labels(mock_site_context: object) -> None:
 
     assert labels["report.created"] == "Cohort report created"
     assert labels["report.exported"] == "Cohort report exported"
+
+
+def test_organisation_renamed_is_registered_under_organisation_settings() -> None:
+    action = get_audit_action("organisation.renamed")
+
+    assert (action.label, action.group) == (
+        "Organisation renamed",
+        "Organisation settings",
+    )
+
+
+@pytest.mark.django_db
+def test_organisation_renamed_describes_the_old_and_new_name(
+    mock_site_context: object,
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="organisation.renamed", details={"old": "A", "new": "B"}
+    )
+
+    assert get_audit_action("organisation.renamed").describe(entry) == "From A to B"

@@ -1,4 +1,4 @@
-"""Forms for the organisations admin."""
+"""Forms for creating and renaming organisations."""
 
 from __future__ import annotations
 
@@ -10,14 +10,13 @@ from .models import Organisation
 INVALID_IMAGE_MESSAGE = "File is not a readable image. Use PNG, JPEG or WebP."
 
 
-class OrganisationAdminForm(ConstraintValidationFormMixin):
-    """Admin form for Organisation.
+class OrganisationNameForm(ConstraintValidationFormMixin):
+    """The organisation's name.
 
-    ``site`` is un-excluded so ``unique_organisation_name_per_site`` is checked
-    while cleaning. ``slug`` is deliberately left out: it is read-only in the
-    admin and assigned by ``OrganisationAdmin.save_model``, which already
-    de-duplicates it, so validating ``unique_organisation_slug_per_site`` here
-    would reject names the admin is able to accommodate.
+    ``site`` is un-excluded so a name another organisation on the site already
+    holds is a field error on ``name`` while cleaning, not an IntegrityError.
+    ``slug`` is not a field because it never changes: links and URLs keep
+    working after a rename.
     """
 
     constraint_fields = ("site",)
