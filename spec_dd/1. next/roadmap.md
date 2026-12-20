@@ -14,11 +14,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
 - 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
+- 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
 
 ### Ready to start
 
-- 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -56,7 +56,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `learner-interface-features-2-test-out` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
-- ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
 - ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
@@ -70,6 +69,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### Waiting on a collision
 
 - 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface): collides with in-progress `bugs-noticed-while-onboarding-1-staff-roles`
+- ⚪ Priority not set · `learner-quiz-ux` (Learner interface features): collides with in-progress `ux-bugs-and-polish`
 
 ### Needs work on main first
 
@@ -116,9 +116,9 @@ Priority: 🐞 Bug
 
 Layout, copy and callout fixes on learner and educator pages, found in user manual screenshots.
 
-### Ready to start
+### In progress
 
-- `ux-bugs-and-polish` — **ready** — Fix illegible disabled buttons; standard learner callouts and toasts; tidier progress, roles and attempt layouts; blunter quiz copy. Collides with `learner-quiz-ux`.
+- `ux-bugs-and-polish` — **in progress** — Fix illegible disabled buttons; standard learner callouts and toasts; tidier progress, roles and attempt layouts; blunter quiz copy. Collides with `learner-quiz-ux`.
 
 ![UX bugs and polish](roadmap_diagrams/ux-bugs-and-polish.svg)
 
@@ -219,9 +219,12 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
-- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 - `revision-on-off` — **ready** — Revision turns on or off per course, off by default. Quiz feedback shows explanations and links to the question's section.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
+
+### Waiting on a collision
+
+- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 
 ![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
 
