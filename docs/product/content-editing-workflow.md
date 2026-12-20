@@ -1,6 +1,6 @@
 # Content Editing Workflow
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 ## Summary
 
@@ -144,7 +144,9 @@ Moving a part from `children:` to `reference:` removes that course's placement o
 
 ### Retiring removed content
 
-A `content_save` run covers a site's whole source, so every source path the site loads from must be passed in the same run. Any course, part, topic, activity, article, form, form question or option, category or file the run does not find is **retired**. Nothing is deleted. Learners are not served retired content: a link to it behaves like a missing page, it drops out of course outlines and completion, and a retired course is closed to every learner, registered or not. A quiz attempt already under way finishes on the questions it started with. All stored progress, answers and attempts stay intact for audit, and educators still see retired content, marked as retired. If the file comes back with the same UUID, the next run makes it live again. Because retiring a course closes it to all its learners, a run that would retire one is refused unless `--allow-course-retire` is passed.
+A `content_save` run without further options covers a site's whole source, so every source path the site loads from must be passed in the same run. Any course, part, topic, activity, article, form, form question or option, category or file the run does not find is **retired**. Nothing is deleted. Learners are not served retired content: a link to it behaves like a missing page, it drops out of course outlines and completion, and a retired course is closed to every learner, registered or not. A quiz attempt already under way finishes on the questions it started with. All stored progress, answers and attempts stay intact for audit, and educators still see retired content, marked as retired. If the file comes back with the same UUID, the next run makes it live again. Because retiring a course closes it to all its learners, a run that would retire one is refused unless `--allow-course-retire` is passed.
+
+**Several content repos on one site.** A site can load content from more than one content repo, each registered by staff in the [admin](./admin-interface.md#content-and-forms-are-not-in-the-admin). Running `content_save` with `--content-repo` saves a checkout as that repo: only content the repo last saved and no longer has is retired, and the site's other content is left alone. A run that would overwrite live content another repo owns is refused. Content moves to another repo once the repo that held it has retired it. The checkout is still supplied to the command by hand; nothing fetches from git yet.
 
 Validation also checks the `path` of every `c-article-link`, `c-article-card` and `c-course-card`: it must point at a validated file of the right type, so a broken link or card fails before anything is written. Two articles with the same slug are rejected too, as is an article `image` that does not point at an image file in the repository.
 

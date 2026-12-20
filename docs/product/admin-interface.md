@@ -1,13 +1,13 @@
 # Admin Interface
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 ## Summary
 
 - The Django admin is enhanced with the Unfold UI framework, preserving all standard Django admin behaviour.
 - Educator roles are not assigned in the admin. An organisation's permissions tab governs admin access only; educator-interface and report access come from [role assignments](./educator-interface.md#access-control).
 - Organisations are created and renamed in the admin, with no delete and no merge. Their logos, profile logo and bio are set in the educator interface's [Organisation settings](./educator-interface.md#organisation-settings).
-- The admin holds no learners, cohorts, course registrations, content or form definitions. Learners, cohorts and registrations are managed in the [educator interface](./educator-interface.md); content comes from the content repository only. See [Content and Forms Are Not in the Admin](#content-and-forms-are-not-in-the-admin).
+- The admin holds no learners, cohorts, course registrations, content or form definitions. Learners, cohorts and registrations are managed in the [educator interface](./educator-interface.md); content comes from the content repository only. The exception is the list of a site's content repos. See [Content and Forms Are Not in the Admin](#content-and-forms-are-not-in-the-admin).
 - Learner progress and form answers are view-only for every user, superusers included. Submitted answers to forms other than quizzes can be read and their files downloaded; answers to quizzes are not shown in the admin. See [Learner Progress](#learner-progress).
 - Staff change deadlines, extend them and pause courses in the educator interface. The admin shows pauses and extensions for reading, and can resume a paused course. See [Pausing and extending](#pausing-and-extending).
 - An administrator sets a deadline policy per site, organisation, course, cohort or registration: whether the Missed deadline mark shows, whether items close and course access ends after a grace window, and what a learner whose access has ended can still see. See [Deadline policy](#deadline-policy).
@@ -142,6 +142,8 @@ The same posture covers where a signup came from: one record per signed-up user,
 ## Content and Forms Are Not in the Admin
 
 Authored content — courses, course parts, topics, articles, activities, files and course categories — and form definitions with their pages, questions, content blocks and options are not in the admin: they cannot be viewed, added, changed or deleted there. Content is authored in files and loaded from the content repository, which is the only way it changes; a course's price comes from its course file too. See [content editing workflow](./content-editing-workflow.md). Educators see a course's [reference parts](./content-editing-workflow.md#course-frontmatter-options) in the course outline in the [educator interface](./educator-interface.md).
+
+The exception is a site's **content repos**: staff register each one in the admin with its name, HTTPS clone URL, default branch, content path and an optional access token. A stored token is never shown again, only whether one is set; a new value replaces it and there is no way to clear it. A repo cannot be deleted while it still owns live content. Registering a repo loads nothing: the admin does not clone or pull and has no save button, so content is still loaded with `content_save`, which can [save as a registered repo](./content-editing-workflow.md#retiring-removed-content). How the token is protected is in [security and data handling](./security-and-data-handling.md#encryption-at-rest).
 
 Underneath the admin the same protection holds for anything reaching the database another way: a form question a learner has answered, a course anyone is registered for, and the form progress record behind a course application cannot be deleted while those records exist.
 

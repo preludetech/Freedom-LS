@@ -1,12 +1,12 @@
 # Security and Data Handling
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-20_
 
 This is the cross-cutting reviewer document. Every claim is labelled by its actual state: **built** (in code and active), **operational** (requires correct deployment configuration), or **not yet built**.
 
 ## Summary
 
-- **Built:** CSRF protection on all requests including HTMX partials; strict allowlist sanitisation of all authored content; clickjacking prevention; Argon2 password hashing; brute-force lockout; automatic multi-site data isolation; SSRF-checked outbound webhooks with encrypted per-site secrets.
+- **Built:** CSRF protection on all requests including HTMX partials; strict allowlist sanitisation of all authored content; clickjacking prevention; Argon2 password hashing; brute-force lockout; automatic multi-site data isolation; SSRF-checked outbound webhooks with encrypted per-site secrets; content repo access tokens are encrypted the same way.
 - **Built:** Security gates run on every commit — secret and private-key detection, a Python security linter, linting, formatting, type checking, and shell linting. CI additionally runs dependency and static-analysis scans plus Django's own deployment checks.
 - **Built:** Production trusts a TLS-terminating reverse proxy's forwarded scheme, so the HTTPS redirect and HSTS behave correctly behind it — and refuses to start at all if `SECRET_KEY` or `WEBHOOK_ENCRYPTION_SALT` is missing.
 - **Built:** Media in object storage is private by default, served via time-limited signed links rather than permanently public URLs. Error tracking is wired but inactive until an operator supplies credentials, and omits learner personal data by default.
@@ -172,7 +172,7 @@ TLS terminates at the reverse proxy (or the CDN edge), with the certificate supp
 
 ### Encryption at Rest
 
-**Webhook secrets only.** Per-site webhook secrets are encrypted with Fernet symmetric encryption, keyed from `SECRET_KEY` plus a required production salt. This is the only application-level encryption at rest in FLS.
+**Webhook secrets and content repo tokens only.** Per-site webhook secrets and content repo access tokens are encrypted with Fernet symmetric encryption, keyed from `SECRET_KEY` plus the required production salt, `WEBHOOK_ENCRYPTION_SALT`. These are the only application-level encryption at rest in FLS. Both share that salt, so losing it makes stored tokens unreadable as well as webhook secrets.
 
 **Database-level.** FLS implements no transparent database encryption. Encryption of the PostgreSQL data volume is provider- or host-dependent. Do not overstate this.
 
