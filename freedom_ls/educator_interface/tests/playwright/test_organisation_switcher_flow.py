@@ -47,9 +47,16 @@ _FLOW_WIDTHS: tuple[ViewportSize, ...] = (
 def _open_create_dialog(page: Page, viewport: ViewportSize) -> None:
     """Open the switcher and choose "Create organisation". Below the width
     where the sidebar docks, the switcher lives in the navigation sheet."""
+    # A trigger only carries aria-expanded once Alpine has bound it, and a
+    # click before that does nothing, so wait for the bound state first.
     if viewport["width"] < _DOCKED_MIN_WIDTH:
-        page.get_by_role("button", name="Open navigation panel").click()
-    page.get_by_role("button", name="Switch organisation").click()
+        sheet_toggle = page.get_by_role("button", name="Open navigation panel")
+        expect(sheet_toggle).to_have_attribute("aria-expanded", "false")
+        sheet_toggle.click()
+    switcher = page.get_by_role("button", name="Switch organisation")
+    expect(switcher).to_have_attribute("aria-expanded", "false")
+    switcher.click()
+    expect(switcher).to_have_attribute("aria-expanded", "true")
     page.get_by_role("menuitem", name="Create organisation").click()
     expect(page.locator("#app-modal").get_by_label("Name")).to_be_visible()
     expect(page.locator("#app-modal-body")).not_to_have_class(
