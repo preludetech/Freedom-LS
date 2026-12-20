@@ -29,10 +29,15 @@ LEARNER_MANAGEMENT_MODELS = [
     ("freedom_ls_learner_management", "CohortCourseRegistration"),
 ]
 
+AUDIT_LOG_MODELS = [
+    ("freedom_ls_audit_log", "AuditLogEntry"),
+]
+
 REMOVED_ADMIN_MODELS = [
     *CONTENT_MODELS,
     *FORM_DEFINITION_MODELS,
     *LEARNER_MANAGEMENT_MODELS,
+    *AUDIT_LOG_MODELS,
 ]
 
 

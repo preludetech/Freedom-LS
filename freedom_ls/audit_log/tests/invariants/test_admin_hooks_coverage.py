@@ -14,7 +14,6 @@ from django.test import RequestFactory
 
 from freedom_ls.accounts.admin import SiteAwareEmailAddressAdmin
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.admin import AuditLogEntryAdmin
 from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
 from freedom_ls.site_aware_models.admin import (
     GuardedSiteAwareModelAdmin,
@@ -101,7 +100,7 @@ def test_an_override_of_a_hook_calls_super_so_the_mixin_runs(
     [
         model_admin
         for model_admin in _registered_admins()
-        if isinstance(model_admin, ReadOnlyAdminMixin | AuditLogEntryAdmin)
+        if isinstance(model_admin, ReadOnlyAdminMixin)
     ],
     ids=lambda model_admin: type(model_admin).__qualname__,
 )
