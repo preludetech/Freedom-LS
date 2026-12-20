@@ -253,8 +253,8 @@
 
 - Topic: Quizzes
 - Focus: Start a quiz, answer each page, submit and read the result; a time limit, a declaration or a leave rule is a short note on this page, never steps of its own.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-shuffled-quiz
-- Start: /courses/functionality-demo-shuffled-quiz/
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug stock-counting
+- Start: /courses/stock-counting/
 - Personas:
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
