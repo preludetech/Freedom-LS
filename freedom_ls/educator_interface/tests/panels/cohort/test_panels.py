@@ -386,11 +386,11 @@ def test_the_settings_tab_lists_a_person_added_from_the_cohort_page(
         _settings_url(organisation, cohort)
         + "/__panels/staff/__actions/add_staff_member",
         {
-            "step": "submit",
             "email": "ada@example.com",
-            "role": "cohort_viewer",
-            "cohorts": [str(cohort.pk)],
-            "confirmed": "1",
+            "cohort": str(cohort.pk),
+            f"cohort_role_{cohort.pk}": "cohort_viewer",
+            "step": "save",
+            f"reviewed_cohort_{cohort.pk}": "cohort_viewer",
         },
         HTTP_HX_REQUEST="true",
     )

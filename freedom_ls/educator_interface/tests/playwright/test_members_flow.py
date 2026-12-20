@@ -9,7 +9,7 @@ after each change.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Browser, Locator, Page, Response, expect
+from playwright.sync_api import Locator, Page, Response, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -71,16 +71,17 @@ def test_add_a_cohort_admin_refreshes_the_list(
     expect(modal).to_be_visible()
     combobox.press("ArrowDown")
     combobox.press("Enter")
-    expect(modal.get_by_text("Existing account: Erin Existing")).to_be_visible()
+    expect(modal.get_by_text("Erin Existing")).to_be_visible()
 
-    modal.get_by_text("Cohort admin", exact=True).click()
-    modal.get_by_label("Alpha Cohort").check()
-    modal.get_by_label("Beta Cohort").check()
-    expect(modal.get_by_text("2 selected")).to_be_visible()
-    modal.get_by_role("button", name="Next", exact=True).click()
+    for cohort_name in ("Alpha Cohort", "Beta Cohort"):
+        modal.get_by_role("button", name="Add cohort").click()
+        modal.get_by_role("button", name=cohort_name, exact=True).click()
+        modal.get_by_label(f"Role on {cohort_name}").select_option("cohort_admin")
+    modal.get_by_role("button", name="Review changes", exact=True).click()
 
-    expect(modal.get_by_text("Scope: Alpha Cohort and Beta Cohort")).to_be_visible()
-    modal.get_by_role("button", name="Confirm", exact=True).click()
+    expect(modal.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
+    expect(modal.get_by_text("Beta Cohort, Cohort admin")).to_be_visible()
+    modal.get_by_role("button", name="Save changes", exact=True).click()
 
     expect(modal).to_be_hidden()
     row = main.get_by_role("row").filter(has_text="Erin Existing")
@@ -101,9 +102,11 @@ def test_add_a_cohort_admin_refreshes_the_list(
         "data-state", "empty"
     )
     modal.get_by_role("button", name="Next", exact=True).click()
-    modal.get_by_text("No roles yet", exact=True).click()
-    modal.get_by_role("button", name="Next", exact=True).click()
-    modal.get_by_role("button", name="Confirm", exact=True).click()
+    modal.get_by_role("button", name="Review changes", exact=True).click()
+    expect(
+        modal.get_by_text("Sam Second will join the staff with no roles.")
+    ).to_be_visible()
+    modal.get_by_role("button", name="Save changes", exact=True).click()
     expect(modal).to_be_hidden()
     second_row = main.get_by_role("row").filter(has_text="Sam Second")
     expect(second_row.get_by_text("No roles yet")).to_be_visible()
@@ -270,7 +273,8 @@ def test_add_staff_dialog_layout_flow(
     """The Add staff dialog's layout:
     - the search results listbox shares the email input's left edge and width
       at 1280 and 375;
-    - the Next button stays in view on the role step at 375 with 30 cohorts.
+    - the Review changes button stays in view on the role screen at 375 with 30
+      cohorts.
     """
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
@@ -319,54 +323,10 @@ def test_add_staff_dialog_layout_flow(
         "data-state", "prompt"
     )
     modal.get_by_role("button", name="Next", exact=True).click()
-    modal.get_by_text("Cohort admin", exact=True).click()
     expect(
-        modal.get_by_role("button", name="Next", exact=True),
-        "Next button out of view on the role step at 375px",
+        modal.get_by_role("button", name="Review changes", exact=True),
+        "Review changes button out of view on the role screen at 375px",
     ).to_be_in_viewport(ratio=1)
-
-
-def test_add_staff_member_role_step_lists_cohorts_with_javascript_off(
-    live_server: LiveServer,
-    browser: Browser,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    """The role step's cohort checklist stays visible and tickable without
-    script. It used to compute to display:none, because the base stylesheet's
-    layered `[x-cloak]` rule beat the unlayered override, leaving a cohort
-    admin with no cohort to choose.
-    """
-    organisation = OrganisationFactory(name="Org A")
-    grantor = LearnerFactory(user__superuser=True).user
-    assign_role(grantor, educator_user, "organisation_admin", organisation)
-    CohortFactory(organisation=organisation, name="Alpha Cohort")
-    LearnerFactory(
-        organisation=organisation,
-        user__email="existing@example.com",
-        user__first_name="Erin",
-        user__last_name="Existing",
-    )
-    context = browser.new_context(
-        java_script_enabled=False,
-        storage_state=educator_logged_in_page.context.storage_state(),
-    )
-    page = context.new_page()
-    page.goto(
-        interface_url(
-            live_server, organisation.slug, "staff/__actions/add_staff_member"
-        )
-    )
-
-    page.get_by_role("combobox", name="Email address").fill("eri")
-    page.get_by_role("button", name="Search", exact=True).click()
-    page.get_by_role("button", name="Erin Existing, existing@example.com").click()
-
-    dialog = page.get_by_role("dialog", name="Add a staff member")
-    dialog.get_by_text("Cohort admin", exact=True).click()
-    expect(dialog.get_by_label("Alpha Cohort")).to_be_visible()
-    dialog.get_by_label("Alpha Cohort").check()
-    context.close()
 
 
 def test_edit_roles_changes_a_cohort_removes_another_and_ticks_an_organisation_role(

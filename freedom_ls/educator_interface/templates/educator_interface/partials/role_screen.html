@@ -4,7 +4,9 @@ and one row per cohort with its role choice and Remove. Context:
 organisation_roles (value, display_name, description, checked, read_only),
 cohort_rows (pk, name, role, role_name, read_only), cohort_role_options
 ((role, display name) pairs) and cohort_limited (true when the screen is for one
-cohort, which takes Remove away). A read-only role is one the viewer may see but
+cohort, which takes Remove away). A row with no role is a cohort the person
+holds nothing on yet, as when Add staff member is limited to a cohort: it offers
+"Choose a role" first and the browser requires a choice. A read-only role is one the viewer may see but
 not change: a disabled checkbox, or the role as text, and neither posts
 anything. Remove takes a row out of the page, so its fields are not posted; the
 roleScreen component on the dialog body shows "No cohort roles" once no row is
@@ -45,7 +47,8 @@ blocks, and cohort names are written into the page with x-text only.
             {% else %}
             <input type="hidden" name="cohort" value="{{ row.pk }}">
             <label class="sr-only" for="cohort-role-{{ row.pk }}">Role on {{ row.name }}</label>
-            <select id="cohort-role-{{ row.pk }}" name="cohort_role_{{ row.pk }}" class="rounded-md border border-border-input bg-surface px-3 py-2">
+            <select id="cohort-role-{{ row.pk }}" name="cohort_role_{{ row.pk }}"{% if not row.role %} required{% endif %} class="rounded-md border border-border-input bg-surface px-3 py-2">
+                {% if not row.role %}<option value="" selected>Choose a role</option>{% endif %}
                 {% for value, label in cohort_role_options %}
                 <option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ label }}</option>
                 {% endfor %}

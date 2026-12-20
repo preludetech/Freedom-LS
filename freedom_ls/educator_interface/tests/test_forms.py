@@ -14,7 +14,6 @@ from freedom_ls.content_engine.models import CourseVisibility
 from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS
 from freedom_ls.educator_interface.forms import (
     AddLearnerForm,
-    AddStaffMemberForm,
     CohortCourseRegistrationForm,
     CohortForm,
     EducatorReasonForm,
@@ -24,6 +23,7 @@ from freedom_ls.educator_interface.forms import (
     LearnerPickerForm,
     LineBreakNormalisingTextarea,
     SingleLearnerPickerForm,
+    StaffNamesForm,
     choice_error,
     logo_requirements,
     organisation_logo_form,
@@ -191,93 +191,23 @@ def test_single_learner_picker_rejects_a_learner_outside_its_queryset(
     assert form.errors["learner"] == ["Choose a learner from the list."]
 
 
-def _staff_member_form(
-    data: dict[str, str | list[str]],
-    preset: Cohort | None = None,
-    allow_no_role: bool = False,
-) -> AddStaffMemberForm:
-    return AddStaffMemberForm(
-        _query_dict(data),
-        roles=[
-            ("organisation_admin", "Organisation admin"),
-            ("cohort_admin", "Cohort admin"),
-        ],
-        cohorts=Cohort.objects.all(),
-        preset=preset,
-        allow_no_role=allow_no_role,
-    )
+def test_the_staff_names_form_accepts_no_names() -> None:
+    assert StaffNamesForm({}).is_valid()
 
 
-def _query_dict(data: dict[str, str | list[str]]) -> QueryDict:
-    query = QueryDict(mutable=True)
-    for name, value in data.items():
-        query.setlist(name, value if isinstance(value, list) else [value])
-    return query
+def test_the_staff_names_form_accepts_both_names() -> None:
+    form = StaffNamesForm({"first_name": "Ada", "last_name": "Lovelace"})
+
+    assert form.is_valid()
+    assert form.cleaned_data == {"first_name": "Ada", "last_name": "Lovelace"}
 
 
-@pytest.mark.django_db
-def test_add_member_form_accepts_an_empty_role_with_no_cohorts_when_allowed(
-    mock_site_context,
+def test_the_staff_names_form_refuses_a_name_longer_than_the_user_columns_hold() -> (
+    None
 ):
-    form = _staff_member_form(
-        {"email": "a@example.com", "role": ""}, allow_no_role=True
-    )
+    form = StaffNamesForm({"first_name": "x" * 151})
 
-    assert form.is_valid()
-    assert form.cleaned_data["role"] == ""
-    assert not form.cleaned_data["cohorts"]
-
-
-@pytest.mark.django_db
-def test_add_member_form_rejects_an_empty_role_when_not_allowed(mock_site_context):
-    form = _staff_member_form({"email": "a@example.com", "role": ""})
-
-    assert not form.is_valid()
-    assert "role" in form.errors
-
-
-@pytest.mark.django_db
-def test_add_member_form_requires_a_cohort_for_a_cohort_role(mock_site_context):
-    form = _staff_member_form({"email": "a@example.com", "role": "cohort_admin"})
-
-    assert not form.is_valid()
-    assert form.errors["cohorts"] == ["Choose at least one cohort."]
-
-
-@pytest.mark.django_db
-def test_add_member_form_needs_no_cohort_for_organisation_admin(mock_site_context):
-    cohort = CohortFactory()
-    form = _staff_member_form(
-        {
-            "email": "a@example.com",
-            "role": "organisation_admin",
-            "cohorts": [str(cohort.pk)],
-        }
-    )
-
-    assert form.is_valid()
-    assert list(form.cleaned_data["cohorts"]) == []
-
-
-@pytest.mark.django_db
-def test_add_member_form_accepts_a_cohort_role_with_a_cohort(mock_site_context):
-    cohort = CohortFactory()
-    form = _staff_member_form(
-        {"email": "a@example.com", "role": "cohort_admin", "cohorts": [str(cohort.pk)]}
-    )
-
-    assert form.is_valid()
-    assert list(form.cleaned_data["cohorts"]) == [cohort]
-
-
-@pytest.mark.django_db
-def test_add_member_form_hides_and_fixes_a_preset_cohort(mock_site_context):
-    cohort = CohortFactory()
-
-    form = _staff_member_form({}, preset=cohort)
-
-    field = form.fields["cohorts"]
-    assert (field.widget.is_hidden, field.initial) == (True, [cohort.pk])
+    assert "first_name" in form.errors
 
 
 def test_the_educator_reason_form_takes_what_the_audit_log_column_holds() -> None:

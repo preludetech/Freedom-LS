@@ -120,7 +120,9 @@ class OutsideChangeableError(Exception):
 
 def held_now(user: User, organisation: Organisation) -> HeldRoles:
     """The organisation roles and the cohort roles per cohort `user` holds,
-    read fresh from the database."""
+    read fresh from the database. An account not created yet holds nothing."""
+    if user._state.adding:
+        return HeldRoles(organisation=frozenset(), cohorts={})
     organisation_roles: set[str] = set()
     cohort_roles: dict[Cohort, set[str]] = {}
     for assignment in (

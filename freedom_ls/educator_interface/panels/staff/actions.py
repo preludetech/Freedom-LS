@@ -30,7 +30,6 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils import timezone
 
 from freedom_ls.accounts.account_setup import (
     EmailInUseOnAnotherSite,
@@ -44,8 +43,9 @@ from freedom_ls.educator_interface.events import (
     STAFF_CHANGED,
 )
 from freedom_ls.educator_interface.forms import (
-    AddStaffMemberForm,
+    STAFF_NAME_MAX_LENGTH,
     StaffEmailForm,
+    StaffNamesForm,
 )
 from freedom_ls.educator_interface.panels.common.actions import (
     EducatorReasonMixin,
@@ -68,7 +68,6 @@ from freedom_ls.educator_interface.role_changes import (
     role_screen_from_post,
 )
 from freedom_ls.educator_interface.staff import (
-    ORGANISATION_SCOPE,
     RoleEntry,
     _cohort_label,
     current_role_entries,
@@ -84,13 +83,11 @@ from freedom_ls.learner_management.queries import (
     ASSIGN_COHORT_VIEWER,
     COHORT_ROLES,
     ORGANISATION_ROLES,
-    STAFF_ROLES,
     cohorts_visible_to,
     has_staff_assignments,
     pickable_staff,
     role_includes,
     shown_cohort_role,
-    staff_assignments,
     staff_of,
 )
 from freedom_ls.learner_management.role_assignment import (
@@ -98,7 +95,6 @@ from freedom_ls.learner_management.role_assignment import (
     CHANGE_STAFF_MEMBER,
     GrantableRole,
     add_staff_member,
-    assign_role,
     deactivate_role,
     grantable_roles,
     is_last_organisation_admin,
@@ -124,6 +120,7 @@ __all__ = [
     "SEARCH_LISTBOX_ID",
     "AddStaffMemberAction",
     "AddStaffMemberToCohortAction",
+    "CohortLimitedRolesMixin",
     "CohortRoleAction",
     "DeactivateStaffMemberAction",
     "EditCohortRolesAction",
@@ -133,10 +130,9 @@ __all__ = [
     "RoleChangeStepsMixin",
     "StaffMemberStateAction",
     "StaffRowMixin",
-    "_entries_after",
+    "UnusablePersonError",
     "_organisation",
     "_refused",
-    "_staff_member_name",
     "grantable_roles_for",
     "has_grantable_roles",
     "role_entries_shown_to",
@@ -144,7 +140,6 @@ __all__ = [
     "role_refusal_response",
     "roles_grantable_on",
     "staff_member_changed_response",
-    "staff_member_state",
 ]
 
 
@@ -271,12 +266,6 @@ def role_refusal_response(
     return _refused(ctx, REFUSAL_MESSAGES[refused.reason].format(name=name))
 
 
-def _staff_member_name(user: User | None, email: str) -> str:
-    """What the dialog calls the person: their name, or the address of an
-    account not yet created."""
-    return email if user is None else user.display_name
-
-
 def staff_member_changed_response(user: User, ctx: PanelContext) -> HttpResponse:
     """The changed response. When the change took away the actor's own access
     to the section the action was posted from (they removed their own
@@ -310,594 +299,6 @@ def staff_member_changed_response(user: User, ctx: PanelContext) -> HttpResponse
     return response
 
 
-def staff_member_state(user: User | None, organisation: Organisation) -> str:
-    """Where a role given now would land: "new" for an account not yet
-    created, "missing" for one with no StaffMember row here,
-    "inactive" for an inactive row, else "active"."""
-    if user is None:
-        return "new"
-    staff_member = StaffMember.objects.filter(
-        organisation=organisation, user=user
-    ).first()
-    if staff_member is None:
-        return "missing"
-    if not staff_member.is_active:
-        return "inactive"
-    return "active"
-
-
-def _entries_after(
-    before: list[RoleEntry],
-    grantor: User,
-    role: str,
-    display_name: str,
-    cohorts: list[Cohort],
-) -> list[RoleEntry]:
-    """`before` with `role` on `cohorts` merged in, in STAFF_ROLES order."""
-    held = {entry.role: entry for entry in before}
-    existing = held.get(role)
-    merged = {*(existing.cohorts if existing else ()), *cohorts}
-    held[role] = RoleEntry(
-        role=role,
-        display_name=display_name,
-        cohorts=tuple(sorted(merged, key=lambda c: c.name)),
-        assigned_by=grantor,
-        assigned_at=timezone.now(),
-    )
-    return [held[key] for key in STAFF_ROLES if key in held]
-
-
-class AddStaffMemberAction(ModalPanelAction):
-    """Gives an existing account a staff role, in a dialog of steps: look up
-    the address, choose the role, confirm. Nothing is written until the
-    confirmation is submitted."""
-
-    label = "Add staff member"
-    renders_in_header = True
-    action_name = "add_staff_member"
-    capability = ADD_STAFF_MEMBER
-    template_name = "educator_interface/modal/add_staff_member.html"
-    #: Every role this dialog could offer. A role missing from the grantor's
-    #: grantable roles counts as withheld only when it is in here.
-    offerable_roles: tuple[str, ...] = STAFF_ROLES
-    #: Whether the dialog may add someone to the staff with no role.
-    offers_no_role: bool = True
-    SEARCH_RESULT_LIMIT = 8
-
-    def permission_object(self, ctx: PanelContext) -> Model | None:
-        return _organisation(ctx)
-
-    def _may_add_anyone(self, ctx: PanelContext) -> bool:
-        """Whether this viewer may add any email address to the staff, not
-        only the people they may pick."""
-        return can(cast("User", ctx.request.user), ADD_STAFF_MEMBER, _organisation(ctx))
-
-    def _adds_staff(self, ctx: PanelContext) -> bool:
-        """Whether this viewer is offered "No roles yet"."""
-        return self.offers_no_role and self._may_add_anyone(ctx)
-
-    def is_offered(self, ctx: PanelContext) -> bool:
-        return bool(self._grantable(ctx))
-
-    def _grantable(self, ctx: PanelContext) -> list[GrantableRole]:
-        return grantable_roles_for(ctx.request)
-
-    def _preset(self, ctx: PanelContext) -> Cohort | None:
-        return None
-
-    def _dialog_title(self, ctx: PanelContext) -> str:
-        preset = self._preset(ctx)
-        return f"Add a staff member to {preset}" if preset else "Add a staff member"
-
-    def _email_context(
-        self, ctx: PanelContext, form: StaffEmailForm
-    ) -> dict[str, object]:
-        return {
-            "step": "email",
-            "dialog_title": self._dialog_title(ctx),
-            "form": form,
-            "field_error_count": field_error_count(form),
-            "action_url": self.get_action_url(ctx),
-            "search_url": self.get_action_url(ctx),
-            "listbox_id": SEARCH_LISTBOX_ID,
-            "searches_pickable_only": not self._may_add_anyone(ctx),
-            "results": [],
-            "needs_term": True,
-            "term": "",
-            "refresh_name": REFRESH_SUBMIT_NAME,
-        }
-
-    def _email_step(
-        self, ctx: PanelContext, form: StaffEmailForm, status: int = 200
-    ) -> HttpResponse:
-        return render(
-            ctx.request,
-            self.template_name,
-            self._email_context(ctx, form),
-            status=status,
-        )
-
-    def _search_context(self, ctx: PanelContext, term: str) -> dict[str, object]:
-        """The matches for the typed term: up to ``SEARCH_RESULT_LIMIT`` of
-        the people this viewer may pick."""
-        context: dict[str, object] = {
-            "step": "search",
-            "term": term,
-            "listbox_id": SEARCH_LISTBOX_ID,
-            "searches_pickable_only": not self._may_add_anyone(ctx),
-            "needs_term": len(term) < MIN_TERM_LENGTH,
-            "results": [],
-            "truncated": False,
-        }
-        if context["needs_term"]:
-            return context
-        fetched = list(
-            pickable_staff(cast("User", ctx.request.user), _organisation(ctx)).filter(
-                term_condition(term, include_email=True)
-            )[: self.SEARCH_RESULT_LIMIT + 1]
-        )
-        context["results"] = [
-            {
-                "pk": user.pk,
-                "display_name": user.display_name,
-                "email": user.email,
-                "email_below_name": email_below_name(user),
-            }
-            for user in fetched[: self.SEARCH_RESULT_LIMIT]
-        ]
-        context["truncated"] = len(fetched) > self.SEARCH_RESULT_LIMIT
-        return context
-
-    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        if "q" in ctx.request.GET:
-            return self._search_context(ctx, ctx.request.GET["q"].strip())
-        return self._email_context(ctx, StaffEmailForm())
-
-    def _refresh_search(self, ctx: PanelContext) -> HttpResponse:
-        """The email step with the matches for the posted `q` listed and the
-        typed text kept. Nothing is looked up or written."""
-        term = ctx.request.POST.get("q", "").strip()
-        form = StaffEmailForm(initial={"email": term})
-        context = {
-            **self._email_context(ctx, form),
-            **self._search_context(ctx, term),
-            "step": "email",
-        }
-        return render(ctx.request, self.template_name, context)
-
-    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        if not self._grantable(ctx):
-            return denied_response(ctx, self)
-        if REFRESH_SUBMIT_NAME in ctx.request.POST:
-            return self._refresh_search(ctx)
-        if ctx.request.POST.get("step") == "lookup":
-            return self._lookup(ctx)
-        return self._submit(ctx)
-
-    def _other_site_response(self, ctx: PanelContext, email: str) -> HttpResponse:
-        form = StaffEmailForm({"email": email})
-        form.is_valid()
-        form.add_error("email", OTHER_SITE_MESSAGE)
-        return self._email_step(ctx, form, status=422)
-
-    def _match(self, ctx: PanelContext, email: str) -> User | HttpResponse | None:
-        """The account for `email`, None when there is none yet, or the
-        response that says why the address cannot be used. Someone who may
-        add staff looks up any address; anyone else matches only the people
-        they may pick, with one message for every miss so the answer never
-        reveals whether an account exists."""
-        organisation = _organisation(ctx)
-        actor = cast("User", ctx.request.user)
-        if not self._may_add_anyone(ctx):
-            user = (
-                pickable_staff(actor, organisation).filter(email__iexact=email).first()
-            )
-            if user is None:
-                return _refused(ctx, REFUSAL_MESSAGES[RefusalReason.NOT_VISIBLE])
-            return user
-        try:
-            user = lookup_user(organisation.site, email)
-        except EmailInUseOnAnotherSite:
-            return self._other_site_response(ctx, email)
-        return user
-
-    def _fixed_person(self, ctx: PanelContext) -> User | None:
-        """The staff member the page fixes, or None when the dialog looks the
-        person up by address."""
-        return None
-
-    def _posted(self, ctx: PanelContext) -> QueryDict:
-        """The submitted fields."""
-        return ctx.request.POST
-
-    @staticmethod
-    def _unavailable_reason(grantable: GrantableRole, entries: list[RoleEntry]) -> str:
-        """Why the role cannot be given again, or "" when it can: the person
-        already holds it on the organisation or on every cohort offered."""
-        held = next((e for e in entries if e.role == grantable.role), None)
-        if held is None:
-            return ""
-        if grantable.cohorts is None:
-            return "Already held"
-        if grantable.cohorts and set(grantable.cohorts) <= set(held.cohorts):
-            return "Already held on every cohort you can give"
-        return ""
-
-    def _role_cards(
-        self, ctx: PanelContext, entries: list[RoleEntry]
-    ) -> list[dict[str, str | bool]]:
-        config = get_role_config(_organisation(ctx).site.name)
-        return [
-            {
-                "key": grantable.role,
-                "display_name": config[grantable.role].display_name,
-                "description": config[grantable.role].description,
-                "needs_cohorts": grantable.cohorts is not None,
-                "unavailable_reason": self._unavailable_reason(grantable, entries),
-            }
-            for grantable in self._grantable(ctx)
-        ]
-
-    def _cohort_rows(
-        self, ctx: PanelContext, chosen: list[str]
-    ) -> list[dict[str, object]]:
-        """One checklist row per cohort the grantor may give any cohort role
-        on, each naming the roles it is offered for."""
-        roles_by_cohort: dict[Cohort, list[str]] = {}
-        for grantable in self._grantable(ctx):
-            for cohort in grantable.cohorts or ():
-                roles_by_cohort.setdefault(cohort, []).append(grantable.role)
-        return [
-            {
-                "pk": str(cohort.pk),
-                "name": cohort.name,
-                "roles": " ".join(roles),
-                "checked": str(cohort.pk) in chosen,
-            }
-            for cohort, roles in sorted(
-                roles_by_cohort.items(), key=lambda item: item[0].name
-            )
-        ]
-
-    def _role_note(self, ctx: PanelContext) -> str:
-        if not Cohort.objects.filter(
-            organisation=_organisation(ctx), is_active=True
-        ).exists():
-            return "This organisation has no active cohorts yet."
-        offered = {grantable.role for grantable in self._grantable(ctx)}
-        if any(role not in offered for role in self.offerable_roles):
-            return "You can only give roles at or below your own."
-        return ""
-
-    def _role_step_context(
-        self, ctx: PanelContext, user: User | None, form: AddStaffMemberForm
-    ) -> dict[str, object]:
-        chosen = [str(pk) for pk in form["cohorts"].value() or []]
-        person = self._fixed_person(ctx)
-        entries = (
-            [] if person is None else current_role_entries(person, _organisation(ctx))
-        )
-        role_cards = self._role_cards(ctx, entries)
-        return {
-            "step": "role",
-            "dialog_title": self._dialog_title(ctx),
-            "match": user,
-            "new_account": user is None,
-            "person": person,
-            "current_entries": role_entries_shown_to(ctx.request, entries),
-            "form": form,
-            "field_error_count": field_error_count(form),
-            "action_url": self.get_action_url(ctx),
-            "role_cards": role_cards,
-            "focus_role": next(
-                (
-                    str(card["key"])
-                    for card in role_cards
-                    if not card["unavailable_reason"]
-                ),
-                "",
-            ),
-            "preset_cohort": self._preset(ctx),
-            "cohort_rows": self._cohort_rows(ctx, chosen),
-            "selected_role": form["role"].value() or "",
-            "offers_no_role": self._adds_staff(ctx),
-            "role_note": self._role_note(ctx),
-        }
-
-    def _role_step(
-        self,
-        ctx: PanelContext,
-        user: User | None,
-        form: AddStaffMemberForm,
-        status: int = 200,
-    ) -> HttpResponse:
-        return render(
-            ctx.request,
-            self.template_name,
-            self._role_step_context(ctx, user, form),
-            status=status,
-        )
-
-    def _lookup(self, ctx: PanelContext) -> HttpResponse:
-        posted = ctx.request.POST.copy()
-        # The hidden `email` is filled by script as the person types in `q`;
-        # without script it stays empty and the typed address is in `q`.
-        if not posted.get("email"):
-            posted["email"] = posted.get("q", "").strip()
-        email_form = StaffEmailForm(posted)
-        if not email_form.is_valid():
-            return self._email_step(ctx, email_form, status=422)
-        matched = self._match(ctx, email_form.cleaned_data["email"])
-        if isinstance(matched, HttpResponse):
-            return matched
-        form = AddStaffMemberForm(
-            None,
-            roles=[
-                (grantable.role, grantable.role) for grantable in self._grantable(ctx)
-            ],
-            cohorts=self._cohort_choices(ctx),
-            preset=self._preset(ctx),
-            new_account=matched is None,
-            allow_no_role=self._adds_staff(ctx),
-        )
-        form.fields["email"].initial = email_form.cleaned_data["email"]
-        return self._role_step(ctx, matched, form)
-
-    def _cohort_choices(self, ctx: PanelContext) -> QuerySet[Cohort]:
-        return Cohort.objects.filter(organisation=_organisation(ctx))
-
-    def _targets(
-        self, ctx: PanelContext, role: str, cohorts: list[Cohort]
-    ) -> list[Organisation | Cohort] | None:
-        """What the role is given on, or None when the grantor may not give
-        this role there. The cohorts must be among that role's own grantable
-        cohorts, not those of another role."""
-        grantable = {g.role: g for g in self._grantable(ctx)}.get(role)
-        if grantable is None:
-            return None
-        if grantable.cohorts is None:
-            return [_organisation(ctx)]
-        allowed = set(grantable.cohorts)
-        if not all(cohort in allowed for cohort in cohorts):
-            return None
-        return list(cohorts)
-
-    def _offered_misfits(
-        self, ctx: PanelContext, role: str, cohorts: list[Cohort]
-    ) -> list[str]:
-        """The names of the chosen cohorts `role` cannot be given on, when
-        each was offered for another role; empty when the role is not the
-        grantor's or a cohort was never offered, which only a forged request
-        sends."""
-        grantable = {g.role: g for g in self._grantable(ctx)}
-        if role not in grantable:
-            return []
-        allowed = set(grantable[role].cohorts or ())
-        offered = {c for g in grantable.values() for c in g.cohorts or ()}
-        misfits = [cohort for cohort in cohorts if cohort not in allowed]
-        if not all(cohort in offered for cohort in misfits):
-            return []
-        return [cohort.name for cohort in misfits]
-
-    def _submit(self, ctx: PanelContext) -> HttpResponse:
-        posted = self._posted(ctx)
-        matched = self._match(ctx, posted.get("email", ""))
-        if isinstance(matched, HttpResponse):
-            return matched
-        form = AddStaffMemberForm(
-            posted,
-            roles=[(role, role) for role in STAFF_ROLES],
-            cohorts=self._cohort_choices(ctx),
-            preset=self._preset(ctx),
-            new_account=matched is None,
-            allow_no_role=self._adds_staff(ctx),
-        )
-        if not form.is_valid():
-            return self._role_step(ctx, matched, form, status=422)
-        role = cast(str, form.cleaned_data["role"])
-        cohorts = sorted(form.cleaned_data["cohorts"], key=lambda c: c.name)
-        targets = [] if not role else self._targets(ctx, role, cohorts)
-        if targets is None:
-            misfits = self._offered_misfits(ctx, role, cohorts)
-            if not misfits:
-                return denied_response(ctx, self)
-            role_name = get_role_config(_organisation(ctx).site.name)[role].display_name
-            form.add_error(
-                "cohorts",
-                f"{role_name} can't be given on {join_prose(misfits)}. "
-                "Untick it or choose another role.",
-            )
-            return self._role_step(ctx, matched, form, status=422)
-        email = cast(str, form.cleaned_data["email"])
-        if not role:
-            return self._submit_without_role(ctx, matched, email, form)
-        before = (
-            [] if matched is None else current_role_entries(matched, _organisation(ctx))
-        )
-        if role in ORGANISATION_ROLES and any(e.role == role for e in before):
-            held_name = get_role_config(_organisation(ctx).site.name)[role].display_name
-            return _refused(
-                ctx,
-                f"{_staff_member_name(matched, email)} is already {held_name} here.",
-            )
-        held = self._already_held(ctx, matched, role, cohorts)
-        names = (
-            (
-                cast(str, form.cleaned_data["first_name"]),
-                cast(str, form.cleaned_data["last_name"]),
-            )
-            if matched is None
-            else ("", "")
-        )
-        new_cohorts = [cohort for cohort in cohorts if cohort not in held]
-        if cohorts and not new_cohorts:
-            return _refused(
-                ctx,
-                f"{_staff_member_name(matched, email)} already holds this role on "
-                "these cohorts.",
-            )
-        new_targets: list[Organisation | Cohort] = [*new_cohorts] or targets
-        if ctx.request.POST.get("confirmed") != "1":
-            return self._confirmation(
-                ctx, email, matched, role, new_cohorts, held, cohorts, names, before
-            )
-        return self._perform(ctx, matched, email, role, new_targets, names)
-
-    def _submit_without_role(
-        self,
-        ctx: PanelContext,
-        user: User | None,
-        email: str,
-        form: AddStaffMemberForm,
-    ) -> HttpResponse:
-        """Add `email` to the staff with no role: refused up front for
-        someone already on the staff, so the person sees why before a
-        confirm step. Someone who holds roles here with no StaffMember row
-        is listed as inactive, and is refused as inactive: a new active row
-        would switch those roles on without naming them."""
-        organisation = _organisation(ctx)
-        names = (
-            (
-                cast(str, form.cleaned_data["first_name"]),
-                cast(str, form.cleaned_data["last_name"]),
-            )
-            if user is None
-            else ("", "")
-        )
-        state = staff_member_state(user, organisation)
-        existing = {
-            "active": RefusalReason.ALREADY_STAFF,
-            "inactive": RefusalReason.INACTIVE_STAFF_MEMBER,
-        }.get(state)
-        if (
-            user is not None
-            and state == "missing"
-            and has_staff_assignments(user, organisation)
-        ):
-            existing = RefusalReason.INACTIVE_STAFF_MEMBER
-        if existing is not None:
-            return _refused(
-                ctx,
-                REFUSAL_MESSAGES[existing].format(name=_staff_member_name(user, email)),
-            )
-        if ctx.request.POST.get("confirmed") != "1":
-            return render(
-                ctx.request,
-                self.template_name,
-                {
-                    "step": "confirmation",
-                    "no_role": True,
-                    "match": user,
-                    "staff_member_name": _staff_member_name(user, email),
-                    "creates_account": user is None,
-                    "first_name": names[0],
-                    "last_name": names[1],
-                    "action_url": self.get_action_url(ctx),
-                    "email": email,
-                    "role": "",
-                    "cohort_ids": [],
-                },
-            )
-        return self._perform(ctx, user, email, "", [], names)
-
-    def _already_held(
-        self, ctx: PanelContext, user: User | None, role: str, cohorts: list[Cohort]
-    ) -> list[Cohort]:
-        """The cohorts among `cohorts` that `user` already holds `role` on."""
-        if user is None or not cohorts:
-            return []
-        held_keys = set(
-            staff_assignments(_organisation(ctx))
-            .filter(user=user, role=role)
-            .values_list("object_id", flat=True)
-        )
-        return [cohort for cohort in cohorts if str(cohort.pk) in held_keys]
-
-    def _confirmation(
-        self,
-        ctx: PanelContext,
-        email: str,
-        user: User | None,
-        role: str,
-        cohorts: list[Cohort],
-        already_held: list[Cohort],
-        chosen: list[Cohort],
-        names: tuple[str, str],
-        before: list[RoleEntry],
-    ) -> HttpResponse:
-        organisation = _organisation(ctx)
-        site = organisation.site
-        role_config = get_role_config(site.name)[role]
-        name = _staff_member_name(user, email)
-        before = role_entries_shown_to(ctx.request, before)
-        after = (
-            _entries_after(
-                before,
-                cast("User", ctx.request.user),
-                role,
-                role_config.display_name,
-                cohorts,
-            )
-            if before
-            else []
-        )
-        return render(
-            ctx.request,
-            self.template_name,
-            {
-                "step": "confirmation",
-                "match": user,
-                "staff_member_name": name,
-                "creates_account": user is None,
-                "first_name": names[0],
-                "last_name": names[1],
-                "action_url": self.get_action_url(ctx),
-                "person": self._fixed_person(ctx),
-                "email": email,
-                "role": role,
-                "cohort_ids": [str(cohort.pk) for cohort in chosen],
-                "already_held": join_prose([cohort.name for cohort in already_held]),
-                "display_name": role_config.display_name,
-                "description": role_config.description,
-                "scope": (
-                    ORGANISATION_SCOPE
-                    if role in ORGANISATION_ROLES
-                    else join_prose([cohort.name for cohort in cohorts])
-                ),
-                "current_entries": before,
-                "after_entries": after,
-                "staff_member_state": staff_member_state(user, organisation),
-            },
-        )
-
-    def _perform(
-        self,
-        ctx: PanelContext,
-        user: User | None,
-        email: str,
-        role: str,
-        targets: list[Organisation | Cohort],
-        names: tuple[str, str],
-    ) -> HttpResponse:
-        organisation = _organisation(ctx)
-        name = _staff_member_name(user, email)
-        try:
-            with transaction.atomic():
-                user, created = match_or_create_user(organisation.site, email, *names)
-                if role:
-                    for target in targets:
-                        assign_role(cast("User", ctx.request.user), user, role, target)
-                else:
-                    add_staff_member(cast("User", ctx.request.user), user, organisation)
-                if created:
-                    send_account_setup_email(user, organisation.name)
-        except RoleChangeRefused as refused:
-            return role_refusal_response(ctx, self, refused, name)
-        except EmailInUseOnAnotherSite:
-            return self._other_site_response(ctx, email)
-        return staff_member_changed_response(user, ctx)
-
-
 class StaffRowMixin(PanelAction):
     """An action on one staff member, named by the `user` parameter and read
     through staff_of, so a missing, malformed or non-staff value is a 404."""
@@ -915,10 +316,11 @@ class RoleChangeStepsMixin(PanelAction):
     """The role screen, review and save steps of a dialog that changes one
     person's roles. The step is the posted `step`: `review` (role screen to
     review), `back` (review to role screen) or `save`. A subclass names the
-    person and what the viewer may change on them with `_person` and
-    `_changeable`, and calls `_dispatch_step` from its own
-    `handle_confirmed_submit`, because ReasonMixin, listed first in the bases,
-    defines that method too and would otherwise shadow this one.
+    person with `_person` and, when the viewer's reach is not the
+    organisation's, what they may change on that person with `_changeable`. It
+    calls `_dispatch_step` from its own `handle_confirmed_submit`, because
+    ReasonMixin, listed first in the bases, defines that method too and would
+    otherwise shadow this one.
 
     `get_context_data` rebuilds the current step from the posted values, so a
     422 re-render of the review step stays on the review step."""
@@ -927,16 +329,66 @@ class RoleChangeStepsMixin(PanelAction):
     #: Whether the role screen is limited to one cohort, with no way to add or
     #: remove cohort rows.
     cohort_limited = False
+    #: The posted steps that answer with the dialog body for that step. `save`
+    #: is not among them: it writes.
+    rendered_steps: frozenset[str] = frozenset({"review", "back"})
     get_reason_form: Callable[[PanelContext, Mapping[str, str] | None], ReasonForm]
 
     def _person(self, ctx: PanelContext) -> User:
         raise NotImplementedError
 
     def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
-        raise NotImplementedError
+        """The organisation roles the viewer may give, when they may see staff
+        roles, and the cohorts they may give both cohort roles on. Inactive
+        cohorts are in it, so a role on one can still be removed."""
+        organisation_roles = (
+            frozenset(
+                grantable.role
+                for grantable in grantable_roles_for(ctx.request)
+                if grantable.cohorts is None
+            )
+            if may_see_staff_roles(ctx.request)
+            else frozenset()
+        )
+        cohorts = set.intersection(
+            *(role_reach(ctx.request, role) for role in COHORT_ROLES)
+        )
+        return Changeable(organisation_roles, frozenset(cohorts))
 
     def _dialog_title(self, ctx: PanelContext, user: User) -> str:
         return f"Edit roles for {user.display_name}"
+
+    def _account_context(self, ctx: PanelContext, user: User) -> dict[str, object]:
+        """What every step also shows about who the person is."""
+        return {}
+
+    def _input_error(
+        self, ctx: PanelContext, user: User, changeable: Changeable
+    ) -> str:
+        """A sentence for a posted value that has to be fixed on the role
+        screen before the changes are reviewed or saved, or an empty string."""
+        return ""
+
+    def _joins_staff(self, ctx: PanelContext, user: User) -> bool:
+        """Whether a save with no role changes still does something: it adds
+        the person to the staff with no roles."""
+        return False
+
+    def _empty_changes_step(
+        self,
+        ctx: PanelContext,
+        user: User,
+        changeable: Changeable,
+        held: HeldRoles,
+        screen: RoleScreen,
+        changes: ReviewedChanges,
+    ) -> dict[str, object]:
+        """The step for a role screen that asks for no change."""
+        if self._joins_staff(ctx, user):
+            return self._review_step(ctx, user, held, screen, changes)
+        return self._screen_step(
+            ctx, user, changeable, held, screen, NOTHING_CHANGED_MESSAGE
+        )
 
     @staticmethod
     def _posted_step(ctx: PanelContext) -> str:
@@ -1053,9 +505,10 @@ class RoleChangeStepsMixin(PanelAction):
             )
         shown_organisation: set[str] = set()
         shown_cohorts: dict[Cohort, set[str]] = {}
-        for entry in role_entries_shown_to(
-            ctx.request, current_role_entries(user, _organisation(ctx))
-        ):
+        entries = (
+            [] if user._state.adding else current_role_entries(user, _organisation(ctx))
+        )
+        for entry in role_entries_shown_to(ctx.request, entries):
             if entry.target == "organisation":
                 shown_organisation.add(entry.role)
             for cohort in entry.cohorts:
@@ -1096,6 +549,7 @@ class RoleChangeStepsMixin(PanelAction):
             "error_message": error,
             "added": added,
             "deactivated": deactivated,
+            "joins_staff": changes.is_empty(),
             "screen_inputs": screen.as_inputs(),
             "reviewed_inputs": changes.as_inputs(),
         }
@@ -1115,27 +569,52 @@ class RoleChangeStepsMixin(PanelAction):
             and is_last_organisation_admin(_organisation(ctx), user)
         )
 
+    @staticmethod
+    def _posted_screen(post: QueryDict, changeable: Changeable) -> RoleScreen | None:
+        """The posted role screen, or None when it names something the viewer
+        may not change."""
+        try:
+            return role_screen_from_post(post, changeable)
+        except OutsideChangeableError:
+            return None
+
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         context = super().get_context_data(ctx)
         user = self._person(ctx)
+        return (
+            context | self._account_context(ctx, user) | self._step_context(ctx, user)
+        )
+
+    def _step_context(self, ctx: PanelContext, user: User) -> dict[str, object]:
         changeable = self._changeable(ctx, user)
         held = held_now(user, _organisation(ctx))
         step = self._posted_step(ctx)
         post = ctx.request.POST
         try:
+            if step in {"review", "save"} and (
+                error := self._input_error(ctx, user, changeable)
+            ):
+                return self._screen_step(
+                    ctx,
+                    user,
+                    changeable,
+                    held,
+                    self._posted_screen(post, changeable),
+                    error,
+                )
             if step == "save":
                 screen = role_screen_from_post(post, changeable)
                 changes = reviewed_changes_from_post(post, changeable)
-                return context | self._review_step(ctx, user, held, screen, changes)
+                return self._review_step(ctx, user, held, screen, changes)
             if step == "review":
                 screen = role_screen_from_post(post, changeable)
                 changes = reviewed_changes(screen, held, changeable)
                 if changes.is_empty():
-                    return context | self._screen_step(
-                        ctx, user, changeable, held, screen, NOTHING_CHANGED_MESSAGE
+                    return self._empty_changes_step(
+                        ctx, user, changeable, held, screen, changes
                     )
                 if self._unticks_last_organisation_admin(ctx, user, changes):
-                    return context | self._screen_step(
+                    return self._screen_step(
                         ctx,
                         user,
                         changeable,
@@ -1145,15 +624,15 @@ class RoleChangeStepsMixin(PanelAction):
                             name=user.display_name
                         ),
                     )
-                return context | self._review_step(ctx, user, held, screen, changes)
+                return self._review_step(ctx, user, held, screen, changes)
             if step == "back":
                 screen = role_screen_from_post(post, changeable)
-                return context | self._screen_step(ctx, user, changeable, held, screen)
+                return self._screen_step(ctx, user, changeable, held, screen)
         except OutsideChangeableError:
-            return context | self._screen_step(
+            return self._screen_step(
                 ctx, user, changeable, held, None, OUTSIDE_CHANGEABLE_MESSAGE
             )
-        return context | self._screen_step(ctx, user, changeable, held, None)
+        return self._screen_step(ctx, user, changeable, held, None)
 
     def _render_step(self, ctx: PanelContext) -> HttpResponse:
         """The posted step as a dialog body: 422 when it carries an error."""
@@ -1167,28 +646,38 @@ class RoleChangeStepsMixin(PanelAction):
 
     def _dispatch_step(self, ctx: PanelContext) -> HttpResponse:
         step = self._posted_step(ctx)
-        if step in {"review", "back"}:
+        if step in self.rendered_steps:
             return self._render_step(ctx)
         if step == "save":
             return self._save(ctx)
         raise Http404("No such step")
 
+    def _apply(self, ctx: PanelContext, user: User, changes: ReviewedChanges) -> User:
+        """Writes the reviewed changes and returns the person they were
+        written for."""
+        apply_reviewed_changes(
+            cast("User", ctx.request.user),
+            user,
+            _organisation(ctx),
+            changes,
+            ctx.reason,
+        )
+        return user
+
     def _save(self, ctx: PanelContext) -> HttpResponse:
         user = self._person(ctx)
-        organisation = _organisation(ctx)
+        changeable = self._changeable(ctx, user)
         try:
-            changes = reviewed_changes_from_post(
-                ctx.request.POST, self._changeable(ctx, user)
-            )
+            changes = reviewed_changes_from_post(ctx.request.POST, changeable)
         except OutsideChangeableError:
             # What the viewer may change can have shrunk since the review.
             return denied_response(ctx, self)
-        if changes.is_empty():
+        if self._input_error(ctx, user, changeable):
+            return self._render_step(ctx)
+        if changes.is_empty() and not self._joins_staff(ctx, user):
             return _refused(ctx, NOTHING_CHANGED_MESSAGE)
         try:
-            apply_reviewed_changes(
-                cast("User", ctx.request.user), user, organisation, changes, ctx.reason
-            )
+            saved = self._apply(ctx, user, changes)
         except RoleChangeRefused as refused:
             if refused.reason == RefusalReason.NOT_PERMITTED:
                 return role_refusal_response(ctx, self, refused, user.display_name)
@@ -1199,7 +688,7 @@ class RoleChangeStepsMixin(PanelAction):
                 "reason_form": self.get_reason_form(ctx, ctx.request.POST),
             }
             return render(ctx.request, self.template_name, context, status=422)
-        return staff_member_changed_response(user, ctx)
+        return staff_member_changed_response(saved, ctx)
 
 
 class EditRolesAction(
@@ -1223,76 +712,16 @@ class EditRolesAction(
     def _person(self, ctx: PanelContext) -> User:
         return self._staff_member(ctx)
 
-    def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
-        """The organisation roles the viewer may give, when they may see staff
-        roles, and the cohorts they may give both cohort roles on. Inactive
-        cohorts are in it, so a role on one can still be removed."""
-        organisation_roles = (
-            frozenset(
-                grantable.role
-                for grantable in grantable_roles_for(ctx.request)
-                if grantable.cohorts is None
-            )
-            if may_see_staff_roles(ctx.request)
-            else frozenset()
-        )
-        cohorts = set.intersection(
-            *(role_reach(ctx.request, role) for role in COHORT_ROLES)
-        )
-        return Changeable(organisation_roles, frozenset(cohorts))
-
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
         return self._dispatch_step(ctx)
 
 
-class AddStaffMemberToCohortAction(AddStaffMemberAction):
-    """Add a staff member on a cohort's page, with the cohort fixed. It renders
-    in the Settings tab's Staff panel header, beside the heading."""
+class CohortLimitedRolesMixin(RoleChangeStepsMixin):
+    """The role screen limited to one cohort, `ctx.instance`: that cohort's
+    role choice alone, with no organisation roles, no Add cohort and no
+    Remove."""
 
-    capability = ASSIGN_COHORT_VIEWER
-    offerable_roles = ("cohort_admin", "cohort_viewer")
-    offers_no_role = False
-
-    def permission_object(self, ctx: PanelContext) -> Model | None:
-        return ctx.instance
-
-    def is_offered(self, ctx: PanelContext) -> bool:
-        # Someone who may add anyone needs nobody to pick from: they can type
-        # an email address.
-        return super().is_offered(ctx) and (
-            self._may_add_anyone(ctx)
-            or pickable_staff(
-                cast("User", ctx.request.user), _organisation(ctx)
-            ).exists()
-        )
-
-    def _grantable(self, ctx: PanelContext) -> list[GrantableRole]:
-        cohort = cast(Cohort, ctx.instance)
-        return [
-            grantable
-            for grantable in grantable_roles_for(ctx.request)
-            if grantable.cohorts is not None and cohort in grantable.cohorts
-        ]
-
-    def _preset(self, ctx: PanelContext) -> Cohort | None:
-        return cast(Cohort, ctx.instance)
-
-
-class EditCohortRolesAction(EditRolesAction):
-    """Edit roles limited to one cohort, from the cohort's Staff panel:
-    `ctx.instance` is the cohort. The role screen holds that cohort's role
-    choice alone, with no organisation roles, no Add cohort and no Remove."""
-
-    action_name = "edit_cohort_roles"
     cohort_limited = True
-
-    def permission_object(self, ctx: PanelContext) -> Model | None:
-        return ctx.instance
-
-    def has_permission(self, ctx: PanelContext) -> bool:
-        return ctx.instance is not None and bool(
-            roles_grantable_on(ctx.request, cast(Cohort, ctx.instance))
-        )
 
     def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
         cohort = cast(Cohort, ctx.instance)
@@ -1301,9 +730,6 @@ class EditCohortRolesAction(EditRolesAction):
             frozenset(),
             frozenset({cohort}) if set(COHORT_ROLES) <= grantable else frozenset(),
         )
-
-    def _dialog_title(self, ctx: PanelContext, user: User) -> str:
-        return f"Edit roles for {user.display_name} on {_cohort_label(cast(Cohort, ctx.instance))}"
 
     def _organisation_rows(
         self,
@@ -1329,6 +755,361 @@ class EditCohortRolesAction(EditRolesAction):
             row
             for row in super()._cohort_rows(ctx, changeable, screen, shown)
             if row["pk"] == cohort_key
+        ]
+
+
+class EditCohortRolesAction(CohortLimitedRolesMixin, EditRolesAction):
+    """Edit roles limited to one cohort, from the cohort's Staff panel."""
+
+    action_name = "edit_cohort_roles"
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return ctx.instance
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return ctx.instance is not None and bool(
+            roles_grantable_on(ctx.request, cast(Cohort, ctx.instance))
+        )
+
+    def _dialog_title(self, ctx: PanelContext, user: User) -> str:
+        return f"Edit roles for {user.display_name} on {_cohort_label(cast(Cohort, ctx.instance))}"
+
+
+class UnusablePersonError(Exception):
+    """The posted address cannot be used. `response` says why."""
+
+    def __init__(self, response: HttpResponse) -> None:
+        super().__init__()
+        self.response = response
+
+
+class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanelAction):
+    """Adds a staff member in a dialog of steps: look up the address, set the
+    roles on the same role screen as Edit roles, review, save. The person is
+    the account the posted `email` matches, or a new one that the save
+    creates, and every post matches the address again, so what the viewer may
+    pick is checked at every step. Nothing is written until the save."""
+
+    label = "Add staff member"
+    renders_in_header = True
+    action_name = "add_staff_member"
+    capability = ADD_STAFF_MEMBER
+    template_name = "educator_interface/modal/add_staff_member.html"
+    rendered_steps = frozenset({"lookup", "review", "back"})
+    SEARCH_RESULT_LIMIT = 8
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return _organisation(ctx)
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        """A viewer with nothing to grant is refused on every request, the
+        search refresh included."""
+        return super().has_permission(ctx) and bool(self._grantable(ctx))
+
+    def _may_add_anyone(self, ctx: PanelContext) -> bool:
+        """Whether this viewer may add any email address to the staff, not
+        only the people they may pick."""
+        return can(cast("User", ctx.request.user), ADD_STAFF_MEMBER, _organisation(ctx))
+
+    def _grantable(self, ctx: PanelContext) -> list[GrantableRole]:
+        return grantable_roles_for(ctx.request)
+
+    def _dialog_title(self, ctx: PanelContext, user: User | None = None) -> str:
+        return "Add a staff member"
+
+    def _email_context(
+        self, ctx: PanelContext, form: StaffEmailForm
+    ) -> dict[str, object]:
+        return {
+            "step": "email",
+            "dialog_title": self._dialog_title(ctx),
+            "form": form,
+            "field_error_count": field_error_count(form),
+            "action_url": self.get_action_url(ctx),
+            "search_url": self.get_action_url(ctx),
+            "listbox_id": SEARCH_LISTBOX_ID,
+            "searches_pickable_only": not self._may_add_anyone(ctx),
+            "results": [],
+            "needs_term": True,
+            "term": "",
+            "refresh_name": REFRESH_SUBMIT_NAME,
+        }
+
+    def _email_step(
+        self, ctx: PanelContext, form: StaffEmailForm, status: int = 200
+    ) -> HttpResponse:
+        return render(
+            ctx.request,
+            self.template_name,
+            self._email_context(ctx, form),
+            status=status,
+        )
+
+    def _search_context(self, ctx: PanelContext, term: str) -> dict[str, object]:
+        """The matches for the typed term: up to ``SEARCH_RESULT_LIMIT`` of
+        the people this viewer may pick."""
+        context: dict[str, object] = {
+            "step": "search",
+            "term": term,
+            "listbox_id": SEARCH_LISTBOX_ID,
+            "searches_pickable_only": not self._may_add_anyone(ctx),
+            "needs_term": len(term) < MIN_TERM_LENGTH,
+            "results": [],
+            "truncated": False,
+        }
+        if context["needs_term"]:
+            return context
+        fetched = list(
+            pickable_staff(cast("User", ctx.request.user), _organisation(ctx)).filter(
+                term_condition(term, include_email=True)
+            )[: self.SEARCH_RESULT_LIMIT + 1]
+        )
+        context["results"] = [
+            {
+                "pk": user.pk,
+                "display_name": user.display_name,
+                "email": user.email,
+                "email_below_name": email_below_name(user),
+            }
+            for user in fetched[: self.SEARCH_RESULT_LIMIT]
+        ]
+        context["truncated"] = len(fetched) > self.SEARCH_RESULT_LIMIT
+        return context
+
+    def _refresh_context(self, ctx: PanelContext) -> dict[str, object]:
+        """The email step with the matches for the posted `q` listed and the
+        typed text kept. Nothing is looked up or written."""
+        term = ctx.request.POST.get("q", "").strip()
+        form = StaffEmailForm(initial={"email": term})
+        return {
+            **self._email_context(ctx, form),
+            **self._search_context(ctx, term),
+            "step": "email",
+        }
+
+    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
+        request = ctx.request
+        if request.method != "POST":
+            if "q" in request.GET:
+                return self._search_context(ctx, request.GET["q"].strip())
+            return self._email_context(ctx, StaffEmailForm())
+        if REFRESH_SUBMIT_NAME in request.POST:
+            return self._refresh_context(ctx)
+        try:
+            return super().get_context_data(ctx)
+        except UnusablePersonError:
+            return self._email_context(ctx, StaffEmailForm())
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        try:
+            self._person(ctx)
+        except UnusablePersonError as unusable:
+            return unusable.response
+        return self._dispatch_step(ctx)
+
+    def _other_site_response(self, ctx: PanelContext, email: str) -> HttpResponse:
+        form = StaffEmailForm({"email": email})
+        form.is_valid()
+        form.add_error("email", OTHER_SITE_MESSAGE)
+        return self._email_step(ctx, form, status=422)
+
+    def _match(self, ctx: PanelContext, email: str) -> User | HttpResponse | None:
+        """The account for `email`, None when there is none yet, or the
+        response that says why the address cannot be used. Someone who may
+        add staff looks up any address; anyone else matches only the people
+        they may pick, with one message for every miss so the answer never
+        reveals whether an account exists."""
+        organisation = _organisation(ctx)
+        actor = cast("User", ctx.request.user)
+        if not self._may_add_anyone(ctx):
+            user = (
+                pickable_staff(actor, organisation).filter(email__iexact=email).first()
+            )
+            if user is None:
+                return _refused(ctx, REFUSAL_MESSAGES[RefusalReason.NOT_VISIBLE])
+            return user
+        try:
+            user = lookup_user(organisation.site, email)
+        except EmailInUseOnAnotherSite:
+            return self._other_site_response(ctx, email)
+        return user
+
+    @staticmethod
+    def _posted_email(ctx: PanelContext) -> str:
+        """The address the dialog carries. The hidden `email` is filled by
+        script as the person types in `q`; without script it stays empty on
+        the lookup and the typed address is in `q`."""
+        post = ctx.request.POST
+        return (post.get("email") or post.get("q", "")).strip()
+
+    def _person(self, ctx: PanelContext) -> User:
+        """The matched account, or an unsaved one for an address with no
+        account yet, carrying the posted names. Raises UnusablePersonError
+        with the response for an address that is not valid or not the
+        viewer's to use."""
+        email = self._posted_email(ctx)
+        email_form = StaffEmailForm({"email": email})
+        if not email_form.is_valid():
+            raise UnusablePersonError(self._email_step(ctx, email_form, status=422))
+        matched = self._match(ctx, email_form.cleaned_data["email"])
+        if isinstance(matched, HttpResponse):
+            raise UnusablePersonError(matched)
+        if matched is not None:
+            return matched
+        names = StaffNamesForm(ctx.request.POST)
+        names.is_valid()
+        return User(
+            site=_organisation(ctx).site,
+            email=email_form.cleaned_data["email"],
+            first_name=names.cleaned_data.get("first_name", ""),
+            last_name=names.cleaned_data.get("last_name", ""),
+        )
+
+    def _account_context(self, ctx: PanelContext, user: User) -> dict[str, object]:
+        return {
+            "email": user.email,
+            "account_secondary": email_below_name(user),
+            "new_account": user._state.adding,
+            "names_form": StaffNamesForm(ctx.request.POST),
+        }
+
+    def _input_error(
+        self, ctx: PanelContext, user: User, changeable: Changeable
+    ) -> str:
+        if user._state.adding and not StaffNamesForm(ctx.request.POST).is_valid():
+            return f"A name can be at most {STAFF_NAME_MAX_LENGTH} characters."
+        return ""
+
+    def _has_staff_row(self, ctx: PanelContext, user: User) -> bool:
+        return (
+            not user._state.adding
+            and StaffMember.objects.filter(
+                organisation=_organisation(ctx), user=user
+            ).exists()
+        )
+
+    def _joins_staff(self, ctx: PanelContext, user: User) -> bool:
+        """Whether the person has no StaffMember row and holds no staff role
+        here, so a save with nothing ticked adds them to the staff."""
+        return (
+            not self.cohort_limited
+            and not self._has_staff_row(ctx, user)
+            and (
+                user._state.adding
+                or not has_staff_assignments(user, _organisation(ctx))
+            )
+        )
+
+    def _empty_changes_step(
+        self,
+        ctx: PanelContext,
+        user: User,
+        changeable: Changeable,
+        held: HeldRoles,
+        screen: RoleScreen,
+        changes: ReviewedChanges,
+    ) -> dict[str, object]:
+        """Someone who holds roles but has no StaffMember row is listed as
+        inactive, and adding them again with nothing ticked would switch those
+        roles on without naming them, so it is refused as inactive."""
+        if (
+            not self.cohort_limited
+            and not self._has_staff_row(ctx, user)
+            and not self._joins_staff(ctx, user)
+        ):
+            return self._screen_step(
+                ctx,
+                user,
+                changeable,
+                held,
+                screen,
+                REFUSAL_MESSAGES[RefusalReason.INACTIVE_STAFF_MEMBER].format(
+                    name=user.display_name
+                ),
+            )
+        return super()._empty_changes_step(ctx, user, changeable, held, screen, changes)
+
+    def _apply(self, ctx: PanelContext, user: User, changes: ReviewedChanges) -> User:
+        """Creates the account when there is none, writes the changes in the
+        same transaction and sends the setup email for a new account. With
+        no role changes it adds the person to the staff with no roles."""
+        organisation = _organisation(ctx)
+        grantor = cast("User", ctx.request.user)
+        with transaction.atomic():
+            saved, created = match_or_create_user(
+                organisation.site, user.email, user.first_name, user.last_name
+            )
+            if changes.is_empty():
+                add_staff_member(grantor, saved, organisation)
+            else:
+                apply_reviewed_changes(
+                    grantor, saved, organisation, changes, ctx.reason
+                )
+            if created:
+                send_account_setup_email(saved, organisation.name)
+        return saved
+
+
+class AddStaffMemberToCohortAction(CohortLimitedRolesMixin, AddStaffMemberAction):
+    """Add a staff member on a cohort's page, with the cohort fixed and a role
+    on it required. It renders in the Settings tab's Staff panel header,
+    beside the heading."""
+
+    capability = ASSIGN_COHORT_VIEWER
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return ctx.instance
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        # Someone who may add anyone needs nobody to pick from: they can type
+        # an email address.
+        return (
+            self._may_add_anyone(ctx)
+            or pickable_staff(
+                cast("User", ctx.request.user), _organisation(ctx)
+            ).exists()
+        )
+
+    def _grantable(self, ctx: PanelContext) -> list[GrantableRole]:
+        cohort = cast(Cohort, ctx.instance)
+        return [
+            grantable
+            for grantable in grantable_roles_for(ctx.request)
+            if grantable.cohorts is not None and cohort in grantable.cohorts
+        ]
+
+    def _dialog_title(self, ctx: PanelContext, user: User | None = None) -> str:
+        return f"Add a staff member to {cast(Cohort, ctx.instance)}"
+
+    def _input_error(
+        self, ctx: PanelContext, user: User, changeable: Changeable
+    ) -> str:
+        cohort = cast(Cohort, ctx.instance)
+        if ctx.request.POST.get(f"cohort_role_{cohort.pk}") not in COHORT_ROLES:
+            return f"Choose a role on {_cohort_label(cohort)}."
+        return super()._input_error(ctx, user, changeable)
+
+    def _cohort_rows(
+        self,
+        ctx: PanelContext,
+        changeable: Changeable,
+        screen: RoleScreen,
+        shown: dict[Cohort, set[str]],
+    ) -> list[dict[str, object]]:
+        """The cohort's row, with no role chosen when the person holds none
+        there yet."""
+        cohort = cast(Cohort, ctx.instance)
+        rows = super()._cohort_rows(ctx, changeable, screen, shown)
+        if rows:
+            return rows
+        return [
+            {
+                "pk": str(cohort.pk),
+                "name": _cohort_label(cohort),
+                "role": "",
+                "role_name": "",
+                "read_only": False,
+            }
         ]
 
 

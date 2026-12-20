@@ -6,7 +6,16 @@ display_name, description, checked), cohort_rows (pk, name, role) and
 cohort_role_options ((role, display name) pairs), cohort_choices (pk, name)
 and role_inclusion (includers, cohort_admin_includers); review adds added and
 deactivated (lines), screen_inputs and reviewed_inputs ((name, value) pairs
-the form posts again) and reason_form.
+the form posts again), joins_staff (true when the review lists nothing but a
+person joining the staff with no roles) and reason_form.
+
+The Add staff member dialog renders this template for its screen and review
+steps. It then sets email, the address the person is looked up by, and
+new_account (true when no account exists yet), account_secondary (the
+email shown under an existing account's name, empty when the name is the
+email), and names_form, the first and
+last name fields of that new account. The email is posted in place of the
+staff member's key, and a new account's names are posted on both steps.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
 <c-modal-header close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
@@ -18,10 +27,14 @@ the form posts again) and reason_form.
       hx-disabled-elt="find button[type='submit']">
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
-    <input type="hidden" name="user" value="{{ person.pk }}">
+    {% if email %}<input type="hidden" name="email" value="{{ email }}">{% else %}<input type="hidden" name="user" value="{{ person.pk }}">{% endif %}
     {% if step == "review" %}
     {% for name, value in screen_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% for name, value in reviewed_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% if new_account %}
+    <input type="hidden" name="first_name" value="{{ names_form.first_name.value|default:'' }}">
+    <input type="hidden" name="last_name" value="{{ names_form.last_name.value|default:'' }}">
+    {% endif %}
     {% endif %}
     {% if step == "review" %}
     <c-modal-body>
@@ -31,6 +44,17 @@ the form posts again) and reason_form.
     {% else %}
     <c-modal-body x-data="roleScreen" data-cohorts-id="role-screen-cohorts" data-inclusion-id="role-screen-inclusion">
         {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
+        {% if email %}
+        {% if new_account %}
+        <p>No account yet. One will be created and a setup email sent.</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block"><span class="mb-1 block font-semibold">First name (optional)</span>{{ names_form.first_name }}</label>
+            <label class="block"><span class="mb-1 block font-semibold">Last name (optional)</span>{{ names_form.last_name }}</label>
+        </div>
+        {% else %}
+        <c-panel-avatar-chip :name="person.display_name" :user_id="person.pk" :secondary="account_secondary" />
+        {% endif %}
+        {% endif %}
         {% include "educator_interface/partials/role_screen.html" %}
     </c-modal-body>
     {% endif %}

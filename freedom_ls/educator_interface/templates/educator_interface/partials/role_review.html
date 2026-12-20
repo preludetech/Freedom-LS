@@ -1,8 +1,13 @@
 {% comment %}
 The review step of the Edit roles dialog. Context: added and deactivated
-(lines, either may be empty) and reason_form, shown only when something will be
+(lines, either may be empty), joins_staff (true when nothing is added or
+deactivated and the person is only joining the staff, which Add staff member
+allows), person, and reason_form, shown only when something will be
 deactivated.
 {% endcomment %}
+{% if joins_staff %}
+<p>{{ person.display_name }} will join the staff with no roles.</p>
+{% endif %}
 {% if added %}
 <div>
     <p class="font-semibold">Will be added</p>

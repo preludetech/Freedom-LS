@@ -25,7 +25,6 @@ from freedom_ls.learner_management.models import (
     Learner,
 )
 from freedom_ls.learner_management.queries import (
-    ORGANISATION_ROLES,
     registerable_courses_for,
     registerable_courses_for_learner,
 )
@@ -479,64 +478,19 @@ class StaffEmailForm(forms.Form):
     email = forms.EmailField(label="Email address")
 
 
-class AddStaffMemberForm(forms.Form):
-    """The role step and the submit.
+#: The longest a first or last name can be, as the user model's columns hold.
+STAFF_NAME_MAX_LENGTH = 150
 
-    On a GET the choices are what the grantor may give; on a POST they are
-    every staff role and every cohort of the organisation, so a submitted
-    choice outside the grantor's reach reaches the permission check and is
-    refused as a denial rather than as a form error.
-    """
 
-    email = forms.EmailField(widget=forms.HiddenInput)
-    first_name = forms.CharField(max_length=150, required=False, label="First name")
-    last_name = forms.CharField(max_length=150, required=False, label="Last name")
-    role = forms.ChoiceField(widget=forms.RadioSelect)
-    cohorts = forms.ModelMultipleChoiceField(
-        queryset=Cohort.objects.none(),
-        required=False,
-        widget=forms.CheckboxSelectMultiple,
+class StaffNamesForm(forms.Form):
+    """The optional names of an account the role screen creates."""
+
+    first_name = forms.CharField(
+        max_length=STAFF_NAME_MAX_LENGTH, required=False, label="First name"
     )
-
-    def __init__(
-        self,
-        data: Mapping[str, str] | None = None,
-        *,
-        roles: list[tuple[str, str]],
-        cohorts: QuerySet[Cohort],
-        preset: Cohort | None = None,
-        new_account: bool = False,
-        allow_no_role: bool = False,
-    ) -> None:
-        if preset is not None and isinstance(data, QueryDict):
-            data = data.copy()
-            data.setlist("cohorts", [str(preset.pk)])
-        super().__init__(data)
-        if not new_account:
-            del self.fields["first_name"]
-            del self.fields["last_name"]
-        role_field = cast(forms.ChoiceField, self.fields["role"])
-        self.allow_no_role = allow_no_role
-        if allow_no_role:
-            role_field.required = False
-            roles = [("", "No roles yet"), *roles]
-        role_field.choices = roles
-        cohort_field = cast(forms.ModelMultipleChoiceField, self.fields["cohorts"])
-        cohort_field.queryset = cohorts
-        if preset is not None:
-            cohort_field.widget = forms.MultipleHiddenInput()
-            cohort_field.initial = [preset.pk]
-
-    def clean(self) -> dict[str, object]:
-        cleaned = super().clean() or {}
-        if self.allow_no_role and cleaned.get("role") == "":
-            cleaned["cohorts"] = Cohort.objects.none()
-            return cleaned
-        if cleaned.get("role") in ORGANISATION_ROLES:
-            cleaned["cohorts"] = Cohort.objects.none()
-        elif cleaned.get("role") and not cleaned.get("cohorts"):
-            self.add_error("cohorts", "Choose at least one cohort.")
-        return cleaned
+    last_name = forms.CharField(
+        max_length=STAFF_NAME_MAX_LENGTH, required=False, label="Last name"
+    )
 
 
 class EducatorReasonForm(ReasonForm):

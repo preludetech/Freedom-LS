@@ -29,7 +29,6 @@ from freedom_ls.educator_interface.panels.staff.actions import (
     grantable_roles_for,
 )
 from freedom_ls.educator_interface.tests.helpers import (
-    _assert_message_dialog,
     _cohort,
     _cohort_url,
     _interface_url,
@@ -60,7 +59,6 @@ from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
 )
-from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -99,26 +97,6 @@ def _lookup(client: Client, organisation: Organisation, email: str):
     )
 
 
-def _submit_role(
-    client: Client,
-    organisation: Organisation,
-    email: str,
-    role: str,
-    **extra: str,
-):
-    return _post(
-        client,
-        _add_staff_member_url(organisation),
-        {"step": "submit", "email": email, "role": role, **extra},
-    )
-
-
-def _confirm(
-    client: Client, organisation: Organisation, email: str, role: str, **extra: str
-):
-    return _submit_role(client, organisation, email, role, confirmed="1", **extra)
-
-
 @pytest.fixture
 def admin_client(logged_in_client, organisation: Organisation) -> Client:
     CohortFactory(organisation=organisation)
@@ -143,7 +121,9 @@ def test_the_lookup_shows_an_existing_accounts_name_and_email(
 
     text = _text(_lookup(admin_client, organisation, "ada@example.com"))
 
-    assert "Existing account: Ada Lovelace, ada@example.com" in text
+    assert tuple(
+        part for part in ("Ada Lovelace", "ada@example.com") if part in text
+    ) == ("Ada Lovelace", "ada@example.com")
 
 
 @pytest.mark.django_db
@@ -155,7 +135,6 @@ def test_the_lookup_shows_the_email_once_for_an_account_with_no_name(
 
     text = _text(_lookup(admin_client, organisation, "nameless@example.com"))
 
-    assert "Existing account: nameless@example.com" in text
     assert text.count("nameless@example.com") == 1
 
 
@@ -231,7 +210,7 @@ def test_the_lookup_of_an_unknown_address_offers_optional_name_fields(
     document = lxml.html.fromstring(response.content.decode())
     assert document.cssselect("input[name='first_name']")
     assert document.cssselect("input[name='last_name']")
-    assert document.cssselect("input[name='role']")
+    assert document.cssselect("input[name='org_role']")
 
 
 @pytest.mark.django_db
@@ -254,186 +233,154 @@ def test_the_lookup_of_an_unknown_address_creates_nothing(admin_client, organisa
 
 
 @pytest.mark.django_db
-def test_the_confirmation_for_an_unknown_address_states_the_role_and_carries_the_names(
+def test_the_lookup_of_an_invalid_address_is_422(admin_client, organisation):
+    response = _lookup(admin_client, organisation, "not-an-email")
+
+    assert response.status_code == 422
+
+
+def _add_post(client: Client, organisation: Organisation, email: str, **fields):
+    return _post(
+        client, _add_staff_member_url(organisation), {"email": email, **fields}
+    )
+
+
+def _add_review(
+    client: Client,
+    organisation: Organisation,
+    email: str,
+    cohort_roles: dict[Cohort, str] | None = None,
+    organisation_roles: tuple[str, ...] = (),
+    **extra: str,
+):
+    return _add_post(
+        client,
+        organisation,
+        email,
+        step="review",
+        **_screen_fields(cohort_roles or {}, organisation_roles),
+        **extra,
+    )
+
+
+def _add_save(
+    client: Client,
+    organisation: Organisation,
+    email: str,
+    organisation_roles: dict[str, str] | None = None,
+    cohort_rows: dict[Cohort, str] | None = None,
+    **extra: str,
+):
+    return _add_post(
+        client,
+        organisation,
+        email,
+        **_review_fields(organisation_roles, cohort_rows, **extra),
+    )
+
+
+def _selected_roles(response) -> list[str | None]:
+    document = lxml.html.fromstring(response.content.decode())
+    return [option.get("value") for option in document.cssselect("option[selected]")]
+
+
+@pytest.mark.django_db
+def test_the_role_screen_for_an_existing_account_opens_on_the_organisation_roles_held(
     admin_client, organisation
 ):
-    response = _submit_role(
-        admin_client,
-        organisation,
-        "nobody@example.com",
-        "organisation_admin",
-        first_name="Ada",
-    )
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = _lookup(admin_client, organisation, user.email)
 
     document = lxml.html.fromstring(response.content.decode())
-    text = _text(response)
-    assert "Scope: Whole organisation." in text
-    assert "An account will be created" not in text
-    assert document.cssselect("input[type='hidden'][name='first_name'][value='Ada']")
-    assert not User._base_manager.filter(email="nobody@example.com").exists()
+    assert [
+        field.get("value")
+        for field in document.cssselect("input[name='org_role'][checked]")
+    ] == ["mark_moderator"]
 
 
 @pytest.mark.django_db
-def test_confirming_an_unknown_address_creates_the_account_with_the_names_and_role(
-    admin_client, organisation
-):
-    _confirm(
-        admin_client,
-        organisation,
-        "nobody@example.com",
-        "organisation_admin",
-        first_name="Ada",
-        last_name="Lovelace",
-    )
-
-    user = User.objects.get(email="nobody@example.com")
-    assert (user.first_name, user.last_name) == ("Ada", "Lovelace")
-    assert EmailAddress.objects.filter(user=user).count() == 1
-    assert ObjectRoleAssignment.objects.filter(
-        user=user, role="organisation_admin"
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_confirming_an_unknown_address_sends_one_setup_email(
-    admin_client, organisation, django_capture_on_commit_callbacks
-):
-    with django_capture_on_commit_callbacks(execute=True):
-        _confirm(admin_client, organisation, "nobody@example.com", "organisation_admin")
-
-    assert [message.to for message in mail.outbox] == [["nobody@example.com"]]
-
-
-@pytest.mark.django_db
-def test_a_refusal_after_the_account_step_rolls_the_account_back(
-    admin_client, organisation, monkeypatch, django_capture_on_commit_callbacks
-):
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise RoleChangeRefused(RefusalReason.NOT_PERMITTED)
-
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.assign_role", refuse
-    )
-
-    with django_capture_on_commit_callbacks(execute=True):
-        response = _confirm(
-            admin_client, organisation, "nobody@example.com", "organisation_admin"
-        )
-
-    assert response.status_code == 403
-    assert not User._base_manager.filter(email="nobody@example.com").exists()
-    assert not EmailAddress.objects.filter(email="nobody@example.com").exists()
-    assert mail.outbox == []
-
-
-def _role_values(response) -> list[str]:
-    document = lxml.html.fromstring(response.content.decode())
-    return [radio.get("value") for radio in document.cssselect("input[name='role']")]
-
-
-@pytest.mark.django_db
-def test_an_organisation_admins_role_step_offers_no_roles_yet_first(
-    admin_client, organisation
-):
-    UserFactory(email="ada@example.com")
-
-    response = _lookup(admin_client, organisation, "ada@example.com")
-
-    assert _role_values(response)[0] == ""
-    assert "No roles yet" in _text(response)
-
-
-@pytest.mark.django_db
-def test_a_cohort_admins_role_step_does_not_offer_no_roles_yet(
+def test_the_role_screen_for_an_existing_account_opens_on_the_cohort_roles_held(
     admin_client, organisation
 ):
     cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com")
+    user = _staff_member_holding("cohort_admin", cohort)
 
-    response = _cohort_overview_lookup(admin_client, organisation, cohort)
+    response = _lookup(admin_client, organisation, user.email)
 
-    assert "" not in _role_values(response)
+    assert _selected_roles(response) == ["cohort_admin"]
 
 
 @pytest.mark.django_db
-def test_the_no_role_confirmation_says_they_appear_in_staff_with_no_roles(
+def test_the_role_screen_for_an_unknown_address_has_nothing_ticked(
+    admin_client, organisation
+):
+    response = _lookup(admin_client, organisation, "nobody@example.com")
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("input[name='org_role']")
+    assert not document.cssselect("input[name='org_role'][checked]")
+
+
+@pytest.mark.django_db
+def test_the_role_screen_carries_the_address_to_the_next_step(
+    admin_client, organisation
+):
+    response = _lookup(admin_client, organisation, "nobody@example.com")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (email,) = document.cssselect("input[type='hidden'][name='email']")
+    assert email.get("value") == "nobody@example.com"
+
+
+@pytest.mark.django_db
+def test_reviewing_nothing_for_a_person_with_no_staff_row_says_they_will_join_the_staff(
     admin_client, organisation
 ):
     UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
 
-    response = _submit_role(admin_client, organisation, "ada@example.com", "")
+    response = _add_review(admin_client, organisation, "ada@example.com")
 
     assert response.status_code == 200
-    assert "Add Ada Lovelace to the staff" in _text(response)
-    assert "They'll appear in Staff with no roles." in _text(response)
+    assert "Ada Lovelace will join the staff with no roles." in _text(response)
     assert not StaffMember.objects.filter(user__email="ada@example.com").exists()
 
 
 @pytest.mark.django_db
-def test_confirming_no_role_creates_the_row_audits_and_fires_staff_changed(
+def test_saving_with_nothing_ticked_adds_the_person_to_the_staff_and_fires_staff_changed(
     admin_client, organisation
 ):
     user = UserFactory(email="ada@example.com")
 
-    response = _confirm(admin_client, organisation, "ada@example.com", "")
+    response = _add_save(admin_client, organisation, "ada@example.com")
 
     assert response.status_code == 204
     assert json.loads(response["HX-Trigger"])[STAFF_CHANGED] == {"ids": [str(user.pk)]}
-    staff_member = StaffMember.objects.get(user=user, organisation=organisation)
+    assert StaffMember.objects.filter(user=user, organisation=organisation).exists()
+
+
+@pytest.mark.django_db
+def test_saving_with_nothing_ticked_writes_staff_member_added_and_no_role_entries(
+    admin_client, organisation
+):
+    user = UserFactory(email="ada@example.com")
+
+    _add_save(admin_client, organisation, "ada@example.com")
+
     entry = AuditLogEntry.unscoped.get(action="staff_member.added")
     assert (entry.target_label, entry.organisation) == (
         user.display_name,
         organisation,
     )
-    assert entry.target == staff_member
     assert not ObjectRoleAssignment.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-def test_adding_a_role_holder_who_has_no_row_with_no_role_is_422_before_confirming(
-    admin_client, organisation
-):
-    user = _staff_member_holding(
-        "cohort_admin", _cohort(organisation), first_name="Ada", last_name="Lovelace"
-    )
-    StaffMember.objects.filter(user=user).delete()
-
-    response = _submit_role(admin_client, organisation, user.email, "")
-
-    assert response.status_code == 422
-    assert "Use Reactivate staff member instead." in _text(response)
-    assert not StaffMember.objects.filter(user=user).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("is_active", "reason"),
-    [
-        (True, RefusalReason.ALREADY_STAFF),
-        (False, RefusalReason.INACTIVE_STAFF_MEMBER),
-    ],
-)
-def test_adding_an_existing_staff_member_with_no_role_is_422_before_confirming(
-    admin_client, organisation, is_active, reason
-):
-    existing = StaffMemberFactory(organisation=organisation, is_active=is_active)
-    email = existing.user.email
-
-    response = _submit_role(admin_client, organisation, email, "")
-
-    message = actions_module.REFUSAL_MESSAGES[reason].format(
-        name=existing.user.display_name
-    )
-    assert response.status_code == 422
-    assert message in _text(response)
-
-
-@pytest.mark.django_db
-def test_confirming_no_role_for_a_new_address_creates_the_account_and_sends_the_setup_email(
+def test_saving_with_nothing_ticked_for_a_new_address_creates_the_account_and_one_setup_email(
     admin_client, organisation, django_capture_on_commit_callbacks
 ):
     with django_capture_on_commit_callbacks(execute=True):
-        response = _confirm(admin_client, organisation, "nobody@example.com", "")
+        response = _add_save(admin_client, organisation, "nobody@example.com")
 
     user = User.objects.get(email="nobody@example.com")
     assert response.status_code == 204
@@ -442,265 +389,140 @@ def test_confirming_no_role_for_a_new_address_creates_the_account_and_sends_the_
 
 
 @pytest.mark.django_db
-def test_the_lookup_of_an_invalid_address_is_422(admin_client, organisation):
-    response = _lookup(admin_client, organisation, "not-an-email")
+def test_reviewing_nothing_for_someone_holding_roles_with_no_staff_row_is_refused_as_inactive(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding(
+        "cohort_admin", cohort, first_name="Ada", last_name="Lovelace"
+    )
+    StaffMember.objects.filter(user=user).delete()
+
+    response = _add_review(
+        admin_client, organisation, user.email, {cohort: "cohort_admin"}
+    )
 
     assert response.status_code == 422
+    assert "Use Reactivate staff member instead." in _text(response)
+    assert not StaffMember.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-def test_the_role_step_offers_every_staff_role_with_its_description(
-    admin_client, organisation
+@pytest.mark.parametrize("is_active", [True, False])
+def test_reviewing_nothing_for_someone_with_a_staff_row_answers_nothing_has_changed(
+    admin_client, organisation, is_active
 ):
-    UserFactory(email="ada@example.com")
-    config = get_role_config(organisation.site.name)
+    existing = StaffMemberFactory(organisation=organisation, is_active=is_active)
 
-    response = _lookup(admin_client, organisation, "ada@example.com")
+    response = _add_review(admin_client, organisation, existing.user.email)
 
-    document = lxml.html.fromstring(response.content.decode())
-    offered = [
-        r.get("value") for r in document.cssselect("input[name='role']:not([value=''])")
-    ]
-    text = _text(response)
-    assert offered == [
-        "organisation_admin",
-        "organisation_staff_viewer",
-        "organisation_staff_roles_viewer",
-        "question_bank_viewer",
-        "mark_moderator",
-        "cohort_admin",
-        "cohort_viewer",
-    ]
-    assert all(config[role].description in text for role in offered)
-    assert not document.cssselect("input[name='role']:not([value=''])[checked]")
-
-
-@pytest.mark.django_db
-def test_a_site_admin_is_offered_seven_roles(
-    mock_site_context, logged_in_client, organisation
-):
-    CohortFactory(organisation=organisation)
-    site_admin = UserFactory(staff=True)
-    assign_role(
-        UserFactory(superuser=True), site_admin, "site_admin", organisation.site
-    )
-    UserFactory(email="ada@example.com")
-
-    response = _lookup(logged_in_client(site_admin), organisation, "ada@example.com")
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert len(document.cssselect("input[name='role']:not([value=''])")) == 7
-
-
-@pytest.mark.django_db
-def test_with_no_active_cohort_only_the_organisation_roles_are_offered(
-    mock_site_context, logged_in_client, organisation
-):
-    client, _ = _holder_client(logged_in_client, organisation)
-    UserFactory(email="ada@example.com")
-
-    response = _lookup(client, organisation, "ada@example.com")
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert [
-        r.get("value") for r in document.cssselect("input[name='role']:not([value=''])")
-    ] == [
-        "organisation_admin",
-        "organisation_staff_viewer",
-        "organisation_staff_roles_viewer",
-        "question_bank_viewer",
-        "mark_moderator",
-    ]
-    assert "This organisation has no active cohorts yet." in _text(response)
-
-
-@pytest.mark.django_db
-def test_a_member_role_the_grantor_cannot_give_is_explained(
-    admin_client, organisation, monkeypatch
-):
-    UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [GrantableRole("organisation_admin", None)],
-    )
-
-    text = _text(_lookup(admin_client, organisation, "ada@example.com"))
-
-    assert "You can only give roles at or below your own." in text
-
-
-@pytest.mark.django_db
-def test_submitting_without_confirmation_shows_the_confirmation_and_writes_nothing(
-    admin_client, organisation
-):
-    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    roles_before = ObjectRoleAssignment.objects.count()
-    members_before = StaffMember.objects.count()
-    config = get_role_config(organisation.site.name)["organisation_admin"]
-
-    response = _submit_role(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    text = _text(response)
-    assert response.status_code == 200
-    assert "Add Ada Lovelace as Organisation admin" in text
-    assert config.description in text
-    assert "Scope: Whole organisation." in text
     assert (
-        ObjectRoleAssignment.objects.count(),
-        StaffMember.objects.count(),
+        response.status_code,
+        actions_module.NOTHING_CHANGED_MESSAGE in _text(response),
     ) == (
-        roles_before,
-        members_before,
+        422,
+        True,
     )
 
 
 @pytest.mark.django_db
-def test_the_confirmation_lists_the_current_and_after_roles(
-    mock_site_context, logged_in_client, organisation
-):
-    cohort = CohortFactory(organisation=organisation, name="Alpha")
-    client, _ = _holder_client(logged_in_client, organisation)
-    holder = UserFactory(email="ada@example.com")
-    assign_role(UserFactory(superuser=True), holder, "cohort_viewer", cohort)
-
-    text = _text(
-        _submit_role(client, organisation, "ada@example.com", "organisation_admin")
-    )
-
-    assert "Now Cohort viewer: Alpha After" in text
-    assert "Organisation admin: Whole organisation" in text
-
-
-@pytest.mark.django_db
-def test_confirming_grants_organisation_admin_and_fires_member_changed(
+def test_saving_nothing_for_someone_with_a_staff_row_answers_nothing_has_changed(
     admin_client, organisation
 ):
-    user = UserFactory(email="ada@example.com")
+    existing = StaffMemberFactory(organisation=organisation)
 
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
+    response = _add_save(admin_client, organisation, existing.user.email)
+
+    assert (
+        response.status_code,
+        actions_module.NOTHING_CHANGED_MESSAGE in _text(response),
+    ) == (
+        422,
+        True,
     )
-
-    trigger = json.loads(response["HX-Trigger"])
-    assert response.status_code == 204
-    assert trigger[STAFF_CHANGED] == {"ids": [str(user.pk)]}
-    assert ObjectRoleAssignment.objects.filter(
-        user=user, role="organisation_admin", object_id=str(organisation.pk)
-    ).exists()
 
 
 @pytest.mark.django_db
-def test_granting_organisation_admin_to_a_holder_is_422_with_the_message(
-    admin_client, organisation
-):
-    holder = UserFactory(email="ada@example.com", first_name="Ada", last_name="L")
-    assign_role(UserFactory(superuser=True), holder, "organisation_admin", organisation)
-
-    response = _submit_role(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    assert response.status_code == 422
-    assert "Ada L is already Organisation admin here." in _text(response)
-
-
-@pytest.mark.django_db
-def test_a_confirmed_grant_of_organisation_admin_to_a_holder_is_422_and_restamps_nothing(
-    admin_client, organisation
-):
-    """Two admins can open the dialog for the same person; the second to
-    confirm must not overwrite who granted the role and when."""
-    holder = UserFactory(email="ada@example.com", first_name="Ada", last_name="L")
-    original_grantor = UserFactory(superuser=True)
-    assign_role(original_grantor, holder, "organisation_admin", organisation)
-    assignment = ObjectRoleAssignment.objects.get(
-        user=holder, role="organisation_admin"
-    )
-    stamped_at = assignment.assigned_at
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    assert response.status_code == 422
-    assert "Ada L is already Organisation admin here." in _text(response)
-    assignment.refresh_from_db()
-    assert assignment.assigned_by == original_grantor
-    assert assignment.assigned_at == stamped_at
-
-
-@pytest.mark.django_db
-def test_a_role_outside_the_grantors_reach_is_the_403_fragment_and_writes_nothing(
-    admin_client, organisation, monkeypatch
-):
-    cohort = CohortFactory(organisation=organisation)
-    target = UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [GrantableRole("cohort_viewer", (cohort,))],
-    )
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    assert response.status_code == 403
-    assert not ObjectRoleAssignment.objects.filter(user=target).exists()
-
-
-@pytest.mark.django_db
-def test_an_offered_cohort_the_chosen_role_cannot_take_is_a_cohorts_error_at_422(
-    admin_client, organisation, monkeypatch
-):
-    """The checklist offers every cohort the grantor may give any role on, and
-    only script narrows it to the chosen role, so a mismatch is a mistake the
-    person can correct, not a forged request."""
-    allowed = CohortFactory(organisation=organisation)
-    other = CohortFactory(organisation=organisation, name="Far group")
-    target = UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [
-            GrantableRole("cohort_admin", (other,)),
-            GrantableRole("cohort_viewer", (allowed,)),
-        ],
-    )
-
-    response = _confirm(
+def test_the_review_for_a_new_account_carries_the_names(admin_client, organisation):
+    response = _add_review(
         admin_client,
         organisation,
-        "ada@example.com",
-        "cohort_viewer",
-        cohorts=str(other.pk),
+        "nobody@example.com",
+        organisation_roles=("organisation_admin",),
+        first_name="Ada",
     )
 
-    document = lxml.html.fragment_fromstring(
-        response.content.decode(), create_parent="div"
-    )
-    (error,) = document.cssselect("fieldset[data-cohort-choice] p[role='alert']")
-    assert response.status_code == 422
-    assert "Far group" in error.text_content()
-    assert document.cssselect("input[name='role']")
-    assert not ObjectRoleAssignment.objects.filter(user=target).exists()
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("input[type='hidden'][name='first_name'][value='Ada']")
+    assert not User._base_manager.filter(email="nobody@example.com").exists()
 
 
 @pytest.mark.django_db
-def test_a_user_with_nothing_to_grant_is_denied_at_the_lookup(
-    mock_site_context, logged_in_client, organisation, monkeypatch
+def test_saving_for_an_unknown_address_creates_the_account_with_the_names(
+    admin_client, organisation
 ):
-    client, _ = _holder_client(logged_in_client, organisation)
-    UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *a: [],
+    _add_save(
+        admin_client,
+        organisation,
+        "nobody@example.com",
+        {"organisation_admin": "1"},
+        first_name="Ada",
+        last_name="Lovelace",
     )
 
-    response = _lookup(client, organisation, "ada@example.com")
+    user = User.objects.get(email="nobody@example.com")
+    assert (user.first_name, user.last_name) == ("Ada", "Lovelace")
+    assert EmailAddress.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.django_db
+def test_saving_for_an_unknown_address_gives_the_role(admin_client, organisation):
+    _add_save(
+        admin_client, organisation, "nobody@example.com", {"organisation_admin": "1"}
+    )
+
+    user = User.objects.get(email="nobody@example.com")
+    assert _active_roles(user) == {("organisation_admin", str(organisation.pk))}
+
+
+@pytest.mark.django_db
+def test_saving_for_an_unknown_address_sends_one_setup_email(
+    admin_client, organisation, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        _add_save(
+            admin_client,
+            organisation,
+            "nobody@example.com",
+            {"organisation_admin": "1"},
+        )
+
+    assert [message.to for message in mail.outbox] == [["nobody@example.com"]]
+
+
+@pytest.mark.django_db
+def test_a_refusal_after_the_account_is_created_rolls_the_account_back(
+    admin_client, organisation, monkeypatch, django_capture_on_commit_callbacks
+):
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise RoleChangeRefused(RefusalReason.NOT_PERMITTED)
+
+    monkeypatch.setattr(
+        "freedom_ls.educator_interface.role_changes.assign_role", refuse
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _add_save(
+            admin_client,
+            organisation,
+            "nobody@example.com",
+            {"organisation_admin": "1"},
+        )
 
     assert response.status_code == 403
-    assert "Ada" not in _text(response)
+    assert not User._base_manager.filter(email="nobody@example.com").exists()
+    assert not EmailAddress.objects.filter(email="nobody@example.com").exists()
+    assert mail.outbox == []
 
 
 @pytest.mark.django_db
@@ -717,7 +539,7 @@ def test_a_user_with_nothing_to_grant_is_denied_at_the_lookup(
         ),
     ],
 )
-def test_each_refusal_answers_422_with_its_message(
+def test_each_refusal_answers_422_with_its_message_on_the_review_step(
     admin_client, organisation, monkeypatch, reason, message
 ):
     UserFactory(email="ada@example.com")
@@ -726,58 +548,39 @@ def test_each_refusal_answers_422_with_its_message(
         raise RoleChangeRefused(reason)
 
     monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.assign_role", refuse
+        "freedom_ls.educator_interface.role_changes.assign_role", refuse
     )
 
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
+    response = _add_save(
+        admin_client, organisation, "ada@example.com", {"organisation_admin": "1"}
     )
 
     assert (response.status_code, message in _text(response)) == (422, True)
 
 
 @pytest.mark.django_db
-def test_a_not_permitted_refusal_is_the_403_fragment(
-    admin_client, organisation, monkeypatch
-):
-    UserFactory(email="ada@example.com")
-
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise RoleChangeRefused(RefusalReason.NOT_PERMITTED)
-
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.assign_role", refuse
-    )
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    assert response.status_code == 403
-
-
-@pytest.mark.django_db
 def test_a_turned_off_account_cannot_be_given_a_role(admin_client, organisation):
-    UserFactory(email="ada@example.com", is_active=False)
+    user = UserFactory(email="ada@example.com", is_active=False)
 
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
+    response = _add_save(
+        admin_client, organisation, "ada@example.com", {"organisation_admin": "1"}
     )
 
     assert response.status_code == 422
     assert "account is turned off" in _text(response)
+    assert not ObjectRoleAssignment.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-def test_a_confirmed_post_for_another_sites_address_is_422_and_writes_nothing(
+def test_a_post_for_another_sites_address_is_422_and_writes_nothing(
     admin_client, organisation
 ):
     away = User._base_manager.create(
         site=SiteFactory(), email="away@example.com", first_name="Awaynamed"
     )
 
-    response = _confirm(
-        admin_client, organisation, "away@example.com", "organisation_admin"
+    response = _add_save(
+        admin_client, organisation, "away@example.com", {"organisation_admin": "1"}
     )
 
     text = _text(response)
@@ -788,61 +591,109 @@ def test_a_confirmed_post_for_another_sites_address_is_422_and_writes_nothing(
 
 
 @pytest.mark.django_db
-def test_the_confirmation_for_a_site_level_admin_states_only_the_role(
+def test_a_post_for_an_invalid_address_after_the_email_step_is_422_and_creates_no_account(
     admin_client, organisation
 ):
-    site_admin = UserFactory(email="boss@example.com")
-    assign_role(
-        UserFactory(superuser=True), site_admin, "site_admin", organisation.site
+    response = _add_save(
+        admin_client, organisation, "not-an-email", {"organisation_admin": "1"}
     )
 
-    text = _text(
-        _submit_role(
-            admin_client, organisation, "boss@example.com", "organisation_admin"
-        )
-    )
-
-    assert "Scope: Whole organisation." in text
-    assert "already has access to every organisation" not in text
+    assert response.status_code == 422
+    assert not User._base_manager.filter(email="not-an-email").exists()
 
 
 @pytest.mark.django_db
-def test_the_confirmation_for_a_suspended_member_says_the_role_waits_for_reactivation(
+def test_a_name_longer_than_the_user_columns_hold_is_refused_on_the_role_screen(
     admin_client, organisation
 ):
-    cohort = CohortFactory(organisation=organisation)
-    inactive_staff_member = UserFactory(email="ada@example.com")
-    assign_role(
-        UserFactory(superuser=True), inactive_staff_member, "cohort_viewer", cohort
+    response = _add_review(
+        admin_client,
+        organisation,
+        "nobody@example.com",
+        organisation_roles=("organisation_admin",),
+        first_name="x" * 151,
     )
-    StaffMember.objects.filter(user=inactive_staff_member).update(is_active=False)
 
-    text = _text(
-        _submit_role(
-            admin_client, organisation, "ada@example.com", "organisation_admin"
-        )
-    )
-    _confirm(admin_client, organisation, "ada@example.com", "organisation_admin")
-
-    assert "takes effect only once they are reactivated" in text
-    assert not StaffMember.objects.get(user=inactive_staff_member).is_active
+    assert response.status_code == 422
+    assert "A name can be at most 150 characters." in _text(response)
+    assert not User._base_manager.filter(email="nobody@example.com").exists()
 
 
 @pytest.mark.django_db
-def test_a_grant_to_someone_with_no_member_row_creates_an_active_one(
+def test_saving_gives_an_existing_staff_member_a_role_through_the_review(
     admin_client, organisation
 ):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    review = _add_review(
+        admin_client,
+        organisation,
+        user.email,
+        {cohort: "cohort_viewer"},
+        ("mark_moderator",),
+    )
+    response = _add_save(
+        admin_client, organisation, user.email, {"mark_moderator": "1"}
+    )
+
+    assert (review.status_code, response.status_code, _active_roles(user)) == (
+        200,
+        204,
+        {("cohort_viewer", str(cohort.pk)), ("mark_moderator", str(organisation.pk))},
+    )
+
+
+@pytest.mark.django_db
+def test_saving_a_cohort_row_gives_the_role_on_that_cohort(admin_client, organisation):
+    cohort = _cohort(organisation)
     user = UserFactory(email="ada@example.com")
 
-    text = _text(
-        _submit_role(
-            admin_client, organisation, "ada@example.com", "organisation_admin"
-        )
+    _add_save(
+        admin_client,
+        organisation,
+        "ada@example.com",
+        cohort_rows={cohort: "cohort_admin"},
     )
-    _confirm(admin_client, organisation, "ada@example.com", "organisation_admin")
 
-    assert "Adding this role creates one" not in text
-    assert StaffMember.objects.get(user=user, organisation=organisation).is_active
+    assert _active_roles(user) == {("cohort_admin", str(cohort.pk))}
+
+
+@pytest.mark.django_db
+def test_a_viewer_with_nothing_to_grant_is_denied_at_the_lookup(
+    mock_site_context, logged_in_client, organisation, monkeypatch
+):
+    client, _ = _holder_client(logged_in_client, organisation)
+    UserFactory(email="ada@example.com")
+    monkeypatch.setattr(
+        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
+        lambda *a: [],
+    )
+
+    response = _lookup(client, organisation, "ada@example.com")
+
+    assert response.status_code == 403
+    assert "Ada" not in _text(response)
+
+
+@pytest.mark.django_db
+def test_a_viewer_with_nothing_to_grant_is_denied_at_the_search_refresh(
+    mock_site_context, logged_in_client, organisation, monkeypatch
+):
+    client, _ = _holder_client(logged_in_client, organisation)
+    UserFactory(email="ada@example.com")
+    monkeypatch.setattr(
+        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
+        lambda *a: [],
+    )
+
+    response = _post(
+        client,
+        _add_staff_member_url(organisation),
+        {"q": "ada", REFRESH_SUBMIT_NAME: "1"},
+    )
+
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db
@@ -906,291 +757,6 @@ def test_a_site_admin_with_nothing_to_grant_sees_no_add_member_trigger(
     )
 
     assert "/staff/__actions/add_staff_member" not in html
-
-
-def _cohort_post(
-    client: Client,
-    organisation: Organisation,
-    role: str,
-    cohorts: list[Cohort],
-    confirmed: bool = False,
-):
-    data: dict[str, str | list[str]] = {
-        "step": "submit",
-        "email": "ada@example.com",
-        "role": role,
-        "cohorts": [str(cohort.pk) for cohort in cohorts],
-    }
-    if confirmed:
-        data["confirmed"] = "1"
-    return _post(client, _add_staff_member_url(organisation), data)
-
-
-@pytest.mark.django_db
-def test_the_role_step_lists_each_grantable_cohort_with_the_roles_it_is_offered_for(
-    admin_client, organisation, monkeypatch
-):
-    admin_only = _cohort(organisation, name="Alpha")
-    both = _cohort(organisation, name="Beta")
-    UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [
-            GrantableRole("cohort_admin", (admin_only, both)),
-            GrantableRole("cohort_viewer", (both,)),
-        ],
-    )
-
-    response = _lookup(admin_client, organisation, "ada@example.com")
-
-    rows = lxml.html.fromstring(response.content.decode()).cssselect(
-        "[data-cohort-row]"
-    )
-    assert [(r.get("data-name"), r.get("data-roles")) for r in rows] == [
-        ("alpha", "cohort_admin"),
-        ("beta", "cohort_admin cohort_viewer"),
-    ]
-
-
-@pytest.mark.django_db
-def test_the_role_step_explains_that_every_cohort_is_not_organisation_admin(
-    admin_client, organisation
-):
-    UserFactory(email="ada@example.com")
-
-    response = _lookup(admin_client, organisation, "ada@example.com")
-
-    assert "Choosing every cohort is not the same as organisation admin" in _text(
-        response
-    )
-
-
-@pytest.mark.django_db
-def test_a_cohort_role_without_a_cohort_is_422_on_the_role_step(
-    admin_client, organisation
-):
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_post(admin_client, organisation, "cohort_admin", [])
-
-    assert response.status_code == 422
-    assert "Choose at least one cohort." in _text(response)
-
-
-@pytest.mark.django_db
-def test_the_confirmation_names_the_cohorts_escaped(admin_client, organisation):
-    cohort = _cohort(organisation, name="<b>Bold</b> cohort")
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_post(admin_client, organisation, "cohort_admin", [cohort])
-
-    html = response.content.decode()
-    assert "&lt;b&gt;Bold&lt;/b&gt; cohort" in html
-    assert "<b>Bold</b>" not in html
-
-
-@pytest.mark.django_db
-def test_the_confirmation_states_the_role_description_and_scope_and_nothing_more(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation, name="Spring")
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_post(admin_client, organisation, "cohort_admin", [cohort])
-
-    text = _text(response)
-    assert "Scope: Spring." in text
-    assert "will be able to do more than they can now" not in text
-    assert "has no active membership here" not in text
-
-
-@pytest.mark.django_db
-def test_confirming_grants_the_role_on_each_cohort(admin_client, organisation):
-    first = _cohort(organisation)
-    second = _cohort(organisation)
-    user = UserFactory(email="ada@example.com")
-
-    response = _cohort_post(
-        admin_client, organisation, "cohort_admin", [first, second], confirmed=True
-    )
-
-    granted = set(
-        ObjectRoleAssignment.objects.filter(user=user, role="cohort_admin").values_list(
-            "object_id", flat=True
-        )
-    )
-    assert (response.status_code, granted) == (204, {str(first.pk), str(second.pk)})
-
-
-@pytest.mark.django_db
-def test_a_role_already_held_on_every_chosen_cohort_is_422(admin_client, organisation):
-    cohort = _cohort(organisation)
-    holder = UserFactory(email="ada@example.com", first_name="Ada", last_name="L")
-    assign_role(UserFactory(superuser=True), holder, "cohort_admin", cohort)
-
-    response = _cohort_post(admin_client, organisation, "cohort_admin", [cohort])
-
-    assert response.status_code == 422
-    assert "Ada L already holds this role on these cohorts." in _text(response)
-
-
-@pytest.mark.django_db
-def test_a_partial_overlap_names_the_held_cohorts_in_the_confirmation(
-    admin_client, organisation
-):
-    held = _cohort(organisation, name="Held cohort")
-    new = _cohort(organisation, name="New cohort")
-    holder = UserFactory(email="ada@example.com")
-    assign_role(UserFactory(superuser=True), holder, "cohort_admin", held)
-
-    response = _cohort_post(admin_client, organisation, "cohort_admin", [held, new])
-
-    text = _text(response)
-    assert "Scope: New cohort." in text
-    assert "already holds this role on Held cohort" in text
-
-
-@pytest.mark.django_db
-def test_a_partial_overlap_grants_only_the_new_cohorts(admin_client, organisation):
-    held = _cohort(organisation)
-    new = _cohort(organisation)
-    holder = UserFactory(email="ada@example.com")
-    assign_role(UserFactory(superuser=True), holder, "cohort_admin", held)
-
-    response = _cohort_post(
-        admin_client, organisation, "cohort_admin", [held, new], confirmed=True
-    )
-
-    granted = set(
-        ObjectRoleAssignment.objects.filter(
-            user=holder, role="cohort_admin"
-        ).values_list("object_id", flat=True)
-    )
-    assert (response.status_code, granted) == (204, {str(held.pk), str(new.pk)})
-
-
-@pytest.mark.django_db
-def test_a_cohort_outside_the_chosen_roles_grantable_cohorts_is_the_403_fragment(
-    admin_client, organisation, monkeypatch
-):
-    allowed = _cohort(organisation)
-    outside = _cohort(organisation)
-    user = UserFactory(email="ada@example.com")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [GrantableRole("cohort_admin", (allowed,))],
-    )
-
-    response = _cohort_post(
-        admin_client, organisation, "cohort_admin", [outside], confirmed=True
-    )
-
-    assert response.status_code == 403
-    assert not ObjectRoleAssignment.objects.filter(user=user).exists()
-
-
-@pytest.mark.django_db
-def test_a_cohort_of_another_organisation_is_a_form_error_and_writes_nothing(
-    admin_client, organisation
-):
-    foreign = _cohort(cast(Organisation, OrganisationFactory()))
-    user = UserFactory(email="ada@example.com")
-
-    response = _cohort_post(
-        admin_client, organisation, "cohort_admin", [foreign], confirmed=True
-    )
-
-    assert response.status_code == 422
-    assert not ObjectRoleAssignment.objects.filter(user=user).exists()
-
-
-@pytest.mark.django_db
-def test_the_add_dialog_gives_a_viewer_role_on_the_organisation(
-    admin_client, organisation
-):
-    user = UserFactory(email="ada@example.com")
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_staff_roles_viewer"
-    )
-
-    assert response.status_code == 204
-    assert _active_roles(user) == {
-        ("organisation_staff_roles_viewer", str(organisation.pk))
-    }
-
-
-@pytest.mark.django_db
-def test_the_add_dialog_gives_the_question_bank_viewer_role_on_the_organisation(
-    admin_client, organisation
-):
-    user = UserFactory(email="ada@example.com")
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "question_bank_viewer"
-    )
-
-    assert response.status_code == 204
-    assert _active_roles(user) == {("question_bank_viewer", str(organisation.pk))}
-
-
-@pytest.mark.django_db
-def test_an_organisation_admin_assigns_the_mark_moderator_role_on_the_organisation(
-    admin_client, organisation
-):
-    user = UserFactory(email="ada@example.com")
-
-    response = _confirm(admin_client, organisation, "ada@example.com", "mark_moderator")
-
-    assert response.status_code == 204
-    assert _active_roles(user) == {("mark_moderator", str(organisation.pk))}
-
-
-@pytest.mark.django_db
-def test_a_cohort_admins_forged_question_bank_viewer_grant_answers_422(
-    cohort_admin_setup, organisation
-):
-    cohort, admin = cohort_admin_setup
-    learner = LearnerFactory(organisation=organisation).user
-    ctx = _cohort_admin_ctx(
-        organisation,
-        cohort,
-        admin,
-        {
-            "step": "submit",
-            "email": learner.email,
-            "role": "question_bank_viewer",
-            "cohorts": str(cohort.pk),
-            "confirmed": "1",
-        },
-    )
-
-    response = AddStaffMemberToCohortAction().handle_submit(ctx)
-
-    assert response.status_code == 422
-    assert not ObjectRoleAssignment.objects.filter(
-        user=learner, role="question_bank_viewer"
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_giving_a_viewer_role_twice_is_422_and_names_the_role(
-    admin_client, organisation
-):
-    user = UserFactory(email="ada@example.com")
-    assign_role(
-        UserFactory(superuser=True),
-        user,
-        "organisation_staff_roles_viewer",
-        organisation,
-    )
-
-    response = _submit_role(
-        admin_client, organisation, "ada@example.com", "organisation_staff_roles_viewer"
-    )
-
-    assert response.status_code == 422
-    assert "is already Organisation staff and roles viewer here." in _text(response)
 
 
 def _active_roles(user: User) -> set[tuple[str, str]]:
@@ -1680,113 +1246,6 @@ def _cohort_overview_lookup(client: Client, organisation: Organisation, cohort: 
     )
 
 
-def _cohort_overview_confirm(
-    client: Client, organisation: Organisation, cohort: Cohort, cohorts: list[Cohort]
-):
-    return client.post(
-        _cohort_add_staff_member_url(organisation, cohort),
-        {
-            "step": "submit",
-            "email": "ada@example.com",
-            "role": "cohort_viewer",
-            "cohorts": [str(other.pk) for other in cohorts],
-            "confirmed": "1",
-        },
-        HTTP_HX_REQUEST="true",
-    )
-
-
-def _cohort_viewer_cohorts(user: User) -> set[str]:
-    return set(
-        ObjectRoleAssignment.objects.filter(
-            user=user, role="cohort_viewer"
-        ).values_list("object_id", flat=True)
-    )
-
-
-@pytest.mark.django_db
-def test_the_cohort_dialog_offers_only_cohort_roles(admin_client, organisation):
-    cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_overview_lookup(admin_client, organisation, cohort)
-
-    document = lxml.html.fromstring(response.content.decode())
-    roles = [radio.get("value") for radio in document.cssselect("input[name='role']")]
-    assert roles == ["cohort_admin", "cohort_viewer"]
-
-
-@pytest.mark.django_db
-def test_the_cohort_dialog_has_no_cohort_checklist(admin_client, organisation):
-    cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_overview_lookup(admin_client, organisation, cohort)
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert not document.cssselect("input[type='checkbox'][name='cohorts']")
-
-
-@pytest.mark.django_db
-def test_the_cohort_dialog_carries_the_cohort_as_a_hidden_input(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com")
-
-    response = _cohort_overview_lookup(admin_client, organisation, cohort)
-
-    document = lxml.html.fromstring(response.content.decode())
-    hidden = document.cssselect("input[type='hidden'][name='cohorts']")
-    assert [field.get("value") for field in hidden] == [str(cohort.pk)]
-
-
-@pytest.mark.django_db
-def test_confirming_on_a_cohort_page_grants_the_role_on_that_cohort_alone(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    other = _cohort(organisation)
-    user = UserFactory(email="ada@example.com")
-
-    _cohort_overview_confirm(admin_client, organisation, cohort, [cohort])
-
-    assert _cohort_viewer_cohorts(user) == {str(cohort.pk)}
-    assert str(other.pk) not in _cohort_viewer_cohorts(user)
-
-
-@pytest.mark.django_db
-def test_the_cohort_confirmation_names_the_cohort_as_the_scope(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation, name="Spring")
-    UserFactory(email="ada@example.com")
-
-    response = admin_client.post(
-        _cohort_add_staff_member_url(organisation, cohort),
-        {
-            "step": "submit",
-            "email": "ada@example.com",
-            "role": "cohort_viewer",
-            "cohorts": [str(cohort.pk)],
-        },
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert "Scope: Spring." in _text(response)
-
-
-@pytest.mark.django_db
-def test_a_post_naming_another_cohort_grants_nothing_on_it(admin_client, organisation):
-    cohort = _cohort(organisation)
-    other = _cohort(organisation)
-    user = UserFactory(email="ada@example.com")
-
-    _cohort_overview_confirm(admin_client, organisation, cohort, [other])
-
-    assert _cohort_viewer_cohorts(user) == {str(cohort.pk)}
-
-
 @pytest.mark.django_db
 def test_the_settings_tab_offers_add_member_to_an_organisation_admin(
     admin_client, organisation
@@ -1873,6 +1332,209 @@ def test_the_cohort_dialog_does_not_tell_an_organisation_admin_about_rank(
 # the action directly with the admin's request.
 
 
+def _cohort_add_review(
+    client: Client,
+    organisation: Organisation,
+    on_cohort: Cohort,
+    cohort_roles: dict[Cohort, str],
+    organisation_roles: tuple[str, ...] = (),
+):
+    return _post(
+        client,
+        _cohort_add_staff_member_url(organisation, on_cohort),
+        {
+            "step": "review",
+            "email": "ada@example.com",
+            **_screen_fields(cohort_roles, organisation_roles),
+        },
+    )
+
+
+def _cohort_add_save(
+    client: Client,
+    organisation: Organisation,
+    on_cohort: Cohort,
+    organisation_roles: dict[str, str] | None = None,
+    cohort_rows: dict[Cohort, str] | None = None,
+):
+    return _post(
+        client,
+        _cohort_add_staff_member_url(organisation, on_cohort),
+        {
+            "email": "ada@example.com",
+            **_screen_fields(cohort_rows or {}),
+            **_review_fields(organisation_roles, cohort_rows),
+        },
+    )
+
+
+def _cohort_viewer_cohorts(user: User) -> set[str]:
+    return set(
+        ObjectRoleAssignment.objects.filter(
+            user=user, role="cohort_viewer"
+        ).values_list("object_id", flat=True)
+    )
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_screen_holds_only_that_cohorts_role_choice(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    UserFactory(email="ada@example.com")
+
+    response = _cohort_overview_lookup(admin_client, organisation, cohort)
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert (
+        [select.get("name") for select in document.cssselect("select[name]")],
+        document.cssselect("input[name='org_role']"),
+        document.cssselect("[data-cohort-row] button"),
+    ) == ([f"cohort_role_{cohort.pk}"], [], [])
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_asks_for_a_role_when_the_person_holds_none_there(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    UserFactory(email="ada@example.com")
+
+    response = _cohort_overview_lookup(admin_client, organisation, cohort)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (select,) = document.cssselect("select[name]")
+    assert (select.get("required") is not None, _selected_roles(response)) == (
+        True,
+        [""],
+    )
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_opens_on_the_role_the_person_holds_there(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = _post(
+        admin_client,
+        _cohort_add_staff_member_url(organisation, cohort),
+        {"step": "lookup", "email": user.email},
+    )
+
+    assert _selected_roles(response) == ["cohort_viewer"]
+
+
+@pytest.mark.django_db
+def test_reviewing_the_cohort_dialog_with_no_role_chosen_is_422_and_names_the_cohort(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation, name="Spring")
+    UserFactory(email="ada@example.com")
+
+    response = _post(
+        admin_client,
+        _cohort_add_staff_member_url(organisation, cohort),
+        {
+            "step": "review",
+            "email": "ada@example.com",
+            "cohort": str(cohort.pk),
+            f"cohort_role_{cohort.pk}": "",
+        },
+    )
+
+    assert (response.status_code, "Choose a role on Spring." in _text(response)) == (
+        422,
+        True,
+    )
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_review_lists_the_role_to_add(admin_client, organisation):
+    cohort = _cohort(organisation, name="Spring")
+    UserFactory(email="ada@example.com")
+
+    response = _cohort_add_review(
+        admin_client, organisation, cohort, {cohort: "cohort_viewer"}
+    )
+
+    assert "Spring, Cohort viewer" in _text(response)
+
+
+@pytest.mark.django_db
+def test_saving_on_a_cohort_page_gives_the_role_on_that_cohort_alone(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = UserFactory(email="ada@example.com")
+
+    response = _cohort_add_save(
+        admin_client, organisation, cohort, cohort_rows={cohort: "cohort_viewer"}
+    )
+
+    assert response.status_code == 204
+    assert _cohort_viewer_cohorts(user) == {str(cohort.pk)}
+    assert str(other.pk) not in _cohort_viewer_cohorts(user)
+
+
+@pytest.mark.django_db
+def test_a_review_post_naming_another_cohort_is_422_and_grants_nothing(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = UserFactory(email="ada@example.com")
+
+    response = _cohort_add_review(
+        admin_client,
+        organisation,
+        cohort,
+        {cohort: "cohort_viewer", other: "cohort_viewer"},
+    )
+
+    assert response.status_code == 422
+    assert not ObjectRoleAssignment.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_a_forged_review_adding_an_organisation_role_from_the_cohort_dialog_is_422(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    UserFactory(email="ada@example.com")
+
+    response = _cohort_add_review(
+        admin_client,
+        organisation,
+        cohort,
+        {cohort: "cohort_viewer"},
+        ("organisation_admin",),
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.django_db
+def test_a_forged_save_adding_an_organisation_role_from_the_cohort_dialog_is_403(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = UserFactory(email="ada@example.com")
+
+    response = _cohort_add_save(
+        admin_client,
+        organisation,
+        cohort,
+        {"organisation_admin": "1"},
+        {cohort: "cohort_viewer"},
+    )
+
+    assert response.status_code == 403
+    assert not ObjectRoleAssignment.objects.filter(user=user).exists()
+
+
 @pytest.fixture
 def cohort_admin_setup(
     organisation: Organisation,
@@ -1953,11 +1615,10 @@ def test_a_cohort_admins_forged_submit_naming_someone_unpickable_answers_422(
         cohort,
         admin,
         {
-            "step": "submit",
+            "step": "review",
             "email": learner.email,
-            "role": "cohort_viewer",
-            "cohorts": str(cohort.pk),
-            "confirmed": "1",
+            "cohort": str(cohort.pk),
+            f"cohort_role_{cohort.pk}": "cohort_viewer",
         },
     )
 
@@ -2017,7 +1678,7 @@ def test_the_add_staff_dialog_steps_read_next(admin_client, organisation):
     )
 
     assert submit_labels(email_step) == ["Next"]
-    assert submit_labels(ordinary) == ["Next"]
+    assert submit_labels(ordinary) == ["Review changes"]
 
 
 @pytest.fixture
@@ -2237,30 +1898,6 @@ def test_a_cohort_admin_may_remove_themselves_from_their_cohort(
     assert _active_roles(me) == set()
 
 
-@pytest.mark.django_db
-def test_a_refused_role_change_is_a_message_dialog(
-    admin_client, organisation, monkeypatch
-):
-    UserFactory(email="ada@example.com")
-
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise RoleChangeRefused(RefusalReason.SELF)
-
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.assign_role", refuse
-    )
-
-    response = _confirm(
-        admin_client, organisation, "ada@example.com", "organisation_admin"
-    )
-
-    _assert_message_dialog(
-        response,
-        "This change wasn't made",
-        "You can't change your own roles. Ask another organisation admin.",
-    )
-
-
 def _plain_post(
     client: Client, url: str, data: dict[str, str | list[str]], next_url: str
 ):
@@ -2344,7 +1981,7 @@ def test_pressing_a_search_match_with_script_off_lands_on_the_role_step_for_that
 
     dialog = _open_dialog_form(response, page)
     assert response.status_code == 200
-    assert dialog.cssselect("input[name='role']")
+    assert dialog.cssselect("input[name='org_role']")
     assert "erin@example.com" in " ".join(dialog.text_content().split())
 
 
@@ -2380,39 +2017,9 @@ def test_an_address_typed_after_a_search_with_script_off_is_the_one_looked_up(
 
     dialog = _open_dialog_form(response, page)
     assert response.status_code == 200
-    assert dialog.cssselect("input[name='role']")
+    assert dialog.cssselect("input[name='org_role']")
     (email,) = dialog.cssselect("input[name='email']")
     assert email.get("value") == "frank@example.com"
-
-
-@pytest.mark.django_db
-def test_the_role_steps_cohort_checklist_shows_with_script_off(
-    admin_client, organisation
-):
-    """The checklist is x-cloak, shown by script once a cohort role is chosen.
-    Without script the scripting-none rule shows it, or no cohort role could
-    be given."""
-    _cohort(organisation)
-    page = _interface_url(organisation.slug, "staff")
-
-    response = _plain_post(
-        admin_client,
-        _add_staff_member_url(organisation),
-        {"step": "lookup", "q": "frank@example.com"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    (fieldset,) = dialog.cssselect("fieldset[data-cohort-choice]")
-    assert fieldset.cssselect("input[name='cohorts']")
-    styles = " ".join(
-        " ".join(style.text_content().split()) for style in dialog.cssselect("style")
-    )
-    assert (
-        "@layer base { @media (scripting: none) {"
-        " fieldset[data-cohort-choice][x-cloak] { display: block !important; } } }"
-        in styles
-    )
 
 
 @pytest.mark.django_db
@@ -2473,7 +2080,7 @@ def test_a_plain_lookup_with_the_address_only_in_q_moves_to_the_role_step(
 
     dialog = _open_dialog_form(response, page)
     assert response.status_code == 200
-    assert dialog.cssselect("input[name='role']")
+    assert dialog.cssselect("input[name='org_role']")
 
 
 def _autofocused(dialog: lxml.html.HtmlElement) -> list[str]:
@@ -2529,68 +2136,6 @@ def test_a_server_opened_email_step_with_an_error_focuses_the_summary(
         admin_client,
         _add_staff_member_url(organisation),
         {"step": "lookup", "email": "not-an-address"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    assert response.status_code == 422
-    assert _autofocused(dialog) == ["summary"]
-
-
-@pytest.mark.django_db
-def test_a_server_opened_role_step_focuses_the_first_role(admin_client, organisation):
-    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    page = _interface_url(organisation.slug, "staff")
-
-    response = _plain_post(
-        admin_client,
-        _add_staff_member_url(organisation),
-        {"step": "lookup", "email": "ada@example.com"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    assert _autofocused(dialog) == ["role"]
-    (focused,) = dialog.cssselect("input[autofocus]")
-    assert focused.get("value") == ""
-
-
-@pytest.mark.django_db
-def test_a_server_opened_role_step_without_no_role_focuses_the_first_available_role(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    page = _cohort_url(organisation, cohort, "/__tabs/settings")
-
-    response = _plain_post(
-        admin_client,
-        _cohort_add_staff_member_url(organisation, cohort),
-        {"step": "lookup", "email": "ada@example.com"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    assert _autofocused(dialog) == ["role"]
-    (focused,) = dialog.cssselect("input[autofocus]")
-    assert focused.get("disabled") is None
-    assert focused.get("value")
-    assert focused.get("value") == dialog.cssselect("input[name='role']")[0].get(
-        "value"
-    )
-
-
-@pytest.mark.django_db
-def test_a_server_opened_role_step_with_an_error_focuses_the_summary(
-    admin_client, organisation
-):
-    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    page = _interface_url(organisation.slug, "staff")
-
-    response = _plain_post(
-        admin_client,
-        _add_staff_member_url(organisation),
-        {"step": "submit", "email": "ada@example.com", "role": "not-a-role"},
         page,
     )
 
