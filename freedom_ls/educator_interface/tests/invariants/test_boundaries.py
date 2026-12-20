@@ -10,7 +10,7 @@ import pytest
 
 import freedom_ls.educator_interface
 
-FORBIDDEN_APPS = ("freedom_ls.messaging_policy",)
+FORBIDDEN_APPS = ("freedom_ls.messaging_policy", "freedom_ls.hr_attributes")
 
 
 def _imported_modules(path: Path) -> set[str]:

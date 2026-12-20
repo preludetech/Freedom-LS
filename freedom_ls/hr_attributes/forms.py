@@ -6,6 +6,7 @@ from django import forms
 from django.db.models import Value
 from django.db.models.functions import Lower, Trim
 
+from freedom_ls.hr_attributes.models import OrganisationHRSettings
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
 
@@ -46,3 +47,18 @@ class ListEntryForm(ConstraintValidationFormMixin):
                 "An entry with this name already exists in this organisation."
             )
         return name
+
+
+class RegistrationRulesSwitchForm(forms.ModelForm):
+    """The organisation's one switch for registration rules."""
+
+    class Meta:
+        model = OrganisationHRSettings
+        fields = ["registration_rules_enabled"]
+        labels = {"registration_rules_enabled": "Use registration rules"}
+        help_texts = {
+            "registration_rules_enabled": (
+                "New and changed learners are matched to courses by the "
+                "organisation's rules."
+            )
+        }

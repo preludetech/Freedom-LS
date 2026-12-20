@@ -159,7 +159,9 @@ flowchart TB
     form_engine --> site_aware_models
     google_tag --> base
     health --> base
+    hr_attributes --> accounts
     hr_attributes --> audit_log
+    hr_attributes --> educator_interface
     hr_attributes --> learner_management
     hr_attributes --> organisations
     hr_attributes --> site_aware_models
@@ -352,7 +354,7 @@ flowchart TB
 | form_engine | accounts, base, content_base, markdown_rendering, site_aware_models | — |
 | google_tag | base | accounts, content_engine, learner_management |
 | health | base | — |
-| hr_attributes | audit_log, learner_management, organisations, site_aware_models | — |
+| hr_attributes | accounts, audit_log, educator_interface, learner_management, organisations, site_aware_models | — |
 | icons | — | — |
 | learner_interface | accounts, base, content_base, content_engine, course_access, course_interest, course_recommendations, deadlines, form_engine, learner_management, learner_progress, organisations, referral_tracking, revision, site_aware_models, webhooks | course_applications, markdown_rendering |
 | learner_management | accounts, api, audit_log, base, content_engine, organisations, role_based_permissions, site_aware_models, webhooks | — |

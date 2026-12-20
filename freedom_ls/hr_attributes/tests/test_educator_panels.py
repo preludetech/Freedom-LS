@@ -1,0 +1,131 @@
+"""The registration-rules switch on the organisation's Settings tab."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from unittest.mock import patch
+
+import pytest
+
+from django.contrib.sites.models import Site
+from django.test import Client
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.educator_interface.tests.helpers import _interface_url, _post
+from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.app_guards import app_not_installed
+
+if app_not_installed("freedom_ls.hr_attributes"):
+    pytest.skip("hr_attributes not installed", allow_module_level=True)
+
+from freedom_ls.hr_attributes.models import OrganisationHRSettings
+
+SETTINGS_TAB = "organisation-settings/__tabs/settings"
+ACTION = f"{SETTINGS_TAB}/__panels/registration_rules/__actions/save_registration_rules"
+EVALUATION_TASK = "freedom_ls.registration_rules.signals.evaluate_organisation_task"
+
+
+def _url(organisation: Organisation, path: str) -> str:
+    return _interface_url(organisation.slug, path)
+
+
+def _changed_entries() -> list[AuditLogEntry]:
+    return list(AuditLogEntry.unscoped.filter(action="organisation.changed"))
+
+
+@pytest.mark.django_db
+def test_an_educator_with_the_capability_sees_registration_rules(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = staff_client.get(_url(organisation, SETTINGS_TAB))
+
+    assert response.status_code == 200
+    assert "Registration rules" in response.content.decode()
+    assert "Use registration rules" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluation(
+    staff_client: Client, django_capture_on_commit_callbacks
+) -> None:
+    organisation = OrganisationFactory()
+
+    with (
+        patch(EVALUATION_TASK) as task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        response = _post(
+            staff_client,
+            _url(organisation, ACTION),
+            {"registration_rules_enabled": "on"},
+        )
+
+    assert response.status_code == 200
+    assert "Registration rules saved" in response.content.decode()
+    row = OrganisationHRSettings.objects.get(organisation=organisation)
+    assert row.registration_rules_enabled is True
+    [entry] = _changed_entries()
+    assert entry.organisation == organisation
+    assert [field["field"] for field in entry.details["fields"]] == [
+        "registration_rules_enabled"
+    ]
+    task.enqueue.assert_called_once_with(str(organisation.pk), organisation.site_id)
+
+
+@pytest.mark.django_db
+def test_posting_the_same_value_again_writes_no_entry(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    url = _url(organisation, ACTION)
+    _post(staff_client, url, {"registration_rules_enabled": "on"})
+
+    response = _post(staff_client, url, {"registration_rules_enabled": "on"})
+
+    assert response.status_code == 200
+    assert len(_changed_entries()) == 1
+
+
+@pytest.mark.django_db
+def test_an_educator_without_the_capability_has_no_panel_and_a_post_is_refused(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    user = UserFactory(staff=True)
+    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
+    client = logged_in_client(user)
+
+    page = client.get(_url(organisation, "organisation-settings"))
+    response = _post(
+        client, _url(organisation, ACTION), {"registration_rules_enabled": "on"}
+    )
+
+    # The settings page itself answers 404 to anyone without the capability.
+    assert page.status_code == 404
+    assert response.status_code == 404
+    assert not OrganisationHRSettings.objects.exists()
+
+
+@pytest.mark.django_db
+def test_another_organisations_settings_page_is_404(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory(staff=True)
+    assign_role(
+        UserFactory(superuser=True), user, "organisation_admin", OrganisationFactory()
+    )
+    client = logged_in_client(user)
+
+    assert client.get(_url(organisation, SETTINGS_TAB)).status_code == 404
+    assert (
+        _post(
+            client, _url(organisation, ACTION), {"registration_rules_enabled": "on"}
+        ).status_code
+        == 404
+    )

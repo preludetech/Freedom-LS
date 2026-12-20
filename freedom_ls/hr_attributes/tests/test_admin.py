@@ -234,35 +234,11 @@ def test_change_page_refuses_renaming_to_a_case_variant_duplicate(
     assert "An entry with this name already exists" in response.content.decode()
 
 
-def _change_payload(response, **overrides: str) -> dict[str, str]:
-    """The admin change form's own values, ready to post straight back."""
-    form = response.context["adminform"].form
-    payload = {
-        name: "" if form.initial.get(name) is None else str(form.initial.get(name, ""))
-        for name in form.fields
-    }
-    for inline in response.context["inline_admin_formsets"]:
-        prefix = inline.formset.prefix
-        payload[f"{prefix}-TOTAL_FORMS"] = "0"
-        payload[f"{prefix}-INITIAL_FORMS"] = "0"
-        payload[f"{prefix}-MIN_NUM_FORMS"] = "0"
-        payload[f"{prefix}-MAX_NUM_FORMS"] = "1000"
-    payload.update(overrides)
-    return payload
-
-
-def _inline_models(response) -> set[type]:
-    return {
-        inline.formset.model for inline in response.context["inline_admin_formsets"]
-    }
-
-
 ORGANISATION_CHANGE_URL_NAME = "admin:freedom_ls_organisations_organisation_change"
-ORGANISATION_ADD_URL_NAME = "admin:freedom_ls_organisations_organisation_add"
 
 
 @pytest.mark.django_db
-def test_organisation_change_page_carries_the_hr_settings_inline(staff_client):
+def test_organisation_change_page_carries_no_hr_settings_inline(staff_client):
     # Arrange
     organisation = OrganisationFactory()
 
@@ -272,64 +248,9 @@ def test_organisation_change_page_carries_the_hr_settings_inline(staff_client):
     )
 
     # Assert
-    assert OrganisationHRSettings in _inline_models(response)
-
-
-@pytest.mark.django_db
-def test_organisation_add_page_carries_no_inlines(staff_client):
-    # Act
-    response = staff_client.get(reverse(ORGANISATION_ADD_URL_NAME))
-
-    # Assert
-    assert list(response.context["inline_admin_formsets"]) == []
-
-
-@pytest.mark.django_db
-def test_ticking_registration_rules_creates_the_settings_row_switched_on(
-    staff_client,
-):
-    # Arrange
-    organisation = OrganisationFactory()
-    url = reverse(ORGANISATION_CHANGE_URL_NAME, args=[organisation.pk])
-    payload = _change_payload(
-        staff_client.get(url),
-        **{
-            "hr_settings-TOTAL_FORMS": "1",
-            "hr_settings-INITIAL_FORMS": "0",
-            "hr_settings-0-organisation": str(organisation.pk),
-            "hr_settings-0-registration_rules_enabled": "on",
-        },
-    )
-
-    # Act
-    response = staff_client.post(url, payload)
-
-    # Assert
-    settings_row = OrganisationHRSettings.objects.get(organisation=organisation)
-    assert response.status_code == 302
-    assert settings_row.registration_rules_enabled is True
-
-
-@pytest.mark.django_db
-def test_saving_organisation_with_the_switch_untouched_creates_no_row(staff_client):
-    # Arrange
-    organisation = OrganisationFactory()
-    url = reverse(ORGANISATION_CHANGE_URL_NAME, args=[organisation.pk])
-    payload = _change_payload(
-        staff_client.get(url),
-        **{
-            "hr_settings-TOTAL_FORMS": "1",
-            "hr_settings-INITIAL_FORMS": "0",
-            "hr_settings-0-organisation": str(organisation.pk),
-        },
-    )
-
-    # Act
-    response = staff_client.post(url, payload)
-
-    # Assert
-    assert response.status_code == 302
-    assert not OrganisationHRSettings.objects.filter(organisation=organisation).exists()
+    assert OrganisationHRSettings not in {
+        inline.formset.model for inline in response.context["inline_admin_formsets"]
+    }
 
 
 def _post_action(client, model_name: str, action: str, *entries) -> None:
