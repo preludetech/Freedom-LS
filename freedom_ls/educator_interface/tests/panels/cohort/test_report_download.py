@@ -24,9 +24,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
-from freedom_ls.reports.tests.test_views import (
-    _role_config_granting_view_cohort_only,
-)
+from freedom_ls.reports.tests.helpers import role_config_granting_view_cohort_only
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 # Every test here builds site-aware objects and assigns roles.
@@ -158,7 +156,7 @@ class TestCohortReportDownload:
         cohort = CohortFactory()
         report = _ready_report(cohort)
         viewer = UserFactory(staff=True)
-        with _role_config_granting_view_cohort_only(mock_site_context.name):
+        with role_config_granting_view_cohort_only(mock_site_context.name):
             assign_object_role(viewer, cohort, "cohort_viewer")
 
             response = logged_in_client(viewer).get(

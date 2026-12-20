@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.parse
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime
@@ -18,6 +19,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.services import (
@@ -319,6 +321,32 @@ class TestReportFileResponse:
             '-alpha-group-progress-report.pdf"'
         )
 
+    def test_a_non_latin_organisation_name_survives_in_the_filename(self) -> None:
+        report = GeneratedReportFactory(
+            cohort=CohortFactory(organisation=OrganisationFactory(name="Опора")),
+            status=GeneratedReport.STATUS_READY,
+        )
+        report.file.save("r.pdf", ContentFile(b"%PDF-1.4 x"), save=True)
+
+        response = report_file_response(report, UserFactory(), "educator_interface")
+
+        content_disposition = response["Content-Disposition"]
+        encoded_filename = content_disposition.split("filename*=utf-8''", 1)[1]
+        assert "опора" in urllib.parse.unquote(encoded_filename)
+
+    def test_a_slash_in_the_organisation_name_never_reaches_the_header(self) -> None:
+        report = GeneratedReportFactory(
+            cohort=CohortFactory(
+                organisation=OrganisationFactory(name="Path/Slash Org")
+            ),
+            status=GeneratedReport.STATUS_READY,
+        )
+        report.file.save("r.pdf", ContentFile(b"%PDF-1.4 x"), save=True)
+
+        response = report_file_response(report, UserFactory(), "educator_interface")
+
+        assert "/" not in response["Content-Disposition"]
+
     def test_a_pending_report_is_a_404(self) -> None:
         report = GeneratedReportFactory(status=GeneratedReport.STATUS_PENDING)
 
@@ -333,10 +361,7 @@ class TestReportFileResponse:
 
 
 class TestReportFileResponseAuditEntry:
-    @pytest.mark.parametrize("surface", ["educator_interface", "django_admin"])
-    def test_a_download_writes_one_exported_entry_for_the_surface(
-        self, surface: str
-    ) -> None:
+    def test_a_download_writes_one_exported_entry(self) -> None:
         cohort = CohortFactory()
         report = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_READY
@@ -344,20 +369,23 @@ class TestReportFileResponseAuditEntry:
         report.file.save("r.pdf", ContentFile(b"%PDF-1.4 x"), save=True)
         user = UserFactory()
 
-        report_file_response(report, user, surface)
+        report_file_response(report, user, "educator_interface")
 
         entry = AuditLogEntry.objects.get(action="report.exported")
         assert entry.actor == user
         assert entry.organisation == cohort.organisation
         assert entry.target_label == cohort.name
         assert entry.subjects[0] == subject_key(cohort)
-        assert entry.details == {"report_id": str(report.pk), "surface": surface}
+        assert entry.details == {
+            "report_id": str(report.pk),
+            "surface": "educator_interface",
+        }
 
     def test_a_report_that_is_not_ready_writes_nothing(self) -> None:
         report = GeneratedReportFactory(status=GeneratedReport.STATUS_PENDING)
 
         with pytest.raises(Http404):
-            report_file_response(report, UserFactory(), "django_admin")
+            report_file_response(report, UserFactory(), "educator_interface")
 
         assert not AuditLogEntry.objects.filter(action="report.exported").exists()
 
@@ -367,6 +395,6 @@ class TestReportFileResponseAuditEntry:
         report.save()
 
         with pytest.raises(Http404):
-            report_file_response(report, UserFactory(), "django_admin")
+            report_file_response(report, UserFactory(), "educator_interface")
 
         assert not AuditLogEntry.objects.filter(action="report.exported").exists()

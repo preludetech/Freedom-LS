@@ -68,7 +68,7 @@ SECURE_REDIRECT_EXEMPT: list[str] = [r"^health/"]
 # and never execute. Enqueue is a plain INSERT with no on-commit machinery of its own,
 # so it joins whatever transaction is open and the worker cannot see the row until that
 # commits; a caller whose task needs its own row committed first wraps the enqueue in
-# transaction.on_commit itself, as reports/views.py does.
+# transaction.on_commit itself, as reports/services.py does.
 DATABASE_TASKS: dict[str, dict[str, str]] = {
     "default": {"BACKEND": "django_tasks_db.DatabaseBackend"},
 }

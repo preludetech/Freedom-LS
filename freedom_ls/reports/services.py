@@ -114,7 +114,7 @@ def request_cohort_report(cohort: Cohort, user: User) -> GeneratedReport | None:
 def report_file_response(
     report: GeneratedReport,
     user: User,
-    surface: Literal["educator_interface", "django_admin"],
+    surface: Literal["educator_interface"],
 ) -> FileResponse:
     """Stream a ready report as a private attachment; anything else is a 404.
 

@@ -81,6 +81,7 @@ from freedom_ls.reports.report_data import (
 )
 from freedom_ls.reports.screen_cache import _cache_key
 from freedom_ls.reports.tests.helpers import (
+    role_config_granting_view_cohort_only,
     topic_progress,
 )
 from freedom_ls.reports.tests.report_data_builders import (
@@ -88,9 +89,6 @@ from freedom_ls.reports.tests.report_data_builders import (
     cohort_report_data,
     course_section,
     summary_row,
-)
-from freedom_ls.reports.tests.test_views import (
-    _role_config_granting_view_cohort_only,
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -218,7 +216,7 @@ class TestReportTab:
     ) -> None:
         cohort = CohortFactory()
         viewer = UserFactory(staff=True)
-        with _role_config_granting_view_cohort_only(mock_site_context.name):
+        with role_config_granting_view_cohort_only(mock_site_context.name):
             assign_object_role(viewer, cohort, "cohort_viewer")
             client = logged_in_client(viewer)
             tab = client.get(

@@ -39,12 +39,18 @@ PROGRESS_MODELS = [
     ("freedom_ls_learner_progress", "CourseFormAttempt"),
 ]
 
+# Reports are generated and downloaded from the cohort Report tab only.
+REPORT_MODELS = [
+    ("freedom_ls_reports", "GeneratedReport"),
+]
+
 REMOVED_ADMIN_MODELS = [
     *CONTENT_MODELS,
     *FORM_DEFINITION_MODELS,
     *LEARNER_MANAGEMENT_MODELS,
     *AUDIT_LOG_MODELS,
     *PROGRESS_MODELS,
+    *REPORT_MODELS,
 ]
 
 
