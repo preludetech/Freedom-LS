@@ -459,6 +459,64 @@ def test_edit_roles_removing_the_last_cohort_row_updates_the_empty_state_and_add
     assert errors == []
 
 
+def test_edit_roles_groups_are_plain_and_each_cohort_row_sits_on_one_line(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The role groups used to be bordered boxes and each cohort row stacked its
+    name, a full-width select and Remove on three lines, with Add cohort sitting a
+    button's padding to the right of the text above it.
+    """
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    alpha = CohortFactory(organisation=organisation, name="Alpha Cohort")
+    CohortFactory(organisation=organisation, name="Beta Cohort")
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "cohort_viewer", alpha)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    expect(modal.get_by_label("Role on Alpha Cohort")).to_be_visible()
+
+    for legend in ("Organisation roles", "Cohort roles"):
+        group = modal.locator("fieldset").filter(
+            has=page.get_by_text(legend, exact=True)
+        )
+        assert group.evaluate("el => getComputedStyle(el).borderTopWidth") == "0px", (
+            f"{legend} is drawn as a box"
+        )
+
+    name_box = modal.locator("[data-cohort-row] > span").first.bounding_box()
+    select_box = modal.get_by_label("Role on Alpha Cohort").bounding_box()
+    remove_box = modal.get_by_role("button", name="Remove Alpha Cohort").bounding_box()
+    assert name_box is not None
+    assert select_box is not None
+    assert remove_box is not None
+    for other in (select_box, remove_box):
+        assert (
+            abs(
+                other["y"]
+                + other["height"] / 2
+                - (name_box["y"] + name_box["height"] / 2)
+            )
+            < 10
+        ), "cohort name, role select and Remove are not on one line"
+
+    modal.get_by_role("button", name="Add cohort").click()
+    legend_x = modal.get_by_text("Cohort roles", exact=True).bounding_box()
+    add_text_x: float = modal.get_by_role("button", name="Add cohort").evaluate(
+        "el => el.getBoundingClientRect().left"
+        " + parseFloat(getComputedStyle(el).paddingLeft)"
+    )
+    assert legend_x is not None
+    assert abs(add_text_x - legend_x["x"]) < 2, (
+        "Add cohort is not aligned with the text above"
+    )
+
+
 def test_edit_roles_add_cohort_shows_a_name_holding_markup_as_literal_text(
     live_server: LiveServer,
     educator_logged_in_page: Page,

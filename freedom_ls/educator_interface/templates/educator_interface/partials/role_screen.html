@@ -20,8 +20,8 @@ blocks, and cohort names are written into the page with x-text only.
 {{ cohort_choices|json_script:"role-screen-cohorts" }}
 {{ role_inclusion|json_script:"role-screen-inclusion" }}
 {% if organisation_roles %}
-<fieldset class="space-y-3" x-on:change="syncTicked">
-    <legend class="mb-2 font-semibold">Organisation roles</legend>
+<fieldset class="m-0 min-w-0 space-y-3 rounded-none border-0 p-0" x-on:change="syncTicked">
+    <legend class="mb-2 px-0 font-semibold">Organisation roles</legend>
     {% for role in organisation_roles %}
     <label class="flex items-start gap-3{% if not role.read_only %} cursor-pointer{% endif %}">
         <input type="checkbox" data-org-role{% if not role.read_only %} name="org_role"{% endif %} value="{{ role.value }}"{% if role.checked %} checked{% endif %}{% if role.read_only %} disabled{% endif %} class="mt-1 shrink-0">
@@ -35,8 +35,8 @@ blocks, and cohort names are written into the page with x-text only.
     {% endfor %}
 </fieldset>
 {% endif %}
-<fieldset class="space-y-3">
-    <legend class="mb-2 font-semibold">Cohort roles</legend>
+<fieldset class="m-0 min-w-0 space-y-3 rounded-none border-0 p-0">
+    <legend class="mb-2 px-0 font-semibold">Cohort roles</legend>
     <p class="text-muted" x-show="reachesEveryCohort !== ''" x-cloak x-transition x-text="reachesEveryCohort + ' already reaches every cohort.'"></p>
     <ul class="m-0 list-none space-y-2 p-0">
         {% for row in cohort_rows %}
@@ -47,7 +47,7 @@ blocks, and cohort names are written into the page with x-text only.
             {% else %}
             <input type="hidden" name="cohort" value="{{ row.pk }}">
             <label class="sr-only" for="cohort-role-{{ row.pk }}">Role on {{ row.name }}</label>
-            <select id="cohort-role-{{ row.pk }}" name="cohort_role_{{ row.pk }}"{% if not row.role %} required{% endif %} class="rounded-md border border-border-input bg-surface px-3 py-2">
+            <select id="cohort-role-{{ row.pk }}" name="cohort_role_{{ row.pk }}"{% if not row.role %} required{% endif %} class="w-auto max-w-full rounded-md border border-border-input bg-surface px-3 py-2">
                 {% if not row.role %}<option value="" selected>Choose a role</option>{% endif %}
                 {% for value, label in cohort_role_options %}
                 <option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ label }}</option>
@@ -64,7 +64,7 @@ blocks, and cohort names are written into the page with x-text only.
                 <span class="min-w-0 grow break-words" x-text="cohort.name"></span>
                 <input type="hidden" x-bind:name="'cohort'" :value="cohort.pk">
                 <label class="sr-only" :for="'cohort-role-' + cohort.pk" x-text="'Role on ' + cohort.name"></label>
-                <select :id="'cohort-role-' + cohort.pk" :name="'cohort_role_' + cohort.pk" class="rounded-md border border-border-input bg-surface px-3 py-2">
+                <select :id="'cohort-role-' + cohort.pk" :name="'cohort_role_' + cohort.pk" class="w-auto max-w-full rounded-md border border-border-input bg-surface px-3 py-2">
                     {% for value, label in cohort_role_options %}
                     <option value="{{ value }}" x-bind:selected="{% if value == "cohort_viewer" %}true{% else %}false{% endif %}">{{ label }}</option>
                     {% endfor %}
@@ -76,7 +76,7 @@ blocks, and cohort names are written into the page with x-text only.
     </ul>
     <p x-show="isEmpty" x-cloak x-transition class="text-muted">No cohort roles</p>
     <div x-show="cohorts.length > 0" x-cloak>
-        <c-panel-button type="button" variant="link" x-on:click="toggleSearch">Add cohort</c-panel-button>
+        <c-panel-button type="button" variant="link" class="-ml-6" x-on:click="toggleSearch">Add cohort</c-panel-button>
         <div x-show="searching" x-cloak x-transition class="mt-2 space-y-2">
             <label class="sr-only" for="add-cohort-search">Search cohorts</label>
             <input id="add-cohort-search" type="search" x-ref="search" x-model="query" x-on:keydown.enter.prevent autocomplete="off" placeholder="Search cohorts" class="w-full rounded-md border border-border-input bg-surface px-3 py-2">
