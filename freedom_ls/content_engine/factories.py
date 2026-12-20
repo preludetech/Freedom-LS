@@ -12,6 +12,8 @@ from freedom_ls.content_engine.models import (
     Article,
     ArticleVisibility,
     ContentCollectionItem,
+    ContentOwnership,
+    ContentRepo,
     ContentSave,
     ContentSaveSource,
     Course,
@@ -173,3 +175,36 @@ class ContentSaveSourceFactory(factory.django.DjangoModelFactory):
     order = factory.Sequence(lambda n: n)
     repo_path = ""
     commit = factory.Sequence(lambda n: f"{n:040x}")
+
+
+class ContentRepoFactory(SiteAwareFactory):
+    """Factory for ContentRepo model; no token unless the caller gives one."""
+
+    class Meta:
+        model = ContentRepo
+
+    name = factory.Sequence(lambda n: f"Content repo {n}")
+    clone_url = factory.Sequence(lambda n: f"https://git.example.com/org/repo-{n}.git")
+    token = None
+
+
+class ContentOwnershipFactory(SiteAwareFactory):
+    """Factory for ContentOwnership model.
+
+    Usage:
+        ownership = ContentOwnershipFactory(content_object=topic, content_repo=repo)
+    """
+
+    class Meta:
+        model = ContentOwnership
+        exclude = ["content_object"]
+
+    content_object = None
+
+    content_repo = factory.SubFactory(
+        ContentRepoFactory, site=factory.SelfAttribute("..site")
+    )
+    content_type = factory.LazyAttribute(
+        lambda obj: DjangoContentType.objects.get_for_model(obj.content_object)
+    )
+    object_id = factory.LazyAttribute(lambda obj: obj.content_object.pk)

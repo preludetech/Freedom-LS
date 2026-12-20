@@ -65,6 +65,8 @@ from freedom_ls.content_engine.models import (
     Activity,
     Article,
     ContentCollectionItem,
+    ContentOwnership,
+    ContentRepo,
     ContentSave,
     ContentSaveSource,
     Course,
@@ -82,6 +84,7 @@ from freedom_ls.content_engine.moved_children import (
     moved_children,
 )
 from freedom_ls.content_engine.prices import KIND_FIELDS
+from freedom_ls.content_engine.retirable import RETIRABLE_MODELS
 from freedom_ls.content_engine.schema import Child, CourseCategories
 from freedom_ls.content_engine.schema import Course as CourseSchema
 from freedom_ls.content_engine.schema import CoursePart as CoursePartSchema
@@ -125,22 +128,6 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.slugs import get_unique_slug
 
 logger = logging.getLogger(__name__)
-
-# Every model a save can retire, in the order the count line names them.
-RETIRABLE_MODELS: tuple[type[Model], ...] = (
-    Course,
-    CoursePart,
-    Topic,
-    Activity,
-    Article,
-    Form,
-    FormPage,
-    FormContent,
-    FormQuestion,
-    QuestionOption,
-    CourseCategory,
-    File,
-)
 
 
 def _key_field(model: type[Model]) -> str:
@@ -2036,6 +2023,7 @@ def save_content_to_db(
     source_commits: Sequence[SourceCommit] | None = None,
     retire_missing: bool = False,
     allow_course_retire: bool = False,
+    content_repo: ContentRepo | None = None,
 ) -> None:
     """Scan through all validated files of every source path and save them as one.
 
@@ -2047,7 +2035,9 @@ def save_content_to_db(
     `retire_missing=True`, every row of the site that no source path names is
     retired in the same transaction; a row that returns to the source is live again.
     A run that would retire a course is refused unless `allow_course_retire=True`,
-    because retiring a course closes it to every learner.
+    because retiring a course closes it to every learner. A save with a
+    `content_repo` owns every row it writes and retires only that repo's missing
+    rows, leaving the site's other content alone.
     """
     # Printed only once the load's transaction is over, so a load that rolls back,
     # at its commit included, has reported no removal and no success.
@@ -2058,6 +2048,7 @@ def save_content_to_db(
         source_commits=source_commits,
         retire_missing=retire_missing,
         allow_course_retire=allow_course_retire,
+        content_repo=content_repo,
     )
     for line in result.removal_lines:
         click.echo(line)
@@ -2076,10 +2067,45 @@ def save_content_to_db(
     click.echo(f"{summary} ({per_status})." if per_status else f"{summary}.")
 
 
-def _retire_missing(site: Site, ledger: _RunLedger, run_time: datetime) -> None:
-    """Retire every live row of the site that the run did not find in the source."""
+def _claim_rows(site: Site, content_repo: ContentRepo, ledger: _RunLedger) -> None:
+    """Make the content repo the owner of every row the run wrote."""
     for model in RETIRABLE_MODELS:
-        live = model._base_manager.filter(site=site, retired_at__isnull=True)
+        # The ledger holds a File's path, so the rows are read back for their pks. A save has
+        # no request to take the site from, so the site is explicit on the read and the write.
+        pks = model._base_manager.filter(
+            site=site, **{f"{_key_field(model)}__in": ledger.seen[model]}
+        ).values_list("pk", flat=True)
+        content_type = DjangoContentType.objects.get_for_model(model)
+        ContentOwnership._base_manager.bulk_create(
+            [
+                ContentOwnership(
+                    site=site,
+                    content_type=content_type,
+                    object_id=pk,
+                    content_repo=content_repo,
+                )
+                for pk in pks
+            ],
+            update_conflicts=True,
+            unique_fields=["site", "content_type", "object_id"],
+            update_fields=["content_repo"],
+        )
+
+
+def _retire_missing(
+    site: Site,
+    ledger: _RunLedger,
+    run_time: datetime,
+    content_repo: ContentRepo | None,
+) -> None:
+    """Retire every live row that the run did not find in the source: the content
+    repo's rows when there is one, else every row of the site."""
+    for model in RETIRABLE_MODELS:
+        live = (
+            content_repo.live_rows(model)
+            if content_repo is not None
+            else model._base_manager.filter(site=site, retired_at__isnull=True)
+        )
         seen = {f"{_key_field(model)}__in": ledger.seen[model]}
         pks = list(live.exclude(**seen).values_list("pk", flat=True))
         # update() skips auto_now, and readers find changed rows by updated_at.
@@ -2098,12 +2124,22 @@ def _write_sources(
     source_commits: Sequence[SourceCommit] | None,
     retire_missing: bool,
     allow_course_retire: bool = False,
+    content_repo: ContentRepo | None = None,
 ) -> _SaveResult:
     """Write every source path in one transaction. Returns the image statuses, the
     lines that report what was removed and the ledger of what was retired."""
     site = Site.objects.get(
         name=site_name,
     )
+    if content_repo is not None and content_repo.site_id != site.pk:
+        raise CommandError(
+            _refusal(
+                f"Content repo '{content_repo.name}' belongs to another site, "
+                f"not to '{site.name}'.",
+                [],
+                "Use a content repo of this site.",
+            )
+        )
     # A lone str is itself a Sequence, so it is told apart by type.
     path_list = [paths] if isinstance(paths, (str, Path)) else list(paths)
     sources = [_parse_source(Path(p)) for p in path_list]
@@ -2174,8 +2210,11 @@ def _write_sources(
         image_statuses.extend(source_statuses)
         removal_lines.extend(source_removals)
 
+    if content_repo is not None:
+        _claim_rows(site, content_repo, ledger)
+
     if retire_missing:
-        _retire_missing(site, ledger, run_time)
+        _retire_missing(site, ledger, run_time, content_repo)
         # The guard compares parsed uuids; this reads what the sweep did, so it also
         # catches a course whose file parsed but was never written.
         if refuse_course_retire and ledger.retired[Course]:
@@ -2187,7 +2226,7 @@ def _write_sources(
 
     if source_commits is not None:
         content_save = ContentSave.objects.create(
-            site=site, generate_uuids=generate_uuids
+            site=site, generate_uuids=generate_uuids, content_repo=content_repo
         )
         ContentSaveSource.objects.bulk_create(
             ContentSaveSource(
@@ -2540,6 +2579,24 @@ def check_has_content(paths: Sequence[str], ignores: Sequence[frozenset[Path]]) 
         )
 
 
+def _content_repo_named(site_name: str, name: str) -> ContentRepo:
+    """The site's content repo of that name, or a refusal listing the site's repos."""
+    site = Site.objects.get(name=site_name)
+    # The command has no request to take the site from.
+    repos = ContentRepo._base_manager.filter(site=site)
+    content_repo = repos.filter(name=name).first()
+    if content_repo is None:
+        names = list(repos.order_by("name").values_list("name", flat=True))
+        raise CommandError(
+            _refusal(
+                f"Site '{site_name}' has no content repo named '{name}'.",
+                [("Content repos of this site:", names)] if names else [],
+                "Use one of the listed names, or add the content repo in the admin.",
+            )
+        )
+    return content_repo
+
+
 @click.command()
 @click.argument("paths", nargs=-1, required=True)
 @click.argument("site_name")
@@ -2548,6 +2605,13 @@ def check_has_content(paths: Sequence[str], ignores: Sequence[frozenset[Path]]) 
     is_flag=True,
     default=False,
     help="Write a new uuid into every content file that lacks one.",
+)
+@click.option(
+    "--content-repo",
+    "content_repo_name",
+    default=None,
+    help="Save as this content repo of the site: the save owns every row it writes "
+    "and retires only that repo's missing content.",
 )
 @click.option(
     "--allow-course-retire",
@@ -2560,6 +2624,7 @@ def command(
     site_name: str,
     generate_uuids: bool,
     allow_course_retire: bool,
+    content_repo_name: str | None,
 ) -> None:
     """Validate and save committed content to the database.
 
@@ -2574,7 +2639,17 @@ def command(
     Content the site holds that no source path names is retired, not deleted, and
     the run prints how many rows it retired and un-retired. A run that would retire
     a course is refused unless --allow-course-retire is given.
+
+    With --content-repo the run owns every row it writes, and retires only the
+    missing rows that repo owns, so each repo can be saved on its own:
+
+        python manage.py content_save ../bloom_content Bloom --content-repo algebra
     """
+    content_repo = (
+        _content_repo_named(site_name, content_repo_name)
+        if content_repo_name is not None
+        else None
+    )
     ignores = check_source_paths(paths)
     source_commits = check_committed(paths, ignores)
     check_has_content(paths, ignores)
@@ -2597,4 +2672,5 @@ def command(
         source_commits=source_commits,
         retire_missing=True,
         allow_course_retire=allow_course_retire,
+        content_repo=content_repo,
     )

@@ -20,15 +20,18 @@ import yaml
 from dulwich import porcelain
 from PIL import Image
 
+from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection
+from django.db.models import Model
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.content_base.models import BaseContent
 from freedom_ls.content_engine.factories import (
+    ContentRepoFactory,
     CourseCategoryFactory,
     CourseFactory,
     FileFactory,
@@ -59,6 +62,8 @@ from freedom_ls.content_engine.models import (
     Activity,
     Article,
     ContentCollectionItem,
+    ContentOwnership,
+    ContentRepo,
     ContentSave,
     ContentSaveSource,
     Course,
@@ -5451,9 +5456,14 @@ def _topic_text(title: str, topic_uuid: str | None) -> str:
     return f"---\ncontent_type: TOPIC\ntitle: {title}\n{uuid_line}---\n\nBody.\n"
 
 
-def _save_from_repos(site: Site, *paths: Path | str) -> None:
+def _save_from_repos(
+    site: Site, *paths: Path | str, content_repo: ContentRepo | None = None
+) -> None:
     drop_ambient_request()
-    call_command("content_save", *(str(p) for p in paths), site.name, "--traceback")
+    options = ["--content-repo", content_repo.name] if content_repo else []
+    call_command(
+        "content_save", *(str(p) for p in paths), site.name, "--traceback", *options
+    )
 
 
 @pytest.mark.django_db
@@ -8003,3 +8013,284 @@ def test_a_course_file_with_an_uppercase_uuid_loads_again_after_its_slug_is_writ
     save_content_to_db(tmp_path, site.name)
 
     assert Course.objects.get(site=site).slug == "intro"
+
+
+# Saving as a content repo.
+
+
+def _owner_of(site: Site, row: Model) -> ContentRepo | None:
+    ownership = ContentOwnership._base_manager.filter(
+        site=site,
+        content_type=DjangoContentType.objects.get_for_model(row),
+        object_id=row.pk,
+    ).first()
+    return ownership.content_repo if ownership else None
+
+
+def _write_loose_topic_source(root: Path, topic_uuid: str, title: str) -> Path:
+    root.mkdir(exist_ok=True)
+    _write_topic(root, "topic.md", title, topic_uuid)
+    return root
+
+
+def _save_as(
+    site: Site, content_repo: ContentRepo | None, *paths: Path, **options: bool
+) -> None:
+    save_content_to_db(
+        list(paths),
+        site.name,
+        retire_missing=True,
+        allow_course_retire=True,
+        content_repo=content_repo,
+        **options,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
+def test_save_as_a_content_repo_makes_it_the_owner_of_the_row_it_wrote(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    model: type[Model],
+    lookup: dict[str, object],
+    remove: Callable[[Path], None],
+) -> None:
+    content_repo = ContentRepoFactory()
+    _write_source_with_one_of_each(tmp_path)
+
+    _save_as(site, content_repo, tmp_path)
+
+    assert _owner_of(site, model._base_manager.get(site=site, **lookup)) == content_repo
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
+def test_save_as_a_content_repo_retires_a_row_of_its_own_that_left_its_tree(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    model: type[Model],
+    lookup: dict[str, object],
+    remove: Callable[[Path], None],
+) -> None:
+    content_repo = ContentRepoFactory()
+    _write_source_with_one_of_each(tmp_path)
+    _save_as(site, content_repo, tmp_path)
+    remove(tmp_path)
+
+    _save_as(site, content_repo, tmp_path)
+
+    assert model._base_manager.get(site=site, **lookup).is_retired
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("earlier_owner", ["another_repo", "no_repo"])
+@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
+def test_save_as_a_content_repo_leaves_live_rows_it_does_not_own_alone(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    model: type[Model],
+    lookup: dict[str, object],
+    remove: Callable[[Path], None],
+    earlier_owner: str,
+) -> None:
+    other_repo = ContentRepoFactory() if earlier_owner == "another_repo" else None
+    everything = tmp_path / "everything"
+    everything.mkdir()
+    _write_source_with_one_of_each(everything)
+    _save_as(site, other_repo, everything)
+    unrelated = _write_loose_topic_source(
+        tmp_path / "unrelated", _SECOND_TOPIC_UUID, "Unrelated"
+    )
+
+    _save_as(site, ContentRepoFactory(), unrelated)
+
+    assert model._base_manager.get(site=site, **lookup).retired_at is None
+
+
+@pytest.mark.django_db
+def test_two_content_repos_saved_in_turn_keep_each_others_rows_live(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    first_repo, second_repo = ContentRepoFactory(), ContentRepoFactory()
+    first = _write_loose_topic_source(tmp_path / "first", TOPIC_UUID, "First")
+    second = _write_loose_topic_source(
+        tmp_path / "second", _SECOND_TOPIC_UUID, "Second"
+    )
+
+    _save_as(site, first_repo, first)
+    _save_as(site, second_repo, second)
+    _save_as(site, first_repo, first)
+    _save_as(site, second_repo, second)
+
+    assert Topic._base_manager.filter(retired_at__isnull=True).count() == 2
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_takes_over_a_row_that_had_no_owner(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    source = _write_loose_topic_source(tmp_path / "source", TOPIC_UUID, "Topic")
+    _save_as(site, None, source)
+
+    _save_as(site, content_repo, source)
+
+    assert _owner_of(site, Topic._base_manager.get(pk=TOPIC_UUID)) == content_repo
+
+
+@pytest.mark.django_db
+def test_saving_the_same_source_as_the_same_repo_twice_leaves_one_ownership_per_row(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    source = tmp_path / "source"
+    source.mkdir()
+    _write_source_with_one_of_each(source)
+
+    _save_as(site, content_repo, source)
+    first_count = ContentOwnership._base_manager.filter(site=site).count()
+    _save_as(site, content_repo, source)
+
+    assert ContentOwnership._base_manager.filter(site=site).count() == first_count
+
+
+@pytest.mark.django_db
+def test_whole_site_save_after_a_repo_save_keeps_owners_and_retires_site_wide(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    source = tmp_path / "source"
+    source.mkdir()
+    _write_topic(source, "one.md", "One", TOPIC_UUID)
+    _write_topic(source, "two.md", "Two", _SECOND_TOPIC_UUID)
+    _save_as(site, content_repo, source)
+    (source / "two.md").unlink()
+
+    save_content_to_db(
+        source,
+        site.name,
+        retire_missing=True,
+        source_commits=[SourceCommit(path=source, repo_path="", commit="abc")],
+    )
+
+    assert (
+        _owner_of(site, Topic._base_manager.get(pk=TOPIC_UUID)),
+        Topic._base_manager.get(pk=_SECOND_TOPIC_UUID).is_retired,
+        ContentSave.objects.get().content_repo,
+    ) == (content_repo, True, None)
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_that_fails_after_the_claim_leaves_no_ownership(
+    site: Site, mock_site_context: Site, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _write_loose_topic_source(tmp_path / "source", TOPIC_UUID, "Topic")
+    monkeypatch.setattr(
+        ContentSaveSource.objects,
+        "bulk_create",
+        Mock(side_effect=RuntimeError("storage went away")),
+    )
+
+    with pytest.raises(RuntimeError, match="storage went away"):
+        save_content_to_db(
+            source,
+            site.name,
+            retire_missing=True,
+            content_repo=ContentRepoFactory(),
+            source_commits=[SourceCommit(path=source, repo_path="", commit="abc")],
+        )
+
+    assert ContentOwnership._base_manager.count() == 0
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_of_another_site_is_refused(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    other_site = SiteFactory(name="Other site")
+    foreign_repo = ContentRepoFactory(site=other_site, name="Foreign repo")
+    source = _write_loose_topic_source(tmp_path / "source", TOPIC_UUID, "Topic")
+
+    with pytest.raises(CommandError, match="Foreign repo") as exc_info:
+        _save_as(site, foreign_repo, source)
+
+    assert (site.name in str(exc_info.value), Topic._base_manager.count()) == (True, 0)
+
+
+@pytest.mark.django_db
+def test_command_refuses_an_unknown_content_repo_and_lists_the_sites_repos(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    ContentRepoFactory(name="Zebra")
+    ContentRepoFactory(name="Algebra")
+    source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
+
+    with pytest.raises(CommandError, match="Algebra") as exc_info:
+        _save_from_repos(site, source, content_repo=ContentRepo(name="Missing"))
+
+    message = str(exc_info.value)
+    assert (
+        "Missing" in message,
+        message.index("Algebra") < message.index("Zebra"),
+    ) == (True, True)
+
+
+@pytest.mark.django_db
+def test_command_refuses_a_content_repo_named_only_on_another_site_without_listing_it(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    ContentRepoFactory(site=SiteFactory(name="Other site"), name="Elsewhere")
+    source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
+
+    with pytest.raises(CommandError) as exc_info:
+        _save_from_repos(site, source, content_repo=ContentRepo(name="Elsewhere"))
+
+    assert str(exc_info.value).count("Elsewhere") == 1
+
+
+@pytest.mark.django_db
+def test_command_gives_every_row_of_two_source_paths_the_one_owner(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    first = _commit_tree(tmp_path / "first", {"a.md": _topic_text("A", TOPIC_UUID)})
+    second = _commit_tree(
+        tmp_path / "second", {"b.md": _topic_text("B", _SECOND_TOPIC_UUID)}
+    )
+
+    _save_from_repos(site, first, second, content_repo=content_repo)
+
+    assert {_owner_of(site, topic) for topic in Topic._base_manager.all()} == {
+        content_repo
+    }
+
+
+@pytest.mark.django_db
+def test_command_records_the_content_repo_on_the_content_save(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
+
+    _save_from_repos(site, source, content_repo=content_repo)
+
+    assert ContentSave.objects.get().content_repo == content_repo
+
+
+@pytest.mark.django_db
+def test_command_output_does_not_contain_the_content_repos_token(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    content_repo = ContentRepoFactory(token="s3cret-token")
+    source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
+
+    _save_from_repos(site, source, content_repo=content_repo)
+
+    captured = capsys.readouterr()
+    assert "s3cret-token" not in captured.out + captured.err

@@ -3,6 +3,8 @@ from django.utils import timezone
 
 from freedom_ls.site_aware_models.models import SiteAwareModel
 
+from .content_repos import ContentRepo
+
 
 class ContentSave(SiteAwareModel):
     """One successful run of content_save for one site."""
@@ -11,6 +13,14 @@ class ContentSave(SiteAwareModel):
     # True when the run wrote uuids into the source files: the recorded commits
     # were read before the run and do not contain those uuids.
     generate_uuids = models.BooleanField()
+    # The repo the save ran as; null for a whole-site save.
+    content_repo = models.ForeignKey(
+        ContentRepo,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="content_saves",
+    )
 
     def __str__(self) -> str:
         return f"Content save {self.saved_at:%Y-%m-%d %H:%M}"
