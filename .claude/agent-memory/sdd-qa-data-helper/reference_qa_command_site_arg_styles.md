@@ -10,7 +10,6 @@ routinely write `qa_x DemoDev` for all of them; two of the popular ones then
 exit 2 with `Error: Got unexpected extra argument (DemoDev)`.
 
 POSITIONAL `SITE_NAME` (`@click.argument("site_name")`):
-`qa_create_large_cohort` (required),
 `qa_create_empty_learner_cohort` (required), `qa_create_deadline_overrides`
 (required), `qa_create_soft_deadline` (required), `qa_create_course_visibility`
 (default DemoDev), `qa_create_course_access_types` (default DemoDev),
@@ -53,8 +52,8 @@ Required-option surprises:
   `demodev_quizqa@email.com` has ZERO cohort memberships, so the command cannot
   reach them at all as written; a nonexistent/empty cohort exits with
   `No learners found in cohort '<name>'.`
-- `qa_create_large_cohort` takes `--course-slug` (repeatable, OPTIONAL); without
-  it the cohort has 25 learners but zero course registrations, so the educator
+- `qa_create_bulk_learners --cohort-name X` takes `--course-slug` (repeatable, OPTIONAL); without
+  it the cohort has its learners but zero course registrations, so the educator
   course-progress matrix has nothing to show.
 
 Cohort defaults: `QA Progress Demo Cohort` (9 learners),

@@ -169,7 +169,7 @@ Always **inspect the existing cohort first** — twice now the answer was "alrea
 nothing".
 
 The **terminology-rename (learner_*) browser QA run** was set up once (Aug 2026). Full recipe in
-[[reference_demodev_s1_fixture_collisions]]; the run is: `qa_create_large_cohort DemoDev --course-slug functionality-demo-course-parts`,
+[[reference_demodev_s1_fixture_collisions]]; the run is: `qa_create_bulk_learners --site-name DemoDev --count 25 --cohort-name "QA Large Cohort" --course-slug functionality-demo-course-parts`,
 `qa_create_empty_learner_cohort DemoDev --course-slug functionality-demo-course-parts`,
 `qa_create_rich_dashboard_learner DemoDev`, `qa_create_course_player_learner DemoDev`,
 `qa_create_organisation_scenarios --site-name DemoDev`,

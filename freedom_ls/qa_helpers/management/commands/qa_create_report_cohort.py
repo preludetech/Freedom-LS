@@ -2,7 +2,7 @@
 
 Written for the cohort progress report QA matrix, which needs cohorts of very
 different sizes whose learners carry *genuinely scored* quiz attempts. The
-existing helpers cannot do this: ``qa_create_large_cohort`` leaves every learner
+existing helpers cannot do this: ``qa_create_bulk_learners`` leaves every learner
 with zero progress, so every quiz column, at-risk flag and confusion tally in
 the report comes out empty.
 
