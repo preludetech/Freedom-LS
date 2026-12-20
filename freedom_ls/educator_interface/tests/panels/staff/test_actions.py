@@ -4293,9 +4293,6 @@ def test_a_server_opened_change_role_form_with_an_error_focuses_the_summary(
     assert _autofocused(dialog) == ["summary"]
 
 
-# edit roles
-
-
 def _edit_roles_url(organisation: Organisation) -> str:
     return _interface_url(organisation.slug, "staff/__actions/edit_roles")
 
