@@ -6792,7 +6792,7 @@ def test_run_that_sweeps_a_course_the_guard_missed_is_refused_and_rolled_back(
     _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
     monkeypatch.setattr(
         "freedom_ls.content_engine.management.commands.content_save._refuse_course_retire",
-        lambda site, sources: None,
+        lambda site, sources, content_repo=None: None,
     )
 
     with pytest.raises(CommandError, match="Solo course"):
@@ -8291,3 +8291,183 @@ def test_command_output_does_not_contain_the_content_repos_token(
 
     captured = capsys.readouterr()
     assert "s3cret-token" not in captured.out + captured.err
+
+
+def _write_image_source(root: Path, content: bytes) -> Path:
+    (root / "images").mkdir(parents=True)
+    (root / "images" / "a.png").write_bytes(content)
+    return root
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
+def test_save_as_a_content_repo_refuses_a_live_row_another_repo_owns(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    model: type[Model],
+    lookup: dict[str, object],
+    remove: Callable[[Path], None],
+) -> None:
+    repo_a = ContentRepoFactory(name="Repo A")
+    _write_source_with_one_of_each(tmp_path)
+    _save_as(site, repo_a, tmp_path)
+    row = model._base_manager.get(site=site, **lookup)
+
+    with pytest.raises(CommandError) as exc_info:
+        _save_as(site, ContentRepoFactory(name="Repo B"), tmp_path)
+
+    message = str(exc_info.value)
+    named = row.file_path if isinstance(row, File) else str(row.pk)
+    assert (named in message, "Repo A" in message) == (True, True)
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_refuses_a_foreign_row_before_writing_anything(
+    site: Site, mock_site_context: Site, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_a = ContentRepoFactory()
+    first = _write_loose_topic_source(tmp_path / "first", TOPIC_UUID, "First")
+    _save_as(site, repo_a, first)
+    second = _write_loose_topic_source(tmp_path / "second", TOPIC_UUID, "First")
+    _write_topic(second, "new.md", "New", _SECOND_TOPIC_UUID)
+    ownership_before = list(
+        ContentOwnership._base_manager.values_list("object_id", "content_repo_id")
+    )
+    sent: list[Path] = []
+    monkeypatch.setattr(
+        "freedom_ls.content_engine.management.commands.content_save.save_file_to_db",
+        lambda file_path, *args: sent.append(file_path),
+    )
+
+    with pytest.raises(CommandError):
+        _save_as(site, ContentRepoFactory(), second)
+
+    assert (
+        Topic._base_manager.filter(pk=_SECOND_TOPIC_UUID).count(),
+        sent,
+        list(
+            ContentOwnership._base_manager.values_list("object_id", "content_repo_id")
+        ),
+    ) == (0, [], ownership_before)
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_refuses_a_file_another_repo_owns_and_keeps_its_bytes(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    repo_a = ContentRepoFactory(name="Repo A")
+    _save_as(site, repo_a, _write_image_source(tmp_path / "a", b"bytes of a"))
+    stored = File._base_manager.get(site=site, file_path="images/a.png")
+    name, data = stored.file.name, stored.file.read()
+
+    with pytest.raises(CommandError, match=r"images/a\.png") as exc_info:
+        _save_as(
+            site,
+            ContentRepoFactory(),
+            _write_image_source(tmp_path / "b", b"bytes of b"),
+        )
+
+    after = File._base_manager.get(site=site, file_path="images/a.png")
+    assert ("Repo A" in str(exc_info.value), after.file.name, after.file.read()) == (
+        True,
+        name,
+        data,
+    )
+
+
+@pytest.mark.django_db
+def test_save_as_a_content_repo_matches_an_upper_case_uuid_to_the_owned_row(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    first = _write_loose_topic_source(tmp_path / "first", TOPIC_UUID, "First")
+    _save_as(site, ContentRepoFactory(name="Repo A"), first)
+    second = _write_loose_topic_source(tmp_path / "second", TOPIC_UUID.upper(), "First")
+
+    with pytest.raises(CommandError, match="Repo A"):
+        _save_as(site, ContentRepoFactory(), second)
+
+
+@pytest.mark.django_db
+def test_a_row_retired_by_one_repo_is_live_and_owned_by_the_repo_that_saves_it(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    repo_a, repo_b = ContentRepoFactory(), ContentRepoFactory()
+    source = _write_loose_topic_source(tmp_path / "source", TOPIC_UUID, "Topic")
+    other = _write_loose_topic_source(tmp_path / "other", _SECOND_TOPIC_UUID, "Other")
+    _save_as(site, repo_a, source)
+    _save_as(site, repo_a, other)
+    assert Topic._base_manager.get(pk=TOPIC_UUID).is_retired
+
+    _save_as(site, repo_b, source)
+
+    topic = Topic._base_manager.get(pk=TOPIC_UUID)
+    assert (topic.retired_at, _owner_of(site, topic)) == (None, repo_b)
+
+
+def _save_guarded_as(
+    site: Site, content_repo: ContentRepo | None, source: Path, **options: bool
+) -> None:
+    save_content_to_db(
+        source, site.name, retire_missing=True, content_repo=content_repo, **options
+    )
+
+
+@pytest.mark.django_db
+def test_course_retire_guard_refuses_a_missing_course_the_repo_owns(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    _write_source_with_one_of_each(tmp_path)
+    _save_guarded_as(site, content_repo, tmp_path)
+    _remove_path("solo")(tmp_path)
+
+    with pytest.raises(CommandError, match="--allow-course-retire"):
+        _save_guarded_as(site, content_repo, tmp_path)
+
+    assert Course._base_manager.get(pk=SOLO_COURSE_UUID).retired_at is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("earlier_owner", ["another_repo", "no_repo"])
+def test_course_retire_guard_ignores_a_course_the_repo_does_not_own(
+    site: Site, mock_site_context: Site, tmp_path: Path, earlier_owner: str
+) -> None:
+    other_repo = ContentRepoFactory() if earlier_owner == "another_repo" else None
+    everything = tmp_path / "everything"
+    everything.mkdir()
+    _write_source_with_one_of_each(everything)
+    _save_guarded_as(site, other_repo, everything)
+    unrelated = _write_loose_topic_source(
+        tmp_path / "unrelated", _SECOND_TOPIC_UUID, "Unrelated"
+    )
+
+    _save_guarded_as(site, ContentRepoFactory(), unrelated)
+
+    assert Course._base_manager.get(pk=SOLO_COURSE_UUID).retired_at is None
+
+
+@pytest.mark.django_db
+def test_allow_course_retire_lets_a_repo_retire_a_course_it_owns(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    content_repo = ContentRepoFactory()
+    _write_source_with_one_of_each(tmp_path)
+    _save_guarded_as(site, content_repo, tmp_path)
+    _remove_path("solo")(tmp_path)
+
+    _save_guarded_as(site, content_repo, tmp_path, allow_course_retire=True)
+
+    assert Course._base_manager.get(pk=SOLO_COURSE_UUID).is_retired
+
+
+@pytest.mark.django_db
+def test_whole_site_save_is_not_refused_for_rows_a_repo_owns(
+    site: Site, mock_site_context: Site, tmp_path: Path
+) -> None:
+    _write_source_with_one_of_each(tmp_path)
+    _save_as(site, ContentRepoFactory(), tmp_path)
+
+    _save_as(site, None, tmp_path)
+
+    assert Topic._base_manager.get(pk=LOOSE_TOPIC_UUID).retired_at is None

@@ -1583,21 +1583,122 @@ def _course_retire_refusal(course_pks: Collection[uuid.UUID]) -> str:
     )
 
 
-def _refuse_course_retire(site: Site, sources: Sequence[_ParsedSource]) -> None:
-    """Refuse a run whose source paths lack a live course of the site."""
+def _refuse_course_retire(
+    site: Site,
+    sources: Sequence[_ParsedSource],
+    content_repo: ContentRepo | None = None,
+) -> None:
+    """Refuse a run whose source paths lack a live course: one the content repo owns
+    when there is one, else one of the site."""
     source_uuids = {
         item.uuid
         for source in sources
         for item in _items_of(source.all_parsed, CourseSchema)
         if item.uuid
     }
-    missing = (
-        Course._base_manager.filter(site=site, retired_at__isnull=True)
-        .exclude(pk__in=source_uuids)
-        .values_list("pk", flat=True)
+    live_courses = (
+        content_repo.live_rows(Course)
+        if content_repo is not None
+        else Course._base_manager.filter(site=site, retired_at__isnull=True)
     )
+    missing = live_courses.exclude(pk__in=source_uuids).values_list("pk", flat=True)
     if missing:
         raise CommandError(_course_retire_refusal(list(missing)))
+
+
+# The model each uuid-bearing document writes. COURSE_CATEGORIES is absent: that document
+# has no uuid of its own, its entries do.
+_MODEL_OF_CONTENT_TYPE: dict[SchemaContentType, type[Model]] = {
+    SchemaContentType.TOPIC: Topic,
+    SchemaContentType.ACTIVITY: Activity,
+    SchemaContentType.ARTICLE: Article,
+    SchemaContentType.COURSE: Course,
+    SchemaContentType.COURSE_PART: CoursePart,
+    SchemaContentType.FORM: Form,
+    SchemaContentType.FORM_PAGE: FormPage,
+    SchemaContentType.FORM_CONTENT: FormContent,
+    SchemaContentType.FORM_QUESTION: FormQuestion,
+}
+
+
+def _row_keys_in(sources: Sequence[_ParsedSource]) -> dict[type[Model], set[Hashable]]:
+    """What identifies each row the sources would write, as a save identifies it."""
+    keys: dict[type[Model], set[Hashable]] = defaultdict(set)
+    for source in sources:
+        keys[File].update(
+            _relative_to_source(source.path, file_path)
+            for file_path in source.all_files
+            if file_path not in source.content_files
+        )
+        for item in source.all_parsed:
+            # A file may write its uuid in upper case, which the database returns lower.
+            if isinstance(item, CourseCategories):
+                keys[CourseCategory].update(
+                    uuid.UUID(entry.uuid) for entry in item.categories if entry.uuid
+                )
+                continue
+            if item.uuid:
+                keys[_MODEL_OF_CONTENT_TYPE[item.content_type]].add(
+                    uuid.UUID(item.uuid)
+                )
+            keys[QuestionOption].update(
+                uuid.UUID(option.uuid)
+                for option in getattr(item, "options", None) or []
+                if option.uuid
+            )
+    return keys
+
+
+def _refuse_foreign_owned(
+    site: Site, content_repo: ContentRepo, sources: Sequence[_ParsedSource]
+) -> None:
+    """Refuse a run that would write a live row another content repo owns.
+
+    A retired row is not refused: claiming one is how content moves between repos.
+    """
+    keys = _row_keys_in(sources)
+    groups: list[tuple[str, list[str]]] = []
+    count = 0
+    for model in RETIRABLE_MODELS:
+        # A save has no request to take the site from, so the site is explicit.
+        live = {
+            row.pk: row
+            for row in model._base_manager.filter(
+                site=site,
+                retired_at__isnull=True,
+                **{f"{_key_field(model)}__in": keys[model]},
+            )
+        }
+        foreign = (
+            ContentOwnership.for_model(site, model)
+            .filter(object_id__in=live.keys())
+            .exclude(content_repo=content_repo)
+            .select_related("content_repo")
+            .order_by("content_repo__name", "object_id")
+        )
+        lines = []
+        for ownership in foreign:
+            row = live[ownership.object_id]
+            label = (
+                row.file_path
+                if isinstance(row, File)
+                else f"{getattr(row, 'title', None) or row} ({row.pk})"
+            )
+            lines.append(f"{label}, owned by {ownership.content_repo.name}")
+        if lines:
+            groups.append((f"{model.__name__}:", lines))
+            count += len(lines)
+    if not groups:
+        return
+    raise CommandError(
+        _refusal(
+            f"content_save would write {count} live row{'s' if count != 1 else ''} "
+            f"that another content repo owns, from content repo '{content_repo.name}'.",
+            groups,
+            "Remove these rows from this repo or from the repo that owns them, "
+            "then run again.",
+        )
+    )
 
 
 def _items_of[T: BaseBaseContentModel](
@@ -2171,9 +2272,11 @@ def _write_sources(
     if not generate_uuids:
         _refuse_missing_uuids(sources)
     _refuse_relative_path_collisions(sources)
+    if content_repo is not None:
+        _refuse_foreign_owned(site, content_repo, sources)
     refuse_course_retire = retire_missing and not allow_course_retire
     if refuse_course_retire:
-        _refuse_course_retire(site, sources)
+        _refuse_course_retire(site, sources, content_repo=content_repo)
 
     run_time = timezone.now()
     ledger = _RunLedger()
