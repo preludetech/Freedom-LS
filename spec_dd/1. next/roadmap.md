@@ -15,6 +15,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
 - 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
+- ⚪ Priority not set · `educator-interface-course-content-comments-1-comment-on-content` (Course content comments)
 
 ### Ready to start
 
@@ -63,7 +64,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
 - ⚪ Priority not set · `update_content_from_repos-2-save-from-admin` (Content repos)
-- ⚪ Priority not set · `educator-interface-course-content-comments-1-comment-on-content` (Course content comments)
 
 ### Waiting on a collision
 
@@ -585,9 +585,9 @@ Priority: ⚪ Priority not set
 
 Educators flag problems and request changes on course content; content maintainers triage them, in FLS or from the content repo. Parent: `educator-interface-course-content-comments`.
 
-### Ready to start
+### In progress
 
-- `educator-interface-course-content-comments-1-comment-on-content` — **ready** — Educators comment on a course, part, topic, form or form page from its outline row or Preview, and reply.
+- `educator-interface-course-content-comments-1-comment-on-content` — **in progress** — Educators comment on a course, part, topic, form or form page from its outline row or Preview, and reply.
 
 ### Blocked
 
