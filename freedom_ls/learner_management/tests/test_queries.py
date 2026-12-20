@@ -43,6 +43,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     CHANGE_LEARNER,
+    COHORT_ROLES,
     DELETE_COHORTMEMBERSHIP,
     VIEW_COHORT,
     VIEW_LEARNER,
@@ -97,6 +98,7 @@ from freedom_ls.learner_management.queries import (
     registered_course_pairs,
     roles_without_staff_membership,
     run_numbers,
+    shown_cohort_role,
     site_level_admins,
     staff_of,
     visible_staff,
@@ -179,6 +181,26 @@ def _backdate_cohort_registration(
     )
     registration.refresh_from_db()
     return registration
+
+
+def test_cohort_roles_are_the_staff_roles_held_on_a_cohort() -> None:
+    assert COHORT_ROLES == ("cohort_admin", "cohort_viewer")
+
+
+@pytest.mark.parametrize(
+    ("held", "expected"),
+    [
+        (set(), None),
+        ({"cohort_viewer"}, "cohort_viewer"),
+        ({"cohort_admin"}, "cohort_admin"),
+        ({"cohort_viewer", "cohort_admin"}, "cohort_admin"),
+        ({"organisation_admin"}, None),
+    ],
+)
+def test_shown_cohort_role_reads_both_cohort_roles_as_cohort_admin(
+    held: set[str], expected: str | None
+) -> None:
+    assert shown_cohort_role(held) == expected
 
 
 @pytest.mark.django_db

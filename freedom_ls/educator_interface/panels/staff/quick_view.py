@@ -7,7 +7,10 @@ from typing import TYPE_CHECKING, cast
 from panel_framework.quick_view import QuickView
 
 from freedom_ls.educator_interface.events import STAFF_CHANGED
-from freedom_ls.educator_interface.staff import current_role_entries
+from freedom_ls.educator_interface.staff import (
+    current_role_entries,
+    current_shown_cohort_roles,
+)
 from freedom_ls.educator_interface.user_display import email_below_name
 
 if TYPE_CHECKING:
@@ -36,8 +39,12 @@ class StaffQuickView(QuickView):
 
     def get_context_data(self) -> dict[str, object]:
         request = cast("OrganisationScopedRequest", self.request)
+        user = cast("User", self.instance)
         return {
-            "entries": current_role_entries(
-                cast("User", self.instance), request.organisation
-            )
+            "organisation_roles": [
+                entry
+                for entry in current_role_entries(user, request.organisation)
+                if entry.target == "organisation"
+            ],
+            "cohort_roles": current_shown_cohort_roles(user, request.organisation),
         }

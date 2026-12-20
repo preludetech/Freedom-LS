@@ -15,6 +15,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _staff_document,
     _staff_member_row,
 )
+from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
@@ -74,3 +75,36 @@ def test_a_role_with_no_recorded_grantor_reads_added_without_a_by_clause(
     assert "Added" in text
     assert " by " not in text
     assert "Not recorded" not in text
+
+
+@pytest.mark.django_db
+def test_the_quick_view_lists_organisation_roles_then_one_line_per_cohort(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    grantor = UserFactory(superuser=True)
+    user = UserFactory(email="many@example.com")
+    _hold(user, "organisation_admin", organisation, grantor)
+    _hold(user, "mark_moderator", organisation, grantor)
+    alpha = CohortFactory(organisation=organisation, name="Alpha")
+    bravo = CohortFactory(organisation=organisation, name="Bravo")
+    charlie = CohortFactory(organisation=organisation, name="Charlie")
+    _hold(user, "cohort_viewer", alpha, grantor)
+    _hold(user, "cohort_viewer", bravo, grantor)
+    _hold(user, "cohort_admin", bravo, grantor)
+    _hold(user, "cohort_viewer", charlie, grantor)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    text = _staff_quick_view_text(client, organisation, "many@example.com")
+
+    names = [
+        "Organisation admin",
+        "Mark moderator",
+        "Bravo, Cohort admin",
+        "Alpha, Cohort viewer",
+        "Charlie, Cohort viewer",
+    ]
+    positions = [text.index(name) for name in names]
+    assert positions == sorted(positions)
+    assert text.count("Bravo") == 1
+    assert "No roles yet" not in text

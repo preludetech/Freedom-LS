@@ -19,6 +19,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.staff import (
     RoleEntry,
+    shown_cohort_roles,
     staff_role_entries,
 )
 from freedom_ls.educator_interface.tests.helpers import (
@@ -72,6 +73,73 @@ def _loaded(user: User, organisation: Organisation) -> User:
         )
     ).get(pk=user.pk)
     return loaded
+
+
+@pytest.mark.django_db
+class TestShownCohortRoles:
+    def test_both_cohort_roles_on_one_cohort_show_once_as_cohort_admin(
+        self, mock_site_context: Site
+    ) -> None:
+        organisation = OrganisationFactory()
+        (cohort,) = _cohorts(organisation, "Cohort A")
+        user = UserFactory()
+        viewer_grantor = UserFactory(superuser=True)
+        admin_grantor = UserFactory(superuser=True)
+        with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+            assign_role(viewer_grantor, user, "cohort_viewer", cohort)
+        with time_machine.travel(datetime(2026, 2, 2, tzinfo=UTC), tick=False):
+            assign_role(admin_grantor, user, "cohort_admin", cohort)
+
+        (shown,) = shown_cohort_roles(_loaded(user, organisation), organisation.site)
+
+        assert shown.role == "cohort_admin"
+        assert shown.label == "Cohort A, Cohort admin"
+        assert shown.assigned_by == admin_grantor
+        assert shown.assigned_at == datetime(2026, 2, 2, tzinfo=UTC)
+
+    def test_cohort_admin_entries_come_first_then_cohort_viewer_each_by_name(
+        self, mock_site_context: Site
+    ) -> None:
+        organisation = OrganisationFactory()
+        alpha, bravo, charlie, delta = _cohorts(
+            organisation, "Alpha", "Bravo", "Charlie", "Delta"
+        )
+        user = UserFactory()
+        grantor = UserFactory(superuser=True)
+        assign_role(grantor, user, "cohort_viewer", alpha)
+        assign_role(grantor, user, "cohort_admin", delta)
+        assign_role(grantor, user, "cohort_viewer", bravo)
+        assign_role(grantor, user, "cohort_admin", charlie)
+
+        shown = shown_cohort_roles(_loaded(user, organisation), organisation.site)
+
+        assert [(s.cohort.name, s.role) for s in shown] == [
+            ("Charlie", "cohort_admin"),
+            ("Delta", "cohort_admin"),
+            ("Alpha", "cohort_viewer"),
+            ("Bravo", "cohort_viewer"),
+        ]
+
+    def test_an_inactive_cohort_is_labelled_inactive(
+        self, mock_site_context: Site
+    ) -> None:
+        organisation = OrganisationFactory()
+        cohort = CohortFactory(organisation=organisation, name="Old", is_active=False)
+        user = UserFactory()
+        assign_role(UserFactory(superuser=True), user, "cohort_viewer", cohort)
+
+        (shown,) = shown_cohort_roles(_loaded(user, organisation), organisation.site)
+
+        assert shown.label == "Old (inactive), Cohort viewer"
+
+    def test_organisation_roles_are_not_listed(self, mock_site_context: Site) -> None:
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        assign_role(
+            UserFactory(superuser=True), user, "organisation_admin", organisation
+        )
+
+        assert shown_cohort_roles(_loaded(user, organisation), organisation.site) == []
 
 
 @pytest.mark.django_db

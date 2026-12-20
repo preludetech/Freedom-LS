@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
@@ -91,6 +91,24 @@ type RoleTarget = Literal["organisation", "cohort"]
 def role_target(role: str) -> RoleTarget:
     """Where a staff role is held: on the organisation or on a cohort."""
     return "organisation" if role in ORGANISATION_ROLES else "cohort"
+
+
+#: The staff roles given on a cohort.
+COHORT_ROLES: tuple[str, ...] = tuple(
+    role for role in STAFF_ROLES if role_target(role) == "cohort"
+)
+
+
+def shown_cohort_role(held: Collection[str]) -> str | None:
+    """The one cohort role a person is shown as holding on a cohort, given the
+    cohort roles they hold there. Cohort admin includes Cohort viewer, so
+    holding both reads as Cohort admin."""
+    if "cohort_admin" in held:
+        return "cohort_admin"
+    for role in COHORT_ROLES:
+        if role in held:
+            return role
+    return None
 
 
 COURSE_NOT_OPEN_MESSAGE = "This course is not open to the organisation."

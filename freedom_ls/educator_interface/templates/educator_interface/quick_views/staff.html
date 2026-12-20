@@ -1,20 +1,27 @@
 {% comment %}
 The staff quick view. The staff member's name and email are the drawer's
-heading and subtitle, so the rows start at their roles: each role, where it
-applies and who added it and when, in the same row shape as the learner
-quick view's registrations. Context: entries (RoleEntry list).
+heading and subtitle, so the rows start at their roles: each organisation role,
+then each cohort with the one role shown on it, each with who added it and when.
+Context: organisation_roles (RoleEntry list), cohort_roles (ShownCohortRole list).
 {% endcomment %}
 <c-panel-definition-list columns="2">
     <c-panel-definition-row label="Roles" class="col-span-2">
         <ul class="list-none ml-0 space-y-2">
-            {% for entry in entries %}
+            {% for entry in organisation_roles %}
                 <li data-testid="quick-view-role">
                     <span class="block font-medium">{{ entry.display_name }}</span>
-                    <span class="block text-sm text-muted">{{ entry.full_scope }}</span>
+                    <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} by {{ entry.assigned_by.display_name }}{% endif %}</span>
+                </li>
+            {% endfor %}
+            {% for entry in cohort_roles %}
+                <li data-testid="quick-view-role">
+                    <span class="block font-medium">{{ entry.label }}</span>
                     <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} by {{ entry.assigned_by.display_name }}{% endif %}</span>
                 </li>
             {% empty %}
-                <li>No roles yet</li>
+                {% if not organisation_roles %}
+                    <li>No roles yet</li>
+                {% endif %}
             {% endfor %}
         </ul>
     </c-panel-definition-row>
