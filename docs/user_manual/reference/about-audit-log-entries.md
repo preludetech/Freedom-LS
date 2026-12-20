@@ -42,7 +42,7 @@ it.
 | Part | What it holds |
 | --- | --- |
 | When | The moment of the change. |
-| Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. The name is saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
+| Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. It shows under their current name while their account exists. The name is also saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
 | What | The kind of change, from the table below. |
 | Target | The learner, cohort, staff member, quiz attempt, organisation, messaging settings or Django admin record the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. An entry that belongs to no organisation shows **Site-wide** under its target. |
 | Description | A one-line summary of the details, for the kinds that have one. |
