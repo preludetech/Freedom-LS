@@ -23,3 +23,11 @@
 - **Tests:** not run (QA only).
 - **Next:** the user reviews `qa_report.md`.
 qa-base: 3e874c65513de8e9b8f3184f995ed6a8c6d04cd5
+
+## document
+
+- **Files:** `spec_dd/2. in progress/update_content_from_repos-1-repo-ownership/upgrade_notes.md` (one flag: `requires_migrations`, migration 0023); `docs/product/{admin-interface,content-editing-workflow,security-and-data-handling}.md`; `claude_plugins/fls-content/skills/conventions/SKILL.md` ("Removing content"); `docs/user_manual/reference/about-loading-course-content.md` (new "Several content repos on one site" section); the domain glossary's Content table (content repo, owner, repo-scoped save).
+- **Decisions:** the App map hook was skipped because the new code imports nothing outside `content_engine` and `site_aware_models`.
+- **Decisions:** the user-manual hook re-ran no flows. Ten flows share `content_save.py` or `docs/product/*` but show nothing new on screen. Re-running them, and writing a manual page for the Content repos admin, wait on the user; the "Decide whether…" todo lines it wrote were turned into questions.
+- **Tests:** not run (documentation only; the rebase's targeted tier selected nothing).
+- **Next:** `/sdd:review_pr`.

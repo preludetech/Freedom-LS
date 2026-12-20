@@ -18,23 +18,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (user) Decide whether add-media-to-a-topic needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
-- [ ] (user) Decide whether retire-content needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
-- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
-- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares docs/product/content-editing-workflow.md)
-- [ ] (user) Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
-- [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares docs/product/content-editing-workflow.md)
-- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares docs/product/content-editing-workflow.md)
-- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
-- [ ] (user) Decide whether question-bank-access needs /user-docs:document_flow (shares docs/product/security-and-data-handling.md)
-- [ ] (user) Decide whether set-a-deadline-policy needs /user-docs:document_flow (shares docs/product/admin-interface.md)
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (user) Document add-a-content-repo (the admin's Content repos add, change and delete pages, /admin/freedom_ls_content_engine/contentrepo/) with /user-docs:document_flow
-- [ ] (cmd) Add **content repo**, **owner** and **repo-scoped save** to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology and "Documentation and downstream" sections
+- [x] (cmd) Add **content repo**, **owner** and **repo-scoped save** to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology and "Documentation and downstream" sections
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
