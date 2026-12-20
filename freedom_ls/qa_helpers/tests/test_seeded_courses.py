@@ -14,6 +14,7 @@ from freedom_ls.content_engine.models import (
     File,
     Topic,
 )
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.form_engine.models import (
     Form,
     FormContent,
@@ -21,6 +22,7 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     FormQuestionVersion,
     FormStrategy,
+    save_question_version,
 )
 from freedom_ls.learner_progress.learning_time import (
     part_minimum_seconds,
@@ -154,6 +156,39 @@ def test_warehouse_induction_quiz_questions_have_saved_versions(mock_site_contex
 
     assert versions_before == 3
     assert _version_count(quiz) == 3
+
+
+def test_a_rebuild_saves_a_new_version_when_a_question_differs_from_its_latest(
+    mock_site_context,
+):
+    ensure_warehouse_induction_course(mock_site_context)
+    question = FormQuestion.objects.filter(
+        form_page__form__title="Knowledge Check"
+    ).order_by("pk")[0]
+    seeded_text = question.question
+    question.question = "Wording from an older seed"
+    question.save()
+    save_question_version(question, list(question.options.all()), "")
+
+    ensure_warehouse_induction_course(mock_site_context)
+
+    latest = FormQuestionVersion.unfiltered.filter(question=question).latest("number")
+    assert latest.question_text == seeded_text
+
+
+def test_a_rebuild_keeps_an_organisation_another_seed_opened_the_course_to(
+    mock_site_context,
+):
+    course = ensure_delivery_schedules_course(mock_site_context)
+    second = ensure_northwind_logistics(mock_site_context)
+    course.organisations.add(second)
+
+    ensure_delivery_schedules_course(mock_site_context)
+
+    assert set(course.organisations.values_list("slug", flat=True)) == {
+        YOUR_BRAND_SLUG,
+        second.slug,
+    }
 
 
 def _version_count(form: Form) -> int:

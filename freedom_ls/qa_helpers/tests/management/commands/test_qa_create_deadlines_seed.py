@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pytest_mock import MockerFixture
 
 from django.conf import settings
 from django.contrib.sites.models import Site
@@ -377,6 +378,23 @@ def test_rerun_leaves_three_pause_records_in_total(seeded_once):
     call_command("qa_create_deadlines_seed")
 
     # Assert
+    assert CoursePause._base_manager.count() == 3
+
+
+@pytest.mark.django_db
+def test_a_run_that_fails_while_pausing_leaves_the_next_run_to_build_the_pauses(
+    qa_site, mocker: MockerFixture
+):
+    mocker.patch(
+        "freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed.pause_course",
+        side_effect=RuntimeError("pause failed"),
+    )
+    with pytest.raises(RuntimeError):
+        call_command("qa_create_deadlines_seed")
+    mocker.stopall()
+
+    call_command("qa_create_deadlines_seed")
+
     assert CoursePause._base_manager.count() == 3
 
 

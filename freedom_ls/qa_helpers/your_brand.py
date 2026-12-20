@@ -23,9 +23,11 @@ YOUR_BRAND_LOGOS = logo_fixtures(_FIXTURES, "your-brand")
 def ensure_your_brand_organisation(site: Site) -> Organisation:
     """The "Your Brand" partner organisation, with its logos and bio.
 
-    Each field is set only when empty, so a logo someone replaced by hand survives a re-run.
-    Also fills the demo organisations' empty logos: ``content_save`` can create Northwind
-    Logistics without them, and a flow that seeds into Your Brand still shows its logo.
+    Each of Your Brand's fields is set only when empty, so a logo someone replaced by hand
+    survives a re-run. Also runs ``ensure_demo_organisations``, which creates any missing
+    demo organisation, sets its bio again and fills its empty logos: ``content_save`` can
+    create Northwind Logistics without logos, and a flow that seeds into Your Brand still
+    shows its logo.
     The slug is pinned to ``your-brand`` so a flow can always find it by slug.
     """
     organisation, _ = ensure_organisation(

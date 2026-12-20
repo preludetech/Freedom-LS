@@ -52,8 +52,8 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionOption,
     QuestionType,
+    save_question_version,
 )
-from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 
@@ -97,7 +97,7 @@ def _ensure_course(site: Site, title: str, slug: str, **fields: object) -> Cours
     for name, value in fields.items():
         setattr(course, name, value)
     course.save()
-    course.organisations.set([ensure_your_brand_organisation(site)])
+    course.organisations.add(ensure_your_brand_organisation(site))
     return course
 
 
@@ -291,6 +291,16 @@ def _ensure_option(
     return option
 
 
+def _save_question_versions(form: Form) -> None:
+    """A new saved version of each of the form's questions that differs from its
+    latest one, so an attempt's Paper reads the wording the seed set."""
+    questions = FormQuestion.objects.filter(form_page__form=form).prefetch_related(
+        "options"
+    )
+    for question in questions:
+        save_question_version(question, list(question.options.all()), "")
+
+
 def _ensure_questions(
     site: Site, form: Form, pages: Sequence[tuple[str, Sequence[QuestionSpec]]]
 ) -> None:
@@ -299,7 +309,7 @@ def _ensure_questions(
         page = _ensure_page(site, form, page_order, page_title)
         for question_order, spec in enumerate(questions):
             _ensure_question(site, page, question_order, spec)
-    save_missing_question_versions(form)
+    _save_question_versions(form)
 
 
 WAREHOUSE_INDUCTION_TITLE = "Warehouse Induction"
@@ -769,7 +779,7 @@ def ensure_safety_programme_application_course(site: Site) -> Course:
         description="A programme for people who want to take on a safety role.",
         application_form=application,
     )
-    course.organisations.set([ensure_your_brand_organisation(site)])
+    course.organisations.add(ensure_your_brand_organisation(site))
     return cast(Course, Course._base_manager.get(pk=course.pk))
 
 
@@ -1565,7 +1575,7 @@ def ensure_shipping_documents_course(site: Site) -> Course:
     _ensure_drawing_page(
         site, quiz, 1, "Papers for a shipment", 2, _SHIPMENT_PASSAGES_PAGE_CHILDREN
     )
-    save_missing_question_versions(quiz)
+    _save_question_versions(quiz)
     children: list[Topic | Form] = [topic, quiz]
     for order, child in enumerate(children):
         _place(site, course, child, order)

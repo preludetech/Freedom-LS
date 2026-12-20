@@ -52,7 +52,7 @@ import djclick as click
 from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -298,15 +298,11 @@ def _name_for(index: int, taken: set[tuple[str, str]]) -> tuple[str, str]:
     return _candidate_name(candidate)
 
 
-def names_taken_in(
-    organisation: Organisation, exclude_cohort: Cohort | None = None
-) -> set[tuple[str, str]]:
-    """First and last names of the organisation's learners, and of anyone using its email domain.
-
-    People already using the domain count so a seeded learner never lands on
-    the address of someone another seed made. ``exclude_cohort``'s own members
-    are left out, so building that cohort again picks the same names.
-    """
+def _people_taken_in(
+    organisation: Organisation, exclude_cohort: Cohort | None
+) -> QuerySet[User]:
+    """The organisation's learners and anyone using its email domain, less
+    ``exclude_cohort``'s own members."""
     people = User._base_manager.filter(
         Q(learner__organisation=organisation)
         | Q(
@@ -320,7 +316,34 @@ def names_taken_in(
                 "learner__user_id"
             )
         )
-    return set(people.values_list("first_name", "last_name"))
+    return people
+
+
+def names_taken_in(
+    organisation: Organisation, exclude_cohort: Cohort | None = None
+) -> set[tuple[str, str]]:
+    """First and last names of the organisation's learners, and of anyone using its email domain.
+
+    People already using the domain count so a seeded learner never lands on
+    the address of someone another seed made. ``exclude_cohort``'s own members
+    are left out, so building that cohort again picks the same names.
+    """
+    return set(
+        _people_taken_in(organisation, exclude_cohort).values_list(
+            "first_name", "last_name"
+        )
+    )
+
+
+def _emails_taken_in(organisation: Organisation, exclude_cohort: Cohort) -> set[str]:
+    """The lower-cased emails of the people ``names_taken_in`` names. Two names
+    can share an address once accents are dropped, so names alone miss them."""
+    return {
+        email.lower()
+        for email in _people_taken_in(organisation, exclude_cohort).values_list(
+            "email", flat=True
+        )
+    }
 
 
 def _learner_states(num_learners: int, num_flagged: int) -> list[str]:
@@ -730,10 +753,14 @@ def build_report_cohort(
     learners: list[tuple[User, str]] = []
     domain = organisation_email_domain(organisation)
     taken = names_taken_in(organisation, exclude_cohort=cohort)
+    taken_emails = _emails_taken_in(organisation, exclude_cohort=cohort)
     for index in range(num_learners):
-        first_name, last_name = _name_for(index, taken)
-        taken.add((first_name, last_name))
-        email = f"{email_local_part(first_name, last_name)}@{domain}"
+        email = ""
+        while not email or email in taken_emails:
+            first_name, last_name = _name_for(index, taken)
+            taken.add((first_name, last_name))
+            email = f"{email_local_part(first_name, last_name)}@{domain}"
+        taken_emails.add(email)
         user = _get_or_create_user(site, email, first_name, last_name)
         if not CohortMembership.objects.filter(
             learner__user=user, cohort=cohort, site=site

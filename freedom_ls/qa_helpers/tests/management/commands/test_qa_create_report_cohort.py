@@ -1,5 +1,7 @@
 """Report cohorts built in one organisation never share a person, and re-run safely."""
 
+from typing import cast
+
 import pytest
 
 from django.contrib.sites.models import Site
@@ -9,6 +11,7 @@ from freedom_ls.tests.app_guards import app_not_installed
 if app_not_installed("freedom_ls.qa_helpers"):
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -133,3 +136,28 @@ def test_nothing_the_seed_created_reads_as_test_data(
 
     users = User.objects.filter(learner__organisation=brand)
     assert identities_that_read_as_test_data(users, [cohort]) == []
+
+
+def test_a_name_whose_address_someone_else_holds_is_skipped(
+    mock_site_context: Site,
+) -> None:
+    brand = ensure_your_brand_organisation(mock_site_context)
+    holder = cast(
+        User,
+        UserFactory(
+            email="sanne.bergstrom@yourbrand.test",
+            password="their own password",  # pragma: allowlist secret
+            first_name="Sanne",
+            last_name="Bergstrom",
+        ),
+    )
+
+    cohort = _build(mock_site_context, "Autumn Cohort", 3, brand)
+
+    holder.refresh_from_db()
+    members = User.objects.filter(learner__cohortmembership__cohort=cohort)
+    assert (holder.check_password("their own password"), holder in members) == (
+        True,
+        False,
+    )
+    assert members.count() == 3

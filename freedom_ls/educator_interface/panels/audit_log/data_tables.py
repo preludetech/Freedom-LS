@@ -19,8 +19,20 @@ from panel_framework.tables import (
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.core.paginator import Page
-from django.db.models import Count, F, Min, Model, Q, QuerySet, Window
-from django.db.models.functions import RowNumber
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    F,
+    Min,
+    Model,
+    Q,
+    QuerySet,
+    Value,
+    When,
+    Window,
+)
+from django.db.models.functions import Concat, RowNumber, Trim
 from django.http import HttpRequest
 from django.utils import timezone
 
@@ -99,6 +111,29 @@ def actor_name(entry: AuditLogEntry) -> str:
     if entry.actor is not None:
         return entry.actor.display_name
     return entry.actor_label
+
+
+def _with_actor_sort_name(
+    entries: QuerySet[AuditLogEntry],
+) -> QuerySet[AuditLogEntry]:
+    """`entries` annotated with `actor_sort_name`: `actor_name` in SQL, so the
+    Who column sorts on the name its cells show."""
+    first = Trim("actor__first_name")
+    last = Trim("actor__last_name")
+    return entries.annotate(
+        actor_sort_name=Case(
+            When(actor__isnull=True, then=F("actor_label")),
+            When(
+                ~Q(actor__first_name__regex=r"^\s*$")
+                & ~Q(actor__last_name__regex=r"^\s*$"),
+                then=Concat(first, Value(" "), last),
+            ),
+            When(~Q(actor__first_name__regex=r"^\s*$"), then=first),
+            When(~Q(actor__last_name__regex=r"^\s*$"), then=last),
+            default=F("actor__email"),
+            output_field=CharField(),
+        )
+    )
 
 
 def _attach_people(
@@ -247,6 +282,12 @@ class AuditLogEntryTable(DataTable):
         return organisation_entries(request).select_related("actor")
 
     @classmethod
+    def filter_queryset(
+        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+    ) -> QuerySet:
+        return super().filter_queryset(request, _with_actor_sort_name(queryset), query)
+
+    @classmethod
     def get_rows(
         cls,
         request: HttpRequest,
@@ -332,7 +373,7 @@ class AuditLogEntryTable(DataTable):
                 header="Who",
                 template_name="educator_interface/data-table-cells/audit_who.html",
                 sortable=True,
-                sort_field="actor_label",
+                sort_field="actor_sort_name",
                 # A person's name keeps a readable width when a long What
                 # cell would otherwise squeeze the column.
                 cell_class="min-w-48 py-2",

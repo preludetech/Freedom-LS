@@ -71,6 +71,7 @@ import djclick as click
 from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -568,6 +569,9 @@ def _seed_pause_and_extension_states(
 
 @click.command()
 @seed_site_name_option(help="Site the data belongs to.")
+# One transaction: a later run skips the pause and extension learners once their records
+# exist, so a run that fails part way must leave none behind.
+@transaction.atomic
 def command(site_name: str) -> None:
     """Seed the deadlines QA run on SITE_NAME."""
     site = _get_site(site_name)
@@ -645,6 +649,7 @@ def command(site_name: str) -> None:
         (restored_registration, restored_record),
     )
 
+    pauses_built_now = pause_records is None
     if pause_records is None:
         pause_records = _seed_pause_and_extension_states(
             site, parts, organisation, pause_users, superuser
@@ -665,6 +670,11 @@ def command(site_name: str) -> None:
     ):
         click.echo(
             f"{label}: CourseProgress {record.pk} created_at {record.created_at}"
+        )
+    if not pauses_built_now:
+        click.echo(
+            "The pause and extension learners are left as an earlier run built them; "
+            "the ages below count from the day of that run."
         )
     click.echo(
         f"{PAUSED_EMAIL}: paused 2 days ago, planned resume 5 days from today; "

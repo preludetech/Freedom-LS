@@ -1004,6 +1004,31 @@ def test_the_audit_log_target_sort_orders_by_the_target_label(
 
 
 @pytest.mark.django_db
+def test_the_audit_log_who_sort_orders_by_the_name_the_cell_shows(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    renamed = cast(User, UserFactory(first_name="Zoe", last_name="Adams"))
+    AuditLogEntryFactory(target=organisation, actor=renamed, actor_label="Zoe Adams")
+    renamed.first_name = "Abby"
+    renamed.save()
+    AuditLogEntryFactory(
+        target=organisation,
+        actor=cast(User, UserFactory(first_name="Mia", last_name="Brown")),
+        actor_label="Mia Brown",
+    )
+    AuditLogEntryFactory(target=organisation, actor=None, actor_label="Kim Gone")
+
+    response = staff_client.get(
+        _audit_log_url(organisation), {"audit_log-sort": "actor_sort_name"}
+    )
+
+    rows = _audit_log_rows(lxml.html.fromstring(response.content))
+    names = [" ".join(row[1].split()[-2:]) for row in rows]
+    assert names == ["Abby Adams", "Kim Gone", "Mia Brown"]
+
+
+@pytest.mark.django_db
 def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_are(
     staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
 ) -> None:
