@@ -175,9 +175,9 @@ opens its quick view.
 
 ## Staff roles
 
-- On the Staff table, Deactivate role and Change cohorts sit on their role's line in their own
-  column; Add role and Deactivate staff member take the last column. "Deactivate role" and
-  "Deactivate staff member" each name their object.
+- On the Staff table, the Roles cell lists organisation roles by name, then one line per cohort
+  ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
+  place. Edit roles and Deactivate staff member take the last column, and each names its object.
 - Who added a role, and when, is in the staff member's quick view, not the row.
 - An organisation role in a cohort's Staff list reads "Organisation admin" and nothing more: no
   note saying it is set for the whole organisation, no link to Staff.

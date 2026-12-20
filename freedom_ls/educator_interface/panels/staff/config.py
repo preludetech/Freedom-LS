@@ -18,10 +18,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationSectionConfig,
 )
 from freedom_ls.educator_interface.panels.staff.actions import (
-    AddRoleAction,
     AddStaffMemberAction,
-    ChangeCohortsAction,
-    DeactivateRoleAction,
     DeactivateStaffMemberAction,
     EditRolesAction,
     ReactivateStaffMemberAction,
@@ -53,9 +50,6 @@ class StaffConfig(OrganisationSectionConfig, ListViewConfig):
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
         return [
             AddStaffMemberAction(),
-            AddRoleAction(),
-            DeactivateRoleAction(),
-            ChangeCohortsAction(),
             EditRolesAction(),
             DeactivateStaffMemberAction(),
             ReactivateStaffMemberAction(),

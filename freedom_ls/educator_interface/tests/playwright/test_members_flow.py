@@ -1,9 +1,9 @@
-"""E2E Playwright flow for the Staff list: add a user as a cohort admin on
-two cohorts, change their cohorts and remove the role, all through the native
-#app-modal. The refusals, headers and outcomes are covered by test_actions.py;
-what only a browser shows is the Alpine cohort checklist and role chooser, the
-dialog steps replacing one another inside the open modal, and the list behind
-it refreshing after each change.
+"""E2E Playwright flows for the Staff list: add a user as a cohort admin on
+two cohorts and edit a person's roles, all through the native #app-modal. The
+refusals, headers and outcomes are covered by test_actions.py; what only a
+browser shows is the Alpine cohort checklist and role chooser, the dialog steps
+replacing one another inside the open modal, and the list behind it refreshing
+after each change.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from .helpers import TOUCH_HEIGHT, interface_url
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
-def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
+def test_add_a_cohort_admin_refreshes_the_list(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
@@ -84,31 +84,8 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
 
     expect(modal).to_be_hidden()
     row = main.get_by_role("row").filter(has_text="Erin Existing")
-    expect(row.get_by_text("Cohort admin")).to_be_visible()
-    expect(row.get_by_text("Alpha Cohort")).to_be_visible()
-    expect(row.get_by_text("Beta Cohort")).to_be_visible()
-
-    row.get_by_role(
-        "link", name="Change Cohort admin cohorts for Erin Existing", exact=True
-    ).click()
-    modal.get_by_label("Beta Cohort").uncheck()
-    modal.get_by_role("button", name="Change cohorts", exact=True).click()
-    expect(modal.get_by_text("Deactivates on: Beta Cohort")).to_be_visible()
-    modal.get_by_role("button", name="Change cohorts", exact=True).click()
-
-    expect(modal).to_be_hidden()
-    expect(row.get_by_text("Alpha Cohort")).to_be_visible()
-    expect(row.get_by_text("Beta Cohort")).to_have_count(0)
-
-    row.get_by_role(
-        "link", name="Deactivate Cohort admin for Erin Existing", exact=True
-    ).click()
-    expect(modal.get_by_text("They lose")).to_be_visible()
-    modal.get_by_role("button", name="Deactivate", exact=True).click()
-
-    expect(modal).to_be_hidden()
-    expect(row.get_by_text("No roles yet")).to_be_visible()
-    expect(row.get_by_text("Cohort admin")).to_have_count(0)
+    expect(row.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
+    expect(row.get_by_text("Beta Cohort, Cohort admin")).to_be_visible()
 
     main.get_by_role("link", name="Add staff member", exact=True).first.click()
     combobox = modal.get_by_role("combobox", name="Email address")
@@ -131,15 +108,6 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     second_row = main.get_by_role("row").filter(has_text="Sam Second")
     expect(second_row.get_by_text("No roles yet")).to_be_visible()
 
-    second_row.get_by_role("link", name="Add role").locator(
-        "visible=true"
-    ).first.click()
-    modal.get_by_text("Cohort viewer", exact=True).click()
-    modal.get_by_label("Alpha Cohort").check()
-    modal.get_by_role("button", name="Next", exact=True).click()
-    modal.get_by_role("button", name="Confirm", exact=True).click()
-    expect(modal).to_be_hidden()
-    expect(second_row.get_by_text("Cohort viewer")).to_be_visible()
     page.wait_for_load_state("networkidle")
     assert failed == []
 
@@ -178,7 +146,7 @@ def test_staff_list_layout_flow(
     - row actions and the toolbar's Filter and Sort meet the 44px touch target
       at 375;
     - a nameless member's long email does not scroll a phone sideways;
-    - the change-cohorts dialog titled with a long email stays inside a 375px
+    - the Edit roles dialog titled with a long email stays inside a 375px
       viewport;
     - Clear filters after a no-match search empties the search box.
     """
@@ -240,9 +208,6 @@ def test_staff_list_layout_flow(
     vee_card = main.locator("li").filter(has_text="Vee Viewer")
     expect(vee_card).to_be_visible()
     for control in (
-        vee_card.get_by_role(
-            "link", name="Deactivate Cohort viewer for Vee Viewer", exact=True
-        ),
         vee_card.get_by_role("link", name="Deactivate Vee Viewer", exact=True),
         main.get_by_role("button", name="Filter"),
         main.get_by_role("button", name="Sort"),
@@ -265,23 +230,21 @@ def test_staff_list_layout_flow(
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(staff_url)
     main.get_by_role(
-        "link",
-        name=f"Change Cohort viewer cohorts for {nameless_viewer.email}",
-        exact=True,
-    ).first.click()
+        "link", name=f"Edit roles for {nameless_viewer.email}", exact=True
+    ).locator("visible=true").first.click()
     modal = page.locator("#app-modal")
     expect(
-        modal.get_by_role("heading", name=f"Change cohorts for {nameless_viewer.email}")
+        modal.get_by_role("heading", name=f"Edit roles for {nameless_viewer.email}")
     ).to_be_visible()
     assert_no_horizontal_overflow(page)
     box = modal.bounding_box()
     assert box is not None
-    assert box["x"] >= 0, "change-cohorts dialog off the left edge at 375px"
+    assert box["x"] >= 0, "Edit roles dialog off the left edge at 375px"
     assert box["x"] + box["width"] <= 375, (
-        "change-cohorts dialog past the right edge at 375px"
+        "Edit roles dialog past the right edge at 375px"
     )
     assert modal.evaluate("el => el.scrollWidth <= el.clientWidth"), (
-        "change-cohorts dialog scrolls sideways at 375px"
+        "Edit roles dialog scrolls sideways at 375px"
     )
 
     # The search box survives the region swap, so the server's empty value has
@@ -444,8 +407,7 @@ def test_edit_roles_changes_a_cohort_removes_another_and_ticks_an_organisation_r
 
     expect(modal).to_be_hidden()
     expect(row.get_by_text("Mark moderator")).to_be_visible()
-    expect(row.get_by_text("Cohort admin")).to_be_visible()
-    expect(row.get_by_text("Alpha Cohort")).to_be_visible()
+    expect(row.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
     expect(row.get_by_text("Beta Cohort")).to_have_count(0)
 
 

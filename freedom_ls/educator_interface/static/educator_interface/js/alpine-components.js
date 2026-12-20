@@ -146,6 +146,23 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // The folded part of a staff member's cohort lines in the Staff table. The
+    // toggle opens and closes it; the button's text and aria-expanded follow.
+    // data-count is the number of cohorts the button offers to show.
+    Alpine.data("cohortLineList", () => ({
+        open: false,
+
+        toggle() {
+            this.open = !this.open;
+        },
+
+        get toggleLabel() {
+            return this.open
+                ? "Show fewer"
+                : "Show all " + this.$root.dataset.count + " cohorts";
+        },
+    }));
+
     // A cohort checklist. A row shows when its name contains the search text
     // and, in a form with role radios, the chosen role is one of the roles the
     // row is offered for (data-roles). A row that is not offered is also

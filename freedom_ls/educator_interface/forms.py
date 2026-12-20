@@ -555,17 +555,6 @@ class ChangeRoleForm(forms.Form):
         cast(forms.ChoiceField, self.fields["new_role"]).choices = roles
 
 
-class CohortSetForm(forms.Form):
-    """The cohorts a role should cover after the change, among the ones
-    offered. An empty selection is valid: it means remove the role."""
-
-    cohorts = forms.ModelMultipleChoiceField(
-        queryset=Cohort.objects.none(),
-        required=False,
-        widget=forms.CheckboxSelectMultiple,
-    )
-
-
 class EducatorReasonForm(ReasonForm):
     """The reason dialog's form, with the help text that tells an educator who
     sees the reason."""

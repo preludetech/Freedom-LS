@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import lxml.html
 import pytest
@@ -11,7 +11,6 @@ import time_machine
 
 from django.contrib.sites.models import Site
 from django.db.models import Prefetch
-from django.template.loader import render_to_string
 from django.test import Client
 from django.urls import reverse
 
@@ -166,44 +165,15 @@ class TestRoleEntryScope:
         assert entry.target == "organisation"
         assert entry.scope == "Whole organisation"
 
-    @pytest.mark.parametrize(
-        ("names", "expected"),
-        [
-            (["Alpha"], "Alpha"),
-            (["Alpha", "Bravo"], "Alpha, Bravo"),
-            (["Alpha", "Bravo", "Charlie", "Delta"], "Alpha, Bravo +2 more"),
-        ],
-    )
-    def test_a_cohort_role_names_the_first_two_cohorts(
-        self, mock_site_context: Site, names: list[str], expected: str
-    ) -> None:
-        cohorts = _cohorts(OrganisationFactory(), *names)
+    def test_a_cohort_role_names_every_cohort(self, mock_site_context: Site) -> None:
+        cohorts = _cohorts(OrganisationFactory(), "Alpha", "Bravo", "Charlie", "Delta")
 
-        assert _entry("cohort_admin", *cohorts).scope == expected
+        assert _entry("cohort_admin", *cohorts).scope == "Alpha, Bravo, Charlie, Delta"
 
     def test_an_inactive_cohort_is_marked(self, mock_site_context: Site) -> None:
         cohort = CohortFactory(name="Alpha", is_active=False)
 
         assert _entry("cohort_viewer", cohort).scope == "Alpha (inactive)"
-
-    def test_the_full_scope_names_every_cohort(self, mock_site_context: Site) -> None:
-        cohorts = _cohorts(OrganisationFactory(), "Alpha", "Bravo", "Charlie")
-
-        assert _entry("cohort_admin", *cohorts).full_scope == "Alpha, Bravo, Charlie"
-
-    def test_the_full_scope_marks_an_inactive_cohort(
-        self, mock_site_context: Site
-    ) -> None:
-        """The quick view lists full_scope, and it left "(inactive)" off an
-        inactive cohort's name."""
-        organisation = OrganisationFactory()
-        active = CohortFactory(organisation=organisation, name="Alpha")
-        inactive = CohortFactory(organisation=organisation, name="Old", is_active=False)
-
-        assert (
-            _entry("cohort_viewer", active, inactive).full_scope
-            == "Alpha, Old (inactive)"
-        )
 
 
 @pytest.mark.django_db
@@ -306,39 +276,6 @@ class TestMemberRoleEntries:
             staff_role_entries(loaded, mock_site_context)
 
 
-@pytest.mark.django_db
-def test_the_organisation_log_shows_a_role_removed_through_the_action(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Cohort A")
-    user = UserFactory()
-    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
-
-    staff_client.post(
-        reverse(
-            "educator_interface:interface",
-            kwargs={
-                "organisation_slug": organisation.slug,
-                "path_string": "staff/__actions/deactivate_role",
-            },
-        ),
-        {"user": str(user.pk), "role": "cohort_admin"},
-        HTTP_HX_REQUEST="true",
-    )
-    response = staff_client.get(
-        reverse(
-            "educator_interface:interface",
-            kwargs={
-                "organisation_slug": organisation.slug,
-                "path_string": "audit-log",
-            },
-        )
-    )
-
-    assert "Cohort admin on Cohort A" in response.content.decode()
-
-
 def _staff_page(
     client: Client, organisation: Organisation, query: str = ""
 ) -> lxml.html.HtmlElement:
@@ -391,7 +328,7 @@ def test_a_member_rows_deactivate_trigger_names_the_member(
     cell = button.xpath("ancestor::td")[0]
     assert cell.getnext() is None
     headers = [th.text_content().strip() for th in document.cssselect("thead th")]
-    assert headers[-3:] == ["Roles", "Role actions", "Staff member actions"]
+    assert headers[-2:] == ["Roles", "Staff member actions"]
 
 
 @pytest.mark.django_db
@@ -594,52 +531,16 @@ def test_row_action_buttons_are_small_and_sit_in_an_actions_wrapper(
 
 
 def _row_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
-    """The labels of the row-level triggers for `user`, in page order. Role
-    entries' own buttons carry a `role=` parameter and are left out."""
+    """The labels of the row-level triggers for `user`, in page order."""
     return [
         button.text_content().strip()
         for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
         if f"user={user.pk}" in trigger_url(button)
-        and "role=" not in trigger_url(button)
-    ]
-
-
-def _role_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
-    """The labels of the buttons on `user`'s role entries, in page order."""
-    return [
-        button.text_content().strip()
-        for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
-        if f"user={user.pk}" in trigger_url(button) and "role=" in trigger_url(button)
     ]
 
 
 @pytest.mark.django_db
-def test_a_cohort_admin_gets_role_buttons_only_on_roles_held_on_their_cohorts(
-    mock_site_context, logged_in_client
-) -> None:
-    organisation = OrganisationFactory()
-    own = CohortFactory(organisation=organisation)
-    foreign = CohortFactory(organisation=organisation)
-    grantor = UserFactory(superuser=True)
-    viewer = UserFactory(staff=True)
-    assign_role(grantor, viewer, "cohort_admin", own)
-    assign_role(grantor, viewer, "organisation_staff_roles_viewer", organisation)
-    near = UserFactory()
-    assign_role(grantor, near, "cohort_viewer", own)
-    assign_role(grantor, near, "cohort_viewer", foreign)
-    far = UserFactory()
-    assign_role(grantor, far, "cohort_viewer", foreign)
-
-    document = _staff_page(logged_in_client(viewer), organisation)
-
-    assert (_role_triggers(document, near), _role_triggers(document, far)) == (
-        ["Deactivate role", "Change cohorts"],
-        [],
-    )
-
-
-@pytest.mark.django_db
-def test_add_role_is_the_first_row_trigger(staff_client: Client) -> None:
+def test_edit_roles_is_the_first_row_trigger(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     member = UserFactory()
     assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
@@ -648,13 +549,12 @@ def test_add_role_is_the_first_row_trigger(staff_client: Client) -> None:
 
     assert _row_triggers(document, member) == [
         "Edit roles",
-        "Add role",
         "Deactivate staff member",
     ]
 
 
 @pytest.mark.django_db
-def test_an_inactive_staff_members_row_offers_add_role(staff_client: Client) -> None:
+def test_an_inactive_staff_members_row_offers_reactivate(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     member = UserFactory()
     assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
@@ -671,13 +571,12 @@ def test_an_inactive_staff_members_row_offers_add_role(staff_client: Client) -> 
 
     assert _row_triggers(document, member) == [
         "Edit roles",
-        "Add role",
         "Reactivate staff member",
     ]
 
 
 @pytest.mark.django_db
-def test_a_site_level_admins_row_offers_add_role_and_no_state_trigger(
+def test_a_site_level_admins_row_offers_edit_roles_and_no_state_trigger(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -689,76 +588,7 @@ def test_a_site_level_admins_row_offers_add_role_and_no_state_trigger(
 
     document = _staff_page(staff_client, organisation)
 
-    assert _row_triggers(document, site_admin) == ["Edit roles", "Add role"]
-
-
-def _two_role_member(organisation: Organisation) -> User:
-    member = cast(User, UserFactory(first_name="Oscar", last_name="Owner"))
-    grantor = UserFactory(superuser=True)
-    assign_role(grantor, member, "organisation_admin", organisation)
-    assign_role(
-        grantor, member, "cohort_viewer", CohortFactory(organisation=organisation)
-    )
-    return member
-
-
-@pytest.mark.django_db
-def test_a_staff_card_puts_each_roles_buttons_under_that_role(
-    staff_client: Client,
-) -> None:
-    """A card has no Role actions section: a person with two roles shows
-    which Deactivate role belongs to which role."""
-    organisation = OrganisationFactory()
-    member = _two_role_member(organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    (card,) = [
-        card
-        for card in document.cssselect("li.panel-data-table-card")
-        if f"user={member.pk}" in lxml.html.tostring(card).decode()
-    ]
-    assert "Role actions" not in card.text_content()
-    blocks = {
-        item.cssselect("span")[0].text_content().strip(): [
-            button.text_content().strip()
-            for button in item.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        ]
-        for item in card.cssselect("ul[aria-label='Roles'] > li")
-    }
-    assert blocks == {
-        "Organisation admin": ["Deactivate role"],
-        "Cohort viewer": ["Deactivate role", "Change cohorts"],
-    }
-
-
-def test_role_buttons_included_without_a_layout_stay_on_one_line() -> None:
-    """A template that includes the role buttons and names no layout gets
-    the one-line row, so an override written before the layout could be
-    chosen keeps its buttons level with their role."""
-    html = render_to_string("educator_interface/partials/staff_role_buttons.html", {})
-
-    (wrapper,) = lxml.html.fromstring(html).cssselect(".panel-data-table-actions")
-    assert "md:flex-nowrap" in wrapper.get("class", "").split()
-
-
-@pytest.mark.django_db
-def test_every_role_button_names_its_role_and_person(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    member = _two_role_member(organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    labels = {
-        button.get("aria-label")
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if f"user={member.pk}&role=" in trigger_url(button)
-    }
-    assert labels == {
-        "Deactivate Organisation admin for Oscar Owner",
-        "Deactivate Cohort viewer for Oscar Owner",
-        "Change Cohort viewer cohorts for Oscar Owner",
-    }
+    assert _row_triggers(document, site_admin) == ["Edit roles"]
 
 
 def _staff_table(organisation: Organisation, person: User) -> str:

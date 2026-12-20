@@ -1,0 +1,33 @@
+{% comment %}
+A staff member's roles as lines: the organisation roles by display name, then
+one line per cohort ("Cohort A, Cohort admin"). The first three cohort lines
+show. With more, the rest sit in a list that stays in the page, hidden until the
+button opens it, so they are there for assistive tech once opened. Context:
+object (the staff member), id_prefix (keeps the folded list's id unique when
+the table and the card layouts are both in the page), line_class (the width and text
+size of the list).
+{% endcomment %}
+{% with cohort_roles=object.shown_cohort_roles %}
+<div x-data="cohortLineList" data-count="{{ cohort_roles|length }}" data-name="{{ object.display_name }}" class="flex flex-col gap-1 {{ line_class }}">
+    <ul class="m-0 flex list-none flex-col gap-1 p-0">
+        {% for entry in object.role_entries %}
+            {% if entry.target == "organisation" %}
+                <li class="min-w-0 font-semibold text-on-surface break-words">{{ entry.display_name }}</li>
+            {% endif %}
+        {% endfor %}
+        {% for entry in cohort_roles|slice:":3" %}
+            <li class="min-w-0 text-on-surface break-words">{{ entry.label }}</li>
+        {% endfor %}
+    </ul>
+    {% if cohort_roles|length > 3 %}
+        <ul id="{{ id_prefix }}-folded-{{ object.pk }}" x-show="open" x-collapse x-cloak class="m-0 flex list-none flex-col gap-1 p-0">
+            {% for entry in cohort_roles|slice:"3:" %}
+                <li class="min-w-0 text-on-surface break-words">{{ entry.label }}</li>
+            {% endfor %}
+        </ul>
+        <div>
+            <c-panel-button type="button" variant="link" x-on:click="toggle" aria-expanded="false" x-bind:aria-expanded="open" aria-label="Show all {{ cohort_roles|length }} cohorts for {{ object.display_name }}" x-bind:aria-label="toggleLabel + ' for ' + $root.dataset.name" aria-controls="{{ id_prefix }}-folded-{{ object.pk }}"><span x-text="toggleLabel">Show all {{ cohort_roles|length }} cohorts</span></c-panel-button>
+        </div>
+    {% endif %}
+</div>
+{% endwith %}

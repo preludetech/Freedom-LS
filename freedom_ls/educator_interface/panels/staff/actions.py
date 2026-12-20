@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import NamedTuple, cast
+from typing import cast
 
 from panel_framework.actions import (
     REFRESH_SUBMIT_NAME,
@@ -20,7 +20,6 @@ from panel_framework.actions import (
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
-from django import forms
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import (
@@ -47,7 +46,6 @@ from freedom_ls.educator_interface.events import (
 from freedom_ls.educator_interface.forms import (
     AddStaffMemberForm,
     ChangeRoleForm,
-    CohortSetForm,
     StaffEmailForm,
 )
 from freedom_ls.educator_interface.panels.common.actions import (
@@ -81,7 +79,6 @@ from freedom_ls.educator_interface.user_display import email_below_name
 from freedom_ls.learner_management.capabilities import _active_role_assignments, can
 from freedom_ls.learner_management.models import (
     Cohort,
-    Learner,
     StaffMember,
 )
 from freedom_ls.learner_management.queries import (
@@ -128,27 +125,21 @@ __all__ = [
     "OUTSIDE_CHANGEABLE_MESSAGE",
     "REFUSAL_MESSAGES",
     "SEARCH_LISTBOX_ID",
-    "AddRoleAction",
     "AddStaffMemberAction",
     "AddStaffMemberToCohortAction",
-    "ChangeCohortsAction",
     "ChangeRoleAction",
-    "CohortChange",
     "CohortRoleAction",
-    "DeactivateRoleAction",
     "DeactivateStaffMemberAction",
     "EditRolesAction",
     "ReactivateStaffMemberAction",
     "RemoveStaffFromCohortAction",
     "RoleChangeStepsMixin",
     "StaffMemberStateAction",
-    "StaffRoleAction",
     "StaffRowMixin",
     "_entries_after",
     "_organisation",
     "_refused",
     "_staff_member_name",
-    "actionable_roles",
     "grantable_roles_for",
     "has_grantable_roles",
     "role_entries_shown_to",
@@ -198,24 +189,6 @@ def role_reach(request: HttpRequest, role: str) -> set[Cohort]:
             )
         )
     return cached[role]
-
-
-def actionable_roles(request: HttpRequest, entries: list[RoleEntry]) -> set[str]:
-    """The roles among `entries` the grantor may deactivate or change: an
-    organisation role they may give, and a cohort role held on at least one
-    cohort within their reach."""
-    grantable = {g.role for g in grantable_roles_for(request)}
-    return {
-        entry.role
-        for entry in entries
-        if entry.role in grantable
-        and (
-            entry.target == "organisation"
-            or any(
-                cohort in role_reach(request, entry.role) for cohort in entry.cohorts
-            )
-        )
-    }
 
 
 def role_entries_shown_to(
@@ -1271,50 +1244,6 @@ class EditRolesAction(
         return self._dispatch_step(ctx)
 
 
-class AddRoleAction(StaffRowMixin, AddStaffMemberAction):
-    """Gives one staff member another role, from their row. The person is
-    fixed by the `user` parameter, so the dialog opens at the role step and
-    the posted email is never read."""
-
-    label = "Add role"
-    action_name = "add_role"
-    variant = "secondary"
-    renders_in_footer = False
-    offers_no_role = False
-
-    def has_permission(self, ctx: PanelContext) -> bool:
-        return has_grantable_roles(ctx)
-
-    def _dialog_title(self, ctx: PanelContext) -> str:
-        return f"Add a role for {self._staff_member(ctx).display_name}"
-
-    def _fixed_person(self, ctx: PanelContext) -> User | None:
-        return self._staff_member(ctx)
-
-    def _posted(self, ctx: PanelContext) -> QueryDict:
-        posted = ctx.request.POST.copy()
-        posted["email"] = self._staff_member(ctx).email
-        return posted
-
-    def _match(self, ctx: PanelContext, email: str) -> User:
-        return self._staff_member(ctx)
-
-    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        person = self._staff_member(ctx)
-        form = AddStaffMemberForm(
-            None,
-            roles=[(g.role, g.role) for g in self._grantable(ctx)],
-            cohorts=self._cohort_choices(ctx),
-        )
-        form.fields["email"].initial = person.email
-        return self._role_step_context(ctx, person, form)
-
-    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        if not self._grantable(ctx):
-            return denied_response(ctx, self)
-        return self._submit(ctx)
-
-
 class AddStaffMemberToCohortAction(AddStaffMemberAction):
     """Add a staff member on a cohort's page, with the cohort fixed. It renders
     in the Settings tab's Staff panel header, beside the heading."""
@@ -1525,307 +1454,6 @@ class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
         except RoleChangeRefused as refused:
             return role_refusal_response(ctx, self, refused, user.display_name)
         return staff_member_changed_response(user, ctx)
-
-
-class StaffRoleAction(StaffRowMixin, ModalPanelAction):
-    """An action on one role entry of one staff member, named by the `user` and
-    `role` parameters. Renders per entry, never in the header. The target
-    is re-read on every request through staff_of, so a staff member who has
-    since lost every role, or a role no longer held, is a 404 that the
-    action route answers with its unavailable fragment."""
-
-    variant = "secondary"
-    renders_in_footer = False
-
-    def has_permission(self, ctx: PanelContext) -> bool:
-        return has_grantable_roles(ctx)
-
-    def get_capability(self, ctx: PanelContext) -> str | None:
-        role = _action_params(ctx.request).get("role", "")
-        if role in STAFF_ROLES:
-            return ASSIGN.format(role=role)
-        return ASSIGN.format(role="cohort_viewer")
-
-    def permission_object(self, ctx: PanelContext) -> Model | None:
-        return _organisation(ctx)
-
-    def _entries(self, ctx: PanelContext, user: User) -> list[RoleEntry]:
-        """Every role `user` holds here, loaded once per request."""
-        return current_role_entries(user, _organisation(ctx))
-
-    def _reach(self, ctx: PanelContext, role: str) -> set[Cohort]:
-        return role_reach(ctx.request, role)
-
-    def _entry(self, ctx: PanelContext, entries: list[RoleEntry]) -> RoleEntry:
-        """The entry the `role` parameter names, from `entries`."""
-        role = _action_params(ctx.request).get("role", "")
-        for entry in entries:
-            if entry.role == role:
-                return entry
-        raise Http404("The staff member does not hold this role")
-
-    def _readable(self, ctx: PanelContext, entry: RoleEntry) -> list[Cohort]:
-        """The entry's cohorts the viewer may read: all of them for someone
-        who may see staff roles, else the ones within their reach, which
-        that cohort's own Staff list already shows them."""
-        if may_see_staff_roles(ctx.request):
-            return list(entry.cohorts)
-        reach = self._reach(ctx, entry.role)
-        return [cohort for cohort in entry.cohorts if cohort in reach]
-
-
-class DeactivateRoleAction(EducatorReasonMixin, ConfirmAction, StaffRoleAction):
-    """Takes one role entry off a staff member: on the organisation, or on every
-    cohort of the entry the grantor can act on. A cohort outside the
-    grantor's reach keeps the role, and the dialog says so. An entry with no
-    cohort in reach has no trigger, and is a 404 dialog and a 403 submit."""
-
-    label = "Deactivate role"
-    action_name = "deactivate_role"
-    confirm_label = "Deactivate"
-    loading_text = "Deactivating…"
-    template_name = "educator_interface/modal/deactivate_role_confirmation.html"
-
-    def _split(
-        self, ctx: PanelContext, entry: RoleEntry
-    ) -> tuple[list[Cohort], list[Cohort]]:
-        """The entry's cohorts the grantor may act on, then the ones that stay."""
-        reach = self._reach(ctx, entry.role)
-        return (
-            [cohort for cohort in entry.cohorts if cohort in reach],
-            [cohort for cohort in entry.cohorts if cohort not in reach],
-        )
-
-    def _kept(
-        self,
-        ctx: PanelContext,
-        user: User,
-        removed: RoleEntry,
-        entries: list[RoleEntry],
-        possessive: str,
-    ) -> str:
-        """What the person keeps, in prose; `possessive` is "their", or "your"
-        when the viewer is removing their own role."""
-        organisation = _organisation(ctx)
-        kept = [
-            f"{entry.display_name} on {entry.scope}"
-            for entry in entries
-            if entry.role != removed.role
-        ]
-        has_learner = Learner.objects.filter(
-            organisation=organisation, user=user, is_active=True
-        ).exists()
-        parts = [f"{possessive} account", *kept]
-        if has_learner:
-            parts.append(f"{possessive} learner access in this organisation")
-        return join_prose(parts)
-
-    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
-        params = _action_params(ctx.request)
-        return {"user": params.get("user", ""), "role": params.get("role", "")}
-
-    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
-        organisation = _organisation(ctx)
-        site = organisation.site
-        grantor = cast("User", ctx.request.user)
-        user = self._staff_member(ctx)
-        entries = self._entries(ctx, user)
-        entry = self._entry(ctx, entries)
-        # A role the viewer cannot act on answers as one the person does not
-        # hold, so the response never confirms who holds it.
-        if entry.role not in actionable_roles(ctx.request, [entry]):
-            raise Http404("This role is not the grantor's to deactivate")
-        removed, staying = self._split(ctx, entry)
-        shows_roles = may_see_staff_roles(ctx.request)
-        is_self = user.pk == grantor.pk
-        shown_entries = role_entries_shown_to(ctx.request, entries)
-        description = get_role_config(site.name)[entry.role].description.rstrip(".")
-        return {
-            "staff_member": user,
-            "entry": entry,
-            "description": description,
-            "full_scope": (
-                "the whole organisation"
-                if entry.target == "organisation"
-                else join_prose([cohort.name for cohort in removed])
-            ),
-            "stays": (
-                join_prose([cohort.name for cohort in staying]) if shows_roles else ""
-            ),
-            "keeps": self._kept(
-                ctx, user, entry, shown_entries, "your" if is_self else "their"
-            ),
-            "is_self": is_self,
-            # Nothing else left here: the person stays on the staff list
-            # with no roles, which a site-level admin's dialog says.
-            "last_role": not staying
-            and all(other.role == entry.role for other in shown_entries),
-            "last_organisation_admin": entry.role == "organisation_admin"
-            and is_last_organisation_admin(organisation, user),
-            "grantor_is_site_level": is_site_level_admin(grantor, site),
-            "target_is_site_level": shows_roles and is_site_level_admin(user, site),
-        }
-
-    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
-        organisation = _organisation(ctx)
-        user = self._staff_member(ctx)
-        entry = self._entry(ctx, self._entries(ctx, user))
-        removed, _ = self._split(ctx, entry)
-        targets: list[Organisation | Cohort] = (
-            [organisation] if entry.target == "organisation" else [*removed]
-        )
-        if not targets:
-            return denied_response(ctx, self)
-        try:
-            with transaction.atomic():
-                for target in targets:
-                    deactivate_role(
-                        cast("User", ctx.request.user),
-                        user,
-                        entry.role,
-                        target,
-                        reason=ctx.reason,
-                    )
-        except RoleChangeRefused as refused:
-            return role_refusal_response(ctx, self, refused, user.display_name)
-        return staff_member_changed_response(user, ctx)
-
-
-class CohortChange(NamedTuple):
-    added: list[Cohort]
-    removed: list[Cohort]
-    untouched: list[Cohort]
-
-
-class ChangeCohortsAction(StaffRoleAction):
-    """Adds and removes the cohorts of one cohort-role entry in a single
-    transaction, after a confirmation that names what is gained and lost. An
-    entry with no cohort in the grantor's reach has no trigger and is a 404:
-    giving that role on another cohort is Add role's job."""
-
-    label = "Change cohorts"
-    action_name = "change_cohorts"
-    template_name = "educator_interface/modal/change_cohorts.html"
-
-    def is_offered(self, ctx: PanelContext) -> bool:
-        return any(g.cohorts for g in grantable_roles_for(ctx.request))
-
-    def _offered(self, ctx: PanelContext, role: str) -> tuple[Cohort, ...]:
-        for grantable in grantable_roles_for(ctx.request):
-            if grantable.role == role and grantable.cohorts is not None:
-                return grantable.cohorts
-        raise Http404("This role is not given on cohorts here")
-
-    def _entry(self, ctx: PanelContext, entries: list[RoleEntry]) -> RoleEntry:
-        entry = super()._entry(ctx, entries)
-        reach = self._reach(ctx, entry.role)
-        if not any(cohort in reach for cohort in entry.cohorts):
-            raise Http404("No cohort of this role is within the grantor's reach")
-        return entry
-
-    def _plan(
-        self, ctx: PanelContext, entry: RoleEntry, chosen: list[Cohort]
-    ) -> CohortChange:
-        """Cohorts the person holds outside the offered set, and inactive
-        ones they hold, are untouched."""
-        offered = self._offered(ctx, entry.role)
-        held = list(entry.cohorts)
-        return CohortChange(
-            added=[cohort for cohort in chosen if cohort not in held],
-            removed=[
-                cohort for cohort in held if cohort in offered and cohort not in chosen
-            ],
-            untouched=[cohort for cohort in held if cohort not in offered],
-        )
-
-    def _dialog(
-        self, ctx: PanelContext, user: User, entry: RoleEntry
-    ) -> dict[str, object]:
-        offered = self._offered(ctx, entry.role)
-        held = set(entry.cohorts)
-        return {
-            "staff_member": user,
-            "entry": entry,
-            "action_url": self.get_action_url(ctx),
-            "cohort_rows": [
-                {
-                    "pk": str(cohort.pk),
-                    "name": cohort.name,
-                    "checked": cohort in held,
-                }
-                for cohort in offered
-            ],
-            "read_only": [
-                f"{cohort.name} (inactive)"
-                if not cohort.is_active
-                else f"{cohort.name} (outside the cohorts you can give)"
-                for cohort in self._readable(ctx, entry)
-                if cohort not in offered
-            ],
-        }
-
-    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        user = self._staff_member(ctx)
-        entry = self._entry(ctx, self._entries(ctx, user))
-        return {"step": "form", **self._dialog(ctx, user, entry)}
-
-    def _chosen(self, ctx: PanelContext, entry: RoleEntry) -> list[Cohort]:
-        form = CohortSetForm(ctx.request.POST)
-        cohorts = cast(forms.ModelMultipleChoiceField, form.fields["cohorts"])
-        cohorts.queryset = Cohort.objects.filter(organisation=_organisation(ctx))
-        if not form.is_valid():
-            raise Http404("No such cohort")
-        chosen = sorted(form.cleaned_data["cohorts"], key=lambda c: c.name)
-        offered = self._offered(ctx, entry.role)
-        if not all(cohort in offered for cohort in chosen):
-            raise Http404("This cohort is no longer offered")
-        return chosen
-
-    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        user = self._staff_member(ctx)
-        grantor = cast("User", ctx.request.user)
-        entry = self._entry(ctx, self._entries(ctx, user))
-        chosen = self._chosen(ctx, entry)
-        plan = self._plan(ctx, entry, chosen)
-        if not plan.added and not plan.removed:
-            return _refused(ctx, "Nothing changed. Tick or untick a cohort first.")
-        if ctx.request.POST.get("confirmed") != "1":
-            return self._confirmation(ctx, user, entry, chosen, plan)
-        try:
-            with transaction.atomic():
-                for cohort in plan.added:
-                    assign_role(grantor, user, entry.role, cohort)
-                for cohort in plan.removed:
-                    deactivate_role(grantor, user, entry.role, cohort)
-        except RoleChangeRefused as refused:
-            return role_refusal_response(ctx, self, refused, user.display_name)
-        return staff_member_changed_response(user, ctx)
-
-    def _confirmation(
-        self,
-        ctx: PanelContext,
-        user: User,
-        entry: RoleEntry,
-        chosen: list[Cohort],
-        plan: CohortChange,
-    ) -> HttpResponse:
-        organisation = _organisation(ctx)
-        return render(
-            ctx.request,
-            self.template_name,
-            {
-                "step": "confirmation",
-                "staff_member": user,
-                "entry": entry,
-                "action_url": self.get_action_url(ctx),
-                "cohort_ids": [str(cohort.pk) for cohort in chosen],
-                "added": join_prose([cohort.name for cohort in plan.added]),
-                "removed": join_prose([cohort.name for cohort in plan.removed]),
-                "removes_role": not plan.added
-                and len(plan.removed) == len(self._readable(ctx, entry)),
-                "staff_member_state": staff_member_state(user, organisation),
-            },
-        )
 
 
 class StaffMemberStateAction(StaffRowMixin, ConfirmAction):

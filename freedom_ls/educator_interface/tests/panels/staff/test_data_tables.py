@@ -27,7 +27,7 @@ from freedom_ls.learner_management.models import (
     Cohort,
     StaffMember,
 )
-from freedom_ls.learner_management.role_assignment import GrantableRole, assign_role
+from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_management.tests.scenario_world import custom_role_config
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -86,12 +86,16 @@ def test_a_member_name_is_escaped(role_holder_client):
     assert "<b>x</b>" not in response.content.decode()
 
 
-def _scope_lines(row) -> list[str]:
-    return [e.text_content().strip() for e in row.cssselect("ul li span[title]")]
-
-
 # Measured for a page of ten: the count must not grow with the number of rows.
 QUERY_BOUND = 66
+
+
+def _role_lines(row) -> list[str]:
+    """The role lines of a table row: organisation roles, then cohort lines,
+    including the lines folded behind the Show all button."""
+    return [
+        e.text_content().strip() for e in row.cssselect("[x-data='cohortLineList'] li")
+    ]
 
 
 MARKERS = {"You", "Inactive", "Account inactive", "Also a learner"}
@@ -102,49 +106,45 @@ def _marker_labels(row) -> set[str]:
 
 
 @pytest.mark.django_db
-def test_an_organisation_admins_roles_cell_reads_whole_organisation(role_holder_client):
+def test_an_organisation_admins_roles_cell_reads_the_role_name(role_holder_client):
     organisation = OrganisationFactory()
     _hold(UserFactory(email="boss@example.com"), "organisation_admin", organisation)
     client = role_holder_client(organisation, "organisation_admin")
 
     row = _staff_member_row(_staff_document(client, organisation), "boss@example.com")
 
-    assert _scope_lines(row) == ["Whole organisation"]
-    assert "Organisation admin" in row.text_content()
+    assert _role_lines(row) == ["Organisation admin"]
 
 
 @pytest.mark.django_db
-def test_two_cohorts_read_both_names(role_holder_client):
+def test_each_cohort_reads_on_its_own_line_with_its_role(role_holder_client):
     organisation = OrganisationFactory()
     user = UserFactory(email="two@example.com")
-    for name in ("Alpha", "Bravo"):
-        _hold(user, "cohort_admin", CohortFactory(organisation=organisation, name=name))
+    _hold(user, "cohort_admin", CohortFactory(organisation=organisation, name="Alpha"))
+    _hold(user, "cohort_viewer", CohortFactory(organisation=organisation, name="Bravo"))
     client = role_holder_client(organisation, "organisation_admin")
 
     row = _staff_member_row(_staff_document(client, organisation), "two@example.com")
 
-    assert _scope_lines(row) == ["Alpha, Bravo"]
+    assert _role_lines(row) == ["Alpha, Cohort admin", "Bravo, Cohort viewer"]
 
 
 @pytest.mark.django_db
-def test_four_cohorts_read_two_names_and_the_rest_as_a_count(role_holder_client):
+def test_a_cohort_held_as_admin_and_viewer_reads_as_admin_alone(role_holder_client):
     organisation = OrganisationFactory()
-    user = UserFactory(email="four@example.com")
-    for name in ("Alpha", "Bravo", "Charlie", "Delta"):
-        _hold(
-            user, "cohort_viewer", CohortFactory(organisation=organisation, name=name)
-        )
+    user = UserFactory(email="both@example.com")
+    cohort = CohortFactory(organisation=organisation, name="Alpha")
+    _hold(user, "cohort_admin", cohort)
+    _hold(user, "cohort_viewer", cohort)
     client = role_holder_client(organisation, "organisation_admin")
 
-    row = _staff_member_row(_staff_document(client, organisation), "four@example.com")
+    row = _staff_member_row(_staff_document(client, organisation), "both@example.com")
 
-    (scope,) = row.cssselect("ul li span[title]")
-    assert scope.text_content().strip() == "Alpha, Bravo +2 more"
-    assert scope.get("title") == "Alpha, Bravo, Charlie, Delta"
+    assert _role_lines(row) == ["Alpha, Cohort admin"]
 
 
 @pytest.mark.django_db
-def test_an_inactive_cohort_carries_the_inactive_marker(role_holder_client):
+def test_an_inactive_cohort_line_carries_the_inactive_marker(role_holder_client):
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation, name="Old", is_active=False)
     _hold(UserFactory(email="old@example.com"), "cohort_viewer", cohort)
@@ -152,7 +152,71 @@ def test_an_inactive_cohort_carries_the_inactive_marker(role_holder_client):
 
     row = _staff_member_row(_staff_document(client, organisation), "old@example.com")
 
-    assert _scope_lines(row) == ["Old (inactive)"]
+    assert _role_lines(row) == ["Old (inactive), Cohort viewer"]
+
+
+def _hold_on_cohorts(email: str, organisation: Organisation, count: int) -> None:
+    user = UserFactory(email=email)
+    for index in range(count):
+        _hold(
+            user,
+            "cohort_viewer",
+            CohortFactory(organisation=organisation, name=f"Cohort {index}"),
+        )
+
+
+@pytest.mark.django_db
+def test_more_than_three_cohorts_offer_a_button_that_shows_the_rest(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    _hold_on_cohorts("five@example.com", organisation, 5)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    row = _staff_member_row(_staff_document(client, organisation), "five@example.com")
+
+    (button,) = row.cssselect("[x-data='cohortLineList'] button")
+    (folded,) = row.cssselect("[x-data='cohortLineList'] ul[x-show]")
+    assert (
+        button.text_content().strip(),
+        button.get("aria-expanded"),
+        button.get("aria-controls"),
+        len(folded.cssselect("li")),
+    ) == ("Show all 5 cohorts", "false", folded.get("id"), 2)
+
+
+@pytest.mark.django_db
+def test_the_folded_cohort_lines_start_hidden(role_holder_client):
+    organisation = OrganisationFactory()
+    _hold_on_cohorts("five@example.com", organisation, 5)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    row = _staff_member_row(_staff_document(client, organisation), "five@example.com")
+
+    (folded,) = row.cssselect("[x-data='cohortLineList'] ul[x-show]")
+    assert folded.get("x-cloak") is not None
+
+
+@pytest.mark.django_db
+def test_three_cohorts_offer_no_button(role_holder_client):
+    organisation = OrganisationFactory()
+    _hold_on_cohorts("three@example.com", organisation, 3)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    row = _staff_member_row(_staff_document(client, organisation), "three@example.com")
+
+    assert row.cssselect("[x-data='cohortLineList'] button") == []
+
+
+@pytest.mark.django_db
+def test_the_roles_cell_has_no_role_action_buttons(role_holder_client):
+    organisation = OrganisationFactory()
+    _hold_on_cohorts("one@example.com", organisation, 1)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    document = _staff_document(client, organisation)
+
+    assert "Role actions" not in document.text_content()
 
 
 def _make_viewer_and_subject(role_holder_client, organisation, case: str):
@@ -397,6 +461,42 @@ def test_members_search_matches_first_name_last_name_and_email(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("term", ["Alpha", "Delta"], ids=["shown", "folded away"])
+def test_search_matches_a_cohort_name_the_row_lists(role_holder_client, term):
+    organisation = OrganisationFactory()
+    user = UserFactory(email="holder@example.com")
+    for name in ("Alpha", "Bravo", "Charlie", "Delta"):
+        _hold(
+            user, "cohort_viewer", CohortFactory(organisation=organisation, name=name)
+        )
+    _hold(UserFactory(email="other@x.org"), "organisation_admin", organisation)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    document = _members_search(client, organisation, term)
+
+    (row,) = document.cssselect("#main-content tbody tr")
+    assert "holder@example.com" in row.text_content()
+
+
+@pytest.mark.django_db
+def test_search_does_not_match_a_cohort_name_for_a_viewer_who_sees_names_only(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    _hold(
+        UserFactory(email="holder@example.com"),
+        "cohort_viewer",
+        CohortFactory(organisation=organisation, name="Alpha"),
+    )
+    client = role_holder_client(organisation, "organisation_staff_viewer")
+
+    document = _members_search(client, organisation, "Alpha")
+
+    (cell,) = document.cssselect("#main-content tbody td")
+    assert "No staff members match" in cell.text_content()
+
+
+@pytest.mark.django_db
 def test_the_role_filter_narrows_the_members_page(role_holder_client):
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation)
@@ -534,7 +634,7 @@ def test_an_organisation_with_no_members_says_so(mock_site_context, logged_in_cl
 
 
 @pytest.mark.django_db
-def test_an_organisation_admins_own_row_offers_role_triggers_but_no_state_trigger(
+def test_an_organisation_admins_own_row_offers_edit_roles_but_no_state_trigger(
     role_holder_client,
 ):
     organisation = OrganisationFactory()
@@ -549,24 +649,15 @@ def test_an_organisation_admins_own_row_offers_role_triggers_but_no_state_trigge
         trigger_url(button)
         for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
     ]
-    assert any("add_role" in url for url in urls)
-    assert any("deactivate_role" in url for url in urls)
+    assert any("edit_roles" in url for url in urls)
     assert not any(
         url.split("?")[0].endswith(("/deactivate", "/reactivate")) for url in urls
     )
     assert not row.cssselect("[aria-label='Locked']")
 
 
-def _remove_triggers(row) -> list[str]:
-    return [
-        trigger_url(button)
-        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "deactivate_role" in trigger_url(button)
-    ]
-
-
 @pytest.mark.django_db
-def test_a_cohort_admins_own_row_offers_the_roles_they_may_give(role_holder_client):
+def test_a_cohort_admins_own_row_offers_edit_roles(role_holder_client):
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation)
     viewer = UserFactory(staff=True, email="me@example.com")
@@ -582,140 +673,9 @@ def test_a_cohort_admins_own_row_offers_the_roles_they_may_give(role_holder_clie
         b.text_content().strip()
         for b in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
     }
-    assert {"Add role", "Deactivate role"} <= labels
+    assert "Edit roles" in labels
     assert "Deactivate staff member" not in labels
     assert "You can't change your own roles" not in row.text_content()
-
-
-@pytest.mark.django_db
-def test_another_members_entry_offers_remove_to_an_organisation_admin(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    user = UserFactory(email="other@example.com")
-    cohort = CohortFactory(organisation=organisation)
-    _hold(user, "cohort_viewer", cohort)
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
-
-    (trigger,) = _remove_triggers(row)
-    assert f"user={user.pk}&role=cohort_viewer" in trigger
-
-
-def _change_cohorts_triggers(row) -> list[str]:
-    return [
-        trigger_url(button)
-        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "change_cohorts" in trigger_url(button)
-    ]
-
-
-@pytest.mark.django_db
-def test_a_cohort_role_entry_offers_change_cohorts(role_holder_client):
-    organisation = OrganisationFactory()
-    user = UserFactory(email="other@example.com")
-    _hold(user, "cohort_viewer", CohortFactory(organisation=organisation))
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
-
-    (trigger,) = _change_cohorts_triggers(row)
-    assert f"user={user.pk}&role=cohort_viewer" in trigger
-
-
-@pytest.mark.django_db
-def test_an_organisation_admin_entry_offers_no_change_cohorts(role_holder_client):
-    organisation = OrganisationFactory()
-    _hold(UserFactory(email="boss@example.com"), "organisation_admin", organisation)
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "boss@example.com")
-
-    assert _change_cohorts_triggers(row) == []
-
-
-@pytest.mark.django_db
-def test_a_viewer_role_entry_offers_no_change_cohorts(role_holder_client):
-    organisation = OrganisationFactory()
-    _hold(
-        UserFactory(email="watcher@example.com"),
-        "organisation_staff_roles_viewer",
-        organisation,
-    )
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(
-        _staff_document(client, organisation), "watcher@example.com"
-    )
-
-    assert _change_cohorts_triggers(row) == []
-
-
-@pytest.mark.django_db
-def test_a_role_the_viewer_may_not_give_has_no_change_cohorts(
-    role_holder_client, monkeypatch
-):
-    organisation = OrganisationFactory()
-    _hold(
-        UserFactory(email="other@example.com"),
-        "cohort_viewer",
-        CohortFactory(organisation=organisation),
-    )
-    client = role_holder_client(organisation, "organisation_admin")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [GrantableRole("organisation_admin", None)],
-    )
-
-    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
-
-    assert _change_cohorts_triggers(row) == []
-
-
-@pytest.mark.django_db
-def test_a_turned_off_accounts_row_has_no_change_cohorts(role_holder_client):
-    organisation = OrganisationFactory()
-    user = UserFactory(email="off@example.com")
-    _hold(user, "cohort_viewer", CohortFactory(organisation=organisation))
-    User.objects.filter(pk=user.pk).update(is_active=False)
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "off@example.com")
-
-    assert _change_cohorts_triggers(row) == []
-
-
-@pytest.mark.django_db
-def test_an_entry_the_viewer_may_not_revoke_has_no_remove(
-    role_holder_client, monkeypatch
-):
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    _hold(UserFactory(email="other@example.com"), "cohort_viewer", cohort)
-    client = role_holder_client(organisation, "organisation_admin")
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
-        lambda *args: [GrantableRole("organisation_admin", None)],
-    )
-
-    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
-
-    assert _remove_triggers(row) == []
-
-
-@pytest.mark.django_db
-def test_a_turned_off_accounts_row_offers_remove_and_nothing_else(role_holder_client):
-    organisation = OrganisationFactory()
-    user = UserFactory(email="off@example.com")
-    _hold(user, "cohort_viewer", CohortFactory(organisation=organisation))
-    User.objects.filter(pk=user.pk).update(is_active=False)
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "off@example.com")
-
-    assert len(row.cssselect("a[aria-haspopup='dialog'][hx-get]")) == 1
-    assert len(_remove_triggers(row)) == 1
 
 
 def _state_triggers(row, action: str) -> list[str]:

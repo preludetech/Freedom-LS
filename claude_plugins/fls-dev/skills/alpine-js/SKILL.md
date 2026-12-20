@@ -47,7 +47,8 @@ Reuse these registered components before writing a new one. Each app registers i
 | `questionLinkScroll` | `educator_interface` | `educator_interface/panels/quiz_attempt_paper_region.html` | On the first load of the lazy attempt paper, scrolls the question named by a `#question-…` address hash into view below the sticky header; later reloads of the paper do not scroll |
 | `memberRoleChooser` | `educator_interface` | `educator_interface/modal/add_staff_member.html` | Shows the cohorts block only for a role given on cohorts and tells `cohortChecklist` which role is chosen |
 | `roleScreen` | `educator_interface` | `educator_interface/modal/edit_roles.html` | Removes a cohort row from the Edit roles screen so its fields are not posted, and shows "No cohort roles" while no row is left |
-| `cohortChecklist` | `educator_interface` | `educator_interface/modal/add_staff_member.html`, `educator_interface/modal/change_cohorts.html` | Filters cohort rows by search text and by the chosen role; rows not offered are hidden and disabled |
+| `cohortLineList` | `educator_interface` | `educator_interface/partials/staff_roles_list.html` | Opens and closes the cohort lines folded behind "Show all <n> cohorts" in a Staff table row or card; the button's text and `aria-expanded` follow |
+| `cohortChecklist` | `educator_interface` | `educator_interface/modal/add_staff_member.html` | Filters cohort rows by search text and by the chosen role; rows not offered are hidden and disabled |
 | `equation` | `content_engine` | `cotton/equation.html` | Client-side KaTeX typesetting (widget-scoped) |
 | `flashcard` | `content_engine` | `cotton/flashcard.html` | Flip state and 3-D face styles for the two-sided card; the animation honours reduced motion |
 | `contentLightbox` | `content_engine` | `cotton/picture.html` | Focus-managing image lightbox (open/close, escape, focus restore) |

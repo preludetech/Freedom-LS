@@ -887,10 +887,6 @@ def _cohort(organisation: Organisation, **kwargs: str) -> Cohort:
     return cast(Cohort, CohortFactory(organisation=organisation, **kwargs))
 
 
-def _remove_role_url(organisation: Organisation) -> str:
-    return _interface_url(organisation.slug, "staff/__actions/deactivate_role")
-
-
 def _staff_member_holding(
     role: str, target: Organisation | Cohort | list[Cohort], **fields: str
 ) -> User:

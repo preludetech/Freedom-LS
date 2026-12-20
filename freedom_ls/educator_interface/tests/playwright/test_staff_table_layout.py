@@ -1,9 +1,7 @@
-"""The educator Staff table in a real browser: it fits its card when a
-staff member's cohort role names more cohorts than the Roles cell shows."""
+"""The educator Staff table in a real browser: it fits its card, and a long
+cohort list opens and closes in place without widening it."""
 
 from __future__ import annotations
-
-from itertools import pairwise
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -20,7 +18,11 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import requires_tailwind_bundle
-from freedom_ls.tests.playwright_helpers import assert_names_whole
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_names_whole,
+    assert_no_horizontal_overflow,
+)
 
 from .helpers import interface_url
 
@@ -41,8 +43,8 @@ WHOLE_ORG_ROLE = "organisation_staff_viewer"
 
 def _seed_staff(educator_user: User) -> Organisation:
     """An organisation-admin educator; one staff member holding Cohort admin
-    on three long-named cohorts, merged into one role reading "... +1 more",
-    below a whole-organisation role; one staff member with only a
+    on three long-named cohorts, one line each, below a whole-organisation
+    role; one staff member with only a
     whole-organisation role. Both are active staff, so their rows show
     Deactivate staff member. Names and emails, the educator's own included,
     are short or the 17-character demodev@email.com, so any ellipsis on them
@@ -92,100 +94,6 @@ def _assert_buttons_inside(page: Page, label: str, expected: int, where: str) ->
         )
 
 
-def _assert_count_under_cut_names(page: Page, where: str) -> None:
-    """The two cohort names share one line, cut with an ellipsis, and the
-    count of the rest shows whole on the line below."""
-    scope = page.locator("table ul li span[title]")
-    multi = [
-        scope.nth(i)
-        for i in range(scope.count())
-        if all(
-            name in (scope.nth(i).get_attribute("title") or "")
-            for name in MULTI_COHORT_NAMES
-        )
-    ]
-    assert len(multi) == 1, f"Expected one multi-cohort scope line {where}"
-    names = multi[0].get_by_text(", ".join(MULTI_COHORT_NAMES[:2]), exact=True)
-    count = multi[0].get_by_text("+1 more", exact=True)
-    expect(count).to_be_visible()
-    names_box, count_box = names.bounding_box(), count.bounding_box()
-    assert names_box is not None, f"The scope's cohort names are hidden {where}"
-    assert count_box is not None, f"The scope's count is hidden {where}"
-    line_height = names.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
-    assert names_box["height"] <= line_height + 1, (
-        f"The cohort names take {names_box['height']}px, more than one line {where}"
-    )
-    assert count_box["y"] >= names_box["y"] + names_box["height"] - 1, (
-        f"The count does not sit under the cohort names {where}"
-    )
-    clipped = count.evaluate("el => el.scrollWidth - el.clientWidth")
-    assert clipped <= 1, f"The count is cut off by {clipped}px {where}"
-
-
-def _assert_role_buttons_stacked(page: Page, where: str) -> None:
-    """A role's buttons sit one above the other, a role's line in Roles and
-    in Role actions share one height, and a line holding two buttons is no
-    taller than the buttons, the gap between them and its own padding."""
-    rows = page.locator("table tbody tr")
-    stacked = 0
-    for index in range(rows.count()):
-        row = rows.nth(index)
-        measure = """els => els.map(el => el.getBoundingClientRect().height)"""
-        role_heights = row.locator("td:nth-child(2) ul > li").evaluate_all(measure)
-        action_heights = row.locator("td:nth-child(3) ul > li").evaluate_all(measure)
-        for role_height, action_height in zip(
-            role_heights, action_heights, strict=True
-        ):
-            assert abs(role_height - action_height) <= 1, (
-                f"A role line is {role_height}px tall in Roles but "
-                f"{action_height}px in Role actions {where}"
-            )
-        for item in row.locator("td:nth-child(3) ul > li").all():
-            boxes = [
-                box
-                for button in item.get_by_role("link").all()
-                if (box := button.bounding_box()) is not None
-            ]
-            if len(boxes) < 2:
-                continue
-            stacked += 1
-            for upper, lower in pairwise(boxes):
-                assert lower["y"] >= upper["y"] + upper["height"] - 1, (
-                    f"A role's buttons sit side by side, not stacked {where}"
-                )
-            buttons_height = boxes[-1]["y"] + boxes[-1]["height"] - boxes[0]["y"]
-            line_height, padding = item.evaluate(
-                """el => [el.getBoundingClientRect().height,
-                parseFloat(getComputedStyle(el).paddingTop)
-                + parseFloat(getComputedStyle(el).paddingBottom)]"""
-            )
-            assert line_height - padding - buttons_height <= 1, (
-                f"A role line is {line_height}px tall but its two buttons "
-                f"and its padding need {buttons_height + padding}px {where}"
-            )
-    assert stacked, f"No role offered two buttons {where}"
-
-
-def _assert_role_lines_level(page: Page, where: str) -> None:
-    """Each role's line in Roles starts at the same height as its line in
-    Role actions, so a role's buttons sit beside that role."""
-    rows = page.locator("table tbody tr")
-    for index in range(rows.count()):
-        row = rows.nth(index)
-        tops = "els => els.map(el => el.getBoundingClientRect().top)"
-        roles = row.locator("td:nth-child(2) ul > li").evaluate_all(tops)
-        actions = row.locator("td:nth-child(3) ul > li").evaluate_all(tops)
-        assert len(roles) == len(actions), (
-            f"Row {index} has {len(roles)} role lines but {len(actions)} "
-            f"action lines {where}"
-        )
-        for role_top, action_top in zip(roles, actions, strict=True):
-            assert abs(role_top - action_top) <= 1, (
-                f"A role line starts {role_top}px down but its buttons start "
-                f"{action_top}px down {where}"
-            )
-
-
 @requires_tailwind_bundle
 def test_staff_table_fits_its_card(
     live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
@@ -201,9 +109,6 @@ def test_staff_table_fits_its_card(
         _assert_table_fits(page, where)
         assert_names_whole(_staff_table(page), 1, "Staff member", where)
         _assert_buttons_inside(page, "Deactivate staff member", 2, where)
-        _assert_count_under_cut_names(page, where)
-        _assert_role_lines_level(page, where)
-        _assert_role_buttons_stacked(page, where)
 
 
 FOUR_COHORT_NAMES = (
@@ -269,8 +174,8 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     where = "unfiltered at 1280x800"
     _assert_table_fits(page, where)
     assert_names_whole(_staff_table(page), 1, "Staff member", where)
-    # The educator's own row offers Add role but no Deactivate staff member.
-    _assert_buttons_inside(page, "Add role", rows, where)
+    # The educator's own row offers Edit roles but no Deactivate staff member.
+    _assert_buttons_inside(page, "Edit roles", rows, where)
     _assert_buttons_inside(page, "Deactivate staff member", rows - 1, where)
 
     page.locator("#main-content").get_by_role("searchbox").fill("Ayesha")
@@ -278,5 +183,41 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     where = "searched to the four-cohort member at 1280x800"
     _assert_table_fits(page, where)
     assert_names_whole(_staff_table(page), 1, "Staff member", where)
-    _assert_buttons_inside(page, "Add role", 1, where)
+    _assert_buttons_inside(page, "Edit roles", 1, where)
     _assert_buttons_inside(page, "Deactivate staff member", 1, where)
+
+
+@requires_tailwind_bundle
+def test_a_long_cohort_list_opens_and_closes_without_overflow(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    page = educator_logged_in_page
+    organisation = _seed_eight_staff(educator_user)
+    viewports = (VIEWPORTS[0], QA_VIEWPORTS[0])
+    for viewport in viewports:
+        where = f"at {viewport['width']}x{viewport['height']}"
+        page.set_viewport_size(viewport)
+        page.goto(interface_url(live_server, organisation.slug, "staff"))
+        opener = (
+            page.locator("#main-content")
+            .get_by_role("button", name="Show all 4 cohorts for Ayesha Patel")
+            .locator("visible=true")
+        )
+        folded_id = opener.get_attribute("aria-controls")
+        # The button's name changes once it is open, so find it by what it controls.
+        show_all = page.locator(
+            f"#main-content button[aria-controls='{folded_id}']"
+        ).locator("visible=true")
+        folded = page.locator(f"#{folded_id}")
+
+        expect(folded, f"folded lines shown before opening {where}").to_be_hidden()
+        show_all.click()
+        expect(folded, f"folded lines hidden after opening {where}").to_be_visible()
+        expect(show_all).to_have_attribute("aria-expanded", "true")
+        expect(show_all).to_have_text("Show fewer")
+        assert_no_horizontal_overflow(page)
+
+        show_all.click()
+        expect(folded, f"folded lines shown after closing {where}").to_be_hidden()
+        expect(show_all).to_have_attribute("aria-expanded", "false")
+        assert_no_horizontal_overflow(page)

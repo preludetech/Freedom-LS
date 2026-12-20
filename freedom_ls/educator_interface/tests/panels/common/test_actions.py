@@ -35,7 +35,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _pending_learner,
     _post,
     _registered_cohort,
-    _remove_role_url,
     _remove_url_from_cohort,
     _remove_url_from_learner,
     _resend_url,
@@ -158,14 +157,6 @@ def _reason_unregister_learner(organisation: Organisation) -> _DialogRequest:
     }
 
 
-def _reason_remove_role(organisation: Organisation) -> _DialogRequest:
-    user = _staff_member_holding("cohort_admin", _cohort(organisation))
-    return _remove_role_url(organisation), {
-        "user": str(user.pk),
-        "role": "cohort_admin",
-    }
-
-
 def _reason_suspend_member(organisation: Organisation) -> _DialogRequest:
     user = _staff_member_holding("cohort_viewer", _cohort(organisation))
     return _state_url(organisation, "deactivate"), {"user": str(user.pk)}
@@ -177,7 +168,6 @@ REASON_DIALOGS = [
     _reason_remove_from_cohort,
     _reason_unregister_cohort,
     _reason_unregister_learner,
-    _reason_remove_role,
     _reason_suspend_member,
 ]
 
@@ -341,10 +331,8 @@ def _single_row_dialog_url(name: str, organisation: Organisation) -> str:
     member = _staff_member_holding("cohort_viewer", cohort)
     if name == "deactivate_member":
         return f"{_state_url(organisation, 'deactivate')}?user={member.pk}"
-    if name == "reactivate_member":
-        StaffMember.objects.filter(user=member).update(is_active=False)
-        return f"{_state_url(organisation, 'reactivate')}?user={member.pk}"
-    return f"{_remove_role_url(organisation)}?user={member.pk}&role=cohort_viewer"
+    StaffMember.objects.filter(user=member).update(is_active=False)
+    return f"{_state_url(organisation, 'reactivate')}?user={member.pk}"
 
 
 _SINGLE_ROW_DIALOG_WEIGHTS: dict[str, tuple[str, str]] = {
@@ -361,7 +349,6 @@ _SINGLE_ROW_DIALOG_WEIGHTS: dict[str, tuple[str, str]] = {
     "deactivate_cohort_registration": ("primary", "Deactivating…"),
     "deactivate_member": ("primary", "Deactivating…"),
     "reactivate_member": ("primary", "Reactivating…"),
-    "deactivate_role": ("primary", "Deactivating…"),
 }
 
 

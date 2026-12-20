@@ -374,7 +374,7 @@ def test_a_member_who_lost_every_role_gets_404_on_members_and_the_unavailable_fr
     assign_object_role(target, cohort, "cohort_viewer")
     client = logged_in_client(user)
     staff_url = _interface_url(organisation.slug, "staff")
-    action_url = _interface_url(organisation.slug, "members/__actions/deactivate_role")
+    action_url = _interface_url(organisation.slug, "members/__actions/deactivate")
     assert client.get(staff_url).status_code == 200
 
     deactivate_object_role(user, organisation, "organisation_admin")

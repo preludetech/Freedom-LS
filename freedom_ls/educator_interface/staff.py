@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from freedom_ls.organisations.models import Organisation
 
 ORGANISATION_SCOPE = "Whole organisation"
-_NAMED_COHORTS = 2
 
 
 def _cohort_label(cohort: Cohort) -> str:
@@ -49,27 +48,6 @@ class RoleEntry:
 
     @property
     def scope(self) -> str:
-        if self.target == "organisation":
-            return ORGANISATION_SCOPE
-        if not self.more_cohorts:
-            return self.named_cohorts
-        return f"{self.named_cohorts} {self.more_cohorts}"
-
-    @property
-    def named_cohorts(self) -> str:
-        """The first cohorts by name; `more_cohorts` counts the rest."""
-        return ", ".join(_cohort_label(c) for c in self.cohorts[:_NAMED_COHORTS])
-
-    @property
-    def more_cohorts(self) -> str:
-        """The count of cohorts `named_cohorts` leaves out, as "+N more";
-        empty when it names them all."""
-        extra = len(self.cohorts) - _NAMED_COHORTS
-        return f"+{extra} more" if extra > 0 else ""
-
-    @property
-    def full_scope(self) -> str:
-        """Every cohort name, for a tooltip beside the shortened scope."""
         if self.target == "organisation":
             return ORGANISATION_SCOPE
         return ", ".join(_cohort_label(c) for c in self.cohorts)
