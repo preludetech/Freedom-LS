@@ -31,3 +31,10 @@ qa-base: 3e874c65513de8e9b8f3184f995ed6a8c6d04cd5
 - **Decisions:** the user-manual hook re-ran no flows. Ten flows share `content_save.py` or `docs/product/*` but show nothing new on screen. Re-running them, and writing a manual page for the Content repos admin, wait on the user; the "Decide whether…" todo lines it wrote were turned into questions.
 - **Tests:** not run (documentation only; the rebase's targeted tier selected nothing).
 - **Next:** `/sdd:review_pr`.
+
+## review_pr
+
+- **Decisions:** round 1 of `code-review medium 352` was clean: all four findings were declined because the spec already decides each one. None are open.
+- **Decisions:** declined: the same-path asset clash between repos (spec "images/a.png in repos A and B" case), no lock around the ownership check (the per-site save lock is out of scope and belongs to spec 2), the delete guard living only in the admin (spec admin section, answers.md Q2), and whole-site saves leaving owners as they are (spec Decisions, answers.md Q1).
+- **Tests:** not run (no code changed).
+- **Next:** the user reviews the code; spec 2 must add the per-site save lock before saves can start from the admin.
