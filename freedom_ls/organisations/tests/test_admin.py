@@ -27,7 +27,7 @@ def admin_instance() -> OrganisationAdmin:
 
 
 @pytest.fixture
-def superuser_request(mock_site_context, db) -> object:
+def superuser_request(db, mock_site_context) -> object:
     request = RequestFactory().get("/")
     request.user = UserFactory(superuser=True)
     return request
@@ -41,6 +41,7 @@ def staff_client(mock_site_context, db):
     return client
 
 
+@pytest.mark.django_db
 class TestPermissions:
     def test_delete_permission_is_always_false(
         self, admin_instance: OrganisationAdmin
