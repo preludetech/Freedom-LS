@@ -13,12 +13,12 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
-- 🐞 Bug · `deadlines-6-educator-management` (Deadlines, via `bugs-noticed-while-onboarding`)
 - ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 - ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
 
 ### Ready to start
 
+- 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
 - 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
@@ -98,9 +98,9 @@ Fixes to the educator interface and course player found while onboarding an orga
 
 - `bugs-noticed-while-onboarding-1-staff-roles` — **in progress** — Organisation admins set all of a staff member's roles in one Edit roles dialog, with one access choice per cohort. Collides with `educator-interface-staff-invitations-and-cohort-staff`, `educator-interface-helptext-and-plugin-hygene-5-educator-help-text`.
 
-### Blocked
+### Ready to start
 
-- `bugs-noticed-while-onboarding-2-courses-and-player` — **blocked** by `deadlines-6-educator-management` — Educators search courses and manage registrations in one place; learners move through the course player without full reloads.
+- `bugs-noticed-while-onboarding-2-courses-and-player` — **ready** — Educators search courses and manage registrations in one place; learners move through the course player without full reloads.
 
 ![Bugs noticed while onboarding](roadmap_diagrams/bugs-noticed-while-onboarding.svg)
 
@@ -111,34 +111,6 @@ Fixes to the educator interface and course player found while onboarding an orga
 - Open: what makes a player step slow on a long outline (`bugs-noticed-while-onboarding-2-courses-and-player`).
 - Out of scope: new roles, and changes to what a role permits.
 - References: `design_brief.md` in the parent.
-
-## Deadlines
-
-Priority: 🐞 Bug
-
-Due dates and course time limits, with consequences, pause, reminders and at-risk views. Parent: `deadlines`.
-
-### In progress
-
-- `deadlines-6-educator-management` — **in progress** — Staff set and extend deadlines (also in bulk) and pause or resume courses in the educator interface, all audit-logged.
-
-### Ready to start
-
-- `deadlines-7-educator-at-risk` — **ready** — Overdue and due-soon learners appear in Needs attention and on the dashboard, and the cohort report gets an at-risk rule.
-
-![Deadlines](roadmap_diagrams/deadlines.svg)
-
-**Notes**
-- `deadlines-6-educator-management` and `deadlines-7-educator-at-risk` run in parallel.
-- Decided: pause stops the clock and nothing opens while paused. Learners self-pause with no approval. Once a time limit ends access, only staff can restore it. Policy lives in the Django admin.
-- Assumed: a deadline attaches to the placement (`ContentCollectionItem`). The start is `CourseProgress.created_at`. The most permissive deadline wins. Ending access leaves `is_active` alone.
-- Assumed notifications: staff pauses and extensions notify the learner; self-pauses don't. Reminders stay in-app until `user-communication-2-notification-email` lands.
-- Settled in code:
-  - Records: `CoursePause` (one open per course progress record, with a reason, optional planned resume date and the resume fields) and `DeadlineExtension` (`days` on a collection item, the time limit or the whole course). Staff act on the course progress record through `pause_course`, `resume_course`, `announce_planned_resume` and `extend_deadline` in `freedom_ls/deadlines/actions.py`.
-  - Shift rule: whole days, rounded up, added to the deadline's local date. It is computed when read, never stored, and an open pause counts up to now. It applies to an item only if the item was unmet when the shift began. Extensions stack by addition.
-  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited.
-- Open: the due-soon window (`deadlines-7-educator-at-risk`).
-- Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
 
 ## UX bugs and polish
 
@@ -292,6 +264,30 @@ Course content that plays audio: clips, say-it-then-reveal practice and audio on
 - Open: how a card names its clip (`content-widget-sayit-reveal-3-audio-on-revision-flashcards`).
 - Out of scope: speech recognition, text-to-speech, recording the learner, speed control.
 - References: `research_content_media.md` and `research_audio_widgets.md` in the parent.
+
+## Deadlines
+
+Priority: 🟡 Medium
+
+Due dates and course time limits, with consequences, pause, reminders and at-risk views. Parent: `deadlines`.
+
+### Ready to start
+
+- `deadlines-7-educator-at-risk` — **ready** — Overdue and due-soon learners appear in Needs attention and on the dashboard, and the cohort report gets an at-risk rule.
+
+![Deadlines](roadmap_diagrams/deadlines.svg)
+
+**Notes**
+- `deadlines-6-educator-management` and `deadlines-7-educator-at-risk` run in parallel.
+- Decided: pause stops the clock and nothing opens while paused. Learners self-pause with no approval. Once a time limit ends access, only staff can restore it. Policy lives in the Django admin.
+- Assumed: a deadline attaches to the placement (`ContentCollectionItem`). The start is `CourseProgress.created_at`. The most permissive deadline wins. Ending access leaves `is_active` alone.
+- Assumed notifications: staff pauses and extensions notify the learner; self-pauses don't. Reminders stay in-app until `user-communication-2-notification-email` lands.
+- Settled in code:
+  - Records: `CoursePause` (one open per course progress record, with a reason, optional planned resume date and the resume fields) and `DeadlineExtension` (`days` on a collection item, the time limit or the whole course). Staff act on the course progress record through `pause_course`, `resume_course`, `announce_planned_resume` and `extend_deadline` in `freedom_ls/deadlines/actions.py`.
+  - Shift rule: whole days, rounded up, added to the deadline's local date. It is computed when read, never stored, and an open pause counts up to now. It applies to an item only if the item was unmet when the shift began. Extensions stack by addition.
+  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited.
+- Open: the due-soon window (`deadlines-7-educator-at-risk`).
+- Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
 
 ## Forms and applications
 
