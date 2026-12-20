@@ -1515,7 +1515,8 @@ def staff_of(organisation: Organisation) -> QuerySet[User]:
 class CohortEducator:
     """One person who reaches this cohort through a staff role: the role,
     its display name, and whether it is held on the cohort or on the whole
-    organisation."""
+    organisation. A person holding only organisation roles has one row whose
+    display name lists them all and whose role is the first of them."""
 
     user: User
     role: str
@@ -1557,45 +1558,67 @@ def _educators_through(
     ]
 
 
-def _one_cohort_role_per_person(
+def _staff_role_rank(role: str) -> int:
+    """A role's place in STAFF_ROLES; a role outside it sorts after them."""
+    return STAFF_ROLES.index(role) if role in STAFF_ROLES else len(STAFF_ROLES)
+
+
+def _one_row_per_person(
     educators: list[CohortEducator], cohort: Cohort
 ) -> list[CohortEducator]:
-    """Collapses the cohort-held rows to one per person, whose role is the
-    shown cohort role of the roles they hold there. Organisation-held rows
-    pass through as they are."""
+    """One row per person. A person holding a role on the cohort is shown as
+    their shown cohort role and their organisation roles are left off. A
+    person reaching the cohort only through organisation roles gets one row
+    naming every one of them in STAFF_ROLES order."""
     config = get_role_config(cohort.site.name)
-    held: dict[object, set[str]] = {}
+    by_person: dict[object, list[CohortEducator]] = {}
     for educator in educators:
-        if educator.target == "cohort":
-            held.setdefault(educator.user.pk, set()).add(educator.role)
-    collapsed: list[CohortEducator] = []
-    seen: set[object] = set()
-    for educator in educators:
-        if educator.target != "cohort":
-            collapsed.append(educator)
-        elif educator.user.pk not in seen:
-            seen.add(educator.user.pk)
-            role = shown_cohort_role(held[educator.user.pk]) or educator.role
-            collapsed.append(
+        by_person.setdefault(educator.user.pk, []).append(educator)
+    rows: list[CohortEducator] = []
+    for held in by_person.values():
+        user = held[0].user
+        cohort_roles = {e.role for e in held if e.target == "cohort"}
+        if cohort_roles:
+            role = shown_cohort_role(cohort_roles) or min(
+                cohort_roles, key=_staff_role_rank
+            )
+            rows.append(
                 CohortEducator(
-                    user=educator.user,
+                    user=user,
                     role=role,
                     display_name=config[role].display_name,
                     target="cohort",
                 )
             )
-    return collapsed
+        else:
+            roles = sorted({e.role for e in held}, key=_staff_role_rank)
+            rows.append(
+                CohortEducator(
+                    user=user,
+                    role=roles[0],
+                    display_name=", ".join(config[role].display_name for role in roles),
+                    target="organisation",
+                )
+            )
+    return rows
 
 
 def cohort_educators(cohort: Cohort) -> list[CohortEducator]:
     """Everyone who reaches this cohort through a staff role granting
-    view_cohort: assignments on the cohort and on its organisation. A person
-    holding both cohort roles on the cohort is one row, shown as Cohort admin.
-    Ordered by name, then the cohort's own roles before the organisation's,
-    then role. A site-level admin appears only through such a role."""
-    educators = _one_cohort_role_per_person(
-        _educators_through(Cohort, cohort.pk, cohort, "cohort"), cohort
-    ) + _educators_through(Organisation, cohort.organisation_id, cohort, "organisation")
+    view_cohort: assignments on the cohort and on its organisation, one row
+    per person. A person holding a role on the cohort is shown as that cohort
+    role (Cohort admin when they hold both) and their organisation roles are
+    left off; a person holding only organisation roles has one row naming
+    them all. Ordered by name, then the cohort's own rows before the
+    organisation's, then role. A site-level admin appears only through such a
+    role."""
+    educators = _one_row_per_person(
+        _educators_through(Cohort, cohort.pk, cohort, "cohort")
+        + _educators_through(
+            Organisation, cohort.organisation_id, cohort, "organisation"
+        ),
+        cohort,
+    )
     educators.sort(
         key=lambda educator: (
             educator.user.first_name,

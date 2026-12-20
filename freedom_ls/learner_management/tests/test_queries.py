@@ -1049,18 +1049,41 @@ class TestCohortEducators:
             "organisation",
         )
 
-    def test_the_cohort_role_is_listed_before_the_organisation_role_of_one_person(
+    def test_a_person_with_a_cohort_role_and_an_organisation_role_is_one_cohort_row(
         self, mock_site_context
     ):
+        """They used to be listed twice, once per kind of role."""
         cohort = _make_cohort()
         person = UserFactory()
         assign_object_role(person, cohort.organisation, "organisation_admin")
         assign_object_role(person, cohort, "cohort_viewer")
 
-        assert [e.target for e in cohort_educators(cohort)] == [
+        (educator,) = cohort_educators(cohort)
+
+        assert (educator.user, educator.role, educator.target) == (
+            person,
+            "cohort_viewer",
             "cohort",
+        )
+
+    def test_a_person_with_several_organisation_roles_is_one_row_naming_them_all(
+        self, mock_site_context
+    ):
+        """They used to be listed once per organisation role."""
+        cohort = _make_cohort()
+        person = UserFactory()
+        assign_object_role(person, cohort.organisation, "organisation_admin")
+        assign_object_role(person, cohort.organisation, "mark_moderator")
+        roles = get_role_config(cohort.site.name)
+
+        (educator,) = cohort_educators(cohort)
+
+        assert (educator.user, educator.target, educator.display_name) == (
+            person,
             "organisation",
-        ]
+            f"{roles['organisation_admin'].display_name}, "
+            f"{roles['mark_moderator'].display_name}",
+        )
 
     def test_a_roles_viewer_is_absent_because_its_role_grants_no_view_cohort(
         self, mock_site_context
