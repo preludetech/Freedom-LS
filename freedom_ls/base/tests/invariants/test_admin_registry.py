@@ -6,9 +6,12 @@ from django.core.checks import run_checks
 
 # Content comes from content_save only, so no content model has an admin page.
 # Every model in the app is listed, so a content model added later is covered too.
+# ContentRepo is the exception: it is configuration staff enter, not content a save
+# writes, so it keeps its admin.
 CONTENT_MODELS = [
     ("freedom_ls_content_engine", model.__name__)
     for model in apps.get_app_config("freedom_ls_content_engine").get_models()
+    if model.__name__ != "ContentRepo"
 ]
 
 # Form definitions come from content_save only. The answer models keep their admins.
@@ -36,6 +39,12 @@ REMOVED_ADMIN_MODELS = [
 @pytest.mark.parametrize(("app_label", "model_name"), REMOVED_ADMIN_MODELS)
 def test_the_model_has_no_admin(app_label: str, model_name: str) -> None:
     assert not admin.site.is_registered(apps.get_model(app_label, model_name))
+
+
+def test_content_repo_is_registered() -> None:
+    assert admin.site.is_registered(
+        apps.get_model("freedom_ls_content_engine", "ContentRepo")
+    )
 
 
 @pytest.mark.django_db
