@@ -179,12 +179,17 @@ opens its quick view.
   ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
   place. Edit roles and Deactivate staff member take the last column, and each names its object.
 - Who added a role, and when, is in the staff member's quick view, not the row.
-- An organisation role in a cohort's Staff list reads "Organisation admin" and nothing more: no
-  note saying it is set for the whole organisation, no link to Staff.
+- A cohort's Staff list has one row per person. A person with a cohort role on the cohort shows
+  that role with its Edit roles and Remove from cohort buttons, and their organisation roles are
+  left off the row. A person who reaches the cohort only through organisation roles shows those
+  roles by name, comma-separated ("Mark moderator, Organisation admin"), with no buttons, no note
+  saying they are set for the whole organisation and no link to Staff.
 - A role confirm dialog states the role's description and its scope, and nothing more.
 - With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
   The person then presses a match, or Next for a typed address. The dialog has no hidden first
   submit.
+- Someone whose own change leaves them no staff role lands on the site home page with a short
+  message that they no longer have staff access, never on an educator URL that now answers 404.
 - Deactivating or reactivating a registration shows no success message, with or without
   JavaScript. The row's status badge changing is the confirmation.
 
@@ -303,6 +308,8 @@ cannot open, so for them the notification carries no link.
 
 What QA checks in a screenshot of an educator page, on top of the panel framework's checklist.
 
+- A cohort's Staff list shows each person on one row: a cohort role with its buttons, or the
+  person's organisation roles comma-separated with none.
 - Each instance-page action sits where the Placement table puts it; a Settings tab holds only
   actions that have no home beside the thing they change.
 - A log or History table has sort headers and the Who, What and When filters; Who lists only

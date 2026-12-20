@@ -115,6 +115,8 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **A button label fits on one line, down to a 375px phone.** Keep it to a verb and a noun ("Download errors", "Upload a corrected file"). A count or a sentence goes in the heading or text beside the button, not in the label. A label wraps only when no shorter wording names the action.
 
+**A select is as wide as its longest option.** Its arrow sits clear of the chosen option's text at every width: give the select a minimum width that holds the longest option plus the arrow, never an auto width that lets the arrow overlap the last letters.
+
 **A field label breaks only between words.** Where a narrow screen stacks a record as label-and-value rows (a definition list), a label like "Learner" or "Course" stays whole and wraps only at a space. The value beside it may wrap anywhere, so a long email, hash or URL never widens the page. A rule that lets values break mid-word (`overflow-wrap: anywhere`) must not reach the label, a `::before` label included.
 
 **A table cell breaks only between words.** A table too wide for a phone or tablet scrolls sideways inside its own container; it is never squeezed to the screen width. `overflow-wrap: anywhere` stays off table cells, a Django admin changelist (`#result_list`) included, so "Functionality" and an email address stay whole.
@@ -181,6 +183,7 @@ What QA checks in a screenshot of any FLS page.
 - A page opened from another page starts with a back link at the top left, above the heading, in the back-link style; no button on the page goes back.
 - A button that starts an irreversible action (withdraw, delete, remove) is red, on the page and in its confirm dialog.
 - A "Details" link on a row or card opens the record the row shows, not a related record.
+- No select's arrow overlaps its option text ("Cohort viewe▾r" is a failure).
 - Each row or card in a list ends in one control, in the same place on every row, with one arrow; no row has an extra button.
 - A page for one record lists its state, its dates and what is left to do in a definition list above its actions.
 - A marked answer option has a green border and tint when it is the correct one and a red border and tint when it is a wrong pick; no result is shown by an icon alone.
