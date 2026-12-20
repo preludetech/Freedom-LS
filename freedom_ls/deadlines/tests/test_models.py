@@ -145,6 +145,12 @@ def _override(
             "due_days_after_registration",
             id="relative-days-beyond-the-maximum",
         ),
+        pytest.param(
+            {"kind": DeadlineKind.FIXED, "due_date": date(9999, 12, 31)},
+            True,
+            "due_date",
+            id="fixed-date-beyond-the-latest",
+        ),
     ],
 )
 def test_clean_refuses_an_inconsistent_shape(
@@ -332,6 +338,12 @@ def _record_item() -> tuple[CourseProgress, ContentCollectionItem]:
             True,
             "due_days_after_registration",
             id="relative-days-beyond-the-maximum",
+        ),
+        pytest.param(
+            {"kind": DeadlineKind.FIXED, "due_date": date(9999, 12, 31)},
+            True,
+            "due_date",
+            id="fixed-date-beyond-the-latest",
         ),
     ],
 )

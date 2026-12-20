@@ -11,10 +11,12 @@ from django.core.exceptions import ValidationError
 
 from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.deadlines.models import (
+    FIXED_DATE_TOO_LATE_MESSAGE,
     MAX_DUE_DAYS_AFTER_REGISTRATION,
     MAX_EXTENSION_DAYS,
     DeadlineKind,
     ExtensionTarget,
+    latest_fixed_due_date,
     validate_reminder_days,
 )
 from freedom_ls.deadlines.resolver import DeadlineValue
@@ -200,6 +202,8 @@ class DeadlineValueForm(forms.Form):
         if choice == DeadlineKind.FIXED:
             if cleaned_data.get("due_date") is None:
                 self.add_error("due_date", FIXED_DATE_MESSAGE)
+            elif cleaned_data["due_date"] > latest_fixed_due_date():
+                self.add_error("due_date", FIXED_DATE_TOO_LATE_MESSAGE)
             else:
                 value = DeadlineValue(
                     DeadlineKind.FIXED,

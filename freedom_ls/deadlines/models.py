@@ -41,6 +41,16 @@ class DeadlineKind(models.TextChoices):
 # Every read adds the days to the registration date, so an unbounded value would overflow
 # the arithmetic on each read of the learner's deadlines.
 MAX_DUE_DAYS_AFTER_REGISTRATION = 3650
+# A fixed date is shifted by pauses and extensions on each read, so it is held to the same
+# reach from today.
+FIXED_DATE_TOO_LATE_MESSAGE = (
+    f"Pick a date at most {MAX_DUE_DAYS_AFTER_REGISTRATION} days from today."
+)
+
+
+def latest_fixed_due_date() -> date:
+    """The latest date a fixed deadline may name."""
+    return timezone.now().date() + timedelta(days=MAX_DUE_DAYS_AFTER_REGISTRATION)
 
 
 def _validate_deadline_override(
@@ -56,6 +66,8 @@ def _validate_deadline_override(
     if kind == DeadlineKind.FIXED:
         if due_date is None:
             errors["due_date"] = "A fixed deadline needs a date."
+        elif due_date > latest_fixed_due_date():
+            errors["due_date"] = FIXED_DATE_TOO_LATE_MESSAGE
         if due_days_after_registration is not None:
             errors["due_days_after_registration"] = "A fixed deadline takes no days."
     if kind == DeadlineKind.RELATIVE:

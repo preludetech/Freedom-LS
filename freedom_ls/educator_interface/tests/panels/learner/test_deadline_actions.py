@@ -1569,3 +1569,62 @@ def test_a_registration_through_a_cohort_the_educator_cannot_see_answers_404(
     )
 
     assert response.status_code == 404
+
+
+def _deactivate_registration(page: Page) -> None:
+    LearnerCourseRegistration.objects.filter(
+        pk=page.record.learner_registration_id
+    ).update(is_active=False)
+
+
+def _deactivate_learner(page: Page) -> None:
+    Learner.objects.filter(pk=page.learner.pk).update(is_active=False)
+
+
+INACTIVE = pytest.mark.parametrize(
+    "deactivate",
+    [_deactivate_registration, _deactivate_learner],
+    ids=["deactivated-registration", "inactive-learner"],
+)
+
+
+@INACTIVE
+def test_the_card_offers_no_extend_or_pause_when_inactive(
+    deactivate: Callable[[Page], None],
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    card = _card_page()
+    deactivate(card.page)
+    client = _admin(card.page, logged_in_client)
+
+    text = _card_text(client, card)
+
+    assert "Extend deadline" not in text
+    assert "Pause course" not in text
+
+
+def test_the_course_page_offers_no_extend_or_pause_for_an_inactive_learner(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    page = _extend_page().page
+    _deactivate_learner(page)
+    client = _admin(page, logged_in_client)
+
+    assert _deadline_triggers(client, page) == {"set_deadline"}
+
+
+def test_the_course_page_refuses_a_pause_for_an_inactive_learner(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    page = _extend_page().page
+    _deactivate_learner(page)
+    client = _admin(page, logged_in_client)
+
+    response = client.post(
+        f"{page.page_url}/__panels/pause/__actions/pause_course",
+        {"deadline_state": ":"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert NOT_OFFERED_MESSAGE in response.content.decode()
+    assert not CoursePause.objects.exists()

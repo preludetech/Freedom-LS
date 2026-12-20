@@ -135,6 +135,14 @@ def extension_target_label(
     return titles.get(item_id, str(item_id))
 
 
+def is_active_record(record: CourseProgress) -> bool:
+    """Whether the record's learner and the registration it runs under are both active."""
+    registration = record.learner_registration or record.cohort_registration
+    return (
+        record.learner.is_active and registration is not None and registration.is_active
+    )
+
+
 class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
     """What every learner deadline action shares: the record it acts on, who may act,
     when it is offered, the stale-state guard and the answer after a change."""
@@ -145,6 +153,9 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
     # A retired course is closed to the learner, so only an action that ends or takes back
     # an earlier change stays on offer.
     offered_on_retired_course = False
+    # An inactive learner or registration is skipped by the bulk extend, so the actions
+    # that give more time are not offered for one either.
+    offered_when_inactive = True
 
     def course_progress(self, ctx: PanelContext) -> CourseProgress:
         return cast(CourseProgress, ctx.instance)
@@ -184,6 +195,7 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
         return (
             record.completed_time is None
             and (self.offered_on_retired_course or not record.course.is_retired)
+            and (self.offered_when_inactive or is_active_record(record))
             and not ctx.once(("earlier_run", record.pk), lambda: is_earlier_run(record))
             and ctx.request.user.pk != record.learner.user_id
         )
@@ -278,6 +290,7 @@ class PauseCourse(DeadlineActionMixin):
 
     label = confirm_label = "Pause course"
     action_name = "pause_course"
+    offered_when_inactive = False
     renders_in_header = True
     loading_text = "Pausing…"
     template_name = "educator_interface/modal/deadline_pause.html"
@@ -378,6 +391,7 @@ class ExtendDeadline(DeadlineActionMixin):
     that line as the educator types."""
 
     label = confirm_label = "Extend deadline"
+    offered_when_inactive = False
     action_name = "extend_deadline"
     renders_in_header = True
     loading_text = "Extending…"

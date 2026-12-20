@@ -154,6 +154,12 @@ def test_days_after_registration_beyond_the_maximum_are_refused(days: str) -> No
     assert "due_days_after_registration" in form.errors
 
 
+def test_a_fixed_date_more_than_ten_years_ahead_is_refused() -> None:
+    form = _value(choice="fixed", due_date="9999-12-31")
+
+    assert "due_date" in form.errors
+
+
 def test_no_deadline_gives_a_none_value() -> None:
     assert _value(choice="none").cleaned_data["value"] == DeadlineValue(
         DeadlineKind.NONE

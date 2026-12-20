@@ -136,6 +136,7 @@ class RegistrationRow:
     # apply to it: an unfinished current run, viewed by someone other than the learner.
     course_progress_id: UUID | None = None
     is_paused: bool = False
+    learner_is_active: bool = True
 
     @property
     def detail(self) -> str:
@@ -169,8 +170,14 @@ class RegistrationRow:
     @property
     def can_extend(self) -> bool:
         """Whether the learner's deadlines on this registration can move. A retired
-        course is closed to them, so its row offers neither an extension nor a pause."""
-        return self.course_progress_id is not None and not self.course.is_retired
+        course is closed to them, and the bulk extend skips an inactive learner or
+        registration, so such a row offers neither an extension nor a pause."""
+        return (
+            self.course_progress_id is not None
+            and not self.course.is_retired
+            and self.is_active
+            and self.learner_is_active
+        )
 
     @property
     def can_pause(self) -> bool:
@@ -302,6 +309,7 @@ class LearnerRegistrationsPanel(Panel):
                 str(RunStartReason.RESTARTED.label) if restarted else "",
                 record.pk if record else None,
                 record is not None and record.pk in paused_ids,
+                learner.is_active,
             )
 
         rows = [row(r, "Individual") for r in individual] + [
