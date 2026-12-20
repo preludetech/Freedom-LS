@@ -20,6 +20,7 @@ from panel_framework.actions import (
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
+from django.contrib import messages
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import (
@@ -238,6 +239,7 @@ REFUSAL_MESSAGES: dict[RefusalReason, str] = {
     ),
 }
 
+LOST_STAFF_ACCESS_MESSAGE = "You no longer have staff access."
 NOTHING_CHANGED_MESSAGE = "Nothing has changed."
 OUTSIDE_CHANGEABLE_MESSAGE = "One of the roles you chose is not yours to change."
 
@@ -270,8 +272,9 @@ def staff_member_changed_response(user: User, ctx: PanelContext) -> HttpResponse
     """The changed response. When the change took away the actor's own access
     to the section the action was posted from (they removed their own
     Organisation admin on Staff), it also sends them to the first section
-    they can still see, or the educator root when none shows, so they are
-    not left on a page that now 404s."""
+    they can still see. When none shows, they have no staff access left, so
+    it sends them to the site home with a message saying so, since the
+    educator root would 404 for them."""
     from panel_framework.views import first_visible_section
 
     from freedom_ls.educator_interface.views import interface_config
@@ -285,7 +288,8 @@ def staff_member_changed_response(user: User, ctx: PanelContext) -> HttpResponse
         return response
     landing = first_visible_section(interface_config, request)
     if landing is None:
-        response["HX-Redirect"] = reverse("educator_interface:root")
+        messages.info(request, LOST_STAFF_ACCESS_MESSAGE)
+        response["HX-Redirect"] = reverse("learner_interface:dashboard")
     else:
         response["HX-Redirect"] = reverse(
             "educator_interface:interface",

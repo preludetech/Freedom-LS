@@ -3046,3 +3046,48 @@ def test_removing_a_person_holding_both_cohort_roles_deactivates_both(
 
     assert response.status_code == 204
     assert _active_roles(user) == set()
+
+
+@pytest.mark.django_db
+def test_removing_your_own_last_role_sends_you_to_the_site_home_with_a_message(
+    mock_site_context, logged_in_client, organisation
+):
+    """Unticking your own only role used to redirect to /educator/, which
+    answers 404 for someone with no staff role. It now goes to the site home,
+    which tells them they no longer have staff access."""
+    _staff_member_holding("organisation_admin", organisation)
+    client, me = _holder_client(logged_in_client, organisation)
+
+    response = _edit_roles(
+        client,
+        organisation,
+        me,
+        **_review_fields({"organisation_admin": "0"}),
+    )
+    home = client.get(response["HX-Redirect"])
+
+    assert (
+        response.status_code,
+        response["HX-Redirect"],
+        "You no longer have staff access." in home.content.decode(),
+    ) == (204, "/", True)
+
+
+@pytest.mark.django_db
+def test_removing_one_of_your_own_roles_while_keeping_another_adds_no_message(
+    mock_site_context, logged_in_client, organisation
+):
+    _staff_member_holding("organisation_admin", organisation)
+    client, me = _holder_client(logged_in_client, organisation)
+    assign_role(UserFactory(superuser=True), me, "mark_moderator", organisation)
+
+    response = _edit_roles(
+        client,
+        organisation,
+        me,
+        **_review_fields({"mark_moderator": "0"}),
+    )
+    home = client.get("/")
+
+    assert "You no longer have staff access." not in home.content.decode()
+    assert response.get("HX-Redirect") != "/"
