@@ -159,7 +159,7 @@
 <path d="M362.0,1132.0 H360.0 A6,6 0 0 0 354.0,1138.0 V1176.0 A6,6 0 0 0 360.0,1182.0 H362.0 Z" fill="#16a34a"/>
 <text x="370.0" y="1154.0" fill="#111827">faster-test-runs-7-claude-</text>
 <text x="370.0" y="1169.0" fill="#111827">cloud-test-runs</text>
-<rect x="24.0" y="1222.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="1222.0" width="250" height="50" rx="6" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
 <path d="M32.0,1222.0 H30.0 A6,6 0 0 0 24.0,1228.0 V1266.0 A6,6 0 0 0 30.0,1272.0 H32.0 Z" fill="#16a34a"/>
 <text x="40.0" y="1244.0" fill="#111827">educator-interface-staff-</text>
 <text x="40.0" y="1259.0" fill="#111827">invitations-and-cohort-staff</text>

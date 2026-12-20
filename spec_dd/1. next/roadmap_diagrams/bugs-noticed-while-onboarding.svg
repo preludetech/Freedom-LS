@@ -12,7 +12,7 @@
 <text x="40.0" y="80.0" fill="#111827">deadlines-6-educator-</text>
 <text x="40.0" y="95.0" fill="#111827">management</text>
 <text x="40.0" y="110.0" fill="#6b7280" font-style="italic">Deadlines</text>
-<rect x="24.0" y="159.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="159.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,159.0 H30.0 A6,6 0 0 0 24.0,165.0 V203.0 A6,6 0 0 0 30.0,209.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="181.0" fill="#111827">bugs-noticed-while-onboarding-</text>
 <text x="40.0" y="196.0" fill="#111827">1-staff-roles</text>

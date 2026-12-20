@@ -12,12 +12,12 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
+- 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
 - 🐞 Bug · `deadlines-6-educator-management` (Deadlines, via `bugs-noticed-while-onboarding`)
 - ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 
 ### Ready to start
 
-- 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -46,7 +46,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `admin-dashboard-signal-cards` (Educator interface)
 - 🟢 Low · `bulk-run-audit-summary` (Educator interface)
 - 🟢 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
-- 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
 - 🟢 Low · `staff-person-profile-by-email` (Educator interface)
 - 🟢 Low · `landing-page-component-kit` (Referral tracking and marketing)
 - 🟢 Low · `lead-capture-forms` (Referral tracking and marketing)
@@ -67,7 +66,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Waiting on a collision
 
-None.
+- 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface): collides with in-progress `bugs-noticed-while-onboarding-1-staff-roles`
 
 ### Needs work on main first
 
@@ -93,9 +92,9 @@ Priority: 🐞 Bug
 
 Fixes to the educator interface and course player found while onboarding an organisation. Parent: `bugs-noticed-while-onboarding`.
 
-### Ready to start
+### In progress
 
-- `bugs-noticed-while-onboarding-1-staff-roles` — **ready** — Organisation admins set all of a staff member's roles in one Edit roles dialog, with one access choice per cohort. Collides with `educator-interface-staff-invitations-and-cohort-staff`, `educator-interface-helptext-and-plugin-hygene-5-educator-help-text`.
+- `bugs-noticed-while-onboarding-1-staff-roles` — **in progress** — Organisation admins set all of a staff member's roles in one Edit roles dialog, with one access choice per cohort. Collides with `educator-interface-staff-invitations-and-cohort-staff`, `educator-interface-helptext-and-plugin-hygene-5-educator-help-text`.
 
 ### Blocked
 
@@ -474,11 +473,14 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### Ready to start
 
-- `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
 - `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
 - `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
+
+### Waiting on a collision
+
+- `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
 
 ### Blocked
 
