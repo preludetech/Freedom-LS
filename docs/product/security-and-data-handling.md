@@ -216,7 +216,7 @@ FLS keeps a record of administrative changes: role assignments and deactivations
 
 **Append-only against application code, not against the database.** FLS code cannot edit or delete an entry, but anyone with direct database access can.
 
-**Deleted people stay named.** A force delete writes its own entry, with the reason and the counts of records erased, and that entry stays after the person is gone, as do all other entries that name them. Entries keep the name stored when the change was made, which is the user's email address where they had no name, and erasure does not rewrite them. An operator handles an erasure request that covers the audit log by hand.
+**Deleted people stay named.** A force delete writes its own entry, with the reason and the counts of records erased, and that entry stays after the person is gone, as do all other entries that name them. Entries are never rewritten, and erasure does not change them. The person who made a change is shown by their current name while their account exists, and by the name stored at the time once it is gone, which is their email address where they had no name. An operator handles an erasure request that covers the audit log by hand.
 
 **Retention (operational).** Entries are kept forever unless an operator schedules the `prune_audit_log` command, which deletes entries older than a number of days, set by the `AUDIT_LOG_RETENTION_DAYS` setting or on the command line.
 
