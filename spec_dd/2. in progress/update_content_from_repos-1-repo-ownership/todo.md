@@ -23,7 +23,6 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (user) Document add-a-content-repo (the admin's Content repos add, change and delete pages, /admin/freedom_ls_content_engine/contentrepo/) with /user-docs:document_flow
 - [x] (cmd) Add **content repo**, **owner** and **repo-scoped save** to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology and "Documentation and downstream" sections
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
