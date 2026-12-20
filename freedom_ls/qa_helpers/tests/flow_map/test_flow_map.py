@@ -12,6 +12,7 @@ from pytest_django.fixtures import SettingsWrapper
 from django.apps import apps
 from django.contrib.sites.models import Site
 from django.core.management import call_command
+from django.db import connection
 from django.test import Client
 
 from freedom_ls.accounts.models import User
@@ -226,9 +227,14 @@ def run_flow_seed(entry: FlowEntry) -> None:
 
 
 def row_counts() -> dict[str, int]:
-    """The row count of every model, by label."""
+    """The row count of every model with a table, by label. A test-only stub
+    model is registered once its module is imported, but its table exists only
+    while the fixture that creates it runs."""
+    tables = set(connection.introspection.table_names())
     return {
-        model._meta.label: model._base_manager.count() for model in apps.get_models()
+        model._meta.label: model._base_manager.count()
+        for model in apps.get_models()
+        if model._meta.db_table in tables
     }
 
 
