@@ -331,6 +331,10 @@ def test_question_viewed_is_registered_under_other() -> None:
             "Cohort report: Quiz A, Quiz B",
         ),
         ({"surface": "attempt_review", "forms": []}, "Attempt review"),
+        (
+            {"surface": "form_answers", "forms": [{"id": "1", "title": "Intake"}]},
+            "Form answers: Intake",
+        ),
         ({"surface": "unknown", "forms": "not a list"}, ""),
         ({"forms": [{"id": "1"}, "stray"]}, ""),
     ],

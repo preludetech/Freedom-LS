@@ -50,6 +50,7 @@ _QUESTION_VIEW_SURFACES = {
     "preview": "Course preview",
     "cohort_report": "Cohort report",
     "attempt_review": "Attempt review",
+    "form_answers": "Form answers",
 }
 
 

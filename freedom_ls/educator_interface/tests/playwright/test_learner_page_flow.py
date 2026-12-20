@@ -23,6 +23,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.form_engine.factories import (
+    FormFactory,
     FormPageFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
@@ -35,6 +36,7 @@ from freedom_ls.form_engine.models import (
     Form,
     FormPage,
     FormQuestion,
+    FormStrategy,
     QuestionOption,
 )
 from freedom_ls.learner_management.factories import (
@@ -191,16 +193,43 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
         collection_item__collection_object=course,
         collection_item__child_object=TopicFactory(title="Start here"),
     )
+    intake = cast(
+        Form, FormFactory(title="Intake form", strategy=FormStrategy.UNSCORED)
+    )
+    ContentCollectionItemFactory(collection_object=course, child_object=intake, order=3)
+    intake_page = FormPageFactory(form=intake, order=1)
+    name_question = FormQuestionFactory(
+        form_page=intake_page, question="What is your name?", order=1, type="short_text"
+    )
+    colour_question = FormQuestionFactory(
+        form_page=intake_page,
+        question="Favourite colour?",
+        order=2,
+        type="multiple_choice",
+    )
+    FormQuestionFactory(
+        form_page=intake_page, question="Anything else?", order=3, type="long_text"
+    )
+    red = QuestionOptionFactory(question=colour_question, text="Red", order=1)
+    QuestionOptionFactory(question=colour_question, text="Blue", order=2)
+    intake_sitting = form_progress(record, intake, completed_time=timezone.now())
+    QuestionAnswerFactory(
+        form_progress=intake_sitting, question=name_question, text_answer="Ada"
+    )
+    colour_answer = QuestionAnswerFactory(
+        form_progress=intake_sitting, question=colour_question
+    )
+    colour_answer.selected_options.add(red)
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
+    assign_role(grantor, educator_user, "question_bank_viewer", organisation)
 
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        page.goto(
-            interface_url(
-                live_server, organisation.slug, f"learner-courses/{record.pk}"
-            )
+        course_page_url = interface_url(
+            live_server, organisation.slug, f"learner-courses/{record.pk}"
         )
+        page.goto(course_page_url)
         expect(page.locator("#instance-title")).to_have_text("Algebra")
         # The deadline panels above also hold dates, so find this panel by its table.
         expect(
@@ -227,6 +256,22 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
         page.get_by_role("button", name="Unit quiz").locator("visible=true").click()
         expect(attempt).to_be_visible()
         assert_canvas_holds_only_boxes(page)
+        assert_no_horizontal_overflow(page)
+        # The same table id is the panel's own, apart from the deadline panels.
+        page.locator("#learner_course_form_answers-table").get_by_role(
+            "link", name="Intake form"
+        ).locator("visible=true").click()
+        expect(page.locator("#instance-title")).to_have_text("Intake form")
+        expect(
+            page.get_by_text("2. Favourite colour?"),
+            f"the answers at {viewport['width']}px",
+        ).to_be_visible()
+        expect(page.get_by_text("1. What is your name?")).to_be_visible()
+        skipped = page.locator("[data-testid=unanswered-question]")
+        expect(skipped).to_have_text(
+            re.compile(r"3\.\s+Anything else\?\s+Not answered")
+        )
+        expect(page.get_by_text(str(name_question.id))).to_have_count(0)
         assert_no_horizontal_overflow(page)
 
 

@@ -26,6 +26,9 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.course.config import CourseConfig
 from freedom_ls.educator_interface.panels.dashboard.config import DashboardConfig
 from freedom_ls.educator_interface.panels.learner.config import LearnerConfig
+from freedom_ls.educator_interface.panels.learner.form_answers import (
+    FormAnswersConfig,
+)
 from freedom_ls.educator_interface.panels.learner.learner_course import (
     LearnerCourseConfig,
 )
@@ -60,6 +63,7 @@ interface_config = [
             CohortConfig,
             LearnerConfig,
             QuizAttemptConfig,
+            FormAnswersConfig,
             LearnerCourseConfig,
             CourseConfig,
         ],

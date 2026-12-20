@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
 )
+from freedom_ls.educator_interface.panels.common.tables import _interface_link
 from freedom_ls.educator_interface.panels.learner.deadlines import (
     LearnerCourseDeadlinesPanel,
     LearnerCourseExtensionsPanel,
@@ -57,6 +58,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     openable_sitting_ids,
 )
 from freedom_ls.educator_interface.paths import interface_path
+from freedom_ls.form_engine.models import FormProgress, FormStrategy
 from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
@@ -887,6 +889,65 @@ class LearnerCourseAutoExitsPanel(DataTablePanel):
         return [_auto_exit_row(auto_exit) for auto_exit in self.exits]
 
 
+def run_form_answer_sittings(record: CourseProgress) -> list[FormProgress]:
+    """Every non-quiz sitting the learner made on the run, newest first."""
+    return list(
+        FormProgress.objects.filter(
+            course_attempt__course_progress=record, user_id=record.learner.user_id
+        )
+        .exclude(form__strategy=FormStrategy.QUIZ)
+        .select_related("form")
+        .order_by("-start_time")
+    )
+
+
+class LearnerCourseFormAnswersTable(DataTable):
+    noun = "form sittings"
+    noun_singular = "form sitting"
+    cards_when_narrow = True
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            _interface_link("Form", "form.title", "form-answers/{pk}", card="primary"),
+            Column(
+                header="Started",
+                template_name="cotton/data-table-cells/datetime.html",
+                attr="start_time",
+                cell_class="whitespace-nowrap",
+            ),
+            Column(
+                header="Completed",
+                template_name="educator_interface/partials/learner_course_form_completed.html",
+                cell_class="whitespace-nowrap",
+            ),
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(FormProgress, row).form.title
+
+
+class LearnerCourseFormAnswersPanel(DataTablePanel):
+    """The learner's non-quiz form sittings on this run, newest first, each
+    opening its answers. Shown only once the run has one."""
+
+    model = CourseProgress
+    title = "Form answers"
+    data_table = LearnerCourseFormAnswersTable
+    table_key = "learner_course_form_answers"
+
+    @cached_property
+    def sittings(self) -> list[FormProgress]:
+        return run_form_answer_sittings(cast(CourseProgress, self.instance))
+
+    def is_shown(self) -> bool:
+        return super().is_shown() and bool(self.sittings)
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return self.sittings
+
+
 class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
@@ -897,6 +958,7 @@ class LearnerCourseStack(PanelStack):
         "learning_time": LearnerCourseLearningTimePanel,
         "auto_exits": LearnerCourseAutoExitsPanel,
         "quizzes": LearnerCourseQuizResultsPanel,
+        "form_answers": LearnerCourseFormAnswersPanel,
         "extra_attempts": LearnerCourseExtraAttemptsPanel,
         "completed": LearnerCourseCompletedItemsPanel,
     }

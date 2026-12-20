@@ -1,0 +1,6 @@
+{% comment %}
+The Completed cell of the Form answers table: when the sitting was
+completed, or "Not completed" while it is open. Required context: object
+(a FormProgress).
+{% endcomment %}
+{% if object.completed_time %}<c-panel-datetime :value="object.completed_time" />{% else %}<span class="text-muted">Not completed</span>{% endif %}

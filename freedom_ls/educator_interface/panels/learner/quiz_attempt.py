@@ -24,7 +24,7 @@ from panel_framework.views import (
     StatusBadge,
 )
 
-from django.db.models import F, Model, prefetch_related_objects
+from django.db.models import F, Model, Q, prefetch_related_objects
 from django.http import Http404, HttpRequest
 from django.template import RequestContext
 from django.utils import timezone
@@ -104,6 +104,7 @@ __all__ = [
     "QuizAttemptStack",
     "QuizAttemptSummaryPanel",
     "can_moderate_sitting",
+    "openable_form_answer_ids",
     "openable_sitting_ids",
     "quiz_attempt_facts",
     "quiz_attempt_paper_context",
@@ -111,16 +112,17 @@ __all__ = [
 ]
 
 
-def openable_sitting_ids(
+def _openable_sittings(
     request: OrganisationScopedRequest,
     sitting_ids: Collection[UUID],
+    sitting_filter: Q,
     shown_registrations: Mapping[UUID, Sequence[LearnerRegistrationProgress]]
     | None = None,
 ) -> set[UUID]:
-    """The sittings among `sitting_ids` this educator may open: completed
-    quiz sittings with a course form attempt, sat by the learner the course
-    progress record belongs to, whom the educator sees in this organisation,
-    on a current or earlier-run registration the Courses tab shows them.
+    """The sittings among `sitting_ids` matching `sitting_filter` this
+    educator may open: sat on a course by the learner the course progress
+    record belongs to, whom the educator sees in this organisation, on a
+    current or earlier-run registration the Courses tab shows them.
 
     A registration made through a cohort the educator cannot see is hidden
     on the tab, so its sittings must not open from a guessed URL either.
@@ -131,11 +133,10 @@ def openable_sitting_ids(
     of sittings.
     """
     sittings = FormProgress.objects.filter(
+        sitting_filter,
         pk__in=sitting_ids,
-        completed_time__isnull=False,
-        form__strategy=FormStrategy.QUIZ,
         course_attempt__isnull=False,
-        # The paper shows the sitting user's answers, so that user must be
+        # The page shows the sitting user's answers, so that user must be
         # the learner the educator was authorised to see.
         user_id=F("course_attempt__course_progress__learner__user_id"),
     ).select_related("course_attempt__course_progress__learner")
@@ -166,6 +167,31 @@ def openable_sitting_ids(
         and (record.cohort_registration_id or record.learner_registration_id)
         in shown_registration_ids
     }
+
+
+def openable_sitting_ids(
+    request: OrganisationScopedRequest,
+    sitting_ids: Collection[UUID],
+    shown_registrations: Mapping[UUID, Sequence[LearnerRegistrationProgress]]
+    | None = None,
+) -> set[UUID]:
+    """The completed quiz sittings among `sitting_ids` this educator may open."""
+    return _openable_sittings(
+        request,
+        sitting_ids,
+        Q(form__strategy=FormStrategy.QUIZ, completed_time__isnull=False),
+        shown_registrations,
+    )
+
+
+def openable_form_answer_ids(
+    request: OrganisationScopedRequest, sitting_ids: Collection[UUID]
+) -> set[UUID]:
+    """The non-quiz sittings among `sitting_ids` this educator may open,
+    complete or not."""
+    return _openable_sittings(
+        request, sitting_ids, ~Q(form__strategy=FormStrategy.QUIZ)
+    )
 
 
 @dataclass(frozen=True)

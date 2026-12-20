@@ -35,12 +35,18 @@ from freedom_ls.educator_interface.tests.helpers import (
     organisation_admin_viewer,
 )
 from freedom_ls.form_engine.factories import (
+    FormFactory,
     FormPageFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
 )
-from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
+from freedom_ls.form_engine.models import (
+    Form,
+    FormProgress,
+    FormQuestion,
+    FormStrategy,
+)
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -51,6 +57,7 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.attempts import AttemptDecision
 from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
+    CourseFormAttemptFactory,
     CourseProgressFactory,
     ExtraAttemptEntryFactory,
 )
@@ -1867,5 +1874,128 @@ def test_the_automatic_exits_table_switches_to_cards_on_a_narrow_container(
     )
 
     assert _panel(document, AUTO_EXITS_TABLE).cssselect(
+        "[data-table-layout].\\@container"
+    )
+
+
+FORM_ANSWERS_TABLE = "learner_course_form_answers-table"
+
+
+def _form_sitting(
+    record: CourseProgress,
+    *,
+    title: str = "Intake form",
+    strategy: str = FormStrategy.UNSCORED,
+    started_days_ago: int = 0,
+    completed: bool = True,
+) -> FormProgress:
+    started = timezone.now() - timedelta(days=started_days_ago)
+    attempt = CourseFormAttemptFactory(
+        form=FormFactory(title=title, strategy=strategy),
+        course_progress=record,
+        form_progress__start_time=started,
+        form_progress__completed_time=started if completed else None,
+    )
+    return cast(FormProgress, attempt.form_progress)
+
+
+def test_the_form_answers_panel_is_hidden_with_no_sittings_and_shown_with_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    client = _admin_client(organisation, logged_in_client)
+
+    before = _page(client, organisation, record)
+    _form_sitting(record)
+    after = _page(client, organisation, record)
+
+    assert before.cssselect("section[data-panel='form_answers']") == []
+    assert len(after.cssselect("section[data-panel='form_answers']")) == 1
+
+
+def test_the_form_answers_panel_sits_after_quiz_results(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _form_sitting(record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    panels = [
+        section.get("data-panel")
+        for section in document.cssselect("main section[data-panel]")
+    ]
+    assert panels.index("quizzes") + 1 == panels.index("form_answers")
+
+
+def test_the_form_answers_panel_lists_this_runs_non_quiz_sittings_newest_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _form_sitting(record, title="Older form", started_days_ago=3)
+    _form_sitting(record, title="Newer form", started_days_ago=1, completed=False)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    rows = _table_rows(_panel(document, FORM_ANSWERS_TABLE))
+    assert [row[0] for row in rows] == ["Newer form", "Older form"]
+    assert rows[0][2] == "Not completed"
+    assert rows[1][2] != "Not completed"
+
+
+def test_a_form_answers_row_links_to_the_answers_page(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    sitting = _form_sitting(record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (link,) = _panel(document, FORM_ANSWERS_TABLE).cssselect("tbody a")
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"form-answers/{sitting.pk}"
+    )
+
+
+def test_the_form_answers_panel_leaves_out_quiz_sittings_and_other_runs(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner = _learner(organisation)
+    record = _record(learner)
+    _form_sitting(record, title="Intake form")
+    _form_sitting(record, title="A quiz", strategy=FormStrategy.QUIZ)
+    _form_sitting(_record(learner, title="Other course"), title="Other run form")
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    rows = _table_rows(_panel(document, FORM_ANSWERS_TABLE))
+    assert [row[0] for row in rows] == ["Intake form"]
+
+
+def test_the_form_answers_table_switches_to_cards_on_a_narrow_container(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _form_sitting(record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _panel(document, FORM_ANSWERS_TABLE).cssselect(
         "[data-table-layout].\\@container"
     )

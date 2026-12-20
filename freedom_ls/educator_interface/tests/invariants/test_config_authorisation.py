@@ -204,8 +204,12 @@ def test_walk_interface_reaches_the_quick_view_of_the_seeded_quiz_attempt(
 
     walked = walk_interface(organisation)
 
-    (sitting,) = FormProgress.objects.all()
-    assert WalkedQuickView(f"quiz-attempts/{sitting.pk}/__quick-view") in walked
+    # Each config on FormProgress seeds its own sitting.
+    sitting_ids = {sitting.pk for sitting in FormProgress.objects.all()}
+    assert any(
+        WalkedQuickView(f"quiz-attempts/{pk}/__quick-view") in walked
+        for pk in sitting_ids
+    )
 
 
 @pytest.mark.django_db
