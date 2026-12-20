@@ -1,7 +1,5 @@
 """The question types seed builds one quiz with each question type and is safe to run twice."""
 
-import re
-
 import pytest
 
 from django.contrib.sites.models import Site
@@ -24,9 +22,6 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.qa_helpers.management.commands import (
     qa_create_form_question_types as seed,
-)
-from freedom_ls.qa_helpers.tests.seed_identity import (
-    identities_that_read_as_test_data,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
@@ -72,28 +67,3 @@ def test_a_second_run_makes_no_new_rows(seeded_site: Site) -> None:
         LearnerCourseRegistration.objects.filter(course__slug=seed.COURSE_SLUG).count()
         == 1
     )
-
-
-def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
-    courses = Course.objects.filter(slug=seed.COURSE_SLUG)
-    forms = Form.objects.filter(slug=seed.FORM_SLUG)
-    questions = FormQuestion.objects.filter(form_page__form__in=forms)
-    pages = FormPage.objects.filter(form__in=forms)
-    options = QuestionOption.objects.filter(question__in=questions)
-
-    assert (
-        identities_that_read_as_test_data(
-            [], courses=courses, forms=forms, form_questions=questions
-        )
-        == []
-    )
-    leftovers = [
-        text
-        for text in (
-            *(p.title for p in pages),
-            *(p.slug for p in pages),
-            *(o.text for o in options),
-        )
-        if re.search(r"QA|qa-|option [A-C]\b|MC ", text)
-    ]
-    assert leftovers == []

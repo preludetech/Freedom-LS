@@ -37,3 +37,4 @@ freedom_ls/qa_helpers/tests/seed_conventions/  # scans every QA seed command mod
 freedom_ls/educator_interface/tests/playwright/test_tab_row_overflow.py  # lays out the tab rows of the learner and cohort pages, both rendered by the panel_framework package; mirrors no single module
 freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py  # runs every seed over the shipped demo content and the persona map, so it tests no single module
 freedom_ls/qa_helpers/tests/flow_map/  # tests read the user manual's flow map, not one module
+freedom_ls/qa_helpers/tests/test_manual_seeds_exist.py  # checks the user manual names only existing commands, so it mirrors no module

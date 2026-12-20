@@ -63,9 +63,6 @@ from freedom_ls.qa_helpers.retirement_content import (
     OPTION_TO_RETIRE_ID,
     STACK_HEIGHT_QUESTION_ID,
 )
-from freedom_ls.qa_helpers.tests.seed_identity import (
-    identities_that_read_as_test_data,
-)
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 pytestmark = pytest.mark.dev_tooling
@@ -229,26 +226,6 @@ def test_the_cohort_is_registered_on_all_three_courses_and_has_both_learners(
         for registration in CohortCourseRegistration.objects.filter(cohort=cohort)
     } == set(COURSE_IDS)
     assert CohortMembership.objects.filter(cohort=cohort).count() == 2
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_name_or_email_reads_as_test_data(seeded: Course) -> None:
-    users = User.objects.filter(email__in=SEED_EMAILS)
-    cohorts = Cohort.objects.filter(name=COHORT_NAME)
-
-    assert identities_that_read_as_test_data(users, cohorts) == []
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_created_identity_matches_the_test_looking_pattern(seeded: Course) -> None:
-    users = User.objects.filter(email__in=SEED_EMAILS)
-    texts = [
-        *(user.email for user in users),
-        *(f"{user.first_name} {user.last_name}" for user in users),
-        COHORT_NAME,
-    ]
-
-    assert [text for text in texts if TEST_LOOKING.search(text)] == []
 
 
 @pytest.mark.django_db(transaction=True)

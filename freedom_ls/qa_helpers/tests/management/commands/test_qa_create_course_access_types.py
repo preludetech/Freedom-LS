@@ -14,9 +14,6 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course, Topic
-from freedom_ls.qa_helpers.tests.seed_identity import (
-    identities_that_read_as_test_data,
-)
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -61,18 +58,4 @@ def test_a_rerun_adds_no_users_courses_or_topics(seed_site: Site) -> None:
         User.objects.count(),
         Course.objects.count(),
         Topic.objects.count(),
-    )
-
-
-@pytest.mark.django_db
-def test_nothing_the_seed_built_reads_as_test_data(seed_site: Site) -> None:
-    call_command(COMMAND)
-
-    assert (
-        identities_that_read_as_test_data(
-            User.objects.all(),
-            courses=Course.objects.all(),
-            topics=Topic.objects.all(),
-        )
-        == []
     )

@@ -17,11 +17,10 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
-from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
+from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.attempts import AttemptRefusal, attempt_decision
 from freedom_ls.learner_progress.queries import course_progress_for
-from freedom_ls.qa_helpers.tests.seed_identity import identities_that_read_as_test_data
 from freedom_ls.tests.factories import SiteFactory
 
 pytestmark = pytest.mark.dev_tooling
@@ -138,23 +137,3 @@ def test_a_second_run_leaves_the_same_row_counts(qa_site: Site) -> None:
         User.objects.count(),
         Cohort.objects.count(),
     ) == counts
-
-
-@pytest.mark.django_db
-def test_nothing_the_seed_built_reads_as_test_data(qa_site: Site) -> None:
-    call_command("qa_seed_attempt_status")
-
-    courses = Course.objects.filter(slug__in=(ATTEMPT_COURSE_SLUG, PLAIN_COURSE_SLUG))
-    forms = Form.objects.filter(slug__startswith=ATTEMPT_COURSE_SLUG)
-    assert forms.count() == 6
-    assert (
-        identities_that_read_as_test_data(
-            User.objects.filter(email__in=LEARNER_EMAILS),
-            Cohort.objects.filter(name=COHORT_NAME),
-            courses=courses,
-            topics=Topic.objects.all(),
-            forms=forms,
-            form_questions=FormQuestion.objects.filter(form_page__form__in=forms),
-        )
-        == []
-    )
