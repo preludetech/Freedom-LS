@@ -45,6 +45,7 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.factories import AutoExitFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.tests.helpers import (
@@ -185,6 +186,11 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
         completed_time=timezone.now(),
         scores={"score": 0, "max_score": 2},
     )
+    AutoExitFactory(
+        course_progress=record,
+        collection_item__collection_object=course,
+        collection_item__child_object=TopicFactory(title="Start here"),
+    )
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
 
@@ -196,6 +202,13 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
             )
         )
         expect(page.locator("#instance-title")).to_have_text("Algebra")
+        # The deadline panels above also hold dates, so find this panel by its table.
+        expect(
+            page.locator("#learner_course_auto_exits-table")
+            .get_by_text("Algebra - Start here")
+            .locator("visible=true"),
+            f"the automatic exit's page at {viewport['width']}px",
+        ).to_have_count(1)
         # The Figures panel flags the same label, so look inside the Quiz results.
         quiz_results = page.locator("#learner_course_quizzes-table")
         expect(

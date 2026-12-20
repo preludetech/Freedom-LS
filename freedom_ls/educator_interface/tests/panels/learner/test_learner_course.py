@@ -50,11 +50,18 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.attempts import AttemptDecision
 from freedom_ls.learner_progress.factories import (
+    AutoExitFactory,
     CourseProgressFactory,
     ExtraAttemptEntryFactory,
 )
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
-from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    AutoExitTrigger,
+    CourseProgress,
+    ExtraAttemptEntry,
+    PresenceExit,
+)
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -1706,3 +1713,159 @@ def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
     )
 
     assert "Paused" not in _figures_text(document)
+
+
+AUTO_EXITS_TABLE = "learner_course_auto_exits-table"
+
+
+def _auto_exit(
+    record: CourseProgress, *, minutes_ago: int = 5, **fields: object
+) -> AutoExit:
+    return cast(
+        AutoExit,
+        AutoExitFactory(
+            course_progress=record,
+            last_interaction_at=timezone.now() - timedelta(minutes=minutes_ago),
+            **fields,
+        ),
+    )
+
+
+def test_the_automatic_exits_panel_is_hidden_with_no_exits_and_shown_with_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    client = _admin_client(organisation, logged_in_client)
+
+    before = _page(client, organisation, record)
+    _auto_exit(record)
+    after = _page(client, organisation, record)
+
+    assert before.cssselect("section[data-panel='auto_exits']") == []
+    assert len(after.cssselect("section[data-panel='auto_exits']")) == 1
+
+
+def test_the_automatic_exits_panel_sits_between_learning_time_and_quiz_results(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _auto_exit(record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    panels = [
+        section.get("data-panel")
+        for section in document.cssselect("main section[data-panel]")
+    ]
+    assert panels.index("auto_exits") + 1 == panels.index("quizzes")
+
+
+def test_the_automatic_exits_panel_lists_this_runs_exits_newest_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _auto_exit(record, minutes_ago=60, exit=PresenceExit.DASHBOARD)
+    _auto_exit(record, minutes_ago=10, exit=PresenceExit.LOGOUT)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    rows = _table_rows(_panel(document, AUTO_EXITS_TABLE))
+    assert [row[2] for row in rows] == ["Sign out", "Dashboard"]
+
+
+def test_the_automatic_exits_panel_leaves_out_another_learners_exits(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _auto_exit(record, exit=PresenceExit.DASHBOARD)
+    other = _record(_learner(organisation), title="Other course")
+    _auto_exit(other, exit=PresenceExit.LOGOUT)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    rows = _table_rows(_panel(document, AUTO_EXITS_TABLE))
+    assert [row[2] for row in rows] == ["Dashboard"]
+
+
+def test_the_automatic_exits_panel_leaves_out_the_learners_earlier_run(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    earlier = earlier_run_record(cohort=False)
+    current = CourseProgress.objects.exclude(pk=earlier.pk).get(
+        learner=earlier.learner, course=earlier.course
+    )
+    _auto_exit(earlier, exit=PresenceExit.LOGOUT)
+    _auto_exit(current, exit=PresenceExit.DASHBOARD)
+    client = logged_in_client(organisation_admin_viewer(earlier.learner.organisation))
+
+    document = _page(client, earlier.learner.organisation, current)
+
+    rows = _table_rows(_panel(document, AUTO_EXITS_TABLE))
+    assert [row[2] for row in rows] == ["Dashboard"]
+
+
+def test_an_automatic_exit_row_reads_in_words(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), title="Safety course")
+    _auto_exit(
+        record,
+        collection_item__collection_object=record.course,
+        collection_item__child_object=TopicFactory(title="Start here"),
+        trigger=AutoExitTrigger.SERVER_CHECK,
+        timeout_seconds=150,
+        warning_seconds=60,
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (row,) = _table_rows(_panel(document, AUTO_EXITS_TABLE))
+    assert row[0] == "Safety course - Start here"
+    assert row[2:4] == ["Dashboard", "Server check"]
+    assert row[5:] == ["2 minutes 30 seconds", "1 minute"]
+
+
+def test_an_automatic_exit_whose_page_is_gone_reads_removed_page(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    auto_exit = _auto_exit(record)
+    assert auto_exit.collection_item is not None
+    auto_exit.collection_item.delete()
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (row,) = _table_rows(_panel(document, AUTO_EXITS_TABLE))
+    assert row[0] == "Removed page"
+
+
+def test_the_automatic_exits_table_switches_to_cards_on_a_narrow_container(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _auto_exit(record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _panel(document, AUTO_EXITS_TABLE).cssselect(
+        "[data-table-layout].\\@container"
+    )

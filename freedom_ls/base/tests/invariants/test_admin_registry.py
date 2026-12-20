@@ -37,6 +37,7 @@ PROGRESS_MODELS = [
     ("freedom_ls_learner_progress", "TopicProgress"),
     ("freedom_ls_learner_progress", "ExtraAttemptEntry"),
     ("freedom_ls_learner_progress", "CourseFormAttempt"),
+    ("freedom_ls_learner_progress", "AutoExit"),
 ]
 
 # Reports are generated and downloaded from the cohort Report tab only.

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cached_property
 from typing import Literal, cast
 from uuid import UUID
 
@@ -61,7 +62,11 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempts import AttemptStanding
 from freedom_ls.learner_progress.learning_time import learning_duration_text
-from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    CourseProgress,
+    ExtraAttemptEntry,
+)
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.reports.gather import gather_learner_course_details
 from freedom_ls.reports.report_data import (
@@ -772,6 +777,116 @@ class LearnerCourseCompletedItemsPanel(DataTablePanel):
         return sorted(items, key=_completed_at, reverse=True)
 
 
+@dataclass(frozen=True)
+class AutoExitRow:
+    """One row of the Automatic exits table, with the page, exit, trigger and
+    durations already in words."""
+
+    page: str
+    exited_at: datetime
+    exit: str
+    trigger: str
+    last_interaction_at: datetime
+    timeout: str
+    warning: str
+
+
+def run_auto_exits(record: CourseProgress) -> list[AutoExit]:
+    """Every automatic exit of the run, newest first."""
+    return list(
+        AutoExit.objects.filter(course_progress=record)
+        .select_related("collection_item")
+        .prefetch_related("collection_item__collection", "collection_item__child")
+        .order_by("-exited_at")
+    )
+
+
+def _auto_exit_page(auto_exit: AutoExit) -> str:
+    """The page's item after the course or part it sits in, or "Removed page"
+    once the placement is gone."""
+    item = auto_exit.collection_item
+    if item is None or item.collection is None:
+        return "Removed page"
+    return f"{item.collection.title} - {item.child}"
+
+
+def _auto_exit_row(auto_exit: AutoExit) -> AutoExitRow:
+    return AutoExitRow(
+        page=_auto_exit_page(auto_exit),
+        exited_at=auto_exit.exited_at,
+        exit=auto_exit.get_exit_display(),
+        trigger=auto_exit.get_trigger_display(),
+        last_interaction_at=auto_exit.last_interaction_at,
+        timeout=learning_duration_text(auto_exit.timeout_seconds),
+        warning=learning_duration_text(auto_exit.warning_seconds),
+    )
+
+
+class LearnerCourseAutoExitsTable(DataTable):
+    noun = "automatic exits"
+    noun_singular = "automatic exit"
+    cards_when_narrow = True
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        text = "cotton/data-table-cells/text.html"
+        datetime_cell = "cotton/data-table-cells/datetime.html"
+        return [
+            # The page is each card's first line at phone width.
+            Column(header="Page", template_name=text, attr="page", card="primary"),
+            Column(
+                header="Exited at",
+                template_name=datetime_cell,
+                attr="exited_at",
+                cell_class="whitespace-nowrap",
+            ),
+            Column(header="Exit", template_name=text, attr="exit"),
+            Column(header="Trigger", template_name=text, attr="trigger"),
+            Column(
+                header="Last interaction",
+                template_name=datetime_cell,
+                attr="last_interaction_at",
+                cell_class="whitespace-nowrap",
+            ),
+            Column(
+                header="Timeout",
+                template_name=text,
+                attr="timeout",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+            Column(
+                header="Warning",
+                template_name=text,
+                attr="warning",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(AutoExitRow, row).page
+
+
+class LearnerCourseAutoExitsPanel(DataTablePanel):
+    """Every time the presence rule took the learner off a page of this run,
+    newest first. Shown only once the run has one."""
+
+    model = CourseProgress
+    title = "Automatic exits"
+    data_table = LearnerCourseAutoExitsTable
+    table_key = "learner_course_auto_exits"
+
+    @cached_property
+    def exits(self) -> list[AutoExit]:
+        return run_auto_exits(cast(CourseProgress, self.instance))
+
+    def is_shown(self) -> bool:
+        return super().is_shown() and bool(self.exits)
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return [_auto_exit_row(auto_exit) for auto_exit in self.exits]
+
+
 class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
@@ -780,6 +895,7 @@ class LearnerCourseStack(PanelStack):
         "deadlines": LearnerCourseDeadlinesPanel,
         "extensions": LearnerCourseExtensionsPanel,
         "learning_time": LearnerCourseLearningTimePanel,
+        "auto_exits": LearnerCourseAutoExitsPanel,
         "quizzes": LearnerCourseQuizResultsPanel,
         "extra_attempts": LearnerCourseExtraAttemptsPanel,
         "completed": LearnerCourseCompletedItemsPanel,
