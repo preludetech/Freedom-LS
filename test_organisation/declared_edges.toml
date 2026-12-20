@@ -6,3 +6,8 @@
 from = "base"
 to = "learner_management"
 reason = "TEMPLATES registers freedom_ls.learner_management.context_processors.can_access_educator_interface; base's header template reads the context variable it returns."
+
+[[edge]]
+from = "qa_helpers"
+to = "educator_interface"
+reason = "The learner-administration and extra-attempts seeds exist to build the data the educator pages show, and their tests check the seeded data through educator_interface's own ranked_course_summaries and CHANGE_LEARNER_REGISTRATION."

@@ -216,30 +216,22 @@ flowchart TB
     organisations --> base
     organisations --> site_aware_models
     qa_helpers --> accounts
-    qa_helpers --> api
     qa_helpers --> audit_log
-    qa_helpers --> base
     qa_helpers --> comms
     qa_helpers --> content_base
     qa_helpers --> content_engine
     qa_helpers --> course_applications
-    qa_helpers --> course_interest
     qa_helpers --> course_recommendations
     qa_helpers --> deadlines
     qa_helpers --> dev_tools
     qa_helpers --> educator_interface
     qa_helpers --> form_engine
-    qa_helpers --> hr_attributes
     qa_helpers --> learner_interface
     qa_helpers --> learner_management
     qa_helpers --> learner_progress
-    qa_helpers --> mail
     qa_helpers --> messaging_policy
     qa_helpers --> organisations
-    qa_helpers --> referral_tracking
-    qa_helpers --> registration_rules
     qa_helpers --> reports
-    qa_helpers --> revision
     qa_helpers --> role_based_permissions
     qa_helpers --> site_aware_models
     qa_helpers --> webhooks
@@ -364,7 +356,7 @@ flowchart TB
 | messaging_policy | accounts, audit_log, base, comms, educator_interface, learner_management, organisations, role_based_permissions, site_aware_models | — |
 | meta_pixel | base | accounts, content_engine, learner_management |
 | organisations | base, site_aware_models | accounts, role_based_permissions |
-| qa_helpers | accounts, api, audit_log, base, comms, content_base, content_engine, course_applications, course_interest, course_recommendations, deadlines, dev_tools, educator_interface, form_engine, hr_attributes, learner_interface, learner_management, learner_progress, mail, messaging_policy, organisations, referral_tracking, registration_rules, reports, revision, role_based_permissions, site_aware_models, webhooks | — |
+| qa_helpers | accounts, audit_log, comms, content_base, content_engine, course_applications, course_recommendations, deadlines, dev_tools, educator_interface, form_engine, learner_interface, learner_management, learner_progress, messaging_policy, organisations, reports, role_based_permissions, site_aware_models, webhooks | — |
 | referral_tracking | accounts, api, audit_log, base, site_aware_models | — |
 | registration_rules | accounts, audit_log, base, content_engine, course_recommendations, hr_attributes, learner_management, learner_progress, organisations, site_aware_models | comms, webhooks |
 | reports | accounts, audit_log, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |

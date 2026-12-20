@@ -50,6 +50,9 @@ from freedom_ls.qa_helpers.management.commands.qa_create_educator_deadlines_scen
     STAFF_LEARNER,
 )
 from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 pytestmark = pytest.mark.dev_tooling
@@ -116,6 +119,7 @@ def test_scenario_builds_cohorts_people_and_roles(qa_site):
     ).exists()
     users = User._base_manager.filter(email__endswith="@yourbrand.test")
     assert users.count() == len(LEARNERS) + 3
+    assert identities_that_read_as_test_data(users, Cohort._base_manager.all()) == []
 
 
 @pytest.mark.django_db
