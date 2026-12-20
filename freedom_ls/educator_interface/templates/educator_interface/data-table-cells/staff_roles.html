@@ -5,5 +5,5 @@ in the staff quick view. Empty for a viewer who may see names only.
 {% endcomment %}
 {% if shows_roles %}
 {% if not object.role_entries %}<span class="text-muted">No roles yet</span>{% endif %}
-{% include "educator_interface/partials/staff_roles_list.html" with id_prefix="staff-cohorts" line_class="max-w-3xs" %}
+{% include "educator_interface/partials/staff_roles_list.html" with id_prefix="staff-cohorts" line_class="max-w-md" %}
 {% endif %}

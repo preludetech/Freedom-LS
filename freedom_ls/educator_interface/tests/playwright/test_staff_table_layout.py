@@ -221,3 +221,57 @@ def test_a_long_cohort_list_opens_and_closes_without_overflow(
         expect(folded, f"folded lines shown after closing {where}").to_be_hidden()
         expect(show_all).to_have_attribute("aria-expanded", "false")
         assert_no_horizontal_overflow(page)
+
+
+def _seed_five_cohort_member(educator_user: User) -> Organisation:
+    """An organisation-admin educator and one staff member with a role on five
+    cohorts, the first named "Bonded Warehouse Cohort"."""
+    organisation: Organisation = OrganisationFactory(name="Org C")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    member = UserFactory(first_name="Five", last_name="Cohorts", email="five@x.test")
+    StaffMemberFactory(user=member, organisation=organisation)
+    for name in (
+        "Bonded Warehouse Cohort",
+        "Cohort Two",
+        "Cohort Three",
+        "Cohort Four",
+        "Cohort Five",
+    ):
+        cohort = CohortFactory(organisation=organisation, name=name)
+        assign_role(grantor, member, "cohort_admin", cohort)
+    return organisation
+
+
+@requires_tailwind_bundle
+def test_roles_cell_lines_stay_on_one_line_and_sit_tightly_at_wide_widths(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    """The Roles cell wrapped "Bonded Warehouse Cohort, Cohort admin" onto two
+    lines inside a 256px cap, and each line carried list padding and margin, so
+    lines sat far apart with the "Show all" button indented from them."""
+    page = educator_logged_in_page
+    organisation = _seed_five_cohort_member(educator_user)
+    page.set_viewport_size(VIEWPORTS[1])
+    page.goto(interface_url(live_server, organisation.slug, "staff"))
+    row = _staff_table(page).locator("tbody tr").filter(has_text="Five Cohorts")
+    lines = row.locator("li:visible")
+    assert lines.count() == 3
+    line_height = lines.first.evaluate(
+        "el => parseFloat(getComputedStyle(el).lineHeight)"
+    )
+    boxes: list[dict[str, float]] = []
+    for index in range(3):
+        box = lines.nth(index).bounding_box()
+        assert box is not None
+        assert box["height"] <= line_height * 1.2, (
+            f"Role line {index} wraps or is padded: {box['height']}px tall"
+        )
+        boxes.append(box)
+    for index in range(2):
+        gap = boxes[index + 1]["y"] - (boxes[index]["y"] + boxes[index]["height"])
+        assert gap <= 6, f"Role lines sit {gap}px apart"
+    toggle_box = row.get_by_role("button", name="Show all 5 cohorts").bounding_box()
+    assert toggle_box is not None
+    offset = toggle_box["x"] - boxes[0]["x"]
+    assert abs(offset) <= 1, f"Toggle starts {offset}px from the lines' left edge"
