@@ -430,6 +430,35 @@ def test_edit_roles_add_cohort_leaves_out_a_cohort_already_listed(
     expect(modal.get_by_role("button", name="Beta Cohort", exact=True)).to_be_visible()
 
 
+def test_edit_roles_removing_the_last_cohort_row_updates_the_empty_state_and_add_list(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """Remove on a server-rendered cohort row used to throw in the page script.
+
+    The row count ran against a detached element, so "No cohort roles" stayed hidden
+    and Add cohort never offered the removed cohort again.
+    """
+    page = educator_logged_in_page
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    alpha = CohortFactory(organisation=organisation, name="Alpha Cohort")
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "cohort_viewer", alpha)
+
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    modal.get_by_role("button", name="Remove Alpha Cohort").click()
+
+    expect(modal.get_by_text("No cohort roles")).to_be_visible()
+    modal.get_by_role("button", name="Add cohort").click()
+    expect(modal.get_by_role("button", name="Alpha Cohort", exact=True)).to_be_visible()
+    assert errors == []
+
+
 def test_edit_roles_add_cohort_shows_a_name_holding_markup_as_literal_text(
     live_server: LiveServer,
     educator_logged_in_page: Page,

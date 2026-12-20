@@ -73,21 +73,24 @@ document.addEventListener("alpine:init", () => {
             this.syncTicked();
         },
 
-        countRows() {
-            this.serverRows = this.$root.querySelectorAll(
+        // `root` is passed when the caller has detached the element it ran on, which
+        // leaves $root undefined.
+        countRows(root = this.$root) {
+            this.serverRows = root.querySelectorAll(
                 "[data-cohort-row]:not([data-added-row])",
             ).length;
             this.listed = [
                 ...Array.from(
-                    this.$root.querySelectorAll('[data-cohort-row]:not([data-added-row]) input[name="cohort"]'),
+                    root.querySelectorAll('[data-cohort-row]:not([data-added-row]) input[name="cohort"]'),
                 ).map((input) => input.value),
                 ...this.added.map((cohort) => cohort.pk),
             ];
         },
 
         removeRow(event) {
+            const root = this.$root;
             event.currentTarget.closest("[data-cohort-row]").remove();
-            this.countRows();
+            this.countRows(root);
         },
 
         removeAdded(pk) {
