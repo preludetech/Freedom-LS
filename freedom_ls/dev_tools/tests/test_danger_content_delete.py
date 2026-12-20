@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from freedom_ls.content_engine.factories import (
     ArticleFactory,
+    ContentOwnershipFactory,
     CoursePartFactory,
     CourseReferencePartFactory,
     TopicFactory,
@@ -22,6 +23,8 @@ from freedom_ls.content_engine.management.commands.content_save import (
 )
 from freedom_ls.content_engine.models import (
     Article,
+    ContentOwnership,
+    ContentRepo,
     Course,
     CoursePart,
     CourseReferencePart,
@@ -181,3 +184,28 @@ def test_danger_content_delete_empties_versions_pinned_by_a_sitting_answer(
 
     assert FormQuestionVersion.unfiltered.count() == 0
     assert FormQuestion.objects.count() == 0
+
+
+def test_danger_content_delete_removes_the_ownership_of_a_topic_and_keeps_the_repo(
+    mock_site_context: Site,
+) -> None:
+    ownership = ContentOwnershipFactory(content_object=TopicFactory())
+
+    call_command("danger_content_delete", "--yes")
+
+    assert Topic.objects.count() == 0
+    assert ContentOwnership._base_manager.count() == 0
+    assert ContentRepo.objects.filter(pk=ownership.content_repo_id).exists()
+
+
+def test_danger_content_delete_removes_an_ownership_whose_row_is_gone(
+    mock_site_context: Site,
+) -> None:
+    topic = TopicFactory()
+    ContentOwnershipFactory(content_object=topic)
+    Topic._base_manager.filter(pk=topic.pk).delete()
+
+    call_command("danger_content_delete", "--yes")
+
+    assert ContentOwnership._base_manager.count() == 0
+    assert ContentRepo.objects.count() == 1

@@ -7,6 +7,7 @@ from freedom_ls.content_engine.models import (
     Activity,
     Article,
     ContentCollectionItem,
+    ContentOwnership,
     Course,
     CoursePart,
     CourseReferencePart,
@@ -58,6 +59,10 @@ def command(yes: bool) -> None:
         ("Articles", Article),
         ("Collection Items", ContentCollectionItem),
         ("Files", File),
+        # Ownership has no foreign key to the row it names, so it is cleared
+        # on its own: a row created again with the same uuid starts unowned.
+        # Counted with the rest so a leftover ownership alone still runs.
+        ("Content Ownerships", ContentOwnership),
     ]
 
     click.secho("\nContent to be deleted:", fg="yellow", bold=True)
