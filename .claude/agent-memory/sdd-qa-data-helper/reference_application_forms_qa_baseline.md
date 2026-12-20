@@ -1,6 +1,6 @@
 ---
 name: reference-application-forms-qa-baseline
-description: The whole-run "set the dev DB up for a simple-application-forms frontend QA pass" recipe — four commands plus one enrolment script, what each covers, and why a re-run usually deletes nothing
+description: The whole-run "set the dev DB up for a simple-application-forms frontend QA pass" recipe — three commands plus one enrolment script, what each covers, and why a re-run usually deletes nothing
 metadata:
   type: reference
 ---
@@ -14,7 +14,7 @@ by hand. DemoDev is Site **id 3, domain `127.0.0.1:8324`**; `FORCE_SITE_NAME = "
 
 ```
 uv run python manage.py content_save demo_content DemoDev
-uv run python manage.py qa_create_application_review_accounts --site-name DemoDev
+uv run python manage.py qa_create_clean_applicant --email <applicant email> --site-name DemoDev   # once per persona
 uv run python manage.py qa_create_application_docs_scenario DemoDev
 <enrolment script: applicant -> the three free demo courses>
 ```
@@ -24,14 +24,14 @@ seven. It is what sets the gated course's `application_form` FK, from
 `access_config["application_form"] = "../functionality_demo_application_form/form.md"` — a
 relative path resolved at load time, so the form course must be loaded in the same pass.
 
-`qa_create_application_review_accounts` alone satisfies items 2/3/4 (applicant + bystander +
-3-perm staff reviewer). Its `_purge_course_data()` already deletes in the RESTRICT-forced order
-(CourseApplication -> FormProgress -> CourseProgress -> LearnerCourseRegistration ->
-CohortMembership), so **do not hand-write the teardown** — run the command and read its
-`removed:` lines. Run it BEFORE the enrolment, because it purges registrations.
+`qa_create_clean_applicant` (one persona per run) covers the applicant and bystander. A 3-perm staff reviewer
+is not made by a kept command: create it on the spot with an unsaved shell script. The command purges course data
+in the RESTRICT-forced order (CourseApplication -> FormProgress -> CourseProgress -> LearnerCourseRegistration ->
+CohortMembership), so **do not hand-write the teardown** — run it and read its `removed:` lines. Run it BEFORE the
+enrolment, because it purges registrations.
 
 `qa_create_application_docs_scenario DemoDev` takes SITE_NAME **positionally** (default DemoDev),
-not `--site-name`; it is the odd one out next to the review-accounts command in the same run.
+not `--site-name`; it is the odd one out next to `qa_create_clean_applicant` in the same run.
 
 ## Two gated courses, and they are easy to confuse
 
@@ -81,11 +81,9 @@ With `FormProgress` at 0 for the persona, every placement reads "Start Form" by 
 end-with-quiz items 2 & 4, end-with-topic item 3, course-parts items 5 & 7.
 Learner course URL is `/courses/<slug>/` (resume) and `/courses/<slug>/<1-based index>/`.
 
-## `qa_reset_course_application` no longer exists
+## Withdrawing an application
 
-[[reference_withdrawing_a_course_application]] documents it, but the source file was deleted with
-the sdd work-file cleanup (only a stale `.pyc` survives in `__pycache__`). Do not go looking for
-it — `qa_create_application_review_accounts` covers the same teardown for these three personas.
+`qa_reset_course_application` does it; see [[reference_withdrawing_a_course_application]].
 
 ## Addendum: verified on `google-analytics-setup`, Sep 19 2026 (read-only lookup)
 

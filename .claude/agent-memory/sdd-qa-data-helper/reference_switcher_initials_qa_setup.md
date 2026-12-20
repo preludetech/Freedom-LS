@@ -13,4 +13,4 @@ Educator: `qa_create_single_org_educator --site DemoDev --organisation-slug 123 
 --first-name Solo --last-name Educator --password testpass123` (verified email, terms+privacy consents,
 not staff/superuser — educator interface is only @login_required, no is_staff needed).
 Verified with test Client(HTTP_HOST="127.0.0.1:8000") login POST -> /educator/ -> /educator/organisations/123/dashboard 200.
-If asked a second time, wrap the four orgs as a qa_helpers command.
+If asked again, recreate the four orgs with an unsaved shell script.

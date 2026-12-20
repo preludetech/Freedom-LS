@@ -7,8 +7,7 @@ metadata:
 
 `qa_create_clean_applicant --email EMAIL [--register-course-slug SLUG]... [--site-name DemoDev]`
 (`freedom_ls/qa_helpers/management/commands/qa_create_clean_applicant.py`, written Sep 2026 on
-`form_engine_data_field`). One persona per invocation — run it twice for an A/B pair rather than
-hardcoding a pair the way `qa_create_application_review_accounts` does.
+`form_engine_data_field`). One persona per invocation — run it twice for an A/B pair.
 
 It does, in order: `_ensure_user` (plain learner, `password=email`, `_base_manager` lookup so a
 same-email account on another Site is reset rather than duplicated) -> `_ensure_verified_email`
@@ -18,8 +17,8 @@ CohortMembership, the order the RESTRICT/PROTECTs force) -> one
 `LearnerCourseRegistrationFactory` per `--register-course-slug`. It prints every removed row
 with its pk and the `.delete()` cascade counts.
 
-Use it instead of `qa_create_application_review_accounts` when the tester names their own
-addresses; that command owns exactly `qa_applicant@` / `qa_bystander@` / `qa_reviewer@`.
+It works for any address the tester names. `qa_applicant@` / `qa_bystander@` / `qa_reviewer@` were the old fixed trio
+(a staff reviewer is not made by a kept command: create it on the spot with an unsaved shell script).
 
 ## The A/B applicant-pair ask (form_engine_data_field, Sep 2026)
 

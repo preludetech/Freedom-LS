@@ -11,33 +11,18 @@ Each worktree has its own DB (name derived from branch), so a new branch starts 
 Recipe (Nov 2026, educator-interface-design-learner-csv-upload-design-fix):
 1. `uv run python manage.py create_demo_data --yes` (freedom_ls/dev_tools; needs --yes or it prompts). Creates 5 sites, DemoDev pk varies, demodev@email.com superuser (pw = email, verified EmailAddress), 50 learners demodev_s1..s50 in "Cohort 2025.03.04" of the DEFAULT org `demodev` (name "DemoDev"), plus demo orgs harbour-college / northwind-logistics with 0 learners.
 2. `uv run python manage.py content_save demo_content DemoDev` -> 16 courses.
-3. create_demo_data grants NO roles. For an explicit site_admin + organisation_admin on `demodev` + OrganisationMember row, run
-   `uv run python manage.py shell < .claude/agent-memory/sdd-qa-data-helper/qa_grant_demodev_admin_roles_script.py`
-   (idempotent; uses _pin_current_site/_site_context from qa_create_organisation_scenarios). Note `can()` short-circuits on is_superuser anyway.
-   WARNING: qa_create_member_administration_scenario deliberately STRIPS the superuser's org roles + OrganisationMember rows.
+3. create_demo_data grants NO roles. For an explicit site_admin + organisation_admin on `demodev` (plus an OrganisationMember row where that model exists), grant them on the spot with a one-off `manage.py shell` script that is not saved (`can()` short-circuits on is_superuser anyway; `_pin_current_site`/`_site_context` from qa_create_organisation_scenarios help). `OrganisationMember` and `learner_management.utils.ensure_organisation_member` do NOT exist on some branches: skip the member row there.
 Learners list: /educator/organisations/demodev/learners ; CSV import: /educator/organisations/demodev/learners/import/
-If asked a third time, wrap step 3 as a qa_helpers command.
-
-Third ask (Nov 2026, design_educator-interface-bulk-action): `OrganisationMember` and
-`learner_management.utils.ensure_organisation_member` do NOT exist on some branches -> the grant
-script dies with ImportError. Drop those two lines (and the "org members" print) and the rest works.
-Caller forbade code changes that time, so the qa_helpers command wrap is still owed; when allowed,
-make it tolerate the missing model. Also asked for cohort "QA bulk cohort" (demodev_s1 only) via
+Also asked for cohort "QA bulk cohort" (demodev_s1 only) via
 Cohort/CohortMembership.objects.get_or_create(site=site) under _site_context.
-Headless render check: test Client(HTTP_HOST="testserver") after setup_test_environment (ALLOWED_HOSTS
-becomes ['testserver']; any other host gives 400).
+Headless render check: see the correction below (HTTP_HOST must be "127.0.0.1:8000").
 
-Nov 2026 (educator-interface-13-staff-roles): `create_demo_data --yes` alone is enough for
-`qa_create_staff_administration_scenario` (needs only DemoDev + Bloom sites and demodev@ superuser; no content_save).
-Its "Deleted StaffMember nomember@qa.test / northside" line is by design (persona with no StaffMember row).
-
-Nov 2026 (same branch): "lone cohort admin" ask — Westside (no cohorts in the staff scenario) gets
-active "Cohort W" + lone.admin@qa.test (Lou Lone) as its ONLY cohort_admin, via
-`uv run python manage.py shell < .claude/agent-memory/sdd-qa-data-helper/qa_lone_cohort_admin_script.py`
-(idempotent; reuses _ensure_cohort + staff-scenario _ensure_user + assign_object_role, which creates
-the Westside StaffMember). west.admin@qa.test stays organisation_admin on Westside (org-level, not a
-Cohort W grant). Cohort page: /educator/organisations/westside/cohorts/<pk>?tab=settings.
-If asked again, fold Cohort W + Lou into qa_create_staff_administration_scenario.
+Nov 2026 (educator-interface-13-staff-roles): `create_demo_data --yes` alone is enough for a staff-administration QA
+run (needs only DemoDev + Bloom sites and demodev@ superuser; no content_save). That scenario's persona with no
+StaffMember row (nomember@qa.test / northside) is deleted by design. For a "lone cohort admin" ask, create it on the spot
+with an unsaved shell script: Westside gets an active "Cohort W" and lone.admin@qa.test (Lou Lone) as its ONLY
+cohort_admin via assign_object_role (which creates the Westside StaffMember). west.admin@qa.test stays organisation_admin
+on Westside (org-level, not a Cohort W grant). Cohort page: /educator/organisations/westside/cohorts/<pk>?tab=settings.
 
 Nov 2026 (learner-interface-features-1-question-sections): caller wanted ONLY step 1 (no content_save, no roles).
 DemoDev pk 3, domain 127.0.0.1:8000, but the dev server on ANY port (8801 here) serves DemoDev because
@@ -72,7 +57,7 @@ LearnerCourseRegistrationFactory under _site_context, then
 c-audio renders as /content/audio/<File pk>/ (no <audio> tag in HTML). Educator preview URL:
 /educator/organisations/demodev/courses/<course pk>/__panels/content/__actions/preview_content?item=<ContentCollectionItem pk>
 (course page /educator/organisations/demodev/courses/<course pk>; slug in URL 404s).
-If asked again, wrap registration+unlock as a qa_helpers command.
+If asked again, do registration+unlock with an unsaved shell script plus `qa_set_item_completion`.
 
 Dec 2026 (forced-site-name-for-host-based-site-lookup): same 2-step bootstrap, both exit 0. DemoDev pk 3,
 demodev@ user pk 8; content_save -> 24 courses on DemoDev (82 question versions). Cohort 2025.03.04 has

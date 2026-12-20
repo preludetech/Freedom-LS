@@ -1,6 +1,6 @@
 ---
 name: reference-demodev-s1-fixture-collisions
-description: demodev_s1@email.com is shared by four qa_ commands that silently overwrite each other's scenario; what each does, the safe run order, and how to repair the damage
+description: demodev_s1@email.com is shared by three qa_ commands that silently overwrite each other's scenario; what each does, the safe run order, and how to repair the damage
 metadata:
   type: reference
 ---
@@ -17,7 +17,6 @@ metadata:
    end-with-topic to 29% resuming at item 3; **DELETES the
    `functionality-demo-show-end-with-quiz` registration** for its "not enrolled
    -> /preview/ redirect" case.
-4. `qa_create_deadline_overrides` (whenever the QA plan names this learner).
 
 ## The collision that matters
 

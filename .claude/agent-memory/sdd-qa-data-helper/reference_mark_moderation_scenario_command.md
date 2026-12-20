@@ -24,7 +24,7 @@ AppendOnlyError). Then `recalculate_progress_percentage(cp, include_earlier_run=
 CourseFormAttempt (failing 67->33, passer 33->67). Topic locking is derived live; no stored row.
 Dev CACHES is LocMemCache, so `forget_cohort` from a shell cannot reach the runserver's cached
 report: it expires in 300s (REPORTS_SCREEN_CACHE_SECONDS) or on server restart — say so.
-Script: /tmp scratchpad only; if asked a second time, make it `qa_reset_mark_moderation_scenario`.
+Do the reset with an unsaved shell script (nothing is saved).
 
 **Stray role-grant reset (Dec 2026, asked once).** A QA run that tests "Assign Mark moderator role"
 from the Staff page leaves an org-level `mark_moderator` row on the assignee (qa-no-questions@,
@@ -36,4 +36,4 @@ deactivated_by=demodev@, reason=...)` (sets is_active=False, resyncs guardian, a
 `qa.qbvonly@qa.test` question_bank_viewer is from `qa_create_question_access_scenario`, not stray.
 Unassigned DemoDev staff for the assign test: qa_review_educator@email.com (pw=email),
 qa.cohortadmin/holder/nonholder/third/qbvonly@qa.test (pw testpass123).
-If asked again: make it `qa_reset_mark_moderation_roles`.
+If asked again: reset those roles with an unsaved shell script.

@@ -8,8 +8,7 @@ metadata:
 Nov 2026 (sacaa-compliance-4-attempt-review). Empty DB first: `create_demo_data --yes` only
 (no content_save needed). Then `uv run python manage.py qa_create_attempt_review_scenario`.
 
-- Grants demodev@ organisation_admin on `demodev` AND `harbour-college` itself (the old
-  qa_grant_demodev_admin_roles_script.py still dies on OrganisationMember ImportError here).
+- Grants demodev@ organisation_admin on `demodev` AND `harbour-college` itself (no separate role grant needed).
 - Sittings go through get_or_create_incomplete (NOT ensure_attempt, which returns the last
   completed one) -> build_served_paper loop until the order differs from authored -> complete()
   -> queryset backdate. Legacy = queryset null served_paper+asked after complete().

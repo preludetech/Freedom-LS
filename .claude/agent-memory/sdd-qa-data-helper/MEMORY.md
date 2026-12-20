@@ -45,8 +45,8 @@
 - [reference_submit_on_exit_flag_flip.md](reference_submit_on_exit_flag_flip.md) — Form.submit_on_exit has no admin widget: flip it with queryset.update(); it gates the runner's "Leave and submit" button AND makes view_form/form_start auto-finalise any open attempt (finalise_stale_incomplete); content_save reverts it; CourseApplication filters on `user` not `applicant`; the question model is FormQuestion not Question
 - [reference_rearming_the_finish_page.md](reference_rearming_the_finish_page.md) — GA4 course_completed re-arm: null ONLY CourseProgress.completed_time (leave TopicProgress/percentage); the finish page's complete-vs-not branch is outstanding_items, so zero TopicProgress rows already make a "not complete" fixture; course_finish has no unlock gate
 
-- [reference_empty_db_baseline.md](reference_empty_db_baseline.md) — Empty branch DB ("FORCE_SITE_NAME DemoDev does not match any Site"): create_demo_data --yes + content_save demo_content DemoDev + script granting demodev@ site_admin/organisation_admin on default org `demodev` (50 learners); also content-widgets Media learner-view unlock recipe
-- [reference_deadlines_seed_command.md](reference_deadlines_seed_command.md) — (+ today-override/long-title script for §0.3 items 3-5) qa_create_deadlines_seed: deadlines-1 QA §0.3 seed (tz config, QA Deadlines Cohort, 4 qa_deadline_* learners, back-dated created_at); plain course is "show end with Topic"; on_commit minting never fires in pytest; plus the hand-built qa_deadline_timelimit learner (script in memory dir)
+- [reference_empty_db_baseline.md](reference_empty_db_baseline.md) — Empty branch DB ("FORCE_SITE_NAME DemoDev does not match any Site"): create_demo_data --yes + content_save demo_content DemoDev ; demodev@ site_admin/organisation_admin on default org `demodev` (50 learners) is granted by a one-off shell script; also content-widgets Media learner-view unlock recipe
+- [reference_deadlines_seed_command.md](reference_deadlines_seed_command.md) — qa_create_deadlines_seed: deadlines-1 QA §0.3 seed (tz config, QA Deadlines Cohort, 4 qa_deadline_* learners, back-dated created_at); plain course is "show end with Topic"; on_commit minting never fires in pytest; plus the hand-built qa_deadline_timelimit learner, today-override/long-title data and band states (one-off shell scripts)
 
 - [reference_audit_log_history_command.md](reference_audit_log_history_command.md) — qa_create_audit_log_history: learner+cohort History tabs + org Audit log seed (bulk run 56 w/ reason, system + deleted actor); audit entries append-only so run-once; bulk summary never shows on the cohort tab
 - [reference_attempt_review_scenario_command.md](reference_attempt_review_scenario_command.md) — qa_create_attempt_review_scenario: educator quiz attempt review seed (L1 4 Quiz A sittings w/ shuffled served papers, legacy/changed/deleted-item quizzes, L2 2nd org, cohort E/L3, survey); PROTECT on answered questions; security hook trips on dot-k-e-y text
@@ -65,8 +65,8 @@ It arrived paired with a "and give her a genuinely incomplete course for the wit
 page" clause — which needed **nothing created**, because an existing registration already had a
 `CourseProgress` at 0% with zero `TopicProgress` rows. Always enumerate the learner's
 registrations and run `outstanding_items()` over each before building a second fixture; the ask
-usually says "if she already has one, just tell me the slug". If the re-arm is asked a third time,
-wrap it as `qa_reset_course_completion --user EMAIL --course-slug SLUG`.
+usually says "if she already has one, just tell me the slug". Re-arm with an unsaved shell script that resets that learner's
+CourseProgress for the course (completion cleared, percentage recalculated) and deletes its TopicProgress/FormProgress.
 See [[reference_rearming_the_finish_page]].
 
 **Temporary, revert-on-request edits are now a shape too** (Sep 2026: put
@@ -91,7 +91,7 @@ recipe in [[reference_storage_qa_dataset]]. The second pass was almost entirely
 verification — the fixtures survive between runs — so ALWAYS inspect first and only
 repair the deltas: a report row left staged on the legacy `reports/` prefix, and a
 flag count short because `--num-flagged`'s `failing` flavour needs a pass-marked quiz.
-If it is asked for a third time, wrap the recipe in one command.
+Redo the deltas with an unsaved shell script each time.
 
 **"Persona X's password works but login bounces to /accounts/confirm-email/" has now been
 reported once** (Eve, better_course_progress_tracking). It is never a password bug: it is a
@@ -108,8 +108,7 @@ list of ~11 commands plus a cleanup pass; see
 [[reference_form_engine_branch_qa_baseline]]. Two things bite every time:
 `qa_reset_learner_progress` zeroes `progress_percentage`, so `recalculate_progress_percentages`
 must run LAST; and QA plans list some commands bare that REQUIRE a positional `DemoDev`
-([[reference_qa_command_site_arg_styles]]). If this is asked a third time,
-wrap the list in a single `qa_setup_qa_baseline` command.
+([[reference_qa_command_site_arg_styles]]). Run the list each time; no single wrapper command exists.
 
 The **"prove a command fires no recalculation" assertion** was asked once (B4, form_engine
 branch). Percentage-diffing is a FALSE NEGATIVE test on this branch: `qa_complete_form`
@@ -147,10 +146,9 @@ before assuming a QA plan's description of the bug is current.
 The **"qa_complete_form is blocked by the NULL-site bug, seed the data another way"** request
 arrived once (seam QA S9, better_course_progress_tracking). The fix is a single
 `form_progress__site=site` kwarg at the call site — no product change needed. If the bug is still
-unfixed next time this is asked, promote the scratchpad script to
-`qa_helpers/management/commands/qa_complete_form_for_grant.py` (cohort-granted CourseProgress
-selected by registration pk, real QuestionAnswers, a pass/fail score spread, and members left
-deliberately un-sat). See [[reference_seeding_form_attempts_around_the_site_bug]].
+unfixed next time this is asked, use an unsaved shell script that completes forms for the cohort-granted CourseProgress
+rows (selected by registration pk) with real QuestionAnswers, a pass/fail score spread, and members left
+deliberately un-sat. See [[reference_seeding_form_attempts_around_the_site_bug]].
 
 **"Persona X has no role on org Y, the educator step is blocked" arrived once**
 (better_course_progress_tracking, Olive/DemoDev). It was a **false diagnosis**: a bare
@@ -172,9 +170,8 @@ flow. Full cascade shapes and the four field-name gotchas in
 so the enrolment cannot be deleted until its signal-minted progress row (plus any `TopicProgress`
 the tester created by opening a lesson) goes first. Size every delete with `Collector` but print
 `c.fast_deletes` as well as `c.data` — `c.data` alone under-reported the User delete by 2 rows.
-If a third teardown is asked for, wrap it in `qa_helpers` as
-`qa_clear_run_residue --user EMAIL --interest-user EMAIL --interest-course SLUG
---unenrol-user EMAIL --unenrol-course SLUG`, with the constraint-fixture pk hard-guarded.
+Do each teardown with an unsaved shell script that deletes the named user's run residue, the interest row for the
+interest user/course, and the unenrol user/course registration, with the constraint-fixture pk hard-guarded.
 
 **"A previous QA run's fixtures block this run's baseline, delete them"** arrived once
 (better-learner-dashboard-course-display, Sep 2026: the whole
@@ -184,9 +181,7 @@ so treat "tear down seed X" as a standing shape. The move that saved the most ti
 seeding command's module docstring for the inventory** instead of querying model by model - it
 names every slug, email and demo course the seed touches, including the ones outside the
 caller's description. Full cascade counts, the PROTECT-driven delete order and the orphaned-Topic
-trap in [[reference_dashboard_paging_fixture_teardown]]. If a fourth is asked for, the pattern is
-regular enough to wrap as `qa_teardown_dashboard_paging_fixtures` (or a generic
-`qa_teardown --seed <command-name>`) rather than another shell script.
+trap in [[reference_dashboard_paging_fixture_teardown]]. Do each teardown with an unsaved shell script that deletes exactly the fixtures that note lists.
 
 The **"clear this persona's stale form sittings + enrol them in N free courses"** teardown-plus-seed
 pass arrived once (`simple-application-forms`, Sep 2026, `qa_applicant@email.com` pk 73). It is the
@@ -242,15 +237,14 @@ the first enrol/apply), so adding one only makes the fixture less like the state
 Two import/field drifts bit here and are written up in
 [[reference_clearing_form_sittings_around_an_application]]: `CourseApplication` now lives in
 `freedom_ls.course_applications.models`, and `CohortMembership` keys on `learner`, not `user`.
-If this is asked a third time, wrap it as `qa_create_blank_learner --email EMAIL`.
+Make it each time with an unsaved shell script that creates a verified learner with no applications, sittings or registrations.
 
 **"Withdraw the enrolment but do NOT delete the row"** (Sep 2026, google-analytics-setup:
 `LearnerCourseRegistration.is_active` -> False for `qa-learner-b@email.com` on
 `qa-free-course-self-registration`, DemoDev). **Asked TWICE now** — same branch, same user, same
 course, same reg pk `0d04c36a-bb98-4252-b615-5ef0c533347d` (the 2nd run found it back at
 `is_active=True`, so the tester re-enrols in the browser between GA4 passes and needs it flipped
-again). Still a one-column `update()`, so it does not earn a management command yet; if a third
-run arrives, add `qa_set_registration_active --user EMAIL --course-slug SLUG --active false`.
+again). It stays a one-column `update()` in an unsaved shell script on every run.
 The `CourseProgress`/`TopicProgress` rows survived the first withdrawal and were still there
 (percentage 0, one `TopicProgress` with `complete_time=None`) at the start of the second — proof
 of the "no deactivation counterpart" design note below, not residue to clean. This is the non-destructive sibling of the
