@@ -62,3 +62,4 @@ in.
 - `mutation-testing-4-app-sweep`
 - `update_content_from_repos`
 - `bugs-gneral-stupidity-and-wastefulness`
+- `educator-interface-course-content-comments`

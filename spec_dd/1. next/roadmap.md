@@ -65,6 +65,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
 - ⚪ Priority not set · `update_content_from_repos-2-save-from-admin` (Content repos)
+- ⚪ Priority not set · `educator-interface-course-content-comments-1-comment-on-content` (Course content comments)
 
 ### Waiting on a collision
 
@@ -590,3 +591,33 @@ Staff save course content straight from its git repos into a site, from the admi
 - Assumed: `content_save` from a checkout keeps working, and a new option names the content repo to save as.
 - Out of scope: staging-to-prod promotion, CI workflows, GitHub webhooks, SSH keys and an educator-interface page.
 - References: `research_content_save.md`, `research_platform_hooks.md` and `research_comparable_systems.md` in the parent.
+
+## Course content comments
+
+Priority: ⚪ Priority not set
+
+Educators flag problems and request changes on course content; content maintainers triage them, in FLS or from the content repo. Parent: `educator-interface-course-content-comments`.
+
+### Ready to start
+
+- `educator-interface-course-content-comments-1-comment-on-content` — **ready** — Educators comment on a course, part, topic, form or form page from its outline row or Preview, and reply.
+
+### Blocked
+
+- `educator-interface-course-content-comments-2-content-maintainer-triage` — **blocked** by `educator-interface-course-content-comments-1-comment-on-content` — A site-wide content maintainer role triages comments in a filtered list, resolves with a note, reopens, exports CSV. Collides with `bugs-noticed-while-onboarding-1-staff-roles`.
+- `educator-interface-course-content-comments-3-comments-api` — **blocked** by `educator-interface-course-content-comments-2-content-maintainer-triage` — An API key with comment scopes lists comments, replies, resolves and reopens them for authors' tooling. Collides with `update_content_from_repos-3-save-api`.
+- `educator-interface-course-content-comments-4-comment-webhooks` — **blocked** by `educator-interface-course-content-comments-2-content-maintainer-triage` — Site webhooks fire when a content comment is added, replied to, resolved or reopened.
+
+![Course content comments](roadmap_diagrams/course-content-comments.svg)
+
+**Notes**
+- Build order: `educator-interface-course-content-comments-1-comment-on-content`, then `educator-interface-course-content-comments-2-content-maintainer-triage`; `educator-interface-course-content-comments-3-comments-api` and `educator-interface-course-content-comments-4-comment-webhooks` then run in parallel.
+- Decided: a comment anchors to the course plus one child (part, topic, form or form page), or to the course alone. Every educator who can see the course sees all its comments, across organisations.
+- Decided: comments are threads; educators, content maintainers and API keys reply. Only content maintainers and site admins resolve (with a note) and reopen. Nothing resolves on its own.
+- Decided: triage is a new site-wide `content_maintainer` role, worked from a "Content comments" section in each organisation that shows a maintainer every comment on the site.
+- Decided: "changed since this comment" compares a hash of the child's source fields stored on the comment, not `updated_at`.
+- Decided: API keys are site-wide with no user, so the key's name is the actor. API and webhook payloads share field names (`id`, `course_id`, `content_type`, `content_id`, `file_path`, `kind`, `reason`, `status`).
+- Assumed: no notifications; audit entries under a new glossary noun `content_comment` for add, reply, resolve, reopen and export. Parts have no Preview, so every outline row gets a Comment action.
+- `educator-interface-course-content-comments-3-comments-api` and `update_content_from_repos-3-save-api` share the first writable API base: whichever lands first defines it.
+- Out of scope: learner feedback, editing content in FLS, text-selection anchors, keys or endpoints scoped to one course or organisation.
+- References: `research_content_feedback_patterns.md` and `research_api_webhooks_export.md` in the parent.
