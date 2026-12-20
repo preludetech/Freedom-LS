@@ -13,11 +13,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
+- 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
 - ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
 
 ### Ready to start
 
-- 🐞 Bug · `bugs-noticed-while-onboarding-2-courses-and-player` (Bugs noticed while onboarding)
 - 🐞 Bug · `ux-bugs-and-polish` (UX bugs and polish)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
@@ -98,10 +98,7 @@ Fixes to the educator interface and course player found while onboarding an orga
 ### In progress
 
 - `bugs-noticed-while-onboarding-1-staff-roles` — **in progress** — Organisation admins set all of a staff member's roles in one Edit roles dialog, with one access choice per cohort. Collides with `educator-interface-staff-invitations-and-cohort-staff`, `educator-interface-helptext-and-plugin-hygene-5-educator-help-text`.
-
-### Ready to start
-
-- `bugs-noticed-while-onboarding-2-courses-and-player` — **ready** — Educators search courses and manage registrations in one place; learners move through the course player without full reloads.
+- `bugs-noticed-while-onboarding-2-courses-and-player` — **in progress** — Educators search courses and manage registrations in one place; learners move through the course player without full reloads.
 
 ![Bugs noticed while onboarding](roadmap_diagrams/bugs-noticed-while-onboarding.svg)
 
