@@ -7,4 +7,4 @@
 - **Gotchas:** a part's `<li x-data="coursePart">` wraps its children, so never swap it OOB; htmx takes the tab title from the response; `form.submit()` fires no submit event; boosted mark-complete XHR follows the 302 itself; `course_minimal_toc.html` also renders on course detail, which stays full-page; a wall-clock assert flakes under xdist, so measure time by hand.
 - **Research:** `codebase` ran (`research_codebase.md`); `external` skipped (bug spec under `## Bug` in priority.md); the step cost was measured by hand into `measurement_step_cost.md` (300 items: ~450 ms, 568 KB).
 - **Tests:** not run.
-- **Next:** the five assumed defaults under `## Open questions` in the spec; the plan needs a 20×15 seed course first to measure against.
+- **Next:** the user confirmed every default (answers.md); the plan needs a 20×15 seed course first to measure against.
