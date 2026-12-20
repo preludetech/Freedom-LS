@@ -90,14 +90,6 @@ class LearnerAdmin(ReadOnlyAdminMixin, ForceDeleteAdminMixin, SiteAwareModelAdmi
         return obj.user.display_name
 
 
-class TopicCompletionFilter(CompletionListFilter):
-    completion_field = "complete_time"
-
-
-class AttemptCompletionFilter(CompletionListFilter):
-    completion_field = "form_progress__completed_time"
-
-
 class CourseProgressStatusFilter(CompletionListFilter):
     """Complete, not complete, or never opened.
 
@@ -173,14 +165,13 @@ class CourseProgressItemInline(ReadOnlyAdminMixin, TabularInline):
     """One kind of item a learner worked through, listed on their record.
 
     Read-only and paginated: a course has more items than a change page should
-    render at once, each row has its own page, and a completion timestamp drives
+    render at once, a completion timestamp drives
     the record's percentage recalculation, so it must not be rewritten from here.
     """
 
     extra = 0
     per_page = 25
     show_count = True
-    show_change_link = True
     tab = True
 
 
@@ -237,65 +228,6 @@ class CourseProgressFormAttemptInline(CourseProgressItemInline):
     @admin.display(description="Result")
     def result(self, obj: CourseFormAttempt) -> str | None:
         return quiz_result(obj.form_progress)
-
-
-@admin.register(TopicProgress)
-class TopicProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
-    list_display = [
-        "learner",
-        "course_progress",
-        "collection_item",
-        "topic",
-        "start_time",
-        "last_accessed_time",
-        "complete_time",
-        "is_complete",
-    ]
-    list_filter = [
-        TopicCompletionFilter,
-        ("topic", RelatedDropdownFilter),
-        ("course_progress__course", RelatedDropdownFilter),
-        ("course_progress__learner__organisation", RelatedDropdownFilter),
-        ("course_progress__cohort_registration__cohort", RelatedDropdownFilter),
-        ("complete_time", InclusiveRangeDateTimeFilter),
-    ]
-    # The date and range filters only narrow anything once they are applied.
-    list_filter_submit = True
-    date_hierarchy = "complete_time"
-    search_fields = ("course_progress__learner__user__email", "topic__title")
-    ordering = ("-last_accessed_time",)
-    readonly_fields = ("start_time", "last_accessed_time", "learning_seconds")
-    list_select_related = (
-        "course_progress__learner__user",
-        "course_progress__course",
-        "collection_item",
-        "topic",
-    )
-
-    fieldsets = (
-        (None, {"fields": ("course_progress", "collection_item", "topic")}),
-        (
-            "Progress",
-            {
-                "fields": (
-                    "start_time",
-                    "last_accessed_time",
-                    "complete_time",
-                    "learning_seconds",
-                )
-            },
-        ),
-    )
-
-    @admin.display(
-        description="Learner", ordering="course_progress__learner__user__email"
-    )
-    def learner(self, obj: TopicProgress) -> str:
-        return str(obj.course_progress.learner)
-
-    @admin.display(boolean=True, description="Complete")
-    def is_complete(self, obj: TopicProgress) -> bool:
-        return obj.complete_time is not None
 
 
 @admin.register(CourseProgress)
@@ -393,91 +325,6 @@ class CourseProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         if obj.started_at is None:
             return "not_started", gettext("Not started")
         return "in_progress", gettext("In progress")
-
-
-@admin.register(CourseFormAttempt)
-class CourseFormAttemptAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
-    """The course side of an attempt. The attempt itself is viewed in form_engine."""
-
-    # `form` and `start_time` would shadow ModelAdmin.form and the attempt's own
-    # field names, so the display callables carry their own names.
-    list_display = [
-        "learner",
-        "course_progress",
-        "collection_item",
-        "form_title",
-        "started_at",
-        "finished_at",
-        "result",
-        "is_complete",
-    ]
-    list_filter = [
-        AttemptCompletionFilter,
-        ("form_progress__form", RelatedDropdownFilter),
-        ("course_progress__course", RelatedDropdownFilter),
-        ("course_progress__learner__organisation", RelatedDropdownFilter),
-        ("course_progress__cohort_registration__cohort", RelatedDropdownFilter),
-        ("form_progress__completed_time", InclusiveRangeDateTimeFilter),
-    ]
-    list_filter_submit = True
-    search_fields = (
-        "course_progress__learner__user__email",
-        "form_progress__form__title",
-    )
-    ordering = ("-form_progress__start_time",)
-    # Each row renders its record, its learner and the attempt's form, so the
-    # changelist would otherwise issue three queries per row.
-    list_select_related = (
-        "course_progress__learner__user",
-        "course_progress__course",
-        "collection_item",
-        "form_progress__form",
-    )
-
-    @admin.display(
-        description="Learner", ordering="course_progress__learner__user__email"
-    )
-    def learner(self, obj: CourseFormAttempt) -> str:
-        return str(obj.course_progress.learner)
-
-    @admin.display(description="Form")
-    def form_title(self, obj: CourseFormAttempt) -> str:
-        return str(obj.form_progress.form)
-
-    @admin.display(description="Started")
-    def started_at(self, obj: CourseFormAttempt) -> object:
-        return obj.form_progress.start_time
-
-    @admin.display(description="Completed")
-    def finished_at(self, obj: CourseFormAttempt) -> object:
-        return obj.form_progress.completed_time
-
-    @admin.display(description="Result")
-    def result(self, obj: CourseFormAttempt) -> str | None:
-        return quiz_result(obj.form_progress)
-
-    @admin.display(boolean=True, description="Complete")
-    def is_complete(self, obj: CourseFormAttempt) -> bool:
-        return obj.form_progress.completed_time is not None
-
-
-@admin.register(ExtraAttemptEntry)
-class ExtraAttemptEntryAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
-    """Every give and revoke of extra attempts, for support to read."""
-
-    list_display = [
-        "course_progress",
-        "collection_item",
-        "kind",
-        "count",
-        "actor_label",
-        "created_at",
-    ]
-    list_select_related = [
-        "course_progress__learner__user",
-        "course_progress__course",
-        "collection_item",
-    ]
 
 
 @admin.register(AutoExit)

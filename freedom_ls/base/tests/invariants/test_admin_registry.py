@@ -33,11 +33,18 @@ AUDIT_LOG_MODELS = [
     ("freedom_ls_audit_log", "AuditLogEntry"),
 ]
 
+PROGRESS_MODELS = [
+    ("freedom_ls_learner_progress", "TopicProgress"),
+    ("freedom_ls_learner_progress", "ExtraAttemptEntry"),
+    ("freedom_ls_learner_progress", "CourseFormAttempt"),
+]
+
 REMOVED_ADMIN_MODELS = [
     *CONTENT_MODELS,
     *FORM_DEFINITION_MODELS,
     *LEARNER_MANAGEMENT_MODELS,
     *AUDIT_LOG_MODELS,
+    *PROGRESS_MODELS,
 ]
 
 

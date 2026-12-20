@@ -15,7 +15,6 @@ import pytest
 from django.contrib import admin
 from django.contrib.auth.models import Permission
 from django.contrib.sites.models import Site
-from django.db.models import Model
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
@@ -37,24 +36,16 @@ from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
-    ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
     AutoExit,
     CourseFormAttempt,
     CourseProgress,
-    ExtraAttemptEntry,
     TopicProgress,
 )
 
 pytestmark = pytest.mark.django_db
-
-CHANGELIST_URL_NAMES = [
-    "admin:freedom_ls_learner_progress_courseprogress_changelist",
-    "admin:freedom_ls_learner_progress_topicprogress_changelist",
-    "admin:freedom_ls_learner_progress_courseformattempt_changelist",
-]
 
 
 @pytest.fixture
@@ -64,19 +55,14 @@ def superuser_client(mock_site_context):
     return client
 
 
-@pytest.fixture
-def progress_rows(mock_site_context):
-    TopicProgressFactory()
-    CourseProgressFactory()
-    CourseFormAttemptFactory()
-
-
-@pytest.mark.parametrize("url_name", CHANGELIST_URL_NAMES)
-def test_changelist_search_resolves_its_field_paths(
-    superuser_client, progress_rows, url_name
-):
+def test_changelist_search_resolves_its_field_paths(superuser_client):
     """A search_fields path that no longer exists raises rather than filtering."""
-    response = superuser_client.get(reverse(url_name), {"q": "nobody@example.com"})
+    CourseProgressFactory()
+
+    response = superuser_client.get(
+        reverse("admin:freedom_ls_learner_progress_courseprogress_changelist"),
+        {"q": "nobody@example.com"},
+    )
 
     assert response.status_code == 200
 
@@ -136,6 +122,24 @@ def test_course_progress_change_page_carries_the_item_panels(superuser_client):
     assert str(attempt.form_progress.form) in body
 
 
+def test_course_progress_change_page_links_to_no_item_change_page(superuser_client):
+    """The item inlines list rows whose own admin pages no longer exist."""
+    record = CourseProgressFactory()
+    TopicProgressFactory(course_progress=record)
+    CourseFormAttemptFactory(course_progress=record)
+
+    response = superuser_client.get(
+        reverse(
+            "admin:freedom_ls_learner_progress_courseprogress_change", args=[record.pk]
+        )
+    )
+
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert "/topicprogress/" not in body
+    assert "/courseformattempt/" not in body
+
+
 def test_quiz_result_reports_a_pass_a_fail_and_neither(
     mock_site_context, course_with_scored_quiz, sit_quiz
 ):
@@ -189,11 +193,7 @@ def test_form_progress_changelist_says_which_course_an_attempt_was_sat_in(
     assert admin_class.in_course(rows[standalone.pk]) is None
 
 
-PROGRESS_FACTORIES = {
-    "courseprogress": CourseProgressFactory,
-    "topicprogress": TopicProgressFactory,
-    "courseformattempt": CourseFormAttemptFactory,
-}
+PROGRESS_FACTORIES = {"courseprogress": CourseProgressFactory}
 
 
 def _progress_url(model_name: str, view: str, *args: object) -> str:
@@ -290,19 +290,6 @@ def test_posting_delete_selected_to_the_changelist_leaves_the_row(
     assert type(row)._base_manager.filter(pk=row.pk).exists()
 
 
-def test_posting_a_learning_seconds_value_to_the_topic_progress_change_form_leaves_it(
-    superuser_client: Client,
-) -> None:
-    row = TopicProgressFactory(learning_seconds=120)
-
-    superuser_client.post(
-        _progress_url("topicprogress", "change", row.pk), {"learning_seconds": "9999"}
-    )
-
-    row.refresh_from_db()
-    assert row.learning_seconds == 120
-
-
 def test_the_course_progress_topics_panel_shows_a_rows_learning_seconds(
     superuser_client: Client,
 ) -> None:
@@ -369,72 +356,33 @@ def test_the_item_inlines_deny_delete(
     assert inline.has_delete_permission(request) is False
 
 
-@pytest.mark.parametrize(
-    ("model_name", "lookup", "chosen"),
-    [
-        ("topicprogress", "topic__id__exact", lambda row: row.topic_id),
-        ("courseprogress", "course__id__exact", lambda row: row.course_id),
-        (
-            "courseformattempt",
-            "form_progress__form__id__exact",
-            lambda row: row.form_progress.form_id,
-        ),
-    ],
-)
-def test_the_changelist_filters_to_the_chosen_topic_course_or_form(
+def test_the_changelist_filters_to_the_chosen_course(
     superuser_client: Client,
-    model_name: str,
-    lookup: str,
-    chosen: Callable[[Model], object],
 ) -> None:
-    wanted = PROGRESS_FACTORIES[model_name]()
-    PROGRESS_FACTORIES[model_name]()
+    wanted = CourseProgressFactory()
+    CourseProgressFactory()
 
     response = superuser_client.get(
-        _progress_url(model_name, "changelist"), {lookup: str(chosen(wanted))}
+        _progress_url("courseprogress", "changelist"),
+        {"course__id__exact": str(wanted.course_id)},
     )
 
     assert response.status_code == 200
     assert [r.pk for r in response.context["cl"].result_list] == [wanted.pk]
 
 
-@pytest.mark.parametrize(
-    ("model_name", "learner_of"),
-    [
-        ("topicprogress", lambda row: row.course_progress.learner),
-        ("courseprogress", lambda row: row.learner),
-        ("courseformattempt", lambda row: row.course_progress.learner),
-    ],
-)
 def test_search_by_email_finds_only_that_learners_rows(
-    superuser_client: Client, model_name: str, learner_of: Callable[[Model], Learner]
+    superuser_client: Client,
 ) -> None:
-    wanted = PROGRESS_FACTORIES[model_name]()
-    PROGRESS_FACTORIES[model_name]()
+    wanted = CourseProgressFactory()
+    CourseProgressFactory()
 
     response = superuser_client.get(
-        _progress_url(model_name, "changelist"),
-        {"q": learner_of(wanted).user.email},
+        _progress_url("courseprogress", "changelist"),
+        {"q": wanted.learner.user.email},
     )
 
     assert [r.pk for r in response.context["cl"].result_list] == [wanted.pk]
-
-
-@pytest.mark.parametrize(
-    ("model_name", "lookup"),
-    [
-        ("topicprogress", "course_progress__learner__id__exact"),
-        ("courseformattempt", "course_progress__learner__id__exact"),
-    ],
-)
-def test_the_changelist_refuses_a_learner_filter(
-    superuser_client: Client, progress_rows: None, model_name: str, lookup: str
-) -> None:
-    response = superuser_client.get(
-        _progress_url(model_name, "changelist"), {lookup: "1"}
-    )
-
-    assert response.status_code == 400
 
 
 LEARNER_CHANGELIST = "admin:freedom_ls_learner_management_learner_changelist"
@@ -567,24 +515,3 @@ def test_auto_exit_admin_names_the_page_without_its_internal_order(
     page = AutoExitAdmin(AutoExit, admin.site).page(auto_exit)
 
     assert page == "Safety course - Start here"
-
-
-def test_extra_attempt_entry_admin_lists_rows_and_offers_no_add_change_or_delete(
-    superuser_client: Client,
-) -> None:
-    entry = ExtraAttemptEntryFactory(actor_label="Educator Example")
-    prefix = "admin:freedom_ls_learner_progress_extraattemptentry"
-
-    listing = superuser_client.get(reverse(f"{prefix}_changelist"))
-    add = superuser_client.get(reverse(f"{prefix}_add"))
-    delete = superuser_client.get(reverse(f"{prefix}_delete", args=[entry.pk]))
-    change = superuser_client.post(
-        reverse(f"{prefix}_change", args=[entry.pk]), {"count": "9"}
-    )
-
-    assert listing.status_code == 200
-    assert "Educator Example" in listing.content.decode()
-    assert add.status_code == 403
-    assert delete.status_code == 403
-    assert change.status_code == 403
-    assert ExtraAttemptEntry.objects.get(pk=entry.pk).count == entry.count

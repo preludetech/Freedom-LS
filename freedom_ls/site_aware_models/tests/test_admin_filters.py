@@ -1,6 +1,6 @@
 """CompletionListFilter: the complete/not-complete filter the progress admins share.
 
-Exercised through the topic progress changelist because a SimpleListFilter
+Exercised through the course progress changelist because a SimpleListFilter
 needs a real ModelAdmin to read a queryset from; the filter itself is
 site_aware_models', and form_engine's changelist mounts it too.
 """
@@ -14,19 +14,19 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.learner_progress.factories import TopicProgressFactory
+from freedom_ls.learner_progress.factories import CourseProgressFactory
 
 pytestmark = pytest.mark.django_db
 
-CHANGELIST_URL_NAME = "admin:freedom_ls_learner_progress_topicprogress_changelist"
+CHANGELIST_URL_NAME = "admin:freedom_ls_learner_progress_courseprogress_changelist"
 
 
 @pytest.fixture
 def one_of_each(mock_site_context):
-    """A finished topic progress record and an unfinished one."""
+    """A finished course progress record and an unfinished one."""
     return (
-        TopicProgressFactory(complete_time=timezone.now()),
-        TopicProgressFactory(complete_time=None),
+        CourseProgressFactory(completed_time=timezone.now()),
+        CourseProgressFactory(completed_time=None),
     )
 
 
@@ -37,9 +37,7 @@ def _visible_pks(response) -> list:
 def test_complete_keeps_only_the_finished_rows(staff_client, one_of_each) -> None:
     finished, _unfinished = one_of_each
 
-    response = staff_client.get(
-        reverse(CHANGELIST_URL_NAME), {"completion": "complete"}
-    )
+    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "complete"})
 
     assert _visible_pks(response) == [finished.pk]
 
@@ -47,18 +45,14 @@ def test_complete_keeps_only_the_finished_rows(staff_client, one_of_each) -> Non
 def test_incomplete_keeps_only_the_unfinished_rows(staff_client, one_of_each) -> None:
     _finished, unfinished = one_of_each
 
-    response = staff_client.get(
-        reverse(CHANGELIST_URL_NAME), {"completion": "incomplete"}
-    )
+    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "incomplete"})
 
     assert _visible_pks(response) == [unfinished.pk]
 
 
 def test_an_unrecognised_value_narrows_nothing(staff_client, one_of_each) -> None:
     """A hand-edited value leaves the list whole rather than emptying it."""
-    response = staff_client.get(
-        reverse(CHANGELIST_URL_NAME), {"completion": "nonsense"}
-    )
+    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "nonsense"})
 
     assert len(_visible_pks(response)) == 2
 
@@ -77,14 +71,14 @@ class TestInclusiveRangeDateTimeFilter:
     @pytest.fixture
     def three_days(self, mock_site_context):
         """Records finished on the 4th (early), the 5th (late), and the 7th."""
-        early_on_the_4th = TopicProgressFactory(
-            complete_time=datetime(2026, 9, 4, 0, 30, tzinfo=UTC)
+        early_on_the_4th = CourseProgressFactory(
+            completed_time=datetime(2026, 9, 4, 0, 30, tzinfo=UTC)
         )
-        late_on_the_5th = TopicProgressFactory(
-            complete_time=datetime(2026, 9, 5, 23, 30, tzinfo=UTC)
+        late_on_the_5th = CourseProgressFactory(
+            completed_time=datetime(2026, 9, 5, 23, 30, tzinfo=UTC)
         )
-        on_the_7th = TopicProgressFactory(
-            complete_time=datetime(2026, 9, 7, 12, 0, tzinfo=UTC)
+        on_the_7th = CourseProgressFactory(
+            completed_time=datetime(2026, 9, 7, 12, 0, tzinfo=UTC)
         )
         return early_on_the_4th, late_on_the_5th, on_the_7th
 
@@ -94,7 +88,10 @@ class TestInclusiveRangeDateTimeFilter:
 
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
-            {"complete_time_from_0": "2026-09-04", "complete_time_to_0": "2026-09-05"},
+            {
+                "completed_time_from_0": "2026-09-04",
+                "completed_time_to_0": "2026-09-05",
+            },
         )
 
         assert sorted(_visible_pks(response)) == sorted(
@@ -109,7 +106,10 @@ class TestInclusiveRangeDateTimeFilter:
 
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
-            {"complete_time_from_0": "2026-09-05", "complete_time_to_0": "2026-09-05"},
+            {
+                "completed_time_from_0": "2026-09-05",
+                "completed_time_to_0": "2026-09-05",
+            },
         )
 
         assert _visible_pks(response) == [late_on_the_5th.pk]
@@ -123,10 +123,10 @@ class TestInclusiveRangeDateTimeFilter:
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
             {
-                "complete_time_from_0": "2026-09-05",
-                "complete_time_from_1": "",
-                "complete_time_to_0": "2026-09-05",
-                "complete_time_to_1": "",
+                "completed_time_from_0": "2026-09-05",
+                "completed_time_from_1": "",
+                "completed_time_to_0": "2026-09-05",
+                "completed_time_to_1": "",
             },
         )
 
@@ -136,7 +136,7 @@ class TestInclusiveRangeDateTimeFilter:
         _early_on_the_4th, late_on_the_5th, on_the_7th = three_days
 
         response = staff_client.get(
-            reverse(CHANGELIST_URL_NAME), {"complete_time_from_0": "2026-09-05"}
+            reverse(CHANGELIST_URL_NAME), {"completed_time_from_0": "2026-09-05"}
         )
 
         assert sorted(_visible_pks(response)) == sorted(
@@ -150,9 +150,9 @@ class TestInclusiveRangeDateTimeFilter:
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
             {
-                "complete_time_from_0": "2026-09-05",
-                "complete_time_from_1": "12:00:00",
-                "complete_time_to_0": "2026-09-05",
+                "completed_time_from_0": "2026-09-05",
+                "completed_time_from_1": "12:00:00",
+                "completed_time_to_0": "2026-09-05",
             },
         )
 
@@ -167,9 +167,9 @@ class TestInclusiveRangeDateTimeFilter:
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
             {
-                "complete_time_from_0": "2026-09-05",
-                "complete_time_to_0": "2026-09-05",
-                "complete_time_to_1": "12:00:00",
+                "completed_time_from_0": "2026-09-05",
+                "completed_time_to_0": "2026-09-05",
+                "completed_time_to_1": "12:00:00",
             },
         )
 
@@ -178,7 +178,7 @@ class TestInclusiveRangeDateTimeFilter:
     def test_both_bounds_blank_narrows_nothing(self, staff_client, three_days) -> None:
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
-            {"complete_time_from_0": "", "complete_time_to_0": ""},
+            {"completed_time_from_0": "", "completed_time_to_0": ""},
         )
 
         assert len(_visible_pks(response)) == 3
