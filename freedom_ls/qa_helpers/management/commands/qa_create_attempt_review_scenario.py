@@ -47,6 +47,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import cast
+from unittest import mock
 
 import djclick as click
 
@@ -422,6 +423,10 @@ C1_NAME = "Aviation Safety Spring Intake"
 C2_NAME = "Aviation Safety Winter Intake"
 
 
+# Older than the oldest sitting the seed backdates (30 days).
+FORMS_BUILT_DAYS_AGO = 40
+
+
 def _file_path(*parts: str, root: str = FILE_PATH_ROOT) -> str:
     """A plausible source-file path; the admin requires one to save a row."""
     return "/".join([root, *parts])
@@ -756,6 +761,25 @@ def command(site_name: str) -> None:
         _seed_and_report(site)
 
 
+def _build_forms_before_the_sittings(site: Site) -> dict[str, BuiltForm]:
+    """Build the forms with the clock set back past the oldest sitting, so each
+    saved question version predates every attempt that answers it.
+
+    A saved version is immutable (a database trigger refuses any update) and its
+    saved_at is set on insert, so the only way to date it earlier is to insert
+    it earlier.
+    """
+    built_at = timezone.now() - timedelta(days=FORMS_BUILT_DAYS_AGO)
+    with mock.patch.object(timezone, "now", return_value=built_at):
+        return {
+            "A": _build_form(QUIZ_A, site, SOURCE_COMMIT),
+            "B": _build_form(QUIZ_B, site, SOURCE_COMMIT),
+            "C": _build_form(QUIZ_C, site, SOURCE_COMMIT),
+            "D": _build_form(QUIZ_D, site, SOURCE_COMMIT),
+            "S": _build_form(SURVEY, site, SOURCE_COMMIT),
+        }
+
+
 def _seed_and_report(site: Site) -> None:
     first_org = ensure_your_brand_organisation(site)
     second_org = ensure_northwind_logistics(site)
@@ -763,13 +787,7 @@ def _seed_and_report(site: Site) -> None:
     for organisation in (first_org, second_org):
         assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
 
-    forms = {
-        "A": _build_form(QUIZ_A, site, SOURCE_COMMIT),
-        "B": _build_form(QUIZ_B, site, SOURCE_COMMIT),
-        "C": _build_form(QUIZ_C, site, SOURCE_COMMIT),
-        "D": _build_form(QUIZ_D, site, SOURCE_COMMIT),
-        "S": _build_form(SURVEY, site, SOURCE_COMMIT),
-    }
+    forms = _build_forms_before_the_sittings(site)
     course = _get_or_create_course(site)
     _place_forms(course, [built.form for built in forms.values()], site)
     course = Course.objects.get(pk=course.pk)

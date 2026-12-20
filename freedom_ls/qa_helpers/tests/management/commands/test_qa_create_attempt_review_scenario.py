@@ -186,3 +186,19 @@ def test_every_seeded_version_records_a_commit(seeded: Site) -> None:
     assert versions.exists()
     assert {version.source_commit for version in versions} == {SOURCE_COMMIT}
     assert re.fullmatch(r"[0-9a-f]{40}", SOURCE_COMMIT)
+
+
+def test_every_question_version_predates_the_attempts_that_answered_it(
+    seeded: Site,
+) -> None:
+    """Each version used to be saved at seed time, so the Paper read "Saved" after
+    the backdated attempt it was answered in."""
+    answers = QuestionAnswer.objects.filter(
+        question_version__isnull=False
+    ).select_related("question_version", "form_progress")
+
+    assert answers.exists()
+    assert all(
+        answer.question_version.saved_at < answer.form_progress.start_time
+        for answer in answers
+    )
