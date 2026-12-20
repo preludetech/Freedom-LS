@@ -4680,3 +4680,147 @@ def test_a_save_after_the_viewer_lost_their_grant_is_403_and_writes_nothing(
         403,
         {("cohort_viewer", str(cohort.pk))},
     )
+
+
+def _cohort_admin_who_sees_staff_roles(
+    logged_in_client, organisation: Organisation, cohort: Cohort
+) -> Client:
+    """A cohort admin who may also read every staff member's roles, so the
+    roles they cannot change show to them read-only."""
+    client, viewer = _holder_client(logged_in_client, cohort, "cohort_admin")
+    assign_role(
+        UserFactory(superuser=True),
+        viewer,
+        "organisation_staff_roles_viewer",
+        organisation,
+    )
+    return client
+
+
+def _open_edit_roles(client: Client, organisation: Organisation, user: User):
+    return _edit_roles_document(
+        client.get(
+            f"{_edit_roles_url(organisation)}?user={user.pk}", HTTP_HX_REQUEST="true"
+        )
+    )
+
+
+@pytest.mark.django_db
+def test_an_organisation_role_the_viewer_may_only_see_is_a_disabled_checkbox(
+    logged_in_client, organisation
+):
+    cohort = _cohort(organisation)
+    client = _cohort_admin_who_sees_staff_roles(logged_in_client, organisation, cohort)
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    document = _open_edit_roles(client, organisation, user)
+
+    (checkbox,) = document.cssselect("input[type='checkbox']")
+    assert (
+        checkbox.get("value"),
+        checkbox.get("disabled") is not None,
+        checkbox.get("checked") is not None,
+        checkbox.get("name"),
+        "You can't change this role" in document.text_content(),
+    ) == ("mark_moderator", True, True, None, True)
+
+
+@pytest.mark.django_db
+def test_a_cohort_role_the_viewer_may_only_see_is_text_without_controls(
+    logged_in_client, organisation
+):
+    mine = _cohort(organisation, name="Mine")
+    theirs = _cohort(organisation, name="Theirs")
+    client = _cohort_admin_who_sees_staff_roles(logged_in_client, organisation, mine)
+    user = _staff_member_holding("cohort_viewer", [mine, theirs])
+
+    document = _open_edit_roles(client, organisation, user)
+
+    theirs_row = next(
+        row
+        for row in document.cssselect("[data-cohort-row]")
+        if "Theirs" in row.text_content()
+    )
+    assert (
+        " ".join(theirs_row.text_content().split()),
+        theirs_row.cssselect("select, input, button, a"),
+    ) == ("Theirs Cohort viewer", [])
+
+
+@pytest.mark.django_db
+def test_a_viewer_who_may_not_see_staff_roles_gets_no_organisation_roles_group(
+    logged_in_client, organisation
+):
+    cohort = _cohort(organisation)
+    client, _ = _cohort_admin_who_sees_staff(logged_in_client, organisation, cohort)
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    document = _open_edit_roles(client, organisation, user)
+
+    assert document.cssselect("input[type='checkbox']") == []
+
+
+@pytest.mark.django_db
+def test_a_save_leaves_the_roles_the_viewer_may_only_see_or_not_see_as_they_were(
+    logged_in_client, organisation
+):
+    mine = _cohort(organisation, name="Mine")
+    theirs = _cohort(organisation, name="Theirs")
+    client = _cohort_admin_who_sees_staff_roles(logged_in_client, organisation, mine)
+    user = _staff_member_holding("cohort_viewer", [mine, theirs])
+    assign_role(UserFactory(superuser=True), user, "mark_moderator", organisation)
+
+    _edit_roles(
+        client, organisation, user, **_review_fields(cohort_rows={mine: "cohort_admin"})
+    )
+
+    assert _active_roles(user) == {
+        ("cohort_admin", str(mine.pk)),
+        ("cohort_viewer", str(theirs.pk)),
+        ("mark_moderator", str(organisation.pk)),
+    }
+
+
+@pytest.mark.django_db
+def test_unticking_the_last_organisation_admin_is_refused_on_the_role_screen(
+    mock_site_context, logged_in_client, organisation
+):
+    client, me = _holder_client(logged_in_client, organisation)
+
+    response = _edit_roles(
+        client, organisation, me, step="review", **_screen_fields({})
+    )
+
+    document = _edit_roles_document(response)
+    assert (
+        response.status_code,
+        REFUSAL_MESSAGES[RefusalReason.LAST_ORGANISATION_ADMIN].format(
+            name=me.display_name
+        )
+        in _text(response),
+        document.cssselect("input[name='org_role'][checked]"),
+        document.cssselect("#app-modal-title")[0].text_content().strip(),
+    ) == (422, True, [], f"Edit roles for {me.display_name}")
+
+
+@pytest.mark.django_db
+def test_a_save_that_would_leave_no_organisation_admin_is_refused_on_the_review_step(
+    mock_site_context, logged_in_client, organisation
+):
+    other = _staff_member_holding("organisation_admin", organisation)
+    client, me = _holder_client(logged_in_client, organisation)
+    deactivate_role(
+        UserFactory(superuser=True), other, "organisation_admin", organisation
+    )
+
+    response = _edit_roles(
+        client,
+        organisation,
+        me,
+        **_review_fields({"organisation_admin": "0"}),
+    )
+
+    assert (response.status_code, _active_roles(me)) == (
+        422,
+        {("organisation_admin", str(organisation.pk))},
+    )

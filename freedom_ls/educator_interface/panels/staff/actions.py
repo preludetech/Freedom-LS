@@ -969,18 +969,56 @@ class RoleChangeStepsMixin(PanelAction):
         return ctx.request.POST.get("step", "") if ctx.request.method == "POST" else ""
 
     def _organisation_rows(
-        self, ctx: PanelContext, changeable: Changeable, ticked: frozenset[str]
+        self,
+        ctx: PanelContext,
+        changeable: Changeable,
+        ticked: frozenset[str],
+        shown: set[str],
     ) -> list[dict[str, object]]:
+        """A checkbox per organisation role the viewer may change, and a
+        disabled, ticked one per role they may only see. A role they may
+        neither change nor see is left out."""
         config = get_role_config(_organisation(ctx).site.name)
         return [
             {
                 "value": role,
                 "display_name": config[role].display_name,
                 "description": config[role].description,
-                "checked": role in ticked,
+                "checked": role in ticked or role not in changeable.organisation_roles,
+                "read_only": role not in changeable.organisation_roles,
             }
             for role in ORGANISATION_ROLES
-            if role in changeable.organisation_roles
+            if role in changeable.organisation_roles or role in shown
+        ]
+
+    def _cohort_rows(
+        self,
+        ctx: PanelContext,
+        changeable: Changeable,
+        screen: RoleScreen,
+        shown: dict[Cohort, set[str]],
+    ) -> list[dict[str, object]]:
+        """A row per cohort role on the screen, with a role choice and Remove,
+        and a text-only row per cohort role the viewer may see but not change,
+        by cohort name."""
+        config = get_role_config(_organisation(ctx).site.name)
+        rows = [
+            (cohort, role, False) for cohort, role in screen.cohort_rows.items()
+        ] + [
+            (cohort, role, True)
+            for cohort, held_roles in shown.items()
+            if cohort not in changeable.cohorts
+            and (role := shown_cohort_role(held_roles))
+        ]
+        return [
+            {
+                "pk": str(cohort.pk),
+                "name": _cohort_label(cohort),
+                "role": role,
+                "role_name": config[role].display_name,
+                "read_only": read_only,
+            }
+            for cohort, role, read_only in sorted(rows, key=lambda row: row[0].name)
         ]
 
     def _screen_step(
@@ -993,7 +1031,8 @@ class RoleChangeStepsMixin(PanelAction):
         error: str = "",
     ) -> dict[str, object]:
         """The role screen: opened on what `user` holds now, or on `screen`
-        when the viewer has already set it."""
+        when the viewer has already set it. It lists the roles the viewer may
+        see; those outside `changeable` show read-only."""
         config = get_role_config(_organisation(ctx).site.name)
         if screen is None:
             screen = RoleScreen(
@@ -1008,6 +1047,15 @@ class RoleChangeStepsMixin(PanelAction):
                     )
                 },
             )
+        shown_organisation: set[str] = set()
+        shown_cohorts: dict[Cohort, set[str]] = {}
+        for entry in role_entries_shown_to(
+            ctx.request, current_role_entries(user, _organisation(ctx))
+        ):
+            if entry.target == "organisation":
+                shown_organisation.add(entry.role)
+            for cohort in entry.cohorts:
+                shown_cohorts.setdefault(cohort, set()).add(entry.role)
         return {
             "step": "screen",
             "dialog_title": self._dialog_title(ctx, user),
@@ -1015,18 +1063,9 @@ class RoleChangeStepsMixin(PanelAction):
             "person": user,
             "error_message": error,
             "organisation_roles": self._organisation_rows(
-                ctx, changeable, screen.organisation_roles
+                ctx, changeable, screen.organisation_roles, shown_organisation
             ),
-            "cohort_rows": [
-                {
-                    "pk": str(cohort.pk),
-                    "name": _cohort_label(cohort),
-                    "role": role,
-                }
-                for cohort, role in sorted(
-                    screen.cohort_rows.items(), key=lambda row: row[0].name
-                )
-            ],
+            "cohort_rows": self._cohort_rows(ctx, changeable, screen, shown_cohorts),
             "cohort_role_options": [
                 (role, config[role].display_name) for role in reversed(COHORT_ROLES)
             ],
@@ -1054,6 +1093,21 @@ class RoleChangeStepsMixin(PanelAction):
             "reviewed_inputs": changes.as_inputs(),
         }
 
+    @staticmethod
+    def _unticks_last_organisation_admin(
+        ctx: PanelContext, user: User, changes: ReviewedChanges
+    ) -> bool:
+        """Whether the changes take Organisation admin from the one person who
+        holds it. A site-level admin is exempt, because they can always reach
+        the organisation."""
+        return (
+            changes.organisation_roles.get("organisation_admin") is False
+            and not is_site_level_admin(
+                cast("User", ctx.request.user), _organisation(ctx).site
+            )
+            and is_last_organisation_admin(_organisation(ctx), user)
+        )
+
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         context = super().get_context_data(ctx)
         user = self._person(ctx)
@@ -1072,6 +1126,17 @@ class RoleChangeStepsMixin(PanelAction):
                 if changes.is_empty():
                     return context | self._screen_step(
                         ctx, user, changeable, held, screen, NOTHING_CHANGED_MESSAGE
+                    )
+                if self._unticks_last_organisation_admin(ctx, user, changes):
+                    return context | self._screen_step(
+                        ctx,
+                        user,
+                        changeable,
+                        held,
+                        screen,
+                        REFUSAL_MESSAGES[RefusalReason.LAST_ORGANISATION_ADMIN].format(
+                            name=user.display_name
+                        ),
                     )
                 return context | self._review_step(ctx, user, held, screen, changes)
             if step == "back":

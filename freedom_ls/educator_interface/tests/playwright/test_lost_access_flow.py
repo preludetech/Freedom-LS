@@ -11,6 +11,7 @@ button of an open dialog.
 
 from __future__ import annotations
 
+import re
 from typing import cast
 
 import pytest
@@ -93,6 +94,37 @@ def test_a_confirm_in_an_open_dialog_after_losing_access_lands_on_the_not_found_
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(page.get_by_role("heading", name=_NOT_FOUND_HEADING)).to_be_visible()
+
+
+def test_unticking_your_own_organisation_admin_in_edit_roles_leaves_the_staff_page(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = _organisation_run_by(educator_user)
+    assign_role(
+        UserFactory(superuser=True),
+        UserFactory(first_name="Other", last_name="Admin"),
+        "organisation_admin",
+        organisation,
+    )
+    page.goto(interface_url(live_server, organisation.slug, "staff"))
+    row = (
+        page.locator("#main-content")
+        .get_by_role("row")
+        .filter(has_text=educator_user.display_name)
+    )
+    row.get_by_role(
+        "link", name=f"Edit roles for {educator_user.display_name}"
+    ).locator("visible=true").first.click()
+    modal = page.locator("#app-modal")
+    modal.get_by_label("Organisation admin").uncheck()
+    modal.get_by_role("button", name="Review changes").click()
+
+    modal.get_by_role("button", name="Save changes").click()
+
+    expect(page).not_to_have_url(re.compile(r"/staff"))
 
 
 def test_a_quick_view_of_a_learner_who_left_the_scope_opens_the_unavailable_dialog(
