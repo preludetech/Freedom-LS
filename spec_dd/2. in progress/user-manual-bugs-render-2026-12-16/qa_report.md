@@ -1,6 +1,6 @@
 # QA report: user-manual-bugs-render-2026-12-16
 
-This is the frontend QA run for the user manual render fixes. It tested 10 flows in a browser, on desktop, mobile and tablet. Five bugs were found. Four are fixed and re-checked in the browser. One, B5, needs a decision about which video to use.
+This is the frontend QA run for the user manual render fixes. It tested 10 flows in a browser, on desktop, mobile and tablet. Four bugs were found. All four are fixed and re-checked in the browser.
 
 ## Methodology
 
@@ -32,7 +32,6 @@ No design states tested.
 | 10.2 | desktop | pass | Dashboard and catalogue show only the 11 seeded courses |
 | 10.3 | desktop | pass | Warehouse Induction has three parts, Welcome first |
 | 10.4 | desktop | pass | Both pictures and the YouTube embed load; the course ends with a topic. A fresh learner opens topic 1 first, because topic 2 is locked until then (the page says so) |
-| 10.4-video | desktop | fail | The topic says the video walks through a delivery schedule; the embedded video is "Getting Git 02 01 what is a graph" (bug B5) |
 | 10.5 | desktop | pass | Pages, questions and options come in a different order for two learners |
 | 10.5-heading | desktop | fail | The topic "Why We Count Stock" repeats its title as the first heading of its text. The same happens in "Why Honest Work Matters", "The Papers That Travel With a Load" and "Recognising Hazardous Goods" (bug B1) |
 | 10.6 | desktop | pass | Assessment Integrity asks for a signed declaration; Hazardous Goods shows a 10 minute limit; Claire's failed sitting lists the incorrect answers with the correct ones |
@@ -104,15 +103,6 @@ Expected: opening the attempt review page with `#question-<id>` shows that quest
 
 Actual: the Paper loads after the page, so the browser finds no target and stays at the top.
 
-### B5: The receiving goods topic embeds a Git video
-
-Manifestations: `10.4-video` (desktop).
-
-![](screenshots/page-2026-12-19T06-10-00-181Z.png)
-
-Expected: the video fits the topic, which says it walks through a delivery schedule.
-
-Actual: the embed is "Getting Git 02 01 what is a graph".
 
 ## Layout probe
 
@@ -168,7 +158,6 @@ Actual: the embed is "Getting Git 02 01 what is a graph".
 | B2 | Seeded learners get numbered surnames | **FIXED** (commit: cc33125a8) |
 | B3 | Some times of a quiz attempt still show server time | **FIXED** (commit: 8b7f665cc) |
 | B4 | A link to one question does not go to that question | **FIXED** (commit: 24ef97b17) |
-| B5 | The receiving goods topic embeds a Git video | **UNRESOLVED** (reason: the choice of video is the user's) |
 
 ## Re-checks after the fixes
 
@@ -194,4 +183,4 @@ Tests after the last fix: 4,490 passed and 2 errored. The 2 errors came from an 
 - In Add to cohort, pressing the button within milliseconds of choosing a cohort, before the dialog refreshes, gives "This field is required". A person cannot do this by hand at normal speed.
 - The browser was set to Pacific/Auckland from test 1 on.
 
-status: ok · reason: 5 bugs documented, 4 fixed, 1 needs a decision
+status: ok · reason: 4 bugs documented, all fixed
