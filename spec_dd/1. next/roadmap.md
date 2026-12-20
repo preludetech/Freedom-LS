@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `bugs-noticed-while-onboarding-1-staff-roles` (Bugs noticed while onboarding)
-- ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 - ⚪ Priority not set · `bugs-gneral-stupidity-and-wastefulness` (Tooling and operations)
 
 ### Ready to start
@@ -65,6 +64,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
+- ⚪ Priority not set · `update_content_from_repos-2-save-from-admin` (Content repos)
 
 ### Waiting on a collision
 
@@ -569,13 +569,12 @@ Priority: ⚪ Priority not set
 
 Staff save course content straight from its git repos into a site, from the admin or the API. Parent: `update_content_from_repos`.
 
-### In progress
+### Ready to start
 
-- `update_content_from_repos-1-repo-ownership` — **in progress** — Staff register content repos in the Django admin, and a save retires only its own repo's missing content.
+- `update_content_from_repos-2-save-from-admin` — **ready** — Staff save a content repo from any branch with an admin button, as a background run with visible history.
 
 ### Blocked
 
-- `update_content_from_repos-2-save-from-admin` — **blocked** by `update_content_from_repos-1-repo-ownership` — Staff save a content repo from any branch with an admin button, as a background run with visible history.
 - `update_content_from_repos-3-save-api` — **blocked** by `update_content_from_repos-2-save-from-admin` — An API key with a new scope starts a content repo save and polls the run's outcome.
 
 ![Content repos](roadmap_diagrams/content-repos.svg)
