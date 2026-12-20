@@ -50,8 +50,8 @@ sufficient and returns the counts. Real shape for a user who signed up and expre
 
 ## 2. `CourseInterest`
 
-Zero inbound relations, no delete signals: always exactly 1 row, no cascade. See the note in
-MEMORY.md and [[reference_admin_constraint_fixtures_command]] — the `demodev@email.com` /
+Zero inbound relations, no delete signals: always exactly 1 row, no cascade. The
+`demodev@email.com` /
 `content-widgets-demo-reference` row (pk `b016c94e-…`) is a uniqueness-constraint fixture and
 must survive; guard on its pk in the delete script.
 

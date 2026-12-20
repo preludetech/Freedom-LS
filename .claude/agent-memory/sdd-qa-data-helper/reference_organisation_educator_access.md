@@ -32,16 +32,13 @@ command's `_pin_current_site` / `_site_context`. Do **not** use
 `ObjectRoleAssignmentFactory` — it writes the row but skips the guardian
 `view_organisation` sync that the queries actually read.
 
-## Reports are NOT an educator-interface surface
+## Reports live on the cohort's Report tab
 
-`grep -ri report freedom_ls/educator_interface/` (excluding tests) returns
-nothing. `GeneratedReport` generation/download live only in the Django admin
-(`reports/views.py`, wired via `GeneratedReportAdmin.get_urls()` behind
-`admin_view` -> **staff required**, plus an object-level `can_view_cohort`).
-`org.educator@` is `is_staff=False`, so "open the cohort's report" can only
-mean the cohort detail / course-progress panel. If a plan really wants the PDF
-flow, the persona needs `is_staff=True` as well — ask first, it changes what
-the persona proves.
+Generated reports have no admin page. An educator generates and downloads
+them on the cohort page's Report tab
+(`freedom_ls/educator_interface/panels/cohort/report_download.py`, URL name
+`cohort_report_download`). The persona needs no `is_staff`, only the
+cohort view permission the Report tab checks.
 
 ## Credentials trap seen again
 

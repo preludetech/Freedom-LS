@@ -8,7 +8,17 @@ Create data with factory_boy factories (conventions, including the `SiteAwareFac
 
 ## The `qa_helpers` app
 
-QA data scripts, management commands and helpers go in the `qa_helpers` app, commands in `qa_helpers/management/commands/`. A seed carries a `dev_tooling` test of its re-run (a second run adds no rows, audit entries included) and of its names. Any other `qa_helpers` command carries no test unless it deletes data; a test for a deleting command carries the `dev_tooling` marker.
+Only the manual's seeds and the general tools below live in `qa_helpers/management/commands/`. A seed carries a `dev_tooling` test of its re-run (a second run adds no rows, audit entries included) and of its names. Any other `qa_helpers` command carries no test unless it deletes data; a test for a deleting command carries the `dev_tooling` marker.
+
+### Kept commands
+
+A command is kept only if the manual's flows run it, First-Class-LMS runs it, or it is one of the general tools. Data for one QA run is made on the spot and never committed.
+
+- Manual seeds (named in `.claude/user-docs/flows.md` or `config.md`): `qa_apply_persona_map`, `qa_create_attempt_review_scenario`, `qa_create_audit_log_history`, `qa_create_course_content_preview`, `qa_create_course_restart_scenario`, `qa_create_deadlines_seed`, `qa_create_direct_messaging_scenario`, `qa_create_disturbance_quizzes`, `qa_create_extra_attempts_scenario`, `qa_create_force_delete_users`, `qa_create_fresh_course_learners`, `qa_create_learner_administration_scenario`, `qa_create_manual_deadline_changes`, `qa_create_mark_moderation_scenario`, `qa_create_multiselect_quiz_scoring`, `qa_create_question_access_scenario`, `qa_create_quiz_declaration_scenario`, `qa_create_report_cohort`, `qa_create_retire_walkthrough_scenario`, `qa_create_seeded_courses`. Commands those seeds call: `qa_create_educator_deadlines_scenario`, `qa_create_retired_content_scenario`, `qa_create_cohort_administration_scenario`, `qa_create_clean_applicant`, `qa_create_standalone_form_sitting`, `qa_create_dashboard_paging_fixtures`, `qa_seed_attempt_status`.
+- First-Class-LMS (run from its `apps/` or `system_qa/`): `qa_create_application_docs_scenario`, `qa_create_course_access_types`, `qa_create_course_player_learner`, `qa_create_course_visibility`, `qa_create_dronex_demo`, `qa_create_form_question_types`, `qa_create_free_text_survey`, `qa_create_incomplete_registration_learner`, `qa_create_organisations`, `qa_create_organisation_scenarios`, `qa_create_password_reset_learner`, `qa_create_quiz_progression_block`, `qa_create_report_course`, `qa_create_rich_dashboard_learner`, `qa_create_single_org_educator`, `qa_reset_learner_progress`, `qa_set_item_completion`.
+- General tools: `qa_clear_form_sittings`, `qa_complete_form`, `qa_course_deadline_config`, `qa_create_bulk_learners` (also makes a cohort registered on courses: `--cohort-name`, `--course-slug`), `qa_create_report_fixtures`, `qa_login_session`, `qa_register_org_course`, `qa_reset_course_application`, `qa_toggle_cohort_learner`.
+
+Check `ls freedom_ls/qa_helpers/management/commands/` before relying on this list.
 
 ## Site-aware data
 
@@ -16,13 +26,15 @@ Every record belongs to a Site, so give created data the site the tester browses
 
 ## Ways to create data
 
-1. A management command, for a scenario that will be wanted again: `uv run python manage.py <command_name>`.
-2. A one-off script: `uv run python manage.py shell -c "<script>"`, or `uv run python manage.py shell < script.py`.
-3. A management command with arguments, for quantities and specific attributes.
+1. A one-off script, the default: `uv run python manage.py shell -c "<script>"`, or `uv run python manage.py shell < script.py`. It is not saved to the repo or to agent memory.
+2. A general tool with arguments, for quantities and specific attributes (for example `qa_create_bulk_learners --count 25 --cohort-name "Cohort A" --course-slug <slug>`).
+3. A manual seed, when the scenario is one a user-manual flow runs: `uv run python manage.py <command_name>`.
+
+A new command is added only as a manual seed or as an option on a general tool.
 
 ## Seed identities
 
-The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no `@qa.test`, `qa_*` or `qa-*` email. A new seed follows the same rules. These rules exist because user-manual flows reuse the seeds; only data a manual capture shows must be realistic. Other QA data, dev data and demo course content may be made up, and their realism is never a bug, an idea or a question for the owner.
+The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no `@qa.test`, `qa_*` or `qa-*` email. These rules apply to the manual's seeds only. A new manual seed follows them too, because user-manual flows reuse the seeds and only data a manual capture shows must be realistic. Other QA data, dev data and demo course content may be made up, and their realism is never a bug, an idea or a question for the owner.
 
 - Organisations: seeds build in Your Brand (`ensure_your_brand_organisation(site)`, slug `your-brand`, from `freedom_ls/qa_helpers/your_brand.py`). A scenario that needs a second organisation uses Northwind Logistics (`ensure_northwind_logistics(site)`, slug `northwind-logistics`, from `freedom_ls/dev_tools/demo_organisations.py`). Both are reused when they exist.
 - People: emails are `first.last@yourbrand.test` with a realistic name, for example `tumelo.sithole@yourbrand.test` (`qa_create_deadlines_seed`) and `lindiwe.dlamini@yourbrand.test` (`qa_create_course_content_preview`). Cohorts read like real ones, for example "Warehouse Induction Cohort" and "Northwind Drivers Cohort".

@@ -6,7 +6,7 @@ It is designed to be installed into other Django projects. FLS will work out of 
 
 ## Memory
 
-Do not use memory
+Use memory only inside this repo, such as `.claude/agent-memory/`
 Do not save anything to the user's home folder
 Read Claude Code plugins, agents and configuration only from this repo and the control_plane_plugins checkout named under Plugins, never from elsewhere in the user's home folder.
 
@@ -137,6 +137,8 @@ never moved.
 - URL names use snake_case (e.g., `name="cohort_detail"`)
 - URL paths use kebab-case (e.g., `"cohorts/detail"`)
 - Use modern Python syntax: `X | None` instead of `Optional[X]`, `list[str]` instead of `List[str]`, etc.
+- QA data, dev data and demo content may be made up. Their realism is never a question, a bug or an idea. Only the user manual's seeds must look real.
+- Anything scoped to an organisation, cohort, learner or registration lives only in the educator interface, never also in the admin. See `fls-dev:admin-interface`.
 
 ## IMPORTANT: Use skills whenever possible!
 

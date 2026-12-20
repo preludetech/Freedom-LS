@@ -27,7 +27,7 @@ uv run python manage.py qa_create_report_cohort --cohort-name "QA Other Cohort" 
 `content_save` prints NOTHING on success (exit 0). Silence is not failure.
 
 `qa_create_report_cohort` does **not** set `is_staff` on `--educator-email`; it grants only a
-guardian `view_cohort` on the one cohort and `view_generatedreport`. Set `is_staff=True` yourself.
+guardian `view_cohort` on the one cohort and `view_generatedreport`. The educator interface needs no `is_staff`.
 Password is `== email`.
 
 ## GOTCHA: `--num-flagged 2` yields only ONE flag on a quiz-less course
@@ -68,7 +68,7 @@ so no `collectstatic` and no `staticfiles/` dir appears. Reports are ~400-500 KB
 ## Where each thing is visible
 
 - org logo / monogram: **player sidebar only**, `/courses/<slug>/1/` — see [[reference_org_course_registration]]
-- report download: `/admin/freedom_ls_reports/generatedreport/<pk>/download/`
+- report download: the cohort page's Report tab, `organisations/<org slug>/cohorts/<cohort pk>/reports/<report pk>/download/` (URL name `cohort_report_download`)
 - the download's gate is `can_view_cohort` -> `all_cohorts_visible_to`, which ORs
   guardian `view_cohort` on the Cohort with guardian `view_organisation` on its Organisation.
   Both QA cohorts sit in the **DemoDev** org, so a `view_organisation` grant there would silently
