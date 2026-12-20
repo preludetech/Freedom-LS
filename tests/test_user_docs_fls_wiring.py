@@ -162,19 +162,20 @@ EXPECTED_FLOWS = {
     "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
     "educator-messaging-settings": ["educator/set-who-learners-can-message.md"],
     "organisation-settings": ["educator/change-your-organisations-logos-and-bio.md"],
+    "take-a-quiz": ["learner/take-a-quiz.md"],
     "resume-a-form": ["learner/resume-a-form.md"],
-    "shuffle-a-quiz": ["author/shuffle-a-quiz.md", "learner/take-a-shuffled-quiz.md"],
+    "shuffle-a-quiz": ["author/shuffle-a-quiz.md", "none"],
     "draw-quiz-questions": [
         "author/draw-quiz-questions-from-a-pool.md",
-        "learner/take-a-quiz-with-a-question-pool.md",
+        "none",
     ],
     "quiz-declaration": [
         "author/require-a-quiz-declaration.md",
-        "learner/sign-a-quiz-declaration.md",
+        "none",
     ],
     "quiz-time-limit": [
         "author/set-a-quiz-time-limit.md",
-        "learner/take-a-timed-quiz.md",
+        "none",
     ],
     "quiz-pass-mark": ["author/set-a-quiz-pass-mark.md"],
     "quiz-attempt-limits": [
@@ -197,7 +198,7 @@ EXPECTED_FLOWS = {
     ],
     "quiz-disturbance": [
         "author/set-quiz-disturbance.md",
-        "learner/leave-a-timed-quiz.md",
+        "none",
         "educator/review-a-disturbed-quiz-attempt.md",
     ],
     "give-a-staff-role": ["educator/give-a-staff-role.md"],

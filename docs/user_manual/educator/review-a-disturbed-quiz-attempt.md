@@ -1,7 +1,7 @@
 ---
 flow: quiz-disturbance
 audience: educator
-part: 3 of 3
+part: 2 of 2
 url_paths:
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>/__tabs/courses
@@ -34,7 +34,7 @@ Read why a learner's quiz attempt ended when they left it, what made them leave,
 example signs in as Amara Okafor, an administrator at Your Brand, and reads David Botha's attempts
 on the Timed Quiz Practice course.
 
-Part 3 of 3. Previous: [How to leave a timed quiz](../learner/leave-a-timed-quiz.md).
+Part 2 of 2. Previous: [How to end a quiz attempt when the learner leaves](../author/set-quiz-disturbance.md).
 
 ## Who this is for
 

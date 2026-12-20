@@ -150,7 +150,7 @@ Nothing more is needed from you. The course author's part is
 
 ## Related pages
 
-- [How to take a timed quiz](take-a-timed-quiz.md)
+- [How to take a quiz](take-a-quiz.md)
 - [How to continue a course](continue-a-course.md)
 - [Learner pages](index.md)
 - [User manual](../index.md)

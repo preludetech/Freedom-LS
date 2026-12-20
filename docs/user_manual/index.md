@@ -65,6 +65,11 @@ explanations the task pages rely on.
 
 ## Quizzes
 
+- [How to take a quiz](learner/take-a-quiz.md): Start a quiz, answer each page, submit it and read your result, including quizzes with a time limit, a declaration or a rule about leaving.
+- [How to shuffle a quiz](author/shuffle-a-quiz.md): Give each learner, and each re-sit, the quiz's pages, questions and answer options in a new order.
+- [How to draw quiz questions from a pool](author/draw-quiz-questions-from-a-pool.md): Write more questions than a quiz page asks, so each attempt gets its own set and a re-sit asks different questions.
+- [How to require a quiz declaration](author/require-a-quiz-declaration.md): Make learners sign a declaration, in their own typed name, before every attempt at a quiz.
+- [How to set a quiz time limit](author/set-a-quiz-time-limit.md): Give a quiz a time limit, so each attempt ends and is marked when the time runs out.
 - [How to resume a form](learner/resume-a-form.md): Leave a form or quiz part-way through, and come back later to the answers you saved.
 - [How to set a quiz pass mark](author/set-a-quiz-pass-mark.md): Set the score a learner needs to pass a quiz, and see what learners get when they pass or fail.
 - [How to choose what learners see after a quiz](author/show-incorrect-answers-after-a-quiz.md): Choose whether learners see the questions they got wrong, and the correct answers, straight after a quiz.
@@ -73,26 +78,6 @@ explanations the task pages rely on.
 - [How to moderate a quiz mark](educator/moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's quiz attempt, with a reason, and see the moderated result.
 - [How to give a learner extra quiz attempts](educator/give-extra-quiz-attempts.md): Let one learner try a quiz again after using up its attempts, and revoke extra attempts they have not used.
 - [About quiz attempt records](reference/about-quiz-attempt-records.md): What the learning system keeps about every quiz attempt, and where you can read it.
-
-#### Shuffle a quiz
-
-1. [How to shuffle a quiz](author/shuffle-a-quiz.md) (Course author)
-2. [How to take a shuffled quiz](learner/take-a-shuffled-quiz.md) (Learner)
-
-#### Draw quiz questions from a pool
-
-1. [How to draw quiz questions from a pool](author/draw-quiz-questions-from-a-pool.md) (Course author)
-2. [How to take a quiz with a question pool](learner/take-a-quiz-with-a-question-pool.md) (Learner)
-
-#### Require a quiz declaration
-
-1. [How to require a quiz declaration](author/require-a-quiz-declaration.md) (Course author)
-2. [How to sign a quiz declaration](learner/sign-a-quiz-declaration.md) (Learner)
-
-#### Set a quiz time limit
-
-1. [How to set a quiz time limit](author/set-a-quiz-time-limit.md) (Course author)
-2. [How to take a timed quiz](learner/take-a-timed-quiz.md) (Learner)
 
 #### Limit quiz attempts
 
@@ -115,8 +100,7 @@ explanations the task pages rely on.
 #### End a quiz attempt when the learner leaves
 
 1. [How to end a quiz attempt when the learner leaves](author/set-quiz-disturbance.md) (Course author)
-2. [How to leave a timed quiz](learner/leave-a-timed-quiz.md) (Learner)
-3. [How to review a disturbed quiz attempt](educator/review-a-disturbed-quiz-attempt.md) (Educator)
+2. [How to review a disturbed quiz attempt](educator/review-a-disturbed-quiz-attempt.md) (Educator)
 
 ## Users and roles
 

@@ -1,7 +1,6 @@
 ---
 flow: shuffle-a-quiz
 audience: author
-part: 1 of 2
 url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
@@ -19,8 +18,6 @@ captured: 12c53e778
 # How to shuffle a quiz
 
 Give each learner, and each re-sit, the quiz's pages, questions and answer options in a new order.
-
-Part 1 of 2. Next: [How to take a shuffled quiz](../learner/take-a-shuffled-quiz.md).
 
 ## Who this is for
 
@@ -100,25 +97,25 @@ A group is also refused when:
 
 The quiz page shows the introduction text before the learner starts.
 
-![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-shuffled-quiz-02.png)
+![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-quiz-02.png)
 
 *As Aisha Khan: the introduction tells learners the order changes for every sitting.*
 
 The learner's first page can be any page of the quiz.
 
-![First quiz page, Mixed questions, with question 1 outlined and Earth chosen.](../images/learner-take-a-shuffled-quiz-03.png)
+![First quiz page, Mixed questions, with question 1 outlined and Earth chosen.](../images/learner-take-a-quiz-03.png)
 
 *As Aisha Khan: the first page of this attempt is Mixed questions.*
 
 Questions in a group come straight after their picture or passage.
 
-![The second quiz page, The sky, with its own question answered and the picture outlined, followed by the first question about it.](../images/learner-take-a-shuffled-quiz-05.png)
+![The second quiz page, The sky, with its own question answered and the picture outlined, followed by the first question about it.](../images/learner-take-a-quiz-05.png)
 
 *As Aisha Khan: the picture and its two questions stay together at the end of The sky.*
 
 Options are shuffled, but a locked option stays where you wrote it.
 
-![Last quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-shuffled-quiz-06.png)
+![Last quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-quiz-06.png)
 
 *As Aisha Khan: the options are shuffled, but All of the above stays last.*
 
@@ -130,11 +127,11 @@ grouped items stay together.
 
 ## What happens next
 
-Learners take the quiz as usual. See [How to take a shuffled quiz](../learner/take-a-shuffled-quiz.md).
+Learners take the quiz as usual. See [How to take a quiz](../learner/take-a-quiz.md).
 
 ## Related pages
 
-- [How to take a shuffled quiz](../learner/take-a-shuffled-quiz.md)
+- [How to take a quiz](../learner/take-a-quiz.md)
 - [How to draw quiz questions from a pool](draw-quiz-questions-from-a-pool.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About loading course content](../reference/about-loading-course-content.md)

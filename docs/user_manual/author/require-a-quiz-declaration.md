@@ -1,7 +1,6 @@
 ---
 flow: quiz-declaration
 audience: author
-part: 1 of 2
 url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
@@ -21,8 +20,6 @@ captured: 13364ba2a
 # How to require a quiz declaration
 
 Make learners sign a declaration, in their own typed name, before every attempt at a quiz.
-
-Part 1 of 2. Next: [How to sign a quiz declaration](../learner/sign-a-quiz-declaration.md).
 
 ## Who this is for
 
@@ -109,11 +106,11 @@ To turn the declaration off, remove both settings.
 ## What happens next
 
 Learners sign before each attempt. See
-[How to sign a quiz declaration](../learner/sign-a-quiz-declaration.md).
+[How to take a quiz](../learner/take-a-quiz.md).
 
 ## Related pages
 
-- [How to sign a quiz declaration](../learner/sign-a-quiz-declaration.md)
+- [How to take a quiz](../learner/take-a-quiz.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [How to shuffle a quiz](shuffle-a-quiz.md)
 - [About loading course content](../reference/about-loading-course-content.md)

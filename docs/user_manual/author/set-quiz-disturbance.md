@@ -1,7 +1,7 @@
 ---
 flow: quiz-disturbance
 audience: author
-part: 1 of 3
+part: 1 of 2
 url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
@@ -23,7 +23,7 @@ captured: cc2764d4c
 
 Decide what happens to a quiz attempt when the learner walks away from it before they submit.
 
-Part 1 of 3. Next: [How to leave a timed quiz](../learner/leave-a-timed-quiz.md).
+Part 1 of 2. Next: [How to review a disturbed quiz attempt](../educator/review-a-disturbed-quiz-attempt.md).
 
 ## Who this is for
 
@@ -141,7 +141,7 @@ To let learners leave a quiz and come back to it, remove `disturbance` or set it
 ## What happens next
 
 Learners sit the quiz with the rule in place. See
-[How to leave a timed quiz](../learner/leave-a-timed-quiz.md). Educators read the attempts that
+[How to take a quiz](../learner/take-a-quiz.md). Educators read the attempts that
 ended this way. See [How to review a disturbed quiz attempt](../educator/review-a-disturbed-quiz-attempt.md).
 
 ## Related pages

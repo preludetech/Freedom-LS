@@ -39,10 +39,10 @@ sign in on.
 Some quizzes run differently while you are away:
 
 - **A quiz with a time limit.** The clock keeps running while you are away. See
-  [How to take a timed quiz](take-a-timed-quiz.md).
+  [How to take a quiz](take-a-quiz.md).
 - **A quiz that ends when you leave.** Leaving submits your answers and marks the attempt, or gives
   you a set time to come back. The quiz's page tells you before you start. See
-  [How to leave a timed quiz](leave-a-timed-quiz.md).
+  [How to take a quiz](take-a-quiz.md).
 
 ## Steps
 
@@ -105,6 +105,5 @@ submit the form.
 
 - [How to open a course](open-a-course.md)
 - [How to continue a course](continue-a-course.md)
-- [How to take a timed quiz](take-a-timed-quiz.md)
-- [How to leave a timed quiz](leave-a-timed-quiz.md)
+- [How to take a quiz](take-a-quiz.md)
 - [How to retake a quiz](retake-a-quiz.md)

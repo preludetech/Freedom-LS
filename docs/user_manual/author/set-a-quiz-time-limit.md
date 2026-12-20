@@ -1,7 +1,6 @@
 ---
 flow: quiz-time-limit
 audience: author
-part: 1 of 2
 url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
@@ -23,8 +22,6 @@ captured: b39de5113
 # How to set a quiz time limit
 
 Give a quiz a time limit, so each attempt ends and is marked when the time runs out.
-
-Part 1 of 2. Next: [How to take a timed quiz](../learner/take-a-timed-quiz.md).
 
 ## Who this is for
 
@@ -118,11 +115,11 @@ To remove the time limit, remove the setting. The quiz goes back to untimed.
 ## What happens next
 
 Learners take the quiz against the clock. See
-[How to take a timed quiz](../learner/take-a-timed-quiz.md).
+[How to take a quiz](../learner/take-a-quiz.md).
 
 ## Related pages
 
-- [How to take a timed quiz](../learner/take-a-timed-quiz.md)
+- [How to take a quiz](../learner/take-a-quiz.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [How to require a quiz declaration](require-a-quiz-declaration.md)
 - [About loading course content](../reference/about-loading-course-content.md)

@@ -249,6 +249,19 @@
 - Uses:
   - orla | navigate-to-educator-interface
 
+## take-a-quiz
+
+- Topic: Quizzes
+- Focus: Start a quiz, answer each page, submit and read the result; a time limit, a declaration or a leave rule is a short note on this page, never steps of its own.
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-shuffled-quiz
+- Start: /courses/functionality-demo-shuffled-quiz/
+- Personas:
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
+- Actors:
+  1. ana -> learner/take-a-quiz.md
+- Uses:
+  - ana | open-a-course
+
 ## resume-a-form
 
 - Topic: Quizzes
@@ -273,7 +286,7 @@
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/shuffle-a-quiz.md
-  2. ana -> learner/take-a-shuffled-quiz.md
+  2. ana -> none
 - Uses:
   - ana | open-a-course
 - Concepts:
@@ -290,7 +303,7 @@
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/draw-quiz-questions-from-a-pool.md
-  2. ana -> learner/take-a-quiz-with-a-question-pool.md
+  2. ana -> none
 - Uses:
   - ana | open-a-course
 - Concepts:
@@ -307,7 +320,7 @@
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/require-a-quiz-declaration.md
-  2. ana -> learner/sign-a-quiz-declaration.md
+  2. ana -> none
 - Uses:
   - ana | open-a-course
 - Concepts:
@@ -324,7 +337,7 @@
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-a-quiz-time-limit.md
-  2. ana -> learner/take-a-timed-quiz.md
+  2. ana -> none
 - Uses:
   - ana | open-a-course
 
@@ -482,7 +495,7 @@
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-quiz-disturbance.md
-  2. dee -> learner/leave-a-timed-quiz.md
+  2. dee -> none
   3. ada -> educator/review-a-disturbed-quiz-attempt.md
 - Uses:
   - dee | open-a-course

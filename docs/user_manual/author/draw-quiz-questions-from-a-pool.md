@@ -1,7 +1,6 @@
 ---
 flow: draw-quiz-questions
 audience: author
-part: 1 of 2
 url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
@@ -23,8 +22,6 @@ captured: 309eb4728
 
 Write more questions than a quiz page asks, so each attempt gets its own set and a re-sit asks
 different questions.
-
-Part 1 of 2. Next: [How to take a quiz with a question pool](../learner/take-a-quiz-with-a-question-pool.md).
 
 ## Who this is for
 
@@ -136,11 +133,11 @@ drawing page, favouring the ones that learner has had least. To stop drawing, re
 ## What happens next
 
 Learners take the quiz as usual. See
-[How to take a quiz with a question pool](../learner/take-a-quiz-with-a-question-pool.md).
+[How to take a quiz](../learner/take-a-quiz.md).
 
 ## Related pages
 
-- [How to take a quiz with a question pool](../learner/take-a-quiz-with-a-question-pool.md)
+- [How to take a quiz](../learner/take-a-quiz.md)
 - [How to shuffle a quiz](shuffle-a-quiz.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About loading course content](../reference/about-loading-course-content.md)

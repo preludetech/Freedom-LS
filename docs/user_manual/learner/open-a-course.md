@@ -62,5 +62,4 @@ You are on the course page, at the item you will do next.
 ## Related pages
 
 - [How to continue a course](continue-a-course.md)
-- [How to take a timed quiz](take-a-timed-quiz.md)
-- [How to take a shuffled quiz](take-a-shuffled-quiz.md)
+- [How to take a quiz](take-a-quiz.md)
