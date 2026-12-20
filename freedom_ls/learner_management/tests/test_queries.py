@@ -43,7 +43,6 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     CHANGE_LEARNER,
-    COHORT_ROLES,
     DELETE_COHORTMEMBERSHIP,
     VIEW_COHORT,
     VIEW_LEARNER,
@@ -181,10 +180,6 @@ def _backdate_cohort_registration(
     )
     registration.refresh_from_db()
     return registration
-
-
-def test_cohort_roles_are_the_staff_roles_held_on_a_cohort() -> None:
-    assert COHORT_ROLES == ("cohort_admin", "cohort_viewer")
 
 
 @pytest.mark.parametrize(

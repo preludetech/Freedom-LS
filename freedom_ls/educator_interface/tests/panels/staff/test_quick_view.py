@@ -77,10 +77,8 @@ def test_a_role_with_no_recorded_grantor_reads_added_without_a_by_clause(
     assert "Not recorded" not in text
 
 
-@pytest.mark.django_db
-def test_the_quick_view_lists_organisation_roles_then_one_line_per_cohort(
-    role_holder_client,
-):
+@pytest.fixture
+def many_roles_quick_view(role_holder_client):
     organisation = OrganisationFactory()
     grantor = UserFactory(superuser=True)
     user = UserFactory(email="many@example.com")
@@ -94,17 +92,47 @@ def test_the_quick_view_lists_organisation_roles_then_one_line_per_cohort(
     _hold(user, "cohort_admin", bravo, grantor)
     _hold(user, "cohort_viewer", charlie, grantor)
     client = role_holder_client(organisation, "organisation_admin")
+    user_pk = User.objects.get(email="many@example.com").pk
+    response = client.get(
+        reverse(
+            "educator_interface:interface",
+            kwargs={
+                "organisation_slug": organisation.slug,
+                "path_string": f"staff/{user_pk}/__quick-view",
+            },
+        ),
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    return lxml.html.fromstring(response.content.decode())
 
-    text = _staff_quick_view_text(client, organisation, "many@example.com")
 
-    names = [
+@pytest.mark.django_db
+def test_the_quick_view_lists_organisation_roles_then_one_line_per_cohort(
+    many_roles_quick_view,
+):
+    rows = many_roles_quick_view.xpath('//*[@data-testid="quick-view-role"]')
+
+    headings = [" ".join(row.xpath("string(span[1])").split()) for row in rows]
+
+    assert headings == [
         "Organisation admin",
         "Mark moderator",
         "Bravo, Cohort admin",
         "Alpha, Cohort viewer",
         "Charlie, Cohort viewer",
     ]
-    positions = [text.index(name) for name in names]
-    assert positions == sorted(positions)
+
+
+@pytest.mark.django_db
+def test_a_cohort_holding_two_roles_is_listed_once(many_roles_quick_view):
+    text = many_roles_quick_view.text_content()
+
     assert text.count("Bravo") == 1
-    assert "No roles yet" not in text
+
+
+@pytest.mark.django_db
+def test_the_quick_view_of_a_role_holder_does_not_say_no_roles_yet(
+    many_roles_quick_view,
+):
+    assert "No roles yet" not in many_roles_quick_view.text_content()
