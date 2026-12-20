@@ -646,7 +646,11 @@ def test_add_role_is_the_first_row_trigger(staff_client: Client) -> None:
 
     document = _staff_page(staff_client, organisation)
 
-    assert _row_triggers(document, member) == ["Add role", "Deactivate staff member"]
+    assert _row_triggers(document, member) == [
+        "Edit roles",
+        "Add role",
+        "Deactivate staff member",
+    ]
 
 
 @pytest.mark.django_db
@@ -665,7 +669,11 @@ def test_an_inactive_staff_members_row_offers_add_role(staff_client: Client) -> 
 
     document = _staff_page(staff_client, organisation)
 
-    assert _row_triggers(document, member) == ["Add role", "Reactivate staff member"]
+    assert _row_triggers(document, member) == [
+        "Edit roles",
+        "Add role",
+        "Reactivate staff member",
+    ]
 
 
 @pytest.mark.django_db
@@ -681,7 +689,7 @@ def test_a_site_level_admins_row_offers_add_role_and_no_state_trigger(
 
     document = _staff_page(staff_client, organisation)
 
-    assert _row_triggers(document, site_admin) == ["Add role"]
+    assert _row_triggers(document, site_admin) == ["Edit roles", "Add role"]
 
 
 def _two_role_member(organisation: Organisation) -> User:

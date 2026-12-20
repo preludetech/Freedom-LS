@@ -1,0 +1,44 @@
+{% comment %}
+The Edit roles dialog, one template for every step. Context: step (screen or
+review), dialog_title, action_url, person and error_message (a sentence for a
+step that was refused, or empty). screen adds organisation_roles (value,
+display_name, description, checked), cohort_rows (pk, name, role) and
+cohort_role_options ((role, display name) pairs); review adds added and
+deactivated (lines), screen_inputs and reviewed_inputs ((name, value) pairs
+the form posts again) and reason_form.
+{% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
+      hx-target="#app-modal-body"
+      hx-swap="innerHTML"
+      hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
+    <input type="hidden" name="user" value="{{ person.pk }}">
+    {% if step == "review" %}
+    {% for name, value in screen_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% for name, value in reviewed_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% endif %}
+    {% if step == "review" %}
+    <c-modal-body>
+        {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
+        {% include "educator_interface/partials/role_review.html" %}
+    </c-modal-body>
+    {% else %}
+    <c-modal-body x-data="roleScreen">
+        {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
+        {% include "educator_interface/partials/role_screen.html" %}
+    </c-modal-body>
+    {% endif %}
+    <c-modal-footer cancel_href="{{ return_url }}">
+        {% if step == "review" %}
+        <c-panel-button-dialog type="submit" variant="secondary" name="step" value="back">Back</c-panel-button-dialog>
+        <c-panel-button-dialog type="submit" name="step" value="save" loading="true" loading_text="Saving…">Save changes</c-panel-button-dialog>
+        {% else %}
+        <c-panel-button-dialog type="submit" name="step" value="review" loading="true" loading_text="Checking…">Review changes</c-panel-button-dialog>
+        {% endif %}
+    </c-modal-footer>
+</form>

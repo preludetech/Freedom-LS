@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import NamedTuple, cast
 
@@ -18,6 +18,7 @@ from panel_framework.actions import (
     refusal_response,
 )
 from panel_framework.context import PanelContext
+from panel_framework.forms import ReasonForm
 
 from django import forms
 from django.db import transaction
@@ -57,9 +58,23 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.staff.filters import may_see_staff_roles
+from freedom_ls.educator_interface.role_changes import (
+    Changeable,
+    HeldRoles,
+    OutsideChangeableError,
+    ReviewedChanges,
+    RoleScreen,
+    apply_reviewed_changes,
+    held_now,
+    review_lines,
+    reviewed_changes,
+    reviewed_changes_from_post,
+    role_screen_from_post,
+)
 from freedom_ls.educator_interface.staff import (
     ORGANISATION_SCOPE,
     RoleEntry,
+    _cohort_label,
     current_role_entries,
 )
 from freedom_ls.educator_interface.user_display import email_below_name
@@ -72,12 +87,14 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     ADD_STAFF_MEMBER,
     ASSIGN_COHORT_VIEWER,
+    COHORT_ROLES,
     ORGANISATION_ROLES,
     STAFF_ROLES,
     cohorts_visible_to,
     has_staff_assignments,
     pickable_staff,
     role_target,
+    shown_cohort_role,
     staff_assignments,
     staff_of,
 )
@@ -105,7 +122,9 @@ from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 __all__ = [
+    "NOTHING_CHANGED_MESSAGE",
     "OTHER_SITE_MESSAGE",
+    "OUTSIDE_CHANGEABLE_MESSAGE",
     "REFUSAL_MESSAGES",
     "SEARCH_LISTBOX_ID",
     "AddRoleAction",
@@ -117,8 +136,10 @@ __all__ = [
     "CohortRoleAction",
     "DeactivateRoleAction",
     "DeactivateStaffMemberAction",
+    "EditRolesAction",
     "ReactivateStaffMemberAction",
     "RemoveStaffFromCohortAction",
+    "RoleChangeStepsMixin",
     "StaffMemberStateAction",
     "StaffRoleAction",
     "StaffRowMixin",
@@ -250,6 +271,9 @@ REFUSAL_MESSAGES: dict[RefusalReason, str] = {
         "Ask an organisation admin to add them."
     ),
 }
+
+NOTHING_CHANGED_MESSAGE = "Nothing has changed."
+OUTSIDE_CHANGEABLE_MESSAGE = "One of the roles you chose is not yours to change."
 
 SEARCH_LISTBOX_ID = "staff-search-listbox"
 OTHER_SITE_MESSAGE = (
@@ -914,6 +938,239 @@ class StaffRowMixin(PanelAction):
 
     def _staff_member(self, ctx: PanelContext) -> User:
         return cast(User, self.get_row_object(ctx))
+
+
+class RoleChangeStepsMixin(PanelAction):
+    """The role screen, review and save steps of a dialog that changes one
+    person's roles. The step is the posted `step`: `review` (role screen to
+    review), `back` (review to role screen) or `save`. A subclass names the
+    person and what the viewer may change on them with `_person` and
+    `_changeable`, and calls `_dispatch_step` from its own
+    `handle_confirmed_submit`, because ReasonMixin, listed first in the bases,
+    defines that method too and would otherwise shadow this one.
+
+    `get_context_data` rebuilds the current step from the posted values, so a
+    422 re-render of the review step stays on the review step."""
+
+    template_name = "educator_interface/modal/edit_roles.html"
+    get_reason_form: Callable[[PanelContext, Mapping[str, str] | None], ReasonForm]
+
+    def _person(self, ctx: PanelContext) -> User:
+        raise NotImplementedError
+
+    def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
+        raise NotImplementedError
+
+    def _dialog_title(self, ctx: PanelContext, user: User) -> str:
+        return f"Edit roles for {user.display_name}"
+
+    @staticmethod
+    def _posted_step(ctx: PanelContext) -> str:
+        return ctx.request.POST.get("step", "") if ctx.request.method == "POST" else ""
+
+    def _organisation_rows(
+        self, ctx: PanelContext, changeable: Changeable, ticked: frozenset[str]
+    ) -> list[dict[str, object]]:
+        config = get_role_config(_organisation(ctx).site.name)
+        return [
+            {
+                "value": role,
+                "display_name": config[role].display_name,
+                "description": config[role].description,
+                "checked": role in ticked,
+            }
+            for role in ORGANISATION_ROLES
+            if role in changeable.organisation_roles
+        ]
+
+    def _screen_step(
+        self,
+        ctx: PanelContext,
+        user: User,
+        changeable: Changeable,
+        held: HeldRoles,
+        screen: RoleScreen | None,
+        error: str = "",
+    ) -> dict[str, object]:
+        """The role screen: opened on what `user` holds now, or on `screen`
+        when the viewer has already set it."""
+        config = get_role_config(_organisation(ctx).site.name)
+        if screen is None:
+            screen = RoleScreen(
+                organisation_roles=held.organisation & changeable.organisation_roles,
+                cohort_rows={
+                    cohort: shown
+                    for cohort in changeable.cohorts
+                    if (
+                        shown := shown_cohort_role(
+                            held.cohorts.get(cohort, frozenset())
+                        )
+                    )
+                },
+            )
+        return {
+            "step": "screen",
+            "dialog_title": self._dialog_title(ctx, user),
+            "action_url": self.get_action_url(ctx),
+            "person": user,
+            "error_message": error,
+            "organisation_roles": self._organisation_rows(
+                ctx, changeable, screen.organisation_roles
+            ),
+            "cohort_rows": [
+                {
+                    "pk": str(cohort.pk),
+                    "name": _cohort_label(cohort),
+                    "role": role,
+                }
+                for cohort, role in sorted(
+                    screen.cohort_rows.items(), key=lambda row: row[0].name
+                )
+            ],
+            "cohort_role_options": [
+                (role, config[role].display_name) for role in reversed(COHORT_ROLES)
+            ],
+        }
+
+    def _review_step(
+        self,
+        ctx: PanelContext,
+        user: User,
+        held: HeldRoles,
+        screen: RoleScreen,
+        changes: ReviewedChanges,
+        error: str = "",
+    ) -> dict[str, object]:
+        added, deactivated = review_lines(changes, held, _organisation(ctx))
+        return {
+            "step": "review",
+            "dialog_title": f"Review changes for {user.display_name}",
+            "action_url": self.get_action_url(ctx),
+            "person": user,
+            "error_message": error,
+            "added": added,
+            "deactivated": deactivated,
+            "screen_inputs": screen.as_inputs(),
+            "reviewed_inputs": changes.as_inputs(),
+        }
+
+    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
+        context = super().get_context_data(ctx)
+        user = self._person(ctx)
+        changeable = self._changeable(ctx, user)
+        held = held_now(user, _organisation(ctx))
+        step = self._posted_step(ctx)
+        post = ctx.request.POST
+        try:
+            if step == "save":
+                screen = role_screen_from_post(post, changeable)
+                changes = reviewed_changes_from_post(post, changeable)
+                return context | self._review_step(ctx, user, held, screen, changes)
+            if step == "review":
+                screen = role_screen_from_post(post, changeable)
+                changes = reviewed_changes(screen, held, changeable)
+                if changes.is_empty():
+                    return context | self._screen_step(
+                        ctx, user, changeable, held, screen, NOTHING_CHANGED_MESSAGE
+                    )
+                return context | self._review_step(ctx, user, held, screen, changes)
+            if step == "back":
+                screen = role_screen_from_post(post, changeable)
+                return context | self._screen_step(ctx, user, changeable, held, screen)
+        except OutsideChangeableError:
+            return context | self._screen_step(
+                ctx, user, changeable, held, None, OUTSIDE_CHANGEABLE_MESSAGE
+            )
+        return context | self._screen_step(ctx, user, changeable, held, None)
+
+    def _render_step(self, ctx: PanelContext) -> HttpResponse:
+        """The posted step as a dialog body: 422 when it carries an error."""
+        context = self.get_context_data(ctx)
+        return render(
+            ctx.request,
+            self.template_name,
+            context,
+            status=422 if context["error_message"] else 200,
+        )
+
+    def _dispatch_step(self, ctx: PanelContext) -> HttpResponse:
+        step = self._posted_step(ctx)
+        if step in {"review", "back"}:
+            return self._render_step(ctx)
+        if step == "save":
+            return self._save(ctx)
+        raise Http404("No such step")
+
+    def _save(self, ctx: PanelContext) -> HttpResponse:
+        user = self._person(ctx)
+        organisation = _organisation(ctx)
+        try:
+            changes = reviewed_changes_from_post(
+                ctx.request.POST, self._changeable(ctx, user)
+            )
+        except OutsideChangeableError:
+            # What the viewer may change can have shrunk since the review.
+            return denied_response(ctx, self)
+        if changes.is_empty():
+            return _refused(ctx, NOTHING_CHANGED_MESSAGE)
+        try:
+            apply_reviewed_changes(
+                cast("User", ctx.request.user), user, organisation, changes, ctx.reason
+            )
+        except RoleChangeRefused as refused:
+            if refused.reason == RefusalReason.NOT_PERMITTED:
+                return role_refusal_response(ctx, self, refused, user.display_name)
+            message = REFUSAL_MESSAGES[refused.reason].format(name=user.display_name)
+            context = {
+                **self.get_context_data(ctx),
+                "error_message": message,
+                "reason_form": self.get_reason_form(ctx, ctx.request.POST),
+            }
+            return render(ctx.request, self.template_name, context, status=422)
+        return staff_member_changed_response(user, ctx)
+
+
+class EditRolesAction(
+    EducatorReasonMixin, RoleChangeStepsMixin, StaffRowMixin, ModalPanelAction
+):
+    """Sets every organisation role and cohort role of one staff member in a
+    single save, from their row: the role screen, a review of what will be
+    added and deactivated, then the save."""
+
+    label = "Edit roles"
+    action_name = "edit_roles"
+    variant = "secondary"
+    renders_in_footer = False
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return has_grantable_roles(ctx)
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return _organisation(ctx)
+
+    def _person(self, ctx: PanelContext) -> User:
+        return self._staff_member(ctx)
+
+    def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
+        """The organisation roles the viewer may give, when they may see staff
+        roles, and the cohorts they may give both cohort roles on. Inactive
+        cohorts are in it, so a role on one can still be removed."""
+        organisation_roles = (
+            frozenset(
+                grantable.role
+                for grantable in grantable_roles_for(ctx.request)
+                if grantable.cohorts is None
+            )
+            if may_see_staff_roles(ctx.request)
+            else frozenset()
+        )
+        cohorts = set.intersection(
+            *(role_reach(ctx.request, role) for role in COHORT_ROLES)
+        )
+        return Changeable(organisation_roles, frozenset(cohorts))
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        return self._dispatch_step(ctx)
 
 
 class AddRoleAction(StaffRowMixin, AddStaffMemberAction):

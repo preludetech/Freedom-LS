@@ -48,6 +48,26 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // The cohort rows of the Edit roles dialog. Remove takes a row out of the
+    // page, so the row's fields are not posted and the role is reviewed as
+    // removed. "No cohort roles" shows while no row is left.
+    Alpine.data("roleScreen", () => ({
+        rows: 0,
+
+        get isEmpty() {
+            return this.rows === 0;
+        },
+
+        init() {
+            this.rows = this.$root.querySelectorAll("[data-cohort-row]").length;
+        },
+
+        removeRow(event) {
+            event.currentTarget.closest("[data-cohort-row]").remove();
+            this.rows = this.$root.querySelectorAll("[data-cohort-row]").length;
+        },
+    }));
+
     // A cohort checklist. A row shows when its name contains the search text
     // and, in a form with role radios, the chosen role is one of the roles the
     // row is offered for (data-roles). A row that is not offered is also

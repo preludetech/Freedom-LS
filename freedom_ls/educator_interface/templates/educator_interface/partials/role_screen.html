@@ -1,0 +1,41 @@
+{% comment %}
+The role screen of the Edit roles dialog: the organisation roles as checkboxes
+and one row per cohort with its role choice and Remove. Context:
+organisation_roles (value, display_name, description, checked), cohort_rows (pk,
+name, role) and cohort_role_options ((role, display name) pairs). Remove takes
+a row out of the page, so its fields are not posted; the roleScreen component
+on the dialog body shows "No cohort roles" once no row is left.
+{% endcomment %}
+{% if organisation_roles %}
+<fieldset class="space-y-3">
+    <legend class="mb-2 font-semibold">Organisation roles</legend>
+    {% for role in organisation_roles %}
+    <label class="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" name="org_role" value="{{ role.value }}"{% if role.checked %} checked{% endif %} class="mt-1 shrink-0">
+        <span>
+            <span class="block font-semibold">{{ role.display_name }}</span>
+            <span class="block text-muted">{{ role.description }}</span>
+        </span>
+    </label>
+    {% endfor %}
+</fieldset>
+{% endif %}
+<fieldset class="space-y-3">
+    <legend class="mb-2 font-semibold">Cohort roles</legend>
+    <ul class="m-0 list-none space-y-2 p-0">
+        {% for row in cohort_rows %}
+        <li data-cohort-row class="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="cohort" value="{{ row.pk }}">
+            <span class="min-w-0 grow break-words">{{ row.name }}</span>
+            <label class="sr-only" for="cohort-role-{{ row.pk }}">Role on {{ row.name }}</label>
+            <select id="cohort-role-{{ row.pk }}" name="cohort_role_{{ row.pk }}" class="rounded-md border border-border-input bg-surface px-3 py-2">
+                {% for value, label in cohort_role_options %}
+                <option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <c-panel-button type="button" variant="link" aria_label="Remove {{ row.name }}" x-on:click="removeRow">Remove</c-panel-button>
+        </li>
+        {% endfor %}
+    </ul>
+    <p x-show="isEmpty" x-cloak x-transition class="text-muted">No cohort roles</p>
+</fieldset>

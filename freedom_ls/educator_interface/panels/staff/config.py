@@ -23,6 +23,7 @@ from freedom_ls.educator_interface.panels.staff.actions import (
     ChangeCohortsAction,
     DeactivateRoleAction,
     DeactivateStaffMemberAction,
+    EditRolesAction,
     ReactivateStaffMemberAction,
     grantable_roles_for,
 )
@@ -55,6 +56,7 @@ class StaffConfig(OrganisationSectionConfig, ListViewConfig):
             AddRoleAction(),
             DeactivateRoleAction(),
             ChangeCohortsAction(),
+            EditRolesAction(),
             DeactivateStaffMemberAction(),
             ReactivateStaffMemberAction(),
         ]

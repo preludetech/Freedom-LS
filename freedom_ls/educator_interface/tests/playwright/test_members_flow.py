@@ -404,3 +404,46 @@ def test_add_staff_member_role_step_lists_cohorts_with_javascript_off(
     expect(dialog.get_by_label("Alpha Cohort")).to_be_visible()
     dialog.get_by_label("Alpha Cohort").check()
     context.close()
+
+
+def test_edit_roles_changes_a_cohort_removes_another_and_ticks_an_organisation_role(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    alpha = CohortFactory(organisation=organisation, name="Alpha Cohort")
+    beta = CohortFactory(organisation=organisation, name="Beta Cohort")
+    person = UserFactory(
+        email="edit.roles@example.com", first_name="Eddie", last_name="Roles"
+    )
+    assign_role(grantor, person, "cohort_viewer", alpha)
+    assign_role(grantor, person, "cohort_viewer", beta)
+
+    page.goto(interface_url(live_server, organisation.slug, "staff"))
+    modal = page.locator("#app-modal")
+    row = (
+        page.locator("#main-content").get_by_role("row").filter(has_text="Eddie Roles")
+    )
+    expect(row.get_by_text("Beta Cohort")).to_be_visible()
+
+    row.get_by_role("link", name="Edit roles for Eddie Roles").locator(
+        "visible=true"
+    ).first.click()
+    modal.get_by_label("Role on Alpha Cohort").select_option("cohort_admin")
+    modal.get_by_role("button", name="Remove Beta Cohort").click()
+    modal.get_by_label("Mark moderator").check()
+    modal.get_by_role("button", name="Review changes").click()
+
+    expect(modal.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
+    expect(modal.get_by_text("Beta Cohort, Cohort viewer")).to_be_visible()
+    modal.get_by_role("button", name="Save changes").click()
+
+    expect(modal).to_be_hidden()
+    expect(row.get_by_text("Mark moderator")).to_be_visible()
+    expect(row.get_by_text("Cohort admin")).to_be_visible()
+    expect(row.get_by_text("Alpha Cohort")).to_be_visible()
+    expect(row.get_by_text("Beta Cohort")).to_have_count(0)

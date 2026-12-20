@@ -1,0 +1,18 @@
+{% comment %}
+The review step of the Edit roles dialog. Context: added and deactivated
+(lines, either may be empty) and reason_form, shown only when something will be
+deactivated.
+{% endcomment %}
+{% if added %}
+<div>
+    <p class="font-semibold">Will be added</p>
+    <ul>{% for line in added %}<li>{{ line }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if deactivated %}
+<div>
+    <p class="font-semibold">Will be deactivated</p>
+    <ul>{% for line in deactivated %}<li>{{ line }}</li>{% endfor %}</ul>
+</div>
+{% include "panel_framework/partials/reason_field.html" %}
+{% endif %}
