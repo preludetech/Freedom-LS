@@ -27,7 +27,7 @@ from freedom_ls.deadlines.resolver import (
     ResolvedDeadline,
     is_overdue,
 )
-from freedom_ls.deadlines.self_pause import count_pauses
+from freedom_ls.deadlines.self_pause import count_pauses, self_pause_decision
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     SOURCE_LABELS,
@@ -392,8 +392,9 @@ def pause_line(deadlines: CourseDeadlines, *, show_reason: bool) -> PauseLine | 
 def policy_rows(record: CourseProgress) -> list[PolicyRow]:
     """The pause policy the learner is under and how much of it they have used."""
     policy = get_deadline_policy().resolve(record)
+    may_pause = self_pause_decision(record, policy=policy).enabled
     return [
-        PolicyRow("Learners may pause", "Yes" if policy.learners_may_pause else "No"),
+        PolicyRow("Learners may pause", "Yes" if may_pause else "No"),
         PolicyRow(
             "Pauses allowed",
             str(policy.max_pauses) if policy.max_pauses else "No limit",

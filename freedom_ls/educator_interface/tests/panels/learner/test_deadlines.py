@@ -533,6 +533,19 @@ def test_the_policy_shows_the_limits_and_the_pauses_used(
     )
 
 
+def test_learners_may_not_pause_when_the_pause_count_has_no_limit(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=0)
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert _policy(document)["Learners may pause"] == "No"
+
+
 def test_pauses_used_counts_staff_pauses_when_learners_may_not_pause(
     logged_in_client: Callable[[User], Client],
 ) -> None:
