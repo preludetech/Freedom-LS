@@ -5,6 +5,8 @@ audience:
   - admin
 source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
+  - freedom_ls/content_engine/models/content_repos.py
+  - freedom_ls/content_engine/admin.py
   - freedom_ls/content_engine/management/commands/content_validate.py
   - freedom_ls/content_engine/ignore_list.py
   - freedom_ls/base/git_utils.py
@@ -13,7 +15,7 @@ source_files:
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
-captured: 13364ba2a
+captured: aa64f3eff
 ---
 
 # About loading course content
@@ -39,7 +41,9 @@ saves them into the learning system's database, where learners see them.
   one change. If any check fails, nothing is saved, so learners never see half a change.
 - **The files are the whole site.** Content the site holds that the folders lack is retired, so
   a folder left out of a load retires everything in it. See
-  [How to retire course content](../author/retire-course-content.md).
+  [How to retire course content](../author/retire-course-content.md). A load saved as one content
+  repo is the exception: it covers only that repo's content. See
+  [Several content repos on one site](#several-content-repos-on-one-site).
 - **Only committed content loads.** The live content always matches a commit, so you can tell
   which version of a course a learner saw.
 - **Every item keeps an id.** The load uses it to recognise content after you edit, move or
@@ -58,6 +62,7 @@ What you give the load:
 | The site name | The site the content belongs to. It comes last, after the folders |
 | `--generate-uuids` | Writes an id into each content file that has none. Use it once for new files, then commit the files it changed |
 | `--allow-course-retire` | Lets the load retire a course whose files are gone. Without it, such a load is refused |
+| `--content-repo <repo name>` | Saves the folders as one of the site's content repos. The load covers only that repo's content |
 
 What the load refuses:
 
@@ -117,6 +122,27 @@ those folders lack is retired: learners stop seeing it. Nothing is deleted, and 
 stay. Give every folder your site loads from in each run. If you leave one out, its content is
 retired. [How to retire course content](../author/retire-course-content.md) says what retiring
 does for learners and educators.
+
+### Several content repos on one site
+
+A site can take its content from more than one git repository, each with its own team. Staff add
+each one in the admin, under **Content repos**, with a name. Adding a repo there loads nothing:
+you still load its content with `content_save`.
+
+A load given `--content-repo` and a repo name saves the folders as that repo:
+
+- **The repo owns what it loads.** Each item the load writes belongs to that repo from then on.
+- **Only that repo's content is retired.** Content the repo loaded before and no longer has is
+  retired. The site's other content is left alone, so you don't give the other repos' folders.
+- **Another repo's content is refused.** A load that would overwrite live content another repo
+  owns stops before it changes anything, and lists each item with the repo that owns it. To move
+  content to another repo, first retire it from the repo that holds it.
+
+```bash
+uv run python manage.py content_save <content folder> <site name> --content-repo <repo name>
+```
+
+A repo name the site lacks stops the load, and the message lists the site's content repos.
 
 ## Load content, step by step
 
