@@ -12,7 +12,7 @@ when set, the file name links to it.
         <p class="flex items-center gap-2 text-on-surface">
             <c-icon name="notes" class="size-4 flex-none" />
             {% if download_url %}
-                <a href="{{ download_url }}" class="break-all text-primary underline">{{ answer.answer_file.original_filename }}</a>
+                <a href="{{ download_url }}" class="break-all text-primary no-underline hover:text-primary-hover">{{ answer.answer_file.original_filename }}</a>
             {% else %}
                 <span class="break-all">{{ answer.answer_file.original_filename }}</span>
             {% endif %}

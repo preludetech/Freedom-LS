@@ -134,6 +134,20 @@ def test_a_file_answer_with_a_download_url_links_its_name_to_it() -> None:
     assert link.text_content() == "licence.pdf"
 
 
+def test_a_file_answer_download_link_is_not_underlined() -> None:
+    """The file name link sits on a line of its own, so it must not carry the prose underline."""
+    question = _question("file_upload")
+    answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
+    QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
+
+    document = _render(question, answer, download_url="/files/licence/")
+
+    (link,) = document.cssselect("a")
+    classes = (link.get("class") or "").split()
+    assert "underline" not in classes
+    assert "no-underline" in classes
+
+
 def test_a_file_answer_without_a_download_url_draws_its_name_as_text() -> None:
     question = _question("file_upload")
     answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
