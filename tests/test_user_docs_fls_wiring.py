@@ -211,6 +211,9 @@ EXPECTED_FLOWS = {
     "read-the-audit-log": ["educator/read-the-audit-log.md"],
     "read-a-learners-history": ["educator/read-a-learners-history.md"],
     "set-a-deadline-policy": ["admin/set-a-deadline-policy.md"],
+    "change-a-learners-deadlines": ["educator/change-a-learners-deadlines.md"],
+    "pause-a-learners-course": ["educator/pause-a-learners-course.md"],
+    "set-deadlines-for-a-cohort": ["educator/set-deadlines-for-a-cohort.md"],
 }
 
 

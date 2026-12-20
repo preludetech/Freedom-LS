@@ -50,6 +50,7 @@ from freedom_ls.learner_progress.tests.helpers import (
 )
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.audit_assertions import assert_entry
+from freedom_ls.tests.retire import retired
 
 NOW = datetime(2026, 3, 10, 10, 0, tzinfo=UTC)
 
@@ -1173,6 +1174,17 @@ class TestRevokeExtension:
         )
         assert DeadlineExtension._base_manager.count() == 3
         assert len(course_deadlines(record, now=NOW).extensions) == 3
+
+    def test_revoking_an_extension_on_a_retired_item_marks_it_revoked(
+        self, mock_site_context
+    ):
+        _record, item, (extension,) = self._extended()
+        retired(item.child)
+
+        revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        row = DeadlineExtension._base_manager.get(pk=extension.pk)
+        assert row.revoked_at == NOW
 
     def test_a_second_revoke_of_the_same_row_is_refused(self, mock_site_context):
         _record, _item, (extension,) = self._extended()

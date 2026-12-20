@@ -147,6 +147,13 @@ def test_days_after_registration_give_a_relative_value() -> None:
     )
 
 
+@pytest.mark.parametrize("days", ["3651", "5000000"])
+def test_days_after_registration_beyond_the_maximum_are_refused(days: str) -> None:
+    form = _value(choice="relative", due_days_after_registration=days)
+
+    assert "due_days_after_registration" in form.errors
+
+
 def test_no_deadline_gives_a_none_value() -> None:
     assert _value(choice="none").cleaned_data["value"] == DeadlineValue(
         DeadlineKind.NONE

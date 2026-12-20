@@ -27,7 +27,11 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CourseVisibility,
+)
 from freedom_ls.deadlines.actions import DeadlineActionError
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
@@ -68,6 +72,7 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.tests.retire import retire
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -839,5 +844,52 @@ def test_extend_for_cohort_is_not_offered_on_an_inactive_cohort_or_registration(
     cohort_course.cohort.save()
     cohort_course.registration.is_active = False
     cohort_course.registration.save()
+
+    assert _extend_get(cohort_course, client).status_code == 404
+
+
+@pytest.mark.parametrize("action", ["edit_cohort_deadlines", EXTEND_ACTION])
+def test_the_courses_tab_offers_no_deadline_action_on_a_retired_course(
+    logged_in_client: Callable[[User], Client], action: str
+) -> None:
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+    retire(cohort_course.course)
+
+    body = client.get(
+        _cohort_url(
+            cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
+        )
+    ).content.decode()
+
+    assert f"__actions/{action}?registration=" not in body
+
+
+@pytest.mark.parametrize("action", ["edit_cohort_deadlines", EXTEND_ACTION])
+def test_a_deadline_action_on_a_retired_course_is_a_404(
+    logged_in_client: Callable[[User], Client], action: str
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    retire(cohort_course.course)
+
+    response = client.get(
+        f"{cohort_course.url(action)}?registration={cohort_course.registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
+def test_extend_for_cohort_on_a_coming_soon_course_is_a_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    Course.objects.filter(pk=cohort_course.course.pk).update(
+        visibility=CourseVisibility.COMING_SOON
+    )
 
     assert _extend_get(cohort_course, client).status_code == 404

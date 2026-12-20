@@ -63,6 +63,7 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,
 )
+from freedom_ls.learner_management.queries import registerable_courses
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import earlier_run_expression
 from freedom_ls.site_aware_models.time_zones import site_time_zone
@@ -135,9 +136,12 @@ class CohortRegistrationDeadlineMixin(PanelAction):
         return cast(Cohort, ctx.instance)
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[CohortCourseRegistration]:
+        # A retired course is closed to its learners, so its deadlines no longer move.
         return (
             cast(Cohort, ctx.instance)
-            .course_registrations.filter(is_active=True)
+            .course_registrations.filter(
+                is_active=True, course__retired_at__isnull=True
+            )
             .select_related("cohort__organisation", "course", "site")
         )
 
@@ -335,6 +339,16 @@ class ExtendDeadlinesForCohort(
         # tab's own run-status route serves the run to the person who started it.
         action.table_key = COHORT_COURSES_TABLE_KEY
         return action
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[CohortCourseRegistration]:
+        # The recorded run looks its course up among the registerable ones, so a course
+        # since made coming soon or withdrawn from the organisation cannot be extended.
+        cohort = cast(Cohort, ctx.instance)
+        return (
+            super()
+            .get_row_queryset(ctx)
+            .filter(course__in=registerable_courses(cohort.organisation))
+        )
 
     def render_fragment(self, ctx: PanelContext) -> HttpResponse:
         registration = self.registration(ctx)

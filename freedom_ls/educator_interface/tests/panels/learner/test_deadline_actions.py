@@ -64,6 +64,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
+    CohortCourseRegistration,
     Learner,
     LearnerCourseRegistration,
 )
@@ -1240,8 +1241,8 @@ class CardPage:
         )
 
 
-def _card_page() -> CardPage:
-    page = _page()
+def _card_page(cohort: Cohort | None = None) -> CardPage:
+    page = _page(cohort)
     return CardPage(
         page, cast(LearnerCourseRegistration, page.record.learner_registration)
     )
@@ -1529,6 +1530,42 @@ def test_a_registration_of_another_learner_answers_404(
     response = client.get(
         card.url("registration_extend_deadline", stranger.registration.pk),
         HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
+def _registration_through_another_cohort(
+    page: Page,
+) -> tuple[Cohort, CohortCourseRegistration]:
+    """The page's learner in a second cohort, registered through it for a new course,
+    with a record of that course."""
+    cohort = cast(Cohort, CohortFactory(organisation=page.organisation))
+    CohortMembershipFactory(cohort=cohort, learner=page.learner)
+    course = CourseFactory()
+    registration = cast(
+        CohortCourseRegistration,
+        CohortCourseRegistrationFactory(cohort=cohort, course=course),
+    )
+    CourseProgressFactory(
+        learner=page.learner,
+        course=course,
+        learner_registration=None,
+        cohort_registration=registration,
+    )
+    return cohort, registration
+
+
+def test_a_registration_through_a_cohort_the_educator_cannot_see_answers_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    own = cast(Cohort, CohortFactory(organisation=OrganisationFactory()))
+    card = _card_page(own)
+    _other, hidden = _registration_through_another_cohort(card.page)
+    client = _client(logged_in_client, "cohort_admin", own)
+
+    response = client.get(
+        card.url("registration_pause_course", hidden.pk), HTTP_HX_REQUEST="true"
     )
 
     assert response.status_code == 404

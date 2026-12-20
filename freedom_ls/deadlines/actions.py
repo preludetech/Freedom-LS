@@ -447,14 +447,15 @@ def revoke_extension(
         )
         if row.revoked_at is not None:
             raise DeadlineActionError(_("This extension is already revoked."))
-        before = course_deadlines(locked, now=now)
+        # An extension on an item since retired can still be taken back.
+        before = course_deadlines(locked, now=now, include_retired=True)
         row.revoked_at = now
         row.revoked_by = actor
         row.revoked_reason = reason
         row.save(
             update_fields=["revoked_at", "revoked_by", "revoked_reason", "updated_at"]
         )
-        after = course_deadlines(locked, now=now)
+        after = course_deadlines(locked, now=now, include_retired=True)
         due_before, due_after = _target_due_instants(
             before, after, row.target_kind, row.collection_item
         )

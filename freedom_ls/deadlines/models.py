@@ -38,6 +38,11 @@ class DeadlineKind(models.TextChoices):
     NONE = "none", "No deadline"
 
 
+# Every read adds the days to the registration date, so an unbounded value would overflow
+# the arithmetic on each read of the learner's deadlines.
+MAX_DUE_DAYS_AFTER_REGISTRATION = 3650
+
+
 def _validate_deadline_override(
     kind: str,
     due_date: date | None,
@@ -57,6 +62,10 @@ def _validate_deadline_override(
         if due_days_after_registration is None:
             errors["due_days_after_registration"] = (
                 "A relative deadline needs a number of days."
+            )
+        elif due_days_after_registration > MAX_DUE_DAYS_AFTER_REGISTRATION:
+            errors["due_days_after_registration"] = (
+                f"Give at most {MAX_DUE_DAYS_AFTER_REGISTRATION} days."
             )
         if due_date is not None:
             errors["due_date"] = "A relative deadline takes no date."

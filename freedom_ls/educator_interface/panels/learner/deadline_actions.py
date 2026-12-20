@@ -61,13 +61,16 @@ from freedom_ls.educator_interface.panels.common.actions import (
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     registration_changed_response,
 )
+from freedom_ls.educator_interface.panels.common.request import (
+    OrganisationScopedRequest,
+)
 from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.queries import NOT_SUPERSEDED
+from freedom_ls.learner_management.queries import NOT_SUPERSEDED, cohorts_visible_to
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
@@ -771,8 +774,12 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
             value = ctx.request.POST.get(self.row_param, "") or ctx.request.GET.get(
                 self.row_param, ""
             )
+            request = cast(OrganisationScopedRequest, ctx.request)
+            # Only the cohort rows the card lists: active cohorts the educator can see.
             cohort_registrations = CohortCourseRegistration.objects.filter(
-                cohort__cohortmembership__learner=ctx.instance
+                cohort__in=cohorts_visible_to(request.user, request.organisation),
+                cohort__is_active=True,
+                cohort__cohortmembership__learner=ctx.instance,
             ).select_related("course")
             try:
                 registration: Model = get_object_or_404(cohort_registrations, pk=value)

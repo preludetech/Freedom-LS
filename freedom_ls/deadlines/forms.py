@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 
 from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.deadlines.models import (
+    MAX_DUE_DAYS_AFTER_REGISTRATION,
     MAX_EXTENSION_DAYS,
     DeadlineKind,
     ExtensionTarget,
@@ -166,7 +167,10 @@ class DeadlineValueForm(forms.Form):
         required=False, widget=forms.TimeInput(attrs={"type": "time"})
     )
     due_days_after_registration = forms.IntegerField(
-        required=False, min_value=0, label="Days after registration"
+        required=False,
+        min_value=0,
+        max_value=MAX_DUE_DAYS_AFTER_REGISTRATION,
+        label="Days after registration",
     )
 
     def __init__(

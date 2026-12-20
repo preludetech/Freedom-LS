@@ -2,15 +2,16 @@
 The Deadlines cell of a cohort course registration row: "Course default", or how many
 deadlines the cohort sets, and the Edit deadlines and Extend for cohort triggers. Empty
 when can_view_deadlines (from the courses tab panel) is false. row_action_urls lists each
-action only while the user may use it and the cohort is active.
+action only while the user may use it and the cohort is active. A retired course
+offers neither trigger, and a coming-soon one no Extend for cohort.
 {% endcomment %}
 {% if can_view_deadlines %}
     <div class="flex flex-wrap items-center gap-2">
         <span data-testid="cohort-deadlines">{% if object.deadline_override_count %}{{ object.deadline_override_count }} set for this cohort{% else %}Course default{% endif %}</span>
-        {% if row_action_urls.edit_cohort_deadlines and object.is_active %}
+        {% if row_action_urls.edit_cohort_deadlines and object.is_active and not object.course.is_retired %}
             <c-panel-button-table-cell url="{{ row_action_urls.edit_cohort_deadlines }}?registration={{ object.pk }}" label="Edit deadlines" aria_label="Edit deadlines for the {{ object.course.title }} registration" />
         {% endif %}
-        {% if row_action_urls.extend_deadlines_for_cohort and object.is_active %}
+        {% if row_action_urls.extend_deadlines_for_cohort and object.is_active and not object.course.is_retired and object.course.visibility != "coming_soon" %}
             <c-panel-button-table-cell url="{{ row_action_urls.extend_deadlines_for_cohort }}?registration={{ object.pk }}" label="Extend for cohort" aria_label="Extend {{ object.course.title }} deadlines for this cohort" />
         {% endif %}
     </div>
