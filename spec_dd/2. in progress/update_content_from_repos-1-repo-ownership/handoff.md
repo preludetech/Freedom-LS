@@ -16,12 +16,12 @@
 
 ## do_qa
 
-- **Bugs:** none open. All Test 1–6 cases passed at desktop; Tests 1 and 5 passed at 375x812; a light tablet pass on the change page and change list passed.
-- **Observations, not bugs:** on a refused clone URL, the stock admin URL widget prints a "Currently: <link>" line with the just-typed URL, credentials included (add page too; nothing is stored). The cannot-delete page uses Django's stock "would require deleting the following protected related objects" wording, as the spec chose.
-- **Test data:** the dev DB was empty; `create_demo_data --yes` and `content_save demo_content DemoDev` rebuilt it. demodev@email.com is now enrolled in Workplace Safety Essentials. The QA staff user, temp git repos and every content repo were removed afterwards; the QA topics (Topic A1, A2, B1, B2) remain as retired rows on DemoDev.
-- **Gotchas:** the dev server's background task stops after 10 minutes unless started with a longer timeout. The Clone URL input is `type=url`, so the browser blocks `git@…` and `https://[` before the server sees them.
+- **Bugs:** none open. Second run, after the review: all Test 1–6 cases passed at desktop; Tests 1 and 5 passed at 375x812; the change list and change page passed at 768x1024.
+- **Observations, not bugs:** unchanged from the first run. On a refused clone URL the stock admin URL widget prints "Currently: <typed URL>", credentials included; nothing is stored. The cannot-delete page uses Django's stock "protected related objects" wording, as the spec chose.
+- **Test data:** a view-only staff user (priya.naidoo@yourbrand.test) was made through the data helper and deleted afterwards. Temp git repos in /tmp were removed and every content repo was deleted. The QA topics (Repo A topic 1, 2, Repo B topic 1, 2) remain as retired rows on DemoDev.
+- **Gotchas:** to reach the server's clone URL checks for `git@…` and `https://[`, set `novalidate` on the form; the type=url input blocks them in the browser. Whole-site `content_save demo_content DemoDev` retires repo-saved topics, which is how a repo is emptied before delete.
 - **Tests:** not run (QA only).
-- **Next:** the user reviews `qa_report.md`.
+- **Next:** the user approves finishing the worktree.
 qa-base: 3e874c65513de8e9b8f3184f995ed6a8c6d04cd5
 
 ## document
