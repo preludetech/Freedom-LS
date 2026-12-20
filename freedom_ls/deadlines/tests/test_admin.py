@@ -582,6 +582,39 @@ def test_the_progress_page_lists_the_records_extensions_read_only(
 
 
 @pytest.mark.django_db
+def test_the_progress_page_shows_why_an_extension_was_revoked(
+    staff_client, mock_site_context
+) -> None:
+    record: CourseProgress = CourseProgressFactory()
+    DeadlineExtensionFactory(
+        course_progress=record,
+        revoked_at=timezone.now(),
+        revoked_by=UserFactory(),
+        revoked_reason="Granted by mistake",
+    )
+
+    body = _progress_page(staff_client, record).content.decode()
+
+    assert "Granted by mistake" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("state", "expected"), [("active", ["kept"]), ("revoked", ["taken back"])]
+)
+def test_the_extension_changelist_filters_by_state(
+    staff_client, mock_site_context, state, expected
+) -> None:
+    DeadlineExtensionFactory(reason="kept")
+    DeadlineExtensionFactory(reason="taken back", revoked_at=timezone.now())
+    url = reverse("admin:freedom_ls_deadlines_deadlineextension_changelist")
+
+    response = staff_client.get(url, {"state": state})
+
+    assert [e.reason for e in response.context["cl"].result_list] == expected
+
+
+@pytest.mark.django_db
 def test_the_extension_changelist_stays_under_a_query_bound_for_many_rows(
     staff_client, mock_site_context, django_assert_max_num_queries
 ) -> None:

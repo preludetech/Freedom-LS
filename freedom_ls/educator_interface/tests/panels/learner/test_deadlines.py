@@ -315,9 +315,25 @@ def test_a_shifted_deadline_names_the_shift_in_days() -> None:
         zone=ZoneInfo("UTC"),
     )
 
-    (row,) = deadline_rows(deadlines, {item_id: "Lift"}, set(), NOW)
+    (row,) = deadline_rows(
+        deadlines, {item_id: "Lift"}, set(), NOW, course_complete=False
+    )
 
     assert row.shift_text == "moved by 3 days"
+
+
+def test_a_passed_time_limit_is_not_overdue_once_the_course_is_complete() -> None:
+    deadlines = CourseDeadlines(
+        items={},
+        time_limit=ResolvedDeadline(
+            due_at=NOW - timedelta(days=1), source=DeadlineSource.CONTENT
+        ),
+        zone=ZoneInfo("UTC"),
+    )
+
+    (row,) = deadline_rows(deadlines, {}, set(), NOW, course_complete=True)
+
+    assert row.is_overdue is False
 
 
 def test_a_cohort_viewer_sees_the_panel_on_a_learner_of_their_cohort(

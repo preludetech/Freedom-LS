@@ -341,6 +341,27 @@ class CoursePauseAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         return actions
 
 
+class ExtensionStateFilter(admin.SimpleListFilter):
+    """Still applying, or revoked."""
+
+    title = "state"
+    parameter_name = "state"
+
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> list[tuple[str, str]]:
+        return [("active", "Active"), ("revoked", "Revoked")]
+
+    def queryset(
+        self, request: HttpRequest, queryset: models.QuerySet[DeadlineExtension]
+    ) -> models.QuerySet[DeadlineExtension]:
+        if self.value() == "active":
+            return queryset.filter(revoked_at__isnull=True)
+        if self.value() == "revoked":
+            return queryset.filter(revoked_at__isnull=False)
+        return queryset
+
+
 class DeadlineExtensionInline(ReadOnlyInline):
     """A record's extensions, newest first. Read-only: an extension is added by the extend
     service, which writes the audit entry, the webhook and the notification with it."""
@@ -354,6 +375,9 @@ class DeadlineExtensionInline(ReadOnlyInline):
         "requested_date",
         "reason",
         "set_by",
+        "revoked_at",
+        "revoked_by",
+        "revoked_reason",
     ]
     readonly_fields = fields
     verbose_name = "deadline extension"
@@ -361,7 +385,7 @@ class DeadlineExtensionInline(ReadOnlyInline):
     def get_queryset(self, request: HttpRequest) -> models.QuerySet[DeadlineExtension]:
         rows: models.QuerySet[DeadlineExtension] = super().get_queryset(request)
         return (
-            rows.select_related("site", "set_by", "collection_item")
+            rows.select_related("site", "set_by", "revoked_by", "collection_item")
             .prefetch_related("collection_item__child")
             .order_by("-created_at")
         )
@@ -378,9 +402,11 @@ class DeadlineExtensionAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         "collection_item",
         "days",
         "set_by",
+        "revoked_at",
     ]
     list_filter = [
         ("course_progress__course", RelatedDropdownFilter),
+        ExtensionStateFilter,
         "target_kind",
         ("set_by", RelatedDropdownFilter),
         ("created_at", InclusiveRangeDateTimeFilter),

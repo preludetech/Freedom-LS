@@ -135,18 +135,23 @@ def deadline_rows(
     titles: Mapping[UUID, str],
     completed_ids: Collection[UUID],
     now: datetime,
+    *,
+    course_complete: bool,
 ) -> list[DeadlineRow]:
     """One row per item that has a deadline, in the order of `titles`, then the time limit.
 
     An item with no due instant still gets a row when a cohort or the learner overrode it
-    to have none, so the educator sees the override."""
+    to have none, so the educator sees the override. The time limit is met only once the
+    course is complete."""
     rows = [
         _row(title, item_id, resolved, item_id in completed_ids, now)
         for item_id, title in titles.items()
         if (resolved := deadlines.items.get(item_id)) is not None and _has_row(resolved)
     ]
     if _has_row(deadlines.time_limit):
-        rows.append(_row(TIME_LIMIT_LABEL, None, deadlines.time_limit, False, now))
+        rows.append(
+            _row(TIME_LIMIT_LABEL, None, deadlines.time_limit, course_complete, now)
+        )
     return rows
 
 
@@ -221,6 +226,7 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
             titles,
             completed_collection_item_ids(record),
             timezone.now(),
+            course_complete=record.completed_time is not None,
         )
 
 

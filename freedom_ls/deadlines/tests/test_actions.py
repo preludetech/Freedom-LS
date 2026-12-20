@@ -1186,6 +1186,19 @@ class TestRevokeExtension:
         row = DeadlineExtension._base_manager.get(pk=extension.pk)
         assert row.revoked_at == NOW
 
+    def test_revoking_an_extension_on_an_item_the_course_no_longer_lists_marks_it_revoked(
+        self, mock_site_context
+    ):
+        _record, item, (extension,) = self._extended()
+        ContentCollectionItem.objects.filter(pk=item.pk).update(
+            collection_id=CourseFactory().pk
+        )
+
+        revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        row = DeadlineExtension._base_manager.get(pk=extension.pk)
+        assert row.revoked_at == NOW
+
     def test_a_second_revoke_of_the_same_row_is_refused(self, mock_site_context):
         _record, _item, (extension,) = self._extended()
         revoke_extension(extension, actor=UserFactory(), now=NOW)

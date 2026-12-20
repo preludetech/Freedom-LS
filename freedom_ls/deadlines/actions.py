@@ -505,11 +505,13 @@ def _target_due_instants(
     collection_item: ContentCollectionItem | None,
 ) -> tuple[datetime | None, datetime | None]:
     """The target's due instant in each snapshot. None for the whole course, which has no
-    single deadline."""
+    single deadline, and for an item the course no longer lists."""
     if target_kind == ExtensionTarget.COLLECTION_ITEM and collection_item:
+        item_before = before.items.get(collection_item.pk)
+        item_after = after.items.get(collection_item.pk)
         return (
-            before.items[collection_item.pk].due_at,
-            after.items[collection_item.pk].due_at,
+            item_before.due_at if item_before else None,
+            item_after.due_at if item_after else None,
         )
     if target_kind == ExtensionTarget.TIME_LIMIT:
         return before.time_limit.due_at, after.time_limit.due_at
