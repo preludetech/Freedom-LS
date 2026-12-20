@@ -28,7 +28,7 @@ from django.http import (
     HttpResponse,
     QueryDict,
 )
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
@@ -45,12 +45,10 @@ from freedom_ls.educator_interface.events import (
 )
 from freedom_ls.educator_interface.forms import (
     AddStaffMemberForm,
-    ChangeRoleForm,
     StaffEmailForm,
 )
 from freedom_ls.educator_interface.panels.common.actions import (
     EducatorReasonMixin,
-    _action_params,
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -91,7 +89,6 @@ from freedom_ls.learner_management.queries import (
     has_staff_assignments,
     pickable_staff,
     role_includes,
-    role_target,
     shown_cohort_role,
     staff_assignments,
     staff_of,
@@ -127,9 +124,9 @@ __all__ = [
     "SEARCH_LISTBOX_ID",
     "AddStaffMemberAction",
     "AddStaffMemberToCohortAction",
-    "ChangeRoleAction",
     "CohortRoleAction",
     "DeactivateStaffMemberAction",
+    "EditCohortRolesAction",
     "EditRolesAction",
     "ReactivateStaffMemberAction",
     "RemoveStaffFromCohortAction",
@@ -927,6 +924,9 @@ class RoleChangeStepsMixin(PanelAction):
     422 re-render of the review step stays on the review step."""
 
     template_name = "educator_interface/modal/edit_roles.html"
+    #: Whether the role screen is limited to one cohort, with no way to add or
+    #: remove cohort rows.
+    cohort_limited = False
     get_reason_form: Callable[[PanelContext, Mapping[str, str] | None], ReasonForm]
 
     def _person(self, ctx: PanelContext) -> User:
@@ -1072,6 +1072,7 @@ class RoleChangeStepsMixin(PanelAction):
             "cohort_rows": self._cohort_rows(ctx, changeable, screen, shown_cohorts),
             "cohort_choices": self._cohort_choices(changeable),
             "role_inclusion": self._inclusion(ctx),
+            "cohort_limited": self.cohort_limited,
             "cohort_role_options": [
                 (role, config[role].display_name) for role in reversed(COHORT_ROLES)
             ],
@@ -1277,11 +1278,65 @@ class AddStaffMemberToCohortAction(AddStaffMemberAction):
         return cast(Cohort, ctx.instance)
 
 
+class EditCohortRolesAction(EditRolesAction):
+    """Edit roles limited to one cohort, from the cohort's Staff panel:
+    `ctx.instance` is the cohort. The role screen holds that cohort's role
+    choice alone, with no organisation roles, no Add cohort and no Remove."""
+
+    action_name = "edit_cohort_roles"
+    cohort_limited = True
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return ctx.instance
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return ctx.instance is not None and bool(
+            roles_grantable_on(ctx.request, cast(Cohort, ctx.instance))
+        )
+
+    def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
+        cohort = cast(Cohort, ctx.instance)
+        grantable = roles_grantable_on(ctx.request, cohort)
+        return Changeable(
+            frozenset(),
+            frozenset({cohort}) if set(COHORT_ROLES) <= grantable else frozenset(),
+        )
+
+    def _dialog_title(self, ctx: PanelContext, user: User) -> str:
+        return f"Edit roles for {user.display_name} on {_cohort_label(cast(Cohort, ctx.instance))}"
+
+    def _organisation_rows(
+        self,
+        ctx: PanelContext,
+        changeable: Changeable,
+        ticked: frozenset[str],
+        shown: set[str],
+    ) -> list[dict[str, object]]:
+        return []
+
+    def _cohort_choices(self, changeable: Changeable) -> list[dict[str, str]]:
+        return []
+
+    def _cohort_rows(
+        self,
+        ctx: PanelContext,
+        changeable: Changeable,
+        screen: RoleScreen,
+        shown: dict[Cohort, set[str]],
+    ) -> list[dict[str, object]]:
+        cohort_key = str(cast(Cohort, ctx.instance).pk)
+        return [
+            row
+            for row in super()._cohort_rows(ctx, changeable, screen, shown)
+            if row["pk"] == cohort_key
+        ]
+
+
 class CohortRoleAction(StaffRowMixin, ModalPanelAction):
-    """An action on one person's one cohort role on this cohort, named by the
-    `user` and `role` parameters. The assignment is re-read on every request;
-    one that is gone or inactive is a 404 that the action route answers with
-    its unavailable fragment."""
+    """An action on one person's roles on this cohort, named by the `user`
+    parameter. The assignments are re-read on every request; a person with
+    none here is a 404 that the action route answers with its unavailable
+    fragment."""
 
     variant = "secondary"
     renders_in_footer = False
@@ -1295,124 +1350,21 @@ class CohortRoleAction(StaffRowMixin, ModalPanelAction):
     def _grantable(self, ctx: PanelContext) -> set[str]:
         return roles_grantable_on(ctx.request, cast(Cohort, ctx.instance))
 
-    def _assignment(self, ctx: PanelContext) -> ObjectRoleAssignment:
-        cohort = cast(Cohort, ctx.instance)
-        user = self._staff_member(ctx)
-        role = _action_params(ctx.request).get("role", "")
-        if role_target(role) != "cohort" or role not in STAFF_ROLES:
-            raise Http404("Not a cohort role")
-        return get_object_or_404(
-            _active_role_assignments(Cohort, frozenset({role})).select_related("user"),
-            user=user,
-            object_id=str(cohort.pk),
-        )
-
-
-class ChangeRoleAction(CohortRoleAction):
-    """Swaps one cohort role of a staff member on this cohort for another,
-    after a confirm step. Both roles are checked before anything is written,
-    so a refusal leaves the original role active."""
-
-    label = "Change role"
-    action_name = "change_role"
-    template_name = "educator_interface/modal/change_role.html"
-
-    def _cohort_roles(self, ctx: PanelContext) -> list[str]:
-        """The cohort roles among the staff roles, in display order."""
-        return [role for role in STAFF_ROLES if role_target(role) == "cohort"]
-
-    def _role_cards(self, ctx: PanelContext, held: str) -> list[dict[str, object]]:
-        config = get_role_config(cast(Cohort, ctx.instance).site.name)
-        grantable = self._grantable(ctx)
-        return [
-            {
-                "value": role,
-                "display_name": config[role].display_name,
-                "description": config[role].description,
-                "checked": role == held,
-            }
-            for role in self._cohort_roles(ctx)
-            if role in grantable
-        ]
-
-    def _form(
-        self, ctx: PanelContext, data: Mapping[str, str] | None
-    ) -> ChangeRoleForm:
-        config = get_role_config(cast(Cohort, ctx.instance).site.name)
-        return ChangeRoleForm(
-            data,
-            roles=[
-                (role, config[role].display_name) for role in self._cohort_roles(ctx)
-            ],
-        )
-
-    def _dialog_context(
-        self, ctx: PanelContext, assignment: ObjectRoleAssignment
-    ) -> dict[str, object]:
-        context = super().get_context_data(ctx)
-        context.update(
-            {
-                "step": "form",
-                "staff_member": assignment.user,
-                "role": assignment.role,
-                "cohort": ctx.instance,
-                "role_cards": self._role_cards(ctx, assignment.role),
-                "action_url": self.get_action_url(ctx),
-            }
-        )
-        return context
-
-    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        return self._dialog_context(ctx, self._assignment(ctx))
-
-    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        assignment = self._assignment(ctx)
-        cohort = cast(Cohort, ctx.instance)
-        user = assignment.user
-        form = self._form(ctx, ctx.request.POST)
-        if not form.is_valid():
-            return render(
-                ctx.request,
-                self.template_name,
-                {**self._dialog_context(ctx, assignment), "form": form},
-                status=422,
+    def _assignments(self, ctx: PanelContext) -> list[ObjectRoleAssignment]:
+        """Every cohort role the person holds on this cohort, active only."""
+        assignments = list(
+            _active_role_assignments(Cohort, frozenset(COHORT_ROLES)).filter(
+                user=self._staff_member(ctx),
+                object_id=str(cast(Cohort, ctx.instance).pk),
             )
-        new_role = str(form.cleaned_data["new_role"])
-        config = get_role_config(cohort.site.name)
-        if new_role == assignment.role:
-            return _refused(
-                ctx,
-                f"{user.display_name} already holds "
-                f"{config[new_role].display_name} on {cohort}.",
-            )
-        grantable = self._grantable(ctx)
-        if assignment.role not in grantable or new_role not in grantable:
-            return denied_response(ctx, self)
-        if ctx.request.POST.get("confirmed") != "1":
-            return render(
-                ctx.request,
-                self.template_name,
-                {
-                    **self._dialog_context(ctx, assignment),
-                    "step": "confirmation",
-                    "new_role": new_role,
-                    "new_role_display_name": config[new_role].display_name,
-                },
-            )
-        grantor = cast("User", ctx.request.user)
-        try:
-            # The new role first: a grantor changing their own role still
-            # holds the old one while the new one is checked.
-            with transaction.atomic():
-                assign_role(grantor, user, new_role, cohort)
-                deactivate_role(grantor, user, assignment.role, cohort)
-        except RoleChangeRefused as refused:
-            return role_refusal_response(ctx, self, refused, user.display_name)
-        return staff_member_changed_response(user, ctx)
+        )
+        if not assignments:
+            raise Http404("No cohort role held")
+        return assignments
 
 
 class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
-    """Takes one cohort role off a staff member on this cohort alone."""
+    """Takes every cohort role off a staff member on this cohort alone."""
 
     label = "Remove from cohort"
     action_name = "remove_staff_from_cohort"
@@ -1421,15 +1373,17 @@ class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
     )
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        assignment = self._assignment(ctx)
+        assignments = self._assignments(ctx)
         cohort = cast(Cohort, ctx.instance)
+        shown = cast(
+            str, shown_cohort_role([assignment.role for assignment in assignments])
+        )
         context = super().get_context_data(ctx)
         context.update(
             {
-                "staff_member": assignment.user,
-                "role": assignment.role,
+                "staff_member": self._staff_member(ctx),
                 "role_display_name": get_role_config(cohort.site.name)[
-                    assignment.role
+                    shown
                 ].display_name,
                 "cohort": cohort,
                 "confirm_url": self.get_action_url(ctx),
@@ -1438,19 +1392,20 @@ class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
         return context
 
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
-        assignment = self._assignment(ctx)
-        if assignment.role not in self._grantable(ctx):
+        assignments = self._assignments(ctx)
+        if not {assignment.role for assignment in assignments} <= self._grantable(ctx):
             return denied_response(ctx, self)
-        user = assignment.user
+        user = self._staff_member(ctx)
         try:
             with transaction.atomic():
-                deactivate_role(
-                    cast("User", ctx.request.user),
-                    user,
-                    assignment.role,
-                    cast(Cohort, ctx.instance),
-                    reason=ctx.reason,
-                )
+                for assignment in assignments:
+                    deactivate_role(
+                        cast("User", ctx.request.user),
+                        user,
+                        assignment.role,
+                        cast(Cohort, ctx.instance),
+                        reason=ctx.reason,
+                    )
         except RoleChangeRefused as refused:
             return role_refusal_response(ctx, self, refused, user.display_name)
         return staff_member_changed_response(user, ctx)

@@ -2,11 +2,11 @@
 {% load panel_tags %}
 {% comment %}
 The cohort's staff, one row per person in three columns: the person, their
-role, and the buttons for that role (Change role, Remove from cohort) when
+role, and the buttons for that role (Edit roles, Remove from cohort) when
 the viewer may give it, the viewer's own row included. An organisation role is not changed here,
 so its buttons column is empty. Rows are separated by space. Context:
 educators (CohortEducator rows), grantable (role keys the viewer may give
-on this cohort), change_role_url and remove_from_cohort_url (empty when
+on this cohort), edit_roles_url and remove_from_cohort_url (empty when
 unavailable). Add staff member renders in the panel header from the base
 template (renders_in_header).
 {% endcomment %}
@@ -21,8 +21,8 @@ template (renders_in_header).
                     <div class="text-sm">
                         {% if educator.target == "cohort" and remove_from_cohort_url and educator.role in grantable %}
                             <c-data-table-actions>
-                                {% if change_role_url %}<c-panel-button-table-cell url="{{ change_role_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Change role" aria_label="Change role for {{ educator.user.display_name }}" />{% endif %}
-                                <c-panel-button-table-cell url="{{ remove_from_cohort_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Remove from cohort" aria_label="Remove {{ educator.user.display_name }} from cohort" />
+                                {% if edit_roles_url %}<c-panel-button-table-cell url="{{ edit_roles_url }}?user={{ educator.user.pk }}" label="Edit roles" aria_label="Edit roles for {{ educator.user.display_name }}" />{% endif %}
+                                <c-panel-button-table-cell url="{{ remove_from_cohort_url }}?user={{ educator.user.pk }}" label="Remove from cohort" aria_label="Remove {{ educator.user.display_name }} from cohort" />
                             </c-data-table-actions>
                         {% endif %}
                     </div>

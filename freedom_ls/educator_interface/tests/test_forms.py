@@ -15,7 +15,6 @@ from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS
 from freedom_ls.educator_interface.forms import (
     AddLearnerForm,
     AddStaffMemberForm,
-    ChangeRoleForm,
     CohortCourseRegistrationForm,
     CohortForm,
     EducatorReasonForm,
@@ -279,15 +278,6 @@ def test_add_member_form_hides_and_fixes_a_preset_cohort(mock_site_context):
 
     field = form.fields["cohorts"]
     assert (field.widget.is_hidden, field.initial) == (True, [cohort.pk])
-
-
-def test_change_role_form_rejects_a_role_outside_its_choices():
-    form = ChangeRoleForm(
-        {"new_role": "organisation_admin"}, roles=[("cohort_admin", "Cohort admin")]
-    )
-
-    assert not form.is_valid()
-    assert "new_role" in form.errors
 
 
 def test_the_educator_reason_form_takes_what_the_audit_log_column_holds() -> None:

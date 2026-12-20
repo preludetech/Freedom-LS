@@ -1,6 +1,6 @@
 {% comment %}
 The modal fragment a RemoveStaffFromCohortAction's GET returns. Context:
-staff_member, role, role_display_name, cohort, confirm_url.
+staff_member, role_display_name (the shown cohort role), cohort, confirm_url.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
 <c-modal-header close_href="{{ return_url }}">Remove {{ staff_member.display_name }} from {{ cohort }}?</c-modal-header>
@@ -14,7 +14,6 @@ staff_member, role, role_display_name, cohort, confirm_url.
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
-    <input type="hidden" name="role" value="{{ role }}">
 
     <c-modal-body>
         <p>{{ staff_member.display_name }} will lose {{ role_display_name }} on {{ cohort }}. Their other roles are unchanged.</p>

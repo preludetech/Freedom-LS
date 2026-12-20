@@ -464,7 +464,7 @@ def test_a_cohort_admin_sees_the_staff_section_alone_on_the_settings_tab(
 
 
 @pytest.mark.django_db
-def test_each_cohort_role_row_offers_change_role_and_remove_from_cohort_the_viewers_own_included(
+def test_each_cohort_role_row_offers_edit_roles_and_remove_from_cohort_the_viewers_own_included(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -476,12 +476,35 @@ def test_each_cohort_role_row_offers_change_role_and_remove_from_cohort_the_view
 
     actions = f"{_settings_url(organisation, cohort)}/__panels/staff/__actions"
     assert set(_staff_triggers(_staff_section(document))) == {
-        f"{actions}/change_role?user={colleague.pk}&role=cohort_viewer",
-        f"{actions}/remove_staff_from_cohort?user={colleague.pk}&role=cohort_viewer",
-        f"{actions}/change_role?user={me.pk}&role=cohort_admin",
-        f"{actions}/remove_staff_from_cohort?user={me.pk}&role=cohort_admin",
+        f"{actions}/edit_cohort_roles?user={colleague.pk}",
+        f"{actions}/remove_staff_from_cohort?user={colleague.pk}",
+        f"{actions}/edit_cohort_roles?user={me.pk}",
+        f"{actions}/remove_staff_from_cohort?user={me.pk}",
         f"{actions}/add_staff_member",
     }
+
+
+@pytest.mark.django_db
+def test_a_person_holding_both_cohort_roles_is_listed_once_as_cohort_admin(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    me = _staff_on(organisation, cohort)
+    colleague = _staff_on(organisation, cohort, "cohort_viewer")
+    assign_role(me, colleague, "cohort_admin", cohort)
+
+    document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
+
+    rows = [
+        row
+        for row in _staff_section(document).cssselect("li")
+        if colleague.email in row.text_content()
+    ]
+    assert [
+        ("Cohort admin" in row.text_content(), "Cohort viewer" in row.text_content())
+        for row in rows
+    ] == [(True, False)]
 
 
 @pytest.mark.django_db

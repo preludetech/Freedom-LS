@@ -1,5 +1,5 @@
 """E2E Playwright flow for the Staff section of a cohort's Settings tab as a
-cohort admin sees it: change a viewer to a cohort admin, remove them from the
+cohort admin sees it: change a viewer to a cohort admin with Edit roles, remove them from the
 cohort, then read both changes on the cohort's History tab. Refusals, headers
 and audit entries are covered by test_actions.py; what only a browser shows
 is the dialog steps replacing one another inside the open modal, the list
@@ -51,13 +51,11 @@ def test_a_cohort_admin_changes_then_removes_a_viewer_and_reads_it_in_history(
     row = main.get_by_role("listitem").filter(has_text="Vera Viewer")
     expect(row.get_by_text("Cohort viewer")).to_be_visible()
 
-    row.get_by_role("link", name="Change role for Vera Viewer", exact=True).click()
-    modal.get_by_text("Cohort admin", exact=True).click()
-    modal.get_by_role("button", name="Change role", exact=True).click()
-    expect(
-        modal.get_by_text("Vera Viewer will become Cohort admin on Alpha Cohort only.")
-    ).to_be_visible()
-    modal.get_by_role("button", name="Change role", exact=True).click()
+    row.get_by_role("link", name="Edit roles for Vera Viewer", exact=True).click()
+    modal.get_by_label("Role on Alpha Cohort").select_option("cohort_admin")
+    modal.get_by_role("button", name="Review changes", exact=True).click()
+    expect(modal.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
+    modal.get_by_role("button", name="Save changes", exact=True).click()
 
     expect(modal).to_be_hidden()
     expect(row.get_by_text("Cohort admin")).to_be_visible()

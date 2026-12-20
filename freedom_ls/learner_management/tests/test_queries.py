@@ -1018,6 +1018,22 @@ class TestCohortEducators:
             (viewer, roles["cohort_viewer"].display_name, "cohort"),
         ]
 
+    def test_a_person_holding_both_cohort_roles_is_one_row_shown_as_cohort_admin(
+        self, mock_site_context
+    ):
+        cohort = _make_cohort()
+        person = UserFactory()
+        assign_object_role(person, cohort, "cohort_viewer")
+        assign_object_role(person, cohort, "cohort_admin")
+
+        (educator,) = cohort_educators(cohort)
+
+        assert (educator.user, educator.role, educator.target) == (
+            person,
+            "cohort_admin",
+            "cohort",
+        )
+
     def test_an_organisation_admin_is_listed_with_an_organisation_target(
         self, mock_site_context
     ):

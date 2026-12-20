@@ -2075,12 +2075,12 @@ def _remove_staff_from_cohort_url(organisation: Organisation, cohort: Cohort) ->
 
 
 def _remove_staff_from_cohort(
-    client: Client, organisation: Organisation, cohort: Cohort, user: User, role: str
+    client: Client, organisation: Organisation, cohort: Cohort, user: User
 ):
     return _post(
         client,
         _remove_staff_from_cohort_url(organisation, cohort),
-        {"user": str(user.pk), "role": role},
+        {"user": str(user.pk)},
     )
 
 
@@ -2095,7 +2095,7 @@ def test_the_remove_from_cohort_dialog_puts_the_reason_field_inside_the_modal_bo
 
     response = admin_client.get(
         _remove_staff_from_cohort_url(organisation, cohort),
-        {"user": str(user.pk), "role": "cohort_viewer"},
+        {"user": str(user.pk)},
         HTTP_HX_REQUEST="true",
     )
 
@@ -2113,9 +2113,7 @@ def test_removing_from_a_cohort_deactivates_that_cohorts_role_only(
     other = _cohort(organisation)
     user = _staff_member_holding("cohort_viewer", [cohort, other])
 
-    response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, user, "cohort_viewer"
-    )
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert response.status_code == 204
     assert _active_roles(user) == {("cohort_viewer", str(other.pk))}
@@ -2132,9 +2130,7 @@ def test_a_cohort_admin_who_cannot_see_staff_stays_on_the_cohort_after_removing_
     client, _admin = _holder_client(logged_in_client, cohort, "cohort_admin")
     user = _staff_member_holding("cohort_viewer", cohort)
 
-    response = _remove_staff_from_cohort(
-        client, organisation, cohort, user, "cohort_viewer"
-    )
+    response = _remove_staff_from_cohort(client, organisation, cohort, user)
 
     assert response.status_code == 204
     assert "HX-Redirect" not in response
@@ -2145,9 +2141,7 @@ def test_removing_from_a_cohort_announces_the_staff_change(admin_client, organis
     cohort = _cohort(organisation)
     user = _staff_member_holding("cohort_viewer", cohort)
 
-    response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, user, "cohort_viewer"
-    )
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert json.loads(response["HX-Trigger"])[STAFF_CHANGED] == {"ids": [str(user.pk)]}
 
@@ -2163,7 +2157,7 @@ def test_the_remove_from_cohort_dialog_names_the_person_the_role_and_the_cohort(
 
     response = admin_client.get(
         _remove_staff_from_cohort_url(organisation, cohort),
-        {"user": str(user.pk), "role": "cohort_viewer"},
+        {"user": str(user.pk)},
         HTTP_HX_REQUEST="true",
     )
 
@@ -2183,9 +2177,7 @@ def test_removing_a_deactivated_cohort_role_answers_the_unavailable_fragment(
     user = _staff_member_holding("cohort_viewer", cohort)
     deactivate_role(UserFactory(superuser=True), user, "cohort_viewer", cohort)
 
-    response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, user, "cohort_viewer"
-    )
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert response.status_code == 404
     assert "This is no longer available" in response.content.decode()
@@ -2198,7 +2190,7 @@ def test_removing_a_user_outside_the_staff_from_a_cohort_is_404(
     cohort = _cohort(organisation)
 
     response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, UserFactory(), "cohort_viewer"
+        admin_client, organisation, cohort, UserFactory()
     )
 
     assert response.status_code == 404
@@ -2209,9 +2201,7 @@ def test_removing_an_organisation_role_from_a_cohort_is_404(admin_client, organi
     cohort = _cohort(organisation)
     user = _staff_member_holding("organisation_admin", organisation)
 
-    response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, user, "organisation_admin"
-    )
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert response.status_code == 404
     assert _active_roles(user) == {("organisation_admin", str(organisation.pk))}
@@ -2228,9 +2218,7 @@ def test_removing_a_role_the_actor_may_not_grant_from_a_cohort_is_403(
         lambda request: [GrantableRole("cohort_viewer", (cohort,))],
     )
 
-    response = _remove_staff_from_cohort(
-        admin_client, organisation, cohort, user, "cohort_admin"
-    )
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert response.status_code == 403
     assert _active_roles(user) == {("cohort_admin", str(cohort.pk))}
@@ -2243,230 +2231,10 @@ def test_a_cohort_admin_may_remove_themselves_from_their_cohort(
     cohort = _cohort(organisation)
     client, me = _holder_client(logged_in_client, cohort, "cohort_admin")
 
-    response = _remove_staff_from_cohort(
-        client, organisation, cohort, me, "cohort_admin"
-    )
+    response = _remove_staff_from_cohort(client, organisation, cohort, me)
 
     assert response.status_code == 204
     assert _active_roles(me) == set()
-
-
-def _change_role_url(organisation: Organisation, cohort: Cohort) -> str:
-    return _cohort_url(
-        organisation, cohort, "/__tabs/settings/__panels/staff/__actions/change_role"
-    )
-
-
-def _change_role(
-    client: Client,
-    organisation: Organisation,
-    cohort: Cohort,
-    user: User,
-    role: str,
-    new_role: str,
-    **extra: str,
-):
-    return _post(
-        client,
-        _change_role_url(organisation, cohort),
-        {"user": str(user.pk), "role": role, "new_role": new_role, **extra},
-    )
-
-
-@pytest.mark.django_db
-def test_changing_a_role_writes_deactivation_then_assignment_by_the_same_actor(
-    mock_site_context, logged_in_client, organisation
-):
-    cohort = _cohort(organisation)
-    client, actor = _holder_client(logged_in_client, organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    earlier = set(AuditLogEntry.unscoped.values_list("pk", flat=True))
-
-    response = _change_role(
-        client,
-        organisation,
-        cohort,
-        user,
-        "cohort_viewer",
-        "cohort_admin",
-        confirmed="1",
-    )
-
-    assert response.status_code == 204
-    assert _active_roles(user) == {("cohort_admin", str(cohort.pk))}
-    entries = list(
-        AuditLogEntry.unscoped.exclude(pk__in=earlier).order_by("created_at", "pk")
-    )
-    assert [entry.action for entry in entries] == ["role.assigned", "role.deactivated"]
-    assert {entry.actor for entry in entries} == {actor}
-
-
-@pytest.mark.django_db
-def test_changing_a_role_announces_the_staff_change(admin_client, organisation):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-
-    response = _change_role(
-        admin_client,
-        organisation,
-        cohort,
-        user,
-        "cohort_viewer",
-        "cohort_admin",
-        confirmed="1",
-    )
-
-    assert json.loads(response["HX-Trigger"])[STAFF_CHANGED] == {"ids": [str(user.pk)]}
-
-
-@pytest.mark.django_db
-def test_changing_a_role_without_confirming_asks_first_and_changes_nothing(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation, name="Evening group")
-    user = _staff_member_holding(
-        "cohort_viewer", cohort, first_name="Ada", last_name="Lovelace"
-    )
-
-    response = _change_role(
-        admin_client, organisation, cohort, user, "cohort_viewer", "cohort_admin"
-    )
-
-    assert response.status_code == 200
-    assert "Ada Lovelace will become Cohort admin on Evening group only." in _text(
-        response
-    )
-    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
-
-
-@pytest.mark.django_db
-def test_choosing_the_held_role_answers_422(admin_client, organisation):
-    cohort = _cohort(organisation, name="Evening group")
-    user = _staff_member_holding(
-        "cohort_viewer", cohort, first_name="Ada", last_name="Lovelace"
-    )
-
-    response = _change_role(
-        admin_client,
-        organisation,
-        cohort,
-        user,
-        "cohort_viewer",
-        "cohort_viewer",
-        confirmed="1",
-    )
-
-    assert response.status_code == 422
-    assert "Ada Lovelace already holds Cohort viewer on Evening group." in _text(
-        response
-    )
-
-
-@pytest.mark.django_db
-def test_choosing_a_role_outside_the_choices_answers_422(admin_client, organisation):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-
-    response = _change_role(
-        admin_client,
-        organisation,
-        cohort,
-        user,
-        "cohort_viewer",
-        "organisation_admin",
-        confirmed="1",
-    )
-
-    assert response.status_code == 422
-    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
-
-
-@pytest.mark.django_db
-def test_changing_to_a_role_outside_the_actors_reach_is_403_and_keeps_the_original(
-    admin_client, organisation, monkeypatch
-):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles_for",
-        lambda request: [GrantableRole("cohort_viewer", (cohort,))],
-    )
-
-    response = _change_role(
-        admin_client,
-        organisation,
-        cohort,
-        user,
-        "cohort_viewer",
-        "cohort_admin",
-        confirmed="1",
-    )
-
-    assert response.status_code == 403
-    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
-
-
-@pytest.mark.django_db
-def test_a_cohort_admin_may_change_their_own_role_on_their_cohort(
-    mock_site_context, logged_in_client, organisation
-):
-    cohort = _cohort(organisation)
-    client, me = _holder_client(logged_in_client, cohort, "cohort_admin")
-
-    response = _change_role(
-        client, organisation, cohort, me, "cohort_admin", "cohort_viewer", confirmed="1"
-    )
-
-    assert response.status_code == 204
-    assert _active_roles(me) == {("cohort_viewer", str(cohort.pk))}
-
-
-@pytest.mark.django_db
-def test_changing_a_deactivated_role_answers_the_unavailable_fragment(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    deactivate_role(UserFactory(superuser=True), user, "cohort_viewer", cohort)
-
-    response = _change_role(
-        admin_client, organisation, cohort, user, "cohort_viewer", "cohort_admin"
-    )
-
-    assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_the_change_role_dialog_offers_only_grantable_cohort_roles_with_the_held_one_checked(
-    admin_client, organisation, monkeypatch
-):
-    cohort = _cohort(organisation, name="Evening group")
-    user = _staff_member_holding(
-        "cohort_viewer", cohort, first_name="Ada", last_name="Lovelace"
-    )
-    monkeypatch.setattr(
-        "freedom_ls.educator_interface.panels.staff.actions.grantable_roles_for",
-        lambda request: [
-            GrantableRole("cohort_viewer", (cohort,)),
-            GrantableRole("cohort_admin", (cohort,)),
-            GrantableRole("organisation_admin", None),
-        ],
-    )
-
-    response = admin_client.get(
-        _change_role_url(organisation, cohort),
-        {"user": str(user.pk), "role": "cohort_viewer"},
-        HTTP_HX_REQUEST="true",
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    radios = {
-        radio.get("value"): radio.get("checked") is not None
-        for radio in document.cssselect("input[type=radio][name=new_role]")
-    }
-    assert radios == {"cohort_viewer": True, "cohort_admin": False}
-    assert "Change Ada Lovelace's role on Evening group?" in _text(response)
 
 
 @pytest.mark.django_db
@@ -2513,52 +2281,6 @@ def _open_dialog_form(response, next_url: str) -> lxml.html.HtmlElement:
         next_url
     ]
     return cast(lxml.html.HtmlElement, dialog)
-
-
-@pytest.mark.django_db
-def test_a_plain_post_of_the_change_role_form_is_the_page_with_the_confirmation_open(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    page = _cohort_url(organisation, cohort, "/__tabs/settings")
-
-    response = _plain_post(
-        admin_client,
-        _change_role_url(organisation, cohort),
-        {"user": str(user.pk), "role": "cohort_viewer", "new_role": "cohort_admin"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    assert response.status_code == 200
-    assert dialog.cssselect("input[name='confirmed']")
-    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
-
-
-@pytest.mark.django_db
-def test_a_plain_post_of_the_change_role_confirmation_changes_the_role_and_redirects(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    page = _cohort_url(organisation, cohort, "/__tabs/settings")
-
-    response = _plain_post(
-        admin_client,
-        _change_role_url(organisation, cohort),
-        {
-            "user": str(user.pk),
-            "role": "cohort_viewer",
-            "new_role": "cohort_admin",
-            "confirmed": "1",
-        },
-        page,
-    )
-
-    assert response.status_code == 303
-    assert response["Location"] == page
-    assert _active_roles(user) == {("cohort_admin", str(cohort.pk))}
 
 
 @pytest.mark.django_db
@@ -2884,26 +2606,6 @@ def test_an_htmx_role_step_has_no_autofocus(admin_client, organisation):
     response = _lookup(admin_client, organisation, "ada@example.com")
 
     assert _htmx_dialog_autofocus(response) == []
-
-
-@pytest.mark.django_db
-def test_a_server_opened_change_role_form_with_an_error_focuses_the_summary(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    user = _staff_member_holding("cohort_viewer", cohort)
-    page = _cohort_url(organisation, cohort, "/__tabs/settings")
-
-    response = _plain_post(
-        admin_client,
-        _change_role_url(organisation, cohort),
-        {"user": str(user.pk), "role": "cohort_viewer", "new_role": "not-a-role"},
-        page,
-    )
-
-    dialog = _open_dialog_form(response, page)
-    assert response.status_code == 422
-    assert _autofocused(dialog) == ["summary"]
 
 
 def _edit_roles_url(organisation: Organisation) -> str:
@@ -3519,3 +3221,228 @@ def test_the_add_cohort_search_writes_cohort_names_with_x_text_only(
         [e.get("x-text") for e in document.cssselect("[x-text='cohort.name']")],
         document.cssselect("[x-html]"),
     ) == (["cohort.name", "cohort.name"], [])
+
+
+def _edit_cohort_roles_url(organisation: Organisation, cohort: Cohort) -> str:
+    return _cohort_url(
+        organisation,
+        cohort,
+        "/__tabs/settings/__panels/staff/__actions/edit_cohort_roles",
+    )
+
+
+def _edit_cohort_roles(
+    client: Client,
+    organisation: Organisation,
+    on_cohort: Cohort,
+    user: User,
+    **fields: str | list[str],
+):
+    return _post(
+        client,
+        _edit_cohort_roles_url(organisation, on_cohort),
+        {"user": str(user.pk), **fields},
+    )
+
+
+@pytest.mark.django_db
+def test_the_cohort_edit_roles_dialog_is_titled_with_the_person_and_the_cohort(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation, name="Evening group")
+    user = _staff_member_holding(
+        "cohort_viewer", cohort, first_name="Ada", last_name="Lovelace"
+    )
+
+    response = admin_client.get(
+        f"{_edit_cohort_roles_url(organisation, cohort)}?user={user.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert _dialog_title_of(_edit_roles_document(response)) == (
+        "Edit roles for Ada Lovelace on Evening group"
+    )
+
+
+@pytest.mark.django_db
+def test_the_cohort_edit_roles_screen_holds_only_that_cohorts_role_choice(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", [cohort, other])
+    assign_role(UserFactory(superuser=True), user, "mark_moderator", organisation)
+
+    response = admin_client.get(
+        f"{_edit_cohort_roles_url(organisation, cohort)}?user={user.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    document = _edit_roles_document(response)
+    assert (
+        [s.get("name") for s in document.cssselect("select[name]")],
+        document.cssselect("input[name='org_role']"),
+        document.cssselect("[data-cohort-row] button"),
+        _json_script(document, "role-screen-cohorts"),
+    ) == ([f"cohort_role_{cohort.pk}"], [], [], [])
+
+
+@pytest.mark.django_db
+def test_the_cohort_edit_roles_screen_selects_cohort_admin_for_a_person_holding_both_roles(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
+
+    response = admin_client.get(
+        f"{_edit_cohort_roles_url(organisation, cohort)}?user={user.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    document = _edit_roles_document(response)
+    assert [o.get("value") for o in document.cssselect("select option[selected]")] == [
+        "cohort_admin"
+    ]
+
+
+@pytest.mark.django_db
+def test_saving_the_cohort_edit_roles_leaves_other_cohorts_and_organisation_roles_alone(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", [cohort, other])
+    assign_role(UserFactory(superuser=True), user, "mark_moderator", organisation)
+
+    response = _edit_cohort_roles(
+        admin_client,
+        organisation,
+        cohort,
+        user,
+        **_review_fields(cohort_rows={cohort: "cohort_admin"}),
+    )
+
+    assert response.status_code == 204
+    assert _active_roles(user) == {
+        ("cohort_admin", str(cohort.pk)),
+        ("cohort_viewer", str(other.pk)),
+        ("mark_moderator", str(organisation.pk)),
+    }
+
+
+@pytest.mark.django_db
+def test_reviewing_the_cohort_edit_roles_lists_the_swap(admin_client, organisation):
+    cohort = _cohort(organisation, name="Evening group")
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = _edit_cohort_roles(
+        admin_client,
+        organisation,
+        cohort,
+        user,
+        step="review",
+        **_screen_fields({cohort: "cohort_admin"}),
+    )
+
+    text = _text(response)
+    assert response.status_code == 200
+    assert "Evening group, Cohort admin" in text
+    assert "Evening group, Cohort viewer" in text
+
+
+@pytest.mark.django_db
+def test_a_forged_review_post_naming_another_cohort_answers_422(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", [cohort, other])
+
+    response = _edit_cohort_roles(
+        admin_client,
+        organisation,
+        cohort,
+        user,
+        step="review",
+        **_screen_fields({cohort: "cohort_viewer", other: "cohort_admin"}),
+    )
+
+    assert response.status_code == 422
+    assert _active_roles(user) == {
+        ("cohort_viewer", str(cohort.pk)),
+        ("cohort_viewer", str(other.pk)),
+    }
+
+
+@pytest.mark.django_db
+def test_a_forged_save_naming_another_cohort_answers_403_and_writes_nothing(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    other = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", [cohort, other])
+
+    response = _edit_cohort_roles(
+        admin_client,
+        organisation,
+        cohort,
+        user,
+        **_review_fields(cohort_rows={cohort: "cohort_admin", other: "cohort_admin"}),
+    )
+
+    assert response.status_code == 403
+    assert _active_roles(user) == {
+        ("cohort_viewer", str(cohort.pk)),
+        ("cohort_viewer", str(other.pk)),
+    }
+
+
+@pytest.mark.django_db
+def test_a_forged_save_naming_an_organisation_role_answers_403(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = _edit_cohort_roles(
+        admin_client,
+        organisation,
+        cohort,
+        user,
+        **_review_fields(organisation_roles={"organisation_admin": "1"}),
+    )
+
+    assert response.status_code == 403
+    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
+
+
+@pytest.mark.django_db
+def test_removing_a_person_holding_both_cohort_roles_deactivates_both(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
+
+    response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
+
+    assert response.status_code == 204
+    assert _active_roles(user) == set()
+
+
+@pytest.mark.django_db
+def test_the_remove_from_cohort_dialog_names_cohort_admin_for_a_person_holding_both_roles(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation, name="Evening group")
+    user = _staff_member_holding("cohort_viewer", cohort)
+    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
+
+    response = admin_client.get(
+        _remove_staff_from_cohort_url(organisation, cohort),
+        {"user": str(user.pk)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert "will lose Cohort admin on Evening group." in _text(response)

@@ -31,7 +31,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.staff.actions import (
     AddStaffMemberToCohortAction,
-    ChangeRoleAction,
+    EditCohortRolesAction,
     RemoveStaffFromCohortAction,
     roles_grantable_on,
 )
@@ -235,9 +235,10 @@ class CohortNamePanel(FormPanel):
 
 class CohortStaffPanel(Panel):
     """The cohort's staff: Add staff member in the header, then one row per
-    person with their role and Change role and Remove from cohort for each
-    cohort role the viewer may give. A cohort admin who cannot change the
-    cohort still gets this panel, since they may give cohort roles on it."""
+    person once with their role (both cohort roles read Cohort admin), and Edit
+    roles and Remove from cohort on each cohort role row the viewer may give.
+    A cohort admin who cannot change the cohort still gets this panel, since
+    they may give cohort roles on it."""
 
     title = "Staff"
     template_name = "educator_interface/panels/cohort_staff.html"
@@ -252,7 +253,7 @@ class CohortStaffPanel(Panel):
     def get_actions(self) -> list[PanelAction]:
         return [
             AddStaffMemberToCohortAction(),
-            ChangeRoleAction(),
+            EditCohortRolesAction(),
             RemoveStaffFromCohortAction(),
         ]
 
@@ -261,11 +262,11 @@ class CohortStaffPanel(Panel):
         context = super().get_context_data()
         by_name = {action.action_name: action for action in self.available_actions}
         remove = by_name.get("remove_staff_from_cohort")
-        change = by_name.get("change_role")
+        edit = by_name.get("edit_cohort_roles")
         context["remove_from_cohort_url"] = (
             remove.get_action_url(self.ctx) if remove else ""
         )
-        context["change_role_url"] = change.get_action_url(self.ctx) if change else ""
+        context["edit_roles_url"] = edit.get_action_url(self.ctx) if edit else ""
         context["educators"] = cohort_educators(cohort)
         context["grantable"] = roles_grantable_on(self.request, cohort)
         return context

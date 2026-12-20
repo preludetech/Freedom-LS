@@ -1557,17 +1557,45 @@ def _educators_through(
     ]
 
 
+def _one_cohort_role_per_person(
+    educators: list[CohortEducator], cohort: Cohort
+) -> list[CohortEducator]:
+    """Collapses the cohort-held rows to one per person, whose role is the
+    shown cohort role of the roles they hold there. Organisation-held rows
+    pass through as they are."""
+    config = get_role_config(cohort.site.name)
+    held: dict[object, set[str]] = {}
+    for educator in educators:
+        if educator.target == "cohort":
+            held.setdefault(educator.user.pk, set()).add(educator.role)
+    collapsed: list[CohortEducator] = []
+    seen: set[object] = set()
+    for educator in educators:
+        if educator.target != "cohort":
+            collapsed.append(educator)
+        elif educator.user.pk not in seen:
+            seen.add(educator.user.pk)
+            role = shown_cohort_role(held[educator.user.pk]) or educator.role
+            collapsed.append(
+                CohortEducator(
+                    user=educator.user,
+                    role=role,
+                    display_name=config[role].display_name,
+                    target="cohort",
+                )
+            )
+    return collapsed
+
+
 def cohort_educators(cohort: Cohort) -> list[CohortEducator]:
     """Everyone who reaches this cohort through a staff role granting
-    view_cohort: assignments on the cohort and on its organisation. Ordered
-    by name, then the cohort's own roles before the organisation's, then
-    role. A site-level admin appears only through such a role."""
-    educators = [
-        *_educators_through(Cohort, cohort.pk, cohort, "cohort"),
-        *_educators_through(
-            Organisation, cohort.organisation_id, cohort, "organisation"
-        ),
-    ]
+    view_cohort: assignments on the cohort and on its organisation. A person
+    holding both cohort roles on the cohort is one row, shown as Cohort admin.
+    Ordered by name, then the cohort's own roles before the organisation's,
+    then role. A site-level admin appears only through such a role."""
+    educators = _one_cohort_role_per_person(
+        _educators_through(Cohort, cohort.pk, cohort, "cohort"), cohort
+    ) + _educators_through(Organisation, cohort.organisation_id, cohort, "organisation")
     educators.sort(
         key=lambda educator: (
             educator.user.first_name,

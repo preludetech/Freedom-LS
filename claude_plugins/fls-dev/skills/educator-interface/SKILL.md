@@ -36,7 +36,7 @@ instance pages that puts each action here:
 | A learner course page's Form answers panel | The form's name opens the answers page for that sitting (full page only); one row per non-quiz sitting of this run, newest first |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
-| A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
+| A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Edit roles and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
 | A cohort's Learners tab | Add learners and Import learners (header), Remove, Move; the selection bar's bulk actions, the same as on the Learners list |
 | A cohort's Courses tab, Deadlines column | Edit deadlines and Extend for cohort, on an active registration |
 | The selection bar of the Learners list and of a cohort's Learners tab | Extend deadlines, after the actions that came before it, so under More where the bar is full |

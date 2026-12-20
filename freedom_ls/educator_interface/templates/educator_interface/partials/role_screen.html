@@ -2,8 +2,9 @@
 The role screen of the Edit roles dialog: the organisation roles as checkboxes
 and one row per cohort with its role choice and Remove. Context:
 organisation_roles (value, display_name, description, checked, read_only),
-cohort_rows (pk, name, role, role_name, read_only) and cohort_role_options
-((role, display name) pairs). A read-only role is one the viewer may see but
+cohort_rows (pk, name, role, role_name, read_only), cohort_role_options
+((role, display name) pairs) and cohort_limited (true when the screen is for one
+cohort, which takes Remove away). A read-only role is one the viewer may see but
 not change: a disabled checkbox, or the role as text, and neither posts
 anything. Remove takes a row out of the page, so its fields are not posted; the
 roleScreen component on the dialog body shows "No cohort roles" once no row is
@@ -49,11 +50,12 @@ blocks, and cohort names are written into the page with x-text only.
                 <option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <c-panel-button type="button" variant="link" aria_label="Remove {{ row.name }}" x-on:click="removeRow">Remove</c-panel-button>
+            {% if not cohort_limited %}<c-panel-button type="button" variant="link" aria_label="Remove {{ row.name }}" x-on:click="removeRow">Remove</c-panel-button>{% endif %}
             {% endif %}
         </li>
         {% endfor %}
         {# Fields of a row added in the browser are bound, so the server-rendered fields stay the only ones named in the markup. #}
+        {% if not cohort_limited %}
         <template x-for="cohort in added" :key="cohort.pk">
             <li data-cohort-row data-added-row class="flex flex-wrap items-center gap-3">
                 <span class="min-w-0 grow break-words" x-text="cohort.name"></span>
@@ -67,6 +69,7 @@ blocks, and cohort names are written into the page with x-text only.
                 <c-panel-button type="button" variant="link" x-bind:aria-label="'Remove ' + cohort.name" x-on:click="removeAdded(cohort.pk)">Remove</c-panel-button>
             </li>
         </template>
+        {% endif %}
     </ul>
     <p x-show="isEmpty" x-cloak x-transition class="text-muted">No cohort roles</p>
     <div x-show="cohorts.length > 0" x-cloak>
