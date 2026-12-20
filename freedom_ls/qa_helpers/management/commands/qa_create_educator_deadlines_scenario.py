@@ -1,7 +1,7 @@
 """Seed (or re-seed) the educator deadline management QA run (deadlines-6).
 
-Builds, on the named site, in ``Your Brand``, on the parts course (slug
-``functionality-demo-course-parts``, 90-day time limit, content-default deadlines of 3, 7, 14,
+Builds, on the named site, in ``Your Brand``, on the seeded Warehouse Induction course, which
+the command builds (or re-sets) itself (90-day time limit, content-default deadlines of 3, 7, 14,
 21 and 30 days after registration on Welcome, What to Expect, Key Ideas, Knowledge Check and
 Course Feedback):
 
@@ -82,14 +82,12 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
-    WELCOME_ID,
-    _check_content_defaults,
+    WELCOME,
     _delete,
     _ensure_time_zone,
-    _get_course,
     _get_site,
     _individual_registration,
-    _item_with_child,
+    _item_titled,
     _learner,
     _record_for,
     _set_created_at,
@@ -110,12 +108,12 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_topic,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 SUPERUSER_EMAIL = "demodev@email.com"
-COURSE_SLUG = "functionality-demo-course-parts"
 REGISTERED_DAYS_AGO = 5
 COHORT_A = "Night Shift Induction Cohort"
 COHORT_B = "Day Shift Induction Cohort"
@@ -277,8 +275,7 @@ def _complete_everything(site: Site, record: CourseProgress, course: Course) -> 
 def command(site_name: str) -> None:
     """Seed the educator deadline management QA run on SITE_NAME."""
     site = _get_site(site_name)
-    course = _get_course(site, COURSE_SLUG, site_name)
-    _check_content_defaults(course)
+    course = ensure_warehouse_induction_course(site)
     _pin_current_site(site)
 
     superuser = _ensure_user(
@@ -341,7 +338,7 @@ def command(site_name: str) -> None:
     for record in records.values():
         _set_created_at(record, registered_at)
 
-    _complete_topic(site, records[L4], _item_with_child(course, WELCOME_ID))
+    _complete_topic(site, records[L4], _item_titled(course, WELCOME))
     recalculate_progress_percentage(records[L4])
     _complete_everything(site, records[L5], course)
 

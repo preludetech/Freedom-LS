@@ -49,9 +49,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_educator_deadlines_scen
     STAFF_GRANTS,
     STAFF_LEARNER,
 )
-from freedom_ls.qa_helpers.tests.management.commands.test_qa_create_deadlines_seed import (
-    _parts_course,
-)
+from freedom_ls.qa_helpers.seeded_courses import ensure_warehouse_induction_course
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
@@ -83,7 +81,7 @@ def _members(name: str) -> set[str]:
 
 @pytest.mark.django_db
 def test_scenario_builds_cohorts_people_and_roles(qa_site):
-    _parts_course()
+    ensure_warehouse_induction_course(qa_site)
 
     call_command("qa_create_educator_deadlines_scenario")
 
@@ -126,7 +124,7 @@ def test_scenario_builds_cohorts_people_and_roles(qa_site):
 
 @pytest.mark.django_db
 def test_rerun_strips_residue_and_spares_other_learners(qa_site):
-    parts = _parts_course()
+    parts = ensure_warehouse_induction_course(qa_site)
     call_command("qa_create_educator_deadlines_scenario")
 
     l1_record = _record(L1.email)

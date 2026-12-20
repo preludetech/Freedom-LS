@@ -36,16 +36,20 @@ from datetime import timedelta
 
 import djclick as click
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db import transaction
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
-from freedom_ls.deadlines.models import DeadlineKind
+from freedom_ls.deadlines.models import DeadlineKind, LearnerDeadlineOverride
 from freedom_ls.deadlines.overrides import set_learner_deadline_override
+from freedom_ls.deadlines.queries import canonical_beneath
 from freedom_ls.deadlines.resolver import DeadlineValue
 from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
 from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
@@ -92,6 +96,7 @@ TIME_LIMIT_DAYS = 60
 #: Days after registration, for each item in course order.
 ITEM_DUE_DAYS = (7, 14, 21, 28, 40)
 QUIZ_OVERRIDE_DAYS = 50
+QUIZ_OVERRIDE_REASON = "Away for training during the assessment week"
 
 ROUTE_DRIVER_COURSE = CourseSpec(
     id=_id("course/route-driver-certificate"),
@@ -187,15 +192,44 @@ def _seed_progress(
             )
         recalculate_progress_percentage(records[person])
     _complete_everything(site, records[NAOMI], course)
-    set_learner_deadline_override(
-        records[MARCO],
-        items[-1],
-        DeadlineValue(
-            kind=DeadlineKind.RELATIVE, due_days_after_registration=QUIZ_OVERRIDE_DAYS
-        ),
-        actor=actor,
-        reason="Away for training during the assessment week",
+    _override_quiz_deadline(records[MARCO], items[-1], actor)
+
+
+def _override_quiz_deadline(
+    record: CourseProgress, item: ContentCollectionItem, actor: User
+) -> None:
+    """Give the record its own quiz deadline. Audit entries are append-only, so the
+    entry is written once: a re-run that finds it saves the override row alone."""
+    logged = AuditLogEntry.unscoped.filter(
+        site=record.site,
+        action="deadline_override.created",
+        target_content_type=ContentType.objects.get_for_model(Learner),
+        target_object_id=str(record.learner_id),
+        reason=QUIZ_OVERRIDE_REASON,
+    ).exists()
+    if not logged:
+        set_learner_deadline_override(
+            record,
+            item,
+            DeadlineValue(
+                kind=DeadlineKind.RELATIVE,
+                due_days_after_registration=QUIZ_OVERRIDE_DAYS,
+            ),
+            actor=actor,
+            reason=QUIZ_OVERRIDE_REASON,
+        )
+        return
+    override = LearnerDeadlineOverride(
+        site=record.site,
+        course_progress=record,
+        collection_item=item,
+        kind=DeadlineKind.RELATIVE,
+        due_days_after_registration=QUIZ_OVERRIDE_DAYS,
+        set_by=actor,
+        reason=QUIZ_OVERRIDE_REASON,
     )
+    override.replaced_value = canonical_beneath(override)
+    override.save()
 
 
 @click.command()
