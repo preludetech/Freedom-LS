@@ -8015,9 +8015,6 @@ def test_a_course_file_with_an_uppercase_uuid_loads_again_after_its_slug_is_writ
     assert Course.objects.get(site=site).slug == "intro"
 
 
-# Saving as a content repo.
-
-
 def _owner_of(site: Site, row: Model) -> ContentRepo | None:
     ownership = ContentOwnership._base_manager.filter(
         site=site,
