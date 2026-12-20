@@ -1,0 +1,10 @@
+# Handoff: bugs-noticed-while-onboarding-2-courses-and-player
+
+## spec_from_idea
+
+- **Files:** `educator_interface/panels/course/data_tables.py:51-168` (CourseDataTable); `panels/learner/filters.py:33-52` (LearnerStatusFilter, the pattern); `panels/learner/data_table_panels.py:119-320` (RegistrationRow, LearnerRegistrationsPanel, going); `panels/learner/panels.py:122-279` + `learner_courses.html:47-80` (Courses tab, `_CourseRow` unpacked by position); `learner/deadline_actions.py:752-850` (registration deadline row actions); `learner_interface/views.py:1960,2248,2555,2677`; `utils.py:583` get_course_index; `partials/course_minimal_toc.html`; `cotton/player-nav.html:26-32`; `base/templates/cotton/button.html:57-61`; `course_form_page.html:29-46,380-423`; `alpine-components.js:70-135` (coursePart, coursePlayer), examRunnerForm.
+- **Decisions:** busy state covers the exam runner and reference pages (answers.md); a partial step sends title + `#interface-main` + OOB rows for the item left/arrived at, their part headers and the outline header, never the whole outline; a player state header (CourseProgress pk + outline mode) guards it; anything else gets the full page; reference steps stay full-page; no `hx-disabled-elt` in the player, a small script sets `aria-disabled`/`data-busy`/`aria-busy`.
+- **Gotchas:** a part's `<li x-data="coursePart">` wraps its children, so never swap it OOB; htmx takes the tab title from the response; `form.submit()` fires no submit event; boosted mark-complete XHR follows the 302 itself; `course_minimal_toc.html` also renders on course detail, which stays full-page; a wall-clock assert flakes under xdist, so measure time by hand.
+- **Research:** `codebase` ran (`research_codebase.md`); `external` skipped (bug spec under `## Bug` in priority.md); the step cost was measured by hand into `measurement_step_cost.md` (300 items: ~450 ms, 568 KB).
+- **Tests:** not run.
+- **Next:** the five assumed defaults under `## Open questions` in the spec; the plan needs a 20×15 seed course first to measure against.
