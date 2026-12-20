@@ -50,21 +50,99 @@ document.addEventListener("alpine:init", () => {
 
     // The cohort rows of the Edit roles dialog. Remove takes a row out of the
     // page, so the row's fields are not posted and the role is reviewed as
-    // removed. "No cohort roles" shows while no row is left.
+    // removed. "No cohort roles" shows while no row is left. Add cohort
+    // searches the cohorts sent as JSON and adds a row set to Cohort viewer;
+    // names are written with x-text only. A ticked organisation role that
+    // includes another role, or Cohort admin, says so.
     Alpine.data("roleScreen", () => ({
-        rows: 0,
+        serverRows: 0,
+        added: [],
+        listed: [],
+        cohorts: [],
+        inclusion: { includers: {}, cohort_admin_includers: [] },
+        ticked: [],
+        searching: false,
+        query: "",
 
         get isEmpty() {
-            return this.rows === 0;
+            return this.serverRows === 0 && this.added.length === 0;
+        },
+
+        // The active cohorts matching the typed text that are not already a row.
+        get matches() {
+            const text = this.query.trim().toLowerCase();
+            return this.cohorts.filter(
+                (cohort) =>
+                    !this.listed.includes(cohort.pk) && cohort.name.toLowerCase().includes(text),
+            );
+        },
+
+        get reachesEveryCohort() {
+            const reaching = this.inclusion.cohort_admin_includers.find((entry) =>
+                this.ticked.includes(entry.role),
+            );
+            return reaching === undefined ? "" : reaching.name;
         },
 
         init() {
-            this.rows = this.$root.querySelectorAll("[data-cohort-row]").length;
+            this.cohorts = JSON.parse(
+                document.getElementById(this.$root.dataset.cohortsId).textContent,
+            );
+            this.inclusion = JSON.parse(
+                document.getElementById(this.$root.dataset.inclusionId).textContent,
+            );
+            this.countRows();
+            this.syncTicked();
+        },
+
+        countRows() {
+            this.serverRows = this.$root.querySelectorAll(
+                "[data-cohort-row]:not([data-added-row])",
+            ).length;
+            this.listed = [
+                ...Array.from(
+                    this.$root.querySelectorAll('[data-cohort-row]:not([data-added-row]) input[name="cohort"]'),
+                ).map((input) => input.value),
+                ...this.added.map((cohort) => cohort.pk),
+            ];
         },
 
         removeRow(event) {
             event.currentTarget.closest("[data-cohort-row]").remove();
-            this.rows = this.$root.querySelectorAll("[data-cohort-row]").length;
+            this.countRows();
+        },
+
+        removeAdded(pk) {
+            this.added = this.added.filter((cohort) => cohort.pk !== pk);
+            this.countRows();
+        },
+
+        toggleSearch() {
+            this.searching = !this.searching;
+            if (this.searching) {
+                this.$nextTick(() => this.$refs.search.focus());
+            }
+        },
+
+        addCohort(cohort) {
+            this.added.push({ pk: cohort.pk, name: cohort.name });
+            this.query = "";
+            this.searching = false;
+            this.countRows();
+        },
+
+        syncTicked() {
+            this.ticked = Array.from(
+                this.$root.querySelectorAll("input[data-org-role]:checked"),
+            ).map((input) => input.value);
+        },
+
+        // The name of the first ticked role that includes `role`, or "".
+        includer(role) {
+            const including = (this.inclusion.includers[role] || []).find((entry) =>
+                this.ticked.includes(entry.role),
+            );
+            return including === undefined ? "" : including.name;
         },
     }));
 

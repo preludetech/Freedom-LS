@@ -3,7 +3,8 @@ The Edit roles dialog, one template for every step. Context: step (screen or
 review), dialog_title, action_url, person and error_message (a sentence for a
 step that was refused, or empty). screen adds organisation_roles (value,
 display_name, description, checked), cohort_rows (pk, name, role) and
-cohort_role_options ((role, display name) pairs); review adds added and
+cohort_role_options ((role, display name) pairs), cohort_choices (pk, name)
+and role_inclusion (includers, cohort_admin_includers); review adds added and
 deactivated (lines), screen_inputs and reviewed_inputs ((name, value) pairs
 the form posts again) and reason_form.
 {% endcomment %}
@@ -28,7 +29,7 @@ the form posts again) and reason_form.
         {% include "educator_interface/partials/role_review.html" %}
     </c-modal-body>
     {% else %}
-    <c-modal-body x-data="roleScreen">
+    <c-modal-body x-data="roleScreen" data-cohorts-id="role-screen-cohorts" data-inclusion-id="role-screen-inclusion">
         {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
         {% include "educator_interface/partials/role_screen.html" %}
     </c-modal-body>

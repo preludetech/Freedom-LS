@@ -4824,3 +4824,85 @@ def test_a_save_that_would_leave_no_organisation_admin_is_refused_on_the_review_
         422,
         {("organisation_admin", str(organisation.pk))},
     )
+
+
+def _json_script(document: lxml.html.HtmlElement, script_id: str):
+    (script,) = document.cssselect(f"script#{script_id}")
+    return json.loads(script.text_content())
+
+
+@pytest.mark.django_db
+def test_the_edit_roles_screen_sends_the_active_cohorts_to_add(
+    admin_client, organisation
+):
+    active = _cohort(organisation, name="Active group")
+    retired = _cohort(organisation, name="Retired group")
+    Cohort.objects.filter(pk=retired.pk).update(is_active=False)
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = admin_client.get(
+        f"{_edit_roles_url(organisation)}?user={user.pk}", HTTP_HX_REQUEST="true"
+    )
+
+    document = _edit_roles_document(response)
+    sent = [c["pk"] for c in _json_script(document, "role-screen-cohorts")]
+    assert (str(active.pk) in sent, str(retired.pk) in sent) == (True, False)
+
+
+@pytest.mark.django_db
+def test_the_edit_roles_screen_sends_only_cohorts_the_viewer_may_give_roles_on(
+    logged_in_client, organisation
+):
+    mine = _cohort(organisation, name="Mine")
+    _cohort(organisation, name="Theirs")
+    client, _ = _cohort_admin_who_sees_staff(logged_in_client, organisation, mine)
+    user = _staff_member_holding("cohort_viewer", mine)
+
+    response = client.get(
+        f"{_edit_roles_url(organisation)}?user={user.pk}", HTTP_HX_REQUEST="true"
+    )
+
+    document = _edit_roles_document(response)
+    assert [c["pk"] for c in _json_script(document, "role-screen-cohorts")] == [
+        str(mine.pk)
+    ]
+
+
+@pytest.mark.django_db
+def test_the_edit_roles_screen_sends_which_roles_include_which(
+    admin_client, organisation
+):
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = admin_client.get(
+        f"{_edit_roles_url(organisation)}?user={user.pk}", HTTP_HX_REQUEST="true"
+    )
+
+    inclusion = _json_script(_edit_roles_document(response), "role-screen-inclusion")
+    assert (
+        [
+            entry["role"]
+            for entry in inclusion["includers"]["organisation_staff_viewer"]
+        ],
+        [entry["role"] for entry in inclusion["cohort_admin_includers"]],
+    ) == (
+        ["organisation_admin", "organisation_staff_roles_viewer"],
+        ["organisation_admin"],
+    )
+
+
+@pytest.mark.django_db
+def test_the_add_cohort_search_writes_cohort_names_with_x_text_only(
+    admin_client, organisation
+):
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = admin_client.get(
+        f"{_edit_roles_url(organisation)}?user={user.pk}", HTTP_HX_REQUEST="true"
+    )
+
+    document = _edit_roles_document(response)
+    assert (
+        [e.get("x-text") for e in document.cssselect("[x-text='cohort.name']")],
+        document.cssselect("[x-html]"),
+    ) == (["cohort.name", "cohort.name"], [])

@@ -14,6 +14,7 @@ from typing import cast
 
 import pytest
 from guardian.shortcuts import assign_perm
+from pytest_django.fixtures import SettingsWrapper
 from pytest_mock import MockerFixture
 
 from django.contrib.auth.models import AnonymousUser
@@ -95,6 +96,7 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for,
     registerable_courses_for_learner,
     registered_course_pairs,
+    role_includes,
     roles_without_staff_membership,
     run_numbers,
     shown_cohort_role,
@@ -118,7 +120,7 @@ from freedom_ls.learner_management.utils import (
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.role_based_permissions.loader import get_role_config
+from freedom_ls.role_based_permissions.loader import clear_caches, get_role_config
 from freedom_ls.role_based_permissions.models import SiteRoleAssignment
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
@@ -196,6 +198,84 @@ def test_shown_cohort_role_reads_both_cohort_roles_as_cohort_admin(
     held: set[str], expected: str | None
 ) -> None:
     assert shown_cohort_role(held) == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("role", "other"),
+    [
+        ("organisation_admin", "organisation_staff_viewer"),
+        ("organisation_admin", "organisation_staff_roles_viewer"),
+        ("organisation_admin", "cohort_admin"),
+        ("organisation_admin", "cohort_viewer"),
+        ("organisation_staff_roles_viewer", "organisation_staff_viewer"),
+        ("mark_moderator", "question_bank_viewer"),
+        ("cohort_admin", "cohort_viewer"),
+    ],
+)
+def test_role_includes_holds_for_each_pair_the_base_config_gives(
+    mock_site_context: Site, settings: SettingsWrapper, role: str, other: str
+) -> None:
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {
+        mock_site_context.name: "freedom_ls.role_based_permissions.roles"
+    }
+    clear_caches()
+
+    try:
+        included = role_includes(mock_site_context.name, role, other)
+    finally:
+        clear_caches()
+
+    assert included is True
+
+
+@pytest.mark.django_db
+def test_role_includes_is_false_in_the_other_direction(
+    mock_site_context: Site, settings: SettingsWrapper
+) -> None:
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {
+        mock_site_context.name: "freedom_ls.role_based_permissions.roles"
+    }
+    clear_caches()
+
+    try:
+        included = role_includes(
+            mock_site_context.name, "cohort_viewer", "cohort_admin"
+        )
+    finally:
+        clear_caches()
+
+    assert included is False
+
+
+@pytest.mark.django_db
+def test_role_includes_is_false_for_a_role_with_no_permissions(
+    mock_site_context: Site, settings: SettingsWrapper
+) -> None:
+    with custom_role_config(mock_site_context, settings):
+        included = role_includes(
+            mock_site_context.name, "cohort_admin", "custom_bystander"
+        )
+
+    assert included is False
+
+
+@pytest.mark.django_db
+def test_role_includes_is_false_for_two_roles_with_the_same_permissions(
+    mock_site_context: Site, settings: SettingsWrapper
+) -> None:
+    twin = Role(
+        display_name="Twin",
+        permissions=BASE_ROLES["cohort_viewer"].permissions,
+        assignment_scope=SCOPE_OBJECT,
+    )
+
+    with custom_role_config(
+        mock_site_context, settings, extra_roles={"viewer_twin": twin}
+    ):
+        included = role_includes(mock_site_context.name, "viewer_twin", "cohort_viewer")
+
+    assert included is False
 
 
 @pytest.mark.django_db

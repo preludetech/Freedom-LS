@@ -9,7 +9,7 @@ it refreshing after each change.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Browser, Page, Response, expect
+from playwright.sync_api import Browser, Locator, Page, Response, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -447,3 +447,110 @@ def test_edit_roles_changes_a_cohort_removes_another_and_ticks_an_organisation_r
     expect(row.get_by_text("Cohort admin")).to_be_visible()
     expect(row.get_by_text("Alpha Cohort")).to_be_visible()
     expect(row.get_by_text("Beta Cohort")).to_have_count(0)
+
+
+def _open_edit_roles(
+    live_server: LiveServer, page: Page, organisation_slug: str, name: str
+) -> Locator:
+    page.goto(interface_url(live_server, organisation_slug, "staff"))
+    row = page.locator("#main-content").get_by_role("row").filter(has_text=name)
+    row.get_by_role("link", name=f"Edit roles for {name}").locator(
+        "visible=true"
+    ).first.click()
+    return page.locator("#app-modal")
+
+
+def test_edit_roles_add_cohort_searches_and_adds_a_cohort_viewer_row(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    CohortFactory(organisation=organisation, name="Alpha Cohort")
+    CohortFactory(organisation=organisation, name="Beta Cohort")
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "mark_moderator", organisation)
+
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    modal.get_by_role("button", name="Add cohort").click()
+    modal.get_by_label("Search cohorts").fill("beta")
+    expect(modal.get_by_role("button", name="Alpha Cohort", exact=True)).to_have_count(
+        0
+    )
+    modal.get_by_role("button", name="Beta Cohort", exact=True).click()
+
+    expect(modal.get_by_label("Role on Beta Cohort")).to_have_value("cohort_viewer")
+
+
+def test_edit_roles_add_cohort_leaves_out_a_cohort_already_listed(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    alpha = CohortFactory(organisation=organisation, name="Alpha Cohort")
+    CohortFactory(organisation=organisation, name="Beta Cohort")
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "cohort_viewer", alpha)
+
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    modal.get_by_role("button", name="Add cohort").click()
+
+    expect(modal.get_by_role("button", name="Alpha Cohort", exact=True)).to_have_count(
+        0
+    )
+    expect(modal.get_by_role("button", name="Beta Cohort", exact=True)).to_be_visible()
+
+
+def test_edit_roles_add_cohort_shows_a_name_holding_markup_as_literal_text(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    markup = "<img src=x onerror=alert(1)>"
+    CohortFactory(organisation=organisation, name=markup)
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "mark_moderator", organisation)
+
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    modal.get_by_role("button", name="Add cohort").click()
+    expect(modal.get_by_role("button", name=markup, exact=True)).to_be_visible()
+    modal.get_by_role("button", name=markup, exact=True).click()
+
+    expect(modal.get_by_label(f"Role on {markup}")).to_be_visible()
+    assert modal.locator("img").count() == 0
+
+
+def test_edit_roles_ticking_organisation_admin_shows_what_it_includes(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    person = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, person, "mark_moderator", organisation)
+
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    included = modal.get_by_text("Included in Organisation admin")
+    reaches = modal.get_by_text("Organisation admin already reaches every cohort.")
+    expect(included).to_have_count(0)
+    modal.locator("input[value=organisation_admin]").check()
+    expect(included.first).to_be_visible()
+    expect(reaches).to_be_visible()
+    modal.locator("input[value=organisation_admin]").uncheck()
+
+    expect(reaches).to_be_hidden()
+    expect(included.first).to_be_hidden()

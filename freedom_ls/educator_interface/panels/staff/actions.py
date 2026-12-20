@@ -93,6 +93,7 @@ from freedom_ls.learner_management.queries import (
     cohorts_visible_to,
     has_staff_assignments,
     pickable_staff,
+    role_includes,
     role_target,
     shown_cohort_role,
     staff_assignments,
@@ -1021,6 +1022,36 @@ class RoleChangeStepsMixin(PanelAction):
             for cohort, role, read_only in sorted(rows, key=lambda row: row[0].name)
         ]
 
+    def _cohort_choices(self, changeable: Changeable) -> list[dict[str, str]]:
+        """The active cohorts the viewer may give both cohort roles on, for the
+        Add cohort search, by name."""
+        return [
+            {"pk": str(cohort.pk), "name": _cohort_label(cohort)}
+            for cohort in sorted(changeable.cohorts, key=lambda c: c.name)
+            if cohort.is_active
+        ]
+
+    def _inclusion(self, ctx: PanelContext) -> dict[str, object]:
+        """Which organisation roles include which, for the role screen to show
+        while an including role is ticked. `includers` maps each organisation
+        role to the roles that include it, and `cohort_admin_includers` lists
+        the organisation roles that include Cohort admin, each as its role key
+        and display name, in staff role order."""
+        site_name = _organisation(ctx).site.name
+        config = get_role_config(site_name)
+
+        def including(other: str) -> list[dict[str, str]]:
+            return [
+                {"role": role, "name": config[role].display_name}
+                for role in ORGANISATION_ROLES
+                if role_includes(site_name, role, other)
+            ]
+
+        return {
+            "includers": {role: including(role) for role in ORGANISATION_ROLES},
+            "cohort_admin_includers": including("cohort_admin"),
+        }
+
     def _screen_step(
         self,
         ctx: PanelContext,
@@ -1066,6 +1097,8 @@ class RoleChangeStepsMixin(PanelAction):
                 ctx, changeable, screen.organisation_roles, shown_organisation
             ),
             "cohort_rows": self._cohort_rows(ctx, changeable, screen, shown_cohorts),
+            "cohort_choices": self._cohort_choices(changeable),
+            "role_inclusion": self._inclusion(ctx),
             "cohort_role_options": [
                 (role, config[role].display_name) for role in reversed(COHORT_ROLES)
             ],

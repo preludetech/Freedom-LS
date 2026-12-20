@@ -119,7 +119,7 @@ def test_unticking_your_own_organisation_admin_in_edit_roles_leaves_the_staff_pa
         "link", name=f"Edit roles for {educator_user.display_name}"
     ).locator("visible=true").first.click()
     modal = page.locator("#app-modal")
-    modal.get_by_label("Organisation admin").uncheck()
+    modal.locator("input[value=organisation_admin]").uncheck()
     modal.get_by_role("button", name="Review changes").click()
 
     modal.get_by_role("button", name="Save changes").click()

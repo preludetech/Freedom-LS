@@ -111,6 +111,15 @@ def shown_cohort_role(held: Collection[str]) -> str | None:
     return None
 
 
+def role_includes(site_name: str | None, role: str, other: str) -> bool:
+    """Whether `role` permits everything `other` does and more. Read from the
+    permissions alone, so a site's own role config gets the same answer; a
+    role with no permissions is included in nothing."""
+    config = get_role_config(site_name)
+    mine, theirs = config[role].permissions, config[other].permissions
+    return bool(theirs) and theirs < mine
+
+
 COURSE_NOT_OPEN_MESSAGE = "This course is not open to the organisation."
 COURSE_RETIRED_MESSAGE = "This course is retired and takes no new registrations."
 
