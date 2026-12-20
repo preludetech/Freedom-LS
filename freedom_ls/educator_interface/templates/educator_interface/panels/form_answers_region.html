@@ -4,7 +4,8 @@
 {% comment %}
 A non-quiz sitting's answers, one group per form page. Context when loaded:
 question_detail_note (what to show in place of the answers when they may not
-render), otherwise form_answers_context(). A question the learner skipped
+render), otherwise form_answers_context(), whose download_urls link a file
+answer's name to its download. A question the learner skipped
 keeps its heading and reads "Not answered"; one the sitting's path never
 reached reads "Not asked".
 {% endcomment %}
@@ -20,7 +21,7 @@ reached reads "Not asked".
                     <div class="flex max-w-reading flex-col gap-6">
                         {% for row in group.rows %}
                             {% if row.answer %}
-                                {% include "form_engine/answers/question.html" with question=row.question %}
+                                {% include "form_engine/answers/question.html" with question=row.question download_url=download_urls|get_dict_item:row.question.id %}
                             {% else %}
                                 <div class="flex flex-col gap-3" data-testid="unanswered-question">
                                     <div class="flex gap-1 font-semibold text-on-surface">

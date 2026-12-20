@@ -2,7 +2,8 @@
 A file answer: the file's name and size, in the same labelled box as a
 typed answer. No upload, replace or remove controls.
 
-Reads: answer (or None), with answer_file prefetched.
+Reads: answer (or None), with answer_file prefetched; download_url (optional):
+when set, the file name links to it.
 {% endcomment %}
 {% if answer.answer_file %}
     <div class="flex flex-col gap-2 rounded-md border border-primary bg-primary/5 p-3"
@@ -10,7 +11,11 @@ Reads: answer (or None), with answer_file prefetched.
         <c-learner-answer-mark />
         <p class="flex items-center gap-2 text-on-surface">
             <c-icon name="notes" class="size-4 flex-none" />
-            <span class="break-all">{{ answer.answer_file.original_filename }}</span>
+            {% if download_url %}
+                <a href="{{ download_url }}" class="break-all text-primary underline">{{ answer.answer_file.original_filename }}</a>
+            {% else %}
+                <span class="break-all">{{ answer.answer_file.original_filename }}</span>
+            {% endif %}
             {% with size=answer.answer_file.size_or_none %}{% if size is not None %}
                 <span class="text-sm text-muted">({{ size|filesizeformat }})</span>
             {% endif %}{% endwith %}

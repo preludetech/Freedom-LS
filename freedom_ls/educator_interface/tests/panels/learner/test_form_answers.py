@@ -29,6 +29,7 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
+    QuestionAnswerFileFactory,
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import FormProgress, FormQuestion, FormStrategy
@@ -306,3 +307,22 @@ def test_a_sitting_the_educator_may_not_open_is_a_404_and_logs_nothing(
 
     assert response.status_code == 404
     assert _views() == []
+
+
+def test_a_file_answer_links_its_name_to_the_download(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(LearnerFactory(organisation=organisation))
+    question = _question(sitting, "Licence", 1, type="file_upload")
+    answer = QuestionAnswerFactory(form_progress=sitting, question=question)
+    stored = QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
+
+    region = _region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    (link,) = [a for a in region.cssselect("a") if _text(a) == "licence.pdf"]
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"form-answers/{sitting.pk}/files/{stored.pk}/download/"
+    )

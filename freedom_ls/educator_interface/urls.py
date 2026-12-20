@@ -1,7 +1,10 @@
 from django.urls import re_path
 
 from freedom_ls.educator_interface.panels.cohort import report_download
-from freedom_ls.educator_interface.panels.learner import import_views
+from freedom_ls.educator_interface.panels.learner import (
+    form_answer_download,
+    import_views,
+)
 
 from . import views
 
@@ -16,6 +19,11 @@ urlpatterns = [
         r"^organisations/(?P<organisation_slug>[-\w]+)/cohorts/(?P<cohort_pk>[0-9a-f-]{36})/reports/(?P<report_pk>[0-9a-f-]{36})/download/$",
         report_download.cohort_report_download,
         name="cohort_report_download",
+    ),
+    re_path(
+        r"^organisations/(?P<organisation_slug>[-\w]+)/form-answers/(?P<sitting_pk>[0-9a-f-]{36})/files/(?P<file_pk>[0-9a-f-]{36})/download/$",
+        form_answer_download.form_answer_file_download,
+        name="form_answer_file_download",
     ),
     re_path(
         r"^organisations/(?P<organisation_slug>[-\w]+)/learners/(?P<learner_pk>[0-9a-f-]{36})/conversations/(?P<conversation_pk>[0-9a-f-]{36})/older/$",

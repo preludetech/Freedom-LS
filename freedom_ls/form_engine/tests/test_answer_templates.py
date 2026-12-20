@@ -122,6 +122,29 @@ def test_a_file_answer_shows_its_name_and_size() -> None:
     assert "licence.pdf (12 bytes)" in text
 
 
+def test_a_file_answer_with_a_download_url_links_its_name_to_it() -> None:
+    question = _question("file_upload")
+    answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
+    QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
+
+    document = _render(question, answer, download_url="/files/licence/")
+
+    (link,) = document.cssselect("a")
+    assert link.get("href") == "/files/licence/"
+    assert link.text_content() == "licence.pdf"
+
+
+def test_a_file_answer_without_a_download_url_draws_its_name_as_text() -> None:
+    question = _question("file_upload")
+    answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
+    QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
+
+    document = _render(question, answer)
+
+    assert document.cssselect("a") == []
+    assert "licence.pdf" in document.text_content()
+
+
 def test_a_file_answer_missing_from_storage_shows_its_name_without_a_size() -> None:
     question = _question("file_upload")
     answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))

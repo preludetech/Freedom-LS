@@ -16,6 +16,7 @@ from panel_framework.views import InstanceView, ListViewConfig
 
 from django.db.models import Model
 from django.http import HttpRequest
+from django.urls import reverse
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.types import JSONValue
@@ -31,10 +32,11 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 )
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.conditions import sitting_path
-from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.form_engine.models import FormProgress, QuestionAnswerFile
 from freedom_ls.form_engine.queries import answer_groups
 from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "FormAnswersConfig",
@@ -68,20 +70,36 @@ def form_answers_details(
     }
 
 
-def form_answers_context(sitting: FormProgress) -> dict[str, object]:
+def form_answers_context(
+    sitting: FormProgress, organisation: Organisation
+) -> dict[str, object]:
     """The sitting's answers grouped as the form lays out its pages, with the
-    lookups `form_engine/answers/question.html` reads.
+    lookups `form_engine/answers/question.html` reads, and `download_urls`
+    mapping each file question's id to the educator route that streams its file.
 
     Questions are numbered in the order the groups list them, so a skipped
     question has a number too.
     """
     groups = answer_groups(sitting)
     answers = {answer.question_id: answer for answer in sitting.answers.all()}
+    answers_by_id = {answer.pk: answer for answer in answers.values()}
     positions: dict[UUID, int] = {}
     for group in groups:
         for row in group.rows:
             positions[row.question.id] = len(positions) + 1
+    download_urls = {
+        answers_by_id[file.answer_id].question_id: reverse(
+            "educator_interface:form_answer_file_download",
+            kwargs={
+                "organisation_slug": organisation.slug,
+                "sitting_pk": sitting.pk,
+                "file_pk": file.pk,
+            },
+        )
+        for file in QuestionAnswerFile.objects.filter(answer__form_progress=sitting)
+    }
     return {
+        "download_urls": download_urls,
         "answer_groups": groups,
         "existing_answers": answers,
         "question_positions": positions,
@@ -117,7 +135,7 @@ class FormAnswersPaperPanel(LazyBodyPanel):
             subjects=[learner],
             details=form_answers_details(sitting),
         )
-        return form_answers_context(sitting)
+        return form_answers_context(sitting, learner.organisation)
 
 
 class FormAnswersStack(PanelStack):
