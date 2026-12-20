@@ -1879,6 +1879,30 @@ def test_the_remove_from_cohort_dialog_names_the_person_the_role_and_the_cohort(
 
 
 @pytest.mark.django_db
+def test_the_remove_from_cohort_dialog_names_every_cohort_role_the_person_loses(
+    admin_client, organisation
+):
+    """Holding both cohort roles used to read as losing only Cohort admin, then
+    claim the other roles were unchanged although Cohort viewer went too."""
+    cohort = _cohort(organisation, name="Evening group")
+    user = _staff_member_holding(
+        "cohort_admin", cohort, first_name="Ada", last_name="Lovelace"
+    )
+    assign_role(UserFactory(superuser=True), user, "cohort_viewer", cohort)
+
+    response = admin_client.get(
+        _remove_staff_from_cohort_url(organisation, cohort),
+        {"user": str(user.pk)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert (
+        "Ada Lovelace will lose Cohort admin and Cohort viewer on Evening group. "
+        "Their other roles are unchanged." in _text(response)
+    )
+
+
+@pytest.mark.django_db
 def test_removing_a_deactivated_cohort_role_answers_the_unavailable_fragment(
     admin_client, organisation
 ):
@@ -3022,20 +3046,3 @@ def test_removing_a_person_holding_both_cohort_roles_deactivates_both(
 
     assert response.status_code == 204
     assert _active_roles(user) == set()
-
-
-@pytest.mark.django_db
-def test_the_remove_from_cohort_dialog_names_cohort_admin_for_a_person_holding_both_roles(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation, name="Evening group")
-    user = _staff_member_holding("cohort_viewer", cohort)
-    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
-
-    response = admin_client.get(
-        _remove_staff_from_cohort_url(organisation, cohort),
-        {"user": str(user.pk)},
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert "will lose Cohort admin on Evening group." in _text(response)

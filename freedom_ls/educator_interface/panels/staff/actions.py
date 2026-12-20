@@ -1164,6 +1164,11 @@ class CohortRoleAction(StaffRowMixin, ModalPanelAction):
         return assignments
 
 
+def _role_rank(role: str) -> int:
+    """Cohort admin before Cohort viewer, as the roles are read everywhere else."""
+    return 0 if role == "cohort_admin" else 1
+
+
 class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
     """Takes every cohort role off a staff member on this cohort alone."""
 
@@ -1176,16 +1181,15 @@ class RemoveStaffFromCohortAction(EducatorReasonMixin, CohortRoleAction):
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         assignments = self._assignments(ctx)
         cohort = cast(Cohort, ctx.instance)
-        shown = cast(
-            str, shown_cohort_role([assignment.role for assignment in assignments])
-        )
+        roles = get_role_config(cohort.site.name)
+        held = {assignment.role for assignment in assignments}
         context = super().get_context_data(ctx)
         context.update(
             {
                 "staff_member": self._staff_member(ctx),
-                "role_display_name": get_role_config(cohort.site.name)[
-                    shown
-                ].display_name,
+                "role_display_names": join_prose(
+                    [roles[role].display_name for role in sorted(held, key=_role_rank)]
+                ),
                 "cohort": cohort,
                 "confirm_url": self.get_action_url(ctx),
             }
