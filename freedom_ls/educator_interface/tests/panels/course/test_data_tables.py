@@ -411,7 +411,7 @@ class TestRestartedLearnersCountOnce:
 
 
 @pytest.fixture
-def retired_course_organisation() -> Organisation:
+def retired_course_organisation(mock_site_context: Site) -> Organisation:
     """An organisation with one live course ("Live Safety") and one retired
     course ("Gone Safety")."""
     organisation = OrganisationFactory()
