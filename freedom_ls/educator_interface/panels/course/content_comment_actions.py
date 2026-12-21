@@ -38,6 +38,7 @@ class _ContentCommentFormAction(FormPanelAction):
 
     capability = None
     renders_in_footer = False
+    stacked = True
     success_events = (CONTENT_COMMENTS_CHANGED,)
 
     def __init__(self, course_list: CourseList = "learning_path") -> None:
