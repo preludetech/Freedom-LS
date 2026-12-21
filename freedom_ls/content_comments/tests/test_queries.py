@@ -6,7 +6,11 @@ import pytest
 
 from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_comments.models import ContentComment
-from freedom_ls.content_comments.queries import anchor_key, open_comment_counts
+from freedom_ls.content_comments.queries import (
+    anchor_key,
+    comments_on,
+    open_comment_counts,
+)
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 
 pytestmark = pytest.mark.django_db
@@ -48,3 +52,46 @@ def test_the_counts_cost_one_query(mock_site_context, django_assert_num_queries)
 
     with django_assert_num_queries(1):
         open_comment_counts(course)
+
+
+def test_comments_on_an_anchor_are_newest_first(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    first = ContentCommentFactory(course=course, anchor=topic)
+    second = ContentCommentFactory(course=course, anchor=topic)
+    ContentCommentFactory(course=course, anchor=TopicFactory())
+
+    assert list(comments_on(course, topic)) == [second, first]
+
+
+def test_comments_on_the_course_itself_exclude_anchored_ones(mock_site_context):
+    course = CourseFactory()
+    on_course = ContentCommentFactory(course=course)
+    ContentCommentFactory(course=course, anchor=TopicFactory())
+
+    assert list(comments_on(course, None)) == [on_course]
+
+
+def test_another_courses_comments_on_the_same_topic_are_not_listed(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    ContentCommentFactory(course=CourseFactory(), anchor=topic)
+    ContentCommentFactory(course=CourseFactory())
+
+    assert list(comments_on(course, topic)) == []
+    assert list(comments_on(course, None)) == []
+
+
+def test_listing_comments_costs_a_fixed_number_of_queries(
+    mock_site_context, django_assert_num_queries
+):
+    course = CourseFactory()
+    topic = TopicFactory()
+    for _ in range(4):
+        ContentCommentFactory(course=course, anchor=topic)
+    anchor_key(topic)
+
+    with django_assert_num_queries(1):
+        comments = list(comments_on(course, topic))
+        assert len(comments) == 4
+        assert all(c.author and c.author.display_name for c in comments)

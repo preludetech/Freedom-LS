@@ -23,6 +23,12 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+)
+from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -101,3 +107,144 @@ def test_commenting_on_a_row_in_a_part_leaves_the_part_open(
                 "visible=true"
             )
         ).to_be_focused()
+
+
+def _open_part_preview(page: Page, content_url: str) -> None:
+    page.goto(content_url)
+    page.get_by_role("button", name="Chapter One", exact=True).locator(
+        "visible=true"
+    ).click()
+    page.get_by_role("link", name="Preview Inside the part").locator(
+        "visible=true"
+    ).click()
+    expect(page.locator("#app-modal")).to_be_visible()
+
+
+def _comment_from_the_open_preview(page: Page, text: str) -> None:
+    section = page.locator("#app-modal-body section", has_text="Comments")
+    section.get_by_role("link", name="Comment", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Comment on Inside the part")
+    dialog.get_by_label("Reason").select_option(index=1)
+    dialog.locator("textarea[name=text]").fill(text)
+    dialog.get_by_role("button", name="Comment", exact=True).click()
+
+
+def test_commenting_from_inside_a_preview_updates_the_list_and_count_under_it(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation, course = _seed_course(educator_user)
+    content_url = interface_url(
+        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    )
+    stacked = page.locator("#app-modal-stacked")
+    views: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            views.append(request.url)
+            if "__actions/preview_content" in request.url
+            else None
+        ),
+    )
+
+    with no_console_errors(page):
+        _open_part_preview(page, content_url)
+        expect(page.locator("#content-comments-list")).to_contain_text(
+            "No one has commented yet."
+        )
+        previews_opened = len(views)
+
+        _comment_from_the_open_preview(page, "This step is unclear.")
+
+        expect(stacked).to_be_hidden()
+        expect(page.locator("#app-modal")).to_be_visible()
+        expect(page.locator("#content-comments-list")).to_contain_text(
+            "This step is unclear."
+        )
+        expect(page.locator("#content-comments-list")).to_contain_text("Org A")
+        count = page.locator("[data-testid='open-comments']").locator("visible=true")
+        expect(count).to_have_attribute("aria-label", "1 open comment")
+        assert len(views) == previews_opened
+
+
+def test_escape_in_the_stacked_dialog_leaves_the_preview_open_with_focus_on_comment(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation, course = _seed_course(educator_user)
+    content_url = interface_url(
+        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    )
+
+    with no_console_errors(page):
+        _open_part_preview(page, content_url)
+        section = page.locator("#app-modal-body section", has_text="Comments")
+        comment_button = section.get_by_role("link", name="Comment", exact=True)
+        comment_button.click()
+        expect(page.locator("#app-modal-stacked")).to_be_visible()
+
+        page.keyboard.press("Escape")
+
+        expect(page.locator("#app-modal-stacked")).to_be_hidden()
+        expect(page.locator("#app-modal")).to_be_visible()
+        expect(comment_button).to_be_focused()
+
+
+def test_commenting_from_the_course_details_preview_lists_the_comment(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation, course = _seed_course(educator_user)
+    content_url = interface_url(
+        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    )
+
+    with no_console_errors(page):
+        page.goto(content_url)
+        page.get_by_role("link", name="Preview course details page").locator(
+            "visible=true"
+        ).click()
+        section = page.locator("#app-modal-body section", has_text="Comments")
+        section.get_by_role("link", name="Comment", exact=True).click()
+        dialog = page.get_by_role("dialog", name="Comment on Algebra")
+        dialog.get_by_label("Reason").select_option(index=1)
+        dialog.locator("textarea[name=text]").fill("The summary is out of date.")
+        dialog.get_by_role("button", name="Comment", exact=True).click()
+
+        expect(page.locator("#app-modal-stacked")).to_be_hidden()
+        expect(page.locator("#content-comments-list")).to_contain_text(
+            "The summary is out of date."
+        )
+        expect(page.get_by_role("dialog", name="Algebra (Preview)")).to_be_visible()
+
+
+def test_a_viewer_without_the_question_role_sees_no_comment_on_a_quiz_row(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation, course = _seed_course(educator_user)
+    quiz = FormFactory(title="Safety quiz", strategy=FormStrategy.QUIZ)
+    FormQuestionFactory(form_page=FormPageFactory(form=quiz, title="Q one"))
+    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=1)
+
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+        )
+    )
+
+    expect(
+        page.get_by_role("button", name="Needs permission")
+        .locator("visible=true")
+        .first
+    ).to_be_visible()
+    expect(page.get_by_role("link", name="Comment on Safety quiz")).to_have_count(0)

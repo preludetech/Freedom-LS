@@ -56,6 +56,7 @@ meets first when it has several.
             {% else %}
                 <c-markdown-container width="full">{{ child.rendered_content }}</c-markdown-container>
             {% endif %}
+            {% include "educator_interface/partials/content_comments_section.html" %}
         </div>
     </c-modal-body>
     {% include "educator_interface/partials/preview_stepping_footer.html" %}

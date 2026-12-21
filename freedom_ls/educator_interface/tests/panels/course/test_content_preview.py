@@ -3239,3 +3239,90 @@ def test_an_htmx_content_preview_carries_no_server_open_dialog(
     html = response.content.decode()
     assert "data-server-open" not in html
     assert "Intro (Preview)" in html
+
+
+@pytest.mark.django_db
+def test_a_topic_preview_ends_in_a_comments_section_that_loads_its_own_list(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    item = _place(course, TopicFactory(title="Intro"))
+
+    response = _preview_get(staff_client, organisation, course, f"item={item.pk}")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (heading,) = document.xpath("//h3[normalize-space()='Comments']")
+    assert heading is not None
+    (list_element,) = document.cssselect("#content-comments-list")
+    assert list_element.get("hx-get", "").endswith(
+        f"/__actions/content_comments?item={item.pk}"
+    )
+    assert list_element.get("hx-trigger") == ("load, contentCommentsChanged from:body")
+    (comment_button,) = [
+        link
+        for link in document.cssselect("a[hx-target='#app-modal-stacked-body']")
+        if link.text_content().strip() == "Comment"
+    ]
+    assert comment_button.get("hx-get", "").endswith(
+        f"/__actions/add_content_comment?item={item.pk}"
+    )
+    assert document.cssselect("noscript")
+    assert len(document.cssselect("footer[data-modal-footer] a, footer button")) >= 2
+
+
+@pytest.mark.django_db
+def test_a_form_page_preview_names_its_item_and_page_in_the_section_urls(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    form = FormFactory(title="Survey", strategy=FormStrategy.CATEGORY_VALUE_SUM)
+    page = FormPageFactory(form=form, title="Page one", order=0)
+    FormQuestionFactory(form_page=page)
+    FormPageFactory(form=form, title="Page two", order=1)
+    item = _place(course, form)
+
+    response = _preview_get(
+        staff_client, organisation, course, f"item={item.pk}&page={page.pk}"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (list_element,) = document.cssselect("#content-comments-list")
+    assert list_element.get("hx-get", "").endswith(
+        f"/__actions/content_comments?item={item.pk}&page={page.pk}"
+    )
+
+
+@pytest.mark.django_db
+def test_the_course_details_preview_has_a_comments_section_for_the_course_itself(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    url = _content_action_url(organisation, course, "preview_course_details")
+
+    response = staff_client.get(url, HTTP_HX_REQUEST="true")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (list_element,) = document.cssselect("#content-comments-list")
+    assert list_element.get("hx-get", "").endswith("/__actions/content_comments")
+
+
+@pytest.mark.django_db
+def test_the_reference_panels_preview_comments_through_the_reference_actions(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    item = _reference_topic_item(course)
+
+    response = _preview_get(
+        staff_client, organisation, course, f"item={item.pk}", panel="reference"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (list_element,) = document.cssselect("#content-comments-list")
+    assert "/__panels/reference/__actions/content_comments" in list_element.get(
+        "hx-get", ""
+    )

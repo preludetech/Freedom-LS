@@ -1,0 +1,8 @@
+{% comment %}
+The entries of a comment list, newest first. Context: comments.
+{% endcomment %}
+{% for comment in comments %}
+    {% include "educator_interface/partials/content_comment.html" %}
+{% empty %}
+    <c-panel-empty-state size="compact" message="No one has commented yet." />
+{% endfor %}

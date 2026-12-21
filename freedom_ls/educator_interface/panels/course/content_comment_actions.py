@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import cast
+from urllib.parse import urlencode
 
-from panel_framework.actions import FormPanelAction, changed_response
+from panel_framework.actions import FormPanelAction, ModalPanelAction, changed_response
 from panel_framework.context import PanelContext
 
 from django import forms
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
+from django.shortcuts import render
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_comments.models import kind_of
+from freedom_ls.content_comments.queries import comments_on
 from freedom_ls.content_comments.services import add_comment
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
@@ -25,10 +29,18 @@ from freedom_ls.educator_interface.panels.course.course_lists import (
     resolve_anchor,
 )
 
-__all__ = ["AddContentCommentAction"]
+__all__ = [
+    "COMMENTS_LIST_ID",
+    "AddContentCommentAction",
+    "ContentCommentsAction",
+    "comment_section_context",
+]
 
 #: The parameters that name the row a comment action acts on.
 ANCHOR_PARAMS = ("item", "page", "part")
+
+#: The element a Preview or dialog loads the comment list into.
+COMMENTS_LIST_ID = "content-comments-list"
 
 
 class _ContentCommentFormAction(FormPanelAction):
@@ -85,3 +97,59 @@ class AddContentCommentAction(_ContentCommentFormAction):
             organisation=request.organisation,
         )
         return changed_response(self.get_success_events(course))
+
+
+def comment_section_context(
+    ctx: PanelContext, course_list: CourseList, anchor_query: Mapping[str, str]
+) -> dict[str, str]:
+    """The URLs the Comments section needs for one anchor: the Comment form's
+    and the list's. `anchor_query` names the anchor as the actions read it,
+    empty for the course itself."""
+    query = f"?{urlencode(anchor_query)}" if anchor_query else ""
+    return {
+        "comment_url": AddContentCommentAction(course_list).get_action_url(ctx) + query,
+        "comments_url": ContentCommentsAction(course_list).get_action_url(ctx) + query,
+    }
+
+
+class ContentCommentsAction(ModalPanelAction):
+    """The comments on one row of the course. Fetched into the list element of
+    a Preview it renders the list alone; any other request renders the whole
+    dialog. Opening is a read, so there is nothing to submit."""
+
+    action_name = "content_comments"
+    label = "Comments"
+    capability = None
+    renders_in_footer = False
+    stacked = False
+    template_name = "educator_interface/modal/content_comments.html"
+    list_template_name = "educator_interface/partials/content_comments_list.html"
+
+    def __init__(self, course_list: CourseList = "learning_path") -> None:
+        self.course_list = course_list
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if ctx.request.headers.get("HX-Target") == COMMENTS_LIST_ID:
+            anchor = resolve_anchor(ctx, self.course_list)
+            return render(
+                ctx.request,
+                self.list_template_name,
+                {"comments": comments_on(cast(Course, ctx.instance), anchor)},
+            )
+        return super().render_fragment(ctx)
+
+    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
+        course = cast(Course, ctx.instance)
+        anchor = resolve_anchor(ctx, self.course_list)
+        params = {name: request_param(ctx.request, name) for name in ANCHOR_PARAMS}
+        anchor_query = {name: value for name, value in params.items() if value}
+        return {
+            **super().get_context_data(ctx),
+            **comment_section_context(ctx, self.course_list, anchor_query),
+            "title": course.title if anchor is None else anchor.title,
+            "comments": comments_on(course, anchor),
+        }
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        # Opening is a read; there is nothing to submit.
+        raise Http404

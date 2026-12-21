@@ -45,6 +45,8 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.course.content_comment_actions import (
     AddContentCommentAction,
+    ContentCommentsAction,
+    comment_section_context,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
@@ -527,6 +529,7 @@ class CourseContentPanel(DataTablePanel):
             PreviewContentAction(),
             PreviewCourseDetailsAction(),
             AddContentCommentAction(),
+            ContentCommentsAction(),
         ]
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
@@ -579,6 +582,7 @@ class CourseReferencePanel(CourseContentPanel):
         return [
             PreviewContentAction(course_list="reference"),
             AddContentCommentAction(course_list="reference"),
+            ContentCommentsAction(course_list="reference"),
         ]
 
 
@@ -716,12 +720,18 @@ class PreviewContentAction(PanelAction):
             # Refused from the target itself, so a hand-built URL fares no
             # better than the disabled button.
             raise _QuestionDetailWithheld
+        page_param = ctx.request.GET.get("page")
+        page_pk = uuid_or_404(page_param) if page_param is not None else None
         context: dict[str, object] = {
             "collection_item": collection_item,
             "child": collection_item.child,
+            **comment_section_context(
+                ctx,
+                self.course_list,
+                {"item": str(collection_item.pk)}
+                | ({"page": str(page_pk)} if page_pk else {}),
+            ),
         }
-        page_param = ctx.request.GET.get("page")
-        page_pk = uuid_or_404(page_param) if page_param is not None else None
         sequence = preview_sequence(
             outline_rows(course, may_view_questions=may_view)
             if self.course_list == "learning_path"
@@ -805,6 +815,7 @@ class PreviewCourseDetailsAction(PanelAction):
                 0,
                 "learning_path",
             ),
+            **comment_section_context(ctx, "learning_path", {}),
             "course": course,
             "in_modal": True,
             "extra_stats": [],

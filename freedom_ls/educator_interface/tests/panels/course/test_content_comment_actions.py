@@ -11,11 +11,15 @@ import pytest
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
+from django.db import connection
+from django.http import HttpResponse
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -24,7 +28,7 @@ from freedom_ls.content_engine.factories import (
     CourseReferencePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, CourseAudience
+from freedom_ls.content_engine.models import Course, CourseAudience, Topic
 from freedom_ls.educator_interface.tests.helpers import (
     PREVIEW_AVAILABLE,
     _content_action_url,
@@ -460,3 +464,266 @@ def test_a_viewer_without_the_role_still_comments_on_the_course_itself(
     response = client.post(url, {"reason": "error", "text": "Hi", "quote": ""}, **HTMX)
 
     assert response.status_code == 204
+
+
+LIST_TARGET = {"HTTP_HX_TARGET": "content-comments-list"}
+
+
+def _list_url(course: Course, panel: str = "content") -> str:
+    return _content_action_url(
+        OrganisationFactory(), course, "content_comments", panel=panel
+    )
+
+
+def _entries(response: HttpResponse) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(response.content.decode())
+    return list(document.cssselect("[data-testid=content-comment]"))
+
+
+def _course_with_topic(title: str = "Intro") -> tuple[Course, Topic, uuid.UUID]:
+    course = cast(Course, CourseFactory())
+    topic = cast(Topic, TopicFactory(title=title))
+    item = ContentCollectionItemFactory(
+        collection_object=course, child_object=topic, order=0
+    )
+    return course, topic, cast(uuid.UUID, item.pk)
+
+
+def test_the_list_shows_author_organisation_date_kind_reason_quote_and_text(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(
+        course=course,
+        anchor=topic,
+        author=UserFactory(first_name="Ada", last_name="Lovelace"),
+        organisation=OrganisationFactory(name="Org A"),
+        kind="request",
+        reason="addition",
+        quote="the intro",
+        text="Please add an example.",
+    )
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    (entry,) = _entries(response)
+    text = " ".join(entry.text_content().split())
+    for expected in (
+        "Ada Lovelace",
+        "Org A",
+        "Request",
+        "Addition",
+        "the intro",
+        "Please add an example.",
+    ):
+        assert expected in text
+    assert entry.cssselect("time")
+
+
+def test_a_comment_from_the_owning_organisation_shows_to_an_educator_it_is_shared_with(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    from freedom_ls.educator_interface.tests.helpers import course_per_reach_row
+
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)["shared"]
+    owner = OrganisationFactory(name="Owning Org")
+    ContentCommentFactory(
+        course=course,
+        author=UserFactory(first_name="Grace", last_name="Hopper"),
+        organisation=owner,
+        text="Seen from outside.",
+    )
+    client = logged_in_client(organisation_admin_viewer(organisation))
+
+    response = client.get(
+        _content_action_url(organisation, course, "content_comments"),
+        **HTMX,
+        **LIST_TARGET,
+    )
+
+    (entry,) = _entries(response)
+    text = " ".join(entry.text_content().split())
+    assert "Grace Hopper" in text
+    assert "Owning Org" in text
+
+
+def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+    ContentCommentFactory(course=course, author=None, text="Orphaned.")
+
+    response = staff_client.get(_list_url(course), **HTMX, **LIST_TARGET)
+
+    (entry,) = _entries(response)
+    assert "Deleted user" in entry.text_content()
+
+
+def test_markup_in_a_text_or_quote_is_escaped_and_line_breaks_kept(
+    staff_client: Client,
+) -> None:
+    course, _topic, _item = _course_with_topic()
+    ContentCommentFactory(
+        course=course,
+        text="<script>alert(1)</script>\nsecond **line**",
+        quote="<b>bold</b>",
+    )
+
+    response = staff_client.get(_list_url(course), **HTMX, **LIST_TARGET)
+
+    body = response.content.decode()
+    assert "<script>alert(1)</script>" not in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;<br>second **line**" in body
+    assert "&lt;b&gt;bold&lt;/b&gt;" in body
+
+
+def test_an_empty_list_says_no_one_has_commented(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+
+    response = staff_client.get(_list_url(course), **HTMX, **LIST_TARGET)
+
+    assert "No one has commented yet." in response.content.decode()
+
+
+def test_the_list_holds_only_the_comments_on_its_own_anchor_in_its_own_course(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=topic, text="Mine")
+    ContentCommentFactory(course=course, text="Course wide")
+    ContentCommentFactory(course=CourseFactory(), anchor=topic, text="Other course")
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    assert len(_entries(response)) == 1
+    body = response.content.decode()
+    assert "Mine" in body
+    assert "Course wide" not in body
+    assert "Other course" not in body
+
+
+def test_fetched_into_the_list_element_it_renders_the_entries_alone(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=topic)
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    body = response.content.decode()
+    assert "data-modal-footer" not in body
+    assert "content-comment" in body
+
+
+def test_any_other_request_renders_the_whole_dialog(staff_client: Client) -> None:
+    course, topic, item = _course_with_topic("Intro")
+    ContentCommentFactory(course=course, anchor=topic, text="Inline entry")
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, HTTP_HX_TARGET="app-modal-body"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert "Comments on Intro" in document.text_content()
+    assert "Inline entry" in document.text_content()
+    assert document.cssselect("footer[data-modal-footer]")
+    (list_element,) = document.cssselect("#content-comments-list")
+    assert list_element.get("hx-trigger") == "contentCommentsChanged from:body"
+
+
+def test_posting_to_the_list_action_is_a_404(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+
+    assert staff_client.post(_list_url(course), {}, **HTMX).status_code == 404
+
+
+def test_the_list_404s_for_a_placement_in_another_course(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+    _other, _other_topic, foreign = _course_with_topic("Elsewhere")
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={foreign}", **HTMX, **LIST_TARGET
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(("row", "available"), PREVIEW_AVAILABLE)
+def test_the_list_answers_only_for_an_available_course(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    row: str,
+    available: bool,
+) -> None:
+    from freedom_ls.educator_interface.tests.helpers import course_per_reach_row
+
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)[row]
+    client = logged_in_client(organisation_admin_viewer(organisation))
+
+    response = client.get(
+        _content_action_url(organisation, course, "content_comments"),
+        **HTMX,
+        **LIST_TARGET,
+    )
+
+    assert response.status_code == (200 if available else 404)
+
+
+@pytest.mark.parametrize("target", ["content-comments-list", "app-modal-body"])
+def test_the_list_gate_withholds_a_quiz_from_a_viewer_without_the_role(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    target: str,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, item, _pages = _quiz_in_available_course(organisation)
+    ContentCommentFactory(course=course, text="Quotes a question")
+    url = _content_action_url(organisation, course, "content_comments")
+    without = _quiz_client(organisation, logged_in_client, holds_role=False)
+    holder = _quiz_client(organisation, logged_in_client, holds_role=True)
+
+    refused = without.get(f"{url}?item={item}", **HTMX, HTTP_HX_TARGET=target)
+    allowed = holder.get(f"{url}?item={item}", **HTMX, HTTP_HX_TARGET=target)
+
+    assert (refused.status_code, allowed.status_code) == (404, 200)
+
+
+def test_listing_comments_costs_the_same_queries_however_many_there_are(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    url = f"{_list_url(course)}?item={item}"
+
+    def count_queries(comments: int) -> int:
+        for _ in range(comments):
+            ContentCommentFactory(
+                course=course,
+                anchor=topic,
+                organisation=OrganisationFactory(),
+            )
+        with CaptureQueriesContext(connection) as captured:
+            assert staff_client.get(url, **HTMX, **LIST_TARGET).status_code == 200
+        return len(captured)
+
+    count_queries(1)
+    assert count_queries(1) == count_queries(8)
+
+
+def test_saving_a_comment_on_a_quiz_writes_no_question_view(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, item, pages = _quiz_in_available_course(organisation)
+    client = _quiz_client(organisation, logged_in_client, holds_role=True)
+    url = _content_action_url(organisation, course, "add_content_comment")
+
+    response = client.post(url, _valid(item, page=str(pages[0].pk)), **HTMX)
+
+    assert response.status_code == 204
+    assert not AuditLogEntry.unscoped.filter(action="question.viewed").exists()

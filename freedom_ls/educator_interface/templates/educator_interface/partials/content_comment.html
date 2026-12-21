@@ -1,0 +1,17 @@
+{% comment %}
+One comment in a list. Context: comment. The text and the quote print as
+escaped plain text with their line breaks kept, never as markdown.
+{% endcomment %}
+<article class="flex flex-col gap-2 py-4" data-testid="content-comment">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span class="font-semibold">{% if comment.author %}{{ comment.author.display_name }}{% else %}Deleted user{% endif %}</span>
+        {% if comment.organisation %}<span class="text-muted">{{ comment.organisation.name }}</span>{% endif %}
+        <span class="text-muted"><c-panel-datetime :value="comment.created_at" /></span>
+        <c-chip size="xs">{{ comment.get_kind_display }}</c-chip>
+        <c-chip size="xs">{{ comment.get_reason_display }}</c-chip>
+    </header>
+    {% if comment.quote %}
+        <blockquote class="border-l-2 border-border pl-3 text-muted">{{ comment.quote|linebreaksbr }}</blockquote>
+    {% endif %}
+    <p class="wrap-anywhere">{{ comment.text|linebreaksbr }}</p>
+</article>

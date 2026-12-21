@@ -1,0 +1,10 @@
+{% comment %}
+The comments on one row of the course, as a dialog. Context: title (the
+row's), comments, comment_url and comments_url.
+{% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header focus_title="true" close_href="{{ return_url }}">Comments on {{ title }}</c-modal-header>
+<c-modal-body>
+    {% include "educator_interface/partials/content_comments_section.html" %}
+</c-modal-body>
+<c-modal-footer cancel="Close" cancel_href="{{ return_url }}" />
