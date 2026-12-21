@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import io
+import json
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
@@ -16,7 +17,7 @@ from django.contrib.sites.models import Site
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template.loader import render_to_string
-from django.test import Client, override_settings
+from django.test import Client, RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -37,7 +38,10 @@ from freedom_ls.course_access.backends import (
     FreeOnlyCourseAccessBackend,
 )
 from freedom_ls.course_access.loader import get_course_access_backend
-from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
+from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    CoursePauseFactory,
+)
 from freedom_ls.deadlines.models import AfterAccessEnded, DeadlineKind
 from freedom_ls.form_engine.factories import (
     FormFactory,
@@ -52,6 +56,11 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionAnswer,
 )
+from freedom_ls.learner_interface.player_state import (
+    PLAYER_STATE_HEADER,
+    player_state,
+)
+from freedom_ls.learner_interface.presence import is_navigation
 from freedom_ls.learner_interface.tests.helpers import (
     cohort_override,
     course_with_single_question_form,
@@ -63,6 +72,7 @@ from freedom_ls.learner_interface.tests.helpers import (
 )
 from freedom_ls.learner_interface.utils import (
     CourseListingStatus,
+    OutlineMode,
     current_entry_status,
     get_completed_courses,
     get_course_index,
@@ -72,7 +82,10 @@ from freedom_ls.learner_interface.utils import (
     get_resume_index,
     outstanding_items,
 )
-from freedom_ls.learner_interface.views import _detail_cta_label
+from freedom_ls.learner_interface.views import (
+    _detail_cta_label,
+    _ensure_player_course_progress,
+)
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -5918,7 +5931,10 @@ def test_player_outline_rows_and_part_headers_have_ids(outline_course):
 
     page = _player_page(client, course)
 
-    assert sorted(e.get("id") for e in page.cssselect("[id^='outline-']")) == [
+    assert sorted(
+        e.get("id")
+        for e in page.cssselect("[id^='outline-row-'], [id^='outline-part-']")
+    ) == [
         "outline-part-1",
         "outline-row-1",
         "outline-row-2",
@@ -5966,3 +5982,365 @@ def test_course_reference_outlines_have_no_row_ids_and_the_page_ids_are_unique(
     ids = [e.get("id") for e in page.cssselect("[id]")]
     assert not [e for nav in reference_navs for e in nav.cssselect("[id^='outline-']")]
     assert len(ids) == len(set(ids))
+
+
+STEP_ROW_PREFIX = "outline-row-"
+STEP_WRAPPERS = [
+    "outline-header",
+    "outline-reference",
+    "outline-revision",
+    "outline-pause",
+]
+
+
+@pytest.fixture
+def step_course(mock_site_context):
+    """Two parts of two and one topics, then a loose topic: indices 1-2, 3 and 4."""
+    course: Course = CourseFactory()
+    first_part: CoursePart = CoursePartFactory()
+    second_part: CoursePart = CoursePartFactory()
+    course.items.create(child=first_part, order=0)
+    course.items.create(child=second_part, order=1)
+    course.items.create(child=TopicFactory(), order=2)
+    first_part.items.create(child=TopicFactory(), order=0)
+    first_part.items.create(child=TopicFactory(), order=1)
+    second_part.items.create(child=TopicFactory(), order=0)
+    user = UserFactory()
+    register_user_for_course(course, user)
+    client = Client()
+    client.force_login(user)
+    return course, user, client
+
+
+def _complete_all(course: Course, user: User) -> None:
+    """Every topic done, so no step is held back by sequential unlock."""
+    for topic in course.viewable_items():
+        _complete_topic(course, user, topic)
+
+
+def _step_url(course: Course, index: int) -> str:
+    return reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": index},
+    )
+
+
+def _step_headers(
+    course: Course, user: User, left: int, **overrides: str
+) -> dict[str, str]:
+    record = course_progress_for(user, course)
+    assert record is not None
+    headers = {
+        "HX-Request": "true",
+        "HX-Current-URL": f"http://testserver{_step_url(course, left)}",
+        PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+    }
+    headers.update(overrides)
+    return headers
+
+
+def _step(
+    course: Course, user: User, client: Client, left: int, to: int, **overrides: str
+):
+    """Open the left item, then boost-step to another the way the page's controls do."""
+    client.get(_step_url(course, left))
+    return client.get(
+        _step_url(course, to), headers=_step_headers(course, user, left, **overrides)
+    )
+
+
+def _step_page(response) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(response.content.decode())
+
+
+def _row_ids(page: lxml.html.HtmlElement) -> list[str]:
+    return sorted(
+        e.get("id")
+        for e in page.cssselect(f"[id^='{STEP_ROW_PREFIX}']")
+        if e.get("hx-swap-oob") == "true"
+    )
+
+
+def _part_header_ids(page: lxml.html.HtmlElement) -> list[str]:
+    return sorted(e.get("id") for e in page.cssselect("[id^='outline-part-']"))
+
+
+@pytest.mark.django_db
+class TestPartialStep:
+    @pytest.mark.parametrize(
+        ("left", "to", "rows", "parts"),
+        [
+            (1, 2, ["outline-row-1", "outline-row-2"], ["outline-part-1"]),
+            (
+                2,
+                3,
+                ["outline-row-2", "outline-row-3"],
+                ["outline-part-1", "outline-part-2"],
+            ),
+            (3, 4, ["outline-row-3", "outline-row-4"], ["outline-part-2"]),
+            (4, 3, ["outline-row-3", "outline-row-4"], ["outline-part-2"]),
+        ],
+    )
+    def test_a_step_returns_the_two_rows_and_their_part_headers_only(
+        self, step_course, left, to, rows, parts
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        page = _step_page(_step(course, user, client, left, to))
+
+        assert page.cssselect("title")
+        assert page.cssselect("#interface-main")
+        assert not page.cssselect("#course-toc-region")
+        assert [e.get("id") for e in page.cssselect("[hx-swap-oob]")][:4] == (
+            STEP_WRAPPERS
+        )
+        assert _row_ids(page) == rows
+        assert _part_header_ids(page) == parts
+
+    def test_the_row_stepped_to_is_current_and_the_row_left_links_back(
+        self, step_course
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        page = _step_page(_step(course, user, client, 1, 2))
+
+        [stepped_to] = page.cssselect("#outline-row-2")
+        assert stepped_to.cssselect('[aria-current="page"]')
+        [left] = page.cssselect("#outline-row-1")
+        assert not left.cssselect('[aria-current="page"]')
+        assert left.cssselect(f'a[href="{_step_url(course, 1)}"]')
+
+    def test_a_part_header_holding_the_current_item_opens_itself(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        page = _step_page(_step(course, user, client, 2, 3))
+
+        [entered] = page.cssselect("#outline-part-2")
+        assert entered.get("data-contains-current") == "true"
+        assert entered.get("x-init") == "openForCurrent"
+        [left] = page.cssselect("#outline-part-1")
+        assert left.get("data-contains-current") is None
+
+    def test_a_mark_complete_post_followed_to_the_next_item_shows_the_item_complete(
+        self, step_course
+    ):
+        course, user, client = step_course
+        client.get(_step_url(course, 1))
+
+        response = client.post(
+            _step_url(course, 1),
+            {"mark_complete": ""},
+            follow=True,
+            headers=_step_headers(course, user, 1),
+        )
+
+        page = _step_page(response)
+        assert response.redirect_chain[-1][0] == _step_url(course, 2)
+        assert _row_ids(page) == ["outline-row-1", "outline-row-2"]
+        [completed] = page.cssselect("#outline-row-1")
+        assert "Completed" in completed.text_content()
+
+    def test_an_item_url_without_htmx_returns_the_full_page(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        response = client.get(_step_url(course, 2))
+
+        page = _step_page(response)
+        assert page.cssselect("#course-toc-region")
+        assert page.cssselect("#outline-row-2 [aria-current='page']")
+        assert page.cssselect("#interface-main")
+
+    def test_a_mark_complete_post_without_htmx_redirects_to_the_next_full_page(
+        self, step_course
+    ):
+        course, _user, client = step_course
+        client.get(_step_url(course, 1))
+
+        response = client.post(_step_url(course, 1), {"mark_complete": ""}, follow=True)
+
+        page = _step_page(response)
+        assert response.redirect_chain[-1][0] == _step_url(course, 2)
+        assert page.cssselect("#course-toc-region")
+        assert page.cssselect("#outline-row-2 [aria-current='page']")
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"HX-History-Restore-Request": "true"},
+            {PLAYER_STATE_HEADER: "0:FULL"},
+            {PLAYER_STATE_HEADER: ""},
+            {"HX-Current-URL": "http://testserver/courses/another-course/1/"},
+            {"HX-Current-URL": "http://testserver/courses/"},
+            {"HX-Current-URL": "http://testserver/not/a/page/"},
+        ],
+        ids=[
+            "history restore",
+            "stale state",
+            "empty state",
+            "other course",
+            "non-item url",
+            "unknown url",
+        ],
+    )
+    def test_a_request_that_cannot_be_matched_returns_the_full_page(
+        self, step_course, overrides
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        page = _step_page(_step(course, user, client, 1, 2, **overrides))
+
+        assert page.cssselect("#course-toc-region")
+        assert page.cssselect("#outline-row-2 [aria-current='page']")
+
+    def test_a_request_without_a_player_state_header_returns_the_full_page(
+        self, step_course
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+        headers = _step_headers(course, user, 1)
+        del headers[PLAYER_STATE_HEADER]
+
+        page = _step_page(client.get(_step_url(course, 2), headers=headers))
+
+        assert page.cssselect("#course-toc-region")
+
+    def test_stepping_to_the_item_already_open_returns_the_full_page(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        page = _step_page(_step(course, user, client, 2, 2))
+
+        assert page.cssselect("#course-toc-region")
+
+    def test_a_current_url_index_past_the_end_of_the_course_returns_the_full_page(
+        self, step_course
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+        headers = _step_headers(course, user, 99)
+
+        page = _step_page(client.get(_step_url(course, 2), headers=headers))
+
+        assert page.cssselect("#course-toc-region")
+
+    def test_a_reference_page_step_returns_the_full_page(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+
+        response = client.get(
+            reverse(
+                "learner_interface:course_reference",
+                kwargs={"course_slug": course.slug},
+            ),
+            headers=_step_headers(course, user, 1),
+        )
+
+        assert not _row_ids(_step_page(response))
+
+    def test_a_paused_learner_gets_the_full_page(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+        headers = _step_headers(course, user, 1)
+        CoursePauseFactory(course_progress=course_progress_for(user, course))
+
+        page = _step_page(client.get(_step_url(course, 2), headers=headers))
+
+        assert not _row_ids(page)
+
+    def test_a_locked_item_redirects_instead_of_returning_rows(
+        self, gated_course, gated_learner, client
+    ):
+        course = gated_course["course"]
+        _complete_topic(course, gated_learner, gated_course["topic_intro"])
+        _sit_gating_quiz(gated_learner, gated_course, correct=False)
+        record = course_progress_for(gated_learner, course)
+        assert record is not None
+
+        response = client.get(
+            _gated_item_url(3),
+            headers={
+                "HX-Request": "true",
+                "HX-Current-URL": f"http://testserver{_gated_item_url(1)}",
+                PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+            },
+        )
+
+        assert response.status_code == 302
+
+    def test_the_response_varies_on_the_step_headers(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+
+        response = _step(course, user, client, 1, 2)
+
+        assert {h.strip() for h in response["Vary"].split(",")} >= {
+            "HX-Request",
+            "HX-Current-URL",
+            "HX-History-Restore-Request",
+            PLAYER_STATE_HEADER,
+        }
+
+    def test_the_footer_and_outline_wrappers_carry_the_player_state(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+        response = client.get(_step_url(course, 1))
+        record = course_progress_for(user, course)
+        assert record is not None
+
+        page = _step_page(response)
+
+        state = player_state(record, OutlineMode.FULL)
+        for scope in ("#interface-main", "#course-toc-region"):
+            [nav] = [
+                e
+                for e in page.cssselect(f"{scope} [hx-boost='true']")
+                if e.get("hx-headers")
+            ]
+            assert json.loads(nav.get("hx-headers")) == {PLAYER_STATE_HEADER: state}
+
+    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
+    def test_analytics_events_still_render_inside_the_main_column(self, step_course):
+        course, user, client = step_course
+        _complete_all(course, user)
+        _ensure_player_course_progress(user, course)
+
+        page = _step_page(
+            client.get(_step_url(course, 2), headers=_step_headers(course, user, 1))
+        )
+
+        assert not page.cssselect("#course-toc-region")
+        [main] = page.cssselect("#interface-main")
+        assert "course_started" in lxml.html.tostring(main, encoding="unicode")
+
+    def test_a_partial_step_counts_as_a_navigation(self, step_course):
+        course, user, _client = step_course
+        _complete_all(course, user)
+        request = RequestFactory().get(
+            _step_url(course, 2),
+            headers=_step_headers(course, user, 1) | {"HX-Boosted": "true"},
+        )
+
+        assert is_navigation(request)
+
+    def test_a_partial_step_stays_inside_the_query_budget(
+        self, step_course, django_assert_max_num_queries
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+
+        with django_assert_max_num_queries(78):
+            response = client.get(
+                _step_url(course, 2), headers=_step_headers(course, user, 1)
+            )
+
+        assert response.status_code == 200

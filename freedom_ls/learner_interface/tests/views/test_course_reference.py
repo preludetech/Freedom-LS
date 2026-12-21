@@ -1006,3 +1006,17 @@ def test_the_reference_listing_outline_is_inside_the_boost_wrapper(
 
     [outline] = page.cssselect('#interface-main nav[aria-label="Reference topics"]')
     assert _boost_wrapper_ancestors(outline) == ["#interface-main"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["listing", "topic"])
+def test_reference_pages_send_no_player_state(
+    mock_site_context: Site, route: str
+) -> None:
+    course = _player_course_with_reference()
+    client, _user = _registered_client(course)
+
+    page = _page(client.get(_reference_url(course, route)))
+
+    assert page.cssselect("[hx-boost='true']")
+    assert not [e for e in page.cssselect("[hx-boost='true']") if e.get("hx-headers")]

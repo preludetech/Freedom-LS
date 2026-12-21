@@ -202,6 +202,11 @@ from .dashboard_sections import (
     requested_section_slug,
 )
 from .forms import FormDeclarationForm, SelfPauseForm
+from .player_state import (
+    PLAYER_STATE_HEADER,
+    player_state_headers,
+    step_from_index,
+)
 from .presence import (
     PING_WRITE_GAP,
     PresenceRule,
@@ -245,6 +250,7 @@ from .utils import (
     item_rows,
     next_deadline_card,
     next_entry,
+    outline_step_rows,
     outstanding_items,
     previous_entry,
     reached_entry,
@@ -2254,6 +2260,9 @@ def presence_auto_exit(
 
 @login_required
 @refuse_earlier_run
+@vary_on_headers(
+    "HX-Request", "HX-Current-URL", "HX-History-Restore-Request", PLAYER_STATE_HEADER
+)
 def view_course_item(request, course_slug, index):
     course = get_object_or_404(Course, slug=course_slug)
     # Hidden-course 404 plus the content-access gate. Closes the hole where an
@@ -2309,6 +2318,8 @@ def view_course_item(request, course_slug, index):
     # course progress records existed gets one the first time the learner opens
     # the course, which is why no backfill is needed.
     course_progress = _ensure_player_course_progress(request.user, course)
+    outline_mode = _outline_mode(decision)
+    left_index = step_from_index(request, course, index, course_progress, outline_mode)
 
     # Sequential-unlock gate. Built here rather than inside _player_chrome_context
     # so the decision is made before anything is written, then handed on to the
@@ -2318,7 +2329,7 @@ def view_course_item(request, course_slug, index):
         course,
         index,
         course_progress,
-        outline_mode=_outline_mode(decision),
+        outline_mode=outline_mode,
     )
     course_index = player_index.rows
     blocked = _blocked_item_redirect(request, course, index, course_index=course_index)
@@ -2381,7 +2392,7 @@ def view_course_item(request, course_slug, index):
             course,
             index,
             course_progress,
-            outline_mode=_outline_mode(decision),
+            outline_mode=outline_mode,
         )
         course_index = player_index.rows
 
@@ -2399,9 +2410,10 @@ def view_course_item(request, course_slug, index):
             viewable_items=viewable_items,
             course_index=player_index,
             course_progress=course_progress,
-            outline_mode=_outline_mode(decision),
+            outline_mode=outline_mode,
             reference_linked=decision.can_access_content,
             decision=decision,
+            left_index=left_index,
         )
 
     if entry is not None and closed:
@@ -2470,7 +2482,7 @@ def view_course_item(request, course_slug, index):
                 course,
                 index,
                 course_progress,
-                outline_mode=_outline_mode(decision),
+                outline_mode=outline_mode,
             )
         return view_topic(
             request,
@@ -2571,6 +2583,7 @@ def _player_chrome_context(
     *,
     reference_linked: bool,
     decision: CourseAccessDecision | None = None,
+    left_index: int | None = None,
 ) -> dict:
     """Build the shared player-chrome context (TOC, breadcrumb, header, title).
 
@@ -2589,6 +2602,10 @@ def _player_chrome_context(
 
     ``decision`` gates the outline's Revision entry; without one the entry is
     left out.
+
+    ``left_index`` is the item a boosted step leaves. When it names a row of this
+    learner's outline, ``partial_step_rows`` holds the rows that step changes and the
+    page renders those alone; otherwise the full outline renders.
     """
     user = request.user
     if viewable_items is None:
@@ -2632,6 +2649,16 @@ def _player_chrome_context(
 
     return {
         "course_index": rows,
+        "partial_step_rows": (
+            outline_step_rows(rows, (left_index, index))
+            if left_index is not None
+            else []
+        ),
+        "player_state_headers": (
+            player_state_headers(course_progress, outline_mode)
+            if course_progress is not None
+            else None
+        ),
         "current_entry": current_entry(rows),
         **_outline_header_context(course_progress, course_index, outline_mode),
         "current_part": current_part,

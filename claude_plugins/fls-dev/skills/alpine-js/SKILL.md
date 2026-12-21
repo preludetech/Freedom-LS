@@ -31,9 +31,9 @@ Reuse these registered components before writing a new one. Each app registers i
 | `conversationThread` | `comms` | `comms/partials/thread.html` | Keeps the composer in view, opens the log at its newest message, follows new entries only when the reader is at the bottom, otherwise counts them on a "New messages" button |
 | `questionFileUpload` | `form_engine` | `form_engine/inputs/file_upload.html` | Refuses an oversized file in the browser on `htmx:confirm`, before it uploads |
 | `phoneHint` | `form_engine` | `form_engine/inputs/phone_input.html` | Keeps the phone question's example hint on the country the picker shows, on start and on change, reading the examples from a `json_script` block; hides it with no country |
-| `coursePart` | `learner_interface` | `learner_interface/partials/course_minimal_toc.html` | Expand/collapse with localStorage |
+| `coursePart` | `learner_interface` | `learner_interface/partials/course_minimal_toc.html` | Expand/collapse with localStorage; `openForCurrent` opens the part holding the current item without writing storage, and is the `x-init` of the part header a boosted step swaps in |
 | `coursePlayer` | `learner_interface` | `learner_interface/course_topic.html`, `course_form.html`, `course_item_closed.html` | Scrolls the outline's current row into view on load |
-| `playerSteps` | `learner_interface` | `learner_interface/_course_base.html` (`#player-status`) | Lives outside every boosted swap target; after an outline link swaps the player, focuses `#main-content` |
+| `playerSteps` | `learner_interface` | `learner_interface/_course_base.html` (`#player-status`) | Lives outside every boosted swap target; after an outline link swaps the player, focuses `#main-content` (remembers at request start whether the request began in the outline) |
 | `examRunner` | `learner_interface` | `learner_interface/course_form_page.html` | Exam runner root: `beforeunload` warning once an answer is edited, focuses the page heading on load |
 | `examExitDialog` | `learner_interface` | `learner_interface/course_form_page.html` | Exit confirmation (built on `makeConfirmDialog`): focus trap, Escape, focus return to the trigger |
 | `examRunnerForm` | `learner_interface` | `learner_interface/course_form_page.html` | Live answered count and the final-page submit confirmation (built on `makeConfirmDialog`) |

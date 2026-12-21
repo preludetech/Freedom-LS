@@ -1674,3 +1674,80 @@ def test_outline_follows_next_and_previous(
     expect(topic_one).to_contain_text("Completed")
 
     assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
+
+
+def _parted_course(user: User) -> Course:
+    """Two parts, of two topics and one, none complete, the learner registered."""
+    course: Course = CourseFactory(title="Parted Course", slug="parted-course")
+    alpha = CoursePartFactory(title="Part Alpha", slug="part-alpha")
+    beta = CoursePartFactory(title="Part Beta", slug="part-beta")
+    course.items.create(child=alpha, order=0)
+    course.items.create(child=beta, order=1)
+    for part, order, title in (
+        (alpha, 0, "Alpha One"),
+        (alpha, 1, "Alpha Two"),
+        (beta, 0, "Beta One"),
+    ):
+        part.items.create(
+            child=TopicFactory(title=title, slug=title.lower().replace(" ", "-")),
+            order=order,
+        )
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    return course
+
+
+def test_a_step_swaps_only_the_changed_outline_rows(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A boosted step swaps the content and the two rows in place, with no reload.
+
+    - Next, Previous and an outline link update the title and the current row.
+    - A part the step enters opens without writing localStorage, and stays open after
+      the learner steps back out of it, because its list item is never replaced.
+    - Back and Forward land on the right item.
+    - No htmx error event fires, so the out-of-band rows found their targets.
+    """
+    page = logged_in_page
+    course = _parted_course(logged_in_user)
+    page.add_init_script(HTMX_ERROR_RECORDER)
+    page.goto(_item_url(live_server, course, 1))
+    assert page.evaluate("typeof window.htmx") == "object", "htmx loaded"
+    page.evaluate("window.__noReload = true")
+
+    outline = page.locator("#course-toc-region")
+    beta_toggle = outline.get_by_role("button", name=re.compile("Part Beta"))
+    expect(beta_toggle).to_have_attribute("aria-expanded", "false")
+
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(page).to_have_title(re.compile("Alpha Two"))
+    expect(page.locator("#outline-row-2 [aria-current='page']")).to_have_count(1)
+    expect(page.locator("#outline-row-1")).to_contain_text("Completed")
+    expect(beta_toggle).to_have_attribute("aria-expanded", "false")
+
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(_item_url(live_server, course, 3))
+    expect(page).to_have_title(re.compile("Beta One"))
+    expect(beta_toggle).to_have_attribute("aria-expanded", "true")
+    assert page.evaluate("Object.keys(localStorage).length") == 0, (
+        "entering a part writes no storage key"
+    )
+
+    page.get_by_role("link", name="Previous").click()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(page).to_have_title(re.compile("Alpha Two"))
+    expect(beta_toggle).to_have_attribute("aria-expanded", "true")
+
+    outline.get_by_role("link", name="Alpha One").click()
+    expect(page).to_have_url(_item_url(live_server, course, 1))
+    expect(page).to_have_title(re.compile("Alpha One"))
+    expect(page.locator("#outline-row-1 [aria-current='page']")).to_have_count(1)
+
+    page.go_back()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(page).to_have_title(re.compile("Alpha Two"))
+    page.go_forward()
+    expect(page).to_have_url(_item_url(live_server, course, 1))
+    expect(page).to_have_title(re.compile("Alpha One"))
+
+    assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"

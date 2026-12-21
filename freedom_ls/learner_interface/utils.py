@@ -680,6 +680,38 @@ def current_entry(course_index: list[dict]) -> dict | None:
     return None
 
 
+def outline_step_rows(
+    course_index: list[dict], indices: tuple[int, ...]
+) -> list[tuple[dict, dict | None]]:
+    """The rows a step between items changes, each with the part row it sits in.
+
+    One pair per index, in the order given. A part row is listed once, with the first
+    row that sits in it, so a step inside one part sends its header once. An index that
+    is not an item row of this index returns an empty list, so a caller never renders
+    a step from a row it cannot name.
+    """
+    located: dict[int, tuple[dict, dict | None]] = {}
+    for entry in course_index:
+        if entry.get("type") == "COURSE_PART":
+            for child in entry.get("children", []):
+                located[child["index"]] = (child, entry)
+        elif "index" in entry:
+            located[entry["index"]] = (entry, None)
+    if any(index not in located for index in indices):
+        return []
+    steps: list[tuple[dict, dict | None]] = []
+    listed_parts: list[dict] = []
+    for index in indices:
+        row, part = located[index]
+        if part is not None:
+            if any(part is listed for listed in listed_parts):
+                part = None
+            else:
+                listed_parts.append(part)
+        steps.append((row, part))
+    return steps
+
+
 def item_rows(course_index: list[dict]) -> list[dict]:
     """The item rows in the order the learner reads the outline.
 

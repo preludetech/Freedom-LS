@@ -152,8 +152,34 @@ would mean restructuring the grid, and would put the footer back inside
     panel's open / scroll / Alpine state survives the swap.
     {% endcomment %}
     {% if not hide_outline_panel %}
+    {% if partial_step_rows %}
+    {% comment %}
+    A boosted step between two items of the course sends only what changed: the pieces of the
+    outline that are not rows, and the rows and part headers of the item left and the item
+    entered. Each swaps into its twin by id; the part's <li> is never replaced, so a part the
+    learner opened stays open and the outline keeps its scroll position.
+    {% endcomment %}
+    <div id="outline-header" class="contents" hx-swap-oob="true">{% include "learner_interface/partials/course_toc_header.html" %}</div>
+    <div id="outline-reference" class="contents" hx-swap-oob="true">{% reference_link %}</div>
+    <div id="outline-revision" class="contents" hx-swap-oob="true">{% include "learner_interface/partials/course_toc_revision.html" %}</div>
+    <div id="outline-pause" class="contents" hx-swap-oob="true">{% include "learner_interface/partials/course_pause_link.html" %}</div>
+    {% for step_row, step_part in partial_step_rows %}
+        {% if step_part %}
+            {% with child=step_part %}
+                {% include "learner_interface/partials/course_minimal_toc.html#outline-part-header" with row_ids=True oob=True %}
+            {% endwith %}
+        {% endif %}
+        {% with child=step_row %}
+            {% if step_row.child_position %}
+                {% include "learner_interface/partials/course_minimal_toc.html#outline-part-child-row" with row_ids=True oob=True %}
+            {% else %}
+                {% include "learner_interface/partials/course_minimal_toc.html#outline-item-row" with row_ids=True oob=True %}
+            {% endif %}
+        {% endwith %}
+    {% endfor %}
+    {% else %}
     <div id="course-toc-region">
-        {% include "learner_interface/partials/course_toc_header.html" %}
+        <div id="outline-header" class="contents">{% include "learner_interface/partials/course_toc_header.html" %}</div>
 
         {% comment %}
         An ended learner whose policy keeps no outline gets an empty index: the
@@ -172,12 +198,13 @@ would mean restructuring the grid, and would put the footer back inside
         still shows its reference material. Its rows sit in their own
         <nav aria-label="Reference">, apart from the "Course outline" nav.
         {% endcomment %}
-        {% reference_link %}
+        <div id="outline-reference" class="contents">{% reference_link %}</div>
 
-        {% include "learner_interface/partials/course_toc_revision.html" %}
+        <div id="outline-revision" class="contents">{% include "learner_interface/partials/course_toc_revision.html" %}</div>
 
-        {% include "learner_interface/partials/course_pause_link.html" %}
+        <div id="outline-pause" class="contents">{% include "learner_interface/partials/course_pause_link.html" %}</div>
     </div>
+    {% endif %}
     {% endif %}
 {% endblock navigation_content %}
 
@@ -187,5 +214,5 @@ boosted swap replaces it and the component on it outlives every step.
 {% endcomment %}
 {% block overlays %}
     {{ block.super }}
-    <div id="player-status" x-data="playerSteps" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
+    <div id="player-status" x-data="playerSteps" x-on:htmx:before-request.document="rememberOutlineStep" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
 {% endblock overlays %}

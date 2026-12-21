@@ -72,6 +72,7 @@ from freedom_ls.learner_interface.utils import (
     index_for_collection_item,
     next_deadline_card,
     next_entry,
+    outline_step_rows,
     outstanding_items,
     previous_entry,
     reached_entry,
@@ -1424,3 +1425,44 @@ def test_reached_entry_passes_over_a_row_without_a_url():
     openable = _reached_row(READY, "ready")
 
     assert reached_entry([unopenable, openable]) == openable
+
+
+@pytest.mark.django_db
+def test_outline_step_rows_pairs_each_row_with_its_part_and_lists_a_part_once(
+    part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
+) -> None:
+    course, _, _, _, _ = part_and_topic_course
+    rows = get_course_index(UserFactory(), course, can_access_content=False)
+
+    steps = outline_step_rows(rows, (1, 2))
+
+    assert [(row["index"], part is not None) for row, part in steps] == [
+        (1, True),
+        (2, False),
+    ]
+    assert steps[0][1] is rows[0]
+
+
+@pytest.mark.django_db
+def test_outline_step_rows_gives_a_top_level_row_no_part(
+    part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
+) -> None:
+    course, _, _, _, _ = part_and_topic_course
+    rows = get_course_index(UserFactory(), course, can_access_content=False)
+
+    steps = outline_step_rows(rows, (2, 3))
+
+    assert [(row["index"], part is not None) for row, part in steps] == [
+        (2, True),
+        (3, False),
+    ]
+
+
+@pytest.mark.django_db
+def test_outline_step_rows_returns_nothing_for_an_index_that_is_not_a_row(
+    part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
+) -> None:
+    course, _, _, _, _ = part_and_topic_course
+    rows = get_course_index(UserFactory(), course, can_access_content=False)
+
+    assert outline_step_rows(rows, (99, 1)) == []

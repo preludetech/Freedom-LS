@@ -83,8 +83,7 @@ document.addEventListener("alpine:init", () => {
             // collapsed elsewhere keeps its stored state, and this auto-expand
             // does not clobber their choices.
             if (this.$el.dataset.containsCurrent === "true") {
-                this.expanded = true;
-                this._scrollCurrentIntoView();
+                this.openForCurrent();
             }
             // A page that lists every part open (the reference listing) opens
             // them on load, again without writing to localStorage.
@@ -94,9 +93,16 @@ document.addEventListener("alpine:init", () => {
             this.$watch("expanded", () => this._updateUI());
             this.$nextTick(() => this._updateUI());
         },
+        // Opens the part because it holds the current item, without writing to
+        // localStorage. Also the x-init of a part header a boosted step swaps in
+        // out of band when the step enters this part.
+        openForCurrent() {
+            this.expanded = true;
+            this._scrollCurrentIntoView();
+        },
         _scrollCurrentIntoView() {
             this.$nextTick(() => {
-                const current = this.$el.querySelector('[aria-current="page"]');
+                const current = this.$root.querySelector('[aria-current="page"]');
                 if (current) current.scrollIntoView({ block: "nearest" });
             });
         },
@@ -140,13 +146,23 @@ document.addEventListener("alpine:init", () => {
     // keyboard or screen-reader user lands on the new page. Previous, Next and
     // mark-complete keep the focus handling they already have; only a request
     // that began inside the outline moves it.
+    //
+    // Whether a request began in the outline is read when it starts: a step swaps the
+    // outline's rows in place, so by the time it settles the link that was clicked has
+    // left the document and no longer sits inside the outline.
     Alpine.data("playerSteps", () => ({
-        focusMainAfterOutlineStep(event) {
-            const source = event.detail && event.detail.requestConfig
-                ? event.detail.requestConfig.elt
-                : null;
-            if (!source || !source.closest) return;
-            if (!source.closest('#course-toc-region, nav[aria-label="Reference topics"]')) return;
+        fromOutline: false,
+        rememberOutlineStep(event) {
+            const source = event.detail ? event.detail.elt : null;
+            this.fromOutline = Boolean(
+                source &&
+                    source.closest &&
+                    source.closest('#course-toc-region, nav[aria-label="Reference topics"]'),
+            );
+        },
+        focusMainAfterOutlineStep() {
+            if (!this.fromOutline) return;
+            this.fromOutline = false;
             const main = document.getElementById("main-content");
             if (main) main.focus({ preventScroll: true });
         },

@@ -92,7 +92,7 @@ page, or the ids repeat. oob adds hx-swap-oob so a row sent alone replaces its t
 {% endcomment %}
 {% partialdef outline-part-header %}
     <button {% if row_ids %}id="outline-part-{{ child.position }}"{% endif %}
-            {% if oob %}hx-swap-oob="true"{% endif %}
+            {% if oob %}hx-swap-oob="true"{% if child.contains_current %} data-contains-current="true" x-init="openForCurrent"{% endif %}{% endif %}
             x-on:click="toggleExpanded"
             x-bind:aria-expanded="expanded"
             class="flex items-center justify-between gap-2 w-full text-left hover:text-primary transition-colors cursor-pointer">
