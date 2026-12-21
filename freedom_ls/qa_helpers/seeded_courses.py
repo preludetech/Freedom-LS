@@ -70,6 +70,7 @@ class QuestionSpec:
     explanation: str = ""
     type: str = QuestionType.MULTIPLE_CHOICE
     group: str = ""
+    required: bool = True
 
 
 @dataclass(frozen=True)
@@ -264,7 +265,7 @@ def _ensure_question(
         )
     question.question = spec.text
     question.type = spec.type
-    question.required = True
+    question.required = spec.required
     question.explanation = spec.explanation
     question.group = spec.group
     question.save()
@@ -1835,3 +1836,73 @@ def ensure_loading_dock_course(site: Site) -> Course:
     for order, member in enumerate(course_children):
         _place(site, course, member, order)
     return cast(Course, Course._base_manager.get(pk=course.pk))
+
+
+INCIDENT_REPORTING_TITLE = "Incident Reporting"
+INCIDENT_REPORTING_SLUG = "incident-reporting"
+INCIDENT_REPORT_FORM_SLUG = f"{INCIDENT_REPORTING_SLUG}-report"
+
+_INCIDENT_PAGES = (
+    (
+        "What happened",
+        (
+            QuestionSpec("Where did it happen?", (), type=QuestionType.SHORT_TEXT),
+            QuestionSpec("Describe what happened.", (), type=QuestionType.LONG_TEXT),
+            QuestionSpec(
+                "Was anyone hurt?",
+                (
+                    OptionSpec("No one", None),
+                    OptionSpec("Minor, first aid given", None),
+                    OptionSpec("A doctor was needed", None),
+                ),
+            ),
+            QuestionSpec(
+                "Attach a photo of the scene.", (), type=QuestionType.FILE_UPLOAD
+            ),
+        ),
+    ),
+    (
+        "Follow-up",
+        (
+            QuestionSpec(
+                "What should change so it does not happen again?",
+                (),
+                type=QuestionType.LONG_TEXT,
+                required=False,
+            ),
+        ),
+    ),
+)
+
+
+def ensure_incident_reporting(site: Site) -> tuple[Course, Form]:
+    """A course with one unscored form, the incident report, holding a text, a
+    choice, a file upload and an optional question a learner may skip.
+
+    Not named ``ensure_*_course``: `qa_create_seeded_courses` builds every one
+    of those, and this course exists only for the form answers flow.
+    """
+    course = _ensure_course(
+        site,
+        INCIDENT_REPORTING_TITLE,
+        INCIDENT_REPORTING_SLUG,
+        description="How to report a workplace incident so it can be followed up.",
+    )
+    report = _ensure_form(
+        site,
+        INCIDENT_REPORT_FORM_SLUG,
+        "Incident Report",
+        FormStrategy.UNSCORED,
+        quiz_pass_percentage=None,
+        quiz_show_incorrect=None,
+    )
+    _ensure_questions(site, report, _INCIDENT_PAGES)
+    topic = _ensure_topic(
+        site,
+        f"{INCIDENT_REPORTING_SLUG}-what-to-report",
+        "What to Report",
+        "# What to report\n\nReport every injury, near miss and damaged equipment.",
+    )
+    _place(site, course, topic, 0)
+    _place(site, course, report, 1)
+    return cast(Course, Course._base_manager.get(pk=course.pk)), report

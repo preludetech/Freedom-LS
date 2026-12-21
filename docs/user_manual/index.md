@@ -21,6 +21,7 @@ explanations the task pages rely on.
 ## Learner progress
 
 - [How to follow a learner's progress](educator/follow-a-learners-progress.md): See how far a learner is through each course, when they completed each topic and quiz, and any at-risk flags.
+- [How to read a learner's form answers](educator/read-a-learners-form-answers.md): Read what a learner wrote, chose and attached when they submitted a form such as a survey or a report, and download a file they attached.
 - [About learner progress and at-risk flags](reference/about-learner-progress-and-at-risk-flags.md): How progress, status and completion dates are worked out, and what each at-risk flag means.
 
 ## Courses and content

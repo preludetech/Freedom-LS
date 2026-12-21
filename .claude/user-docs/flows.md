@@ -174,6 +174,19 @@
 - Concepts:
   - reference/about-learner-progress-and-at-risk-flags.md | how progress, status and at-risk flags are worked out
 
+## read-a-learners-form-answers
+
+- Topic: Learner progress
+- Focus: Open one learner's submitted form from the Form answers panel on their course page, read each answer, and download a file they attached; not quiz attempts, and not the roles that give access to questions.
+- Seed: uv run python manage.py qa_create_form_answers_scenario
+- Start: /educator/organisations/your-brand/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/read-a-learners-form-answers.md
+- Uses:
+  - ada | follow-a-learners-progress
+
 ## message-a-learner
 
 - Topic: Messaging
