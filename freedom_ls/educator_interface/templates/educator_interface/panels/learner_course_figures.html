@@ -3,9 +3,9 @@
 
 {% comment %}
 One learner's standing on one course: the status and at-risk badges the
-learner's Courses tab row shows, above the course's four figures, and its
+learner's Courses tab row shows, above the course's figures as an inline definition list, with its
 learning time when it records any. The quiz minimum sits under the learning
-time rather than beside it, so the figure stays short on a phone.
+time, and the last completed item's title under its date.
 A course with several runs names the run and how it started, and an earlier
 run carries the Earlier run badge, and an inactive registration the Inactive
 badge in place of it. Required context: detail (LearnerCourseDetail), inactive_status_badge. Optional: paused, truthy when the viewer may see deadlines and the course is paused.
@@ -22,16 +22,20 @@ badge in place of it. Required context: detail (LearnerCourseDetail), inactive_s
             {% if not detail.is_active %}<div><c-panel-status-badge :badge="inactive_status_badge" data-testid="inactive-badge" /></div>{% endif %}
             {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags paused=paused %}
         </div>
-        <c-panel-stat-row variant="inline">
-            <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />
-            <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />
-            <c-panel-stat-tile variant="inline" label="Quizzes passed" value="{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}" />
+        <c-panel-definition-list layout="inline">
+            <c-panel-definition-row label="Progress">{{ detail.completion_percentage }}%</c-panel-definition-row>
+            <c-panel-definition-row label="Items completed">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
+            <c-panel-definition-row label="Quizzes passed">{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}</c-panel-definition-row>
             {% if detail.learning_seconds is not None %}
-                <c-panel-stat-tile variant="inline" label="Learning time" value="{{ detail.learning_seconds|learning_duration_text }}" sub="{% if detail.quiz_minimum_seconds is not None %}Quiz minimum {{ detail.quiz_minimum_seconds|learning_duration_text }}{% endif %}" />
+                <c-panel-definition-row label="Learning time">
+                    {{ detail.learning_seconds|learning_duration_text }}
+                    {% if detail.quiz_minimum_seconds is not None %}<span class="block text-muted">Quiz minimum {{ detail.quiz_minimum_seconds|learning_duration_text }}</span>{% endif %}
+                </c-panel-definition-row>
             {% endif %}
-            <c-panel-stat-tile variant="inline" label="Last completed" :sub="detail.last_completed_title">
-                <c-slot name="value_content">{% if detail.last_completed_at %}<c-date :value="detail.last_completed_at" />{% else %}Nothing yet{% endif %}</c-slot>
-            </c-panel-stat-tile>
-        </c-panel-stat-row>
+            <c-panel-definition-row label="Last completed">
+                {% if detail.last_completed_at %}<c-date :value="detail.last_completed_at" />{% else %}Nothing yet{% endif %}
+                {% if detail.last_completed_title %}<span class="block text-muted">{{ detail.last_completed_title }}</span>{% endif %}
+            </c-panel-definition-row>
+        </c-panel-definition-list>
     </div>
 {% endblock panel_body %}

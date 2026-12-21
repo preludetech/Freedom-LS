@@ -242,7 +242,8 @@ def test_the_figures_panel_shows_the_badges_and_the_four_figures(
 
     text = _text(document)
     assert "Failed most recent quiz" in text
-    assert [_text(term) for term in document.cssselect("main dl dt")][:4] == [
+    (figures,) = document.cssselect("section[data-panel='figures']")
+    assert [_text(term) for term in figures.cssselect("dl dt")] == [
         "Progress",
         "Items completed",
         "Quizzes passed",
@@ -1025,6 +1026,38 @@ def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
 
     (figures,) = document.cssselect("section[data-panel='figures']")
     assert "Learning time 5 minutes Quiz minimum 30 minutes" in _text(figures)
+
+
+def test_the_figures_are_an_inline_definition_list_in_body_text_size(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+    topic = TopicFactory(title="Weights")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=topic, order=0
+    )
+    topic_progress(record, topic, complete_time=timezone.now())
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (figures,) = document.cssselect("section[data-panel='figures']")
+    assert not figures.cssselect(".panel-stat-tile, [class*='panel-stat']")
+    assert [_text(term) for term in figures.cssselect("dl dt")] == [
+        "Progress",
+        "Items completed",
+        "Quizzes passed",
+        "Learning time",
+        "Last completed",
+    ]
+    last_completed = figures.cssselect("dl dd")[-1]
+    assert "Weights" in _text(last_completed)
+    (definition_list,) = figures.cssselect("dl")
+    markup = lxml.html.tostring(definition_list, encoding="unicode")
+    for size in ("text-2xl", "text-xl", "text-lg"):
+        assert size not in markup
 
 
 def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(
