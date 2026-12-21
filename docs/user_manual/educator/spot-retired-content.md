@@ -140,11 +140,12 @@ What retiring changes in the numbers:
 
    *As Amara Okafor: Back on the shelf ×2 means two learners chose it on the retired question.*
 
-   On a phone: swipe the table to the left to reach **Incorrect answers chosen**.
+   On a phone: each question shows as a card, with **Incorrect answers chosen** and **Got it
+   wrong** under the question.
 
-   ![The quiz confusions table on a phone, swiped to the left. The chip Back on the shelf, Retired, ×2 is outlined.](../images/educator-spot-retired-content-04-phone.png)
+   ![The quiz confusions on a phone, one card per question. The chip Back on the shelf, Retired, ×2 is outlined.](../images/educator-spot-retired-content-04-phone.png)
 
-   *As Amara Okafor, on a phone: the wrong answer sits beside the question.*
+   *As Amara Okafor, on a phone: the wrong answer sits under the question.*
 
 ## Check a learner's courses
 
