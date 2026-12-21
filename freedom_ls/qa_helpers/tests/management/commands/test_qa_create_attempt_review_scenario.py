@@ -29,6 +29,7 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
     Learner,
+    LearnerCourseRegistration,
 )
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario import (
@@ -177,6 +178,16 @@ def test_the_first_learner_is_in_a_cohort_registered_for_the_course(
 
     assert CohortCourseRegistration.objects.filter(
         course=course, cohort__in=cohorts
+    ).exists()
+
+
+def test_the_first_learner_holds_the_course_through_the_cohort_only(
+    seeded: Site,
+) -> None:
+    """A second, individual registration would list the course twice on the learner's
+    Courses tab, one of the two never started."""
+    assert not LearnerCourseRegistration.objects.filter(
+        learner__user__email=L1.email, course__slug=COURSE_SLUG
     ).exists()
 
 

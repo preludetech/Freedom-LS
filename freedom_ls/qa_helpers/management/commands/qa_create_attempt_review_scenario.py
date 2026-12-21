@@ -15,7 +15,7 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 2. The admin (demodev@email.com) as organisation admin of Your Brand
    and of Northwind Logistics.
-3. Learner L1 in Your Brand, registered individually, with:
+3. Learner L1 in Your Brand, a member of cohort C1, with:
    three completed sittings of Quiz A (failed, passed, one with the optional
    dropdown left unanswered) and one in progress, each served a paper whose
    page, question and option order differs from the authored order; a legacy
@@ -26,7 +26,7 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
    completed Quiz A sitting.
 5. Cohorts C1 and C2 in Your Brand, both registered on the
    course; a learner in each (the C2 one is L3) with one completed Quiz A
-   sitting; L1 is also a member of C1; educator E holding ``cohort_viewer`` on C1
+   sitting; L1 is a member of C1; educator E holding ``cohort_viewer`` on C1
    only.
 
 Every sitting goes through ``get_or_create_incomplete`` (so it has its
@@ -798,7 +798,6 @@ def _seed_and_report(site: Site) -> None:
             site, spec.email, spec.first_name, spec.last_name
         )
 
-    _register_individually(users[L1.label], first_org, course, site)
     _register_individually(users[L2.label], second_org, course, site)
     c1 = _ensure_cohort(site, first_org, C1_NAME)
     c2 = _ensure_cohort(site, first_org, C2_NAME)
