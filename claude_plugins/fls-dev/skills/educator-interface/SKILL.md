@@ -179,11 +179,12 @@ opens its quick view.
   ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
   place. Edit roles and Deactivate staff member take the last column, and each names its object.
 - Who added a role, and when, is in the staff member's quick view, not the row.
-- A cohort's Staff list has one row per person. A person with a cohort role on the cohort shows
-  that role with its Edit roles and Remove from cohort buttons, and their organisation roles are
-  left off the row. A person who reaches the cohort only through organisation roles shows those
-  roles by name, comma-separated ("Mark moderator, Organisation admin"), with no buttons, no note
-  saying they are set for the whole organisation and no link to Staff.
+- A cohort's Staff list shows every role that reaches the cohort, one row per person, and edits
+  only cohort roles. The row names the person's cohort role on the cohort first, then each
+  organisation role that reaches it, comma-separated ("Cohort admin, Mark moderator"). Edit roles
+  and Remove from cohort show only when the person holds a cohort role there, and act on that role
+  alone. Organisation roles are read-only here: no buttons for them, no note saying they are set for
+  the whole organisation and no link to Staff.
 - A role confirm dialog states the role's description and its scope, and nothing more.
 - With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
   The person then presses a match, or Next for a typed address. The dialog has no hidden first
@@ -308,8 +309,8 @@ cannot open, so for them the notification carries no link.
 
 What QA checks in a screenshot of an educator page, on top of the panel framework's checklist.
 
-- A cohort's Staff list shows each person on one row: a cohort role with its buttons, or the
-  person's organisation roles comma-separated with none.
+- A cohort's Staff list shows each person on one row naming every role that reaches the cohort,
+  cohort role first; only a row with a cohort role has Edit roles and Remove from cohort.
 - Each instance-page action sits where the Placement table puts it; a Settings tab holds only
   actions that have no home beside the thing they change.
 - A log or History table has sort headers and the Who, What and When filters; Who lists only
