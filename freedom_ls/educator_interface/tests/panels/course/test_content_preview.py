@@ -3369,3 +3369,21 @@ def test_the_reference_panels_preview_comments_through_the_reference_actions(
     assert "/__panels/reference/__actions/content_comments" in list_element.get(
         "hx-get", ""
     )
+
+
+@pytest.mark.django_db
+def test_a_preview_separates_its_comments_section_from_the_content_above(
+    staff_client: Client,
+) -> None:
+    """The comments section keeps its top border where content sits above it."""
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    item = _place(course, TopicFactory(title="Intro"))
+
+    response = _preview_get(staff_client, organisation, course, f"item={item.pk}")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (section,) = document.cssselect(
+        "section[aria-labelledby='content-comments-heading']"
+    )
+    assert "border-t" in section.get("class", "").split()

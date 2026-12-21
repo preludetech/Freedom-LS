@@ -1155,3 +1155,21 @@ def test_listing_comments_costs_the_same_queries_however_many_replies_there_are(
 
     count_queries(1)
     assert count_queries(1) == count_queries(8)
+
+
+def test_the_standalone_comments_dialog_has_no_divider_above_its_section(
+    staff_client: Client,
+) -> None:
+    """The dialog's section sat under a top border and padding that only
+    separate it from Preview content, leaving a rule beneath the header."""
+    course, _topic, item = _course_with_topic("Intro")
+
+    response = staff_client.get(f"{_list_url(course)}?item={item}", **HTMX)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (section,) = document.cssselect(
+        "section[aria-labelledby='content-comments-heading']"
+    )
+    classes = section.get("class", "").split()
+    assert "border-t" not in classes
+    assert "pt-6" not in classes
