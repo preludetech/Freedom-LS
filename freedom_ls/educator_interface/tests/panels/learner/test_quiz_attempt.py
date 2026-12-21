@@ -740,7 +740,7 @@ def test_a_waiting_learner_shows_the_standing_and_when_the_next_attempt_opens(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Attempts (current standing)"] == "1 of 3 used, 2 left"
+    assert rows["Attempts (current standing)"] == "1 of 3 used"
     assert "Next attempt opens" in rows
 
 

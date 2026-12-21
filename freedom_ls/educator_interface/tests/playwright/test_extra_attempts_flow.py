@@ -121,9 +121,7 @@ def test_staff_give_an_extra_attempt_and_the_summary_reads_the_raised_allowance(
     modal.get_by_role("button", name="Give extra attempts").click()
     expect(modal).to_be_hidden()
 
-    expect(standing.locator("xpath=following-sibling::dd")).to_have_text(
-        "2 of 3 used, 1 left"
-    )
+    expect(standing.locator("xpath=following-sibling::dd")).to_have_text("2 of 3 used")
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)
@@ -157,9 +155,7 @@ def test_staff_end_a_running_retry_wait_while_giving_an_extra_attempt(
     expect(modal).to_be_hidden()
 
     standing = summary.locator("dt", has_text="Attempts (current standing)")
-    expect(standing.locator("xpath=following-sibling::dd")).to_have_text(
-        "2 of 3 used, 1 left"
-    )
+    expect(standing.locator("xpath=following-sibling::dd")).to_have_text("2 of 3 used")
     assert ExtraAttemptEntry.objects.get().waives_wait_after == MAX_ATTEMPTS
 
 

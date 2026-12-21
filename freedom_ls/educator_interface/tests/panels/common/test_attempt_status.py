@@ -24,8 +24,8 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
         pytest.param(
             AttemptDecision(used=2, max_attempts=3, left=1),
             2,
-            AttemptStatusLines("2 of 3 used", left_text="1 left"),
-            id="capped-with-attempts-left",
+            AttemptStatusLines("2 of 3 used"),
+            id="capped",
         ),
         pytest.param(
             AttemptDecision(used=2, max_attempts=0, left=None),
@@ -36,7 +36,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
         pytest.param(
             AttemptDecision(used=1, max_attempts=3, left=2),
             4,
-            AttemptStatusLines("1 of 3 used", left_text="2 left"),
+            AttemptStatusLines("1 of 3 used"),
             id="capped-shows-the-decisions-own-count",
         ),
         pytest.param(
@@ -69,8 +69,8 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
                 refusal=AttemptRefusal.WAITING,
             ),
             1,
-            AttemptStatusLines("1 of 3 used", left_text="2 left", opens_at=OPENS_AT),
-            id="waiting-with-a-cap-shows-left-and-when-it-opens",
+            AttemptStatusLines("1 of 3 used", opens_at=OPENS_AT),
+            id="waiting-with-a-cap-shows-when-it-opens",
         ),
         pytest.param(
             AttemptDecision(
@@ -106,9 +106,9 @@ def test_attempt_status_lines(
     ("lines", "expected"),
     [
         pytest.param(
-            AttemptStatusLines("2 of 3 used", left_text="1 left"),
-            "2 of 3 used, 1 left",
-            id="attempts-left",
+            AttemptStatusLines("2 of 3 used"),
+            "2 of 3 used",
+            id="capped",
         ),
         pytest.param(
             AttemptStatusLines(

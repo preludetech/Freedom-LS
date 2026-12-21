@@ -355,7 +355,7 @@ def test_the_attempts_cell_of_a_waiting_quiz_shows_left_and_when_the_next_attemp
         _panel(document, "learner_course_quizzes-table"), "Waiting quiz"
     )
     (opens,) = cell.cssselect("time")
-    assert _text(cell).startswith("1 of 3 used 2 left Next attempt opens ")
+    assert _text(cell).startswith("1 of 3 used Next attempt opens ")
     assert (
         opens.get("datetime")
         == (NOW + timedelta(minutes=WAIT_MINUTES - 10)).isoformat()
@@ -379,7 +379,7 @@ def test_the_quiz_cards_show_the_spent_badge_and_the_waiting_line(
         "3 of 3 used No attempts left"
     ]
     (waiting,) = [value for value in values if value.startswith("1 of 3 used")]
-    assert waiting.startswith("1 of 3 used 2 left Next attempt opens ")
+    assert waiting.startswith("1 of 3 used Next attempt opens ")
 
 
 @time_machine.travel(NOW, tick=False)
@@ -416,30 +416,18 @@ def _quiz_result(attempt_status: AttemptDecision | None) -> QuizResult:
     )
 
 
-def test_a_capped_quiz_row_reads_used_of_the_cap_and_how_many_are_left() -> None:
+def test_a_capped_quiz_row_reads_used_of_the_cap() -> None:
     row = _quiz_row(_quiz_result(AttemptDecision(used=2, max_attempts=3, left=1)), {})
 
     assert row.attempt_status_lines is not None
-    assert (
-        row.attempt_status_lines.first_line,
-        row.attempt_status_lines.left_text,
-    ) == (
-        "2 of 3 used",
-        "1 left",
-    )
+    assert row.attempt_status_lines.first_line == "2 of 3 used"
 
 
 def test_a_quiz_that_is_not_attempt_limited_row_reads_the_plain_count() -> None:
     row = _quiz_row(_quiz_result(None), {})
 
     assert row.attempt_status_lines is not None
-    assert (
-        row.attempt_status_lines.first_line,
-        row.attempt_status_lines.left_text,
-    ) == (
-        "2",
-        None,
-    )
+    assert row.attempt_status_lines.first_line == "2"
 
 
 def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
@@ -453,7 +441,7 @@ def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6] == "2 of 3 used 1 left"
+    assert quiz_row[-6] == "2 of 3 used"
 
 
 def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
@@ -474,7 +462,7 @@ def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6] == "2 of 3 used 1 left"
+    assert quiz_row[-6] == "2 of 3 used"
 
 
 def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
@@ -1360,7 +1348,7 @@ def test_a_give_from_a_row_reloads_the_page_with_the_raised_count(
     document = _page(client, organisation, record)
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
     assert response.status_code == 204
-    assert quiz_row[-6] == "2 of 3 used 1 left"
+    assert quiz_row[-6] == "2 of 3 used"
 
 
 def _quiz_page_with_failed_quizzes(

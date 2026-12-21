@@ -406,7 +406,7 @@ def test_after_a_give_the_review_standing_row_shows_the_raised_allowance() -> No
         )
         for row in panel.cssselect("dl > div")
     }
-    assert rows["Attempts (current standing)"] == "2 of 3 used, 1 left"
+    assert rows["Attempts (current standing)"] == "2 of 3 used"
 
 
 @pytest.mark.parametrize("count", ["0", "6", "", "many"])

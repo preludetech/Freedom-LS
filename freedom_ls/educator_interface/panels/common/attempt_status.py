@@ -18,7 +18,6 @@ class AttemptStatusLines:
     """An attempt status as the lines an educator page prints, top to bottom."""
 
     first_line: str
-    left_text: str | None = None
     badge: StatusBadge | None = None
     opens_at: datetime | None = None
 
@@ -51,7 +50,6 @@ def attempt_status_lines(
         return AttemptStatusLines(first_line)
     return AttemptStatusLines(
         first_line,
-        left_text=f"{decision.left} left" if capped else None,
         # Set only while a wait runs.
         opens_at=decision.opens_at,
     )
@@ -62,6 +60,4 @@ def attempt_status_text(lines: AttemptStatusLines) -> str:
     badge nor a second line."""
     if lines.badge is not None:
         return f"{lines.first_line}, {lines.badge.label.lower()}"
-    if lines.left_text:
-        return f"{lines.first_line}, {lines.left_text}"
     return lines.first_line
