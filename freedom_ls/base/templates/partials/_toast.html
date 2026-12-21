@@ -4,6 +4,8 @@ A single toast element. Caller passes:
   - uid: unique hex id; becomes id="toast-{{ uid }}"
   - oob_target: e.g. "beforeend:#toast-region-polite", or None for non-OOB
   - style: the `toast_style` result for the message (severity, icon, icon_class)
+  - text_slot: true on the empty cards that page JS clones; marks the text
+    paragraph with `data-toast-text` so the script can fill it as text
 
 A message tagged `persistent` carries `data-persistent`, so the toast has no dismiss timer.
 
@@ -35,7 +37,7 @@ message.
         <c-icon name="{{ style.icon }}" class="size-5 {{ style.icon_class }}" />
     </div>
     <div class="flex-1 min-w-0">
-        <p class="text-sm font-medium leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:hover:text-primary-hover">{{ message.message|default:message }}</p>
+        <p {% if text_slot %}data-toast-text {% endif %}class="text-sm font-medium leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:hover:text-primary-hover">{{ message.message|default:message }}</p>
     </div>
     <button x-on:click="dismiss"
             type="button"

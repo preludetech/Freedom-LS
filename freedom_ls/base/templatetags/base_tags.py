@@ -67,6 +67,15 @@ def toast_style(message_or_severity: Message | str) -> ToastStyle:
     return _TOAST_STYLES["info"]
 
 
+@register.simple_tag
+def toast_styles() -> list[ToastStyle]:
+    """The style of every toast severity, for the cards page JS can raise.
+
+    Usage: {% toast_styles as styles %}
+    """
+    return list(_TOAST_STYLES.values())
+
+
 @register.simple_tag(takes_context=True)
 def canonical_url(context: template.Context) -> str:
     """Absolute URL for the current page, with the query string stripped.

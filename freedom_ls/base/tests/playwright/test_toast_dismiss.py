@@ -155,3 +155,88 @@ def test_persistent_warning_outlasts_the_warning_timeout_and_closes_on_demand(
     escaped.get_by_role("button", name="Dismiss notification").focus()
     page.keyboard.press("Escape")
     expect(escaped).to_have_count(0)
+
+
+def _raise_toast(page: Page, detail: dict[str, object]) -> None:
+    page.evaluate(
+        "(detail) => window.dispatchEvent(new CustomEvent('show-toast', {detail}))",
+        detail,
+    )
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_a_browser_raised_toast_is_routed_to_its_region_and_shows_text_literally(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+    polite = page.locator("#toast-region-polite")
+    assertive = page.locator("#toast-region-assertive")
+
+    _raise_toast(page, {"message": "Plain warning", "severity": "warning"})
+    _raise_toast(
+        page, {"message": "Urgent warning", "severity": "warning", "assertive": True}
+    )
+    _raise_toast(page, {"message": "Broken", "severity": "error"})
+    _raise_toast(page, {"message": "<b>x</b>", "severity": "info"})
+
+    expect(polite.get_by_text("Plain warning")).to_be_visible()
+    expect(assertive.get_by_text("Urgent warning")).to_be_visible()
+    expect(assertive.get_by_text("Broken")).to_be_visible()
+    expect(polite.get_by_text("<b>x</b>")).to_be_visible()
+    assert polite.locator("b").count() == 0
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_a_persistent_browser_raised_toast_stays_until_closed(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+
+    _raise_toast(page, {"message": "Stays", "severity": "success", "persistent": True})
+    _raise_toast(page, {"message": "Goes", "severity": "success"})
+    stays = page.locator("#toast-region-polite").get_by_text("Stays")
+    expect(stays).to_be_visible()
+
+    expect(page.get_by_text("Goes")).to_have_count(0, timeout=6500)
+    expect(stays).to_be_visible()
+
+    page.locator("#toast-region-polite").get_by_role(
+        "button", name="Dismiss notification"
+    ).click()
+    expect(stays).to_have_count(0)
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_an_assertive_browser_raised_warning_does_not_count_against_the_polite_cap(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+
+    for i in range(5):
+        _raise_toast(
+            page,
+            {"message": f"Polite {i}", "severity": "info", "persistent": True},
+        )
+    _raise_toast(
+        page,
+        {
+            "message": "Assertive warning",
+            "severity": "warning",
+            "assertive": True,
+            "persistent": True,
+        },
+    )
+
+    expect(
+        page.locator("#toast-region-assertive").get_by_text("Assertive warning")
+    ).to_be_visible()
+    for i in range(5):
+        expect(
+            page.locator("#toast-region-polite").get_by_text(f"Polite {i}")
+        ).to_be_visible()

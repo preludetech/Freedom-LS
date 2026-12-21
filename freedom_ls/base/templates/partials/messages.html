@@ -15,6 +15,12 @@ Severity routing comes from the `toast_style` tag:
   error                         -> #toast-region-assertive
 
 A message tagged `persistent` stays until it is closed.
+
+Page JS raises a toast with a `show-toast` window event carrying
+{message, severity, persistent, assertive}. The `toastHost` component on the
+container clones the empty card from the <template> for that severity into
+its region. The templates sit outside both live regions so they are never
+announced.
 {% endcomment %}
 {% if oob %}
     {% comment %}
@@ -35,7 +41,9 @@ A message tagged `persistent` stays until it is closed.
     {% endfor %}
 {% else %}
     <div id="toast-container"
-         class="fixed inset-x-0 bottom-0 md:inset-x-auto md:right-4 md:left-auto md:bottom-4 z-50 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pr-[max(1rem,env(safe-area-inset-right))] md:max-w-sm pointer-events-none">
+         class="fixed inset-x-0 bottom-0 md:inset-x-auto md:right-4 md:left-auto md:bottom-4 z-50 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pr-[max(1rem,env(safe-area-inset-right))] md:max-w-sm pointer-events-none"
+         x-data="toastHost"
+         x-on:show-toast.window="raise">
         <div id="toast-region-polite"
              role="status"
              aria-live="polite"
@@ -64,5 +72,11 @@ A message tagged `persistent` stays until it is closed.
                 {% endif %}
             {% endfor %}
         </div>
+        {% toast_styles as styles %}
+        {% for style in styles %}
+            <template data-toast-template="{{ style.severity }}" data-region="{{ style.region }}">
+                {% include "partials/_toast.html" with message="" uid="template" oob_target=None style=style text_slot=True %}
+            </template>
+        {% endfor %}
     </div>
 {% endif %}

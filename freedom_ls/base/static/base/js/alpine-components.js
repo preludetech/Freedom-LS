@@ -484,6 +484,24 @@ document.addEventListener("alpine:init", () => {
     // toasts are already visible in the assertive region and this toast is
     // bound for the polite one, this toast is dropped silently. A persistent
     // toast counts toward the cap like any other.
+    // Raises a toast from page JS: window.dispatchEvent(new CustomEvent("show-toast",
+    //   {detail: {message, severity, persistent, assertive}})).
+    // The card is the server toast's own template; the text is set as text, never as
+    // HTML; assertive sends it to the assertive region whatever its severity.
+    Alpine.data("toastHost", () => ({
+        raise(event) {
+            const {message, severity = "info", persistent = false, assertive = false} = event.detail || {};
+            const template = this.$root.querySelector(`template[data-toast-template="${severity}"]`);
+            if (!template || !message) return;
+            const card = template.content.firstElementChild.cloneNode(true);
+            card.id = `toast-${crypto.randomUUID()}`;
+            card.querySelector("[data-toast-text]").textContent = message;
+            if (persistent) card.dataset.persistent = "";
+            const region = assertive ? "assertive" : template.dataset.region;
+            document.getElementById(`toast-region-${region}`).appendChild(card);
+        },
+    }));
+
     Alpine.data("toast", () => ({
         show: true,
         _timeoutId: null,

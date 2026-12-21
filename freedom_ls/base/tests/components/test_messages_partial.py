@@ -19,6 +19,11 @@ from django.utils.html import format_html
 from freedom_ls.base.middleware import PERSISTENT_TAG
 
 
+def _without_templates(html: str) -> str:
+    """The rendered partial minus the empty cards page JS clones."""
+    return re.sub(r"<template\b.*?</template>", "", html, flags=re.S)
+
+
 def _make_messages() -> list[Message]:
     return [
         Message(level=message_constants.SUCCESS, message="Saved"),
@@ -73,6 +78,7 @@ class TestMessagesPartialFullPage:
         )
 
         # Count toast elements and aria-atomic="true" occurrences.
+        html = _without_templates(html)
         toast_count = len(re.findall(r'id="toast-[0-9a-f]+"', html))
         atomic_count = html.count('aria-atomic="true"')
         assert toast_count == 5
@@ -125,7 +131,7 @@ class TestMessagesPartialFullPage:
             {"messages": [Message(level=message_constants.SUCCESS, message="Hi")]},
         )
 
-        buttons = re.findall(r"<button\b[^>]*>", html)
+        buttons = re.findall(r"<button\b[^>]*>", _without_templates(html))
         assert len(buttons) == 1
         assert re.search(r'aria-label="[^"]+"', buttons[0]) is not None
 
@@ -276,3 +282,63 @@ class TestPersistentAndLinkToasts:
         assert "<script>alert(1)</script>" not in html
         assert '<a href="/x">' not in html
         assert "&lt;script&gt;" in html
+
+
+@pytest.mark.django_db
+class TestBrowserRaisedToastTemplates:
+    SEVERITY_REGIONS = {
+        "debug": "polite",
+        "info": "polite",
+        "success": "polite",
+        "warning": "polite",
+        "error": "assertive",
+    }
+
+    def test_one_template_per_severity_sits_in_the_container_outside_both_regions(
+        self, mock_site_context: object
+    ) -> None:
+        html = render_to_string("partials/messages.html", {"messages": []})
+
+        container = html[html.index('id="toast-container"') :]
+        polite_start = container.index('id="toast-region-polite"')
+        assertive_start = container.index('id="toast-region-assertive"')
+        for severity, region in self.SEVERITY_REGIONS.items():
+            marker = f'data-toast-template="{severity}" data-region="{region}"'
+            assert html.count(marker) == 1
+            position = container.index(marker)
+            # Templates follow both regions, so a live region never holds them.
+            assert position > polite_start
+            assert position > assertive_start
+        assert "toastHost" in html
+        assert "show-toast.window" in html
+
+    def test_each_template_holds_an_empty_card_with_a_text_slot(
+        self, mock_site_context: object
+    ) -> None:
+        html = render_to_string("partials/messages.html", {"messages": []})
+
+        templates = re.findall(
+            r"<template data-toast-template.*?</template>", html, re.S
+        )
+        assert len(templates) == 5
+        for template in templates:
+            assert 'x-data="toast"' in template
+            assert re.search(r"<p[^>]*data-toast-text[^>]*>\s*</p>", template)
+
+    def test_the_templates_are_absent_in_oob_mode(
+        self, mock_site_context: object
+    ) -> None:
+        html = render_to_string(
+            "partials/messages.html", {"messages": _make_messages(), "oob": True}
+        )
+
+        assert "data-toast-template" not in html
+
+    def test_server_toasts_carry_no_text_slot_marker(
+        self, mock_site_context: object
+    ) -> None:
+        html = render_to_string(
+            "partials/messages.html", {"messages": _make_messages()}
+        )
+
+        assert "data-toast-text" not in _without_templates(html)

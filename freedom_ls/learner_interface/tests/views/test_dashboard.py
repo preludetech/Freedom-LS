@@ -1495,7 +1495,9 @@ def test_the_page_carries_exactly_one_status_region(mock_site_context):
 
     assert body.count('id="dashboard-section-status"') == 1
     # The toast container carries the page's other role="status", so the
-    # dashboard's own region is identified by aria-atomic.
+    # dashboard's own region is identified by aria-atomic. The toast
+    # templates page JS clones are not rendered cards.
+    body = re.sub(r"<template\b.*?</template>", "", body, flags=re.S)
     assert body.count('aria-atomic="true"') == 1
 
 

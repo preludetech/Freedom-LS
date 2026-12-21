@@ -29,6 +29,55 @@
     </section>
 
     <section class="space-y-2">
+        <h2 class="text-lg font-semibold">Browser-raised</h2>
+        <p class="text-sm text-muted">
+            Each button dispatches a <code>show-toast</code> window event.
+        </p>
+        <div class="flex flex-wrap gap-2">
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised success', severity: 'success'}}))">
+                success
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised info', severity: 'info'}}))">
+                info
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised warning', severity: 'warning'}}))">
+                warning
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised error', severity: 'error'}}))">
+                error
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised debug', severity: 'debug'}}))">
+                debug
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised persistent info', severity: 'info', persistent: true}}))">
+                persistent info
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised assertive warning', severity: 'warning', assertive: true}}))">
+                assertive warning
+            </button>
+            <button type="button"
+                    class="px-3 py-2 rounded bg-surface border border-border"
+                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: '<b>bold?</b> shown as text', severity: 'info'}}))">
+                &lt;b&gt; in text
+            </button>
+        </div>
+    </section>
+
+    <section class="space-y-2">
         <h2 class="text-lg font-semibold">Full-page render path</h2>
         <p class="text-sm text-muted">
             Each link queues messages then redirects to <code>/</code>.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -320,6 +321,8 @@ class TestHtmxMessagesMiddleware:
             request=request,
         )
 
+        # The toast templates page JS clones are not rendered toasts.
+        body = re.sub(r"<template\b.*?</template>", "", body, flags=re.S)
         assert body.count('data-severity="warning"') == 1
         assert "Heads up" in body
         assert "Brought back" not in body
