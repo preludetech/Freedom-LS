@@ -12,9 +12,11 @@ from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.deadlines.models import CoursePause
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
+    Learner,
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_learner_registrations_panel import (
     ACTIVE_COURSE_SLUG,
     COHORT_COURSE_SLUG,
@@ -108,6 +110,27 @@ def test_running_the_seed_twice_keeps_one_open_pause_and_one_registration_per_co
     assert (
         LearnerCourseRegistration._base_manager.filter(
             learner__user__email=DEFAULT_EMAIL
+        ).count()
+        == 4
+    )
+
+
+def test_every_registration_belongs_to_one_learner_in_the_default_organisation(
+    mock_site_context: Site,
+) -> None:
+    """The individual registrations used to go to a second learner of the same user in another organisation."""
+    _seed(mock_site_context)
+    with override_settings(FORCE_SITE_NAME=mock_site_context.name):
+        call_command("qa_create_learner_registrations_panel")
+
+    learners = Learner._base_manager.filter(user__email=DEFAULT_EMAIL)
+
+    assert [learner.organisation for learner in learners] == [
+        get_default_organisation(mock_site_context)
+    ]
+    assert (
+        LearnerCourseRegistration._base_manager.filter(
+            learner__user__email=DEFAULT_EMAIL, learner=learners.get()
         ).count()
         == 4
     )
