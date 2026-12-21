@@ -188,3 +188,81 @@ def test_edit_roles_dialog_cohort_rows_share_one_two_line_layout_on_a_phone(
             )
         )
     assert len(set(arrangements)) == 1, f"rows are laid out differently: {arrangements}"
+
+
+@requires_tailwind_bundle
+def test_edit_roles_dialog_cohort_rows_form_columns_from_a_tablet_up(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    """From 640px up each cohort row was its own wrapping flex row, so a name
+    too long for the space beside the select took the whole line and dropped
+    the select and Remove to a second line at the left, out of line with the
+    other rows. Names, selects and Removes now each share one column down the
+    list, a long name wraps inside its column, and each select and Remove sits
+    level with its name, a row added in the browser included."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    names = [
+        "Agri Cohort",
+        "Cross Border Freight Forwarding Operations And Customs Clearance Cohort",
+        "Bonded Warehouse Cohort",
+        "Supercalifragilisticexpialidocious" * 3,
+    ]
+    person = UserFactory(first_name="Pat", last_name="Person", email="pat@x.test")
+    assign_role(grantor, person, "organisation_staff_viewer", organisation)
+    for name in names:
+        assign_role(
+            grantor,
+            person,
+            "cohort_viewer",
+            CohortFactory(organisation=organisation, name=name),
+        )
+    CohortFactory(organisation=organisation, name="Late Addition Cohort")
+
+    for viewport in (DESKTOP, TABLET):
+        where = f"at {viewport['width']}x{viewport['height']}"
+        page.set_viewport_size(viewport)
+        page.goto(interface_url(live_server, organisation.slug, "staff"))
+        page.locator("#main-content").get_by_role(
+            "link", name="Edit roles for Pat Person", exact=True
+        ).locator("visible=true").first.click()
+        modal = page.locator("#app-modal")
+        expect(modal.get_by_text("Cohort roles", exact=True)).to_be_visible()
+        modal.get_by_role("button", name="Add cohort").click()
+        modal.get_by_role("button", name="Late Addition Cohort").click()
+        rows = modal.locator("[data-cohort-row]")
+        expect(rows).to_have_count(len(names) + 1)
+
+        geometry: list[dict[str, dict[str, float]]] = rows.evaluate_all(
+            """rows => rows.map(row => {
+                const rect = el => { const r = el.getBoundingClientRect();
+                    return {x: r.x, mid: r.y + r.height / 2}; };
+                return {
+                    name: rect(row.querySelector("span")),
+                    select: rect(row.querySelector("select")),
+                    remove: rect([...row.querySelectorAll("button")]
+                        .find(b => b.textContent.trim() === "Remove")),
+                };
+            })"""
+        )
+        lefts: dict[str, set[int]] = {"name": set(), "select": set(), "remove": set()}
+        for index, parts in enumerate(geometry):
+            label = f"row {index} {where}"
+            for control in ("select", "remove"):
+                assert abs(parts[control]["mid"] - parts["name"]["mid"]) <= 4, (
+                    f"{control} not level with name, {label}"
+                )
+            assert parts["name"]["x"] < parts["select"]["x"] < parts["remove"]["x"], (
+                f"order, {label}"
+            )
+            for column, box in parts.items():
+                lefts[column].add(round(box["x"]))
+        assert all(len(xs) == 1 for xs in lefts.values()), (
+            f"columns are ragged {where}: {lefts}"
+        )
+        assert modal.locator("form, [role=dialog], dialog").first.evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        ), f"a long name widens the dialog {where}"
+        page.keyboard.press("Escape")
