@@ -1066,6 +1066,26 @@ class TestCohortEducators:
             "cohort",
         )
 
+    def test_a_cohort_role_and_an_organisation_role_read_as_one_label_cohort_role_first(
+        self, mock_site_context
+    ):
+        """The label used to name only the cohort role and leave the
+        organisation role off."""
+        cohort = _make_cohort()
+        person = UserFactory()
+        roles = get_role_config(cohort.site.name)
+        assign_object_role(person, cohort.organisation, "mark_moderator")
+        assign_object_role(person, cohort, "cohort_admin")
+
+        (educator,) = cohort_educators(cohort)
+
+        assert (educator.role, educator.target, educator.display_name) == (
+            "cohort_admin",
+            "cohort",
+            f"{roles['cohort_admin'].display_name}, "
+            f"{roles['mark_moderator'].display_name}",
+        )
+
     def test_a_person_with_several_organisation_roles_is_one_row_naming_them_all(
         self, mock_site_context
     ):

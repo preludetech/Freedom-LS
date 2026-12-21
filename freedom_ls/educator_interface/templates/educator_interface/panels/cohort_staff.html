@@ -3,10 +3,11 @@
 {% comment %}
 The cohort's staff, one row per person in three columns: the person, their
 role, and the buttons for that role (Edit roles, Remove from cohort) when
-the viewer may give it, the viewer's own row included. A person holding a
-cohort role is shown as that role alone, their organisation roles left off. A
-person reaching the cohort only through organisation roles has one row naming
-them all, and its buttons column is empty: those roles are not changed here. Rows are separated by space. Context:
+the viewer may give it, the viewer's own row included. The role column
+names every role that reaches the cohort, the cohort role first. The buttons
+show only for a person holding a cohort role and act on that role alone; a
+person reaching the cohort only through organisation roles has an empty
+buttons column: organisation roles are not changed here. Rows are separated by space. Context:
 educators (CohortEducator rows), grantable (role keys the viewer may give
 on this cohort), edit_roles_url and remove_from_cohort_url (empty when
 unavailable). Add staff member renders in the panel header from the base

@@ -508,6 +508,38 @@ def test_a_person_holding_both_cohort_roles_is_listed_once_as_cohort_admin(
 
 
 @pytest.mark.django_db
+def test_a_person_with_a_cohort_role_and_an_organisation_role_reads_both_and_edits_the_cohort_one(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    """The row used to read only the cohort role and leave the organisation
+    role off."""
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    me = _staff_on(organisation, cohort)
+    colleague = _staff_on(organisation, cohort)
+    assign_role(
+        LearnerFactory(user__superuser=True).user,
+        colleague,
+        "mark_moderator",
+        organisation,
+    )
+
+    document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
+
+    (row,) = [
+        li
+        for li in _staff_section(document).cssselect("li")
+        if colleague.email in li.text_content()
+    ]
+    assert "Cohort admin, Mark moderator" in " ".join(row.text_content().split())
+    actions = f"{_settings_url(organisation, cohort)}/__panels/staff/__actions"
+    assert set(_staff_triggers(row)) == {
+        f"{actions}/edit_cohort_roles?user={colleague.pk}",
+        f"{actions}/remove_staff_from_cohort?user={colleague.pk}",
+    }
+
+
+@pytest.mark.django_db
 def test_an_organisation_role_row_shows_only_its_role_to_a_viewer_who_can_open_staff(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
