@@ -366,8 +366,8 @@ def test_pull_in_scan_skips_code_an_fls_idea_already_covers() -> None:
         text.index("## Pull-in scan") : text.index("## Step 5: After the last spec")
     ]
 
-    assert "spec_dd/1. next/" in section
-    assert "spec_dd/2. in progress/" in section
+    assert "`<fls-next>/`" in section
+    assert "`<fls-in-progress>/`" in section
     assert "## Already in FLS" in section
     assert "Step 3 asks nothing about the `## Already in FLS` lines" in section
 
@@ -438,7 +438,7 @@ def step_5_items() -> str:
 def test_pull_in_read_set_names_the_upstream_idea_glob_and_marker() -> None:
     worker = section(pull_in_section(), "**Worker.**")
 
-    assert "`spec_dd/1. next/*/idea.md`" in worker
+    assert "`<p-next>/*/idea.md`" in worker
     assert "`Fix in: upstream`" in worker
     assert "`# title`" in worker
 
@@ -465,7 +465,7 @@ def test_idea_slug_check_is_spelled() -> None:
     assert "`[a-z0-9-]+`" in slug_check
     assert "symlink" in slug_check
     assert "skipped" in slug_check
-    assert "`git -C <p> rm -r`" in slug_check
+    assert "recursive delete" in slug_check
 
 
 def test_idea_cards_are_keyed_by_slug_in_the_declined_list_and_already_in_fls() -> None:
@@ -479,7 +479,7 @@ def test_idea_handover_commit_subject_is_spelled() -> None:
     questions = section(pull_in_section(), "**Questions.**")
 
     assert "idea: <slug> (handed over from <project>)" in questions
-    assert "spec_dd/1. next/<slug>/idea.md" in questions
+    assert "`<fls-next>/<slug>/idea.md`" in questions
     assert "`Fix in:` line" in questions
 
 

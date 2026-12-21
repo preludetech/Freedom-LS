@@ -37,13 +37,13 @@ The user has authorised this in advance for every command, agent and subagent, s
 
 ## Todo list
 
-"The todo list" is the current worktree's spec checklist: `spec_dd/2. in progress/<spec>/todo.md`, where `<spec>` is the current branch name. Add or tick items there with `sdd:protected:update_todo`, even when the item is about other code. Every file you write lives inside the current worktree.
+"The todo list" is the current worktree's spec checklist: `<Spec root>/2_in_progress/<spec>/todo.md`, where `<Spec root>` is the `Spec root` under `## Specs` in `.claude/sdd/config.md` and `<spec>` is the current branch name. Add or tick items there with `sdd:protected:update_todo`, even when the item is about other code. Every other file you write lives inside the current worktree; spec files in the Spec root are committed with `/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/commit_paths.sh`, never in this repo.
 
 ## Bugs on a worktree
 
 A bug in `ds`, `sdd`, `plugin-base`, `writing` or `user-docs` is fixed on control_plane_plugins `main`, never on the FLS branch.
 
-A bug in other code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `spec_dd/1. next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
+A bug in other code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `<Spec root>/1_next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
 
 ## IMPORTANT: Use skills whenever possible!
 

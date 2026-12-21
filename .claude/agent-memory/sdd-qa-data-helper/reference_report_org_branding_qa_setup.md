@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-Plan: `spec_dd/2. in progress/report-rendered-with-org-name/3. frontend_qa.md`.
+Plan: `<Spec root>/3_done/2026-08-28_07:52_report-rendered-with-org-name/3. frontend_qa.md`.
 Shape: one `standard-cohort-medium-course` fixture cohort per Organisation, so
 the same report can be regenerated under a dozen different brand slots.
 

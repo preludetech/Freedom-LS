@@ -149,6 +149,7 @@
       "Bash(git -C * rev-parse *)",
       "Bash(git -C * log*)",
       "Bash(git -C * diff*)",
+      "Bash(git -C submodules/Freedom-LS show origin/main:.claude/sdd/config.md)",
       "Bash(git -C * fetch origin main)",
       "Bash(git -C * remote get-url *)",
       "Bash(git -C * add *)",

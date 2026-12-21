@@ -10,7 +10,7 @@
   TOC counters. No template overrides (Tier 3); all template files stay in the
   main FLS project.
 - **Brand reference:**
-  `spec_dd/.../themable-implementations-master-decomposed-into-phases/first-class-theme.md`.
+  `<Spec root>/3_done/2026-05-30_themable-implementations-master-decomposed-into-phases/first-class-theme.md`.
 
 This theme is the canary that proves the Tier-1 + Tier-2 promise: a downstream
 project can rebrand FLS by writing a single `theme.css` and pointing

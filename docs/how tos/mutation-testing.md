@@ -17,12 +17,12 @@ the whole package. So no run covers everything, and none is a gate.
   the review. Leave out views, admin, `qa_helpers` and `dev_tools`. Sort the survivors into the
   three bins below: write a test for each real gap on the branch, and list the equivalents in the
   spec's todo. Skip the run when no such file changed. Until the script can target files
-  (`spec_dd/1. next/mutation-testing-2-scoped-runs/idea.md`), this means pointing `[tool.mutmut]`
+  (`<Spec root>/1_next/mutation-testing-2-scoped-runs/idea.md`), this means pointing `[tool.mutmut]`
   at the files by hand, as described under "Pointing it at another app".
 - **A sweep, one app at a time.** About once a week, start a cold full run of the next app on the
   sweep list overnight on `main`. Fix small gaps as a hotfix and turn larger ones into an idea.
   The list and the record of past sweeps come with
-  `spec_dd/1. next/mutation-testing-4-app-sweep/idea.md`.
+  `<Spec root>/1_next/mutation-testing-4-app-sweep/idea.md`.
 - **Never** in CI or the normal test runs, never with more than one child, and never against a
   mutation-score threshold.
 
@@ -130,7 +130,7 @@ because mutmut 3.10 gives no hook to point each child at its own.
 ## Pointing it at another app
 
 Only form_engine has been measured. Until the script takes a target
-(`spec_dd/1. next/mutation-testing-2-scoped-runs/idea.md`), try another app by changing these `[tool.mutmut]` entries in
+(`<Spec root>/1_next/mutation-testing-2-scoped-runs/idea.md`), try another app by changing these `[tool.mutmut]` entries in
 `pyproject.toml` to the new app's paths, delete `mutants/`, and run the script:
 
 - `only_mutate`

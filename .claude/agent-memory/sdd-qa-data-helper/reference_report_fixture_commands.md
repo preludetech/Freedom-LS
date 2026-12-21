@@ -6,7 +6,7 @@ metadata:
 ---
 
 Three commands build the browser-QA data for the cohort progress report
-(`spec_dd/.../basic_reports/3a. report_generation_qa/frontend_qa_report_generation.md`).
+(`<Spec root>/3_done/2026-08-21_20:12_basic_reports/3a. report_generation_qa/frontend_qa_report_generation.md`).
 All idempotent, all default to
 `--site-name DemoDev`, all logins follow password == email.
 

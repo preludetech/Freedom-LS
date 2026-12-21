@@ -120,8 +120,9 @@ states against the code as it stands right now, not against the spec or the diff
   Omit one and the reader takes a clean run of the ids they know for a clean deploy.
 - **Settings keys and environment variables.** Confirm each name, and each count, against the
   settings module. Counts drift when a key lands late in the branch.
-- **File and directory paths.** Confirm each path exists. A path under `spec_dd/2. in progress/` is
-  invalidated by the spec's own move to `spec_dd/3. done/`, so cite one that survives closure.
+- **File and directory paths.** Confirm each path exists. A path into the spec directory (`<in-progress>/`, see
+  `<sdd>/resources/spec_paths.md`) is invalidated by the spec's own move to `<done>/`, so cite one
+  that survives closure.
 - **Migration names.** Confirm each migration file exists under the app it names.
 
 Fix whatever does not check out, then read the file once more for claims that contradict each other.

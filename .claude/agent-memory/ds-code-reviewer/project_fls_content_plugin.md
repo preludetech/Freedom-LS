@@ -22,4 +22,4 @@ Critical constraint: the bundled copy must stay Django-free and runnable offline
 - mdx_headdown used with default offset=1 → body `#`→H2 claim is accurate (markdown_utils.py L20).
 - `__pycache__`/*.pyc present in worktree but gitignored (.gitignore L5) — not tracked, not a concern.
 
-Plan: `spec_dd/3. done/2026-06-24_00:22_course-editing-plugin/2. plan.md` §6 (D3).
+Plan: `<Spec root>/3_done/2026-06-24_00:22_course-editing-plugin/2. plan.md` §6 (D3).

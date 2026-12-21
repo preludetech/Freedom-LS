@@ -3,6 +3,7 @@
     "allow": [
       "Skill(fls-dev:*)",
       "mcp__plugin_ds_playwright__*",
+      "Bash(git -C submodules/Freedom-LS show origin/main:.claude/sdd/config.md)",
       "Bash(.claude/fls-dev/scripts/dev_db_delete.sh:*)",
       "Bash(bash .claude/fls-dev/scripts/dev_db_delete.sh:*)",
       "Bash(./.claude/fls-dev/scripts/dev_db_delete.sh:*)",

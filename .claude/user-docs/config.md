@@ -88,7 +88,8 @@ Path of the file a run follows to fix one small bug it met, test it and commit i
 - Hotfix command: /home/sheena/workspace/control_plane_plugins/plugins/sdd/commands/hotfix.md
 
 Directory where bug ideas go.
-- Idea folder: spec_dd/1. next
+- Idea folder: /home/sheena/workspace/control_plane/managed_projects/freedom_ls/freedom_ls/specs/1_next
+- Idea commit command: /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/commit_paths.sh
 
 Path of the file that defines the format of a bug idea.
 - Idea standard: /home/sheena/workspace/control_plane_plugins/plugins/sdd/resources/idea_standard.md

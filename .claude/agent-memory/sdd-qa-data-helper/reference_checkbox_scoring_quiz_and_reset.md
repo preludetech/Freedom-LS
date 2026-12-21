@@ -6,7 +6,7 @@ metadata:
 ---
 
 Two commands added for the quiz-marking browser QA plan
-(`spec_dd/.../3b. quiz_marking_qa/frontend_qa_quiz_marking.md`).
+(`<Spec root>/3_done/2026-08-21_20:12_basic_reports/3b. quiz_marking_qa/frontend_qa_quiz_marking.md`).
 
 ## `qa_create_checkbox_scoring_quiz [--site-name DemoDev]`
 

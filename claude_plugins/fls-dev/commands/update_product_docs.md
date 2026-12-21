@@ -128,10 +128,10 @@ From the Step 1 doc list and the Step 3 edits, write one line per image the docs
 
 ### 4b: Shop the QA screenshots first
 
-QA output lives alongside the spec:
+QA output lives alongside the spec, in `<spec-dir>` (an absolute path outside this repo in the central layout; its screenshots are gitignored there but on disk):
 
 ```bash
-ls "spec_dd/2. in progress/<feature>/screenshots/"
+ls "<spec-dir>/screenshots/"
 ```
 
 Files are named `<viewport>_<test-id>_<short-description>.png` (e.g. `desktop_1.4_generate_page.png`); some may have been converted to `.jpg` by QA's compression step. Read `qa_report.md` in the same directory to learn what each one actually shows and which ones are failure evidence.
@@ -146,7 +146,7 @@ Copy the winners into place, renaming to the product-doc name from 4a (QA test I
 
 ```bash
 mkdir -p docs/product/screenshots
-cp "spec_dd/2. in progress/<feature>/screenshots/desktop_1.4_generate_page.png" \
+cp "<spec-dir>/screenshots/desktop_1.4_generate_page.png" \
    docs/product/screenshots/educator_generate_report.png
 ```
 
@@ -187,7 +187,7 @@ Every image under `docs/product/screenshots/` must land under the 1024 KB pre-co
 find docs/product/screenshots -type f \( -name '*.png' -o -name '*.jpg' \) -size +1024k
 ```
 
-Anything listed trips the pre-commit hook. Screenshots copied in 4b are already compressed by `/sdd:do_qa`, so an offender is normally a fresh capture from 4c: re-capture it at a smaller viewport or downscale it. `<sdd>/scripts/compress_screenshots.py` only scans `spec_dd/`, so it will not fix files under `docs/`.
+Anything listed trips the pre-commit hook. Screenshots copied in 4b are already compressed by `/sdd:do_qa`, so an offender is normally a fresh capture from 4c: re-capture it at a smaller viewport or downscale it. `<sdd>/scripts/compress_screenshots.py` only scans the spec root, so it will not fix files under `docs/`.
 
 ### 4e: Reference screenshots from docs
 

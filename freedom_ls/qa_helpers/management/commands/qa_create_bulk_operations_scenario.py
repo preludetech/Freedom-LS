@@ -1,6 +1,6 @@
 """Seed (and reset) the browser-QA data set for educator-interface bulk operations.
 
-Builds spec_dd/.../educator-interface-8-bulk-operations/3. frontend_qa.md §0.2:
+Builds <Spec root>/3_done/2026-11-01_14:50_educator-interface-8-bulk-operations/3. frontend_qa.md §0.2:
 Course Pub / Hid, organisations Northside and Southside beside the site's
 default organisation, Cohorts A / B / C / Old / S, the 60 cohort-less bulk
 learners, the pending, removed, solo and other-site learners, and the educator

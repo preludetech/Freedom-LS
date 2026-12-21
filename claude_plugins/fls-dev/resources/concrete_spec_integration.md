@@ -1,6 +1,6 @@
 # Integrating one completed FLS spec into a concrete project
 
-Inputs from the caller: `<project-root>` (absolute path, or `.` when run inside the project) and `<spec-commit>` (the FLS commit that moved the spec into `spec_dd/3. done/`).
+Inputs from the caller: `<project-root>` (absolute path, or `.` when run inside the project), `<spec-commit>` (the FLS commit that landed the spec) and `<fls-done>` (FLS's done folder: the central `3_done` named by FLS's `Spec root`, or the legacy `spec_dd/3. done` of an FLS checkout at or after `<spec-commit>`).
 
 Every command targets the project through `<project-root>`, so it behaves the same from any working directory: `git -C <project-root> …`, `uv run --directory <project-root> …`, `uv sync --directory <project-root>`, `npm --prefix <project-root> …`. The working tree must be clean when the integration starts. That precondition lets 3j commit everything and Rollback delete every untracked file.
 
@@ -10,7 +10,7 @@ Run 3a to 3j in order for one spec.
 
 ## 3a. Read the upgrade notes
 
-Read `<project-root>/submodules/Freedom-LS/spec_dd/3. done/<spec-dir>/upgrade_notes.md` and parse its frontmatter flags. They decide which steps below run.
+Read `<fls-done>/<spec-dir>/upgrade_notes.md` and parse its frontmatter flags. They decide which steps below run.
 
 **Backward compatibility:** if the file is absent, **warn** that the spec has no structured notes and **fall back to prose inference**: read the spec's `1. spec.md` and `2. plan.md` (and, if needed, the code diff for that commit) to infer the integration work. The flag-driven steps below then become judgement calls based on that reading.
 
@@ -134,11 +134,11 @@ The tree was clean when the integration started, so everything changed or untrac
 
 ```
 git -C <project-root> add -A
-uv run --directory <project-root> git commit -m "Update FLS: <spec-name>" -m "spec_dd/3. done/<spec-dir>
+uv run --directory <project-root> git commit -m "Update FLS: <spec-name>" -m "FLS spec: <spec-dir>
 submodules/Freedom-LS: <old-sha> -> <new-sha>"
 ```
 
-`<spec-name>` is the spec's done directory name, the same string as `<spec-dir>`, so a later run can match the subject against `spec_dd/3. done/`. Both `-m` arguments are required: a commit with no message would open an editor, which has no terminal here. The first is the subject; the second is the body, naming the FLS spec directory and the pointer move.
+`<spec-name>` is the spec's done directory name, the same string as `<spec-dir>`, so a later run can match the subject against FLS's done directory names (only the subject is parsed; older bodies read `spec_dd/3. done/<spec-dir>`). Both `-m` arguments are required: a commit with no message would open an editor, which has no terminal here. The first is the subject; the second is the body, naming the FLS spec directory and the pointer move.
 
 Specs that need nothing beyond the pointer update may be combined into one commit, but this is the exception.
 

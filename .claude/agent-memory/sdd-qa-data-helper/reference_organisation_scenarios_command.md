@@ -6,7 +6,7 @@ metadata:
 ---
 
 `qa_create_organisation_scenarios [--site-name DemoDev]` seeds the whole
-Organisations browser-QA data set (spec: `spec_dd/.../schools/3. frontend_qa.md`):
+Organisations browser-QA data set (spec: `<Spec root>/3_done/2026-08-23_17:20_learners-associated-with-organisations/3. frontend_qa.md`):
 
 - Orgs: **RPAS Training** (`rpas-training`, logo), **Northside** (`northside`,
   no logo), **Southgate** (`southgate`, no logo). Northside is deliberately the
