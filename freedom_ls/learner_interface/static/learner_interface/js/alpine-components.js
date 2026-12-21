@@ -704,10 +704,9 @@ document.addEventListener("alpine:init", () => {
     //
     // Usage:
     //   x-data="examCountdown"  data-remaining-seconds="{N}"  data-time-up-url="{url}"
-    //   on the top bar container, so the warnings share this scope. A data-warnings
-    //   attribute turns on the 5 and 1 minute warnings, whose callouts carry
-    //   x-ref="fiveMinuteWarning" / "oneMinuteWarning" and whose text is announced
-    //   once through the politeWarning / assertiveWarning live regions.
+    //   on the top bar container. data-five-minute-text and data-one-minute-text
+    //   turn on the 5 and 1 minute warnings: each is raised once as a persistent
+    //   warning toast, the 1 minute one in the assertive region.
     //
     // The server decides when time is up; this only posts the open page to the
     // time-up URL once the countdown reaches zero. A page restored from the
@@ -715,13 +714,8 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("examCountdown", () => ({
         text: "",
         submitted: false,
-        showFiveMinuteWarning: false,
-        showOneMinuteWarning: false,
-        politeWarning: "",
-        assertiveWarning: "",
-        _warns: false,
-        _fiveMinuteAnnounced: false,
-        _oneMinuteAnnounced: false,
+        _fiveMinuteRaised: false,
+        _oneMinuteRaised: false,
         _startRemaining: 0,
         _timeUpUrl: "",
         _perfStart: 0,
@@ -732,7 +726,6 @@ document.addEventListener("alpine:init", () => {
         init() {
             this._startRemaining = Number(this.$el.dataset.remainingSeconds);
             this._timeUpUrl = this.$el.dataset.timeUpUrl;
-            this._warns = this.$el.dataset.warnings !== undefined;
             this._perfStart = performance.now();
             this._dateStart = Date.now();
             this._onVisibility = () => this.tick();
@@ -742,11 +735,6 @@ document.addEventListener("alpine:init", () => {
             };
             document.addEventListener("visibilitychange", this._onVisibility);
             window.addEventListener("pageshow", this._onPageShow);
-            // A page that loads already under a threshold shows its warning
-            // silently: the learner was not watching the clock cross it.
-            const left = this.remaining();
-            this._fiveMinuteAnnounced = left <= 300;
-            this._oneMinuteAnnounced = left <= 60;
             this.tick();
             this._interval = setInterval(() => this.tick(), 1000);
         },
@@ -763,25 +751,30 @@ document.addEventListener("alpine:init", () => {
         tick() {
             const left = this.remaining();
             this.text = formatClock(Math.floor(left));
-            if (this._warns) this._warn(left);
+            this._warn(left);
             if (left <= 0 && !this.submitted) this.submitTimeUp();
         },
-        // Each warning is announced once, in the live region matching its urgency.
+        // Each warning is raised once. A page resumed under a threshold raises
+        // the warning on load; the 1 minute one replaces the 5 minute one.
         _warn(left) {
-            const one = left <= 60;
-            this.showOneMinuteWarning = one;
-            this.showFiveMinuteWarning = left <= 300 && !one;
-            if (left <= 300 && !this._fiveMinuteAnnounced) {
-                this._fiveMinuteAnnounced = true;
-                this.politeWarning = this._copy("fiveMinuteWarning");
+            if (left <= 300 && left > 60 && !this._fiveMinuteRaised) {
+                this._fiveMinuteRaised = true;
+                if (this.$root.dataset.fiveMinuteText) this._raiseWarning("fiveMinuteText", false);
             }
-            if (one && !this._oneMinuteAnnounced) {
-                this._oneMinuteAnnounced = true;
-                this.assertiveWarning = this._copy("oneMinuteWarning");
+            if (left <= 60 && !this._oneMinuteRaised) {
+                this._fiveMinuteRaised = true;
+                this._oneMinuteRaised = true;
+                if (this.$root.dataset.oneMinuteText) this._raiseWarning("oneMinuteText", true);
             }
         },
-        _copy(ref) {
-            return this.$refs[ref].textContent.replace(/\s+/g, " ").trim();
+        // Deferred a tick so a warning raised on load finds the toast host listening.
+        _raiseWarning(textKey, assertive) {
+            const message = this.$root.dataset[textKey];
+            this.$nextTick(() => {
+                window.dispatchEvent(new CustomEvent("show-toast", {
+                    detail: {message, severity: "warning", persistent: true, assertive},
+                }));
+            });
         },
         submitTimeUp() {
             this.submitted = true;

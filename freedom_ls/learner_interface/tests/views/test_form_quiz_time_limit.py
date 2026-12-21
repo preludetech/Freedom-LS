@@ -883,44 +883,42 @@ def _runner_html_for_limit(
         return _runner_page(client, course).content.decode()
 
 
-FIVE_MINUTE_COPY = "5 minutes left. When time runs out, your quiz is submitted with your saved answers."
+FIVE_MINUTE_COPY = (
+    "5 minutes left. When time runs out, your saved answers are submitted."
+)
 ONE_MINUTE_COPY = "1 minute left. This page is saved and submitted when time runs out."
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("limit", [6, 30])
-def test_a_limit_over_five_minutes_renders_both_warnings(
+def test_a_limit_over_five_minutes_carries_both_warning_texts_on_the_countdown(
     mock_site_context: object, client: Client, limit: int
 ) -> None:
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
-    assert FIVE_MINUTE_COPY in html
-    assert ONE_MINUTE_COPY in html
+    assert f'data-five-minute-text="{FIVE_MINUTE_COPY}"' in html
+    assert f'data-one-minute-text="{ONE_MINUTE_COPY}"' in html
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("limit", [6, 30])
-def test_a_limit_over_five_minutes_renders_both_live_regions_empty(
+def test_the_warnings_render_no_inline_callout(
     mock_site_context: object, client: Client, limit: int
 ) -> None:
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
-    assert 'x-text="politeWarning"' in html
-    assert 'x-text="assertiveWarning"' in html
-    assert "data-warnings" in html
+    assert "minute-warning" not in html
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("limit", [1, 5])
-def test_a_limit_of_five_minutes_or_less_renders_no_warnings(
+def test_a_limit_of_five_minutes_or_less_carries_no_warning_text(
     mock_site_context: object, client: Client, limit: int
 ) -> None:
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
-    assert FIVE_MINUTE_COPY not in html
-    assert ONE_MINUTE_COPY not in html
-    assert "politeWarning" not in html
-    assert "data-warnings" not in html
+    assert "data-five-minute-text" not in html
+    assert "data-one-minute-text" not in html
 
 
 @pytest.mark.django_db

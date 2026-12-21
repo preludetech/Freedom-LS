@@ -1138,7 +1138,7 @@ def _start_timed_quiz_with_seconds_left(
     page.reload()
 
 
-def test_a_page_loaded_under_a_minute_out_shows_the_one_minute_warning_silently(
+def test_a_page_loaded_under_a_minute_out_raises_one_persistent_assertive_warning(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -1148,13 +1148,18 @@ def test_a_page_loaded_under_a_minute_out_shows_the_one_minute_warning_silently(
 
     _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 40)
 
-    expect(page.get_by_test_id("one-minute-warning")).to_be_visible()
-    expect(page.get_by_test_id("five-minute-warning")).to_be_hidden()
-    expect(page.get_by_test_id("polite-warning")).to_have_text("")
-    expect(page.get_by_test_id("assertive-warning")).to_have_text("")
+    toast = page.locator("#toast-region-assertive [data-persistent]")
+    expect(toast).to_have_count(1)
+    expect(toast).to_contain_text(
+        "1 minute left. This page is saved and submitted when time runs out."
+    )
+    expect(page.locator("#toast-region-polite [data-persistent]")).to_have_count(0)
+    page.wait_for_timeout(8000)
+    expect(toast).to_be_visible()
+    expect(page.locator("[data-persistent]")).to_have_count(1)
 
 
-def test_the_one_minute_warning_is_announced_when_the_countdown_crosses_it(
+def test_the_warnings_are_persistent_toasts_raised_once_as_the_countdown_crosses_them(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -1164,13 +1169,21 @@ def test_the_one_minute_warning_is_announced_when_the_countdown_crosses_it(
 
     _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 63)
 
-    expect(page.get_by_test_id("five-minute-warning")).to_be_visible()
-    expect(page.get_by_test_id("one-minute-warning")).to_be_hidden()
-    expect(page.get_by_test_id("assertive-warning")).to_have_text("")
-    expect(page.get_by_test_id("one-minute-warning")).to_be_visible(timeout=10000)
-    expect(page.get_by_test_id("assertive-warning")).to_have_text(
+    five = page.locator("#toast-region-polite [data-persistent]")
+    expect(five).to_have_count(1)
+    expect(five).to_contain_text(
+        "5 minutes left. When time runs out, your saved answers are submitted."
+    )
+    page.wait_for_timeout(8000)
+    expect(five).to_be_visible()
+
+    one = page.locator("#toast-region-assertive [data-persistent]")
+    expect(one).to_have_count(1, timeout=10000)
+    expect(one).to_contain_text(
         "1 minute left. This page is saved and submitted when time runs out."
     )
+    expect(page.locator("#toast-region-polite [data-persistent]")).to_have_count(1)
+    expect(one).to_be_visible()
 
 
 def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
