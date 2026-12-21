@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: 3bd615d0a
+captured: 5186adb90
 ---
 
 # How to force delete a user
@@ -172,7 +172,7 @@ someone you believe has left.
    reason and how many of each kind of record were erased. As a site admin you also see the **User force deleted** row, marked **Site-wide**. The
    organisation's own admins don't see that row.
 
-   ![The educator Audit log for Your Brand. The Learner force deleted row, open on its reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-09.png)
+   ![The educator Audit log for Your Brand. The Learner force deleted row, open on what was erased and the reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-09.png)
 
    *As Samuel Adeyemi: each organisation's audit log shows its own loss, and site admins see the site-wide entry too.*
 

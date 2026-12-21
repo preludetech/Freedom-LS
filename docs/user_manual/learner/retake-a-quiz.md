@@ -29,13 +29,13 @@ source_files:
   - freedom_ls/base/templatetags/time_tags.py
   - freedom_ls/form_engine/templates/form_engine/partials/form_facts.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: 9ed2930c7
+captured: 5186adb90
 ---
 
 # How to retake a quiz
 
 Try a quiz again after failing it, and know how many attempts you have and when you can start
-the next one. This example signs in as Aisha Khan, who fails the Mid course Quiz three times.
+the next one. This example signs in as Aisha Khan, who fails the Schedule Check quiz three times.
 
 Part 2 of 2. Previous: [How to limit quiz attempts](../author/limit-quiz-attempts.md).
 
@@ -80,7 +80,7 @@ it. Your educators can see each attempt you make.
 3. On each page, answer the questions, then select **Next**. On the last page, select **Next**,
    then **Submit**.
 
-   ![The first quiz page with answers chosen for questions 2 and 3, below a route diagram, and the Next button outlined.](../images/learner-retake-a-quiz-03.png)
+   ![The first quiz page with answers chosen for questions 1 to 3 and the Next button outlined.](../images/learner-retake-a-quiz-03.png)
 
    *As Aisha Khan: Next saves the page and moves on.*
 
@@ -89,7 +89,7 @@ it. Your educators can see each attempt you make.
 4. If you didn't pass, the result page reads **Quiz not passed**. Below it, read your attempts
    used and left, and when you can try again. The time left counts down while you watch.
 
-   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 16 Dec 2026, 05:18 (in 1 min 0 s), outlined.](../images/learner-retake-a-quiz-04.png)
+   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 21 Dec 2026, 18:23 (in 59 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
    *As Aisha Khan: the result page says when her next attempt opens.*
 

@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5790fa55c
+captured: 5186adb90
 ---
 
 # How to restart a learner's course
@@ -143,7 +143,7 @@ registration that is deactivated.
 6. On the **Courses** tab, find the course and select **Restart course**. The **Courses** tab
    lists each course the learner is registered for, with their status and progress.
 
-   ![The Courses tab. Reading a Delivery Schedule is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
+   ![The Courses tab. Reading Delivery Schedules is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
 
    *As Amara Okafor: Restart course sits under the course's current run.*
 

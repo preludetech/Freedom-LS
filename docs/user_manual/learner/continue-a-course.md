@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
-captured: e0f0cad5b
+captured: 5186adb90
 ---
 
 # How to continue a course
@@ -45,7 +45,7 @@ captured: e0f0cad5b
 Work through a course's items in order, and use the **Course outline** to see which items you
 have finished and which are still locked. The course always opens at the item you have reached:
 the first one you haven't finished. This example signs in as Chloe Martin, who has just started
-Warehouse Induction Programme.
+Warehouse Induction.
 
 ## Who this is for
 
@@ -59,7 +59,7 @@ Learner
    and opens the item after it. Your organisation's logo and name appear above the
    **Course outline**.
 
-   ![The topic Welcome in Warehouse Induction Programme, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
+   ![The topic Welcome in Warehouse Induction, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
 
    *As Chloe Martin: the course opens at Welcome, the first item she hasn't finished.*
 
@@ -124,7 +124,7 @@ open. Your course card on the **Dashboard** page shows **In progress**, the item
 your percentage and your next deadline. Select the course card again at any time to return to the
 item you have reached, even after rereading an earlier item.
 
-![The course card for Warehouse Induction Programme, marked In progress at 29%, with Next up: Key Ideas and its deadline.](../images/learner-continue-a-course-07.png)
+![The course card for Warehouse Induction, marked In progress at 29%, with Next up: Key Ideas and its deadline.](../images/learner-continue-a-course-07.png)
 
 *As Chloe Martin: the card shows where she stopped.*
 

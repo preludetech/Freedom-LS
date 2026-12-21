@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5790fa55c
+captured: 5186adb90
 ---
 
 # How to read a learner's earlier course run
@@ -97,19 +97,19 @@ Learners can't see their earlier runs. Only staff read them.
 
 3. Under **Quiz results**, select the arrow beside a quiz's name to list its attempts.
 
-   ![The Quiz results table. Mid course Quiz, 2 attempts, best 67%, latest 17%, Failed, is outlined.](../images/educator-read-an-earlier-course-run-03.png)
+   ![The Quiz results table. Schedule Check, 2 attempts, best 67%, latest 17%, Failed, is outlined.](../images/educator-read-an-earlier-course-run-03.png)
 
    *As Amara Okafor: each quiz row shows its attempts, best and latest scores.*
 
    On a phone: each quiz is a card. Select the arrow beside the quiz's name.
 
-   ![Quiz results on a phone, with each quiz as a card. The arrow beside Mid course Quiz is outlined.](../images/educator-read-an-earlier-course-run-03-phone.png)
+   ![Quiz results on a phone, with each quiz as a card. The arrow beside Schedule Check is outlined.](../images/educator-read-an-earlier-course-run-03-phone.png)
 
    *As Amara Okafor, on a phone: the card lists attempts, best and latest scores, pass mark and result.*
 
 4. Select the attempt you want to read.
 
-   ![Mid course Quiz expanded. Attempt 2, 17% (1/6), Failed, is outlined below attempt 1.](../images/educator-read-an-earlier-course-run-04.png)
+   ![Schedule Check expanded. Attempt 2, 17% (1/6), Failed, is outlined below attempt 1.](../images/educator-read-an-earlier-course-run-04.png)
 
    *As Amara Okafor: every attempt from the run is listed.*
 
@@ -130,7 +130,7 @@ Learners can't see their earlier runs. Only staff read them.
    reason**. Below it, each question shows the learner's answer and the correct answer. See
    [How to review a quiz attempt](review-a-quiz-attempt.md) for what each part shows.
 
-   ![Mid course Quiz, attempt 2: 1/6, Failed. The Summary, outlined, shows Completion reason Course restarted.](../images/educator-read-an-earlier-course-run-06.png)
+   ![Schedule Check, attempt 2: 1/6, Failed. The Summary, outlined, shows Completion reason Course restarted.](../images/educator-read-an-earlier-course-run-06.png)
 
    *As Amara Okafor: this attempt was open at the restart, so it ended with Course restarted.*
 

@@ -15,6 +15,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/instance_view.py
   - freedom_ls/educator_interface/panels/learner/panels.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
+  - freedom_ls/educator_interface/panels/learner/form_answers.py
   - freedom_ls/educator_interface/panels/common/report.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_course_figures.html
@@ -25,7 +26,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5b1e0063a
+captured: 5186adb90
 ends_on: learner's course page
 ---
 
@@ -94,7 +95,7 @@ explains how each figure and each flag is worked out.
 3. In the sidebar, select **Learners**. The Dashboard's **Needs attention** list already shows
    each learner who carries an at-risk flag, with the flag beside their course.
 
-   ![The educator Dashboard. Learners in the sidebar is outlined. The Needs attention list shows learners with Not started badges.](../images/educator-follow-a-learners-progress-03.png)
+   ![The educator Dashboard. Learners in the sidebar is outlined. Needs attention shows badges such as Failed most recent quiz.](../images/educator-follow-a-learners-progress-03.png)
 
    *As Amara Okafor: Needs attention lists learners with at-risk flags.*
 
@@ -132,7 +133,7 @@ explains how each figure and each flag is worked out.
    instead. The **Courses** tab lists each course with its status, at-risk flags, next deadline,
    progress, items completed and the last item completed.
 
-   ![The Courses tab for Warehouse Induction Programme: In progress, Failed most recent quiz, 57%, next deadline 9 Jan 2027, 4 of 7 items, last completed Knowledge Check. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
+   ![The Courses tab for Warehouse Induction: In progress, Failed most recent quiz, 57%, next deadline 11 Jan 2027, 4 of 7 items. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
 
    *As Amara Okafor: the course shows its status, flags, progress and items.*
 
@@ -141,7 +142,7 @@ explains how each figure and each flag is worked out.
    Below it, the page shows whether the course is paused, then the learner's deadlines and
    extensions. **Quiz results**, further down, lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 17 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 19 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
    *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
 
@@ -155,7 +156,7 @@ explains how each figure and each flag is worked out.
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 17 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 19 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 
@@ -167,6 +168,12 @@ explains how each figure and each flag is worked out.
 
 To see when a quiz attempt started and ended, open the attempt (see
 [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
+
+The learner's course page shows two more panels once there is something to list. **Automatic
+exits** lists each time an inactivity rule took the learner off a page (see
+[How to review automatic exits](review-automatic-exits.md)). **Form answers** lists each
+form they have started that isn't a quiz (see
+[How to read a learner's form answers](read-a-learners-form-answers.md)).
 
 ## Result
 

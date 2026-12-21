@@ -31,14 +31,15 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 6be80386d
+captured: 5186adb90
 ---
 
 # How to moderate a quiz mark
 
 Award or remove the mark for one question in a learner's completed quiz attempt, give your
 reason, and see the moderated result beside the system's. This example signs in as Moses Banda, a
-mark moderator at Your Brand, and moderates Fiona Ferreira's attempt at Moderation Practice Quiz M.
+mark moderator at Your Brand, and moderates Fiona Ferreira's attempt at Airmanship
+Knowledge Check.
 
 ## Who this is for
 
@@ -101,7 +102,7 @@ What stays the same, whichever button you choose:
 
 2. In the quick view, select the **Open full page** icon at the top.
 
-   ![The quick view for Moderation Practice Quiz M, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
+   ![The quick view for Airmanship Knowledge Check, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
 
    *As Moses Banda, mark moderator: the quick view shows the result and times, but not the paper.*
 

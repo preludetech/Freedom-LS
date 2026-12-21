@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5186adb90
 ends_on: attempt's quick view
 ---
 
@@ -31,7 +31,7 @@ ends_on: attempt's quick view
 
 Open one of a learner's completed quiz attempts in a quick view, beside the learner's course. This
 example signs in as Amara Okafor, an organisation admin at Your Brand, and opens Lerato Mokoena's
-second attempt at Aviation Safety Quiz A.
+second attempt at Instruments and Pre-flight Checks.
 
 ## Who this is for
 
@@ -92,7 +92,7 @@ says what each role covers.
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The learner's page opens with tabs under their name.
 
-   ![The Learners page searched for Lerato, listing two learners. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
+   ![The Learners page searched for Lerato, listing one learner. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
 
    *As Amara Okafor: the row shows Lerato's course, her progress and a Failed most recent quiz badge.*
 
@@ -120,14 +120,14 @@ says what each role covers.
 
 7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
 
-   ![The Quiz results table listing four quizzes. The arrow beside Aviation Safety Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07.png)
+   ![The Quiz results table listing four quizzes. The arrow beside Instruments and Pre-flight Checks is outlined.](../images/educator-open-a-quiz-attempt-07.png)
 
    *As Amara Okafor: each quiz shows its number of attempts, best and latest scores, pass mark and result.*
 
    On a phone: each quiz is a card, with its figures listed under its name. The arrow sits to the
    left of the quiz's name.
 
-   ![Quiz results on a phone, shown as cards. The arrow beside Aviation Safety Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07-phone.png)
+   ![Quiz results on a phone, shown as cards. The arrow beside Instruments and Pre-flight Checks is outlined.](../images/educator-open-a-quiz-attempt-07-phone.png)
 
    *As Amara Okafor, on a phone: Lerato has had 3 attempts, with a best score of 75%.*
 
@@ -135,7 +135,7 @@ says what each role covers.
    table. It shows the attempt's result, score, percentage, pass mark and when it started and
    ended.
 
-   ![The quick view for Aviation Safety Quiz A, attempt 2, outlined, showing Passed, 3/4 and 75%.](../images/educator-open-a-quiz-attempt-08.png)
+   ![The quick view for Instruments and Pre-flight Checks, attempt 2, outlined, showing Passed, 3/4 and 75%.](../images/educator-open-a-quiz-attempt-08.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not the paper.*
 

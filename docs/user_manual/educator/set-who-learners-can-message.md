@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5186adb90
 ---
 
 # How to set who learners can message
@@ -201,20 +201,19 @@ change them.
 ## Set one course registration's messaging settings
 
 A course registration has one setting, **Learners can message others on their course**. This
-example opens it for the cohort's Warehouse Induction Programme registration.
+example opens it for the cohort's Warehouse Induction registration.
 
 11. On the cohort's page, select the **Courses** tab. On the course's row, select **Messaging
     settings**.
 
-    ![The cohort's Courses tab, with a row for each of its two courses. The Messaging settings button on the Warehouse Induction Programme row is outlined.](../images/educator-set-who-learners-can-message-11.png)
+    ![The cohort's Courses tab, with a row for each of its two courses. The Messaging settings button on the Warehouse Induction row is outlined.](../images/educator-set-who-learners-can-message-11.png)
 
     *As Oliver Grant: each course the cohort is registered for has its own row.*
 
-12. The dialog's title names the course, such as **Messaging settings for Warehouse Induction
-    Programme**. Choose a **Current setting**, then select **Save**. This example chooses
-    **Open**.
+12. The dialog's title names the course, such as **Messaging settings for Warehouse
+    Induction**. Choose a **Current setting**, then select **Save**. This example chooses **Open**.
 
-    ![The dialog Messaging settings for Warehouse Induction Programme, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
+    ![The dialog Messaging settings for Warehouse Induction, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
 
     *As Oliver Grant: Cancel closes the dialog without saving.*
 
@@ -277,7 +276,7 @@ study group across both her cohorts.
 Each save shows **Messaging settings saved**, and each select keeps the value you chose. In the
 example, Your Brand's learners are offered their cohort admins, cohort viewers and senior
 teaching assistants. Learners in Spring Intake can message each other and others on Warehouse
-Induction Programme. Lerato can message the learners in both her cohorts.
+Induction. Lerato can message the learners in both her cohorts.
 
 Each save is recorded in the **Audit log** as **Messaging settings changed**. A change to a
 cohort, a learner or a registration also shows on the cohort's or learner's **History** tab.

@@ -26,14 +26,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5186adb90
 ---
 
 # How to give a learner extra quiz attempts
 
 Let one learner try a quiz again after they have used up its attempts, and take back extra
 attempts they have not used. This example signs in as Amara Okafor, an organisation admin at Your
-Brand, and gives extra attempts on the Extra attempts practice course to Sam Dlamini and Wren
+Brand, and gives extra attempts on the Ground school refresher course to Sam Dlamini and Wren
 Fraser.
 
 ## Who this is for
@@ -103,7 +103,7 @@ did it, when and why.
    open, or on a narrow screen, each quiz is a card, with the button at the bottom of the card.
    Otherwise the button sits in the quiz's row, in the **Actions** column.
 
-   ![The Quiz results card for Capped quiz: 2 of 2 used, No attempts left, Failed. Give extra attempts at the bottom is outlined.](../images/educator-give-extra-quiz-attempts-02.png)
+   ![The Quiz results card for Navigation assessment: 2 of 2 used, No attempts left, Failed. Give extra attempts at the bottom is outlined.](../images/educator-give-extra-quiz-attempts-02.png)
 
    *As Amara Okafor, organisation admin: the Attempts line shows the attempt limit and what is left.*
 
@@ -117,7 +117,7 @@ did it, when and why.
    **Give extra attempts**. This example gives 1 extra attempt, with the reason "Power cut
    during attempt 2".
 
-   ![The Give Sam Dlamini extra attempts at Capped quiz dialog: 2 of 2 used, 0 left. The Extra attempts field, set to 1, is outlined.](../images/educator-give-extra-quiz-attempts-03.png)
+   ![The Give Sam Dlamini extra attempts at Navigation assessment dialog: 2 of 2 used, 0 left. The Extra attempts field, set to 1, is outlined.](../images/educator-give-extra-quiz-attempts-03.png)
 
    *As Amara Okafor, organisation admin: no Let them start now box shows, because Sam is not waiting.*
 
@@ -132,7 +132,7 @@ did it, when and why.
 
 4. The page reloads. Under **Quiz results**, the quiz's **Attempts** shows the raised limit.
 
-   ![The Quiz results table: Capped quiz now reads 2 of 3 used, 1 left, outlined, with Give extra attempts in the Actions column.](../images/educator-give-extra-quiz-attempts-04.png)
+   ![The Quiz results table: Navigation assessment now reads 2 of 3 used, 1 left, outlined, with Give extra attempts in the Actions column.](../images/educator-give-extra-quiz-attempts-04.png)
 
    *As Amara Okafor, organisation admin: 2 of 2 used became 2 of 3 used.*
 
@@ -146,7 +146,7 @@ did it, when and why.
    attempts, how many there are and how many are **Unused**. Under each quiz, every give and
    revoke shows with its number, who did it, when and the reason.
 
-   ![The Extra attempts panel, outlined: Capped quiz with 1 extra attempt, 1 unused, and a Given entry of 1 by Amara Okafor with the reason.](../images/educator-give-extra-quiz-attempts-05.png)
+   ![The Extra attempts panel, outlined: Navigation assessment with 1 extra attempt, 1 unused, and a Given entry of 1 by Amara Okafor with the reason.](../images/educator-give-extra-quiz-attempts-05.png)
 
    *As Amara Okafor, organisation admin: the panel shows once the course has any extra attempts.*
 
@@ -166,13 +166,13 @@ out, such as when their retake is booked for today.
 7. Under **Quiz results**, find the quiz. Its **Attempts** shows when the next attempt opens.
    Select **Give extra attempts**.
 
-   ![Quiz results for Wren Fraser: Capped quiz with wait, 1 of 3 used, Next attempt opens 17 Dec 2026, 03:33. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
+   ![Quiz results for Wren Fraser: Meteorology assessment, 1 of 3 used, Next attempt opens 21 Dec 2026, 19:08. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
 
-   *As Amara Okafor, organisation admin: Wait-only quiz has no attempt limit, so it has no button.*
+   *As Amara Okafor, organisation admin: Air law assessment has no attempt limit, so it has no button.*
 
    On a phone: scroll up above the quick view to reach **Give extra attempts** on the quiz's card.
 
-   ![The Capped quiz with wait card on a phone, above the quick view. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07-phone.png)
+   ![The Meteorology assessment card on a phone, above the quick view. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07-phone.png)
 
    *As Amara Okafor, on a phone: the next attempt opens time sits under Attempts.*
 
@@ -180,7 +180,7 @@ out, such as when their retake is booked for today.
    your **Reason**, then select **Give extra attempts**. This example gives 1 extra attempt, ticks the
    box and gives the reason "Her retake is booked for today's session".
 
-   ![The give dialog for Capped quiz with wait. Let them start now is ticked and outlined. A line says when the next attempt opens.](../images/educator-give-extra-quiz-attempts-08.png)
+   ![The give dialog for Meteorology assessment. Let them start now is ticked and outlined. A line says when the next attempt opens.](../images/educator-give-extra-quiz-attempts-08.png)
 
    *As Amara Okafor, organisation admin: the line under the box says when the next attempt would open.*
 
@@ -196,15 +196,15 @@ out, such as when their retake is booked for today.
 9. The page reloads. The quiz's **Attempts** shows the raised limit, and the next attempt opens
    time is gone.
 
-   ![Quiz results: Capped quiz with wait now reads 1 of 4 used, 3 left, outlined, with no Next attempt opens line.](../images/educator-give-extra-quiz-attempts-09.png)
+   ![Quiz results: Meteorology assessment now reads 1 of 4 used, 3 left, outlined, with no Next attempt opens line.](../images/educator-give-extra-quiz-attempts-09.png)
 
    *As Amara Okafor, organisation admin: Wren can start her next attempt now.*
 
    On a phone: the quiz's card shows the raised limit on its **Attempts** line.
 
-   ![The Capped quiz with wait card on a phone. Attempts 1 of 4 used, 3 left is outlined.](../images/educator-give-extra-quiz-attempts-09-phone.png)
+   ![The Meteorology assessment card on a phone. Attempts 1 of 4 used, 3 left is outlined.](../images/educator-give-extra-quiz-attempts-09-phone.png)
 
-   *As Amara Okafor, on a phone: the Wait-only quiz card below still shows its wait.*
+   *As Amara Okafor, on a phone: the Air law assessment card below still shows its wait.*
 
    In the **Extra attempts** panel, this give is marked **Let them start now**.
 
@@ -217,7 +217,7 @@ Revoke extra attempts given by mistake.
 11. In the **Extra attempts** panel, find the quiz and select **Revoke extra attempts**. The
     button shows only while some extra attempts are unused.
 
-    ![The Extra attempts card: Capped quiz, 1 extra attempt, 1 unused. Revoke extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-11.png)
+    ![The Extra attempts card: Navigation assessment, 1 extra attempt, 1 unused. Revoke extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-11.png)
 
     *As Amara Okafor, organisation admin: Unused counts only attempts the learner has not started.*
 
@@ -231,7 +231,7 @@ Revoke extra attempts given by mistake.
     select **Revoke extra attempts**. This example revokes 1, with the reason "Given by mistake:
     the power cut was on another learner's attempt".
 
-    ![The Revoke extra attempts for Sam Dlamini at Capped quiz dialog: 1 extra attempt, 1 unused. The Reason field is outlined.](../images/educator-give-extra-quiz-attempts-12.png)
+    ![The Revoke extra attempts for Sam Dlamini at Navigation assessment dialog: 1 extra attempt, 1 unused. The Reason field is outlined.](../images/educator-give-extra-quiz-attempts-12.png)
 
     *As Amara Okafor, organisation admin: the number starts at all the unused extra attempts.*
 
@@ -247,7 +247,7 @@ Revoke extra attempts given by mistake.
 13. The page reloads. The **Extra attempts** panel shows the new totals, with the revoke above
     the give.
 
-    ![The Extra attempts panel, outlined: Capped quiz, 0 extra attempts, 0 unused, with a Revoked entry above the Given entry, each with its reason.](../images/educator-give-extra-quiz-attempts-13.png)
+    ![The Extra attempts panel, outlined: Navigation assessment, 0 extra attempts, 0 unused, with a Revoked entry above the Given entry, each with its reason.](../images/educator-give-extra-quiz-attempts-13.png)
 
     *As Amara Okafor, organisation admin: with nothing unused, the Revoke button is gone.*
 

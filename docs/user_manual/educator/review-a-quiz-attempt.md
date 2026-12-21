@@ -34,14 +34,15 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 6be80386d
+captured: 5186adb90
 ---
 
 # How to review a quiz attempt
 
 Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper
 the learner was served with their answers. This example signs in as Amara Okafor, an organisation
-admin at Your Brand, and reviews Lerato Mokoena's second attempt at Aviation Safety Quiz A.
+admin at Your Brand, and reviews Lerato Mokoena's second attempt at Instruments and
+Pre-flight Checks.
 
 ## Who this is for
 
@@ -116,7 +117,7 @@ For everything an attempt keeps, see
 2. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
    the **Open full page** icon at the top of the quick view.
 
-   ![The quick view for Aviation Safety Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-02.png)
+   ![The quick view for Instruments and Pre-flight Checks, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-02.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not the paper.*
 
@@ -141,10 +142,9 @@ For everything an attempt keeps, see
 
    *As Amara Okafor: each option the learner chose is labelled Learner's answer, and the correct one Correct answer.*
 
-   Each question shows its version line, its number, its wording as the learner read it, and its
-   ID in small grey type. Quote the ID when you ask a course author about a question. The eye icon
-   beside a mark opens the question's mark details. Without the **Question bank viewer** role, the
-   **Paper** reads "Question detail is hidden: you do not have permission to view questions."
+   Each question shows its version line, its number and its wording as the learner read it. The
+   eye icon beside a mark opens the question's mark details. Without the **Question bank viewer**
+   role, the **Paper** reads "Question detail is hidden: you do not have permission to view questions."
    Ask an organisation admin to give you the role (see
    [How to give a staff role](give-a-staff-role.md)).
 

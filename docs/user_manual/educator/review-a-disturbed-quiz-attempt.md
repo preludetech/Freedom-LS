@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 5186adb90
 ---
 
 # How to review a disturbed quiz attempt
@@ -78,8 +78,8 @@ On a **Disturbance: failed** attempt, the **Paper** still shows the learner's an
 for each question, under the note "Failed because of a disturbance. These marks are not counted."
 The score is 0, whatever the marks say.
 
-Times in the educator interface are in your site's time zone. The learner sees the same times in
-their own time zone, so the two can read differently.
+An attempt's times show in your own time zone. The learner sees the same times in theirs, so the
+two can read differently.
 
 ## Open the attempt
 
@@ -90,7 +90,7 @@ A disturbed attempt is listed like any other, with its score and result.
 2. In the quick view, select the **Open full page** icon at the top. Your organisation's logo
    and name show under **Organisation** in the sidebar.
 
-   ![The quick view for Limited auto-fail quiz, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
+   ![The quick view for Fire Safety Assessment, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not why the attempt ended.*
 
@@ -106,7 +106,7 @@ A disturbed attempt is listed like any other, with its score and result.
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 17 Dec 2026, 02:55, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 21 Dec 2026, 18:31, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Amara Okafor: David stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -130,7 +130,7 @@ A disturbed attempt is listed like any other, with its score and result.
 6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
    **Disturbance: marked**.
 
-   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 17 Dec 2026, 02:51.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
+   ![The Summary of Manual Handling Assessment, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 21 Dec 2026, 18:28.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
    *As Amara Okafor: David signed out, and the answers saved by then were marked.*
 

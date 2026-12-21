@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: 9ed2930c7
+captured: 5186adb90
 ---
 
 # How to limit quiz attempts
@@ -116,7 +116,7 @@ The learner's organisation shows by logo and name above the course outline, here
 After a failed attempt with a retry wait, the result page says when the next attempt opens, in
 the learner's own time zone, with a countdown.
 
-![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 16 Dec 2026, 05:18 (in 1 min 0 s), outlined.](../images/learner-retake-a-quiz-04.png)
+![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 21 Dec 2026, 18:23 (in 59 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
 *As Aisha Khan: the result page says when the next attempt opens.*
 
