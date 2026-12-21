@@ -1,6 +1,6 @@
 # Registration Rules
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-21_
 
 ## Summary
 
@@ -22,7 +22,7 @@ A rule's outcome is chosen when it is created and fixed afterwards: Register reg
 
 A learner matches when, for each attribute the rule constrains, they hold any one of the chosen entries. Across attributes all must match. There is no way to exclude a group or to match on one attribute or another. Attribute matching is the only kind of rule that ships; a project can add its own kinds, see [configuration and extension](./configuration-and-extension.md#settings-reference).
 
-A rule only acts while the organisation's "Registration rules enabled" switch is on, see [HR attributes](./hr-attributes.md#registration-rules-switch). Turning it on catches up every rule of that organisation; while it is off, rule changes are held and the admin says so. Learners are re-checked when a rule changes, when a learner is added, moved or deactivated, and when their HR attributes change.
+A rule only acts while the organisation's registration rules switch is on, see [HR attributes](./hr-attributes.md#registration-rules-switch). Turning it on catches up every rule of that organisation; while it is off, rule changes are held and the admin says so. Learners are re-checked when a rule changes, when a learner is added, moved or deactivated, and when their HR attributes change.
 
 A rule registers a learner whatever the course's access type or visibility, as a staff registration does; the admin warns when the course is unpublished. The learner is notified and [webhooks](./webhooks.md) fire as for any registration someone else makes, see [notifications](./notifications.md). The rules list shows when each rule was last evaluated and flags one whose latest change has not been applied yet.
 

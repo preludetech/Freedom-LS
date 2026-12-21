@@ -1,19 +1,19 @@
 # HR Attributes
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-21_
 
 ## Summary
 
 - **Each learner can hold a job title, department and location**, plus four dates: when the learner joined the organisation, and when they started in their current job title, department and location. Stored, but no screen edits them yet. Not built.
 - **Job titles, departments and locations come from lists the administrator maintains for each organisation in the Django admin.** Built.
 - **List entries are deactivated rather than deleted once in use.** An entry that a learner holds, or that a registration rule names, cannot be deleted. Built.
-- **Each organisation has a "Registration rules enabled" switch, off by default, that controls whether its [registration rules](./registration-rules.md) act.** Built where the registration rules app is installed.
+- **Each organisation has a registration rules switch, off by default, that controls whether its [registration rules](./registration-rules.md) act.** Organisation admins and site admins set it in the educator interface. Built where the registration rules app is installed.
 - **The app is optional.** A project that leaves it out sees no change. See [configuration and extension](./configuration-and-extension.md#custom-app-extension-model).
 - **Editing a learner's attributes.** No admin, educator-interface, learner or CSV surface exists; an educator-interface screen is planned. Not built.
 
 ## What Is Recorded
 
-The lists have their own admin screens, and the registration rules switch is on the organisation's admin page. See [admin interface](./admin-interface.md). A learner's own attributes cannot be edited anywhere yet. An organisation here is the grouping described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations).
+The lists have their own screens in the [Django admin](./admin-interface.md). A learner's own attributes cannot be edited anywhere yet. An organisation here is the grouping described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations).
 
 Every field is independent and optional. A date can be set with no matching list entry, dates are not checked against each other, and future dates are accepted, because rehires and acquisitions produce real data that an ordering rule would reject. These are personal data about a learner; see [security and data handling](./security-and-data-handling.md#personal-data-collected).
 
@@ -27,7 +27,7 @@ Moving a learner to another organisation is refused until their job title, depar
 
 ## Registration Rules Switch
 
-The switch exists for each organisation and is off by default. [Registration rules](./registration-rules.md) only act for an organisation while it is ticked; with the registration rules app not installed, ticking it changes nothing.
+The switch exists for each organisation and is off by default. Organisation admins and site admins set it in the educator interface's [Organisation settings](./educator-interface.md#organisation-settings). [Registration rules](./registration-rules.md) only act for an organisation while it is ticked; with the registration rules app not installed, ticking it changes nothing.
 
 ## Not Built
 

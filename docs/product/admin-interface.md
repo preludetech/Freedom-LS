@@ -1,17 +1,16 @@
 # Admin Interface
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Summary
 
 - The Django admin is enhanced with the Unfold UI framework, preserving all standard Django admin behaviour.
-- Educator roles are not assigned in the admin. An organisation's permissions tab governs admin access only; educator-interface and report access come from [role assignments](./educator-interface.md#access-control).
-- Organisations are created and renamed in the admin, with no delete and no merge. Their logos, profile logo and bio are set in the educator interface's [Organisation settings](./educator-interface.md#organisation-settings).
+- Educator roles are not assigned in the admin. Educator-interface and report access come from [role assignments](./educator-interface.md#access-control).
+- Organisations are view-only in the admin. A superuser creates them from the educator interface's organisation switcher, and organisation admins and site admins set their name, logos and bio in its [Organisation settings](./educator-interface.md#organisation-settings).
 - The admin holds no learners, cohorts, course registrations, content or form definitions. Learners, cohorts and registrations are managed in the [educator interface](./educator-interface.md); content comes from the content repository only. The exception is the list of a site's content repos. See [Content and Forms Are Not in the Admin](#content-and-forms-are-not-in-the-admin).
-- Learner progress and form answers are view-only for every user, superusers included. Submitted answers to forms other than quizzes can be read and their files downloaded; answers to quizzes are not shown in the admin. See [Learner Progress](#learner-progress).
+- Course progress and form answers are view-only for every user, superusers included. Submitted answers to forms other than quizzes can be read and their files downloaded; answers to quizzes are not shown in the admin. See [Learner Progress](#learner-progress).
 - Staff change deadlines, extend them and pause courses in the educator interface. The admin shows pauses and extensions for reading, and can resume a paused course. See [Pausing and extending](#pausing-and-extending).
 - An administrator sets a deadline policy per site, organisation, course, cohort or registration: whether the Missed deadline mark shows, whether items close and course access ends after a grace window, and what a learner whose access has ended can still see. See [Deadline policy](#deadline-policy).
-- A staff user generates a cohort's progress report from the admin by picking a cohort and triggering generation; the choice is limited to cohorts that user is allowed to see, generation runs in the background, and the finished PDF downloads through a permission-checked link rather than a public URL.
 - Course applications are read in the admin: a list to find one by applicant, course, state (Not submitted, Waiting for review, Approved, Declined or Withdrawn), verified or unverified email, and created date, and a page that shows the applicant's answers read-only, with any attached file downloadable. Applications from anonymous visitors appear as soon as they are submitted, flagged as unverified until the applicant follows their emailed link. Staff granted the standard view permissions can read them; nobody can add, edit or delete an application there. There is no review workflow yet.
 - The Users list and the Course applications list export to CSV, either the ticked rows or the whole filtered list, for staff who can view them. See [Exporting Users and Applications](#exporting-users-and-applications).
 - The admin holds the site's messaging configuration: whether learners may start conversations with their educators, cohort peers and course peers, and which educator roles they can message. Organisation, cohort, learner and course-registration settings are in the [educator interface](./educator-interface.md#organisation-settings). These settings take effect once [direct messaging](./messaging.md) is turned on. The messages themselves are not shown in the admin; oversight of learner-educator conversations is in the educator interface.
@@ -33,19 +32,15 @@ The admin uses [Unfold](https://github.com/unfoldadmin/django-unfold) as a drop-
 
 Site-scoped admin pages are automatically filtered to the current site, consistent with [multi-tenancy and isolation](./multi-tenancy-and-isolation.md). Unfold's branding customisation (site title, header colour, logo) is present in settings but commented out, so admin branding is not configured in a default installation.
 
-## Organisation Permissions
-
-Each organisation's admin page carries a permissions tab. It governs what a staff user can do with that object in the admin, and nothing else: it does not grant access in the educator interface or to cohort reports. Those come from [role assignments](./educator-interface.md#access-control), which have no admin page. Organisation admins manage organisation and cohort roles from the educator interface's [Staff section](./educator-interface.md#staff-and-roles); site admin is assigned by a developer.
-
 ## Organisation Management
 
-An administrator creates and renames organisations in the Django admin. How an organisation presents itself to learners (its logos, profile logo and bio) is edited by organisation admins and site admins on the educator interface's [Organisation settings](./educator-interface.md#organisation-settings) page; the admin has no fields for them. See [learner experience](./learner-experience.md) for where they appear. What an organisation is, and where it sits relative to a site, is described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations). When the optional HR attributes app is installed, the organisation's admin page also carries an "HR settings" panel with one "Registration rules enabled" switch, off by default. With [registration rules](./registration-rules.md) installed, the switch decides whether the organisation's rules act at all. See [HR attributes](./hr-attributes.md).
+The Django admin shows organisations for reading only. A superuser creates one from the educator interface's [organisation switcher](./educator-interface.md#organisation-scope), and organisation admins and site admins set its name, logos, profile logo and bio on the [Organisation settings](./educator-interface.md#organisation-settings) page. See [learner experience](./learner-experience.md) for where they appear. What an organisation is, and where it sits relative to a site, is described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations).
 
-There is no delete and no merge — both are refused outright. This is a deliberate limit for this release, not an oversight. There is also no bulk import. An organisation's cohorts and learners are managed in the [educator interface](./educator-interface.md).
+There is no delete and no merge. This is a deliberate limit for this release, not an oversight. There is also no bulk import. An organisation's cohorts and learners are managed in the [educator interface](./educator-interface.md).
 
 ## Learner Progress
 
-Topic progress, course progress and course form attempts are listed in the admin for reading only: nobody, superusers included, can add, change or delete one. The lists filter by whether an item is finished, by course, cohort and organisation, and by when it was finished. To find one learner's records, search for their email. Course progress also filters by completion percentage and by when the learner was last active, for finding learners who have gone quiet. A course progress record's page shows the learner's current deadlines, the deadline policy that applies and the topics and form attempts behind it. Form attempts sat outside any course are read on the form progress list, which names the course each was sat in, or nothing when it was sat on its own. Form progress, answers and answer files are read-only in the same way. Answers to quizzes are not shown in the admin: a quiz's form progress page says so, and its answers and attached files appear in no list and cannot be downloaded there. Quiz answers are read in the [educator interface](./educator-interface.md#staff-and-roles), where access is limited to one role and every view is logged; see [security and data handling](./security-and-data-handling.md#quiz-question-detail-built). Full tracking semantics — what a progress record means and how it is derived — are covered in [learner tracking](./learner-tracking.md).
+Course progress is listed in the admin for reading only: nobody, superusers included, can add, change or delete a record. The list filters by whether an item is finished, by course, cohort and organisation, and by when it was finished. To find one learner's records, search for their email. It also filters by completion percentage and by when the learner was last active, for finding learners who have gone quiet. A course progress record's page shows the learner's current deadlines, the deadline policy that applies and the topics and form attempts behind it. Form attempts sat outside any course are read on the form progress list, which names the course each was sat in, or nothing when it was sat on its own. Form progress, answers and answer files are read-only in the same way. Answers to quizzes are not shown in the admin: a quiz's form progress page says so, and its answers and attached files appear in no list and cannot be downloaded there. Quiz answers are read in the [educator interface](./educator-interface.md#staff-and-roles), where access is limited to one role and every view is logged; see [security and data handling](./security-and-data-handling.md#quiz-question-detail-built). Full tracking semantics — what a progress record means and how it is derived — are covered in [learner tracking](./learner-tracking.md).
 
 Course [applications](./learner-experience.md#applying-to-a-course) have their own read-only list in the admin, showing every application and its state: Not submitted, Waiting for review, Approved, Declined or Withdrawn. An administrator finds one by searching or filtering on applicant, course, state, verified email and created date, then opens it to read the applicant's answers page by page. Questions the applicant skipped are marked "Not answered", questions their answers never led them to are marked "Not asked", and an attached file appears with a download link. Each answer is shown against the question wording and options the applicant saw, even if the question has since been edited; see [learner tracking](./learner-tracking.md). The form progress page shows the same answers the same way and links to its application.
 
@@ -74,7 +69,7 @@ The Users list shows when each user was last active, which helps find accounts t
 
 ## Audit Log Coverage
 
-Changes made in the admin are written to the audit log: a record added, changed or deleted, an inline change, and an export. A bulk action writes one entry for each record it touches and one summary entry for the run. This covers every admin built on FLS's site-aware admin bases, including a project's own admins built on them. Entries show in the educator interface's Audit log and on the History tabs of the learners and cohorts they concern; see [Audit log](./educator-interface.md#audit-log).
+Changes made in the admin are written to the audit log: a record added, changed or deleted, an inline change, and an export. A bulk action writes one entry for each record it touches and one summary entry for the run. This covers every admin built on FLS's site-aware admin bases, including a project's own admins built on them. Entries show in the educator interface's Audit log and on the History tabs of the learners and cohorts they concern; see [Audit log](./educator-interface.md#audit-log). The admin has no page for the log.
 
 By default an entry records which fields changed, not their old and new values. An integrator configures, per admin, which fields keep their values. Only those fields are stored, so a field holding personal or sensitive data stays out of the log unless it is named.
 
@@ -108,17 +103,6 @@ Each site can be given one time zone in the admin, and a choice whether to show 
 ## Course Interest
 
 Who has expressed interest in each course is read here, searchable by user and course. Interest is expressed against a course site-wide with no organisation involved, which is why it sits in the admin rather than in the organisation-scoped [educator interface](./educator-interface.md#courses), where only the per-course interest count is shown.
-
-## Cohort Progress Reports
-
-A staff user generates a cohort's progress report from the admin: they pick a cohort from a dropdown and trigger generation with one click. The dropdown only ever offers cohorts that user's [roles](./educator-interface.md#access-control) cover, so any other cohort is never offered, and a request naming one anyway is refused. What the finished report contains is described in [cohort reports](./reports.md).
-
-![](screenshots/admin_generated_reports.png)
-
-- Generation runs in the background: the report appears in the list right away and updates once it finishes, either becoming available to download or showing a readable explanation of why it failed. Starting a second report for a cohort that already has one generating is refused with a message; a finished or failed report never blocks a new one.
-- The finished PDF is fetched through a permission-checked download link in the list, never a public media URL. See [security and data handling](./security-and-data-handling.md) for the access posture behind that link.
-- Reports are produced by the system, not authored by hand: they cannot be added or edited from the admin, only viewed, downloaded, and deleted. Deleting a report also deletes its stored PDF.
-- Cohort names are unique per organisation rather than per site, so both the list and the generation dropdown name each cohort's organisation alongside the cohort.
 
 ## Messaging Configuration
 

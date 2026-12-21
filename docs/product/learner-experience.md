@@ -1,6 +1,6 @@
 # Learner Experience
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-21_
 
 ## Summary
 
@@ -281,7 +281,7 @@ A learner who self-registers for an organisation's course is registered through 
 
 This is co-branding, not rebranding: the rest of the learner-facing chrome — theme, colours, domain — remains the site's own regardless of organisation. There is no per-organisation theme, domain, or email and certificate branding.
 
-See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations) for what an organisation is, and [admin interface](./admin-interface.md#organisation-management) for how its logo is uploaded.
+See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations) for what an organisation is, and [educator interface](./educator-interface.md#organisation-settings) for how its logo is uploaded.
 
 ## Multi-Page Forms
 
@@ -303,7 +303,7 @@ Staff see whether an attempt was submitted by the learner or ran out of time on 
 
 ## Presence Rule
 
-An author can require a learner to keep interacting with a topic, a quiz or a whole course part; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). The page tells the learner how often it needs activity. When they have not clicked, typed, scrolled or touched the page for a while, an "Are you still there?" dialog counts down to the exit, and any interaction closes it and restarts the clock. When the countdown ends the learner is taken to their dashboard or signed out, as the rule says, and a message there tells them why. Unsaved answers on a quiz page are lost. Unless the quiz has a disturbance rule (below), the attempt itself stays open, as it does when a learner leaves any other way. The server enforces the rule too, so closing the tab or turning off JavaScript does not get round it: a learner who comes back after the timeout is exited then. Moving on to a page without a rule stops the clock. Each automatic exit is recorded, and staff can see the records in the Django admin; the educator interface does not show them yet.
+An author can require a learner to keep interacting with a topic, a quiz or a whole course part; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). The page tells the learner how often it needs activity. When they have not clicked, typed, scrolled or touched the page for a while, an "Are you still there?" dialog counts down to the exit, and any interaction closes it and restarts the clock. When the countdown ends the learner is taken to their dashboard or signed out, as the rule says, and a message there tells them why. Unsaved answers on a quiz page are lost. Unless the quiz has a disturbance rule (below), the attempt itself stays open, as it does when a learner leaves any other way. The server enforces the rule too, so closing the tab or turning off JavaScript does not get round it: a learner who comes back after the timeout is exited then. Moving on to a page without a rule stops the clock. Each automatic exit is recorded, and staff can see the records on the learner's page for the course in the [educator interface](./educator-interface.md#the-learner-page).
 
 An author can make a quiz under a presence rule end the attempt when the learner is disturbed; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). Signing out, being exited for inactivity, or staying away past the timeout then ends the attempt: it is either failed with a score of 0, or marked with the answers the learner had saved. The learner is told the rule on the quiz's start page and in the exit dialog. A learner who comes back to the quiz is taken to its results page, which says how and when the attempt ended; an auto-failed result does not list the incorrect answers. The attempt ends even if the learner never returns.
 

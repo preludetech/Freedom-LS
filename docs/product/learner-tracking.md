@@ -1,6 +1,6 @@
 # Learner Tracking
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-21_
 
 ## Summary
 
@@ -8,7 +8,7 @@ _Last updated: 2026-12-06_
 - Every quiz attempt is kept, with its answers (on a branching form, the answers on the learner's final path), score, pass/fail result, and whether the learner submitted, the [time limit](./learner-experience.md#quiz-time-limit) ran out, or a [disturbance rule](./learner-experience.md#presence-rule) ended it because the learner left.
 - A learner's course can have several **runs**. When staff restart a course, the earlier run's progress, attempts and answers are kept, readable and unchangeable, and the learner starts a new run from zero. See [Course Runs](#course-runs).
 - A learner's record shows each question as they were shown it, so later edits to a quiz do not rewrite their history.
-- Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Tracking records are read-only in the Django admin.
+- Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Course progress and form records are read-only in the Django admin.
 - **Not built:** time-on-task outside courses that set a minimum learning time, xAPI, and a CSV or API export of scores. See [roadmap](./roadmap.md).
 
 ## What Is Recorded
@@ -41,8 +41,8 @@ Staff restart a course from the learner's page in the [educator interface](./edu
 
 ## Who Can Read Tracking Data
 
-- **Administrators** — read-only access to all progress and answer records in the Django admin, and the [cohort report](./reports.md) for any cohort. See [admin interface](./admin-interface.md#learner-progress).
-- **Educators** — completion and progress for the cohorts and learners they can reach, each learner's quiz attempts and scores, and the cohort report. See [educator interface](./educator-interface.md#access-control).
+- **Administrators** — read-only access in the Django admin to course progress, form attempts and answers to forms other than quizzes. See [admin interface](./admin-interface.md#learner-progress).
+- **Educators** — completion and progress for the cohorts and learners they can reach, each learner's quiz attempts and scores, their automatic exits under a [presence rule](./learner-experience.md#presence-rule), and the cohort report. Reading a learner's answers needs the question bank viewer role. See [educator interface](./educator-interface.md#access-control).
 - **Learners** — their own progress, in the course player and on their dashboard. There is no data export for learners.
 
 ## Limits

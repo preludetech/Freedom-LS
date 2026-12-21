@@ -1,6 +1,6 @@
 # Roadmap
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-21_
 
 ## Summary
 
@@ -44,7 +44,7 @@ The review workflow attaches to seams already in place; it will not require rear
 
 **Status: HR attributes and rules that register learners built; rules that recommend, educator-interface screens and CSV import not built.**
 
-Registration rules let an organisation register learners automatically, for example "everyone with job title Driver is registered for Road Safety". Both parts are built, as optional apps: [HR attributes](./hr-attributes.md) record each learner's job title, department, location and start dates, and [registration rules](./registration-rules.md) register matching learners and retract them when they stop matching. The attribute lists and the rules are managed in the Django admin. Each organisation has a "Registration rules enabled" switch, off by default, that decides whether its rules act.
+Registration rules let an organisation register learners automatically, for example "everyone with job title Driver is registered for Road Safety". Both parts are built, as optional apps: [HR attributes](./hr-attributes.md) record each learner's job title, department, location and start dates, and [registration rules](./registration-rules.md) register matching learners and retract them when they stop matching. The attribute lists and the rules are managed in the Django admin. Each organisation has a registration rules switch, off by default, that decides whether its rules act and is set in the educator interface.
 
 Not built:
 
@@ -115,7 +115,7 @@ When object storage is configured, course files are private and served through t
 
 There is no retention policy, scheduled deletion, subject-access-request tooling, right-to-erasure workflow, or portability export. User deletion is a manual admin or database operation, and the Django admin refuses to delete a user who has course progress or form progress records. There is also no incident-response runbook or automated alerting for data events. All of this is operator responsibility today — see [security and data handling](./security-and-data-handling.md).
 
-Generated [cohort reports](./reports.md) are a concrete instance of the same gap: the PDFs hold real learner names and answers and are kept until an administrator deletes them by hand, with no automatic expiry. Deletion itself is handled correctly — removing a report removes its stored file, whether deleted singly, in bulk, or as a consequence of deleting its cohort — so nothing is orphaned. What is missing is anything that prompts or schedules that deletion.
+Generated [cohort reports](./reports.md) are a concrete instance of the same gap: the PDFs hold real learner names and answers and are kept until their cohort is deleted, which removes the stored files too. What is missing is automatic expiry, and any way to delete a single report.
 
 Files an applicant uploads to an application form are the same gap in miniature: they are kept until deleted by hand, and deleting the applicant's account is the only thing that removes them automatically. See [Course Applications](#course-applications).
 
@@ -166,7 +166,7 @@ Completing a course produces a finish page but no certificate or downloadable co
 
 The [cohort report](./reports.md) itself is built and shipped. Several capabilities around it were deliberately left out of this release rather than overlooked.
 
-**No scheduled or emailed delivery.** A report is only ever produced on demand, by a staff member with the right role generating it from a cohort's Report tab in the educator interface (or by an administrator in the Django admin), and whoever wants it must return there to download it. There is no recurring generation and no notification when one finishes.
+**No scheduled or emailed delivery.** A report is only ever produced on demand, by a staff member with the right role generating it from a cohort's Report tab in the educator interface, and whoever wants it must return there to download it. There is no recurring generation and no notification when one finishes.
 
 **No control over the platform's attribution mark.** A report carries a small "Powered by" mark naming the site on its cover and in every footer, alongside the organisation's own brand, and there is no setting to remove it. A deployment cannot produce a fully white-labelled report today.
 
