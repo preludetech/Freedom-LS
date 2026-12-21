@@ -912,13 +912,13 @@ def test_the_warnings_render_no_inline_callout(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("limit", [1, 5])
-def test_a_limit_of_five_minutes_or_less_carries_no_warning_text(
+def test_a_limit_of_five_minutes_or_less_carries_only_the_one_minute_text(
     mock_site_context: object, client: Client, limit: int
 ) -> None:
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
     assert "data-five-minute-text" not in html
-    assert "data-one-minute-text" not in html
+    assert f'data-one-minute-text="{ONE_MINUTE_COPY}"' in html
 
 
 @pytest.mark.django_db
