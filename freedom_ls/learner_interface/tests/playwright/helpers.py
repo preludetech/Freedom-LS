@@ -49,6 +49,16 @@ def start_form(page: Page) -> None:
     """Follow the landing page's Start (or Continue) button to the first runner page."""
     page.get_by_role("link", name=re.compile(r"^(Start|Continue) Form$")).click()
     expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+    # The URL changes before Alpine binds the runner. Until it does, Next submits
+    # the form natively and the answered tally does not follow the answers.
+    page.wait_for_load_state()
+
+
+def continue_form(page: Page) -> None:
+    """Follow the landing page's Continue button to the runner page last open."""
+    page.get_by_role("link", name="Continue Form").click()
+    expect(page).to_have_url(re.compile(r"/fill_form/\d+$"))
+    page.wait_for_load_state()
 
 
 def answer_multiple_choice_question(page: Page, option_text: str) -> None:
@@ -57,7 +67,8 @@ def answer_multiple_choice_question(page: Page, option_text: str) -> None:
 
 
 def click_next(page: Page) -> None:
-    """Press the runner's Next button."""
+    """Press the runner's Next button, once Alpine has bound it."""
+    page.wait_for_load_state()
     page.get_by_role("button", name="Next").click()
 
 

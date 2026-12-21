@@ -62,6 +62,7 @@ from .helpers import (
     FOCUS_IN_SUBMIT_DIALOG,
     answer_multiple_choice_question,
     click_next,
+    continue_form,
     form_item_url,
     navigate_to_form,
     start_form,
@@ -284,7 +285,7 @@ def test_learner_works_through_forms_and_quizzes(
     click_next(page)
     expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
     page.goto(survey_landing)
-    page.get_by_role("link", name="Continue Form").click()
+    continue_form(page)
     expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
 
     # Leave and save posts the open page, so its answer is still there on return,
@@ -295,7 +296,7 @@ def test_learner_works_through_forms_and_quizzes(
     page.get_by_role("button", name="Exit test").click()
     page.get_by_test_id("leave-and-save-button").click()
     expect(page).to_have_url(survey_landing)
-    page.get_by_role("link", name="Continue Form").click()
+    continue_form(page)
     expect(page.get_by_label("Explain your answer")).to_have_value("Kept on leaving")
     expect(summary).to_have_text(answered)
     assert dialogs == []
@@ -735,7 +736,7 @@ def test_a_shuffled_quiz_shows_the_served_order_on_every_visit(
     _expect_page_follows_paper(page, quiz, logged_in_user)
 
     page.goto(landing)
-    page.get_by_role("link", name="Continue Form").click()
+    continue_form(page)
     expect(page).to_have_url(re.compile(r"/fill_form/2$"))
     _expect_page_follows_paper(page, quiz, logged_in_user)
 
