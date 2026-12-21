@@ -23,7 +23,10 @@ from django.utils.module_loading import import_string
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.forms import (
     NO_PICTURE_CHOSEN,
+    AccountChangePasswordForm,
     AccountLoginForm,
+    AccountResetPasswordKeyForm,
+    AccountSetPasswordForm,
     ProfilePictureForm,
     SiteAwareSignupForm,
     UserForm,
@@ -904,3 +907,38 @@ def test_admin_login_form_password_uses_unfold_toggle_with_current_password():
     assert isinstance(widget, UnfoldAdminPasswordToggleWidget)
     assert widget.attrs["autocomplete"] == "current-password"
     assert all(cls in widget.attrs["class"].split() for cls in BASE_INPUT_CLASSES)
+
+
+@pytest.mark.django_db
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_new_password_fields_drop_help_text_and_point_at_the_rules(
+    allauth_request_ctx, mock_site_context
+):
+    """The page lists the rules once, so the field repeats none of them."""
+    forms_to_check = [
+        SiteAwareSignupForm(),
+        AccountSetPasswordForm(user=UserFactory()),
+        AccountResetPasswordKeyForm(user=UserFactory()),
+        AccountChangePasswordForm(user=UserFactory()),
+    ]
+    for form in forms_to_check:
+        field = form.fields["password1"]
+        assert field.help_text == ""
+        assert field.widget.attrs["aria-describedby"] == "password-rules"
+
+
+@pytest.mark.django_db
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
+def test_new_password_fields_have_no_description_without_validators(
+    allauth_request_ctx, mock_site_context
+):
+    field = SiteAwareSignupForm().fields["password1"]
+    assert field.help_text == ""
+    assert "aria-describedby" not in field.widget.attrs
+
+
+@pytest.mark.django_db
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_login_password_help_text_is_unchanged(allauth_request_ctx, mock_site_context):
+    form = AccountLoginForm()
+    assert "Forgot your password?" in str(form.fields["password"].help_text)

@@ -410,3 +410,60 @@ def test_the_rate_limited_resend_re_renders_in_the_entrance_layout(
     assert response.status_code == 429
     assert 'id="sidebar-nav"' not in html
     assert "Wait a little" in html
+
+
+def _assert_rules_once_before_the_password_input(page: lxml.html.HtmlElement) -> None:
+    (rules,) = page.cssselect("ul#password-rules")
+    rule_items = [item.text_content() for item in rules.cssselect("li")]
+    assert len(rule_items) == 1
+    assert page.text_content().count(rule_items[0]) == 1
+    inputs = page.cssselect("input[name=password1]")
+    (password1,) = inputs
+    assert password1.get("aria-describedby") == "password-rules"
+    document_order = list(page.iter())
+    assert document_order.index(rules) < document_order.index(password1)
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+@pytest.mark.parametrize(
+    "page_fixture", ["signup_page", "set_password_page", "reset_from_key_page"]
+)
+def test_each_new_password_page_shows_the_rules_once_before_the_input(
+    page_fixture: str, request: pytest.FixtureRequest
+) -> None:
+    page = request.getfixturevalue(page_fixture)
+    _assert_rules_once_before_the_password_input(page)
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_the_password_panel_shows_the_rules_once_before_the_input(
+    signed_in: tuple[Client, User],
+) -> None:
+    client, _ = signed_in
+    response = client.get(
+        reverse("accounts:account_profile", kwargs={"path_string": "personal-details"})
+    )
+    page = lxml.html.fromstring(response.content.decode())
+    _assert_rules_once_before_the_password_input(page)
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
+@pytest.mark.parametrize(
+    "page_fixture", ["signup_page", "set_password_page", "reset_from_key_page"]
+)
+def test_no_rules_render_without_validators(
+    page_fixture: str, request: pytest.FixtureRequest
+) -> None:
+    page = request.getfixturevalue(page_fixture)
+    assert not page.cssselect("#password-rules")
+    (password1,) = page.cssselect("input[name=password1]")
+    assert password1.get("aria-describedby") is None
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_the_login_page_keeps_its_forgot_password_link(
+    db: None, mock_site_context: Site
+) -> None:
+    page = _password_page(reverse("account_login"), Client())
+    assert "Forgot your password?" in page.text_content()
+    assert not page.cssselect("#password-rules")

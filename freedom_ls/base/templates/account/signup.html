@@ -21,7 +21,7 @@
                         {% if field.errors %}
                             <p id="{{ field.auto_id }}_error" class="text-error text-sm">{{ field.errors.0 }}</p>
                         {% endif %}
-                        <p>{{ field.label_tag }} {{ field }}</p>
+                        <p>{{ field.label_tag }} {% if field.name == "password1" %}{% include "partials/password_rules.html" %}{% endif %}{{ field }}</p>
                     {% endif %}
                 {% endfor %}
                 {# display:none, not off-screen: autofill fills any input that can take focus #}

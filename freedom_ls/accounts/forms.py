@@ -27,6 +27,7 @@ from django.db import transaction
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.base.templatetags.password_tags import password_rule_texts
 from freedom_ls.site_aware_models.models import get_cached_site
 
 from .images import encode_profile_picture
@@ -320,20 +321,38 @@ class ShowHidePasswordFormMixin(forms.Form):
                 )
 
 
+def clear_new_password_help_text(form: forms.Form, field_name: str) -> None:
+    """Drops the validators' rules from the field's help text.
+
+    The page shows them once, in the partial above the field; the field points
+    at that list so a screen reader reads the rules with the input.
+    """
+    field = form.fields[field_name]
+    field.help_text = ""
+    if password_rule_texts():
+        field.widget.attrs["aria-describedby"] = "password-rules"
+
+
 class AccountLoginForm(ShowHidePasswordFormMixin, LoginForm):
     pass
 
 
 class AccountChangePasswordForm(ShowHidePasswordFormMixin, ChangePasswordForm):
-    pass
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        clear_new_password_help_text(self, "password1")
 
 
 class AccountSetPasswordForm(ShowHidePasswordFormMixin, SetPasswordForm):
-    pass
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        clear_new_password_help_text(self, "password1")
 
 
 class AccountResetPasswordKeyForm(ShowHidePasswordFormMixin, ResetPasswordKeyForm):
-    pass
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        clear_new_password_help_text(self, "password1")
 
 
 class AccountReauthenticateForm(ShowHidePasswordFormMixin, ReauthenticateForm):
@@ -356,6 +375,7 @@ class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        clear_new_password_help_text(self, "password1")
 
         # Local imports to avoid circulars at module import time.
         from .utils import (
