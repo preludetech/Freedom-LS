@@ -13,12 +13,12 @@ and the including page spaces what is emitted.
         {% if attempt_decision.refusal == "passed" and not sitting_open %}
             {% comment %}A passed quiz has no count to show on the results page.{% endcomment %}
         {% elif attempt_decision.refusal == "no_attempts_left" and not sitting_open %}
-            <c-callout tone="warning" title="No attempts left" class="text-left {{ item_class }}" data-testid="attempt-no-attempts-left">
-                You have used all {{ attempt_decision.used }} attempts.
-            </c-callout>
+            <div class="flex justify-center {{ item_class }}">
+                <c-panel-status-badge tone="error" label="No attempts left" data-testid="attempt-no-attempts-left" />
+            </div>
         {% elif attempt_decision.max_attempts %}
             <p class="text-left text-muted {{ item_class }}" data-testid="attempt-count">
-                Attempts: {{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used, {{ attempt_decision.left }} left.
+                Attempts: {{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used
             </p>
         {% endif %}
     {% endif %}

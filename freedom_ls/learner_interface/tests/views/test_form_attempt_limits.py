@@ -498,6 +498,10 @@ def test_the_results_page_with_no_attempts_left_says_so_and_offers_no_retry(
     tree = lxml.html.fromstring(response.content)
     assert "attempt-no-attempts-left" in _testids(response)
     assert "retry-quiz-button" not in _testids(response)
+    (badge,) = tree.xpath("//*[@data-testid='attempt-no-attempts-left']")
+    assert " ".join(badge.text_content().split()) == "No attempts left"
+    assert "callout" not in badge.get("class", "")
+    assert not tree.xpath("//*[@x-data='coursePlayer']//*[contains(@class, 'callout')]")
     assert not tree.xpath(f"//a[@href='{start_url}']")
     assert not tree.xpath("//*[@id='attempt-retry-button']")
 
@@ -652,4 +656,4 @@ def test_the_results_page_reads_the_raised_allowance_after_an_extra_attempt(
 
     response = client.get(_results_url(course))
 
-    assert _attempt_count_text(response) == "Attempts: 2 of 3 used, 1 left."
+    assert _attempt_count_text(response) == "Attempts: 2 of 3 used"

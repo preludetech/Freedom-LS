@@ -1439,19 +1439,33 @@ def _completed_quiz_results_page(client, *, score, max_score, moderated_scores=N
 
 
 @pytest.mark.django_db
-def test_results_page_with_pass_mark_shows_passed_banner(mock_site_context, client):
+def test_results_page_with_pass_mark_shows_passed_header(mock_site_context, client):
     response = _completed_quiz_results_page(client, score=2, max_score=2)
 
+    tree = lxml.html.fromstring(response.content)
     assert response.context["quiz_verdict"] == "passed"
-    assert "Quiz passed!" in response.content.decode()
+    (heading,) = tree.xpath("//h1[normalize-space()='Quiz passed']")
+    assert heading.getparent().xpath(".//*[@data-icon='success']")
+    assert not heading.getparent().xpath(".//p")
 
 
 @pytest.mark.django_db
-def test_results_page_with_pass_mark_shows_failed_banner(mock_site_context, client):
+def test_results_page_with_pass_mark_shows_failed_header(mock_site_context, client):
     response = _completed_quiz_results_page(client, score=1, max_score=2)
 
+    tree = lxml.html.fromstring(response.content)
     assert response.context["quiz_verdict"] == "failed"
-    assert "Quiz failed" in response.content.decode()
+    (heading,) = tree.xpath("//h1[normalize-space()='Quiz failed']")
+    assert heading.getparent().xpath(".//*[@data-icon='error']")
+
+
+@pytest.mark.django_db
+def test_results_page_has_no_bordered_banner_or_accent_strip(mock_site_context, client):
+    response = _completed_quiz_results_page(client, score=1, max_score=2)
+
+    content = response.content.decode()
+    assert "border-error/30" not in content
+    assert "h-1.5 bg-error" not in content
 
 
 @pytest.mark.django_db
@@ -1462,12 +1476,15 @@ def test_results_page_with_failed_verdict_offers_a_retry(mock_site_context, clie
 
 
 @pytest.mark.django_db
-def test_results_page_with_failed_verdict_invites_another_try(
+def test_results_page_with_failed_verdict_names_the_pass_mark_only(
     mock_site_context, client
 ):
     response = _completed_quiz_results_page(client, score=1, max_score=2)
 
-    assert "Review the material and try again." in response.content.decode()
+    tree = lxml.html.fromstring(response.content)
+    (heading,) = tree.xpath("//h1[normalize-space()='Quiz failed']")
+    (line,) = heading.getparent().xpath("./p")
+    assert " ".join(line.text_content().split()) == "You needed 70% to pass."
 
 
 # ---------------------------------------------------------------------------
@@ -4115,8 +4132,15 @@ def test_results_page_without_pass_mark_announces_no_verdict(
     response = _results_page(completed_quiz_no_pass_mark, logged_in_client)
 
     content = response.content.decode()
+    tree = lxml.html.fromstring(response.content)
     assert "Quiz passed" not in content
     assert "Quiz failed" not in content
+    (heading,) = tree.xpath("//h1[normalize-space()='Quiz complete']")
+    (icon,) = heading.getparent().xpath(".//*[@data-icon='complete']")
+    assert "text-success" in icon.get("class").split()
+    assert not heading.getparent().xpath(".//p")
+    (percentage,) = tree.xpath("//*[@data-testid='quiz-percentage']")
+    assert "text-success" in percentage.get("class").split()
 
 
 @pytest.mark.django_db
@@ -4851,7 +4875,7 @@ def test_results_page_of_a_closed_failed_quiz_says_it_cannot_be_retaken(
 
     content = client.get(_complete_url(course)).content.decode()
 
-    assert "This quiz has closed, so it can't be retaken." in content
+    assert "This quiz has closed." in content
     assert "try again" not in content
 
 
@@ -4868,7 +4892,7 @@ def test_results_page_of_a_closed_failed_quiz_shows_no_attempt_count_or_wait(
 
     content = client.get(_complete_url(course)).content.decode()
 
-    assert "This quiz has closed, so it can't be retaken." in content
+    assert "This quiz has closed." in content
     for testid in ("attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"):
         assert f'data-testid="{testid}"' not in content
     assert "You can try again" not in content
@@ -5976,7 +6000,7 @@ def test_results_page_of_a_moderated_sitting_shows_the_effective_result(
 
     content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
 
-    assert "Quiz passed!" in content
+    assert "Quiz passed" in content
     assert _testid_text(content, "quiz-score") == "3 / 3"
 
 

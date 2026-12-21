@@ -1,5 +1,5 @@
 {% load time_tags %}
-<p class="text-muted" data-testid="disturbance-note">
+<p class="text-center text-muted" data-testid="disturbance-note">
     {% if form_progress.disturbance_kind == "logout" %}
         You signed out during the quiz at {% local_time form_progress.disturbed_at %}.
     {% elif form_progress.disturbance_kind == "auto_exit" %}

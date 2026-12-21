@@ -1,0 +1,26 @@
+<c-vars icon="success" tone="success" heading="" class="" />
+
+{% comment %}
+The outcome of a page: a centred icon, a heading and an optional line, with no border,
+background or strip. It has the same look as `c-error-page`, the page shown when a person
+cannot use a page.
+
+  <c-outcome-header icon="error" tone="error" heading="Quiz failed">
+      You needed 70% to pass.
+  </c-outcome-header>
+
+tone is "success" or "error". The slot is the optional line under the heading; with no
+slot nothing is drawn. The icon is decorative: the heading says the outcome.
+{% endcomment %}
+
+<div class="flex flex-col items-center gap-2 text-center {{ class }}" {{ attrs }}>
+    {% if tone == "error" %}
+        <c-icon :name="icon" class="size-16 text-error" />
+    {% else %}
+        <c-icon :name="icon" class="size-16 text-success" />
+    {% endif %}
+    <h1 class="font-display text-on-surface">{{ heading }}</h1>
+    {% if slot.strip %}
+        <p class="text-muted">{{ slot }}</p>
+    {% endif %}
+</div>

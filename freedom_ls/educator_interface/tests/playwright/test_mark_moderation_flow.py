@@ -194,7 +194,7 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
     assert results is not None
     assert results.ok
     expect(learner_page.get_by_test_id("quiz-score")).to_have_text("1 / 1")
-    expect(learner_page.get_by_text("Quiz passed!")).to_be_visible()
+    expect(learner_page.get_by_text("Quiz passed")).to_be_visible()
     expect(learner_page.get_by_test_id("moderated-badge")).to_have_text("Moderated")
     expect(learner_page.get_by_text("The marker overlooked it.")).to_have_count(0)
     expect(learner_page.get_by_text("System")).to_have_count(0)

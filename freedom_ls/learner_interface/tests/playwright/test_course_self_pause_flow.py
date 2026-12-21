@@ -123,7 +123,7 @@ def test_learner_pauses_and_resumes_their_course_in_the_player(
         "80% · Passed"
     )
     results.get_by_role("link", name="Safety quiz").click()
-    expect(page.get_by_text("Quiz passed!"), "the results page opens").to_be_visible()
+    expect(page.get_by_text("Quiz passed"), "the results page opens").to_be_visible()
     expect(
         page.get_by_role("link", name="Retry quiz"), "a paused result offers no retry"
     ).to_have_count(0)

@@ -19,65 +19,29 @@
             {% comment %}=== QUIZ RESULTS ==={% endcomment %}
 
             {% comment %}
-            Results banner. quiz_verdict is "passed", "failed", or empty for a
-            quiz with no pass mark — which gets a score and no verdict at all.
+            Outcome header. quiz_verdict is "passed", "failed", or empty for a
+            quiz with no pass mark, which gets a score and no verdict at all. A failed
+            header names the pass mark and says what the learner can do next only when
+            the footer does not already: a Retry quiz button says it itself.
             {% endcomment %}
-            <div class="rounded-lg border bg-white overflow-hidden mb-8
-                        {% if quiz_verdict == "failed" %}border-error/30{% elif quiz_verdict == "passed" %}border-success/30{% else %}border-border{% endif %}">
-
-                {% comment %}Coloured top accent strip{% endcomment %}
-                <div class="h-1.5 {% if quiz_verdict == "failed" %}bg-error{% elif quiz_verdict == "passed" %}bg-success{% else %}bg-secondary{% endif %}"></div>
-
-                <div class="px-6 py-6 text-center space-y-2">
-                    {% if quiz_verdict == "failed" %}
-                        <c-icon name="error" class="size-10 text-error" />
-                        <h1 class="font-display text-on-surface">
-                            Quiz failed
-                        </h1>
-                        {% comment %}Only invite another try when the footer offers one.{% endcomment %}
-                        <p class="text-muted">
-                            {% if access_ended %}
-                                You needed {{ form.quiz_pass_percentage }}% to pass. Your access to this course has ended.
-                            {% elif paused %}
-                                You needed {{ form.quiz_pass_percentage }}% to pass.
-                            {% elif item_closed %}
-                                You needed {{ form.quiz_pass_percentage }}% to pass. This quiz has closed, so it can't be retaken.
-                            {% elif attempt_decision.refusal == "no_attempts_left" %}
-                                You needed {{ form.quiz_pass_percentage }}% to pass.
-                            {% elif attempt_decision.refusal == "waiting" %}
-                                You need {{ form.quiz_pass_percentage }}% to pass. Review the material before your next attempt.
-                            {% else %}
-                                You need {{ form.quiz_pass_percentage }}% to pass. Review the material and try again.
-                            {% endif %}
-                        </p>
-                    {% elif quiz_verdict == "passed" %}
-                        <c-icon name="success" class="size-10 text-success" />
-                        <h1 class="font-display text-on-surface">
-                            Quiz passed!
-                        </h1>
-                        <p class="text-muted">
-                            Well done for completing <strong>{{ form.title }}</strong>.
-                        </p>
-                    {% else %}
-                        <c-icon name="complete" class="size-10 text-secondary" />
-                        <h1 class="font-display text-on-surface">
-                            Quiz complete
-                        </h1>
-                        <p class="text-muted">
-                            <strong>{{ form.title }}</strong> has no pass mark, so there is no
-                            pass or fail — here is how you scored.
-                        </p>
-                    {% endif %}
-                    {% if time_expired %}
-                        <p class="text-muted" data-testid="time-expired-note">
-                            Time ran out. Your quiz was submitted with the answers you had saved.
-                        </p>
-                    {% endif %}
-                    {% if form_progress.disturbance_kind %}
-                        {% include "learner_interface/partials/disturbance_note.html" %}
-                    {% endif %}
-                </div>
-
+            <div class="mb-8 space-y-2">
+                {% if quiz_verdict == "failed" %}
+                    <c-outcome-header icon="error" tone="error" heading="Quiz failed">
+                        You needed {{ form.quiz_pass_percentage }}% to pass.{% if access_ended %} Your access to this course has ended.{% elif item_closed %} This quiz has closed.{% endif %}
+                    </c-outcome-header>
+                {% elif quiz_verdict == "passed" %}
+                    <c-outcome-header icon="success" tone="success" heading="Quiz passed" />
+                {% else %}
+                    <c-outcome-header icon="complete" tone="success" heading="Quiz complete" />
+                {% endif %}
+                {% if time_expired %}
+                    <p class="text-center text-muted" data-testid="time-expired-note">
+                        Time ran out. Your quiz was submitted with the answers you had saved.
+                    </p>
+                {% endif %}
+                {% if form_progress.disturbance_kind %}
+                    {% include "learner_interface/partials/disturbance_note.html" %}
+                {% endif %}
             </div>
 
             {% comment %}A closed quiz or ended access rules out any further sitting, so nothing here applies.{% endcomment %}
@@ -196,24 +160,13 @@
 
             {% comment %}=== NON-QUIZ (CATEGORY_VALUE_SUM etc.) ==={% endcomment %}
 
-            {% comment %}Completion banner{% endcomment %}
-            <div class="rounded-lg border border-border bg-white overflow-hidden mb-8">
-                <div class="h-1.5 bg-secondary"></div>
-                <div class="px-6 py-6 text-center space-y-2">
-                    <c-icon name="success" class="size-10 text-success" />
-                    <h1 class="font-display text-on-surface">
-                        Form complete!
-                    </h1>
-                    {% comment %}
-                    No marking workflow stands behind this form, so the copy
-                    promises nothing beyond the answers being recorded.
-                    {% endcomment %}
-                    <p class="text-muted">
-                        Thank you for completing <strong>{{ form.title }}</strong>.
-                        Your answers have been recorded.
-                    </p>
-                </div>
-            </div>
+            {% comment %}
+            No marking workflow stands behind this form, so the copy
+            promises nothing beyond the answers being recorded.
+            {% endcomment %}
+            <c-outcome-header icon="success" tone="success" heading="Form complete" class="mb-8">
+                Your answers have been recorded.
+            </c-outcome-header>
 
             {% comment %}
             TODO: Display category-based scores once marking is complete.
