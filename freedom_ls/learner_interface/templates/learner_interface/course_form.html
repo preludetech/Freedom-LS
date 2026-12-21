@@ -1,4 +1,5 @@
 {% extends "learner_interface/_course_base.html" %}
+{% load learning_time_tags %}
 
 {% block item_head_title %}
     {{ form.title }}
@@ -52,6 +53,11 @@
             {% if not paused %}
             {% include "learner_interface/partials/learning_time_shortfall.html" with learning_time_shortfall=start_learning_shortfall subject="This quiz" %}
             <c-player-footer :previous_url="previous_url">
+                {% if start_learning_shortfall %}
+                    <c-slot name="status">
+                        <span class="text-sm text-muted tabular-nums" aria-hidden="true" data-testid="learning-time-left">{{ start_learning_shortfall.seconds_left|learning_time_left_text }}</span>
+                    </c-slot>
+                {% endif %}
                 {% for button in buttons %}
                     {% if button.action == "continue" %}
                         <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:form_fill_page' course.slug index page_number %}"

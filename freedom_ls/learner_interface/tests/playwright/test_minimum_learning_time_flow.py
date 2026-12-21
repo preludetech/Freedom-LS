@@ -47,13 +47,11 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     """A learner reads a topic that asks for ten minutes and has no presence rule.
 
     - Next is disabled and described by the reason.
-    - After an interaction the time left counts down.
-    - With no interaction past the cap the count stops and the idle line shows.
-    - When the server has the minimum, the count reaching zero enables Next and
-      fills the status region.
-    - The reason and the idle line start at the same left edge as the topic title
-      at every viewport. They used to sit in the wide column, left of the title.
-    - Clear space separates the idle line from the footer's rule.
+    - "Time left" sits beside Next at every viewport and ticks in M:SS after an
+      interaction.
+    - With no interaction past the cap the count stops.
+    - When the server has the minimum, the count reaching zero enables Next, hides
+      "Time left" and fills the status region.
     - Next reaches a topic with no minimum, where the clock keeps pinging.
     """
     page = logged_in_page
@@ -78,53 +76,31 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     page.clock.install()
     page.goto(_item_url(live_server, course, 1))
     next_button = page.get_by_role("button", name="Next")
-    left = page.get_by_test_id("learning-time-reason").locator("span").first
-    idle_line = page.get_by_text("Learning time only counts while you're active")
+    left = page.get_by_test_id("learning-time-left")
     status = page.get_by_test_id("learning-time-status")
 
     expect(next_button).to_be_disabled()
     expect(next_button).to_have_attribute("aria-describedby", "learning-time-reason")
-    expect(left).to_have_text("10 minutes")
+    expect(left).to_have_text("Time left 10:00")
     expect(status).to_be_empty()
-    expect(idle_line).to_be_hidden()
 
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        # The outline re-docks or collapses after a resize, so the two edges
-        # are compared until the layout has settled.
-        page.wait_for_function(
-            """() => {
-                const title = document.querySelector("main h1");
-                const reason = document.getElementById("learning-time-reason");
-                return Math.abs(
-                    reason.getBoundingClientRect().left - title.getBoundingClientRect().left
-                ) <= 1;
-            }""",
-            timeout=5_000,
-        )
+        left_box = left.bounding_box()
+        button_box = next_button.bounding_box()
+        assert left_box is not None
+        assert button_box is not None
+        assert left_box["x"] + left_box["width"] <= button_box["x"]
+        assert abs(left_box["y"] - button_box["y"]) < button_box["height"]
     page.set_viewport_size(QA_VIEWPORTS[-1])
 
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("a")
     page.clock.run_for(120_000)
-    expect(left).not_to_have_text("10 minutes")
-    expect(idle_line).to_be_hidden()
+    expect(left).not_to_have_text("Time left 10:00")
+    expect(left).to_have_text(re.compile(r"Time left \d+:\d\d"))
 
     page.clock.run_for(100_000)
-    expect(idle_line).to_be_visible()
-    # The player footer's rule used to sit flush under the reason and the idle line.
-    gap = page.evaluate(
-        """() => {
-            const idle = [...document.querySelectorAll("main p")].find(
-                (p) => p.textContent.includes("only counts while you're active")
-            );
-            const rule = document.querySelector('[data-testid="previous-button"]')
-                ?.closest("div.border-t")
-                ?? document.querySelector("main div.border-t");
-            return rule.getBoundingClientRect().top - idle.getBoundingClientRect().bottom;
-        }"""
-    )
-    assert gap >= 16
     stopped_at = left.inner_text()
     page.clock.run_for(120_000)
     expect(left).to_have_text(stopped_at)
@@ -140,10 +116,10 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     LastInteraction._base_manager.filter(user=logged_in_user).update(
         last_interaction_at=timezone.now() - timedelta(seconds=120)
     )
-    expect(idle_line).to_be_hidden()
     page.clock.run_for(35_000)
 
     expect(next_button).to_be_enabled()
+    expect(left).to_be_hidden()
     expect(status).to_have_text("Next is now available.")
     # The hidden shortfall sentence no longer describes the enabled button: its
     # stale text used to stay as the button's accessible description.
@@ -167,7 +143,8 @@ def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_
     """A learner opens a quiz that asks for ten minutes on the course.
 
     - Start is disabled and described by the reason.
-    - The reason is a static sentence: no idle line, no status region.
+    - "N min of learning time left" sits beside Start; the full sentence is the
+      reason, with no status region.
     - Time passing on the page changes nothing.
     """
     page = logged_in_page
@@ -191,9 +168,15 @@ def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_
     expect(reason).to_contain_text(
         "This quiz opens after 10 minutes more learning time"
     )
+    expect(page.get_by_test_id("learning-time-left")).to_have_text(
+        "10 min of learning time left"
+    )
 
     page.clock.run_for(300_000)
     expect(reason).to_contain_text("10 minutes more learning time")
+    expect(page.get_by_test_id("learning-time-left")).to_have_text(
+        "10 min of learning time left"
+    )
     expect(start).to_be_disabled()
     expect(page.get_by_test_id("learning-time-status")).to_have_count(0)
     expect(

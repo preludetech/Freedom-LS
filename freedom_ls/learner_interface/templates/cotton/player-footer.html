@@ -12,6 +12,9 @@ The left slot renders even when there is no previous_url. That empty div is what
 holds the forward button flush right under justify-between. Drop it and a lone
 child slides over to the left.
 
+The status slot is optional. It sits before the forward buttons, in one row with
+them at every width, for a short note about why the button is disabled.
+
 Props:
   previous_url - where Previous goes. Pass it dynamically, as
                  :previous_url="previous_url", so a None from the view stays
@@ -38,5 +41,8 @@ Usage:
         {% endif %}
     </div>
 
-    {{ slot }}
+    <div class="flex items-center gap-3">
+        {{ status }}
+        {{ slot }}
+    </div>
 </c-player-nav>

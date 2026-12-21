@@ -21,6 +21,7 @@ from freedom_ls.learner_progress.learning_time import (
     course_learning_seconds,
     is_recording_course,
     learning_duration_text,
+    learning_time_left_text,
     part_learning_seconds,
     part_minimum_seconds,
     quiz_minimum_seconds,
@@ -141,6 +142,21 @@ def test_learning_duration_text_keeps_the_seconds_below_an_hour(
     seconds: int, expected: str
 ) -> None:
     assert learning_duration_text(seconds) == expected
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (1, "Under a minute of learning time left"),
+        (59, "Under a minute of learning time left"),
+        (60, "1 min of learning time left"),
+        (61, "2 min of learning time left"),
+        (540, "9 min of learning time left"),
+        (3600, "60 min of learning time left"),
+    ],
+)
+def test_learning_time_left_text_rounds_minutes_up(seconds: int, expected: str) -> None:
+    assert learning_time_left_text(seconds) == expected
 
 
 def test_is_recording_course_true_when_a_topic_sets_a_minimum(placed_topic):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+import lxml.html
 import pytest
 import time_machine
 
@@ -132,11 +133,55 @@ def test_a_page_with_a_shortfall_has_the_disabled_button_and_its_reason(
     course, _, _, client = _learner_on_timed_topic(spent=20)
 
     content = client.get(_item_url(course, 1)).content.decode()
+    tree = lxml.html.fromstring(content)
+    reason = tree.xpath("//*[@id='learning-time-reason']")[0]
 
     assert 'aria-describedby="learning-time-reason"' in content
-    assert 'data-testid="learning-time-reason"' in content
+    assert reason.get("data-testid") == "learning-time-reason"
+    assert "sr-only" in reason.get("class").split()
     assert ">40 seconds</span> more learning time" in content
     assert ">20 seconds</span> of 1 minute" in content
+
+
+@pytest.mark.django_db
+def test_the_footer_shows_the_time_left_beside_the_disabled_next(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    tree = lxml.html.fromstring(client.get(_item_url(course, 1)).content)
+
+    status = tree.xpath("//*[@data-testid='learning-time-left']")[0]
+    assert " ".join(status.text_content().split()) == "Time left 0:40"
+    assert status.get("aria-hidden") == "true"
+    button = tree.xpath("//button[@id='learning-time-next']")[0]
+    assert status.getparent() is button.getparent().getparent()
+
+
+@pytest.mark.django_db
+def test_nothing_visible_sits_above_the_footer_for_the_shortfall(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    tree = lxml.html.fromstring(client.get(_item_url(course, 1)).content)
+
+    assert "Learning time only counts while you" not in tree.text_content()
+    visible = tree.xpath(
+        "//*[@data-testid='presence-clock']//*[normalize-space(text())"
+        " and not(ancestor-or-self::*[contains(@class, 'sr-only')])]"
+    )
+    assert visible == []
+
+
+@pytest.mark.django_db
+def test_a_completed_topic_has_no_time_left_status(mock_site_context) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=20)
+    TopicProgress.objects.filter(pk=row.pk).update(complete_time=timezone.now())
+
+    response = client.get(_item_url(course, 1))
+
+    assert b'data-testid="learning-time-left"' not in response.content
 
 
 @pytest.mark.django_db

@@ -1,4 +1,5 @@
 {% extends "learner_interface/_course_base.html" %}
+{% load time_tags %}
 
 {% block item_head_title %}{{ topic.title }}{% endblock %}
 
@@ -18,14 +19,25 @@
             {% comment %}The clock holds the reason for a disabled button, so it sits above the footer.
             A paused page has no shortfall, but its presence rule still renders the dialog.{% endcomment %}
             {% if is_last_item %}
-                {% include "learner_interface/partials/presence_clock.html" with subject="Finish Course" shortfall_class="mx-auto max-w-reading mb-8" %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Finish Course" %}
             {% else %}
-                {% include "learner_interface/partials/presence_clock.html" with subject="Next" shortfall_class="mx-auto max-w-reading mb-8" %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Next" %}
             {% endif %}
 
             {% comment %}A paused learner reads a finished topic and goes no further from here.{% endcomment %}
             {% if not paused %}
             <c-player-footer :previous_url="previous_url" class="mx-auto max-w-reading">
+                {% if learning_time_shortfall %}
+                    <c-slot name="status">
+                        <span x-data="learningTimeLeft"
+                              x-show="waiting"
+                              x-on:learning-time-tick.window="onTick($event.detail)"
+                              data-seconds-left="{{ learning_time_shortfall.seconds_left }}"
+                              class="text-sm text-muted tabular-nums"
+                              aria-hidden="true"
+                              data-testid="learning-time-left">Time left <span x-text="text">{{ learning_time_shortfall.seconds_left|clock }}</span></span>
+                    </c-slot>
+                {% endif %}
                 {% comment %}Nothing grants this learner the course, so there is no record to
                 mark against — the plain Next below carries them on instead.{% endcomment %}
                 {% if can_record_progress and not is_complete %}

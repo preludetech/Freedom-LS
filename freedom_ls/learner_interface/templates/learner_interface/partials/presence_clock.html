@@ -1,8 +1,8 @@
 {% comment %}
 The page's presence clock: sends a ping when the learner interacts, warns when the
 rule is about to lapse and exits the learner when it does, and counts down the
-learning time a topic still needs. Rendered when the page has a presence_rule or
-credits learning time (presence_recording), inside the content block so a boosted
+learning time a topic still needs. Rendered when the page has a presence_rule,
+credits learning time (presence_recording) or has a learning_time_shortfall, inside the content block so a boosted
 swap replaces it. The timeout, warning and exit attributes and the dialog render
 only under a presence_rule. The shortfall attributes and the reason inside the
 root render only while the page has a learning_time_shortfall; subject is the
@@ -11,7 +11,7 @@ The dialog is a native <dialog> opened with showModal(), so it traps focus and
 Escape reaches it as a cancel event. The root has no box of its own, so the
 page's vertical rhythm is the same with or without it.
 {% endcomment %}
-{% if presence_rule or presence_recording %}
+{% if presence_rule or presence_recording or learning_time_shortfall %}
     <div x-data="presenceClock"
          class="contents"
          data-testid="presence-clock"

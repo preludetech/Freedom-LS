@@ -787,6 +787,24 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // learningTimeLeft — the "Time left" status beside a topic's disabled forward button.
+    //
+    // Usage: x-data="learningTimeLeft"  data-seconds-left="{N}"  x-show="waiting"
+    //   x-on:learning-time-tick.window="onTick($event.detail)"  with x-text="text" inside.
+    //   The status sits in the player footer, outside the presenceClock root, so it
+    //   hears the clock's learning-time-tick window event instead of sharing its scope.
+    Alpine.data("learningTimeLeft", () => ({
+        text: "",
+        waiting: true,
+        init() {
+            this.text = formatClock(Number(this.$el.dataset.secondsLeft));
+        },
+        onTick(detail) {
+            this.text = formatClock(detail.secondsLeft);
+            this.waiting = detail.waiting;
+        },
+    }));
+
     // presenceClock — the page's presence rule: tells the server the learner is still
     // interacting, warns when the rule is about to lapse, and exits the learner when it does.
     //
@@ -803,8 +821,9 @@ document.addEventListener("alpine:init", () => {
     //   With data-learning-seconds-left="{N}"  data-learning-required-seconds="{N}"
     //   data-learning-cap-seconds="{N}"  data-button-id="{id}"  data-button-label="{text}"
     //   the page also counts down the learning time a topic still needs. The template
-    //   binds learningWaiting, learningIdle, learningLeftText, learningSpentText and
-    //   learningAnnouncement. The count runs only while the last interaction is
+    //   binds learningWaiting, learningLeftText, learningSpentText and
+    //   learningAnnouncement, and the page footer's learningTimeLeft hears each tick
+    //   as a learning-time-tick window event. The count runs only while the last interaction is
     //   within the cap, and the server's number from a ping is the truth: the button,
     //   found by id in the page footer, is enabled only when the server says 0.
     //
@@ -823,7 +842,6 @@ document.addEventListener("alpine:init", () => {
         announcement: "",
         leaving: false,
         learningWaiting: false,
-        learningIdle: false,
         learningLeftText: "",
         learningSpentText: "",
         learningAnnouncement: "",
@@ -924,9 +942,6 @@ document.addEventListener("alpine:init", () => {
                 ) / 1000;
             if (sinceInteraction <= this._learningCap) {
                 this._learningLeft -= elapsed;
-                this.learningIdle = false;
-            } else {
-                this.learningIdle = true;
             }
             this._refreshLearningTexts();
             // The server decides, so a count that reaches zero asks it once.
@@ -942,6 +957,11 @@ document.addEventListener("alpine:init", () => {
             this.learningSpentText = this._formatLearningDuration(
                 this._learningRequired - left,
             );
+            window.dispatchEvent(
+                new CustomEvent("learning-time-tick", {
+                    detail: { secondsLeft: left, waiting: this.learningWaiting },
+                }),
+            );
         },
         // The server's number replaces the count; 0 or null (the minimum is gone)
         // opens the button. Once open, the count never runs again, so the
@@ -954,7 +974,11 @@ document.addEventListener("alpine:init", () => {
                 return;
             }
             this.learningWaiting = false;
-            this.learningIdle = false;
+            window.dispatchEvent(
+                new CustomEvent("learning-time-tick", {
+                    detail: { secondsLeft: 0, waiting: false },
+                }),
+            );
             clearInterval(this._learningTimer);
             this._learningTimer = null;
             const button = document.getElementById(this.$el.dataset.buttonId);
@@ -1013,7 +1037,6 @@ document.addEventListener("alpine:init", () => {
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
             this._announced = false;
             this.announcement = "";
-            if (this.learningWaiting) this.learningIdle = false;
             if (this._closeDialog()) this._ping();
             else this._requestPing();
         },

@@ -241,6 +241,22 @@ def test_the_start_page_names_the_time_left_on_the_course(scene: Scene) -> None:
         "This quiz opens after 9 minutes more learning time on the course. "
         "You have 1 minute of 10 minutes."
     )
+    assert "sr-only" in reason.get("class").split()
+    assert reason.get("id") == "learning-time-reason"
+
+
+@pytest.mark.django_db
+def test_the_start_page_shows_the_minutes_left_beside_the_disabled_start(
+    scene: Scene,
+) -> None:
+    response = scene.client.get(scene.url("view_course_item"))
+
+    tree = lxml.html.fromstring(response.content)
+    status = tree.xpath("//*[@data-testid='learning-time-left']")[0]
+    assert " ".join(status.text_content().split()) == "9 min of learning time left"
+    assert status.get("aria-hidden") == "true"
+    button = tree.xpath("//button[@id='learning-time-start']")[0]
+    assert status.getparent() is button.getparent().getparent()
 
 
 @pytest.mark.django_db

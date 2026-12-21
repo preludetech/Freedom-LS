@@ -118,6 +118,13 @@ def learning_duration_text(seconds: int) -> str:
     return spoken_duration(seconds if seconds < 3600 else seconds - seconds % 60)
 
 
+def learning_time_left_text(seconds: int) -> str:
+    """The time left as a short status: minutes rounded up, or "Under a minute"."""
+    if seconds < 60:
+        return "Under a minute of learning time left"
+    return f"{-(-seconds // 60)} min of learning time left"
+
+
 def _completion_checks(
     course: Course,
     course_progress: CourseProgress,
