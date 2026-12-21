@@ -53,6 +53,7 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
       fills the status region.
     - The reason and the idle line start at the same left edge as the topic title
       at every viewport. They used to sit in the wide column, left of the title.
+    - Clear space separates the idle line from the footer's rule.
     - Next reaches a topic with no minimum, where the clock keeps pinging.
     """
     page = logged_in_page
@@ -111,6 +112,19 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
 
     page.clock.run_for(100_000)
     expect(idle_line).to_be_visible()
+    # The player footer's rule used to sit flush under the reason and the idle line.
+    gap = page.evaluate(
+        """() => {
+            const idle = [...document.querySelectorAll("main p")].find(
+                (p) => p.textContent.includes("only counts while you're active")
+            );
+            const rule = document.querySelector('[data-testid="previous-button"]')
+                ?.closest("div.border-t")
+                ?? document.querySelector("main div.border-t");
+            return rule.getBoundingClientRect().top - idle.getBoundingClientRect().bottom;
+        }"""
+    )
+    assert gap >= 16
     stopped_at = left.inner_text()
     page.clock.run_for(120_000)
     expect(left).to_have_text(stopped_at)
