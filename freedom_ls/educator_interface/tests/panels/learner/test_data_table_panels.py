@@ -1160,8 +1160,9 @@ def test_the_history_scope_line_pads_like_the_card_header(
 
 
 #: Ceiling for a cohort admin's learner Courses tab. A grants load per can()
-#: call, in place of one per read request, costs 64. It includes the deadline summary reads.
-COHORT_ADMIN_COURSES_TAB_BUDGET = 47
+#: call, in place of one per read request, costs 64. It includes the deadline summary
+#: reads and the two reads for the learner's inactive registrations.
+COHORT_ADMIN_COURSES_TAB_BUDGET = 49
 
 
 @pytest.mark.django_db

@@ -1322,6 +1322,7 @@ def _run_labels(
     current: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
     earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration] = (),
     restart_registrations: Sequence[LearnerCourseRegistration] = (),
+    inactive: Sequence[LearnerCourseRegistration] = (),
 ) -> dict[UUID, RunLabel]:
     """Each registration's place among the learner's runs of its course.
 
@@ -1330,8 +1331,11 @@ def _run_labels(
     `restart_registrations` as well as from the runs listed, since a cohort
     run's closing restart registration may be inactive and so not listed.
     Whether a run is current is the caller's word for the same reason.
+    An `inactive` registration is neither current nor an earlier run: it
+    is numbered along its chain but does not by itself make the course a
+    course with several runs.
     """
-    registrations = [*current, *earlier]
+    registrations = [*current, *earlier, *inactive]
     current_ids = {registration.pk for registration in current}
     numbers = run_numbers(registrations)
     followed_at: dict[UUID, datetime] = {}
@@ -1381,8 +1385,10 @@ def _current_runs_with_earlier_after(
     current: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
     earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
     labels: dict[UUID, RunLabel],
+    inactive: Sequence[LearnerCourseRegistration] = (),
 ) -> list[LearnerCourseRegistration | CohortCourseRegistration]:
-    """Each current run followed by its course's earlier runs, newest first.
+    """Each current run followed by its course's inactive registrations and
+    then its earlier runs, newest first.
 
     A course with earlier runs but no current run on the list comes last, in
     title order, so its history is never dropped.
@@ -1396,11 +1402,24 @@ def _current_runs_with_earlier_after(
         reverse=True,
     ):
         earlier_by_course[registration.course_id].append(registration)
+    inactive_by_course: dict[UUID, list[LearnerCourseRegistration]] = defaultdict(list)
+    for registration in inactive:
+        inactive_by_course[registration.course_id].append(registration)
     ordered: list[LearnerCourseRegistration | CohortCourseRegistration] = []
     for registration in current:
         ordered.append(registration)
+        ordered.extend(inactive_by_course.pop(registration.course_id, []))
         ordered.extend(earlier_by_course.pop(registration.course_id, []))
-    for runs in sorted(earlier_by_course.values(), key=lambda r: r[0].course.title):
+    # A course with no current run still lists its inactive registrations and
+    # earlier runs, in title order.
+    leftover: dict[UUID, list[LearnerCourseRegistration | CohortCourseRegistration]] = (
+        defaultdict(list)
+    )
+    for course_id, inactive_runs in inactive_by_course.items():
+        leftover[course_id].extend(inactive_runs)
+    for course_id, earlier_runs in earlier_by_course.items():
+        leftover[course_id].extend(earlier_runs)
+    for runs in sorted(leftover.values(), key=lambda r: r[0].course.title):
         ordered.extend(runs)
     return ordered
 
@@ -1432,11 +1451,14 @@ def gather_learner_course_details(
     earlier_registrations: Sequence[
         LearnerCourseRegistration | CohortCourseRegistration
     ] = (),
+    inactive_registrations: Sequence[LearnerCourseRegistration] = (),
 ) -> list[LearnerCourseDetail]:
     """One entry per registration, keyed by the registration's course progress record.
 
     Each of `registrations` comes in the order given, followed by the
-    `earlier_registrations` of its course, newest run first. A learner holding
+    `inactive_registrations` of its course and then its
+    `earlier_registrations`, newest run first. An inactive registration is
+    not current and is not counted as an earlier run. A learner holding
     one course through a cohort and individually has two records, and each
     registration reads only its own.
     """
@@ -1445,9 +1467,10 @@ def gather_learner_course_details(
         registrations,
         earlier_registrations,
         _restart_registrations_of_cohort_runs(learner, earlier_registrations),
+        inactive_registrations,
     )
     shown = _current_runs_with_earlier_after(
-        registrations, earlier_registrations, labels
+        registrations, earlier_registrations, labels, inactive_registrations
     )
     ids = _registration_ids(shown)
     record_id_by_registration = _record_id_by_registration(
@@ -1712,6 +1735,12 @@ def _build_course_detail(
         else _evaluate_at_risk_flags(risk_input),
         progress_status=progress_status(completion, has_any_progress),
         run=run,
+        registration_id=registration.pk,
+        is_active=not (
+            isinstance(registration, LearnerCourseRegistration)
+            and not registration.is_active
+            and registration.superseded_at is None
+        ),
         course_progress_id=record_id,
         passable_quiz_count=len(passable_quiz_ids),
         passed_quiz_count=sum(

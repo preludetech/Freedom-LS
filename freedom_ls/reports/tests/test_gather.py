@@ -61,6 +61,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import cohort_counts
 from freedom_ls.learner_progress.attempts import AttemptRefusal, ExtraAttempts
 from freedom_ls.learner_progress.factories import (
+    CourseProgressFactory,
     ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
@@ -3519,6 +3520,67 @@ class TestGatherLearnerCourseDetails:
             ProgressStatus.IN_PROGRESS,
             ProgressStatus.NOT_STARTED,
         ]
+
+    def test_an_inactive_registration_follows_the_current_run_and_precedes_earlier_runs(
+        self, mock_site_context
+    ) -> None:
+        course, _topic, _quiz = _quiz_course()
+        cohort_registration, cohort_record = _cohort_member(course)
+        inactive = LearnerCourseRegistration.objects.get(
+            pk=LearnerCourseRegistrationFactory(
+                learner=cohort_record.learner, course=course, is_active=False
+            ).pk
+        )
+
+        details = gather_learner_course_details(
+            cohort_record.learner,
+            [cohort_registration],
+            mock_site_context.pk,
+            (),
+            [inactive],
+        )
+
+        assert [d.registration_id for d in details] == [
+            cohort_registration.pk,
+            inactive.pk,
+        ]
+        assert [d.is_active for d in details] == [True, False]
+        assert [d.run.is_current for d in details] == [True, False]
+
+    def test_an_inactive_registration_alone_is_not_a_course_with_several_runs(
+        self, mock_site_context
+    ) -> None:
+        inactive = LearnerCourseRegistration.objects.get(
+            pk=LearnerCourseRegistrationFactory(is_active=False).pk
+        )
+
+        (detail,) = gather_learner_course_details(
+            inactive.learner, [], mock_site_context.pk, (), [inactive]
+        )
+
+        assert detail.run.course_has_several_runs is False
+        assert detail.run.closed_at is None
+        assert detail.course_progress_id is None
+
+    def test_an_inactive_registration_reads_the_record_it_last_held(
+        self, mock_site_context
+    ) -> None:
+        record = CourseProgressFactory()
+        registration = LearnerCourseRegistration.objects.get(
+            pk=record.learner_registration_id
+        )
+        registration.is_active = False
+        registration.save(update_fields=["is_active"])
+
+        (detail,) = gather_learner_course_details(
+            record.learner,
+            [],
+            mock_site_context.pk,
+            (),
+            [registration],
+        )
+
+        assert detail.course_progress_id == record.pk
 
     def test_flags_and_completion_equal_the_cohort_gathers_for_that_learner(
         self, mock_site_context

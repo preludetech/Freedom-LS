@@ -55,8 +55,13 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
-from freedom_ls.learner_management.models import CohortCourseRegistration, Learner
+from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_management.queries import learner_for_course
+from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
@@ -980,6 +985,118 @@ def _rows(client: Client, learner: Learner) -> list[lxml.html.HtmlElement]:
     )
     (table,) = document.cssselect("table")
     return list(table.cssselect("tbody tr"))
+
+
+def _deactivate(registration: LearnerCourseRegistration) -> None:
+    registration.is_active = False
+    registration.save(update_fields=["is_active"])
+
+
+@pytest.mark.django_db
+class TestInactiveRegistrationsOnTheCoursesTab:
+    def test_an_inactive_registration_with_a_record_shows_the_inactive_badge_and_its_progress(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(
+            course=CourseFactory(title="Algebra"), progress_percentage=40
+        )
+        _deactivate(record.learner_registration)
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        assert row.cssselect("[data-testid='inactive-badge']")
+        assert "Inactive" in row.text_content()
+        assert row.cssselect("a[data-testid='learner-course-link']")
+        assert row.cssselect("[aria-label='Algebra progress']")
+
+    def test_an_inactive_registration_without_a_record_has_empty_progress_and_no_course_link(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        registration = LearnerCourseRegistrationFactory(
+            course=CourseFactory(title="Algebra"), is_active=False
+        )
+        client = logged_in_client(_org_admin(registration.learner.organisation))
+
+        (row,) = _rows(client, registration.learner)
+
+        assert "Algebra" in row.text_content()
+        assert "0 of" in row.text_content()
+        assert "Nothing completed yet" in row.text_content()
+        assert row.cssselect("a[data-testid='learner-course-link']") == []
+
+    def test_a_course_with_an_inactive_individual_and_an_active_cohort_registration_lists_both_current_first(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        course = CourseFactory(title="Algebra")
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=course, is_active=False
+        )
+        cohort = CohortFactory(organisation=learner.organisation, name="Group A")
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        current_row, inactive_row = _rows(client, learner)
+
+        assert "via Group A" in current_row.text_content()
+        assert "Inactive" not in current_row.text_content()
+        assert "Individual" in inactive_row.text_content()
+        assert "Inactive" in inactive_row.text_content()
+
+    def test_a_superseded_inactive_registration_shows_only_as_an_earlier_run(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        _deactivate(earlier.learner_registration)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert "Earlier run" in earlier_row.text_content()
+        assert "Inactive" not in earlier_row.text_content()
+        assert "Inactive" not in current_row.text_content()
+
+    def test_rows_of_one_course_are_ordered_current_inactive_earlier(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        course = CourseFactory(title="Algebra")
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=course, superseded_at=timezone.now()
+        )
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=course, is_active=False
+        )
+        cohort = CohortFactory(organisation=learner.organisation, name="Group A")
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        current_row, inactive_row, earlier_row = _rows(client, learner)
+
+        assert "via Group A" in current_row.text_content()
+        assert "Earlier run" not in current_row.text_content()
+        assert "Inactive" in inactive_row.text_content()
+        assert "Earlier run" in earlier_row.text_content()
+
+    @pytest.mark.parametrize("count", [1, 4])
+    def test_the_tab_renders_inactive_registrations_inside_one_query_bound(
+        self,
+        logged_in_client: Callable[[User], Client],
+        django_assert_max_num_queries: DjangoAssertNumQueries,
+        count: int,
+    ) -> None:
+        learner = LearnerFactory()
+        for _ in range(count):
+            LearnerCourseRegistrationFactory(learner=learner, is_active=False)
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        with django_assert_max_num_queries(70):
+            rows = _rows(client, learner)
+
+        assert len(rows) == count
 
 
 @pytest.mark.django_db

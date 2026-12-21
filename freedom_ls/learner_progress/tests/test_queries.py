@@ -40,6 +40,7 @@ from freedom_ls.learner_progress.queries import (
     course_progress_ids_for_users,
     earlier_run_expression,
     earlier_runs_for_learner,
+    inactive_registrations_for_learner,
     is_earlier_run,
     registrations_with_progress_for_learner,
     require_current_run,
@@ -912,3 +913,57 @@ def test_record_ids_for_two_learners_resolve_in_a_fixed_number_of_queries(
         (first.user_id, course.pk): first_cohort_record.pk,
         (second.user_id, course.pk): second_cohort_record.pk,
     }
+
+
+@pytest.mark.django_db
+def test_an_inactive_individual_registration_is_paired_with_its_record(
+    mock_site_context: object,
+) -> None:
+    record = CourseProgressFactory(progress_percentage=40)
+    record.learner_registration.is_active = False
+    record.learner_registration.save(update_fields=["is_active"])
+
+    (entry,) = inactive_registrations_for_learner(record.learner)
+
+    assert entry.registration.pk == record.learner_registration_id
+    assert entry.cohort is None
+    assert entry.progress_percentage == 40
+
+
+@pytest.mark.django_db
+def test_an_inactive_registration_without_a_record_has_no_progress(
+    mock_site_context: object,
+) -> None:
+    registration = LearnerCourseRegistrationFactory(is_active=False)
+
+    (entry,) = inactive_registrations_for_learner(registration.learner)
+
+    assert entry.registration.pk == registration.pk
+    assert entry.progress_percentage is None
+
+
+@pytest.mark.django_db
+def test_active_and_superseded_registrations_are_not_inactive_registrations(
+    mock_site_context: object,
+) -> None:
+    earlier = earlier_run_record(cohort=False)
+    LearnerCourseRegistration.objects.filter(pk=earlier.learner_registration_id).update(
+        is_active=False
+    )
+    LearnerCourseRegistrationFactory(learner=earlier.learner, is_active=True)
+
+    assert inactive_registrations_for_learner(earlier.learner) == []
+
+
+@pytest.mark.django_db
+def test_inactive_registrations_cost_a_fixed_number_of_queries(
+    mock_site_context: object, django_assert_max_num_queries
+) -> None:
+    learner = LearnerFactory()
+    for _ in range(4):
+        LearnerCourseRegistrationFactory(learner=learner, is_active=False)
+
+    with django_assert_max_num_queries(4):
+        entries = inactive_registrations_for_learner(learner)
+
+    assert len(entries) == 4

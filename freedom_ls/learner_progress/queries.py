@@ -611,6 +611,29 @@ def earlier_runs_for_learner(learner: Learner) -> list[LearnerRegistrationProgre
     return _paired_with_records(learner, individual_registrations, cohort_registrations)
 
 
+def inactive_registrations_for_learner(
+    learner: Learner,
+) -> list[LearnerRegistrationProgress]:
+    """This learner's inactive individual registrations that a restart has not
+    superseded, each paired with its `CourseProgress` record if one exists.
+
+    An individual registration carries no cohort, so no cohort visibility
+    filter applies. Costs the same fixed number of queries as
+    `registrations_with_progress_for_learner`.
+    """
+    from freedom_ls.learner_management.models import LearnerCourseRegistration
+    from freedom_ls.learner_management.queries import NOT_SUPERSEDED
+
+    individual_registrations = list(
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner=learner, is_active=False
+        )
+        .select_related("course")
+        .prefetch_related("course__organisations")
+    )
+    return _paired_with_records(learner, individual_registrations, [])
+
+
 def _paired_with_records(
     learner: Learner,
     individual_registrations: list[LearnerCourseRegistration],

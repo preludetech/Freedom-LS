@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import NamedTuple, cast
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
@@ -21,7 +23,10 @@ from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
     REGISTRATION_CHANGED,
 )
-from freedom_ls.educator_interface.panels.common.badges import learner_status_badge
+from freedom_ls.educator_interface.panels.common.badges import (
+    active_status_badge,
+    learner_status_badge,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
@@ -45,6 +50,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import learner_for_course, learner_status
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import inactive_registrations_for_learner
 from freedom_ls.reports.gather import (
     LearnerCourseDetail,
     gather_learner_course_details,
@@ -119,17 +125,52 @@ class LearnerAccountPanel(Panel):
         return context
 
 
-class _CourseRow(NamedTuple):
-    """One row of the Courses table, unpacked positionally by the template."""
+class CourseRowKind(StrEnum):
+    CURRENT_RUN = "current_run"
+    INACTIVE_REGISTRATION = "inactive_registration"
+    EARLIER_RUN = "earlier_run"
+
+
+@dataclass(frozen=True)
+class CourseTabRow:
+    """One row of a learner's Courses tab and the registration its row actions act on."""
 
     detail: LearnerCourseDetail
-    course: Course
+    registration: LearnerCourseRegistration | CohortCourseRegistration
     sharers: str | None
-    individual_registration_pk: UUID | None
     restartable: bool
-    has_actions: bool
-    # None unless the viewer may see deadlines and the row is a current run with a record.
     deadline_summary: DeadlineSummary | None
+    # True when the panel contributes row actions the viewer may take.
+    offers_contributed_actions: bool = False
+
+    @property
+    def course(self) -> Course:
+        return self.registration.course
+
+    @property
+    def kind(self) -> CourseRowKind:
+        if self.detail.run.is_current:
+            return CourseRowKind.CURRENT_RUN
+        if not self.detail.is_active:
+            return CourseRowKind.INACTIVE_REGISTRATION
+        return CourseRowKind.EARLIER_RUN
+
+    @property
+    def individual_registration_pk(self) -> UUID | None:
+        """The registration the contributed row actions name: an active individual one only."""
+        if (
+            self.offers_contributed_actions
+            and self.kind == CourseRowKind.CURRENT_RUN
+            and isinstance(self.registration, LearnerCourseRegistration)
+            and self.registration.is_active
+        ):
+            return self.registration.pk
+        return None
+
+    @property
+    def has_actions(self) -> bool:
+        """True when the row offers at least one row action."""
+        return self.restartable or self.individual_registration_pk is not None
 
 
 class LearnerCoursesPanel(Panel):
@@ -199,18 +240,31 @@ class LearnerCoursesPanel(Panel):
         ]
         earlier = visible_earlier_runs(learner, request)
         earlier_registrations = [entry.registration for entry in earlier]
+        inactive_registrations = [
+            cast(LearnerCourseRegistration, entry.registration)
+            for entry in inactive_registrations_for_learner(learner)
+        ]
         details = gather_learner_course_details(
-            learner, registrations, learner.site_id, earlier_registrations
+            learner,
+            registrations,
+            learner.site_id,
+            earlier_registrations,
+            inactive_registrations,
         )
         # The registrations' courses arrive with their organisations prefetched.
-        courses = {
-            registration.course_id: registration.course
-            for registration in [*registrations, *earlier_registrations]
+        by_registration = {
+            registration.pk: registration
+            for registration in [
+                *registrations,
+                *inactive_registrations,
+                *earlier_registrations,
+            ]
         }
         can_view_deadlines = can(request.user, VIEW_DEADLINES, learner)
         summaries = self._deadline_summaries(details) if can_view_deadlines else {}
         context = super().get_context_data()
         context["can_view_deadlines"] = can_view_deadlines
+        context["inactive_status_badge"] = active_status_badge(False)
         context["learner_name"] = learner.user.display_name
         context["show_learning_time"] = any(
             detail.learning_seconds is not None for detail in details
@@ -221,33 +275,17 @@ class LearnerCoursesPanel(Panel):
             cast("dict[str, str]", context["row_action_urls"]),
         )
         context["contributed_row_triggers"] = triggers
-        # The pk of each course's current individual registration, which the
-        # contributed row actions name; a detail carries none of its own.
-        individual_pks = (
-            {
-                registration.course_id: registration.pk
-                for registration in registrations
-                if isinstance(registration, LearnerCourseRegistration)
-                and registration.is_active
-            }
-            if triggers
-            else {}
-        )
         # Each course's detail beside who shares the course, when another
         # organisation owns it, and its individual registration's pk when a
         # contributed row action applies to the row.
         restart_url = cast("dict[str, str]", context["row_action_urls"]).get(
             "restart_course"
         )
-        rows: list[_CourseRow] = []
+        rows: list[CourseTabRow] = []
         work_cohort_names: dict[UUID, str | None] = {}
         for detail in details:
-            course = courses[detail.course_id]
-            individual_registration_pk = (
-                individual_pks.get(detail.course_id)
-                if detail.run.is_current and detail.cohort_name is None
-                else None
-            )
+            registration = by_registration[cast(UUID, detail.registration_id)]
+            course = registration.course
             # A retired course cannot be restarted, so its row offers no
             # restart; the restart action's row queryset leaves it out too.
             # A learner in two cohorts that grant one course has a row for
@@ -261,18 +299,17 @@ class LearnerCoursesPanel(Panel):
                 == self._work_cohort_name(learner, course, work_cohort_names)
             )
             rows.append(
-                _CourseRow(
+                CourseTabRow(
                     detail=detail,
-                    course=course,
+                    registration=registration,
                     sharers=course.shared_by(request.organisation),
-                    individual_registration_pk=individual_registration_pk,
                     restartable=restartable,
-                    has_actions=restartable or individual_registration_pk is not None,
                     deadline_summary=(
                         summaries.get(detail.course_progress_id)
                         if detail.course_progress_id is not None
                         else None
                     ),
+                    offers_contributed_actions=bool(triggers),
                 )
             )
         context["details"] = rows

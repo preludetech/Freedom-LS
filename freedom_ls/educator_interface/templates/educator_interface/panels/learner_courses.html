@@ -1,7 +1,8 @@
 {% extends "panel_framework/panels/panel.html" %}
 {% load panel_tags educator_tags %}
 {% comment %}
-An earlier run is a row of its own after its course's current run. A course
+An inactive registration and an earlier run are rows of their own after
+their course's current run, the inactive registration first. A course
 with one run shows neither its run number nor how it started.
 {% endcomment %}
 
@@ -32,6 +33,11 @@ with one run shows neither its run number nor how it started.
                 {% if detail.run.is_current %}
                     {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags paused=deadline_summary.pause %}
                     {% include "educator_interface/partials/deadline_summary.html" %}
+                {% elif row.kind == "inactive_registration" %}
+                    <div class="flex flex-col gap-1">
+                        <div><c-panel-status-badge :badge="inactive_status_badge" data-testid="inactive-badge" /></div>
+                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags="" %}
+                    </div>
                 {% else %}
                     <div class="flex flex-col gap-1">
                         <div><c-panel-status-badge label="Earlier run" tone="muted" /></div>
@@ -62,7 +68,7 @@ with one run shows neither its run number nor how it started.
                         <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </c-slot>
-                {% for detail, course, sharers, individual_registration_pk, restartable, has_actions, deadline_summary in details %}
+                {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers individual_registration_pk=row.individual_registration_pk restartable=row.restartable has_actions=row.has_actions deadline_summary=row.deadline_summary %}
                     <tr>
                         <td>{% partial course-cell %}</td>
                         <td>{% partial status-cell %}</td>
@@ -72,9 +78,9 @@ with one run shows neither its run number nor how it started.
                         <td>{% partial last-completed %}</td>
                         <td>{% if has_actions %}{% partial restart-trigger %}{% endif %}</td>
                     </tr>
-                {% endfor %}
+                {% endwith %}{% endfor %}
                 <c-slot name="card_rows">
-                    {% for detail, course, sharers, individual_registration_pk, restartable, has_actions, deadline_summary in details %}
+                    {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers individual_registration_pk=row.individual_registration_pk restartable=row.restartable has_actions=row.has_actions deadline_summary=row.deadline_summary %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
                             {% if has_actions %}<c-slot name="footer"><c-data-table-actions>{% partial restart-trigger %}</c-data-table-actions></c-slot>{% endif %}
@@ -84,7 +90,7 @@ with one run shows neither its run number nor how it started.
                             {% if detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-panel-definition-row>{% endif %}
                             <c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>
                         </c-panel-table-card>
-                    {% endfor %}
+                    {% endwith %}{% endfor %}
                 </c-slot>
             </c-panel-table>
         </div>

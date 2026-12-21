@@ -285,6 +285,11 @@ class LearnerCourseDetail:
     flags: list[AtRiskFlag]
     progress_status: ProgressStatus
     run: RunLabel
+    # The registration this entry was built from.
+    registration_id: UUID | None = None
+    # False for an individual registration that is deactivated and not
+    # superseded. A superseded one is an earlier run whatever its flag says.
+    is_active: bool = True
     # The registration's course progress record, or None when the learner
     # has not started the course and so has none.
     course_progress_id: UUID | None = None
