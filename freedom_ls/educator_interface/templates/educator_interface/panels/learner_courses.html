@@ -48,7 +48,7 @@ with one run shows neither its run number nor how it started.
                 {% endif %}
             {% endpartialdef %}
             {% partialdef last-completed %}
-                {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
+                {% if not row.shows_progress %}{% elif detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
             {% endpartialdef %}
             {% partialdef row-actions %}
                 <c-data-table-actions>
@@ -77,9 +77,9 @@ with one run shows neither its run number nor how it started.
                     <tr>
                         <td>{% partial course-cell %}</td>
                         <td>{% partial status-cell %}</td>
-                        <td><div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div></td>
-                        <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
-                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</td>{% endif %}
+                        <td>{% if row.shows_progress %}<div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div>{% endif %}</td>
+                        <td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{{ detail.completed_item_count }} of {{ detail.total_item_count }}{% endif %}</td>
+                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{% include "educator_interface/partials/learning_time_against_minimum.html" %}{% endif %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
                         <td>{% if has_actions %}{% partial row-actions %}{% endif %}</td>
                     </tr>
@@ -90,10 +90,12 @@ with one run shows neither its run number nor how it started.
                             <c-slot name="content">{% partial course-cell %}</c-slot>
                             {% if has_actions %}<c-slot name="footer">{% partial row-actions %}</c-slot>{% endif %}
                             <c-panel-definition-row label="Status">{% partial status-cell %}</c-panel-definition-row>
+                            {% if row.shows_progress %}
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
-                            {% if detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-panel-definition-row>{% endif %}
-                            <c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>
+                            {% endif %}
+                            {% if row.shows_progress and detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-panel-definition-row>{% endif %}
+                            {% if row.shows_progress %}<c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>{% endif %}
                         </c-panel-table-card>
                     {% endwith %}{% endfor %}
                 </c-slot>

@@ -179,6 +179,14 @@ class CourseTabRow:
         return CourseRowKind.EARLIER_RUN
 
     @property
+    def shows_progress(self) -> bool:
+        """False for an inactive registration with no progress record: it has no progress to show."""
+        return not (
+            self.kind == CourseRowKind.INACTIVE_REGISTRATION
+            and self.detail.course_progress_id is None
+        )
+
+    @property
     def can_deactivate(self) -> bool:
         return (
             self.offers_deactivate

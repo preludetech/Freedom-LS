@@ -1021,9 +1021,18 @@ class TestInactiveRegistrationsOnTheCoursesTab:
         (row,) = _rows(client, registration.learner)
 
         assert "Algebra" in row.text_content()
-        assert "0 of" in row.text_content()
-        assert "Nothing completed yet" in row.text_content()
         assert row.cssselect("a[data-testid='learner-course-link']") == []
+        # The row used to show a 0% bar, "0 of N" and "Nothing completed yet".
+        assert (
+            row.cssselect("[role='progressbar'], [aria-label='Algebra progress']") == []
+        )
+        assert " of " not in row.text_content()
+        assert "Nothing completed yet" not in row.text_content()
+        document = row.getroottree().getroot()
+        (card,) = document.cssselect("ul[data-row-cards] li")
+        assert card.cssselect("[aria-label='Algebra progress']") == []
+        assert "Nothing completed yet" not in card.text_content()
+        assert " of " not in card.text_content()
 
     def test_a_course_with_an_inactive_individual_and_an_active_cohort_registration_lists_both_current_first(
         self, logged_in_client: Callable[[User], Client]
