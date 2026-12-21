@@ -11,7 +11,7 @@ from panel_framework.context import PanelContext
 from django.http import Http404, HttpRequest
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import Anchor
+from freedom_ls.content_comments.models import Anchor, ContentComment
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
@@ -30,6 +30,7 @@ __all__ = [
     "CourseList",
     "all_collection_items",
     "anchor_withheld",
+    "comment_withheld",
     "course_list_items",
     "find_part",
     "find_placement",
@@ -114,6 +115,22 @@ def anchor_withheld(request: HttpRequest, anchor: Anchor | None) -> bool:
     of. Its comments may quote question detail, so they stay out of reach."""
     form = anchor.form if isinstance(anchor, FormPage) else anchor
     return is_quiz(form) and not may_view_questions(request)
+
+
+def comment_withheld(request: HttpRequest, comment: ContentComment) -> bool:
+    """Whether `comment` is on a quiz the viewer may not see the questions
+    of, judged from the comment's own anchor. An anchor row that is gone can
+    no longer be shown not to be a quiz, so a form or form page that is gone
+    counts as one."""
+    content_type = comment.content_type
+    if content_type is None:
+        return False
+    anchor = comment.anchor
+    if anchor is None:
+        return content_type.model in {"form", "formpage"} and not may_view_questions(
+            request
+        )
+    return anchor_withheld(request, anchor)
 
 
 def find_part(course: Course, course_list: CourseList, pk: UUID) -> CoursePart:

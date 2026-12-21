@@ -10,21 +10,26 @@ from panel_framework.actions import FormPanelAction, ModalPanelAction, changed_r
 from panel_framework.context import PanelContext
 
 from django import forms
+from django.db.models import QuerySet
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import kind_of
+from freedom_ls.content_comments.models import ContentComment, kind_of
 from freedom_ls.content_comments.queries import comments_on
-from freedom_ls.content_comments.services import add_comment
+from freedom_ls.content_comments.services import add_comment, add_reply
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
-from freedom_ls.educator_interface.forms import ContentCommentForm
+from freedom_ls.educator_interface.forms import (
+    ContentCommentForm,
+    ContentCommentReplyForm,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
+    comment_withheld,
     request_param,
     resolve_anchor,
 )
@@ -33,6 +38,7 @@ __all__ = [
     "COMMENTS_LIST_ID",
     "AddContentCommentAction",
     "ContentCommentsAction",
+    "ReplyToContentCommentAction",
     "comment_section_context",
 ]
 
@@ -63,11 +69,6 @@ class _ContentCommentFormAction(FormPanelAction):
         # redirect and lose what was typed.
         return False
 
-    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
-        resolve_anchor(ctx, self.course_list)
-        params = {name: request_param(ctx.request, name) for name in ANCHOR_PARAMS}
-        return {name: value for name, value in params.items() if value is not None}
-
 
 class AddContentCommentAction(_ContentCommentFormAction):
     """Leaves a comment on one row of the course, from its outline row."""
@@ -76,6 +77,11 @@ class AddContentCommentAction(_ContentCommentFormAction):
     label = "Comment"
     form_class = ContentCommentForm
     submit_buttons = [{"label": "Comment", "variant": "primary"}]
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        resolve_anchor(ctx, self.course_list)
+        params = {name: request_param(ctx.request, name) for name in ANCHOR_PARAMS}
+        return {name: value for name, value in params.items() if value is not None}
 
     def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
         anchor = resolve_anchor(ctx, self.course_list)
@@ -93,6 +99,41 @@ class AddContentCommentAction(_ContentCommentFormAction):
             reason=data["reason"],
             text=data["text"],
             quote=data["quote"],
+            author=cast(User, request.user),
+            organisation=request.organisation,
+        )
+        return changed_response(self.get_success_events(course))
+
+
+class ReplyToContentCommentAction(_ContentCommentFormAction):
+    """Replies to one comment of the course, from the comment in a list. The
+    comment is the row; its own anchor, not the request's, decides whether the
+    viewer may reach it."""
+
+    action_name = "reply_to_content_comment"
+    label = "Reply"
+    form_class = ContentCommentReplyForm
+    row_param = "comment"
+    submit_buttons = [{"label": "Reply", "variant": "primary"}]
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentComment]:
+        return ContentComment.objects.filter(course=cast(Course, ctx.instance))
+
+    def get_row_object(self, ctx: PanelContext) -> ContentComment:
+        comment = cast(ContentComment, super().get_row_object(ctx))
+        if comment_withheld(ctx.request, comment):
+            raise Http404
+        return comment
+
+    def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
+        return "Reply to comment"
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        course = cast(Course, ctx.instance)
+        request = cast(OrganisationScopedRequest, ctx.request)
+        add_reply(
+            comment=cast(ContentComment, self.get_row_object(ctx)),
+            text=cast(ContentCommentReplyForm, form).cleaned_data["text"],
             author=cast(User, request.user),
             organisation=request.organisation,
         )
@@ -128,13 +169,21 @@ class ContentCommentsAction(ModalPanelAction):
     def __init__(self, course_list: CourseList = "learning_path") -> None:
         self.course_list = course_list
 
+    @staticmethod
+    def reply_url(ctx: PanelContext) -> str:
+        """The reply form's URL, to which each comment adds its own pk."""
+        return ReplyToContentCommentAction().get_action_url(ctx)
+
     def render_fragment(self, ctx: PanelContext) -> HttpResponse:
         if ctx.request.headers.get("HX-Target") == COMMENTS_LIST_ID:
             anchor = resolve_anchor(ctx, self.course_list)
             return render(
                 ctx.request,
                 self.list_template_name,
-                {"comments": comments_on(cast(Course, ctx.instance), anchor)},
+                {
+                    "comments": comments_on(cast(Course, ctx.instance), anchor),
+                    "reply_url": self.reply_url(ctx),
+                },
             )
         return super().render_fragment(ctx)
 
@@ -148,6 +197,7 @@ class ContentCommentsAction(ModalPanelAction):
             **comment_section_context(ctx, self.course_list, anchor_query),
             "title": course.title if anchor is None else anchor.title,
             "comments": comments_on(course, anchor),
+            "reply_url": self.reply_url(ctx),
         }
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:

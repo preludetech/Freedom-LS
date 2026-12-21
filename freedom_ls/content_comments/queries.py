@@ -5,9 +5,13 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 
-from freedom_ls.content_comments.models import Anchor, ContentComment
+from freedom_ls.content_comments.models import (
+    Anchor,
+    ContentComment,
+    ContentCommentReply,
+)
 from freedom_ls.content_engine.models import Course
 
 #: A comment anchor's content type id and primary key.
@@ -34,11 +38,14 @@ def open_comment_counts(course: Course) -> dict[AnchorKey | None, int]:
 
 
 def comments_on(course: Course, anchor: Anchor | None) -> QuerySet[ContentComment]:
-    """The comments on one anchor of `course`, newest first. `None` is the
-    course itself. The same content in another course has its own comments,
+    """The comments on one anchor of `course`, newest first, each with its replies oldest
+    first. `None` is the course itself. The same content in another course has its own comments,
     which are never listed here."""
-    comments = ContentComment.objects.filter(course=course).select_related(
-        "author", "organisation"
+    replies = ContentCommentReply.objects.select_related("author", "organisation")
+    comments = (
+        ContentComment.objects.filter(course=course)
+        .select_related("author", "organisation")
+        .prefetch_related(Prefetch("replies", queryset=replies))
     )
     if anchor is None:
         return comments.filter(content_type__isnull=True, object_id__isnull=True)

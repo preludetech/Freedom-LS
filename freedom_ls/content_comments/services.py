@@ -6,9 +6,16 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.audit import record_comment_created
+from freedom_ls.content_comments.audit import (
+    record_comment_created,
+    record_comment_replied,
+)
 from freedom_ls.content_comments.hashing import content_hash
-from freedom_ls.content_comments.models import Anchor, ContentComment
+from freedom_ls.content_comments.models import (
+    Anchor,
+    ContentComment,
+    ContentCommentReply,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.organisations.models import Organisation
 
@@ -49,3 +56,28 @@ def add_comment(
         comment.save()
         record_comment_created(comment, content)
     return comment
+
+
+def add_reply(
+    *,
+    comment: ContentComment,
+    text: str,
+    author: User | None,
+    organisation: Organisation | None,
+) -> ContentCommentReply:
+    """Write one reply and its audit entry together. Raises ValidationError,
+    writing nothing, when a field is invalid."""
+    anchor = comment.anchor
+    with transaction.atomic():
+        reply = ContentCommentReply(
+            # Set here, not from the request: this also runs where there is none.
+            site=comment.course.site,
+            comment=comment,
+            text=text,
+            author=author,
+            organisation=organisation,
+        )
+        reply.full_clean()
+        reply.save()
+        record_comment_replied(reply, comment.course if anchor is None else anchor)
+    return reply

@@ -19,7 +19,10 @@ from django.test.utils import CaptureQueriesContext
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.factories import (
+    ContentCommentFactory,
+    ContentCommentReplyFactory,
+)
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -798,3 +801,321 @@ def test_saving_a_comment_on_a_quiz_writes_no_question_view(
 
     assert response.status_code == 204
     assert not AuditLogEntry.unscoped.filter(action="question.viewed").exists()
+
+
+def _reply_url(course: Course, panel: str = "content") -> str:
+    return _content_action_url(
+        OrganisationFactory(), course, "reply_to_content_comment", panel=panel
+    )
+
+
+def test_opening_the_reply_form_posts_the_comment_back(staff_client: Client) -> None:
+    course, topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+
+    response = staff_client.get(f"{_reply_url(course)}?comment={comment.pk}", **HTMX)
+
+    assert response.status_code == 200
+    document = lxml.html.fromstring(response.content.decode())
+    assert "Reply to comment" in document.text_content()
+    assert [i.get("value") for i in document.cssselect("input[name=comment]")] == [
+        str(comment.pk)
+    ]
+    assert document.cssselect("textarea[name=text]")
+
+
+def test_saving_a_reply_writes_it_closes_the_dialog_and_fires_the_event(
+    staff_client: Client,
+) -> None:
+    course, topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+
+    response = staff_client.post(
+        _reply_url(course), {"comment": str(comment.pk), "text": "Fixed."}, **HTMX
+    )
+
+    assert response.status_code == 204
+    assert "contentCommentsChanged" in response["HX-Trigger"]
+    reply = comment.replies.get()
+    assert reply.text == "Fixed."
+    assert AuditLogEntry.objects.filter(action="content_comment.replied").count() == 1
+
+
+def test_a_reply_is_attributed_to_the_signed_in_educator_and_their_organisation(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = cast(Course, CourseFactory(audience=CourseAudience.PUBLIC))
+    course.organisations.add(organisation)
+    comment = ContentCommentFactory(course=course)
+    user = organisation_admin_viewer(organisation)
+    client = logged_in_client(user)
+
+    client.post(
+        _content_action_url(organisation, course, "reply_to_content_comment"),
+        {"comment": str(comment.pk), "text": "Agreed."},
+        **HTMX,
+    )
+
+    reply = comment.replies.get()
+    assert (reply.author, reply.organisation) == (user, organisation)
+
+
+def test_an_empty_reply_answers_422_and_writes_nothing(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course)
+
+    response = staff_client.post(
+        _reply_url(course), {"comment": str(comment.pk), "text": ""}, **HTMX
+    )
+
+    assert response.status_code == 422
+    assert not comment.replies.exists()
+
+
+def test_a_reply_over_the_limit_answers_422_and_writes_nothing(
+    staff_client: Client,
+) -> None:
+    course, _topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course)
+
+    response = staff_client.post(
+        _reply_url(course), {"comment": str(comment.pk), "text": "x" * 4001}, **HTMX
+    )
+
+    assert response.status_code == 422
+    assert not comment.replies.exists()
+
+
+def test_a_reply_leaves_the_open_count_alone(staff_client: Client) -> None:
+    from freedom_ls.content_comments.queries import anchor_key, open_comment_counts
+
+    course, topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+    before = open_comment_counts(course)
+
+    staff_client.post(
+        _reply_url(course), {"comment": str(comment.pk), "text": "Fixed."}, **HTMX
+    )
+
+    assert open_comment_counts(course) == before == {anchor_key(topic): 1}
+
+
+def test_a_comment_of_another_course_is_a_404_for_get_and_post(
+    staff_client: Client,
+) -> None:
+    course, _topic, _item = _course_with_topic()
+    foreign = ContentCommentFactory(course=cast(Course, CourseFactory()))
+
+    opened = staff_client.get(f"{_reply_url(course)}?comment={foreign.pk}", **HTMX)
+    saved = staff_client.post(
+        _reply_url(course), {"comment": str(foreign.pk), "text": "Hi"}, **HTMX
+    )
+
+    assert (opened.status_code, saved.status_code) == (404, 404)
+    assert not foreign.replies.exists()
+
+
+@pytest.mark.parametrize(
+    "value", ["", "nonsense", "5a1f3c52-8d0e-4c0b-9d3a-6e2b7f4c1a90"]
+)
+def test_a_missing_malformed_or_unknown_comment_is_a_404(
+    staff_client: Client, value: str
+) -> None:
+    course, _topic, _item = _course_with_topic()
+
+    opened = staff_client.get(f"{_reply_url(course)}?comment={value}", **HTMX)
+    saved = staff_client.post(
+        _reply_url(course), {"comment": value, "text": "Hi"}, **HTMX
+    )
+
+    assert (opened.status_code, saved.status_code) == (404, 404)
+
+
+def test_the_reference_panel_replies_to_a_comment(staff_client: Client) -> None:
+    course, _topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course)
+
+    response = staff_client.post(
+        _reply_url(course, "reference"),
+        {"comment": str(comment.pk), "text": "Fixed."},
+        **HTMX,
+    )
+
+    assert response.status_code == 204
+    assert comment.replies.count() == 1
+
+
+@pytest.mark.parametrize(("row", "available"), PREVIEW_AVAILABLE)
+def test_the_reply_action_answers_only_for_an_available_course(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    row: str,
+    available: bool,
+) -> None:
+    from freedom_ls.educator_interface.tests.helpers import course_per_reach_row
+
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)[row]
+    comment = ContentCommentFactory(course=course)
+    client = logged_in_client(organisation_admin_viewer(organisation))
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+
+    opened = client.get(f"{url}?comment={comment.pk}", **HTMX)
+    saved = client.post(url, {"comment": str(comment.pk), "text": "Hi"}, **HTMX)
+
+    assert (opened.status_code, saved.status_code) == (
+        (200, 204) if available else (404, 404)
+    )
+    assert comment.replies.count() == (1 if available else 0)
+
+
+def test_a_viewer_without_the_role_gets_a_404_replying_on_a_quiz_comment(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, pages = _quiz_in_available_course(organisation)
+    on_page = ContentCommentFactory(course=course, anchor=pages[0])
+    without = _quiz_client(organisation, logged_in_client, holds_role=False)
+    holder = _quiz_client(organisation, logged_in_client, holds_role=True)
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+    body = {"comment": str(on_page.pk), "text": "Hi"}
+
+    refused = (
+        without.get(f"{url}?comment={on_page.pk}", **HTMX),
+        without.post(url, body, **HTMX),
+    )
+    allowed = (
+        holder.get(f"{url}?comment={on_page.pk}", **HTMX),
+        holder.post(url, body, **HTMX),
+    )
+
+    assert [r.status_code for r in refused] == [404, 404]
+    assert [r.status_code for r in allowed] == [200, 204]
+    assert on_page.replies.count() == 1
+
+
+def test_the_gate_reads_the_comments_own_anchor_not_the_request(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, pages = _quiz_in_available_course(organisation)
+    on_quiz = ContentCommentFactory(course=course, anchor=pages[0].form)
+    client = _quiz_client(organisation, logged_in_client, holds_role=False)
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+
+    response = client.post(
+        url,
+        {"comment": str(on_quiz.pk), "text": "Hi", "item": "", "page": ""},
+        **HTMX,
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("model", [Form, FormPage])
+def test_a_comment_on_a_gone_form_anchor_is_a_404_without_the_role_and_open_with_it(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    model: type[Form] | type[FormPage],
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, _pages = _quiz_in_available_course(organisation)
+    gone = ContentCommentFactory(
+        course=course,
+        content_type=ContentType.objects.get_for_model(model),
+        object_id=uuid.uuid4(),
+    )
+    without = _quiz_client(organisation, logged_in_client, holds_role=False)
+    holder = _quiz_client(organisation, logged_in_client, holds_role=True)
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+    body = {"comment": str(gone.pk), "text": "Hi"}
+
+    refused = without.post(url, body, **HTMX)
+    allowed = holder.post(url, body, **HTMX)
+
+    assert (refused.status_code, allowed.status_code) == (404, 204)
+
+
+def test_a_gone_topic_anchor_is_still_open_to_a_viewer_without_the_role(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, _pages = _quiz_in_available_course(organisation)
+    gone = ContentCommentFactory(
+        course=course,
+        content_type=ContentType.objects.get_for_model(Topic),
+        object_id=uuid.uuid4(),
+    )
+    client = _quiz_client(organisation, logged_in_client, holds_role=False)
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+
+    response = client.post(url, {"comment": str(gone.pk), "text": "Hi"}, **HTMX)
+
+    assert response.status_code == 204
+
+
+def test_saving_a_reply_on_a_quiz_comment_writes_no_question_view(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, pages = _quiz_in_available_course(organisation)
+    comment = ContentCommentFactory(course=course, anchor=pages[0])
+    client = _quiz_client(organisation, logged_in_client, holds_role=True)
+    url = _content_action_url(organisation, course, "reply_to_content_comment")
+
+    client.post(url, {"comment": str(comment.pk), "text": "Hi"}, **HTMX)
+
+    assert not AuditLogEntry.unscoped.filter(action="question.viewed").exists()
+
+
+def test_the_list_shows_replies_in_order_with_author_and_organisation_and_a_reply_button(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+    ContentCommentReplyFactory(
+        comment=comment,
+        author=UserFactory(first_name="Grace", last_name="Hopper"),
+        organisation=OrganisationFactory(name="Owning Org"),
+        text="First reply.",
+    )
+    ContentCommentReplyFactory(comment=comment, text="Second reply.")
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    (entry,) = _entries(response)
+    replies = entry.cssselect("[data-testid=content-comment-reply]")
+    assert " ".join(replies[0].text_content().split()).startswith(
+        "Grace Hopper Owning Org"
+    )
+    assert [r.cssselect("p")[0].text_content() for r in replies] == [
+        "First reply.",
+        "Second reply.",
+    ]
+    (button,) = entry.cssselect(f"#content-comment-reply-{comment.pk}")
+    assert button.get("aria-label") == f"Reply to {comment.author.display_name}"
+    assert "reply_to_content_comment" in button.get("hx-get", "")
+    assert f"comment={comment.pk}" in button.get("hx-get", "")
+
+
+def test_listing_comments_costs_the_same_queries_however_many_replies_there_are(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+    url = f"{_list_url(course)}?item={item}"
+
+    def count_queries(replies: int) -> int:
+        for _ in range(replies):
+            ContentCommentReplyFactory(
+                comment=comment, organisation=OrganisationFactory()
+            )
+        with CaptureQueriesContext(connection) as captured:
+            assert staff_client.get(url, **HTMX, **LIST_TARGET).status_code == 200
+        return len(captured)
+
+    count_queries(1)
+    assert count_queries(1) == count_queries(8)

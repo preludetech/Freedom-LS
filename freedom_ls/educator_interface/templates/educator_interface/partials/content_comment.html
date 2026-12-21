@@ -1,5 +1,5 @@
 {% comment %}
-One comment in a list. Context: comment. The text and the quote print as
+One comment in a list. Context: comment and reply_url (the reply form). The text and the quote print as
 escaped plain text with their line breaks kept, never as markdown.
 {% endcomment %}
 <article class="flex flex-col gap-2 py-4" data-testid="content-comment">
@@ -14,4 +14,23 @@ escaped plain text with their line breaks kept, never as markdown.
         <blockquote class="border-l-2 border-border pl-3 text-muted">{{ comment.quote|linebreaksbr }}</blockquote>
     {% endif %}
     <p class="wrap-anywhere">{{ comment.text|linebreaksbr }}</p>
+    {% if comment.replies.all %}
+        <ul class="flex flex-col gap-3 border-l-2 border-border pl-3" aria-label="Replies">
+            {% for reply in comment.replies.all %}
+                <li data-testid="content-comment-reply" class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        <span class="font-semibold">{% if reply.author %}{{ reply.author.display_name }}{% else %}Deleted user{% endif %}</span>
+                        {% if reply.organisation %}<span class="text-muted">{{ reply.organisation.name }}</span>{% endif %}
+                        <span class="text-muted"><c-panel-datetime :value="reply.created_at" /></span>
+                    </div>
+                    <p class="wrap-anywhere">{{ reply.text|linebreaksbr }}</p>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <div>
+        <c-panel-button-table-cell url="{{ reply_url }}?comment={{ comment.pk }}" label="Reply" stacked="true"
+                                   id="content-comment-reply-{{ comment.pk }}"
+                                   aria_label="Reply to {% if comment.author %}{{ comment.author.display_name }}{% else %}deleted user{% endif %}" />
+    </div>
 </article>

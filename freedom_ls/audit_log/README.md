@@ -116,6 +116,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `organisation.renamed` | Organisation renamed | Organisation settings | organisation | | `old`, `new`: the name before and after |
 | `messaging_config.changed` | Messaging settings changed | Messaging settings | messaging_config | | `owner` (`organisation`, `site`), `flags`: one item per changed flag with `flag`, `label`, `old` and `new` (`inherit`, `open` or `closed`) |
 | `content_comment.created` | Content comment created | Content comments | the course | | `comment` (pk), `anchor` (`type`, `id`, `title`), `kind`, `reason`; the comment's text is not copied |
+| `content_comment.replied` | Content comment replied to | Content comments | the course | | as `content_comment.created`, with `reply` (pk); the reply's text is not copied |
 | `bulk_action.completed` | Bulk action completed | Other | organisation | | `counts`, `rows`, `truncated`, `bulk_action` |
 | `import.committed` | Import committed | Other | organisation | | `counts`, `rows`, `truncated` |
 | `conversation.viewed` | Conversation viewed | Other | the conversation | the learner | |

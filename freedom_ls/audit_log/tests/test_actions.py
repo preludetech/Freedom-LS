@@ -783,3 +783,12 @@ def test_organisation_renamed_describes_the_old_and_new_name(
     )
 
     assert get_audit_action("organisation.renamed").describe(entry) == "From A to B"
+
+
+def test_content_comment_replied_is_registered_under_content_comments() -> None:
+    action = get_audit_action("content_comment.replied")
+
+    assert (action.label, action.group) == (
+        "Content comment replied to",
+        "Content comments",
+    )

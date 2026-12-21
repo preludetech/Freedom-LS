@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.factories import (
+    ContentCommentFactory,
+    ContentCommentReplyFactory,
+)
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import (
     anchor_key,
@@ -88,10 +91,29 @@ def test_listing_comments_costs_a_fixed_number_of_queries(
     course = CourseFactory()
     topic = TopicFactory()
     for _ in range(4):
-        ContentCommentFactory(course=course, anchor=topic)
+        comment = ContentCommentFactory(course=course, anchor=topic)
+        ContentCommentReplyFactory.create_batch(2, comment=comment)
     anchor_key(topic)
 
-    with django_assert_num_queries(1):
+    # One query for the comments and one for all their replies.
+    with django_assert_num_queries(2):
         comments = list(comments_on(course, topic))
         assert len(comments) == 4
         assert all(c.author and c.author.display_name for c in comments)
+        assert all(
+            reply.author and reply.author.display_name
+            for c in comments
+            for reply in c.replies.all()
+        )
+
+
+def test_each_comment_carries_its_replies_oldest_first(mock_site_context):
+    course = CourseFactory()
+    comment = ContentCommentFactory(course=course)
+    first = ContentCommentReplyFactory(comment=comment)
+    second = ContentCommentReplyFactory(comment=comment)
+    ContentCommentReplyFactory()
+
+    (found,) = comments_on(course, None)
+
+    assert list(found.replies.all()) == [first, second]

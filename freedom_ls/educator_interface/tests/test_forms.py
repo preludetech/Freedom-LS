@@ -17,6 +17,7 @@ from freedom_ls.educator_interface.forms import (
     CohortCourseRegistrationForm,
     CohortForm,
     ContentCommentForm,
+    ContentCommentReplyForm,
     EducatorReasonForm,
     ExtendDeadlinesForm,
     ExtraAttemptsReasonForm,
@@ -485,3 +486,17 @@ def test_a_comment_counts_a_windows_line_break_as_one_character() -> None:
 
 def test_the_comment_form_renders_no_native_required_attribute() -> None:
     assert "required" not in str(ContentCommentForm())
+
+
+def test_a_reply_form_needs_text() -> None:
+    assert set(ContentCommentReplyForm(data={"text": " "}).errors) == {"text"}
+
+
+def test_a_reply_form_with_text_is_valid() -> None:
+    assert ContentCommentReplyForm(data={"text": "Fixed."}).is_valid()
+
+
+def test_a_reply_longer_than_the_limit_is_refused() -> None:
+    form = ContentCommentReplyForm(data={"text": "x" * 4001})
+
+    assert "text" in form.errors

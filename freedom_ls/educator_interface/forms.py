@@ -107,6 +107,18 @@ class ContentCommentForm(forms.Form):
     )
 
 
+class ContentCommentReplyForm(forms.Form):
+    """A reply to one comment."""
+
+    use_required_attribute = False
+
+    text = forms.CharField(
+        label="Reply",
+        max_length=TEXT_LENGTH,
+        widget=LineBreakNormalisingTextarea(attrs={"rows": 4}),
+    )
+
+
 class OrganisationAboutForm(forms.ModelForm):
     """The organisation's bio. The name is never a field here: it is the
     organisation's identity and has its own panel."""

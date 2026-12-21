@@ -68,6 +68,7 @@ VERBS = frozenset(
         "given",
         "changed",
         "missed",
+        "replied",
     }
 )
 

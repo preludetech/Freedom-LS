@@ -609,6 +609,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         _describe_content_comment,
         group="Content comments",
     ),
+    AuditAction(
+        "content_comment.replied",
+        "Content comment replied to",
+        _describe_content_comment,
+        group="Content comments",
+    ),
     AuditAction("api_key.issued", "API key issued"),
     AuditAction("api_key.revoked", "API key revoked"),
     AuditAction("audit_log.exported", "Audit log exported", _describe_export),

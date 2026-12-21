@@ -133,3 +133,45 @@ def kind_of(reason: str) -> ContentComment.Kind:
         if reason in reasons:
             return ContentComment.Kind(kind)
     raise ValueError(f"{reason!r} is not a comment reason.")
+
+
+class ContentCommentReply(SiteAwareModel, TimestampedModel):
+    """One reply to a `ContentComment`. It has no anchor of its own: it is
+    read, and gated, with the comment it answers.
+
+    `author` is cleared when the user is force deleted. `api_key_name` names
+    the integration that wrote a reply made without a user, so a reply never
+    has both.
+    """
+
+    comment = models.ForeignKey(
+        ContentComment, on_delete=models.CASCADE, related_name="replies"
+    )
+    text = models.TextField(validators=[MaxLengthValidator(TEXT_LENGTH)])
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    organisation = models.ForeignKey(
+        "freedom_ls_organisations.Organisation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    api_key_name = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(author__isnull=True) | Q(api_key_name=""),
+                name="content_comment_reply_author_or_api_key",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ContentCommentReply({self.pk}, comment {self.comment_id})"

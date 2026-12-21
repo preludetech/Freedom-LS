@@ -46,6 +46,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.course.content_comment_actions import (
     AddContentCommentAction,
     ContentCommentsAction,
+    ReplyToContentCommentAction,
     comment_section_context,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
@@ -530,6 +531,7 @@ class CourseContentPanel(DataTablePanel):
             PreviewCourseDetailsAction(),
             AddContentCommentAction(),
             ContentCommentsAction(),
+            ReplyToContentCommentAction(),
         ]
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
@@ -583,6 +585,7 @@ class CourseReferencePanel(CourseContentPanel):
             PreviewContentAction(course_list="reference"),
             AddContentCommentAction(course_list="reference"),
             ContentCommentsAction(course_list="reference"),
+            ReplyToContentCommentAction(),
         ]
 
 
