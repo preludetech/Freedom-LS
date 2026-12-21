@@ -185,6 +185,9 @@ opens its quick view.
   and Remove from cohort show only when the person holds a cohort role there, and act on that role
   alone. Organisation roles are read-only here: no buttons for them, no note saying they are set for
   the whole organisation and no link to Staff.
+- In Edit roles, a cohort role is taken away with "No role", the last option of its select. Cohort
+  roles the viewer may see but not change follow under "Cohort roles you can't change", as
+  "Cohort A, Cohort viewer" lines, with a sentence naming who can change them.
 - A role confirm dialog states the role's description and its scope, and nothing more.
 - With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
   The person then presses a match, or Next for a typed address. The dialog has no hidden first

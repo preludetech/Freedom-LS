@@ -205,6 +205,49 @@ def test_a_posted_cohort_role_that_is_not_a_cohort_role_is_refused(
 
 
 @pytest.mark.django_db
+def test_a_posted_cohort_without_its_role_field_is_refused(organisation, cohort):
+    with pytest.raises(OutsideChangeableError):
+        role_screen_from_post(
+            _post(cohort=str(cohort.pk)), _everything_changeable(cohort)
+        )
+
+
+@pytest.mark.parametrize(
+    ("held", "after"),
+    [
+        (set(), {}),
+        ({VIEWER}, {"changed": None}),
+        ({ADMIN, VIEWER}, {"changed": None}),
+    ],
+)
+@pytest.mark.django_db
+def test_a_cohort_row_set_to_no_role_takes_away_what_is_held_there(
+    organisation, cohort, held, after
+):
+    changeable = _everything_changeable(cohort)
+    post = _post(cohort=str(cohort.pk), **{f"cohort_role_{cohort.pk}": ""})
+
+    changes = reviewed_changes(
+        role_screen_from_post(post, changeable),
+        HeldRoles(frozenset(), {cohort: frozenset(held)} if held else {}),
+        changeable,
+    )
+
+    assert list(changes.cohort_rows.values()) == list(after.values())
+
+
+@pytest.mark.django_db
+def test_a_cohort_row_set_to_no_role_survives_the_hidden_inputs(organisation, cohort):
+    screen = RoleScreen(frozenset(), {cohort: None})
+
+    read_back = role_screen_from_post(
+        _post(**dict(screen.as_inputs())), _everything_changeable(cohort)
+    )
+
+    assert read_back == screen
+
+
+@pytest.mark.django_db
 def test_the_reviewed_changes_survive_the_hidden_inputs(organisation, cohort):
     other = _cohort(organisation, "Cohort B")
     changes = ReviewedChanges(

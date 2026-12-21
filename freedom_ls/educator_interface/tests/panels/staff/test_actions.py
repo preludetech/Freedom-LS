@@ -2658,7 +2658,7 @@ def test_an_organisation_role_the_viewer_may_only_see_is_a_disabled_checkbox(
 
 
 @pytest.mark.django_db
-def test_a_cohort_role_the_viewer_may_only_see_is_text_without_controls(
+def test_a_cohort_role_the_viewer_may_only_see_is_listed_apart_without_controls(
     logged_in_client, organisation
 ):
     mine = _cohort(organisation, name="Mine")
@@ -2668,15 +2668,69 @@ def test_a_cohort_role_the_viewer_may_only_see_is_text_without_controls(
 
     document = _open_edit_roles(client, organisation, user)
 
-    theirs_row = next(
-        row
-        for row in document.cssselect("[data-cohort-row]")
-        if "Theirs" in row.text_content()
-    )
+    (read_only,) = document.cssselect("[data-read-only-cohort-roles]")
     assert (
-        " ".join(theirs_row.text_content().split()),
-        theirs_row.cssselect("select, input, button, a"),
-    ) == ("Theirs Cohort viewer", [])
+        [
+            " ".join(line.text_content().split())
+            for line in read_only.cssselect("h3, p, li")
+        ],
+        read_only.cssselect("select, input, button, a"),
+        [s.get("name") for s in document.cssselect("select[name]")],
+    ) == (
+        [
+            "Cohort roles you can't change",
+            "Only an admin of the cohort or an organisation admin can.",
+            "Theirs, Cohort viewer",
+        ],
+        [],
+        [f"cohort_role_{mine.pk}"],
+    )
+
+
+@pytest.mark.django_db
+def test_the_read_only_cohort_roles_group_is_left_out_when_every_role_can_change(
+    admin_client, organisation
+):
+    user = _staff_member_holding("cohort_viewer", _cohort(organisation))
+
+    document = _open_edit_roles(admin_client, organisation, user)
+
+    assert document.cssselect("[data-read-only-cohort-roles]") == []
+
+
+def _role_options(document: lxml.html.HtmlElement) -> list[str]:
+    (select,) = document.cssselect("select[name]")
+    return [option.text_content().strip() for option in select.cssselect("option")]
+
+
+@pytest.mark.django_db
+def test_a_cohort_row_offers_no_role_last_and_has_no_remove_button(
+    admin_client, organisation
+):
+    user = _staff_member_holding("cohort_viewer", _cohort(organisation))
+
+    document = _open_edit_roles(admin_client, organisation, user)
+
+    assert (
+        _role_options(document),
+        document.cssselect("[data-cohort-row] button"),
+    ) == (["Cohort viewer", "Cohort admin", "No role"], [])
+
+
+@pytest.mark.django_db
+def test_back_keeps_a_cohort_row_set_to_no_role(admin_client, organisation):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = _edit_roles(
+        admin_client,
+        organisation,
+        user,
+        step="back",
+        **_screen_fields({cohort: ""}),
+    )
+
+    assert (response.status_code, _selected_roles(response)) == (200, [""])
 
 
 @pytest.mark.django_db
@@ -2901,7 +2955,14 @@ def test_the_cohort_edit_roles_screen_holds_only_that_cohorts_role_choice(
         document.cssselect("input[name='org_role']"),
         document.cssselect("[data-cohort-row] button"),
         _json_script(document, "role-screen-cohorts"),
-    ) == ([f"cohort_role_{cohort.pk}"], [], [], [])
+        _role_options(document),
+    ) == (
+        [f"cohort_role_{cohort.pk}"],
+        [],
+        [],
+        [],
+        ["Cohort viewer", "Cohort admin"],
+    )
 
 
 @pytest.mark.django_db

@@ -119,6 +119,10 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **Rows of controls line up in columns, whatever the length of their text.** In a list where each row pairs a name with controls, the names share one column, and each kind of control shares its own. A long name wraps inside its column. On a phone, where a row takes two lines, every row breaks at the same place. Lay the list out as a grid the rows share, so the length of one name never decides where its row breaks.
 
+**A list of selects clears a row from inside its select.** The last option names the empty state ("No role"), so the row needs no Remove button beside it.
+
+**What a person may see but not change is grouped apart, with the reason.** Items they can change and items they can't never alternate in one list. The read-only items follow under their own heading that says they can't be changed, with one sentence naming who can change them. A value shown there is plain text.
+
 **A field label breaks only between words.** Where a narrow screen stacks a record as label-and-value rows (a definition list), a label like "Learner" or "Course" stays whole and wraps only at a space. The value beside it may wrap anywhere, so a long email, hash or URL never widens the page. A rule that lets values break mid-word (`overflow-wrap: anywhere`) must not reach the label, a `::before` label included.
 
 **A table cell breaks only between words.** A table too wide for a phone or tablet scrolls sideways inside its own container; it is never squeezed to the screen width. `overflow-wrap: anywhere` stays off table cells, a Django admin changelist (`#result_list`) included, so "Functionality" and an email address stay whole.
@@ -186,6 +190,8 @@ What QA checks in a screenshot of any FLS page.
 - A button that starts an irreversible action (withdraw, delete, remove) is red, on the page and in its confirm dialog.
 - A "Details" link on a row or card opens the record the row shows, not a related record.
 - No select's arrow overlaps its option text ("Cohort viewe▾r" is a failure).
+- No Remove button sits beside a select; the select's last option clears the row.
+- A form never mixes controls and plain-text values of one kind in a single list: values the person can't change sit under their own heading, with a sentence saying who can change them.
 - Each row or card in a list ends in one control, in the same place on every row, with one arrow; no row has an extra button.
 - A page for one record lists its state, its dates and what is left to do in a definition list above its actions.
 - A marked answer option has a green border and tint when it is the correct one and a red border and tint when it is a wrong pick; no result is shown by an icon alone.

@@ -330,8 +330,8 @@ class RoleChangeStepsMixin(PanelAction):
     422 re-render of the review step stays on the review step."""
 
     template_name = "educator_interface/modal/edit_roles.html"
-    #: Whether the role screen is limited to one cohort, with no way to add or
-    #: remove cohort rows.
+    #: Whether the role screen is limited to one cohort, with no Add cohort and
+    #: no "No role" option.
     cohort_limited = False
     #: The posted steps that answer with the dialog body for that step. `save`
     #: is not among them: it writes.
@@ -428,9 +428,9 @@ class RoleChangeStepsMixin(PanelAction):
         screen: RoleScreen,
         shown: dict[Cohort, set[str]],
     ) -> list[dict[str, object]]:
-        """A row per cohort role on the screen, with a role choice and Remove,
-        and a text-only row per cohort role the viewer may see but not change,
-        by cohort name."""
+        """A row per cohort role on the screen, with a role choice, and a
+        read-only one per cohort role the viewer may see but not change, by
+        cohort name. A row set to no role has an empty `role`."""
         config = get_role_config(_organisation(ctx).site.name)
         rows = [
             (cohort, role, False) for cohort, role in screen.cohort_rows.items()
@@ -444,8 +444,8 @@ class RoleChangeStepsMixin(PanelAction):
             {
                 "pk": str(cohort.pk),
                 "name": _cohort_label(cohort),
-                "role": role,
-                "role_name": config[role].display_name,
+                "role": role or "",
+                "role_name": config[role].display_name if role else "",
                 "read_only": read_only,
             }
             for cohort, role, read_only in sorted(rows, key=lambda row: row[0].name)
@@ -517,6 +517,7 @@ class RoleChangeStepsMixin(PanelAction):
                 shown_organisation.add(entry.role)
             for cohort in entry.cohorts:
                 shown_cohorts.setdefault(cohort, set()).add(entry.role)
+        cohort_rows = self._cohort_rows(ctx, changeable, screen, shown_cohorts)
         return {
             "step": "screen",
             "dialog_title": self._dialog_title(ctx, user),
@@ -526,7 +527,8 @@ class RoleChangeStepsMixin(PanelAction):
             "organisation_roles": self._organisation_rows(
                 ctx, changeable, screen.organisation_roles, shown_organisation
             ),
-            "cohort_rows": self._cohort_rows(ctx, changeable, screen, shown_cohorts),
+            "cohort_rows": [row for row in cohort_rows if not row["read_only"]],
+            "read_only_cohort_rows": [row for row in cohort_rows if row["read_only"]],
             "cohort_choices": self._cohort_choices(changeable),
             "role_inclusion": self._inclusion(ctx),
             "cohort_limited": self.cohort_limited,
@@ -722,8 +724,8 @@ class EditRolesAction(
 
 class CohortLimitedRolesMixin(RoleChangeStepsMixin):
     """The role screen limited to one cohort, `ctx.instance`: that cohort's
-    role choice alone, with no organisation roles, no Add cohort and no
-    Remove."""
+    role choice alone, with no organisation roles, no Add cohort and no "No
+    role" option."""
 
     cohort_limited = True
 

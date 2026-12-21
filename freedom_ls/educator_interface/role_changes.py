@@ -48,7 +48,7 @@ __all__ = [
     "role_screen_from_post",
 ]
 
-#: The posted end state of a cohort row the viewer took off the screen.
+#: The posted end state of a cohort row the viewer set to no role.
 REMOVED = "removed"
 _REVIEWED_ORGANISATION = "reviewed_org_"
 _REVIEWED_COHORT = "reviewed_cohort_"
@@ -59,24 +59,25 @@ type Planned = list[tuple[str, Organisation | Cohort]]
 @dataclass(frozen=True)
 class RoleScreen:
     """What the role screen holds: the organisation roles ticked and one role
-    choice per cohort row, read only over the roles the viewer may change."""
+    choice per cohort row, read only over the roles the viewer may change. A
+    row set to "No role" holds None."""
 
     organisation_roles: frozenset[str]
-    cohort_rows: Mapping[Cohort, str]
+    cohort_rows: Mapping[Cohort, str | None]
 
     def as_inputs(self) -> list[tuple[str, str]]:
         """The screen as the hidden inputs Back posts to rebuild it."""
         inputs = [("org_role", role) for role in sorted(self.organisation_roles)]
         for cohort, role in self.cohort_rows.items():
             inputs.append(("cohort", str(cohort.pk)))
-            inputs.append((f"cohort_role_{cohort.pk}", role))
+            inputs.append((f"cohort_role_{cohort.pk}", role or ""))
         return inputs
 
 
 @dataclass(frozen=True)
 class ReviewedChanges:
     """Each changed organisation role's new state and each changed cohort row's
-    end state. A cohort row's end state is a role, or None for a removed row."""
+    end state. A cohort row's end state is a role, or None for no role."""
 
     organisation_roles: Mapping[str, bool]
     cohort_rows: Mapping[Cohort, str | None]
@@ -162,7 +163,8 @@ def _checked_cohort_role(role: str | None) -> str:
 
 def role_screen_from_post(post: QueryDict, changeable: Changeable) -> RoleScreen:
     """Reads the role screen's fields: `org_role` (a repeated checkbox value),
-    `cohort` (a repeated cohort key) and `cohort_role_<key>` (that row's role).
+    `cohort` (a repeated cohort key) and `cohort_role_<key>` (that row's role,
+    empty for no role).
     Anything outside `changeable` raises OutsideChangeableError, so a forged field
     can never reach a role the viewer may not change. A cohort of another
     organisation is outside too, because `changeable` holds only this
@@ -174,8 +176,9 @@ def role_screen_from_post(post: QueryDict, changeable: Changeable) -> RoleScreen
     return RoleScreen(
         organisation_roles=ticked,
         cohort_rows={
-            cohort: _checked_cohort_role(post.get(f"cohort_role_{key}"))
+            cohort: None if role == "" else _checked_cohort_role(role)
             for key, cohort in cohorts.items()
+            for role in [post.get(f"cohort_role_{key}")]
         },
     )
 
@@ -215,7 +218,7 @@ def reviewed_changes(
 ) -> ReviewedChanges:
     """The changes the screen asks for, over `changeable` only. A cohort row
     counts as changed when its role differs from the one shown for what is held
-    now, and a changeable cohort missing from the screen is a removed row."""
+    now. A changeable cohort missing from the screen counts as no role."""
     changed = changeable.organisation_roles & (
         screen.organisation_roles ^ held.organisation
     )

@@ -26,14 +26,11 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // The cohort rows of the Edit roles dialog. Remove takes a row out of the
-    // page, so the row's fields are not posted and the role is reviewed as
-    // removed. "No cohort roles" shows while no row is left. Add cohort
-    // searches the cohorts sent as JSON and adds a row set to Cohort viewer;
-    // names are written with x-text only. A ticked organisation role that
-    // includes another role, or Cohort admin, says so.
+    // The cohort rows of the Edit roles dialog. Add cohort searches the cohorts
+    // sent as JSON and adds a row set to Cohort viewer; names are written with
+    // x-text only. A ticked organisation role that includes another role, or
+    // Cohort admin, says so.
     Alpine.data("roleScreen", () => ({
-        serverRows: 0,
         added: [],
         listed: [],
         cohorts: [],
@@ -41,10 +38,6 @@ document.addEventListener("alpine:init", () => {
         ticked: [],
         searching: false,
         query: "",
-
-        get isEmpty() {
-            return this.serverRows === 0 && this.added.length === 0;
-        },
 
         // The active cohorts matching the typed text that are not already a row.
         get matches() {
@@ -69,33 +62,10 @@ document.addEventListener("alpine:init", () => {
             this.inclusion = JSON.parse(
                 document.getElementById(this.$root.dataset.inclusionId).textContent,
             );
-            this.countRows();
+            this.listed = Array.from(
+                this.$root.querySelectorAll('[data-cohort-row] input[name="cohort"]'),
+            ).map((input) => input.value);
             this.syncTicked();
-        },
-
-        // `root` is passed when the caller has detached the element it ran on, which
-        // leaves $root undefined.
-        countRows(root = this.$root) {
-            this.serverRows = root.querySelectorAll(
-                "[data-cohort-row]:not([data-added-row])",
-            ).length;
-            this.listed = [
-                ...Array.from(
-                    root.querySelectorAll('[data-cohort-row]:not([data-added-row]) input[name="cohort"]'),
-                ).map((input) => input.value),
-                ...this.added.map((cohort) => cohort.pk),
-            ];
-        },
-
-        removeRow(event) {
-            const root = this.$root;
-            event.currentTarget.closest("[data-cohort-row]").remove();
-            this.countRows(root);
-        },
-
-        removeAdded(pk) {
-            this.added = this.added.filter((cohort) => cohort.pk !== pk);
-            this.countRows();
         },
 
         toggleSearch() {
@@ -107,9 +77,9 @@ document.addEventListener("alpine:init", () => {
 
         addCohort(cohort) {
             this.added.push({ pk: cohort.pk, name: cohort.name });
+            this.listed.push(cohort.pk);
             this.query = "";
             this.searching = false;
-            this.countRows();
         },
 
         syncTicked() {
