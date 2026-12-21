@@ -303,9 +303,7 @@ def test_a_cohort_admin_registers_only_their_own_cohorts(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome(
-            "skipped", "cohorts you don't have permission to change"
-        ),
+        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
     }
 
 
@@ -327,7 +325,7 @@ def test_an_inactive_cohort_the_educator_cannot_change_is_skipped_for_permission
     )
     result = run_apply(action, educator, organisation, queryset, {"course": course})
 
-    not_permitted = "cohorts you don't have permission to change"
+    not_permitted = "not yours to change"
     assert previewed == {str(theirs.pk): BulkOutcome("skipped", not_permitted)}
     assert result.counts == [BulkCount("skipped", not_permitted, 1)]
 

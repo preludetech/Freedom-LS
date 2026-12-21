@@ -210,3 +210,40 @@ def test_cohort_learners_table_fits_its_scroll_container_at_1280(
     expect(
         educator_logged_in_page.get_by_role("columnheader", name="Cohorts")
     ).to_have_count(0)
+
+
+@requires_tailwind_bundle
+def test_the_sidebar_stays_below_the_header_at_the_bottom_of_a_long_page(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    """Scrolled to the bottom of a long page, the footer pushed the docked
+    sidebar up under the sticky header (its top at 35px against the header's
+    77px bottom at 1280x800). It now keeps its top below the header."""
+    organisation, cohorts, _courses = _seed_learners(educator_user)
+    for index in range(30):
+        learner = LearnerFactory(
+            user=UserFactory(first_name="Extra", last_name=f"Learner{index:02d}"),
+            organisation=organisation,
+        )
+        CohortMembershipFactory(learner=learner, cohort=cohorts[0])
+    page = educator_logged_in_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(interface_url(live_server, organisation.slug, "learners"))
+    sidebar = page.locator("dialog[data-shell-navigation]")
+    expect(sidebar).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollHeight") > 1000, (
+        "the page is too short to scroll its footer into view"
+    )
+
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+
+    header_box = page.locator("header.header").bounding_box()
+    sidebar_box = sidebar.bounding_box()
+    assert header_box is not None
+    assert sidebar_box is not None
+    header_bottom = header_box["y"] + header_box["height"]
+    assert sidebar_box["y"] >= header_bottom - 0.5, (
+        f"sidebar top {sidebar_box['y']}px is under the header's "
+        f"{header_bottom}px bottom"
+    )

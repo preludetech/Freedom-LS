@@ -122,9 +122,7 @@ def test_a_requester_who_lost_the_grant_skips_every_object_and_the_run_is_done(
         True,
         RunStatus.DONE,
     )
-    assert [item.reason for item in result.counts] == [
-        "learners you don't have permission to change"
-    ]
+    assert [item.reason for item in result.counts] == ["not yours to change"]
 
 
 def _notifications_for(run: BulkActionRun) -> list[tuple[int, str]]:

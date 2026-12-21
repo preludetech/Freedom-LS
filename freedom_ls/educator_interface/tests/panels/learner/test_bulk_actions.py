@@ -426,9 +426,7 @@ def test_classify_all_counts_changed_skipped_and_not_permitted(
 
     assert outcomes == {
         str(member.pk): BulkOutcome("changed"),
-        str(outsider.pk): BulkOutcome(
-            "skipped", "learners you don't have permission to change"
-        ),
+        str(outsider.pk): BulkOutcome("skipped", "not yours to change"),
         str(inactive_staff_member.pk): BulkOutcome("skipped", "already inactive"),
     }
 
@@ -475,10 +473,13 @@ def test_a_run_skips_a_learner_outside_the_cohort_the_user_may_change(
     )
 
     learner.refresh_from_db()
-    assert result.counts == [
-        BulkCount("skipped", "learners you don't have permission to change", 1)
-    ]
+    assert result.counts == [BulkCount("skipped", "not yours to change", 1)]
     assert learner.is_active is True
+    action = DeactivateLearnersBulkAction()
+    assert action.confirmation_skip_line(result.counts[0]) == (
+        "1 is not yours to change and will be skipped."
+    )
+    assert action.result_line(result.counts[0]) == "1 was not yours to change."
 
 
 @pytest.mark.django_db
@@ -832,11 +833,7 @@ def test_classify_all_skips_every_learner_for_a_cohort_the_user_cannot_change(
         {"cohort": other},
     )
 
-    assert outcomes == {
-        str(learner.pk): BulkOutcome(
-            "skipped", "learners you don't have permission to change"
-        )
-    }
+    assert outcomes == {str(learner.pk): BulkOutcome("skipped", "not yours to change")}
 
 
 @pytest.mark.django_db
@@ -1128,9 +1125,7 @@ def test_a_cohort_admin_registers_only_learners_in_their_own_cohorts(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome(
-            "skipped", "learners you don't have permission to change"
-        ),
+        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
     }
 
 
@@ -1703,9 +1698,7 @@ def test_a_cohort_admin_extends_only_the_members_of_their_cohort(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome(
-            "skipped", "learners you don't have permission to change"
-        ),
+        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
     }
     assert "1 learner changed." in _bulk_text(result)
     assert list(
