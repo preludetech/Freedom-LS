@@ -98,6 +98,16 @@ def test_raised_mark_has_a_surface_ring_instead_of_a_border_ring(mock_site_conte
 
 
 @pytest.mark.django_db
+def test_raised_mark_ring_is_thin(mock_site_context):
+    organisation = OrganisationFactory(name="Acme Academy")
+
+    mark = _render(organisation, 'size="lg" raised="true"').split(">", 1)[0]
+
+    assert "ring-2 ring-surface" in mark
+    assert "ring-3" not in mark
+
+
+@pytest.mark.django_db
 def test_flat_mark_has_a_border_ring(mock_site_context):
     organisation = OrganisationFactory(name="Acme Academy")
 
