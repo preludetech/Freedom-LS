@@ -16,7 +16,11 @@ from freedom_ls.educator_interface.panels.learner.form_answers import (
 from freedom_ls.educator_interface.scoping import resolve_organisation
 from freedom_ls.form_engine.models import FormProgress, QuestionAnswerFile
 from freedom_ls.form_engine.views import stream_question_answer_file
-from freedom_ls.learner_management.capabilities import can, record_question_view
+from freedom_ls.learner_management.capabilities import (
+    can,
+    can_view_course_questions,
+    record_question_view,
+)
 from freedom_ls.learner_management.queries import VIEW_LEARNER
 
 __all__ = ["form_answer_file_download"]
@@ -34,7 +38,10 @@ def form_answer_file_download(
         QuestionAnswerFile, pk=file_pk, answer__form_progress=sitting
     )
     learner = sitting.course_attempt.course_progress.learner
-    if not can(request.user, VIEW_LEARNER, learner):
+    # The file is one of the answers, so it needs the permission the page needs.
+    if not can(request.user, VIEW_LEARNER, learner) or not can_view_course_questions(
+        request.user, learner.organisation
+    ):
         raise Http404
     response = stream_question_answer_file(answer_file)
     # Recorded once the file has opened, so a missing file leaves no entry.

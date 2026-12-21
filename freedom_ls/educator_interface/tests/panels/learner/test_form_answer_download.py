@@ -78,6 +78,12 @@ def _url(organisation: Organisation, sitting: FormProgress, stored: object) -> s
     )
 
 
+def _question_viewer(organisation: Organisation) -> User:
+    viewer = organisation_admin_viewer(organisation)
+    assign_object_role(viewer, organisation, "question_bank_viewer")
+    return viewer
+
+
 def _views() -> list[AuditLogEntry]:
     return list(AuditLogEntry.unscoped.filter(action="question.viewed"))
 
@@ -88,7 +94,7 @@ def test_the_file_streams_as_an_attachment_and_the_download_is_recorded(
     organisation = OrganisationFactory()
     sitting, stored = _sitting_with_file(organisation)
 
-    response = logged_in_client(organisation_admin_viewer(organisation)).get(
+    response = logged_in_client(_question_viewer(organisation)).get(
         _url(organisation, sitting, stored)
     )
 
@@ -117,6 +123,7 @@ def test_a_learner_outside_the_educators_cohorts_is_a_404_and_logs_nothing(
     assign_object_role(
         educator, CohortFactory(organisation=organisation), "cohort_admin"
     )
+    assign_object_role(educator, organisation, "question_bank_viewer")
 
     response = logged_in_client(educator).get(_url(organisation, sitting, stored))
 
@@ -131,7 +138,7 @@ def test_another_organisations_educator_gets_a_404_and_logs_nothing(
     sitting, stored = _sitting_with_file(organisation)
     other = OrganisationFactory()
 
-    response = logged_in_client(organisation_admin_viewer(other)).get(
+    response = logged_in_client(_question_viewer(other)).get(
         _url(other, sitting, stored)
     )
 
@@ -150,6 +157,20 @@ def test_a_viewer_without_view_learner_gets_a_404_and_logs_nothing(
         return_value=False,
     )
 
+    response = logged_in_client(_question_viewer(organisation)).get(
+        _url(organisation, sitting, stored)
+    )
+
+    assert response.status_code == 404
+    assert _views() == []
+
+
+def test_a_viewer_without_question_permission_gets_a_404_and_logs_nothing(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, stored = _sitting_with_file(organisation)
+
     response = logged_in_client(organisation_admin_viewer(organisation)).get(
         _url(organisation, sitting, stored)
     )
@@ -164,7 +185,7 @@ def test_a_quiz_sittings_file_is_a_404_and_logs_nothing(
     organisation = OrganisationFactory()
     sitting, stored = _sitting_with_file(organisation, FormStrategy.QUIZ)
 
-    response = logged_in_client(organisation_admin_viewer(organisation)).get(
+    response = logged_in_client(_question_viewer(organisation)).get(
         _url(organisation, sitting, stored)
     )
 
@@ -179,7 +200,7 @@ def test_a_file_of_another_sitting_is_a_404_and_logs_nothing(
     sitting, _ = _sitting_with_file(organisation)
     _, other_file = _sitting_with_file(organisation, title="Other form")
 
-    response = logged_in_client(organisation_admin_viewer(organisation)).get(
+    response = logged_in_client(_question_viewer(organisation)).get(
         _url(organisation, sitting, other_file)
     )
 
@@ -194,7 +215,7 @@ def test_a_file_missing_from_storage_is_a_404_and_logs_nothing(
     sitting, stored = _sitting_with_file(organisation)
     stored.file.storage.delete(stored.file.name)
 
-    response = logged_in_client(organisation_admin_viewer(organisation)).get(
+    response = logged_in_client(_question_viewer(organisation)).get(
         _url(organisation, sitting, stored)
     )
 
