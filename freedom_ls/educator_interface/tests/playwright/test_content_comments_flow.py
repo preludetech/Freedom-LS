@@ -248,3 +248,37 @@ def test_a_viewer_without_the_question_role_sees_no_comment_on_a_quiz_row(
         .first
     ).to_be_visible()
     expect(page.get_by_role("link", name="Comment on Safety quiz")).to_have_count(0)
+
+
+def test_commenting_from_a_part_s_dialog_lists_the_comment_with_the_dialog_open(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation, course = _seed_course(educator_user)
+    content_url = interface_url(
+        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    )
+
+    with no_console_errors(page):
+        page.goto(content_url)
+        page.get_by_role("link", name="Comment on Chapter One").locator(
+            "visible=true"
+        ).click()
+        expect(page.locator("#app-modal")).to_be_visible()
+        expect(page.locator("#content-comments-list")).to_contain_text(
+            "No one has commented yet."
+        )
+        section = page.locator("#app-modal-body section", has_text="Comments")
+        section.get_by_role("link", name="Comment", exact=True).click()
+        dialog = page.get_by_role("dialog", name="Comment on Chapter One")
+        dialog.get_by_label("Reason").select_option(index=1)
+        dialog.locator("textarea[name=text]").fill("Reorder this chapter.")
+        dialog.get_by_role("button", name="Comment", exact=True).click()
+
+        expect(page.locator("#app-modal-stacked")).to_be_hidden()
+        expect(page.locator("#app-modal")).to_be_visible()
+        expect(page.locator("#content-comments-list")).to_contain_text(
+            "Reorder this chapter."
+        )

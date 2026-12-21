@@ -1,6 +1,7 @@
 {% comment %}
 The Preview trigger of an outline row. row_action_urls comes from the
-panel's own actions; a part has no preview query and shows nothing. Comment
+panel's own actions. A part has no preview query: its only button is Comment,
+which opens the part's comments in the modal host, not stacked. Comment
 follows Preview on the course row and on every row that has a child to
 comment on. A quiz row the viewer may not preview keeps a disabled button whose own label says
 why, with no sentence beside it: text in a button cell wraps and makes the
@@ -21,6 +22,15 @@ does nothing.
                              aria_label="Comment on the course" />
         {% endif %}
     </c-data-table-actions>
+{% elif object.kind == "part" %}
+    {% if row_action_urls.content_comments and object.anchor_pk %}
+        <c-data-table-actions>
+            <c-panel-button-table-cell class="md:-my-1"
+                             url="{{ row_action_urls.content_comments }}?{{ object.comment_query }}"
+                             label="Comment"
+                             aria_label="Comment on {{ object.title }}" />
+        </c-data-table-actions>
+    {% endif %}
 {% elif object.preview_withheld %}
     <c-data-table-actions>
         <c-panel-button-table-cell class="md:-my-1" disabled="true"

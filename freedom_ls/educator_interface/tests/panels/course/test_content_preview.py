@@ -346,10 +346,12 @@ def test_course_content_part_rows_are_expandable_buttons(staff_client: Client) -
     controlled = set(str(button.get("aria-controls")).split())
     assert len(controlled) == 2
     assert controlled <= row_ids
-    assert (
-        button.xpath("ancestor::tr")[0].cssselect("a[aria-haspopup='dialog'][hx-get]")
-        == []
+    dialogs = button.xpath("ancestor::tr")[0].cssselect(
+        "a[aria-haspopup='dialog'][hx-get]"
     )
+    assert {dialog.get("aria-label") for dialog in dialogs} == {
+        f"Comment on {part.title}"
+    }
 
 
 @pytest.mark.django_db
@@ -681,6 +683,47 @@ def test_comment_buttons_name_the_course_the_form_and_its_pages(
         "Comment on Long form: First",
         "Comment on Long form: Second",
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("panel", ["content", "reference"])
+def test_a_part_row_has_a_comment_button_that_opens_in_the_modal_host(
+    staff_client: Client, panel: str
+) -> None:
+    course = cast(CourseModel, CourseFactory())
+    part = CoursePartFactory(title="Chapter")
+    if panel == "content":
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=part, order=0
+        )
+    else:
+        CourseReferencePartFactory(course=course, course_part=part, order=0)
+
+    document = _course_content_panel(staff_client, course, panel=panel)
+
+    buttons = document.cssselect("a[aria-label='Comment on Chapter']")
+    assert buttons
+    for button in buttons:
+        assert f"part={part.pk}" in button.get("hx-get", "")
+        assert "content_comments" in button.get("hx-get", "")
+        assert button.get("hx-target") != "#app-modal-stacked"
+
+
+@pytest.mark.django_db
+def test_a_part_counts_only_its_own_comments(staff_client: Client) -> None:
+    course = cast(CourseModel, CourseFactory())
+    part = CoursePartFactory(title="Chapter")
+    topic = TopicFactory(title="Inside")
+    ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
+    ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
+    ContentCommentFactory(course=course, anchor=part)
+    ContentCommentFactory(course=course, anchor=topic)
+    ContentCommentFactory(course=course, anchor=topic)
+
+    counts = _comment_counts(_course_content_panel(staff_client, course))
+
+    assert counts["Chapter"] == "1"
+    assert counts["Inside"] == "2"
 
 
 @pytest.mark.django_db

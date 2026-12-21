@@ -338,11 +338,13 @@ def test_the_form_opened_on_a_page_posts_the_same_item_and_page(
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
-def test_a_part_parameter_is_a_404_never_a_course_wide_comment(
+def test_a_part_of_no_list_of_this_course_is_a_404(
     staff_client: Client, method: str
 ) -> None:
     course, _item = _topic_course()
     part = CoursePartFactory()
+    other = cast(Course, CourseFactory())
+    ContentCollectionItemFactory(collection_object=other, child_object=part, order=0)
 
     response = (
         staff_client.get(f"{_url(course)}?part={part.pk}", **HTMX)
@@ -356,6 +358,75 @@ def test_a_part_parameter_is_a_404_never_a_course_wide_comment(
 
     assert response.status_code == 404
     assert ContentComment.objects.count() == 0
+
+
+def test_a_nested_part_is_commented_on_and_titled_with_the_part(
+    staff_client: Client,
+) -> None:
+    course = cast(Course, CourseFactory())
+    outer = CoursePartFactory(title="Outer")
+    inner = CoursePartFactory(title="Inner")
+    ContentCollectionItemFactory(collection_object=course, child_object=outer, order=0)
+    ContentCollectionItemFactory(collection_object=outer, child_object=inner, order=0)
+    data = {"part": str(inner.pk), "reason": "error", "text": "x", "quote": ""}
+
+    opened = staff_client.get(f"{_url(course)}?part={inner.pk}", **HTMX)
+    saved = staff_client.post(_url(course), data, **HTMX)
+
+    assert "Comment on Inner" in opened.content.decode()
+    assert saved.status_code == 204
+    assert _stored_anchor(ContentComment.objects.get()) == (
+        ContentType.objects.get_for_model(inner).pk,
+        inner.pk,
+    )
+
+
+def test_a_reference_part_resolves_on_the_reference_panel_only(
+    staff_client: Client,
+) -> None:
+    course = cast(Course, CourseFactory())
+    part = CoursePartFactory(title="Appendix")
+    CourseReferencePartFactory(course=course, course_part=part, order=0)
+
+    on_reference = staff_client.get(
+        f"{_url(course, panel='reference')}?part={part.pk}", **HTMX
+    )
+    on_content = staff_client.get(f"{_url(course)}?part={part.pk}", **HTMX)
+
+    assert "Comment on Appendix" in on_reference.content.decode()
+    assert on_content.status_code == 404
+
+
+def test_a_part_with_an_item_or_a_page_is_a_404(staff_client: Client) -> None:
+    course, item = _topic_course()
+    part = CoursePartFactory()
+    ContentCollectionItemFactory(collection_object=course, child_object=part, order=5)
+
+    with_item = staff_client.get(f"{_url(course)}?part={part.pk}&item={item}", **HTMX)
+    with_page = staff_client.get(
+        f"{_url(course)}?part={part.pk}&page={uuid.uuid4()}", **HTMX
+    )
+
+    assert (with_item.status_code, with_page.status_code) == (404, 404)
+
+
+def test_the_part_dialog_lists_only_the_part_s_own_comments_and_posts_its_part(
+    staff_client: Client,
+) -> None:
+    course = cast(Course, CourseFactory())
+    part = CoursePartFactory(title="Chapter")
+    topic = TopicFactory(title="Inside")
+    ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
+    ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
+    ContentCommentFactory(course=course, anchor=part, text="On the part.")
+    ContentCommentFactory(course=course, anchor=topic, text="On the topic.")
+
+    response = staff_client.get(f"{_list_url(course)}?part={part.pk}", **HTMX)
+
+    body = response.content.decode()
+    assert "On the part." in body
+    assert "On the topic." not in body
+    assert f"part={part.pk}" in body
 
 
 def test_a_page_on_a_topic_is_a_404(staff_client: Client) -> None:
