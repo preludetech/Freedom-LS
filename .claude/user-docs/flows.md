@@ -262,6 +262,19 @@
 - Uses:
   - orla | navigate-to-educator-interface
 
+## turn-registration-rules-on-or-off
+
+- Topic: Organisation settings
+- Focus: Switch the organisation's registration rules on or off from the Registration rules panel on the Settings tab of Organisation settings; writing the rules is left out.
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/organisations/your-brand/organisation-settings
+- Personas:
+  - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
+- Actors:
+  1. orla -> educator/turn-registration-rules-on-or-off.md
+- Uses:
+  - orla | navigate-to-educator-interface
+
 ## take-a-quiz
 
 - Topic: Quizzes

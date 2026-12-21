@@ -63,6 +63,7 @@ explanations the task pages rely on.
 ## Organisation settings
 
 - [How to change your organisation's name, logos and bio](educator/change-your-organisations-logos-and-bio.md): Rename your organisation, upload, replace or remove its logos, and write the bio learners read on course pages.
+- [How to turn your organisation's registration rules on or off](educator/turn-registration-rules-on-or-off.md): Choose whether the rules that register or recommend learners for courses act for your organisation.
 
 ## Quizzes
 

@@ -13,6 +13,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
 - [How to set who learners can message](set-who-learners-can-message.md): Choose who your learners can start a conversation with, for your organisation, a cohort, a learner or one course registration.
 - [How to change your organisation's name, logos and bio](change-your-organisations-logos-and-bio.md): Rename your organisation, upload, replace or remove its logos, and write the bio learners read on course pages.
+- [How to turn your organisation's registration rules on or off](turn-registration-rules-on-or-off.md): Choose whether the rules that register or recommend learners for courses act for your organisation.
 - [How to give a staff role](give-a-staff-role.md): Give a staff member another role, so they can see or do more in the educator interface.
 - [How to give access to quiz questions](give-access-to-quiz-questions.md): Give a staff member the **Question bank viewer** role, so they can read quiz questions, options and correct answers in the educator interface.
 - [How to view quiz questions](view-quiz-questions.md): Read a course's quiz questions and correct answers, see which questions a cohort got wrong, and find the record of each time you looked.
