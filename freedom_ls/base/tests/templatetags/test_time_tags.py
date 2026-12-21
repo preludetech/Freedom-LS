@@ -6,7 +6,7 @@ import time_machine
 
 from django.template import Context, Template
 
-from freedom_ls.base.tests.templatetags.wait_duration_cases import WAIT_DURATION_CASES
+from freedom_ls.base.tests.templatetags.clock_cases import CLOCK_CASES
 
 JOHANNESBURG = ZoneInfo("Africa/Johannesburg")
 DUE = datetime(2026, 3, 15, 23, 59, tzinfo=JOHANNESBURG)
@@ -122,11 +122,11 @@ def test_the_default_format_has_no_format_attribute():
     assert "data-format" not in _render()
 
 
-@pytest.mark.parametrize(("seconds", "expected"), WAIT_DURATION_CASES)
-def test_wait_duration_reads_the_way_the_countdown_does(
+@pytest.mark.parametrize(("seconds", "expected"), CLOCK_CASES)
+def test_clock_reads_as_minutes_and_seconds_and_adds_hours_from_one_hour(
     seconds: int, expected: str
 ) -> None:
-    rendered = Template("{% load time_tags %}{{ seconds|wait_duration }}").render(
+    rendered = Template("{% load time_tags %}{{ seconds|clock }}").render(
         Context({"seconds": seconds})
     )
 

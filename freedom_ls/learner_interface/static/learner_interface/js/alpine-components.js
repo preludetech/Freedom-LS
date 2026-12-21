@@ -646,8 +646,8 @@ document.addEventListener("alpine:init", () => {
     //
     // Usage:
     //   x-data="attemptCountdown"  data-remaining-seconds="{N}"  data-button-id="{id}"
-    //   on the wait line's wrapper. The button it enables sits in the page footer,
-    //   outside this scope, so it is found by id.
+    //   on the form that holds the disabled button and the "Opens in" status. The
+    //   button is found by id.
     //
     // The deadline is set once from the server's remaining seconds, never from a
     // clock time, so a browser clock that disagrees with the server cannot enable
@@ -673,7 +673,7 @@ document.addEventListener("alpine:init", () => {
         },
         tick() {
             const left = Math.max(0, Math.ceil((this._deadline - Date.now()) / 1000));
-            this.text = this._format(left);
+            this.text = formatClock(left);
             if (left === 0 && this.waiting) this._openUp();
         },
         _openUp() {
@@ -683,16 +683,6 @@ document.addEventListener("alpine:init", () => {
             const button = document.getElementById(this._buttonId);
             if (button) button.removeAttribute("disabled");
             this.announcement = "You can try again now.";
-        },
-        // Matches the server's wait_duration filter, including the no-break space between
-        // each number and its unit.
-        _format(seconds) {
-            const h = Math.floor(seconds / 3600);
-            const m = Math.floor((seconds % 3600) / 60);
-            const s = seconds % 60;
-            if (h > 0) return `${h}\u00a0h\u00a0${m}\u00a0min`;
-            if (m > 0) return `${m}\u00a0min\u00a0${s}\u00a0s`;
-            return `${s}\u00a0s`;
         },
         destroy() {
             clearInterval(this._interval);

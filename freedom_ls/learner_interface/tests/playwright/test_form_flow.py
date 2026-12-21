@@ -23,7 +23,6 @@ from pytest_django.live_server_helper import LiveServer
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.base.tests.templatetags.wait_duration_cases import WAIT_DURATION_CASES
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.conditions import ServedPaper
@@ -1218,18 +1217,16 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     navigate_to_form(page, live_server, course)
 
     button = page.get_by_test_id("try-again-button")
-    wait_line = page.get_by_test_id("attempt-wait-reason")
+    wait_status = page.get_by_test_id("attempt-wait-status")
     expect(button, "the button is disabled while the wait runs").to_be_disabled()
-    for seconds, expected in WAIT_DURATION_CASES:
-        formatted = page.evaluate(
-            "([seconds]) => Alpine.$data(document.querySelector('[x-data=\"attemptCountdown\"]'))._format(seconds)",
-            [seconds],
-        )
-        assert formatted == expected, f"the countdown formats {seconds} seconds"
-    expect(
-        wait_line.get_by_text("You can try again now."),
-        "the wait line reads that you can try again now",
-    ).to_be_visible(timeout=15000)
+    expect(wait_status, "the status sits beside the button").to_contain_text(
+        re.compile(r"^Opens in 0:\d\d$")
+    )
+    first = wait_status.inner_text()
+    expect(wait_status, "the status ticks").not_to_have_text(first, timeout=3000)
+    expect(wait_status, "the status goes when the wait ends").to_be_hidden(
+        timeout=15000
+    )
     expect(button, "the button is enabled without a reload").to_be_enabled()
     expect(
         page.get_by_test_id("attempt-open-status"),

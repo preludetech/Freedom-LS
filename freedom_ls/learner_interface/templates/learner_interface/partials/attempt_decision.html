@@ -1,7 +1,7 @@
 {% comment %}
 What an attempt-limited quiz tells the learner about their sittings: on the results
-page the count and why a new one cannot start, on either page the wait before the
-next one. The start page lists the count in its settings. Reads attempt_decision (None for any other
+page the count and why a new one cannot start. The start page lists the count in its
+settings. Reads attempt_decision (None for any other
 form, which renders nothing), page ("start" or "results"), paused,
 sitting_open and item_class. While a sitting is open the learner resumes it,
 so only the count shows. No wrapper element: a branch that has nothing to say emits nothing,
@@ -22,21 +22,6 @@ and the including page spaces what is emitted.
             </p>
         {% endif %}
     {% endif %}
-    {% if attempt_decision.refusal == "waiting" and not paused and not sitting_open %}
-        <div x-data="attemptCountdown"
-             class="text-left {{ item_class }}"
-             data-remaining-seconds="{{ attempt_decision.remaining_seconds }}"
-             data-button-id="attempt-retry-button">
-            <p id="attempt-wait-reason" data-testid="attempt-wait-reason">
-                <span x-show="waiting" x-transition>
-                    You can try again at {% local_time attempt_decision.opens_at %}
-                    (in <span x-text="text" x-bind:aria-hidden="waiting">{{ attempt_decision.remaining_seconds|wait_duration }}</span>).
-                </span>
-                <span x-show="open" x-transition x-cloak>You can try again now.</span>
-            </p>
-            <p class="sr-only" role="status" x-text="announcement" data-testid="attempt-open-status"></p>
-        </div>
-    {% endif %}
 {% endif %}
 
 {% partialdef attempt-retry-button %}
@@ -44,8 +29,24 @@ and the including page spaces what is emitted.
 A real submit button, so it can be disabled and still start the sitting with
 a plain GET once it is enabled. Reads action_url, label and testid, and optionally
 button_id, describedby and icon, which default to the retry countdown's own.
+
+With wait set, the form is the attemptCountdown scope: a short "Opens in M:SS" status
+sits before the button and ticks, and the full sentence is read out instead of it.
+Reads attempt_decision for the seconds left and the time the retry opens.
 {% endcomment %}
-<form method="get" action="{{ action_url }}">
+<form method="get"
+      action="{{ action_url }}"
+      {% if wait %}
+      x-data="attemptCountdown"
+      class="flex items-center gap-3"
+      data-remaining-seconds="{{ attempt_decision.remaining_seconds }}"
+      data-button-id="{{ button_id|default:'attempt-retry-button' }}"
+      {% endif %}>
+    {% if wait %}
+        <span x-show="waiting" class="text-sm text-muted tabular-nums" aria-hidden="true" data-testid="attempt-wait-status">Opens in <span x-text="text">{{ attempt_decision.remaining_seconds|clock }}</span></span>
+        <span id="attempt-wait-reason" class="sr-only" data-testid="attempt-wait-reason">You can try again at {% local_time attempt_decision.opens_at %}.</span>
+        <p class="sr-only" role="status" x-text="announcement" data-testid="attempt-open-status"></p>
+    {% endif %}
     <c-button loading="true" loading_text="Loading..." type="submit"
               disabled="disabled"
               id="{{ button_id|default:'attempt-retry-button' }}"
