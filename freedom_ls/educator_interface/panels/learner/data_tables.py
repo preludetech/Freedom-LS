@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -157,9 +156,10 @@ def ranked_course_summaries(
     """One summary per course the learner holds, ranked for the Courses cell.
 
     A course held through a cohort and individually has one detail per
-    registration: its percentage is the highest of them, it is flagged when any
-    of them is, and its activity is the latest `last_accessed_time` across the
-    learner's course progress records for it.
+    registration: its percentage is the highest of them, its flags are that
+    detail's flags alone (the first such detail on a tie), and its activity is
+    the latest `last_accessed_time` across the learner's course progress
+    records for it.
     """
     registrations = active_registrations(learner)
     courses = {
@@ -171,25 +171,24 @@ def ranked_course_summaries(
         latest = last_activity.get(record.course_id)
         if accessed is not None and (latest is None or accessed > latest):
             last_activity[record.course_id] = accessed
-    percentage: dict[UUID, int] = {}
-    # A course held through a cohort and individually has two details, and
-    # both may raise the same rule; the cell shows each rule once.
-    flags: dict[UUID, dict[str, AtRiskFlag]] = defaultdict(dict)
+    shown: dict[UUID, LearnerCourseDetail] = {}
     for detail in details:
-        percentage[detail.course_id] = max(
-            percentage.get(detail.course_id, 0), detail.completion_percentage
-        )
-        for flag in detail.flags:
-            flags[detail.course_id].setdefault(flag.rule_id, flag)
+        current = shown.get(detail.course_id)
+        if (
+            current is None
+            or detail.completion_percentage > current.completion_percentage
+        ):
+            shown[detail.course_id] = detail
     return sorted(
         (
             RankedCourseSummary(
                 course,
-                percentage.get(course_id, 0),
-                tuple(flags.get(course_id, {}).values()),
+                detail.completion_percentage if detail else 0,
+                tuple(detail.flags) if detail else (),
                 last_activity.get(course_id),
             )
             for course_id, course in courses.items()
+            for detail in [shown.get(course_id)]
         ),
         key=_rank,
     )

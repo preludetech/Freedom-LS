@@ -1422,12 +1422,14 @@ def _flag(rule_id: str, reason: str = "A reason.") -> AtRiskFlag:
     return AtRiskFlag(rule_id=rule_id, label=rule_id, reason=reason, severity="warning")
 
 
-def _detail(course: Course, flags: list[AtRiskFlag]) -> LearnerCourseDetail:
+def _detail(
+    course: Course, flags: list[AtRiskFlag], completion_percentage: int = 10
+) -> LearnerCourseDetail:
     return LearnerCourseDetail(
         course_id=course.pk,
         course_title=course.title,
         cohort_name=None,
-        completion_percentage=10,
+        completion_percentage=completion_percentage,
         has_any_progress=True,
         completed_item_count=0,
         total_item_count=0,
@@ -1450,29 +1452,23 @@ def _detail(course: Course, flags: list[AtRiskFlag]) -> LearnerCourseDetail:
 
 
 @pytest.mark.django_db
-def test_ranked_course_summaries_keep_one_flag_per_rule_across_a_courses_details():
+def test_ranked_course_summaries_show_only_the_flags_of_the_run_whose_percentage_they_show():
     organisation = OrganisationFactory()
     learner = _make_learner(organisation=organisation)
     registration = LearnerCourseRegistrationFactory(
         learner=learner, course=CourseFactory(title="Shared"), is_active=True
     )
-    shared = _flag("no_attempts_left")
-    other = _flag("failed_latest_quiz")
+    furthest_run_flag = _flag("failed_latest_quiz")
 
     (summary,) = ranked_course_summaries(
         learner,
         [
-            _detail(registration.course, [shared]),
-            _detail(registration.course, [_flag("no_attempts_left"), other]),
+            _detail(registration.course, [_flag("no_recorded_activity")], 0),
+            _detail(registration.course, [furthest_run_flag], 50),
         ],
     )
 
-    assert [flag.rule_id for flag in summary.flags] == [
-        "no_attempts_left",
-        "failed_latest_quiz",
-    ]
-    assert summary.flags[0] is shared
-    assert summary.flagged
+    assert (summary.progress_percentage, summary.flags) == (50, (furthest_run_flag,))
 
 
 @pytest.mark.django_db
