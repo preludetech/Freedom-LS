@@ -217,7 +217,6 @@
     .btn {
         @apply inline-flex items-center justify-center gap-2 px-6 py-2 font-medium rounded-md
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2
-               disabled:opacity-50 disabled:cursor-not-allowed
                no-underline cursor-pointer transition-colors
     }
     /* Button component variants */
@@ -261,6 +260,20 @@
     .btn-error {
         @apply bg-error text-on-error
                hover:bg-error-hover focus-visible:ring-error
+    }
+
+    /* A disabled button keeps its shape but loses its colour, and its label stays
+     * readable: fading the whole button left white text on a pale fill. It sits
+     * after the variants so it wins over their hover rules, which have the same
+     * specificity. A link or ghost button has no fill to lose, so it keeps none. */
+    .btn:is(:disabled, [aria-disabled="true"]) {
+        @apply bg-surface-2 text-muted inset-ring-1 inset-ring-border cursor-not-allowed
+               hover:bg-surface-2 hover:text-muted hover:scale-100
+    }
+
+    .btn-link:is(:disabled, [aria-disabled="true"]),
+    .btn-ghost:is(:disabled, [aria-disabled="true"]) {
+        @apply bg-transparent inset-ring-0 hover:bg-transparent
     }
 
     /* Small button size — overrides .btn padding (must come after .btn) */
