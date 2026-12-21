@@ -16,6 +16,7 @@ from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.db import connection
 from django.http import HttpRequest
+from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
@@ -2099,6 +2100,22 @@ def _verdict_lines(region: lxml.html.HtmlElement) -> dict[str, lxml.html.HtmlEle
     }
 
 
+def _svg_bodies(element: lxml.html.HtmlElement) -> list[str]:
+    return [
+        "".join(
+            lxml.html.tostring(child, encoding="unicode")
+            for child in svg.iterchildren()
+        )
+        for svg in element.cssselect("svg")
+    ]
+
+
+def _icon_body(name: str) -> str:
+    html = Template(f'{{% load icon_tags %}}{{% icon "{name}" %}}').render(Context())
+    (body,) = _svg_bodies(lxml.html.fromstring(html))
+    return body
+
+
 def test_a_marked_question_offers_its_mark_details_to_a_moderator_and_never_an_unmarked_one(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -2112,11 +2129,14 @@ def test_a_marked_question_offers_its_mark_details_to_a_moderator_and_never_an_u
     )
 
     marked_buttons = lines[f"question-{marked.id}"].cssselect(
-        "a[aria-label^='Quick view']"
+        "a[aria-label^='Mark details']"
     )
     assert [b.get("aria-label") for b in marked_buttons] == [
-        "Quick view: Mark details for question 1"
+        "Mark details for question 1"
     ]
+    glyphs = _svg_bodies(marked_buttons[0])
+    assert _icon_body("mark_details") in glyphs
+    assert _icon_body("quick_view") not in glyphs
     assert marked_buttons[0].get("href").endswith(f"#question-{marked.id}")
     assert lines[f"question-{unmarked.id}"].cssselect("a") == []
 
@@ -2151,7 +2171,7 @@ def test_a_moderated_question_shows_its_badge_and_button_to_a_viewer_who_cannot_
 
     assert "Marked correct" in _text(line)
     assert "Moderated" in _text(line)
-    assert len(line.cssselect("a[aria-label^='Quick view']")) == 1
+    assert len(line.cssselect("a[aria-label^='Mark details']")) == 1
 
 
 def test_a_moderation_alone_does_not_raise_the_outdated_note(

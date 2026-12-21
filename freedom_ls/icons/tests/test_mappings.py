@@ -135,3 +135,12 @@ class TestRequiredGlyphs:
     def test_unknown_set_raises_key_error(self) -> None:
         with pytest.raises(KeyError):
             required_glyphs("no-such-set")
+
+
+class TestMarkDetailsIcon:
+    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
+    def test_mark_details_is_mapped_and_differs_from_quick_view(
+        self, set_name: str
+    ) -> None:
+        mapping = ICON_SETS[set_name].mapping
+        assert mapping["mark_details"] != mapping["quick_view"]

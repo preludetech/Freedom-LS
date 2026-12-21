@@ -12,6 +12,7 @@ SEMANTIC_ICON_NAMES: set[str] = {
     "dropdown",
     "fullscreen",
     "quick_view",
+    "mark_details",
     "open_page",
     "reveal_hidden",
     "show_password",

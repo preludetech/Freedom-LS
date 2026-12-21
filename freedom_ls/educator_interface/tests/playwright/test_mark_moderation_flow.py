@@ -119,7 +119,7 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
     quick_view = page.locator("#quick-view")
     main = page.get_by_role("main")
 
-    page.get_by_label("Quick view: Mark details for question 1").click()
+    page.get_by_label("Mark details for question 1").click()
     expect(quick_view.get_by_text("Marked incorrect")).to_be_visible()
     quick_view.get_by_role("link", name="Award the mark for question 1").click()
 
@@ -155,7 +155,7 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
     verdict = main.locator("[data-testid='question-verdict']")
     expect(verdict.get_by_text("Moderated", exact=True)).to_be_visible()
 
-    verdict.get_by_label("Quick view: Mark details for question 1").click()
+    verdict.get_by_label("Mark details for question 1").click()
     expect(quick_view.locator("dt", has_text="System mark")).to_be_visible()
     expect(quick_view.locator("dt", has_text="Moderated mark")).to_be_visible()
     history = quick_view.get_by_test_id("mark-history-row")
@@ -175,9 +175,7 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
             tops = [
                 _centre_y(verdict.get_by_text("Marked correct")),
                 _centre_y(verdict.get_by_text("Moderated", exact=True)),
-                _centre_y(
-                    verdict.get_by_label("Quick view: Mark details for question 1")
-                ),
+                _centre_y(verdict.get_by_label("Mark details for question 1")),
             ]
             assert max(tops) - min(tops) < 12
 

@@ -23,8 +23,14 @@ quick view of).
             {% endif %}
             {% if mark.system_verdict != "not_marked" %}
                 {% if can_moderate or mark.mark_moderation %}
-                    {% with question_id=question.id|stringformat:"s" position=question_positions|get_dict_item:question.id|stringformat:"s" %}
-                        {% include "panel_framework/partials/quick_view_button.html" with href=sitting_url|add:"#question-"|add:question_id url=sitting_url|add:"/__quick-view?question="|add:question_id label="Mark details for question "|add:position extra_class="flex-none" %}
+                    {% with position=question_positions|get_dict_item:question.id|stringformat:"s" %}
+                        {# Classes follow panel_framework/partials/quick_view_button.html: 44px below md, size-8 from md. #}
+                        <c-quick-view-trigger href="{{ sitting_url }}#question-{{ question.id }}"
+                                              url="{{ sitting_url }}/__quick-view?question={{ question.id }}"
+                                              aria-label="Mark details for question {{ position }}"
+                                              class="inline-flex size-11 shrink-0 flex-none items-center justify-center rounded-md text-muted no-underline transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring md:-my-2 md:size-8">
+                            <c-icon name="mark_details" class="size-4" />
+                        </c-quick-view-trigger>
                     {% endwith %}
                 {% endif %}
             {% endif %}

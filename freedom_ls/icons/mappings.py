@@ -26,6 +26,7 @@ HEROICONS_MAPPING: dict[str, str] = {
     "dropdown": "chevron-down",
     "fullscreen": "arrows-pointing-out",
     "quick_view": "eye",
+    "mark_details": "clipboard-document-list",
     "open_page": "arrow-top-right-on-square",
     "reveal_hidden": "eye-slash",
     "show_password": "eye",  # pragma: allowlist secret
@@ -101,6 +102,7 @@ LUCIDE_MAPPING: dict[str, str] = {
     "dropdown": "chevron-down",
     "fullscreen": "maximize",
     "quick_view": "eye",
+    "mark_details": "clipboard-list",
     "open_page": "square-arrow-out-up-right",
     "reveal_hidden": "eye-closed",
     "show_password": "eye",  # pragma: allowlist secret
@@ -176,6 +178,7 @@ TABLER_MAPPING: dict[str, str] = {
     "dropdown": "chevron-down",
     "fullscreen": "maximize",
     "quick_view": "eye",
+    "mark_details": "clipboard-list",
     "open_page": "external-link",
     "reveal_hidden": "eye-closed",
     "show_password": "eye",  # pragma: allowlist secret
@@ -251,6 +254,7 @@ PHOSPHOR_MAPPING: dict[str, str] = {
     "dropdown": "caret-down",
     "fullscreen": "arrows-out",
     "quick_view": "eye",
+    "mark_details": "clipboard-text",
     "open_page": "arrow-square-out",
     "reveal_hidden": "eye-closed",
     "show_password": "eye",  # pragma: allowlist secret
