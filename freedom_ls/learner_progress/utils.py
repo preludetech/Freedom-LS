@@ -23,17 +23,25 @@ from freedom_ls.learner_management.queries import closed_for_learner_expression
 from freedom_ls.learner_progress.models import CourseProgress
 
 
-def completable_items(course: Course) -> list[ContentCollectionItem]:
-    """The course's placements a learner can complete: its topics and forms."""
+def completable_items(
+    course: Course, *, include_retired: bool = False
+) -> list[ContentCollectionItem]:
+    """The course's placements a learner can complete: its topics and forms.
+
+    `include_retired` counts the retired ones too, as a retired course's are.
+    """
     return [
         item
-        for item in course.viewable_collection_items()
+        for item in course.viewable_collection_items(include_retired)
         if item.child is not None and item.child.content_type in ("TOPIC", "FORM")
     ]
 
 
 def calculate_course_progress_percentage(
-    course: Course, completed_collection_item_ids: set[UUID]
+    course: Course,
+    completed_collection_item_ids: set[UUID],
+    *,
+    include_retired: bool = False,
 ) -> int:
     """The share of a course's completable placements one record has finished.
 
@@ -46,7 +54,7 @@ def calculate_course_progress_percentage(
     the part sentinels; the TOPIC/FORM filter drops Activities, which are
     placeable but have no completion to record.
     """
-    completable = completable_items(course)
+    completable = completable_items(course, include_retired=include_retired)
     if not completable:
         return 0
 

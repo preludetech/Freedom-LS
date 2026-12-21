@@ -26,7 +26,10 @@ when ``outstanding_items`` is empty, as the course finish page does, but without
 the ``course.completed`` webhook. The stamp takes the ``--completed-at`` time when one is
 given, and the record's ``created_at`` and ``started_at`` move back before it when later.
 
-Items are matched by title among the course's viewable items (parts flattened).
+Items are matched by title among the course's viewable items (parts flattened). On a
+retired course, whose items are all retired with it, they are matched among the retired
+ones, and the record's percentage is measured against them: the progress signals count
+only live items, so they would write 0%.
 
 Usage:
     uv run python manage.py qa_set_item_completion \\
@@ -59,13 +62,32 @@ from freedom_ls.learner_progress.models import (
     CourseProgress,
     TopicProgress,
 )
-from freedom_ls.learner_progress.queries import course_progress_for
+from freedom_ls.learner_progress.queries import (
+    completed_collection_item_ids,
+    course_progress_for,
+)
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
+from freedom_ls.learner_progress.utils import calculate_course_progress_percentage
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COMPLETE = "complete"
 UNDO = "undo"
 START_BEFORE_COMPLETION = timedelta(minutes=10)
+
+
+def _store_percentage(record: CourseProgress, course: Course) -> None:
+    """Rewrite the record's percentage, counting a retired course's retired items."""
+    if not course.is_retired:
+        recalculate_progress_percentage(record)
+        return
+    percentage = calculate_course_progress_percentage(
+        course, completed_collection_item_ids(record), include_retired=True
+    )
+    # update() skips auto_now, so the stamp is explicit.
+    CourseProgress._base_manager.filter(pk=record.pk).update(
+        progress_percentage=percentage, updated_at=timezone.now()
+    )
+    record.progress_percentage = percentage
 
 
 def _parse_completed_at(value: str | None) -> datetime | None:
@@ -134,7 +156,7 @@ def _get_site(site_name: str) -> Site:
 def _items(course: Course, titles: tuple[str, ...]) -> list[ContentCollectionItem]:
     by_title = {
         str(getattr(item.child, "title", "")): item
-        for item in course.viewable_collection_items()
+        for item in course.viewable_collection_items(include_retired=course.is_retired)
     }
     missing = [title for title in titles if title not in by_title]
     if missing:
@@ -321,7 +343,7 @@ def command(
         else:
             _complete_topic(site, record, item, completion_time)
 
-    recalculate_progress_percentage(record)
+    _store_percentage(record, course)
     if record.progress_percentage < 100 and record.completed_time is not None:
         click.echo(f"Clearing course completed_time {record.completed_time}")
         record.completed_time = None
