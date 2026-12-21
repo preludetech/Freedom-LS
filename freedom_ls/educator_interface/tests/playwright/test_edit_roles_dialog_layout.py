@@ -254,7 +254,7 @@ def test_edit_roles_dialog_cohort_rows_form_columns_from_a_tablet_up(
 
 
 @requires_tailwind_bundle
-def test_add_cohort_results_line_up_with_add_cohort_and_wrap_to_the_left(
+def test_add_cohort_results_line_up_with_the_search_field_and_wrap_to_the_left(
     live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
 ) -> None:
     """The names in the Add cohort list sat 24px right of Add cohort, and a
@@ -276,25 +276,22 @@ def test_add_cohort_results_line_up_with_add_cohort_and_wrap_to_the_left(
         "link", name="Edit roles for Pat Person", exact=True
     ).locator("visible=true").first.click()
     modal = page.locator("#app-modal")
-    add = modal.get_by_role("button", name="Add cohort")
-    add.click()
+    modal.get_by_role("button", name="Add cohort").click()
     result = modal.get_by_role("button", name=long_name)
     expect(result).to_be_visible()
-    # The list scales up as it opens, so measure once that has finished.
-    modal.evaluate(
-        """async el => {
-            for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-            await Promise.all(el.getAnimations({subtree: true}).map(a => a.finished));
-        }"""
-    )
-
-    line_lefts: list[float] = result.locator("span").last.evaluate(
-        """el => { const range = document.createRange(); range.selectNodeContents(el);
-            return [...range.getClientRects()].map(r => r.left); }"""
+    # The panel scales up as it opens. The search field scales with it, so
+    # reading both in one call compares them fairly at any point.
+    field_left, line_lefts = result.evaluate(
+        """el => {
+            const range = document.createRange();
+            range.selectNodeContents(el.querySelector("span"));
+            const field = el.closest("fieldset").querySelector("input[type=search]");
+            return [field.getBoundingClientRect().left,
+                    [...range.getClientRects()].map(r => r.left)]; }"""
     )
     assert len(line_lefts) > 1, "the name has to wrap for this test to mean anything"
-    assert all(abs(x - _text_left(add)) <= ALIGN_TOLERANCE for x in line_lefts), (
-        f"result lines start at {line_lefts}, Add cohort at {_text_left(add)}"
+    assert all(abs(x - field_left) <= ALIGN_TOLERANCE for x in line_lefts), (
+        f"result lines start at {line_lefts}, the search field at {field_left}"
     )
 
 
