@@ -5771,3 +5771,32 @@ def test_view_course_item_revisit_builds_the_outline_once(
         response = _item_response(client, course, 1)
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_player_outline_is_inside_the_boost_wrapper(mock_site_context):
+    course: Course = CourseFactory()
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=0
+    )
+    user = UserFactory()
+    register_user_for_course(course, user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
+    wrappers = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
+    assert [w.get("hx-target") for w in wrappers] == ["#interface-main"]
+    [status] = page.cssselect("#player-status")
+    assert status.get("x-data") == "playerSteps"
+    assert not [a for a in status.iterancestors() if a.get("id") == "interface-main"]
+    assert not [a for a in status.iterancestors() if a.get("id") == "course-toc-region"]
+    assert page.cssselect("#interface-main #main-content[tabindex='-1']")

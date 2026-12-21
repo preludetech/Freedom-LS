@@ -2333,3 +2333,18 @@ def test_start_course_on_a_course_with_no_items_opens_course_home(
     assert link.get("href") == reverse(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
+
+
+@pytest.mark.django_db
+def test_course_detail_outline_stays_a_full_page_navigation(
+    mock_site_context, course_with_topic
+):
+    course = course_with_topic(access_type="free")
+
+    response = Client().get(
+        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug})
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    assert page.cssselect("nav[aria-label='Course outline']")
+    assert page.cssselect("[hx-boost]") == []

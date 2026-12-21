@@ -71,7 +71,7 @@ overridden in the same template.
 {% endcomment %}
 {% block content_header %}
     {% include "partials/analytics_events.html" %}
-    <div class="{% block header_width %}max-w-7xl{% endblock header_width %} mx-auto">
+    <div id="main-content" tabindex="-1" class="{% block header_width %}max-w-7xl{% endblock header_width %} mx-auto focus:outline-none">
         <c-content-header>
             <c-slot name="top">
                 {% block content_header_top %}
@@ -160,9 +160,11 @@ would mean restructuring the grid, and would put the footer back inside
         header stays, the rows do not.
         {% endcomment %}
         {% if course_index %}
-            {% with children=course_index %}
-                {% include "learner_interface/partials/course_minimal_toc.html#course-children" %}
-            {% endwith %}
+            <c-player-nav>
+                {% with children=course_index %}
+                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" %}
+                {% endwith %}
+            </c-player-nav>
         {% endif %}
 
         {% comment %}
@@ -178,3 +180,12 @@ would mean restructuring the grid, and would put the footer back inside
     </div>
     {% endif %}
 {% endblock navigation_content %}
+
+{% comment %}
+Live region for player steps. It sits outside #interface-main and #course-toc-region, so no
+boosted swap replaces it and the component on it outlives every step.
+{% endcomment %}
+{% block overlays %}
+    {{ block.super }}
+    <div id="player-status" x-data="playerSteps" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
+{% endblock overlays %}

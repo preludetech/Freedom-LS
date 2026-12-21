@@ -2,7 +2,7 @@
 
 {% comment %}
 Course-player navigation wrapper. Boosts the Previous/Next/mark-complete/form
-controls slotted inside so a click swaps only the player content column
+controls and the outline links slotted inside so a click swaps only the player content column
 (#interface-main) plus, out-of-band, the sidebar outline (#course-toc-region) —
 the page chrome and CSS/JS are never repainted, giving an SPA feel instead of a
 full-page flash.
@@ -13,8 +13,9 @@ response. The HTMX attributes are inherited by every descendant anchor/form, so
 this is the single source of truth for the boost config — slot the raw controls
 inside and they all behave consistently.
 
-Only wrap the navigation controls, never the markdown content: content links
-must stay un-boosted (they may point off-site).
+Only wrap the navigation controls and the outline, never the markdown content:
+content links must stay un-boosted (they may point off-site). Course detail's
+outline is left unwrapped, so its links stay full-page.
 
 Usage:
   <c-player-nav class="flex items-center justify-between pt-4 border-t border-border gap-3">

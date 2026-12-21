@@ -134,6 +134,24 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // playerSteps — lives on #player-status, which no boosted swap replaces.
+    //
+    // After an outline link swaps the player, moves focus to #main-content so a
+    // keyboard or screen-reader user lands on the new page. Previous, Next and
+    // mark-complete keep the focus handling they already have; only a request
+    // that began inside the outline moves it.
+    Alpine.data("playerSteps", () => ({
+        focusMainAfterOutlineStep(event) {
+            const source = event.detail && event.detail.requestConfig
+                ? event.detail.requestConfig.elt
+                : null;
+            if (!source || !source.closest) return;
+            if (!source.closest('#course-toc-region, nav[aria-label="Reference topics"]')) return;
+            const main = document.getElementById("main-content");
+            if (main) main.focus({ preventScroll: true });
+        },
+    }));
+
     // -------------------------------------------------------------------------
     // Exam runner components
     // -------------------------------------------------------------------------

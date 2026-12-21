@@ -971,3 +971,38 @@ def test_the_listing_header_and_outline_share_the_topic_pages_centred_column(
         ]
         assert "max-w-reading" in classes
         assert "mx-auto" in classes
+
+
+def _boost_wrapper_ancestors(element: lxml.html.HtmlElement) -> list[str]:
+    """The `hx-target` of each `hx-boost` ancestor of an element, nearest first."""
+    return [
+        ancestor.get("hx-target", "")
+        for ancestor in element.iterancestors()
+        if ancestor.get("hx-boost") == "true"
+    ]
+
+
+@pytest.mark.django_db
+def test_the_player_sidebar_reference_outline_is_inside_the_boost_wrapper(
+    mock_site_context: Site,
+) -> None:
+    course = _player_course_with_reference()
+    client, _user = _registered_client(course)
+
+    page = _page(client.get(_player_url(course, "topic_item")))
+
+    [reference] = page.cssselect('#course-toc-region nav[aria-label="Reference"]')
+    assert _boost_wrapper_ancestors(reference) == ["#interface-main"]
+
+
+@pytest.mark.django_db
+def test_the_reference_listing_outline_is_inside_the_boost_wrapper(
+    mock_site_context: Site,
+) -> None:
+    course = _player_course_with_reference()
+    client, _user = _registered_client(course)
+
+    page = _page(client.get(_player_url(course, "course_reference")))
+
+    [outline] = page.cssselect('#interface-main nav[aria-label="Reference topics"]')
+    assert _boost_wrapper_ancestors(outline) == ["#interface-main"]

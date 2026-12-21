@@ -1663,4 +1663,14 @@ def test_outline_follows_next_and_previous(
     expect(topic_one).not_to_contain_text("Locked")
     expect(topic_two).not_to_contain_text("Locked")
 
+    # An outline link swaps like Previous does: no reload, URL pushed, title
+    # updated and focus on the content region.
+    page.evaluate("window.__noReload = true")
+    topic_one.get_by_role("link").click()
+    expect(page).to_have_url(_item_url(live_server, course, 1))
+    expect(page).to_have_title(re.compile("Topic One"))
+    expect(page.locator("#main-content")).to_be_focused()
+    assert page.evaluate("window.__noReload") is True, "the outline step did not reload"
+    expect(topic_one).to_contain_text("Completed")
+
     assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
