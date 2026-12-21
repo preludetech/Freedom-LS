@@ -15,8 +15,8 @@ of the whole tree after `qa_create_retired_content_scenario` un-retires it. Alwa
 Recipe used:
 1. `qa_set_item_completion --learner E --course-slug S --item T --action complete
    --completed-at 2026-12-12T09:00:00+00:00` (option added this run; re-dates start_time
-   to 10 min earlier; forms still go through complete() then get re-dated). Do completions
-   BEFORE retiring: course_progress_for/viewable items are for live content.
+   to 10 min earlier; forms still go through complete() then get re-dated). Completions
+   can also be added after retiring (see below).
 2. Retire like content_save does: `Course._base_manager.filter(pk=...).update(retired_at=now,
    updated_at=now)` then `course_retirement_changed.send(sender=Course, site=..., course=...)`
    (content_engine.signals) so records recalculate.
@@ -31,13 +31,9 @@ scores 0 (no correct options) but still counts as complete.
 the signal. qa.retire.b is also in QA Retire Cohort, whose active CCR on the same course already
 gave it a 0% cohort-grant CourseProgress; leave that alone and mention it in the report.
 
-**Completions on an ALREADY-retired course, on a chosen run** (Dec 2026, qa.retire.a has two
-cohort runs: Intake January 2028 a7b58458 and QA Retire Cohort 43434220). Retired course =
-its Topic/Form children retired too, so `viewable_collection_items()` and `completable_items()`
-are empty: the command can't match items, and any recalc writes 0% (the retirement handler
-skips recalc when nothing is completable, so stored percentages survive). Use
-`qa_backdate_completions_on_retired_course_script.py` (this dir): snapshots retired_at on the
-children + form pages/contents/questions/options (27 rows), clears it, runs
-`qa_set_item_completion ... --course-progress <pk>` (option added this run; bypasses
-`course_progress_for`), restores exact retired_at, sends `course_retirement_changed`. Course
-row stays retired, so its retired_at does not move.
+**Completions on an ALREADY-retired course, on a chosen run**: run
+`qa_set_item_completion ... --completed-at <before retired_at> --course-progress <pk>` directly.
+On a retired course it matches items among the retired ones and measures the record's percentage
+against them (the progress signals alone would write 0%). `--course-progress` picks the run when
+the learner has two (e.g. qa.retire.a: Intake January 2028 a7b58458 and QA Retire Cohort
+43434220). `qa_backdate_completions_on_retired_course_script.py` is no longer needed.
