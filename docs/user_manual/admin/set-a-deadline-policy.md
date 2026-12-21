@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: 5b1e0063a
+captured: 9d59afb58
 ---
 
 # How to set a deadline policy
@@ -117,17 +117,17 @@ empty, at every level takes the value in the last column of the table above.
    *As Amara Okafor: a course with no config inherits from the site.*
 
 4. Choose the **Course** at the top of the form, then the value for each setting below it, then
-   select **Save**. This example chooses the course **Warehouse Induction Programme**, **On**
+   select **Save**. This example chooses the course **Warehouse Induction**, **On**
    for **Close items**, a **Grace window** of `3 00:00:00` and **Reminder days before** of `3, 1`. It
    leaves the rest at **Inherit** or empty.
 
-   ![The add form. Course is Warehouse Induction Programme, Close items is On, Grace window is 3 00:00:00, Reminder days before is 3, 1. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
+   ![The add form. Course is Warehouse Induction, Close items is On, Grace window is 3 00:00:00, Reminder days before is 3, 1. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
 
    *As Amara Okafor: each setting carries its own help text.*
 
 5. Check the list. It shows the new config with each setting's value.
 
-   ![The Course deadline configs list under a message that the config was added. The row for Warehouse Induction Programme, with Close items On and Grace window 3 days, 0:00:00, is outlined.](../images/admin-set-a-deadline-policy-05.png)
+   ![The Course deadline configs list under a message that the config was added. The row for Warehouse Induction, with Close items On and Grace window 3 days, 0:00:00, is outlined.](../images/admin-set-a-deadline-policy-05.png)
 
    *As Amara Okafor: Inherit means the next level up decides.*
 
@@ -141,7 +141,7 @@ empty, at every level takes the value in the last column of the table above.
 
 7. Search for the learner's email, then select their record for the course.
 
-   ![Course progress records searched for tumelo.sithole@yourbrand.test. The row for Warehouse Induction Programme, through the cohort Warehouse Induction Cohort, is outlined.](../images/admin-set-a-deadline-policy-07.png)
+   ![Course progress records searched for tumelo.sithole@yourbrand.test. The row for Warehouse Induction, through the cohort Warehouse Induction Cohort, is outlined.](../images/admin-set-a-deadline-policy-07.png)
 
    *As Amara Okafor: each of the learner's courses has its own record.*
 
