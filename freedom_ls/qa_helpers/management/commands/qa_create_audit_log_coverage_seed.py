@@ -21,6 +21,8 @@ Builds, on the site (default DemoDev):
 Every learner is a plain user (not staff) with a verified email. All
 passwords are ``testpass123``.
 
+Job titles are seeded only where ``freedom_ls.hr_attributes`` is installed.
+
 With ``--history``, it also writes 32 back-dated rename entries in Your Brand,
 actor ``demodev@email.com``, for paging the educator Audit log (page size 25)
 and its "History starts on <date>" line: 20 ``cohort.renamed`` on the
@@ -47,10 +49,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import djclick as click
 
+from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db import transaction
@@ -64,8 +67,6 @@ from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.base.date_display import display_date
 from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
-from freedom_ls.hr_attributes.factories import JobTitleFactory
-from freedom_ls.hr_attributes.models import JobTitle
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
@@ -91,6 +92,13 @@ from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 from freedom_ls.webhooks.factories import WebhookEndpointFactory
 from freedom_ls.webhooks.models import WebhookEndpoint
+
+if TYPE_CHECKING:
+    from freedom_ls.hr_attributes.models import JobTitle
+
+# Job titles live in an optional app. A project that leaves it out still gets
+# every other part of the scenario, so its modules are imported only when used.
+HR_ATTRIBUTES_APP = "freedom_ls.hr_attributes"
 
 REQUESTER_EMAIL = "demodev@email.com"
 ORG_ADMIN = ("farah.ali@yourbrand.test", "Farah", "Ali")
@@ -194,6 +202,9 @@ def _ensure_cohort(site: Site, organisation: Organisation, name: str) -> Cohort:
 
 def _ensure_job_title(site: Site, organisation: Organisation, name: str) -> JobTitle:
     """Matched the way the unique constraint compares names."""
+    from freedom_ls.hr_attributes.factories import JobTitleFactory
+    from freedom_ls.hr_attributes.models import JobTitle
+
     entry = (
         JobTitle._base_manager.filter(site=site, organisation=organisation)
         .alias(normalised_name=Lower(Trim("name")))
@@ -213,6 +224,14 @@ def _ensure_job_title(site: Site, organisation: Organisation, name: str) -> JobT
     return entry
 
 
+def _job_titles(site: Site, organisation: Organisation) -> list[JobTitle]:
+    if not apps.is_installed(HR_ATTRIBUTES_APP):
+        return []
+    from freedom_ls.hr_attributes.models import JobTitle
+
+    return list(JobTitle._base_manager.filter(site=site, organisation=organisation))
+
+
 def _seed_organisation(site: Site, organisation: Organisation, spec: OrgSpec) -> Cohort:
     cohort = _ensure_cohort(site, organisation, spec.cohort_name)
     for email, first, last in spec.learners:
@@ -224,8 +243,9 @@ def _seed_organisation(site: Site, organisation: Organisation, spec: OrgSpec) ->
             cohort=cohort, learner=learner
         ).exists():
             CohortMembershipFactory(site=site, cohort=cohort, learner=learner)
-    for name in spec.job_titles:
-        _ensure_job_title(site, organisation, name)
+    if apps.is_installed(HR_ATTRIBUTES_APP):
+        for name in spec.job_titles:
+            _ensure_job_title(site, organisation, name)
     return cohort
 
 
@@ -434,9 +454,7 @@ def command(site_name: str, history: bool) -> None:
             f"  report {report.pk} {report.status} file {report.file.name} "
             f"({report.file.size} bytes)"
         )
-        for title in JobTitle._base_manager.filter(
-            site=site, organisation=organisation
-        ):
+        for title in _job_titles(site, organisation):
             click.echo(
                 f"  job title '{title.name}' pk {title.pk} active={title.is_active}"
             )
