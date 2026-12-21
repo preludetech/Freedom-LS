@@ -41,7 +41,7 @@ announced.
     {% endfor %}
 {% else %}
     <div id="toast-container"
-         class="fixed inset-x-0 bottom-0 md:inset-x-auto md:right-4 md:left-auto md:bottom-4 z-50 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pr-[max(1rem,env(safe-area-inset-right))] md:max-w-sm pointer-events-none"
+         class="fixed inset-x-0 bottom-[var(--toast-offset,0px)] md:inset-x-auto md:right-4 md:left-auto md:bottom-[var(--toast-offset,1rem)] z-50 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pr-[max(1rem,env(safe-area-inset-right))] md:max-w-sm pointer-events-none"
          x-data="toastHost"
          x-on:show-toast.window="raise">
         <div id="toast-region-polite"

@@ -1321,4 +1321,28 @@ document.addEventListener("alpine:init", () => {
             if (this.$el.value.trim() !== "") clearFieldError(this.$el, "typed_name-error");
         },
     }));
+
+    // Sits inside the runner's sticky footer and measures the footer, its parent.
+    // Toasts sit above it: the footer's height is published as
+    // --toast-offset, which the toast container reads for its bottom edge. Leaving the
+    // runner removes the property so toasts return to the viewport bottom.
+    Alpine.data("stickyFooterOffset", () => ({
+        observer: null,
+        init() {
+            const footer = this.$el.parentElement;
+            const publish = () => {
+                document.documentElement.style.setProperty(
+                    "--toast-offset",
+                    `${footer.offsetHeight}px`,
+                );
+            };
+            publish();
+            this.observer = new ResizeObserver(publish);
+            this.observer.observe(footer);
+        },
+        destroy() {
+            if (this.observer) this.observer.disconnect();
+            document.documentElement.style.removeProperty("--toast-offset");
+        },
+    }));
 });

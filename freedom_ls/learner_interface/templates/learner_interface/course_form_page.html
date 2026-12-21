@@ -372,6 +372,11 @@ examRunnerForm scope (no intermediate x-data between them).
 
         {% comment %}=== STICKY FOOTER ==={% endcomment %}
         <div class="flex-none">
+            {% comment %}
+            A child marker rather than x-data on the footer: refs register with the nearest
+            x-data root, and the Next button's x-ref must stay in the runner's scope.
+            {% endcomment %}
+            <span hidden x-data="stickyFooterOffset"></span>
             <div class="bg-white border-t border-border px-4 py-3">
 
                 {% if previous_page_url %}
