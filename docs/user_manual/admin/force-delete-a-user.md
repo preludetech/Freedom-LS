@@ -7,8 +7,6 @@ url_paths:
   - /admin/freedom_ls_accounts/user/<id>/change/
   - /admin/freedom_ls_accounts/user/<id>/force-delete-one/
   - /admin/freedom_ls_accounts/user/force-delete/
-  - /admin/freedom_ls_audit_log/auditlogentry/
-  - /admin/freedom_ls_audit_log/auditlogentry/<id>/change/
   - /educator/organisations/<id>/audit-log
   - /admin/freedom_ls_learner_management/learner/
   - /admin/freedom_ls_learner_management/learner/<id>/change/
@@ -24,7 +22,6 @@ source_files:
   - freedom_ls/accounts/config.py
   - freedom_ls/accounts/middleware.py
   - freedom_ls/course_applications/admin.py
-  - freedom_ls/audit_log/admin.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/config.py
@@ -32,7 +29,7 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: f9d0c1c0e
+captured: 3bd615d0a
 ---
 
 # How to force delete a user
@@ -92,18 +89,16 @@ it. Nothing is erased. Ask whoever runs your system.
 
 ### What the audit log records
 
-Each force delete writes its entries before anything is erased. Each entry holds who did it, when,
-the reason and how many of each record went.
+Each force delete writes its entries before anything is erased. Each entry shows who did it, when
+and the reason.
 
-- A user force delete writes one **user.deleted** entry, which belongs to no organisation, plus
+- A user force delete writes one **User force deleted** entry, which belongs to no organisation, plus
   one **Learner force deleted** entry in each organisation the person belonged to.
 - A learner force delete writes one **Learner force deleted** entry in that organisation.
 
-The Django admin lists a **Learner force deleted** entry as **learner.removed**, and a **User
-force deleted** entry as **user.deleted**. Each organisation's admins see their **Learner force
-deleted** entry in that organisation's **Audit log** in the educator interface. The **User force
-deleted** entry is site-wide: only site admins see it there, marked **Site-wide**, in every
-organisation's **Audit log** (see [About audit log entries](../reference/about-audit-log-entries.md)).
+You read both in the educator interface, on an organisation's **Audit log**. Each organisation's
+admins see their own **Learner force deleted** entry there. The **User force deleted** entry is site-wide: only site admins see it, marked **Site-wide**, in every organisation's
+**Audit log** (see [About audit log entries](../reference/about-audit-log-entries.md)).
 
 ### Last active
 
@@ -168,49 +163,36 @@ someone you believe has left.
 
 ## Find the audit entries
 
-9. In the admin sidebar, under **Audit log**, select **Audit log entries**. The newest entries
-   come first. Find the **user.deleted** row for the person, and the **learner.removed** row for
-   each of their organisations.
+9. At the foot of the admin sidebar, select your email address, then **View site**. Select your
+   initials at the top right, then **Educator Interface**. The sidebar names the organisation at the
+   top. Choose another one there if you need it. Select **Audit log** under **Administration**. It
+   lists the organisation's changes, newest first.
 
-   ![Audit log entries. Three rows are outlined: two learner.removed rows with an organisation each, and one user.deleted row with none.](../images/admin-force-delete-a-user-09.png)
+   The **Learner force deleted** row for the person is at the top. Select its arrow to read the
+   reason. As a site admin you also see the **User force deleted** row, marked **Site-wide**. The
+   organisation's own admins don't see that row.
 
-   *As Samuel Adeyemi: one entry for the account, and one for each organisation.*
+   ![The educator Audit log for Your Brand. The Learner force deleted row, open on its reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-09.png)
 
-10. Select the date in the **user.deleted** row. The entry opens, read-only. It shows the
-    **Reason** and, under **Details**, how many of each record went and the person's
-    organisations.
-
-    ![A user.deleted entry scrolled to its Reason field, outlined, with Details listing record counts below it.](../images/admin-force-delete-a-user-10.png)
-
-    *As Samuel Adeyemi: the entry keeps the reason and the counts.*
-
-11. To see what an organisation's admins see, select your initials, then **Educator Interface**.
-    The sidebar names the organisation at the top. Choose another one there if you need it.
-    Select **Audit log** under **Administration**. The **Learner force deleted** row is at the
-    top. Select its arrow to read the reason. As a site admin you also see the **User force
-    deleted** row, marked **Site-wide**. The organisation's own admins don't see that row.
-
-    ![The educator Audit log for Your Brand. The Learner force deleted row, open on its reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-11.png)
-
-    *As Samuel Adeyemi: each organisation's audit log shows its own loss, and site admins see the site-wide entry too.*
+   *As Samuel Adeyemi: each organisation's audit log shows its own loss, and site admins see the site-wide entry too.*
 
 ## Force delete several users at once
 
 Use this when one reason covers everyone, such as a batch of erasure requests. You can select up
 to 500 users at a time.
 
-12. On the **Users** page, tick the box at the start of each person's row. In the bar at the
+10. On the **Users** page, tick the box at the start of each person's row. In the bar at the
     bottom, choose **Force delete selected users**, then select **Run**.
 
-    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 8 selected.](../images/admin-force-delete-a-user-12.png)
+    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 3 selected.](../images/admin-force-delete-a-user-10.png)
 
     *As Samuel Adeyemi: the action opens the same confirmation page for all the selected users.*
 
-13. On the **Force delete users** page, check **What will be deleted** and **Also erased, found
+11. On the **Force delete users** page, check **What will be deleted** and **Also erased, found
     by email address**. Enter one reason, then select **Force delete**, or select **Cancel** to
     go back.
 
-    ![The confirmation page for two users. Also erased, found by email address, outlined, lists Anonymous applicants (1).](../images/admin-force-delete-a-user-13.png)
+    ![The confirmation page for two users. Also erased, found by email address, outlined, lists Anonymous applicants (1).](../images/admin-force-delete-a-user-11.png)
 
     *As Samuel Adeyemi: records found by email address go too.*
 
@@ -218,37 +200,36 @@ If your own account is among those selected, the page warns you. You are signed 
 
 ## Force delete a learner in one organisation
 
-14. In the admin sidebar, under **Learner management**, select **Learners**. Search for the
+12. In the Admin Panel sidebar, under **Learner management**, select **Learners**. Search for the
     person. They have one row for each organisation. Select the email address in the row for the
     organisation whose records must go.
 
-    ![The Learners list with two rows for one email address, one for Your Brand and one for Northwind Logistics. The Your Brand email is outlined.](../images/admin-force-delete-a-user-14.png)
+    ![The Learners list with two rows for one email address, one for Your Brand and one for Northwind Logistics. The Your Brand email is outlined.](../images/admin-force-delete-a-user-12.png)
 
     *As Samuel Adeyemi: each row is one person in one organisation.*
 
-15. On the learner's page, select **Force delete** at the top right.
+13. On the learner's page, select **Force delete** at the top right.
 
-    ![A read-only learner page showing email, organisation Your Brand and Is active. The Force delete button is outlined.](../images/admin-force-delete-a-user-15.png)
+    ![A read-only learner page showing email, organisation Your Brand and Is active. The Force delete button is outlined.](../images/admin-force-delete-a-user-13.png)
 
     *As Samuel Adeyemi: the learner's page changes nothing else.*
 
-16. On the **Force delete learners** page, read what stays and what goes. Enter a reason and
+14. On the **Force delete learners** page, read what stays and what goes. Enter a reason and
     select **Force delete**.
 
-    ![Force delete learners. The line saying the user account and other organisations stay is outlined, above What will be deleted.](../images/admin-force-delete-a-user-16.png)
+    ![Force delete learners. The line saying the user account and other organisations stay is outlined, above What will be deleted.](../images/admin-force-delete-a-user-14.png)
 
     *As Samuel Adeyemi: the account and the person's other organisations stay.*
 
 ## Result
 
-The person's records are gone, and the audit log holds who erased them, when, why and how many of
-each. The **Users** or **Learners** list confirms how many were force deleted.
+The person's records are gone, and the audit log holds who erased them, when and why. The **Users** or **Learners** list confirms how many were force deleted.
 
 ## Related pages
 
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About audit log entries](../reference/about-audit-log-entries.md)
 - [How to open the Admin Panel](open-the-admin-panel.md)
-- [How to review automatic exits](review-automatic-exits.md)
+- [How to read the audit log](../educator/read-the-audit-log.md)
 - [Administrator pages](index.md)
 - [User manual](../index.md)

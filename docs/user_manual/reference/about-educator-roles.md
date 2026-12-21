@@ -11,6 +11,8 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
+  - freedom_ls/educator_interface/panels/learner/form_answers.py
+  - freedom_ls/hr_attributes/educator_panels.py
   - docs/product/security-and-data-handling.md
   - freedom_ls/learner_management/queries.py
   - freedom_ls/messaging_policy/models.py
@@ -19,7 +21,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: ded582f1a
+captured: 3bd615d0a
 ---
 
 # About educator roles
@@ -68,7 +70,7 @@ Staff with one of these roles are the educators of the learners the role covers.
 | --- | --- | --- |
 | **Cohort viewer** | One cohort | See the cohort's learners, their progress, their deadlines and whether their course is paused, and download the cohort report. Changes nothing, and does not see the reasons given for deadline changes. |
 | **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, change and extend deadlines, pause and resume a learner's course, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
-| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff, including deadlines, extensions and pauses. Change the organisation's settings: its logos, its bio and who its learners can message. |
+| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff, including deadlines, extensions and pauses. Change the organisation's settings: its name, its logos, its bio, who its learners can message and whether its registration rules run. |
 | **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
 | **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. Also sees the site-wide entries in each organisation's **Audit log**. |
 
@@ -78,17 +80,18 @@ Staff with one of these roles are the educators of the learners the role covers.
 | --- | --- |
 | **Organisation staff viewer** | See who is on the organisation's staff, without their roles. Changes nothing. |
 | **Organisation staff and roles viewer** | See who is on the organisation's staff and the roles they hold. Changes nothing. |
-| **Question bank viewer** | See quiz questions and correct answers wherever their other roles already let them look. |
+| **Question bank viewer** | See quiz questions and correct answers, and learners' answers to a course's other forms, wherever their other roles already let them look. |
 
 ## Who can see quiz questions
 
 Quiz questions, options and correct answers show only to staff with **Question bank viewer** or
 **Mark moderator** on the organisation. **Organisation admin** and **Site admin** do not show
-them. A superuser sees them without the role.
+them. A superuser sees them without the role. The same rule covers a learner's answers to a
+course's other forms, such as a survey.
 
 | Question bank viewer | Detail |
 | --- | --- |
-| Where it shows questions | Course content previews, the quiz confusions on a cohort's **Report** tab, and a learner's quiz attempts. |
+| Where it shows questions | Course content previews, the quiz confusions on a cohort's **Report** tab, a learner's quiz attempts, and a learner's answers under **Form answers** on their course page. |
 | What others see there | A greyed-out **Needs permission** button on each quiz row, or the sentence "Question detail is hidden: you do not have permission to view questions." |
 | What it covers | The whole organisation. It cannot be given on one cohort. |
 | Who can give it | See [How to give a staff role](../educator/give-a-staff-role.md). |
@@ -108,7 +111,8 @@ so an organisation admin who moderates marks is given **Mark moderator** too. Se
 
 ## Who can change organisation settings
 
-An organisation's settings are its logos, its bio and its messaging settings. They are on the
+An organisation's settings are its name, its logos, its bio, its messaging settings and, where your
+site uses them, whether its registration rules run. They are on the
 **Organisation settings** page of the educator interface. Only **Organisation admin** and
 **Site admin** can open that page and change them.
 

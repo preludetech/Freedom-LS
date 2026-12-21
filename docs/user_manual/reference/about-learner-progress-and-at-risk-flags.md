@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
-captured: 6ef7b0c7a
+captured: 3bd615d0a
 ---
 
 # About learner progress and at-risk flags
@@ -56,11 +56,13 @@ The system keeps the full date and time of each piece of learner activity, not o
 Some educator screens show the time of day as well:
 
 - the **Started** and **Completed** times on a quiz attempt
+- the times on an automatic exit, and the **Started** and **Completed** times of a form such as a
+  survey, on the learner's course page
 - the **When** column of the audit log and of a learner's **History** tab
 
 To read every stored time, an administrator with staff access opens the Admin Panel. Under
-**Learner progress**, **Topic progress records** and **Course progress records** show each date and
-time. Under **Form engine**, **Form progress records** shows each attempt's start and finish times.
+**Learner progress**, select **Course progress records**, then a learner's record. It shows the dates
+and times for the course and for each of its topics. Under **Form engine**, **Form progress records** shows each attempt's start and finish times.
 Every one of these records is read-only there.
 
 ## Progress and status

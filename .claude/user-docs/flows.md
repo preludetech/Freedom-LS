@@ -239,7 +239,7 @@
 ## organisation-settings
 
 - Topic: Organisation settings
-- Focus: Change and remove the organisation's logos, and edit its About text, on the Organisation settings page.
+- Focus: Rename the organisation, change and remove its logos, and edit its About text, on the Profile tab of the Organisation settings page. Leaves out the Settings tab.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/organisations/your-brand/organisation-settings
 - Personas:
@@ -466,20 +466,20 @@
 ## inactivity-auto-exit
 
 - Topic: Presence and inactivity
-- Focus: Set an inactivity rule, stay active on a page that has one, and read the records of automatic exits; what a rule does to a quiz attempt is only linked, to the quiz disturbance pages.
+- Focus: Set an inactivity rule, stay active on a page that has one, and read a learner's automatic exits on their course page; what a rule does to a quiz attempt is only linked, to the quiz disturbance pages.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug loading-dock-safety
 - Start: /courses/loading-dock-safety/
 - Personas:
   - author | author | none | none | Course author
   - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
-  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-an-inactivity-rule.md
   2. ana -> learner/stay-active-on-a-timed-page.md
-  3. ada -> admin/review-automatic-exits.md
+  3. ada -> educator/review-automatic-exits.md
 - Uses:
   - ana | open-a-course
-  - ada | open-the-admin-panel
+  - ada | follow-a-learners-progress
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -521,7 +521,7 @@
 ## force-delete-a-user
 
 - Topic: Users and roles
-- Focus: Force delete a user, several users at once, or a learner in one organisation, from the admin, and read the admin's audit entries.
+- Focus: Force delete a user, several users at once, or a learner in one organisation, from the admin, and read the entries it leaves in the educator interface's Audit log.
 - Seed: uv run python manage.py qa_create_force_delete_users
 - Start: /admin/freedom_ls_accounts/user/
 - Personas:

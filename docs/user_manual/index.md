@@ -61,7 +61,7 @@ explanations the task pages rely on.
 
 ## Organisation settings
 
-- [How to change your organisation's logos and bio](educator/change-your-organisations-logos-and-bio.md): Upload, replace or remove your organisation's logos, and write the bio learners read on course pages.
+- [How to change your organisation's name, logos and bio](educator/change-your-organisations-logos-and-bio.md): Rename your organisation, upload, replace or remove its logos, and write the bio learners read on course pages.
 
 ## Quizzes
 
@@ -95,7 +95,7 @@ explanations the task pages rely on.
 
 1. [How to set an inactivity rule](author/set-an-inactivity-rule.md) (Course author)
 2. [How to stay active on a timed page](learner/stay-active-on-a-timed-page.md) (Learner)
-3. [How to review automatic exits](admin/review-automatic-exits.md) (Administrator)
+3. [How to review automatic exits](educator/review-automatic-exits.md) (Educator)
 
 #### End a quiz attempt when the learner leaves
 

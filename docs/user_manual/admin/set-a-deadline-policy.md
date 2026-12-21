@@ -161,7 +161,7 @@ mark, closed items and ended access as the policy says, and their reminders foll
 ## Related pages
 
 - [How to open the Admin Panel](open-the-admin-panel.md)
-- [How to review automatic exits](review-automatic-exits.md)
+- [How to review automatic exits](../educator/review-automatic-exits.md)
 - [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md)
 - [Administrator pages](index.md)
 - [Manual home](../index.md)

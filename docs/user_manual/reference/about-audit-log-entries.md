@@ -15,6 +15,9 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_person.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
   - freedom_ls/educator_interface/panels/organisation_settings/actions.py
+  - freedom_ls/hr_attributes/educator_panels.py
+  - freedom_ls/educator_interface/panels/learner/form_answers.py
+  - freedom_ls/educator_interface/panels/learner/form_answer_download.py
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/audit_log/admin_hooks.py
@@ -23,7 +26,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: ded582f1a
+captured: 3bd615d0a
 ---
 
 # About audit log entries
@@ -68,8 +71,8 @@ cohort they hold. Entries about the learner alone show to site and organisation 
 - A bulk action, such as adding many learners to a cohort at once, writes one entry per learner
   and one **Bulk action completed** summary. The **Audit log** shows only the summary, with the
   learners listed in its details. The **History** tabs show the per-learner entries.
-- **Audit log exported** and **Organisation settings changed** target the organisation, so they
-  show on the **Audit log** and on no **History** tab.
+- **Audit log exported**, **Organisation settings changed** and **Organisation renamed** target the
+  organisation, so they show on the **Audit log** and on no **History** tab.
 - **Messaging settings changed** shows on the **History** tab of the cohort or learner whose
   settings changed. A change to a course registration's setting shows on the cohort's or
   learner's tab, whichever holds the registration. A change to the organisation's own messaging
@@ -107,8 +110,8 @@ Description ends **in the Django admin**. A bulk admin action, such as deleting 
 once, writes one entry per row and a **Bulk action completed** summary for each organisation.
 
 Each entry names the fields that changed. It keeps the old and new values only for fields that
-admin allows, such as whether an account is active, an organisation's name, or a registration
-rule's name, course and whether it is enabled. Any other field shows by its name alone, with no
+admin allows, such as whether an account is active, or a registration rule's name, course and
+whether it is enabled. Any other field shows by its name alone, with no
 value. For example, a corrected name reads **First name; Last name in the Django admin**. A
 password change names the password field and never stores the password.
 
@@ -204,7 +207,8 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Organisation settings changed** | The organisation | What changed: a logo **set** or **cleared**, or **Bio changed from** the old text **to** the new one. |
+| **Organisation settings changed** | The organisation | What changed: a logo **set** or **cleared**, **Bio changed from** the old text **to** the new one, or **Registration rules changed from Off to On**. |
+| **Organisation renamed** | The organisation | **From** the old name **to** the new one. |
 
 ### Messaging settings
 
@@ -219,7 +223,7 @@ row's grey summary says, with example values.
 | **Bulk action completed** | The organisation, or the site for a Django admin action on site-wide rows | How many were **changed**, **skipped** and **failed**. Its details list the entries, up to 50, then **and N more**. |
 | **Import committed** | The organisation | How many rows were **changed**, **skipped** and **failed**. |
 | **Conversation viewed** | The conversation, **for** the learner in it | None. |
-| **Question detail viewed** | The course, the cohort, or the quiz attempt **for** the learner who sat it | Where the questions were shown (**Course preview**, **Cohort report** or **Attempt review**), then the quizzes. |
+| **Question detail viewed** | The course, the cohort, or the quiz attempt or form **for** the learner who filled it in | Where the questions were shown (**Course preview**, **Cohort report**, **Attempt review** or **Form answers**), then the quizzes or form. Downloading a file from a learner's form answers writes one too, ending **downloaded** and the file's name. |
 | **Quiz mark moderated** | The quiz attempt, **for** the learner who sat it | **Question** N **of** the quiz, **attempt** N: **marked correct** or **marked incorrect**, with the system's mark in brackets. The moderator's reason. |
 | **API key issued** | The API key | None. |
 | **API key revoked** | The API key | None. |
@@ -230,7 +234,7 @@ row's grey summary says, with example values.
 | **Record deleted** | The deleted row, under the name it had | The kind of row, then **deleted in the Django admin**. |
 | **Records exported** | The site | How many rows, the filters applied, and **with a search** when a search narrowed it. The entry leaves out the search text. |
 | **Cohort report created** | The cohort | None. Written when someone asks for the report. |
-| **Cohort report exported** | The cohort | **From the educator interface** or **From the Django admin**. Each download writes one. |
+| **Cohort report exported** | The cohort | **From the educator interface**. An older entry can read **From the Django admin**. Each download writes one. |
 
 Your site can add kinds of its own. They show under **Other**, with no description.
 

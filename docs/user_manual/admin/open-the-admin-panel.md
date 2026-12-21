@@ -39,12 +39,12 @@ Administrator. The user menu shows **Admin Panel** only to people whose account 
 
 You are on the **Site administration** page, ready to open the area you need.
 
-![The Site administration page listing the areas you can manage, grouped under headings such as Accounts and Audit log.](../images/admin-open-the-admin-panel-03.png)
+![The Site administration page listing the areas you can manage, grouped under headings such as Accounts and Content engine.](../images/admin-open-the-admin-panel-03.png)
 
 *As Administrator: each heading groups the areas one part of the learning system owns.*
 
 ## Related pages
 
 - [How to choose who learners can message](choose-who-learners-can-message.md)
-- [How to review automatic exits](review-automatic-exits.md)
+- [How to set a deadline policy](set-a-deadline-policy.md)
 - [How to force delete a user](force-delete-a-user.md)

@@ -128,11 +128,11 @@ Brand's senior teaching assistants, who also take learners' questions.
 
 3. The **Organisation settings** page opens on its **Profile** tab. Select the **Settings** tab.
 
-   ![The Profile tab of Your Brand's Organisation settings, showing the Logos panel. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-03.png)
+   ![The Profile tab of Your Brand's Organisation settings, showing the Name and Logos panels. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-03.png)
 
-   *As Oliver Grant: Profile holds the logos and bio; Settings holds messaging.*
+   *As Oliver Grant: Profile holds the name, logos and bio; Settings holds messaging.*
 
-4. The **Settings** tab holds the **Messaging settings** panel. Under **Educators learners can
+4. On the **Settings** tab, scroll to the **Messaging settings** panel. Under **Educators learners can
    message**, choose **Choose roles**.
 
    ![The Messaging settings panel. Three settings on Use default, and Educators learners can message with Default: Cohort admin, Cohort viewer (site). Choose roles is outlined.](../images/educator-set-who-learners-can-message-04.png)
@@ -148,7 +148,7 @@ Brand's senior teaching assistants, who also take learners' questions.
 
 6. Select **Save**. **Messaging settings saved** appears, and the panel shows what is now stored.
 
-   ![The Messaging settings panel after saving, with Choose roles selected. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-06.png)
+   ![The Settings tab after saving, with the Registration rules and Messaging settings panels. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-06.png)
 
    *As Oliver Grant: Your Brand's learners can now message their cohort admins, cohort viewers and senior teaching assistants.*
 

@@ -36,7 +36,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: aa64f3eff
+captured: 3bd615d0a
 ---
 
 # About quiz attempt records
@@ -166,8 +166,8 @@ them with it.
 
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
-| Automatic exits | Each time a presence rule took the learner off a topic or quiz: when they last interacted, when the rule ran out, the rule's timeout, warning and exit, and whether the page's countdown or the server's check caught it | The Django admin, under **Auto exits** |
-| Extra attempts | Each time staff gave a learner extra attempts at a quiz, or revoked unused ones: how many, the reason, who did it and when, and whether it ended the wait before the next attempt. Kept for one run of the course, and can't be changed | The learner's course page in the educator interface, the **Audit log** as **Extra quiz attempts given** or **Extra quiz attempts revoked**, and the Django admin under **Extra attempts entries** |
+| Automatic exits | Each time a presence rule took the learner off a topic or quiz: when they last interacted, when the rule ran out, the rule's timeout, warning and exit, and whether the page's countdown or the server's check caught it | The learner's course page in the educator interface, under **Automatic exits** |
+| Extra attempts | Each time staff gave a learner extra attempts at a quiz, or revoked unused ones: how many, the reason, who did it and when, and whether it ended the wait before the next attempt. Kept for one run of the course, and can't be changed | The learner's course page in the educator interface, and the **Audit log** as **Extra quiz attempts given** or **Extra quiz attempts revoked** |
 | Question detail views | Each time a staff member viewed quiz questions, options or correct answers: who, which quizzes and where | The **Audit log**, as **Question detail viewed** |
 | Last active | When each person last used the site while signed in. **Never** for someone who has not, shown as a dash in the Django admin | The learner's quick view in the educator interface, and the Users list and each user's page in the Django admin |
 
@@ -175,7 +175,8 @@ them with it.
 
 A course author can require learners to keep interacting with a topic or quiz. When the
 learner stops, a warning counts down, then the system sends them to their dashboard or signs
-them out. Each exit is kept and can't be changed. The quiz attempt itself stays open, unless the
+them out. Each exit is kept and can't be changed. [How to review automatic
+exits](../educator/review-automatic-exits.md) shows where to read them. The quiz attempt itself stays open, unless the
 quiz is set to end it then (see [Why the attempt ended](#why-the-attempt-ended)), and answers not
 yet saved on the page are lost.
 
@@ -207,7 +208,7 @@ not the learner's latest course activity.
 - [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
 - [How to end a quiz attempt when the learner leaves](../author/set-quiz-disturbance.md)
 - [How to review a disturbed quiz attempt](../educator/review-a-disturbed-quiz-attempt.md)
-- [How to review automatic exits](../admin/review-automatic-exits.md)
+- [How to review automatic exits](../educator/review-automatic-exits.md)
 - [How to force delete a user](../admin/force-delete-a-user.md)
 - [About content ids](about-content-ids.md)
 - [About educator roles](about-educator-roles.md)

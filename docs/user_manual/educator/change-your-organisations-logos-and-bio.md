@@ -13,6 +13,7 @@ source_files:
   - freedom_ls/educator_interface/panels/organisation_settings/actions.py
   - freedom_ls/educator_interface/panels/organisation_settings/previews.py
   - freedom_ls/educator_interface/forms.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/organisation_name.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/organisation_logos.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/organisation_about.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/change_organisation_logo.html
@@ -20,19 +21,21 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/organisation_logo_preview.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/organisation_logo_stored.html
   - freedom_ls/organisations/models.py
+  - freedom_ls/organisations/forms.py
+  - freedom_ls/audit_log/actions.py
   - freedom_ls/organisations/validators.py
   - freedom_ls/content_engine/templates/cotton/organisation-mark.html
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6be80386d
+captured: 3bd615d0a
 ---
 
-# How to change your organisation's logos and bio
+# How to change your organisation's name, logos and bio
 
-Upload, replace or remove your organisation's logos, and write the short bio learners read on
-course pages. Do this when your organisation joins, rebrands, or finds a logo that looks wrong
+Upload, replace or remove your organisation's logos, write the short bio learners read on course
+pages, and rename the organisation. Do this when your organisation joins, rebrands, or finds a logo that looks wrong
 somewhere. This example signs in as Oliver Grant, the organisation admin at Your Brand.
 
 ## Who this is for
@@ -92,13 +95,13 @@ change.
 
    *As Oliver Grant, on a phone: the panel holds the same links as the sidebar.*
 
-3. The **Organisation settings** page opens on its **Profile** tab, with a **Logos** panel and an
-   **About** panel. Under **Logo for dark backgrounds**, select **Change**.
+3. The **Organisation settings** page opens on its **Profile** tab, with a **Name** panel, a **Logos**
+   panel and an **About** panel. In the **Logos** panel, under **Logo for dark backgrounds**, select **Change**.
 
    This example uploads Your Brand's new artwork for dark backgrounds, made for the blue band
    on the report cover.
 
-   ![The Profile tab of Organisation settings. The dark-backgrounds logo sits on a blue band in the On the report cover preview, and its Change button is outlined.](../images/educator-change-your-organisations-logos-and-bio-03.png)
+   ![The Logos panel. The dark-backgrounds logo sits on a blue band in the On the report cover preview, and its Change button is outlined.](../images/educator-change-your-organisations-logos-and-bio-03.png)
 
    *As Oliver Grant: the preview shows the logo where it appears, before learners see it.*
 
@@ -169,11 +172,34 @@ course pages, under its name.
 
    *As Oliver Grant: the limit shows under the box before you type.*
 
+   **About saved** appears, and the bio stays in the box.
+
+## Rename your organisation
+
+The name is what learners see on your organisation's courses, and what staff see in the educator
+interface. No other organisation on your site can have the same name. Renaming changes no web
+address, so saved links to your organisation's pages keep working.
+
+10. In the **Name** panel at the top of the tab, change the name in **Name**, then select **Save**.
+
+    This example renames Your Brand to **Your Brand Aviation**.
+
+    ![The Name panel at the top of the Profile tab. The Name box holds Your Brand Aviation, and Save is outlined.](../images/educator-change-your-organisations-logos-and-bio-10.png)
+
+    *As Oliver Grant: the page still has the old name until you save.*
+
+11. **Name saved** appears, and the page heading and the previews show the new name. The name at the
+    top of the sidebar changes when you open the next page.
+
+    ![The Organisation settings page headed Your Brand Aviation, outlined. The course page preview shows the new name. The toast Name saved shows.](../images/educator-change-your-organisations-logos-and-bio-11.png)
+
+    *As Oliver Grant: the course page preview has the new name straight away.*
+
 ## Result
 
-**About saved** appears, and the bio stays in the box. Your organisation's course pages now show
-the new bio, the replaced logo and the fallbacks for the removed one. Each change is recorded in
-the **Audit log** as **Organisation settings changed**.
+Your organisation's course pages now show the new name and bio, the replaced logo and the fallbacks
+for the removed one. The **Audit log** records each logo and bio change as **Organisation settings
+changed**, and the new name as **Organisation renamed**.
 
 ## Related pages
 
