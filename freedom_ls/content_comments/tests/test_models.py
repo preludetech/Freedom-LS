@@ -167,3 +167,10 @@ def test_deleting_a_comment_deletes_its_replies(mock_site_context):
     reply.comment.delete()
 
     assert not type(reply).objects.filter(pk=reply.pk).exists()
+
+
+def test_reply_plural_label_is_spelled_replies():
+    """The admin showed "Content comment replys": the plural was never set."""
+    from freedom_ls.content_comments.models import ContentCommentReply
+
+    assert ContentCommentReply._meta.verbose_name_plural == "content comment replies"

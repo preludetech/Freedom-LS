@@ -170,6 +170,7 @@ class ContentCommentReply(SiteAwareModel, TimestampedModel):
     api_key_name = models.CharField(max_length=100, blank=True)
 
     class Meta:
+        verbose_name_plural = "content comment replies"
         ordering = ["created_at"]
         constraints = [
             models.CheckConstraint(
