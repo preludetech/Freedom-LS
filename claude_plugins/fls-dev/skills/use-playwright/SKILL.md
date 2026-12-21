@@ -10,7 +10,7 @@ Read `Skill(ds:use-playwright)` first for the Playwright MCP mechanics. This ove
 
 ## Connection details
 
-Wherever `ds:use-playwright` reads the project's dev-site config for the base URL and login credentials, FLS uses `## QA Login` in `.claude/sdd/config.md` (`config.local.md` wins):
+Wherever `ds:use-playwright` reads the project's dev-site config for the base URL and login credentials, FLS uses `## QA Login` in `.claude/sdd/config.md`, the one place the login lives (`config.local.md` never overrides it). Before logging in, run `uv run python manage.py qa_ensure_login`: it creates or restores that user on the dev site:
 
 - **Connection Details** — read `## QA Login` (above) for the base URL and login credentials before using this skill.
 - **Login Flow, step 1** — navigate to the login page (use the base URL from `## QA Login`).
