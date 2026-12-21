@@ -11,8 +11,9 @@ changed_template_paths:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/form_engine/templates/form_engine/answers/question.html
-requires_settings_change: false
-changed_settings: []
+requires_settings_change: true
+changed_settings:
+  - AUTH_PASSWORD_VALIDATORS  # optional, development settings only: clear it under TESTING, not for every run
 requires_package_upgrade: true
 changed_packages:
   - django-panel-framework  # the release cut from commit 6b749e8 when this branch lands
@@ -53,3 +54,8 @@ release's changelog entry.
 
 - Run `uv sync` to pick up the new django-panel-framework release.
 - Review and re-apply your customisations to any template listed above that you override.
+- Optional, development settings only. FLS's `config/settings_dev.py` now clears
+  `AUTH_PASSWORD_VALIDATORS` only under `TESTING`, so the dev server checks passwords on signup
+  and password reset the way production does. A project whose dev settings copied the old
+  unconditional `AUTH_PASSWORD_VALIDATORS = []` accepts any password on its dev server. To match,
+  move that line under the project's `if TESTING:`. The test suite still runs without validators.
