@@ -31,8 +31,17 @@ AUDIT_ACTION_GROUPS: tuple[str, ...] = (
     "Applications",
     "Organisation settings",
     "Messaging settings",
+    "Content comments",
     "Other",
 )
+
+
+def _describe_content_comment(entry: AuditLogEntry) -> str:
+    """The title of what the comment is about."""
+    anchor = entry.details.get("anchor")
+    if isinstance(anchor, dict) and anchor.get("title"):
+        return f"On {anchor['title']}"
+    return ""
 
 
 @dataclass(frozen=True)
@@ -593,6 +602,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "Quiz mark moderated",
         _describe_mark_moderation,
         group="Other",
+    ),
+    AuditAction(
+        "content_comment.created",
+        "Content comment created",
+        _describe_content_comment,
+        group="Content comments",
     ),
     AuditAction("api_key.issued", "API key issued"),
     AuditAction("api_key.revoked", "API key revoked"),

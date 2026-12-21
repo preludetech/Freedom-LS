@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import html
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal, cast
+from types import MappingProxyType
+from typing import Literal, TypedDict, cast
 from uuid import UUID
 
 from panel_framework.actions import (
@@ -20,21 +21,38 @@ from panel_framework.tables import Column, DataTable, TableQuery
 
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Page, Paginator
-from django.db.models import QuerySet, prefetch_related_objects
+from django.db.models import Model, QuerySet, prefetch_related_objects
 from django.http import Http404, HttpRequest, HttpResponse
 from django.utils.html import strip_tags
 
 from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.models import Anchor
+from freedom_ls.content_comments.queries import (
+    AnchorKey,
+    anchor_key,
+    open_comment_counts,
+)
 from freedom_ls.content_engine.course_details import course_details_context
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
-    CourseReferencePart,
 )
+from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
+)
+from freedom_ls.educator_interface.panels.course.content_comment_actions import (
+    AddContentCommentAction,
+)
+from freedom_ls.educator_interface.panels.course.course_lists import (
+    CourseList,
+    all_collection_items,
+    find_placement,
+    is_quiz,
+    may_view_questions,
+    reference_parts,
 )
 from freedom_ls.form_engine.conditions import full_path
 from freedom_ls.form_engine.models import Form, FormPage, FormStrategy
@@ -44,7 +62,6 @@ from freedom_ls.form_engine.queries import (
     format_quiz_time_limit,
 )
 from freedom_ls.learner_management.capabilities import (
-    can_view_course_questions,
     record_question_view,
 )
 from freedom_ls.learner_management.queries import is_course_available_to_organisation
@@ -57,7 +74,6 @@ __all__ = [
     "PreviewContentAction",
     "PreviewCourseDetailsAction",
     "ReferenceOutlineTable",
-    "_all_collection_items",
     "_condition_question_text",
     "_form_page_rows",
     "_form_preview_context",
@@ -94,6 +110,20 @@ class OutlineRow:
     page_pk: UUID | None = None
     retired: bool = False
     preview_withheld: bool = False
+    # The content type and pk comments on this row are stored under. None for
+    # the course row, a note, and a placement whose child no longer exists.
+    anchor_type: int | None = None
+    anchor_pk: UUID | None = None
+    open_comments: int = 0
+
+    @property
+    def comment_query(self) -> str:
+        """The query string of the Comment trigger: the Preview's own for a
+        topic, form or page, the part's pk for a part, empty for a row that
+        cannot be commented on."""
+        if self.kind == "part":
+            return f"part={self.anchor_pk}" if self.anchor_pk else ""
+        return self.preview_query
 
     @property
     def has_preview(self) -> bool:
@@ -116,15 +146,37 @@ class OutlineRow:
         )
 
 
-CourseList = Literal["learning_path", "reference"]
+OpenCounts = Mapping[AnchorKey | None, int]
+NO_OPEN_COMMENTS: OpenCounts = MappingProxyType({})
 
 
-def _is_quiz(child: object) -> bool:
-    return isinstance(child, Form) and child.strategy == FormStrategy.QUIZ
+class _AnchorFields(TypedDict, total=False):
+    anchor_type: int
+    anchor_pk: UUID
+    open_comments: int
+
+
+def _anchor_fields(anchor: Model | None, open_counts: OpenCounts) -> _AnchorFields:
+    """The `OutlineRow` fields that tie a row to the comments on `anchor`. A
+    row with no anchor shows no count, so it never picks up the course-wide
+    one."""
+    if anchor is None:
+        return {}
+    key = anchor_key(cast(Anchor, anchor))
+    return {
+        "anchor_type": key[0],
+        "anchor_pk": key[1],
+        "open_comments": open_counts.get(key, 0),
+    }
 
 
 def _form_page_rows(
-    item: ContentCollectionItem, form: Form, number: str, *, withheld: bool
+    item: ContentCollectionItem,
+    form: Form,
+    number: str,
+    *,
+    withheld: bool,
+    open_counts: OpenCounts = NO_OPEN_COMMENTS,
 ) -> tuple[OutlineRow, ...]:
     """One row per page of a form, each previewing that page alone, or
     withheld when the form is a quiz the viewer may not preview."""
@@ -139,13 +191,19 @@ def _form_page_rows(
             page_pk=page.pk,
             retired=page.is_retired,
             preview_withheld=withheld,
+            **_anchor_fields(page, open_counts),
         )
         for position, page in enumerate(form.pages.all(), start=1)
     )
 
 
 def _part_row(
-    part: CoursePart, number: str, *, nested: bool, may_view_questions: bool
+    part: CoursePart,
+    number: str,
+    *,
+    nested: bool,
+    may_view_questions: bool,
+    open_counts: OpenCounts,
 ) -> OutlineRow:
     """A part's group row holding a row for each of its collection items,
     or a note when it has none."""
@@ -155,6 +213,7 @@ def _part_row(
             f"{number}.{position}",
             nested=True,
             may_view_questions=may_view_questions,
+            open_counts=open_counts,
         )
         for position, item in enumerate(part.collection_items(), start=1)
     )
@@ -163,6 +222,7 @@ def _part_row(
         title=part.title,
         kind="part",
         retired=part.is_retired,
+        **_anchor_fields(part, open_counts),
         children=children
         or (
             OutlineRow(number="", title="", kind="part", note="No items in this part."),
@@ -171,7 +231,12 @@ def _part_row(
 
 
 def _outline_item_rows(
-    item: ContentCollectionItem, number: str, *, nested: bool, may_view_questions: bool
+    item: ContentCollectionItem,
+    number: str,
+    *,
+    nested: bool,
+    may_view_questions: bool,
+    open_counts: OpenCounts,
 ) -> OutlineRow:
     """The row for one collection item, with its children set. A part holds
     its items (or a note when it has none) and a form with more than one page
@@ -182,12 +247,18 @@ def _outline_item_rows(
     label = number if nested else f"{number}."
     if isinstance(child, CoursePart):
         return _part_row(
-            child, number, nested=nested, may_view_questions=may_view_questions
+            child,
+            number,
+            nested=nested,
+            may_view_questions=may_view_questions,
+            open_counts=open_counts,
         )
-    withheld = _is_quiz(child) and not may_view_questions
+    withheld = is_quiz(child) and not may_view_questions
     preview_query = "" if withheld else f"item={item.pk}"
     if isinstance(child, Form):
-        pages = _form_page_rows(item, child, number, withheld=withheld)
+        pages = _form_page_rows(
+            item, child, number, withheld=withheld, open_counts=open_counts
+        )
         if len(pages) > 1:
             return OutlineRow(
                 number=label,
@@ -198,6 +269,7 @@ def _outline_item_rows(
                 children=pages,
                 retired=child.is_retired,
                 preview_withheld=withheld,
+                **_anchor_fields(child, open_counts),
             )
         kind: Literal["form", "topic"] = "form"
     else:
@@ -210,19 +282,8 @@ def _outline_item_rows(
         item_pk=item.pk,
         retired=child is not None and child.is_retired,
         preview_withheld=withheld,
+        **_anchor_fields(child, open_counts),
     )
-
-
-def _all_collection_items(
-    items: list[ContentCollectionItem],
-) -> list[ContentCollectionItem]:
-    """The items and everything inside their parts, at any depth, in order."""
-    flattened: list[ContentCollectionItem] = []
-    for item in items:
-        flattened.append(item)
-        if isinstance(item.child, CoursePart):
-            flattened.extend(_all_collection_items(item.child.collection_items()))
-    return flattened
 
 
 def _prefetch_form_pages(items: list[ContentCollectionItem]) -> None:
@@ -230,22 +291,38 @@ def _prefetch_form_pages(items: list[ContentCollectionItem]) -> None:
     the count stays flat as forms grow."""
     forms = [
         item.child
-        for item in _all_collection_items(items)
+        for item in all_collection_items(items)
         if isinstance(item.child, Form)
     ]
     prefetch_related_objects(forms, "pages")
 
 
-def outline_rows(course: Course, *, may_view_questions: bool) -> list[OutlineRow]:
+def outline_rows(
+    course: Course,
+    *,
+    may_view_questions: bool,
+    open_counts: OpenCounts = NO_OPEN_COMMENTS,
+) -> list[OutlineRow]:
     """The top-level rows of the course outline: the course details first,
     then every collection item in order, numbered as the learner outline
     numbers them, each holding its own child rows."""
     items = course.collection_items()
     _prefetch_form_pages(items)
-    rows = [OutlineRow(number="", title="Course details", kind="course")]
+    rows = [
+        OutlineRow(
+            number="",
+            title="Course details",
+            kind="course",
+            open_comments=open_counts.get(None, 0),
+        )
+    ]
     rows.extend(
         _outline_item_rows(
-            item, str(position), nested=False, may_view_questions=may_view_questions
+            item,
+            str(position),
+            nested=False,
+            may_view_questions=may_view_questions,
+            open_counts=open_counts,
         )
         for position, item in enumerate(items, start=1)
     )
@@ -295,22 +372,24 @@ def _stepping_urls(
     }
 
 
-def _reference_parts(course: Course) -> list[CourseReferencePart]:
-    """The course's own reference parts in order, each with its part."""
-    return list(
-        course.reference_parts.select_related("course_part").order_by("order", "pk")
-    )
-
-
-def reference_rows(course: Course, *, may_view_questions: bool) -> list[OutlineRow]:
+def reference_rows(
+    course: Course,
+    *,
+    may_view_questions: bool,
+    open_counts: OpenCounts = NO_OPEN_COMMENTS,
+) -> list[OutlineRow]:
     """One group row per reference part of the course, in order, numbered
     within the reference list. There is no course details row: the course
     content outline already carries it."""
-    parts = [reference_part.course_part for reference_part in _reference_parts(course)]
+    parts = [reference_part.course_part for reference_part in reference_parts(course)]
     _prefetch_form_pages([item for part in parts for item in part.collection_items()])
     rows = [
         _part_row(
-            part, str(position), nested=False, may_view_questions=may_view_questions
+            part,
+            str(position),
+            nested=False,
+            may_view_questions=may_view_questions,
+            open_counts=open_counts,
         )
         for position, part in enumerate(parts, start=1)
     ]
@@ -324,34 +403,12 @@ def reference_rows(course: Course, *, may_view_questions: bool) -> list[OutlineR
     ]
 
 
-def _course_list_items(
-    course: Course, course_list: CourseList
-) -> list[ContentCollectionItem]:
-    """The collection items one list of the course places, at any depth.
-    Reference parts are reached through the course's own reference parts,
-    so a part the course does not list is never searched."""
-    if course_list == "learning_path":
-        return _all_collection_items(course.collection_items())
-    return [
-        item
-        for reference_part in _reference_parts(course)
-        for item in _all_collection_items(reference_part.course_part.collection_items())
-    ]
-
-
 def _preview_available(request: HttpRequest, course: Course) -> bool:
     """Content previews are for courses available to the organisation in
     view; a course listed only because the organisation holds a
     registration on it shows its details but not its content."""
     organisation = cast(OrganisationScopedRequest, request).organisation
     return is_course_available_to_organisation(course, organisation)
-
-
-def _may_view_questions(request: HttpRequest) -> bool:
-    """Whether the viewer may see question detail in the request's organisation."""
-    return can_view_course_questions(
-        cast(User, request.user), cast(OrganisationScopedRequest, request).organisation
-    )
 
 
 def _outline_content_count(rows: Sequence[OutlineRow]) -> int:
@@ -397,11 +454,17 @@ class CourseOutlineTable(DataTable):
                 card="md_only",
             ),
             Column(
+                header="Comments",
+                template_name="educator_interface/partials/course_outline_comments.html",
+                header_class="w-28 min-w-28 max-w-28",
+                cell_class="w-28 min-w-28 max-w-28 tabular-nums",
+            ),
+            Column(
                 header="Actions",
                 template_name="educator_interface/partials/course_outline_actions.html",
-                header_class="w-40 min-w-40 max-w-40",
+                header_class="w-56 min-w-56 max-w-56",
                 header_hidden=True,
-                cell_class="w-40 min-w-40 max-w-40",
+                cell_class="w-56 min-w-56 max-w-56",
             ),
         ]
 
@@ -437,6 +500,7 @@ class CourseContentPanel(DataTablePanel):
     template_name = "educator_interface/panels/course_content.html"
     data_table = CourseOutlineTable
     table_key = "outline"
+    refresh_events = (CONTENT_COMMENTS_CHANGED,)
 
     @cached_property
     def outline(self) -> list[OutlineRow]:
@@ -444,13 +508,26 @@ class CourseContentPanel(DataTablePanel):
             return []
         return self.build_rows(cast(Course, self.instance))
 
+    def open_counts(self, course: Course) -> OpenCounts:
+        """The open comments per anchor, read once for every panel of the
+        request."""
+        return self.ctx.once(
+            ("open_comment_counts", course.pk), lambda: open_comment_counts(course)
+        )
+
     def build_rows(self, course: Course) -> list[OutlineRow]:
         return outline_rows(
-            course, may_view_questions=_may_view_questions(self.request)
+            course,
+            may_view_questions=may_view_questions(self.request),
+            open_counts=self.open_counts(course),
         )
 
     def preview_actions(self) -> list[PanelAction]:
-        return [PreviewContentAction(), PreviewCourseDetailsAction()]
+        return [
+            PreviewContentAction(),
+            PreviewCourseDetailsAction(),
+            AddContentCommentAction(),
+        ]
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         return self.outline
@@ -493,11 +570,16 @@ class CourseReferencePanel(CourseContentPanel):
 
     def build_rows(self, course: Course) -> list[OutlineRow]:
         return reference_rows(
-            course, may_view_questions=_may_view_questions(self.request)
+            course,
+            may_view_questions=may_view_questions(self.request),
+            open_counts=self.open_counts(course),
         )
 
     def preview_actions(self) -> list[PanelAction]:
-        return [PreviewContentAction(course_list="reference")]
+        return [
+            PreviewContentAction(course_list="reference"),
+            AddContentCommentAction(course_list="reference"),
+        ]
 
 
 def _condition_question_text(page: FormPage) -> str:
@@ -625,19 +707,12 @@ class PreviewContentAction(PanelAction):
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         course = cast(Course, ctx.instance)
         pk = uuid_or_404(ctx.request.GET.get("item"))
-        collection_item = next(
-            (
-                item
-                for item in _course_list_items(course, self.course_list)
-                if item.pk == pk
-            ),
-            None,
-        )
-        if collection_item is None or isinstance(collection_item.child, CoursePart):
+        collection_item = find_placement(course, self.course_list, pk)
+        if isinstance(collection_item.child, CoursePart):
             raise Http404
-        is_quiz = _is_quiz(collection_item.child)
-        may_view_questions = _may_view_questions(ctx.request)
-        if is_quiz and not may_view_questions:
+        quiz = is_quiz(collection_item.child)
+        may_view = may_view_questions(ctx.request)
+        if quiz and not may_view:
             # Refused from the target itself, so a hand-built URL fares no
             # better than the disabled button.
             raise _QuestionDetailWithheld
@@ -648,9 +723,9 @@ class PreviewContentAction(PanelAction):
         page_param = ctx.request.GET.get("page")
         page_pk = uuid_or_404(page_param) if page_param is not None else None
         sequence = preview_sequence(
-            outline_rows(course, may_view_questions=may_view_questions)
+            outline_rows(course, may_view_questions=may_view)
             if self.course_list == "learning_path"
-            else reference_rows(course, may_view_questions=may_view_questions)
+            else reference_rows(course, may_view_questions=may_view)
         )
         index = next(
             (
@@ -666,7 +741,7 @@ class PreviewContentAction(PanelAction):
             form = collection_item.child
             form_context = _form_preview_context(form, page_pk)
             context.update(form_context)
-            if is_quiz and form_context["preview_pages"]:
+            if quiz and form_context["preview_pages"]:
                 self._record_view(ctx, course, form, form_context)
             if form.strategy == FormStrategy.QUIZ and page_pk is None:
                 context["quiz_facts"] = _quiz_facts(
@@ -724,7 +799,7 @@ class PreviewCourseDetailsAction(PanelAction):
                 ctx,
                 preview_sequence(
                     outline_rows(
-                        course, may_view_questions=_may_view_questions(ctx.request)
+                        course, may_view_questions=may_view_questions(ctx.request)
                     )
                 ),
                 0,

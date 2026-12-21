@@ -16,6 +16,7 @@ from freedom_ls.educator_interface.forms import (
     AddLearnerForm,
     CohortCourseRegistrationForm,
     CohortForm,
+    ContentCommentForm,
     EducatorReasonForm,
     ExtendDeadlinesForm,
     ExtraAttemptsReasonForm,
@@ -422,3 +423,65 @@ class TestExtendDeadlinesForm:
 
         assert not form.is_valid()
         assert "target" in form.errors
+
+
+def _comment_form(**overrides: str) -> ContentCommentForm:
+    data = {"reason": "error", "text": "A typo.", "quote": "", **overrides}
+    return ContentCommentForm(data=data)
+
+
+def test_a_comment_form_with_a_reason_and_text_is_valid() -> None:
+    assert _comment_form().is_valid()
+
+
+def test_a_comment_needs_text_and_a_reason() -> None:
+    form = _comment_form(text=" ", reason="")
+
+    assert set(form.errors) == {"text", "reason"}
+
+
+def test_a_comment_refuses_a_reason_that_is_not_offered() -> None:
+    assert "reason" in _comment_form(reason="nonsense").errors
+
+
+def test_a_comments_quote_is_optional() -> None:
+    assert _comment_form(quote="").is_valid()
+
+
+def test_a_comment_offers_its_reasons_grouped_by_kind() -> None:
+    choices = ContentCommentForm().fields["reason"].choices
+
+    assert list(choices) == [
+        ("", "Choose a reason"),
+        (
+            "Problem",
+            [
+                ("error", "Error"),
+                ("broken_link_or_media", "Broken link or media"),
+                ("outdated", "Outdated"),
+                ("unclear", "Unclear"),
+            ],
+        ),
+        ("Request", [("change", "Change"), ("addition", "Addition")]),
+    ]
+
+
+def test_a_comment_has_no_kind_field() -> None:
+    assert "kind" not in ContentCommentForm().fields
+
+
+@pytest.mark.parametrize(("field", "limit"), [("text", 4000), ("quote", 500)])
+def test_a_comment_field_takes_exactly_its_limit(field: str, limit: int) -> None:
+    assert _comment_form(**{field: "x" * limit}).is_valid()
+    assert field in _comment_form(**{field: "x" * (limit + 1)}).errors
+
+
+def test_a_comment_counts_a_windows_line_break_as_one_character() -> None:
+    text = "\r\n".join(["x"] * 2000)
+
+    assert len(text) > 4000
+    assert _comment_form(text=text).is_valid()
+
+
+def test_the_comment_form_renders_no_native_required_attribute() -> None:
+    assert "required" not in str(ContentCommentForm())

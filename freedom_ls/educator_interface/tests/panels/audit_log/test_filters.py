@@ -159,6 +159,7 @@ def test_the_action_choices_are_grouped_under_the_fixed_headings_in_order(
         "Applications",
         "Organisation settings",
         "Messaging settings",
+        "Content comments",
         "Other",
     ]
     assert dict(dict(groups)["Cohort membership"])["cohort_membership.moved"] == (

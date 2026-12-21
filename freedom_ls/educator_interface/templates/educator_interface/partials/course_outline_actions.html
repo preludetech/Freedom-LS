@@ -24,5 +24,11 @@ does nothing.
                          url="{{ row_action_urls.preview_content }}?{{ object.preview_query }}"
                          label="Preview"
                          aria_label="{% if object.kind == 'page' %}Preview {{ object.form_title }}: {{ object.title }}{% else %}Preview {{ object.title }}{% endif %}" />
+        {% if object.kind == "topic" and row_action_urls.add_content_comment %}
+            <c-panel-button-table-cell class="md:-my-1"
+                             url="{{ row_action_urls.add_content_comment }}?{{ object.comment_query }}"
+                             label="Comment"
+                             aria_label="Comment on {{ object.title }}" />
+        {% endif %}
     </c-data-table-actions>
 {% endif %}

@@ -12,6 +12,8 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.models import (
     Course,
     CourseCategory,
@@ -74,6 +76,16 @@ def test_content_preview_rerun_removes_forms_whose_questions_have_versions(qa_si
 
     assert versioned
     assert not FormQuestion._base_manager.filter(pk__in=versioned).exists()
+
+
+def test_content_preview_rerun_removes_comments_left_on_its_courses(qa_site):
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+    ContentCommentFactory(course=course)
+
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+
+    assert not ContentComment.objects.filter(course_id=course.pk).exists()
 
 
 def test_a_second_run_makes_one_row_per_person_cohort_and_course(

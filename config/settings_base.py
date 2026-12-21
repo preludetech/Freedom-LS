@@ -152,6 +152,7 @@ INSTALLED_APPS = [
     "freedom_ls.course_access",
     "freedom_ls.course_applications",
     "freedom_ls.course_interest",
+    "freedom_ls.content_comments",
     "freedom_ls.course_recommendations",
     #########
     # LEARNER INTERFACE

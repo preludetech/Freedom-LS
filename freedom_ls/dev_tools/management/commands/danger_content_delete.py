@@ -118,6 +118,8 @@ def command(yes: bool) -> None:
             ("freedom_ls_learner_progress", "CourseProgress"),
             ("freedom_ls_learner_management", "LearnerCourseRegistration"),
             ("freedom_ls_learner_management", "CohortCourseRegistration"),
+            # A course PROTECTs the comments left on it.
+            ("freedom_ls_content_comments", "ContentComment"),
         ]
         # course_applications is the one optional app in the chain.
         if apps.is_installed("freedom_ls.course_applications"):

@@ -35,6 +35,7 @@ NOUNS = frozenset(
         "messaging_config",
         "record",
         "report",
+        "content_comment",
     }
 )
 
@@ -93,6 +94,7 @@ NOUN_GROUPS = {
     "application": "Applications",
     "organisation": "Organisation settings",
     "messaging_config": "Messaging settings",
+    "content_comment": "Content comments",
 }
 
 

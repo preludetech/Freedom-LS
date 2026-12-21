@@ -20,6 +20,8 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -72,7 +74,9 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.django_db
-def test_course_page_buttons_are_only_preview_triggers(staff_client: Client) -> None:
+def test_course_page_buttons_are_only_preview_and_comment_triggers(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     ContentCollectionItemFactory(
@@ -93,6 +97,7 @@ def test_course_page_buttons_are_only_preview_triggers(staff_client: Client) -> 
     assert {button.get("aria-label") for button in buttons} == {
         "Preview course details page",
         "Preview Intro",
+        "Comment on Intro",
     }
     assert document.cssselect("section[data-panel] footer button") == []
 
@@ -574,6 +579,176 @@ def test_reference_panel_query_count_does_not_grow_with_topics(
         return len(queries.captured_queries)
 
     assert page_query_count(1) == page_query_count(12)
+
+
+def _comment_counts(
+    panel: lxml.html.HtmlElement, label: str = "Course outline items"
+) -> dict[str, str]:
+    """The Comments cell text of each outline row, by the row's title: the
+    last line of its title cell, after the kind icon's label."""
+    counts = {}
+    for row in _outline_rows(panel, label):
+        _number, title, _type, comments, _actions = row.cssselect("td")
+        lines = [line.strip() for line in title.text_content().splitlines()]
+        counts[[line for line in lines if line][-1]] = comments.text_content().strip()
+    return counts
+
+
+@pytest.mark.django_db
+def test_a_row_shows_the_open_comments_on_its_own_anchor_and_is_blank_at_zero(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(TopicFactory(title="Commented"))
+    other = TopicFactory(title="Quiet")
+    ContentCollectionItemFactory(collection_object=course, child_object=other, order=1)
+    commented = course.collection_items()[0].child
+    ContentCommentFactory(course=course, anchor=commented)
+    ContentCommentFactory(course=course, anchor=commented)
+    ContentCommentFactory(
+        course=course, anchor=commented, status=ContentComment.Status.RESOLVED
+    )
+
+    panel = _course_content_panel(staff_client, course)
+
+    counts = _comment_counts(panel)
+    assert counts["Commented"] == "2"
+    assert counts["Quiet"] == ""
+
+
+@pytest.mark.django_db
+def test_the_count_cell_names_its_comments_for_a_screen_reader(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=course.collection_items()[0].child)
+
+    panel = _course_content_panel(staff_client, course)
+
+    (cell,) = panel.cssselect("[data-testid='open-comments']")
+    assert cell.get("aria-label") == "1 open comment"
+
+
+@pytest.mark.django_db
+def test_a_course_wide_comment_counts_on_the_course_details_row_only(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(TopicFactory(title="Intro"))
+    ContentCommentFactory(course=course)
+
+    counts = _comment_counts(_course_content_panel(staff_client, course))
+
+    assert counts["Course details"] == "1"
+    assert counts["Intro"] == ""
+
+
+@pytest.mark.django_db
+def test_a_child_placed_twice_shows_its_count_on_both_rows(
+    staff_client: Client,
+) -> None:
+    course = cast(CourseModel, CourseFactory())
+    topic = TopicFactory(title="Shared")
+    for order in range(2):
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=topic, order=order
+        )
+    ContentCommentFactory(course=course, anchor=topic)
+
+    panel = _course_content_panel(staff_client, course)
+
+    shared = [
+        row.cssselect("td")[3].text_content().strip()
+        for row in _outline_rows(panel)
+        if "Shared" in row.text_content()
+    ]
+    assert shared == ["1", "1"]
+
+
+@pytest.mark.django_db
+def test_another_courses_comment_on_the_same_topic_shows_no_count(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(TopicFactory(title="Shared"))
+    topic = course.collection_items()[0].child
+    ContentCommentFactory(course=CourseFactory(), anchor=topic)
+
+    counts = _comment_counts(_course_content_panel(staff_client, course))
+
+    assert counts["Shared"] == ""
+
+
+@pytest.mark.django_db
+def test_the_reference_outline_shows_the_count_of_a_part_and_of_its_topic(
+    staff_client: Client,
+) -> None:
+    course = cast(CourseModel, CourseFactory())
+    part = _reference_part(course, order=0, topic_count=1)
+    topic = part.collection_items()[0].child
+    ContentCommentFactory(course=course, anchor=part)
+    ContentCommentFactory(course=course, anchor=topic)
+
+    panel = _course_content_panel(staff_client, course, panel="reference")
+
+    counts = _comment_counts(panel, REFERENCE_LABEL)
+    assert sorted(counts.values()) == ["1", "1"]
+
+
+@pytest.mark.django_db
+def test_the_topic_row_carries_a_comment_trigger_for_its_collection_item(
+    staff_client: Client,
+) -> None:
+    course, item = _course_with_topic(TopicFactory(title="Intro"))
+
+    panel = _course_content_panel(staff_client, course)
+
+    (trigger,) = panel.cssselect("table a[aria-label='Comment on Intro']")
+    assert trigger_url(trigger).endswith(
+        f"/__actions/add_content_comment?item={item.pk}"
+    )
+    assert trigger.text_content().strip() == "Comment"
+
+
+@pytest.mark.django_db
+def test_both_outline_panels_refresh_when_comments_change(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic()
+    _reference_part(course, order=0, topic_count=1)
+
+    document = _get_document(
+        staff_client,
+        _interface_url(
+            OrganisationFactory().slug, f"courses/{course.pk}/__tabs/content"
+        ),
+    )
+
+    for key in ("content", "reference"):
+        (panel,) = document.cssselect(f"section[data-panel='{key}']")
+        assert "contentCommentsChanged" in lxml.html.tostring(panel).decode()
+
+
+@pytest.mark.django_db
+def test_the_content_tab_query_count_does_not_grow_with_children_or_comments(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    def page_query_count(topic_count: int) -> int:
+        course = cast(CourseModel, CourseFactory())
+        for order in range(topic_count):
+            topic = TopicFactory()
+            ContentCollectionItemFactory(
+                collection_object=course, child_object=topic, order=order
+            )
+            ContentCommentFactory(course=course, anchor=topic)
+        _reference_part(course, order=topic_count, topic_count=topic_count)
+        url = _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        # The first read fills the content type cache.
+        assert staff_client.get(url).status_code == 200
+        with CaptureQueriesContext(connection) as queries:
+            assert staff_client.get(url).status_code == 200
+        return len(queries.captured_queries)
+
+    assert page_query_count(1) == page_query_count(8)
 
 
 def _preview_url(
@@ -1810,7 +1985,7 @@ def test_outline_tables_fix_the_width_of_every_column_but_title() -> None:
 
     for table in (CourseOutlineTable, ReferenceOutlineTable):
         columns = {column.header: column for column in table.get_columns()}
-        for header in ("#", "Type", "Actions"):
+        for header in ("#", "Type", "Comments", "Actions"):
             column = columns[header]
             header_widths = [
                 c for c in column.header_class.split() if c.startswith("w-")
@@ -2601,6 +2776,7 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
     } == {
         "Preview course details page",
         "Preview Intro",
+        "Comment on Intro",
         "Preview Plain survey",
     }
 

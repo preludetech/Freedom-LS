@@ -11,6 +11,12 @@ from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
+from freedom_ls.content_comments.models import (
+    QUOTE_LENGTH,
+    REASONS_BY_KIND,
+    TEXT_LENGTH,
+    ContentComment,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.forms import (
     ExtensionFieldsForm,
@@ -64,6 +70,41 @@ class LineBreakNormalisingTextarea(forms.Textarea):
         if not isinstance(value, str):
             return None
         return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _grouped_reason_choices() -> list[tuple[str, object]]:
+    """The reasons under their kind, which Django renders as optgroups."""
+    return [
+        ("", "Choose a reason"),
+        *(
+            (
+                ContentComment.Kind(kind).label,
+                [(reason, ContentComment.Reason(reason).label) for reason in reasons],
+            )
+            for kind, reasons in REASONS_BY_KIND.items()
+        ),
+    ]
+
+
+class ContentCommentForm(forms.Form):
+    """A comment on one row of a course. The kind is not a field: the
+    reason decides it."""
+
+    use_required_attribute = False
+
+    reason = forms.ChoiceField(choices=_grouped_reason_choices)
+    text = forms.CharField(
+        label="Comment",
+        max_length=TEXT_LENGTH,
+        widget=LineBreakNormalisingTextarea(attrs={"rows": 5}),
+    )
+    quote = forms.CharField(
+        label="Quote",
+        required=False,
+        max_length=QUOTE_LENGTH,
+        help_text="The words you mean, if you are pointing at some.",
+        widget=LineBreakNormalisingTextarea(attrs={"rows": 3}),
+    )
 
 
 class OrganisationAboutForm(forms.ModelForm):

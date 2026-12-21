@@ -46,6 +46,7 @@ from django.db import transaction
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseCategoryFactory,
@@ -164,6 +165,9 @@ def _purge(site: Site) -> None:
             result = model._base_manager.filter(course=course).delete()
             if result[0]:
                 click.echo(f"  {model.__name__}: {result}")
+        comments = ContentComment._base_manager.filter(course=course).delete()
+        if comments[0]:
+            click.echo(f"  ContentComment: {comments}")
         click.echo(f"  Course: {course.delete()}")
 
     prefixes = [f"{slug}-" for slug in ALL_SLUGS]

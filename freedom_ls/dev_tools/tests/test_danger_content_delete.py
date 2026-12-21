@@ -14,6 +14,7 @@ from django.utils import timezone
 from freedom_ls.content_engine.factories import (
     ArticleFactory,
     ContentOwnershipFactory,
+    CourseFactory,
     CoursePartFactory,
     CourseReferencePartFactory,
     TopicFactory,
@@ -80,6 +81,25 @@ def test_danger_content_delete_succeeds_with_question_answers_present(
 
     assert FormQuestion.objects.count() == 0
     assert QuestionAnswer.objects.count() == 0
+
+
+def test_danger_content_delete_removes_a_course_that_has_comments(mock_site_context):
+    # Reached through the registry: dev_tools depends on no comments app.
+    comment_model = apps.get_model("freedom_ls_content_comments", "ContentComment")
+    course = CourseFactory()
+    comment_model.objects.create(
+        site=course.site,
+        course=course,
+        kind="problem",
+        reason="error",
+        text="A typo.",
+        content_hash="0" * 64,
+    )
+
+    call_command("danger_content_delete", "--yes")
+
+    assert Course.objects.count() == 0
+    assert comment_model.objects.count() == 0
 
 
 def test_danger_content_delete_removes_articles(mock_site_context):
