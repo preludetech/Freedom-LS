@@ -1000,7 +1000,7 @@ def test_a_learner_whose_only_activity_is_a_spent_failed_quiz_reads_in_progress(
 
     assert "In progress" in row
     assert "Failed most recent quiz" in row
-    assert "No attempts left" in row
+    assert "No attempts left: Unit quiz" in row
     assert "Not started" not in row
 
 

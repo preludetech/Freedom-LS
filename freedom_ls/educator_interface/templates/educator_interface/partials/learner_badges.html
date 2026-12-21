@@ -18,7 +18,8 @@ learner appears.
     {% endif %}
     {% for flag in shown_flags %}
         {% flag_badge flag as badge %}
-        <c-panel-status-badge :badge="badge" />
+        {# A flag badge can name quizzes, so it wraps rather than overflowing a narrow screen. #}
+        <span class="inline-flex min-w-0 max-w-full [&_.chip]:whitespace-normal"><c-panel-status-badge :badge="badge" /></span>
         {% if flag.reason_adds_information %}
             <span class="text-muted">{{ flag.reason }}</span>
         {% endif %}

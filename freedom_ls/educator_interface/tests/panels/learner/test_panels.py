@@ -889,8 +889,8 @@ def test_a_learner_with_a_spent_quiz_shows_the_badge_and_a_reason_naming_it(
 
     text = _courses_panel(client, cohort.organisation.slug, failed)
 
-    assert "No attempts left" in text
-    assert "No attempts left at Unit quiz." in text
+    assert "No attempts left: Unit quiz" in text
+    assert "No attempts left at Unit quiz." not in text
 
 
 def _rows(client: Client, learner: Learner) -> list[lxml.html.HtmlElement]:

@@ -606,7 +606,7 @@ def test_the_cohort_learners_tab_badges_the_course_with_a_spent_quiz(
         for item in document.cssselect("td ul li")
         if item.cssselect("span.truncate")
     }
-    assert "No attempts left" in items["Spent course"]
+    assert "No attempts left: Spent course quiz" in items["Spent course"]
     assert "No attempts left" not in items["Other course"]
 
 

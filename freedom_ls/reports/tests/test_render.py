@@ -699,6 +699,30 @@ class TestFlagList:
         assert html.count("No activity recorded in over 7 days.") == 1
         assert "flag-list-empty" not in html
 
+    def test_a_reason_shows_only_when_it_adds_information(self) -> None:
+        flags = [
+            AtRiskFlag(
+                "no_activity",
+                "No recorded activity",
+                "Has not started any course item.",
+                "error",
+                reason_adds_information=False,
+            ),
+            AtRiskFlag(
+                "inactive",
+                "No activity recently",
+                "No activity recorded in over 7 days.",
+                "warning",
+                reason_adds_information=True,
+            ),
+        ]
+
+        html = render_to_string("reports/partials/flag_list.html", {"flags": flags})
+
+        assert "Has not started any course item." not in html
+        assert html.count("flag-reason") == 1
+        assert "No activity recorded in over 7 days." in html
+
     def test_renders_no_flags_when_empty(self) -> None:
         html = render_to_string("reports/partials/flag_list.html", {"flags": []})
 

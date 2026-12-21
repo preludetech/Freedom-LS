@@ -74,11 +74,16 @@ class AtRiskRule(Protocol):
     id: str
     label: str
     severity: str
-    # False when the reason only restates the label, so a screen that shows the
-    # label as a badge can leave the reason out; downloads still print it.
+    # False when the reason only restates the label, so a screen or download
+    # that shows the label as a badge can leave the reason out.
     reason_adds_information: bool
 
     def evaluate(self, learner: LearnerDetailLike) -> str | None: ...
+
+    # A rule may also define `flag_label(self, learner) -> str` to word its
+    # badge per learner (naming the quiz, say). It is optional and not part of
+    # this protocol, so a downstream rule need not define it; without it the
+    # badge reads `label`.
 
 
 # How heavily the report draws a rule's flags: a role token name, so a badge
@@ -153,24 +158,30 @@ class NoAttemptsLeftRule:
     id = "no_attempts_left"
     label = "No attempts left"
     severity = SEVERITY_ERROR
-    # The reason names the quiz, which the badge does not.
-    reason_adds_information = True
+    reason_adds_information = False
 
-    def evaluate(self, learner: LearnerDetailLike) -> str | None:
+    def _exhausted_quiz_titles(self, learner: LearnerDetailLike) -> list[str]:
         # Asked of the refusal, never of the count: a learner who passed on
         # their last allowed sitting has none left either and is not at risk.
         # A quiz with no pass mark has no sitting that can pass, so using every
         # attempt there is no sign of trouble: no pass mark, no flag.
-        titles = [
+        return [
             result.title
             for result in learner.quiz_results
             if result.pass_percentage is not None
             and result.attempt_status is not None
             and result.attempt_status.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
         ]
+
+    def evaluate(self, learner: LearnerDetailLike) -> str | None:
+        titles = self._exhausted_quiz_titles(learner)
         if not titles:
             return None
         return f"No attempts left at {get_text_list(titles, 'and')}."
+
+    def flag_label(self, learner: LearnerDetailLike) -> str:
+        titles = self._exhausted_quiz_titles(learner)
+        return f"No attempts left: {get_text_list(titles, 'and')}"
 
 
 AT_RISK_RULES: list[AtRiskRule] = [

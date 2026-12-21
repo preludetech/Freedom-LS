@@ -323,5 +323,29 @@ class TestNoAttemptsLeftRule:
 
         assert reason == "No attempts left at Navigation quiz and Weather quiz."
 
+    def test_the_badge_label_names_every_spent_quiz(self) -> None:
+        learner = _Learner(
+            quiz_results=[
+                _QuizResult(title="Navigation quiz", attempt_status=_SPENT),
+                _QuizResult(title="Weather quiz", attempt_status=_SPENT),
+            ]
+        )
+
+        label = NoAttemptsLeftRule().flag_label(learner)
+
+        assert label == "No attempts left: Navigation quiz and Weather quiz"
+
+    def test_the_badge_label_names_a_single_quiz(self) -> None:
+        learner = _Learner(
+            quiz_results=[_QuizResult(title="Navigation quiz", attempt_status=_SPENT)]
+        )
+
+        label = NoAttemptsLeftRule().flag_label(learner)
+
+        assert label == "No attempts left: Navigation quiz"
+
+    def test_the_reason_only_restates_the_badge(self) -> None:
+        assert NoAttemptsLeftRule.reason_adds_information is False
+
     def test_is_one_of_the_evaluated_rules(self) -> None:
         assert any(isinstance(rule, NoAttemptsLeftRule) for rule in AT_RISK_RULES)

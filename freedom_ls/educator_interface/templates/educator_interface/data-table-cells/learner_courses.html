@@ -4,7 +4,7 @@ The learner's courses through an active registration, at most COURSES_SHOWN of
 them, each a title, its "Shared by" line and a thin bar with the furthest
 progress percentage (an empty bar and 0% before a course progress record
 exists). A course with at-risk flags shows each as a badge on its own line
-under the title, without the reason text. Courses past the cap collapse into a "+N more" link to the learner's
+under the title, without the reason text; a badge that names quizzes wraps instead of overflowing. Courses past the cap collapse into a "+N more" link to the learner's
 Courses tab.
 {% endcomment %}
 {% learner_course_cell object as cell %}
@@ -17,7 +17,7 @@ Courses tab.
                     {% course_retired_badge summary.course as retired %}{% if retired %}<c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
                 </span>
                 {% if summary.flags %}
-                    <span class="flex flex-col items-start gap-y-1">
+                    <span class="flex flex-col items-start gap-y-1 [&_.chip]:whitespace-normal">
                         {% for flag in summary.flags %}{% flag_badge flag as badge %}<c-panel-status-badge :badge="badge" />{% endfor %}
                     </span>
                 {% endif %}

@@ -1517,7 +1517,7 @@ def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
         item.cssselect("span.truncate")[0].text_content(): item.text_content()
         for item in document.cssselect("td ul li")
     }
-    assert "No attempts left" in items["Spent course"]
+    assert "No attempts left: Spent course quiz" in items["Spent course"]
     assert "No attempts left" not in items["Other course"]
     assert "No attempts left at" not in response.content.decode()
 

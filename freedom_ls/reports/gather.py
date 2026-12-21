@@ -55,7 +55,7 @@ from freedom_ls.learner_progress.learning_time import (
     topic_minimum_seconds,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.reports.at_risk import AT_RISK_RULES, LearnerDetailLike
+from freedom_ls.reports.at_risk import AT_RISK_RULES, AtRiskRule, LearnerDetailLike
 from freedom_ls.reports.config import config
 from freedom_ls.reports.indexes import (
     CohortRoster,
@@ -855,6 +855,12 @@ def _build_course_section(
     )
 
 
+def _flag_label(rule: AtRiskRule, detail: LearnerDetailLike) -> str:
+    """A rule may word its badge per learner (naming the quiz, say); most use one label."""
+    flag_label = getattr(rule, "flag_label", None)
+    return flag_label(detail) if flag_label is not None else rule.label
+
+
 def _evaluate_at_risk_flags(detail: LearnerDetailLike) -> list[AtRiskFlag]:
     """Every at-risk rule's verdict on one learner, from a single registry pass.
 
@@ -865,7 +871,7 @@ def _evaluate_at_risk_flags(detail: LearnerDetailLike) -> list[AtRiskFlag]:
     return [
         AtRiskFlag(
             rule_id=rule.id,
-            label=rule.label,
+            label=_flag_label(rule, detail),
             reason=reason,
             severity=rule.severity,
             # A rule written before rules carried this keeps its reason.

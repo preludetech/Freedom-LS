@@ -458,7 +458,9 @@ def test_learners_list_layout_flow(
             has_text="Spentquiz"
         )
         expect(
-            learner_entry.get_by_text("No attempts left", exact=True).first,
+            learner_entry.get_by_text(
+                "No attempts left: Spent course quiz", exact=True
+            ).first,
             f"No attempts left badge missing at {viewport}",
         ).to_be_visible()
         assert_no_horizontal_overflow(page)
