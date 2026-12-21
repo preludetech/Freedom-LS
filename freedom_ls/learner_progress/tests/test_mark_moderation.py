@@ -390,7 +390,7 @@ class TestMarkModerationNotification:
 
         (notification,) = _notifications(quiz)
         assert notification.data["summary"].endswith(
-            "Attempt 1 is now not passed, with a score of 1/3."
+            "Attempt 1 is now failed, with a score of 1/3."
         )
 
     def test_a_mark_moderation_that_leaves_the_verdict_notifies_no_one(
@@ -430,7 +430,7 @@ class TestMarkModerationNotification:
             _moderate(quiz, quiz.wrong, awarded=False, expected_current_id=first.pk)
 
         (notification,) = _notifications(quiz)
-        assert "is now not passed" in notification.data["summary"]
+        assert "is now failed" in notification.data["summary"]
 
     def test_an_earlier_sitting_gets_no_attempt_sentence(
         self,

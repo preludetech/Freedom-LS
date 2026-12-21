@@ -1433,11 +1433,11 @@ def test_results_page_with_pass_mark_shows_passed_banner(mock_site_context, clie
 
 
 @pytest.mark.django_db
-def test_results_page_with_pass_mark_shows_not_passed_banner(mock_site_context, client):
+def test_results_page_with_pass_mark_shows_failed_banner(mock_site_context, client):
     response = _completed_quiz_results_page(client, score=1, max_score=2)
 
     assert response.context["quiz_verdict"] == "failed"
-    assert "Quiz not passed" in response.content.decode()
+    assert "Quiz failed" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -4102,7 +4102,7 @@ def test_results_page_without_pass_mark_announces_no_verdict(
 
     content = response.content.decode()
     assert "Quiz passed" not in content
-    assert "Quiz not passed" not in content
+    assert "Quiz failed" not in content
 
 
 @pytest.mark.django_db

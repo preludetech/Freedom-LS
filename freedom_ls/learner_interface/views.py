@@ -1422,7 +1422,7 @@ def _quiz_score(form: Form, attempt: FormProgress) -> tuple[int | None, str | No
 
 
 def _result_summary(form: Form, attempt: FormProgress) -> str:
-    """ "80% · Passed" for a quiz, the verdict left off when it has no pass mark, as on
+    """ "80% · Passed" or "50% · Failed" for a quiz, the verdict left off when it has no pass mark, as on
     its results page; "Submitted" for any other form."""
     percentage, verdict = _quiz_score(form, attempt)
     if percentage is None:
@@ -1430,7 +1430,7 @@ def _result_summary(form: Form, attempt: FormProgress) -> str:
     score = f"{percentage}%"
     if verdict is None:
         return score
-    return f"{score} · {'Passed' if verdict == 'passed' else 'Not passed'}"
+    return f"{score} · {'Passed' if verdict == 'passed' else 'Failed'}"
 
 
 @login_required

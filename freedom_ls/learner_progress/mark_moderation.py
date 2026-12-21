@@ -72,7 +72,7 @@ def _verdict_flip_summary(
     scores = sitting.moderated_scores
     return (
         f"{summary} Attempt {attempt_number} is now "
-        f"{'passed' if passed else 'not passed'}, with a score of "
+        f"{'passed' if passed else 'failed'}, with a score of "
         f"{scores['score']}/{scores['max_score']}."
     )
 

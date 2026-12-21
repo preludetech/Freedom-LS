@@ -325,7 +325,7 @@ def test_the_paused_panel_lists_completed_results_with_their_scores(
     assert "Your results" in text
     assert f'href="{_urls(course)["course_form_complete"]}"' in html
     assert form.title in text
-    assert "50% · Not passed" in text
+    assert "50% · Failed" in text
 
 
 @pytest.mark.django_db
