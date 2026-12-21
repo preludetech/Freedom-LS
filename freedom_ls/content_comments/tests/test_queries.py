@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from freedom_ls.content_comments.factories import (
@@ -241,6 +242,7 @@ def test_no_comments_means_no_anchor_read_and_no_hash(
     course = CourseFactory()
     topic = TopicFactory()
     hasher = mocker.patch("freedom_ls.content_comments.queries.content_hash")
+    ContentType.objects.get_for_model(topic)
 
     with django_assert_num_queries(1):
         assert comments_on(course, topic) == []
