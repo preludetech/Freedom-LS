@@ -62,14 +62,15 @@ def _learner_on_topic(**topic_fields: object):
 
 
 @pytest.mark.django_db
-def test_a_topic_with_a_rule_shows_the_notice(mock_site_context) -> None:
+def test_a_topic_with_a_rule_shows_the_dialog_and_no_notice(mock_site_context) -> None:
     *_, client, url = _learner_on_topic(presence_timeout_seconds=150)
 
     response = client.get(url)
 
     assert response.status_code == 200
-    assert b'data-testid="presence-notice"' in response.content
-    assert b"every 2 minutes 30 seconds" in response.content
+    assert b'data-testid="presence-notice"' not in response.content
+    assert b"This page needs some activity" not in response.content
+    assert b'data-testid="presence-dialog"' in response.content
 
 
 @pytest.mark.django_db
@@ -115,7 +116,7 @@ def _learner_on_form_in_part(**part_fields: object):
 
 
 @pytest.mark.django_db
-def test_a_form_start_page_under_an_enforced_part_shows_the_notice(
+def test_a_form_start_page_under_an_enforced_part_shows_the_stay_active_row(
     mock_site_context,
 ) -> None:
     client, url = _learner_on_form_in_part(presence_timeout_seconds=150)
@@ -123,8 +124,11 @@ def test_a_form_start_page_under_an_enforced_part_shows_the_notice(
     response = client.get(url)
 
     assert response.status_code == 200
-    assert b'data-testid="presence-notice"' in response.content
-    assert b"every 2 minutes 30 seconds" in response.content
+    assert b'data-testid="presence-notice"' not in response.content
+    assert b"This page needs some activity" not in response.content
+    assert b'data-testid="presence-dialog"' in response.content
+    assert b'data-testid="quiz-setting-stay-active"' in response.content
+    assert b"Every 2 minutes 30 seconds" in response.content
 
 
 @pytest.mark.django_db
