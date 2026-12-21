@@ -117,6 +117,8 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **A select is as wide as its longest option.** Its arrow sits clear of the chosen option's text at every width: give the select a minimum width that holds the longest option plus the arrow, never an auto width that lets the arrow overlap the last letters.
 
+**Rows of controls line up in columns, whatever the length of their text.** In a list where each row pairs a name with controls, the names share one column, and each kind of control shares its own. A long name wraps inside its column. On a phone, where a row takes two lines, every row breaks at the same place. Lay the list out as a grid the rows share, so the length of one name never decides where its row breaks.
+
 **A field label breaks only between words.** Where a narrow screen stacks a record as label-and-value rows (a definition list), a label like "Learner" or "Course" stays whole and wraps only at a space. The value beside it may wrap anywhere, so a long email, hash or URL never widens the page. A rule that lets values break mid-word (`overflow-wrap: anywhere`) must not reach the label, a `::before` label included.
 
 **A table cell breaks only between words.** A table too wide for a phone or tablet scrolls sideways inside its own container; it is never squeezed to the screen width. `overflow-wrap: anywhere` stays off table cells, a Django admin changelist (`#result_list`) included, so "Functionality" and an email address stay whole.
@@ -179,7 +181,7 @@ What QA checks in a screenshot of any FLS page.
 - A button clicked with the mouse shows no focus ring; a toggle looks the same in both of its states. Tab to it and the ring shows.
 - The icon in an icon-only button sits at its centre, not low and not to one side.
 - A new section looks like its neighbours: headings the same size and style as their siblings, and the same row component for the same kind of list (course content always in course outline rows). Nothing on the page looks pasted in from another site.
-- Content lines up: blocks start and stop on their container's padding, buttons line up with the text above them, items of one kind share a column.
+- Content lines up: blocks start and stop on their container's padding, buttons line up with the text above them, items of one kind share a column, and a row with a long name keeps its controls in the same columns as the rows around it.
 - A page opened from another page starts with a back link at the top left, above the heading, in the back-link style; no button on the page goes back.
 - A button that starts an irreversible action (withdraw, delete, remove) is red, on the page and in its confirm dialog.
 - A "Details" link on a row or card opens the record the row shows, not a related record.
