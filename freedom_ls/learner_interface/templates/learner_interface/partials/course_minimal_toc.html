@@ -169,7 +169,8 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                         right end where the status icon used to be. {% endcomment %}
                         {% partial outline-part-header %}
                         {% comment %} Nested children of course part. {% endcomment %}
-                        <ul x-show="expanded"
+                        <ul data-part-children
+                            x-show="expanded"
                             x-collapse
                             x-cloak
                             class="list-none ml-6 mt-1 space-y-1">

@@ -1,6 +1,14 @@
 @layer base {
     /* [x-cloak] is defined by the panel framework's stylesheet, which this
-     * build imports (tailwind.panel_framework.css). */
+     * build imports (tailwind.panel_framework.css). Only Alpine lifts it, so a
+     * part's rows in the course outline are shown when scripting is off,
+     * leaving them plain links. This sits in the same layer as that rule and
+     * out-ranks it by specificity. */
+    @media (scripting: none) {
+        [data-part-children][x-cloak] {
+            display: block !important;
+        }
+    }
 
     /* Anchor links and `:focus-visible` autoscroll should land below the
      * sticky header rather than behind it. ~80px clears `p-3` (≈56px tall)

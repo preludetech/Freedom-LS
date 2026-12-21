@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from playwright.sync_api import (
+    Browser,
     FloatRect,
     Locator,
     Page,
@@ -1814,6 +1815,51 @@ def test_a_step_keeps_the_outlines_scroll_position_and_opened_parts(
     expect(
         outline.get_by_role("button", name=re.compile("Part Beta"))
     ).to_have_attribute("aria-expanded", "true")
+
+
+def test_outline_part_links_are_visible_with_javascript_off_and_collapsed_with_it_on(
+    live_server: LiveServer,
+    browser: Browser,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """A part's rows are plain links without script, and stay collapsed with it.
+
+    The rows used to carry x-cloak, which only Alpine lifts, so with script off
+    the links inside a part were hidden and its header button did nothing.
+    """
+    course = CourseFactory(title="Cloaked Parts", slug="cloaked-parts")
+    first = TopicFactory(title="Opening Topic")
+    course.items.create(child=first, order=0)
+    part = CoursePartFactory(title="Part Gamma")
+    course.items.create(child=part, order=1)
+    inner = TopicFactory(title="Inside Gamma")
+    part.items.create(child=inner, order=0)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    # Every item is complete, so the row inside the part is a link.
+    for topic in (first, inner):
+        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    url = _item_url(live_server, course, 1)
+
+    no_script = browser.new_context(
+        java_script_enabled=False,
+        storage_state=logged_in_page.context.storage_state(),
+    )
+    try:
+        plain = no_script.new_page()
+        plain.goto(url)
+        link = plain.locator("#course-toc-region a", has_text="Inside Gamma")
+        expect(link).to_be_visible()
+    finally:
+        no_script.close()
+
+    logged_in_page.goto(url)
+    logged_in_page.wait_for_load_state()
+    expect(
+        logged_in_page.locator("#course-toc-region a", has_text="Inside Gamma")
+    ).to_be_hidden()
 
 
 HELD_STEP_BODY = '<div id="interface-main">The step failed.</div>'
