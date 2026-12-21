@@ -15,6 +15,7 @@ from django.db import connection
 from django.http import HttpResponse
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -23,6 +24,7 @@ from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
 )
+from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -632,6 +634,40 @@ def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:
 
     (entry,) = _entries(response)
     assert "Deleted user" in entry.text_content()
+
+
+def test_a_comment_on_changed_content_shows_the_changed_marker_and_stays_listed(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=topic, content_hash=content_hash(topic))
+    topic.content = "Rewritten body"
+    topic.save()
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    (entry,) = _entries(response)
+    assert entry.cssselect("[data-testid=content-changed]")
+    assert not entry.cssselect("[data-testid=content-retired]")
+
+
+def test_a_comment_on_a_retired_topic_shows_the_retired_marker(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=topic, content_hash=content_hash(topic))
+    topic.retired_at = timezone.now()
+    topic.save()
+
+    response = staff_client.get(
+        f"{_list_url(course)}?item={item}", **HTMX, **LIST_TARGET
+    )
+
+    (entry,) = _entries(response)
+    assert entry.cssselect("[data-testid=content-retired]")
+    assert not entry.cssselect("[data-testid=content-changed]")
 
 
 def test_markup_in_a_text_or_quote_is_escaped_and_line_breaks_kept(

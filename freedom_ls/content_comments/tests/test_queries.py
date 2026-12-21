@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import pytest
 
+from django.utils import timezone
+
 from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
 )
+from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import (
     anchor_key,
@@ -15,6 +18,12 @@ from freedom_ls.content_comments.queries import (
     open_comment_counts,
 )
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.models import Topic
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -95,8 +104,9 @@ def test_listing_comments_costs_a_fixed_number_of_queries(
         ContentCommentReplyFactory.create_batch(2, comment=comment)
     anchor_key(topic)
 
-    # One query for the comments and one for all their replies.
-    with django_assert_num_queries(2):
+    # One query for the comments, one for all their replies, one to read the
+    # anchor again and one for its children... a topic has none to prefetch.
+    with django_assert_num_queries(3):
         comments = list(comments_on(course, topic))
         assert len(comments) == 4
         assert all(c.author and c.author.display_name for c in comments)
@@ -117,3 +127,136 @@ def test_each_comment_carries_its_replies_oldest_first(mock_site_context):
     (found,) = comments_on(course, None)
 
     assert list(found.replies.all()) == [first, second]
+
+
+def _comment_on(course, anchor, **kwargs):
+    return ContentCommentFactory(
+        course=course, anchor=anchor, content_hash=content_hash(anchor), **kwargs
+    )
+
+
+def test_a_comment_on_unchanged_content_carries_no_marker(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    _comment_on(course, topic)
+
+    (comment,) = comments_on(course, topic)
+
+    assert (comment.content_changed, comment.content_retired) == (False, False)
+
+
+def test_a_body_edit_marks_the_comment_changed_and_leaves_it_open(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    _comment_on(course, topic)
+    topic.content = "Rewritten body"
+    topic.save()
+
+    (comment,) = comments_on(course, topic)
+
+    assert comment.content_changed is True
+    assert comment.content_retired is False
+    assert comment.status == ContentComment.Status.OPEN
+
+
+def test_a_course_comment_is_compared_with_the_course(mock_site_context):
+    course = CourseFactory()
+    ContentCommentFactory(course=course, content_hash=content_hash(course))
+    course.description = "A new description"
+    course.save()
+
+    (comment,) = comments_on(course, None)
+
+    assert comment.content_changed is True
+
+
+def test_a_form_comment_changes_when_a_question_on_its_page_does(mock_site_context):
+    course = CourseFactory()
+    form = FormFactory()
+    question = FormQuestionFactory(form_page=FormPageFactory(form=form))
+    _comment_on(course, form)
+    question.question = "A different question?"
+    question.save()
+
+    (comment,) = comments_on(course, form)
+
+    assert comment.content_changed is True
+
+
+def test_a_retired_anchor_marks_the_comment_retired_and_open(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    _comment_on(course, topic)
+    topic.retired_at = timezone.now()
+    topic.save()
+
+    (comment,) = comments_on(course, topic)
+
+    assert comment.content_retired is True
+    assert comment.status == ContentComment.Status.OPEN
+
+
+def test_a_deleted_anchor_is_retired_and_not_changed(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    _comment_on(course, topic)
+    Topic._base_manager.filter(pk=topic.pk).delete()
+
+    (comment,) = comments_on(course, topic)
+
+    assert (comment.content_retired, comment.content_changed) == (True, False)
+
+
+def test_a_retired_anchor_whose_content_changed_shows_both_markers(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    _comment_on(course, topic)
+    topic.content = "Rewritten body"
+    topic.retired_at = timezone.now()
+    topic.save()
+
+    (comment,) = comments_on(course, topic)
+
+    assert (comment.content_changed, comment.content_retired) == (True, True)
+
+
+def test_the_anchor_is_hashed_once_however_many_comments_there_are(
+    mock_site_context, mocker
+):
+    course = CourseFactory()
+    topic = TopicFactory()
+    for _ in range(3):
+        _comment_on(course, topic)
+    hasher = mocker.patch(
+        "freedom_ls.content_comments.queries.content_hash", wraps=content_hash
+    )
+
+    assert len(comments_on(course, topic)) == 3
+    assert hasher.call_count == 1
+
+
+def test_no_comments_means_no_anchor_read_and_no_hash(
+    mock_site_context, django_assert_num_queries, mocker
+):
+    course = CourseFactory()
+    topic = TopicFactory()
+    hasher = mocker.patch("freedom_ls.content_comments.queries.content_hash")
+
+    with django_assert_num_queries(1):
+        assert comments_on(course, topic) == []
+    hasher.assert_not_called()
+
+
+def test_a_many_page_form_costs_the_same_queries_whatever_its_size(
+    mock_site_context, django_assert_max_num_queries
+):
+    course = CourseFactory()
+    form = FormFactory()
+    for _ in range(8):
+        FormQuestionFactory.create_batch(2, form_page=FormPageFactory(form=form))
+    _comment_on(course, form)
+
+    # Comments, replies, the anchor, then the pages, text items, questions and
+    # options of the form.
+    with django_assert_max_num_queries(8):
+        comments_on(course, form)

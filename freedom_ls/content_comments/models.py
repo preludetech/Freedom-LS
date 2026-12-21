@@ -41,6 +41,11 @@ class ContentComment(SiteAwareModel, TimestampedModel):
     re-import that changes the content can be told apart.
     """
 
+    # Set only by `queries.comments_on`: whether the anchor's content changed
+    # since the comment, and whether the anchor was retired or deleted.
+    content_changed: bool = False
+    content_retired: bool = False
+
     class Kind(models.TextChoices):
         PROBLEM = "problem", "Problem"
         REQUEST = "request", "Request"

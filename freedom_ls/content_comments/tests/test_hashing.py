@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.utils import timezone
 
 from freedom_ls.content_comments.hashing import content_hash
@@ -14,6 +16,10 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
+from freedom_ls.content_engine.management.commands.content_save import (
+    save_content_to_db,
+)
+from freedom_ls.content_engine.models import Topic
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -21,7 +27,8 @@ from freedom_ls.form_engine.factories import (
     FormQuestionFactory,
     QuestionOptionFactory,
 )
-from freedom_ls.form_engine.models import FormContent, FormQuestion
+from freedom_ls.form_engine.models import Form, FormContent, FormQuestion
+from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.django_db
 
@@ -179,3 +186,50 @@ def test_equal_orders_never_change_the_hash(mock_site_context):
     first = content_hash(form)
 
     assert {content_hash(_fresh(form)) for _ in range(5)} == {first}
+
+
+TOPIC_UUID = "60000000-0000-0000-0000-000000000010"
+FORM_UUID = "60000000-0000-0000-0000-000000000001"
+
+
+def _write_source(root: Path, topic_body: str, question: str) -> None:
+    (root / "topic.md").write_text(
+        f"---\ncontent_type: TOPIC\ntitle: T\nuuid: {TOPIC_UUID}\n---\n\n{topic_body}\n"
+    )
+    form_dir = root / "form"
+    form_dir.mkdir(exist_ok=True)
+    (form_dir / "form.md").write_text(
+        f"---\ncontent_type: FORM\nstrategy: QUIZ\ntitle: F\nquiz_show_incorrect: true\nquiz_pass_percentage: 70\nuuid: {FORM_UUID}\n---\n"
+    )
+    (form_dir / "1. page.yaml").write_text(
+        "---\ncontent_type: FORM_PAGE\ntitle: P\n"
+        "uuid: 60000000-0000-0000-0000-000000000002\n---\n"
+        f"question: {question}\ntype: short_text\nrequired: true\n"
+        "uuid: 60000000-0000-0000-0000-000000000003\n"
+    )
+
+
+def _saved_hashes(root: Path) -> tuple[str, str]:
+    drop_ambient_request()
+    save_content_to_db(root, Site.objects.get_current().name)
+    topic = Topic.objects.get(pk=TOPIC_UUID)
+    form = Form.objects.get(pk=FORM_UUID)
+    return content_hash(topic), content_hash(form)
+
+
+def test_a_content_save_over_unchanged_source_keeps_the_hashes_and_a_changed_one_moves_them(
+    mock_site_context, tmp_path
+):
+    _write_source(tmp_path, "Body.", "Q?")
+    first = _saved_hashes(tmp_path)
+
+    assert _saved_hashes(tmp_path) == first
+
+    _write_source(tmp_path, "Body.", "A different question?")
+    changed_form = _saved_hashes(tmp_path)
+    assert changed_form[0] == first[0]
+    assert changed_form[1] != first[1]
+
+    _write_source(tmp_path, "A different body.", "A different question?")
+    changed_topic = _saved_hashes(tmp_path)
+    assert changed_topic[0] != first[0]
