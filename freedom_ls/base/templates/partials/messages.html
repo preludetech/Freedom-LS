@@ -10,9 +10,11 @@ Two render modes:
 
 A callout-tagged message (auto_exit, locked_item) is never a toast: the page it waits for shows it as a callout.
 
-Severity routing:
+Severity routing comes from the `toast_style` tag:
   debug, info, success, warning -> #toast-region-polite
   error                         -> #toast-region-assertive
+
+A message tagged `persistent` stays until it is closed.
 {% endcomment %}
 {% if oob %}
     {% comment %}
@@ -24,28 +26,11 @@ Severity routing:
     {% endcomment %}
     {% for message in messages %}
         {% if not message|is_callout_message %}
-        {% toast_uid as uid %}
-        {% if 'error' in message.tags %}
-            <div hx-swap-oob="beforeend:#toast-region-assertive">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" icon_name="error" icon_class="text-error" %}
+            {% toast_uid as uid %}
+            {% toast_style message as style %}
+            <div hx-swap-oob="beforeend:#toast-region-{{ style.region }}">
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None style=style %}
             </div>
-        {% elif 'warning' in message.tags %}
-            <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" icon_name="warning" icon_class="text-warning" %}
-            </div>
-        {% elif 'success' in message.tags %}
-            <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" icon_name="success" icon_class="text-success" %}
-            </div>
-        {% elif 'debug' in message.tags %}
-            <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" icon_name="info" icon_class="text-muted" %}
-            </div>
-        {% else %}
-            <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
-            </div>
-        {% endif %}
         {% endif %}
     {% endfor %}
 {% else %}
@@ -56,16 +41,11 @@ Severity routing:
              aria-live="polite"
              class="flex flex-col gap-2 pointer-events-none">
             {% for message in messages %}
-                {% if 'error' not in message.tags and not message|is_callout_message %}
-                    {% toast_uid as uid %}
-                    {% if 'warning' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" icon_name="warning" icon_class="text-warning" %}
-                    {% elif 'success' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" icon_name="success" icon_class="text-success" %}
-                    {% elif 'debug' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" icon_name="info" icon_class="text-muted" %}
-                    {% else %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
+                {% if not message|is_callout_message %}
+                    {% toast_style message as style %}
+                    {% if style.region == "polite" %}
+                        {% toast_uid as uid %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None style=style %}
                     {% endif %}
                 {% endif %}
             {% endfor %}
@@ -75,9 +55,12 @@ Severity routing:
              aria-live="assertive"
              class="flex flex-col gap-2 pointer-events-none">
             {% for message in messages %}
-                {% if 'error' in message.tags and not message|is_callout_message %}
-                    {% toast_uid as uid %}
-                    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" icon_name="error" icon_class="text-error" %}
+                {% if not message|is_callout_message %}
+                    {% toast_style message as style %}
+                    {% if style.region == "assertive" %}
+                        {% toast_uid as uid %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None style=style %}
+                    {% endif %}
                 {% endif %}
             {% endfor %}
         </div>

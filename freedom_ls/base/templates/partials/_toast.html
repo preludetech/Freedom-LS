@@ -1,15 +1,21 @@
 {% comment %}
 A single toast element. Caller passes:
-  - message: the django.contrib.messages Message instance
+  - message: the django.contrib.messages Message instance, or a plain string
   - uid: unique hex id; becomes id="toast-{{ uid }}"
   - oob_target: e.g. "beforeend:#toast-region-polite", or None for non-OOB
-  - severity: one of "debug", "info", "success", "warning", "error"
-  - icon_name: c-icon name for the severity icon
-  - icon_class: tailwind text colour class for the icon, e.g. "text-success"
+  - style: the `toast_style` result for the message (severity, icon, icon_class)
+
+A message tagged `persistent` carries `data-persistent`, so the toast has no dismiss timer.
+
+The text is rendered without forcing escape: Django's message storages keep the
+safe flag, so a link in a message built with `format_html` renders and any other
+message stays escaped. Only text built with `format_html` may be passed as a safe
+message.
 {% endcomment %}
 <div id="toast-{{ uid }}"
      x-data="toast"
-     data-severity="{{ severity }}"
+     data-severity="{{ style.severity }}"
+     {% if 'persistent' in message.tags %}data-persistent{% endif %}
      {% if oob_target %}hx-swap-oob="{{ oob_target }}"{% endif %}
      aria-atomic="true"
      x-show="show"
@@ -26,10 +32,10 @@ A single toast element. Caller passes:
      x-on:keydown.escape="onKeydown"
      class="pointer-events-auto bg-surface rounded-lg shadow-lg flex items-start gap-3 p-4 w-full md:w-96">
     <div class="shrink-0 mt-0.5">
-        <c-icon name="{{ icon_name }}" class="size-5 {{ icon_class }}" />
+        <c-icon name="{{ style.icon }}" class="size-5 {{ style.icon_class }}" />
     </div>
     <div class="flex-1 min-w-0">
-        <p class="text-sm font-medium leading-relaxed">{{ message }}</p>
+        <p class="text-sm font-medium leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:hover:text-primary-hover">{{ message.message|default:message }}</p>
     </div>
     <button x-on:click="dismiss"
             type="button"

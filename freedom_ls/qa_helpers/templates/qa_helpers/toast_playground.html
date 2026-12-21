@@ -66,6 +66,14 @@
                 <a class="text-primary underline"
                    href="{% url 'qa_helpers:toasts_full' %}?severity=info&count=1&text=Custom%20message%20text">info x1 with custom text</a>
             </li>
+            <li>
+                <a class="text-primary underline"
+                   href="{% url 'qa_helpers:toasts_persistent_warning' %}">persistent warning</a>
+            </li>
+            <li>
+                <a class="text-primary underline"
+                   href="{% url 'qa_helpers:toasts_link' %}">link in a toast</a>
+            </li>
         </ul>
     </section>
 {% endblock content %}

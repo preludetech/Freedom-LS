@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
+from django.contrib import messages
 from django.contrib.messages import constants as message_constants
 from django.contrib.messages.storage.session import SessionStorage
 from django.http import (
@@ -19,6 +20,7 @@ from django.urls import reverse
 from freedom_ls.base.middleware import (
     AUTO_EXIT_TAG,
     LOCKED_ITEM_TAG,
+    PERSISTENT_TAG,
     HtmxMessagesMiddleware,
 )
 
@@ -115,6 +117,26 @@ class TestHtmxMessagesMiddleware:
         body = result.content.decode("utf-8")
         assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
         assert "Saved successfully" in body
+
+    def test_a_persistent_message_reaches_an_htmx_response_as_an_oob_toast(
+        self,
+    ) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(factory, htmx=True)
+        messages.add_message(
+            request,
+            message_constants.WARNING,
+            "Keep this",
+            extra_tags=PERSISTENT_TAG,
+        )
+        response = HttpResponse(b"<p>page</p>", content_type="text/html")
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        body = middleware(request).content.decode("utf-8")
+
+        assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
+        assert "data-persistent" in body
+        assert "Keep this" in body
 
     def test_an_auto_exit_message_is_kept_for_the_next_page_not_toasted(
         self,

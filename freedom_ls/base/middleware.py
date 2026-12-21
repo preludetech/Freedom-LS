@@ -34,6 +34,10 @@ AUTO_EXIT_TAG = "auto_exit"
 LOCKED_ITEM_TAG = "locked_item"
 CALLOUT_TAGS = frozenset({AUTO_EXIT_TAG, LOCKED_ITEM_TAG})
 
+# Tags a toast that stays until the learner closes it, for a message whose loss
+# costs them. It is not a callout tag: the message is still shown as a toast.
+PERSISTENT_TAG = "persistent"
+
 
 class HtmxMessagesMiddleware:
     """Append an OOB messages fragment to HTMX HTML responses.

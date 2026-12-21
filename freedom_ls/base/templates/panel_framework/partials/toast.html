@@ -5,6 +5,7 @@ is drawn as the FLS info toast card. The carrier div is dropped by htmx; only
 the card lands in the polite region (see partials/messages.html).
 {% endcomment %}
 {% toast_uid as uid %}
+{% toast_style "info" as style %}
 <div hx-swap-oob="beforeend:#toast-region-polite">
-    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
+    {% include "partials/_toast.html" with message=message uid=uid oob_target=None style=style %}
 </div>

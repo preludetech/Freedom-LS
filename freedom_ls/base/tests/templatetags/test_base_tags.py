@@ -12,6 +12,7 @@ from freedom_ls.base.templatetags.base_tags import (
     callout_body,
     callout_title,
     is_callout_message,
+    toast_style,
 )
 
 
@@ -49,3 +50,31 @@ def test_is_callout_message_is_true_only_for_callout_tags(
     message = Message(message_constants.INFO, "text", extra_tags=extra_tags)
 
     assert is_callout_message(message) is expected
+
+
+@pytest.mark.parametrize(
+    ("level", "region", "icon_class", "icon"),
+    [
+        (message_constants.ERROR, "assertive", "text-error", "error"),
+        (message_constants.WARNING, "polite", "text-warning", "warning"),
+        (message_constants.SUCCESS, "polite", "text-success", "success"),
+        (message_constants.DEBUG, "polite", "text-muted", "info"),
+        (message_constants.INFO, "polite", "text-primary", "info"),
+    ],
+)
+def test_toast_style_for_each_severity(
+    level: int, region: str, icon_class: str, icon: str
+) -> None:
+    style = toast_style(Message(level, "Text"))
+
+    assert (style.region, style.icon_class, style.icon) == (region, icon_class, icon)
+
+
+def test_toast_style_of_a_severity_name_matches_that_of_a_message() -> None:
+    assert toast_style("error") == toast_style(Message(message_constants.ERROR, "x"))
+
+
+def test_toast_style_ignores_the_persistent_tag() -> None:
+    message = Message(message_constants.WARNING, "Text", extra_tags="persistent")
+
+    assert toast_style(message).severity == "warning"

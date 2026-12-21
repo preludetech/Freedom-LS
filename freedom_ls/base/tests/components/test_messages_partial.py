@@ -14,6 +14,9 @@ import pytest
 from django.contrib.messages import constants as message_constants
 from django.contrib.messages.storage.base import Message
 from django.template.loader import render_to_string
+from django.utils.html import format_html
+
+from freedom_ls.base.middleware import PERSISTENT_TAG
 
 
 def _make_messages() -> list[Message]:
@@ -219,3 +222,57 @@ class TestMessagesPartialOob:
             assert 'x-data="toast"' in first_child
             assert "data-severity=" in first_child
             assert 'aria-atomic="true"' in first_child
+
+
+def _warning(text: str = "Careful", extra_tags: str = "") -> Message:
+    return Message(message_constants.WARNING, text, extra_tags=extra_tags)
+
+
+@pytest.mark.django_db
+class TestPersistentAndLinkToasts:
+    @pytest.mark.parametrize("oob", [False, True])
+    def test_a_persistent_warning_carries_data_persistent(
+        self, mock_site_context: object, oob: bool
+    ) -> None:
+        html = render_to_string(
+            "partials/messages.html",
+            {"messages": [_warning(extra_tags=PERSISTENT_TAG)], "oob": oob},
+        )
+
+        assert "data-persistent" in html
+
+    @pytest.mark.parametrize("oob", [False, True])
+    def test_an_untagged_warning_does_not(
+        self, mock_site_context: object, oob: bool
+    ) -> None:
+        html = render_to_string(
+            "partials/messages.html",
+            {"messages": [_warning()], "oob": oob},
+        )
+
+        assert "data-persistent" not in html
+
+    def test_a_format_html_message_renders_its_link(
+        self, mock_site_context: object
+    ) -> None:
+        message = Message(
+            message_constants.INFO,
+            format_html('See <a href="{}">the course</a>', "/c/"),
+        )
+
+        html = render_to_string("partials/messages.html", {"messages": [message]})
+
+        assert '<a href="/c/">the course</a>' in html
+
+    def test_a_plain_string_message_renders_escaped(
+        self, mock_site_context: object
+    ) -> None:
+        message = Message(
+            message_constants.INFO, '<script>alert(1)</script> <a href="/x">x</a>'
+        )
+
+        html = render_to_string("partials/messages.html", {"messages": [message]})
+
+        assert "<script>alert(1)</script>" not in html
+        assert '<a href="/x">' not in html
+        assert "&lt;script&gt;" in html

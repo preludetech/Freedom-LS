@@ -14,7 +14,10 @@
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_POST
+
+from freedom_ls.base.middleware import PERSISTENT_TAG
 
 _SEVERITY_TO_LEVEL = {
     "success": messages.SUCCESS,
@@ -40,6 +43,23 @@ def full_page_toasts(request: HttpRequest) -> HttpResponse:
         label = f"{text} ({i + 1}/{count})" if count > 1 else text
         messages.add_message(request, level, label)
 
+    return redirect("/")
+
+
+@require_GET
+def persistent_warning_toast(request: HttpRequest) -> HttpResponse:
+    """Queue a warning that stays until closed, then redirect to /."""
+    messages.warning(request, "QA persistent warning toast", extra_tags=PERSISTENT_TAG)
+    return redirect("/")
+
+
+@require_GET
+def link_toast(request: HttpRequest) -> HttpResponse:
+    """Queue a message holding a link, built with format_html, then redirect to /."""
+    messages.info(
+        request,
+        format_html('QA toast with a <a href="{}">link</a>', "/"),
+    )
     return redirect("/")
 
 

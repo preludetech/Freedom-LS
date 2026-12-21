@@ -27,7 +27,13 @@ from pytest_django.live_server_helper import LiveServer
 from freedom_ls.conftest import reverse_url
 
 
-def _inject_toast(page: Page, region_id: str, toast_id: str, severity: str) -> None:
+def _inject_toast(
+    page: Page,
+    region_id: str,
+    toast_id: str,
+    severity: str,
+    persistent: bool = False,
+) -> None:
     """Append a minimal Alpine-bound toast to one of the ARIA regions.
 
     Alpine.js 3's mutation observer picks up the new ``x-data`` node and
@@ -36,15 +42,17 @@ def _inject_toast(page: Page, region_id: str, toast_id: str, severity: str) -> N
     """
     page.evaluate(
         """
-        ({ regionId, toastId, severity }) => {
+        ({ regionId, toastId, severity, persistent }) => {
             const region = document.getElementById(regionId);
             const div = document.createElement('div');
             div.innerHTML = `
                 <div id="${toastId}"
                      x-data="toast"
                      data-severity="${severity}"
+                     ${persistent ? "data-persistent" : ""}
                      aria-atomic="true"
                      x-show="show"
+                     x-on:keydown.escape="onKeydown"
                      class="pointer-events-auto bg-surface rounded-lg p-4 w-96">
                     <p>Test ${toastId}</p>
                     <button x-on:click="dismiss"
@@ -54,7 +62,12 @@ def _inject_toast(page: Page, region_id: str, toast_id: str, severity: str) -> N
             region.appendChild(div.firstElementChild);
         }
         """,
-        {"regionId": region_id, "toastId": toast_id, "severity": severity},
+        {
+            "regionId": region_id,
+            "toastId": toast_id,
+            "severity": severity,
+            "persistent": persistent,
+        },
     )
 
 
@@ -110,3 +123,35 @@ def test_toast_dismissal_and_stack_order(
     assert ys[0] < ys[1] < ys[2], (
         f"Expected newest toast at bottom of stack; got y={ys}"
     )
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_persistent_warning_outlasts_the_warning_timeout_and_closes_on_demand(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+
+    _inject_toast(page, "toast-region-polite", "toast-persist", "warning", True)
+    _inject_toast(page, "toast-region-polite", "toast-plain-warning", "warning")
+    _inject_toast(page, "toast-region-polite", "toast-plain-success", "success")
+    persistent = page.locator("#toast-persist")
+    expect(persistent).to_be_visible()
+
+    # Success closes at 5 s and a plain warning at 7 s; the persistent one stays.
+    expect(page.locator("#toast-plain-success")).to_have_count(0, timeout=6500)
+    expect(page.locator("#toast-plain-warning")).to_be_visible()
+    expect(page.locator("#toast-plain-warning")).to_have_count(0, timeout=3500)
+    page.wait_for_timeout(1000)
+    expect(persistent).to_be_visible()
+
+    persistent.get_by_role("button", name="Dismiss notification").click()
+    expect(persistent).to_have_count(0)
+
+    _inject_toast(page, "toast-region-polite", "toast-persist-escape", "warning", True)
+    escaped = page.locator("#toast-persist-escape")
+    expect(escaped).to_be_visible()
+    escaped.get_by_role("button", name="Dismiss notification").focus()
+    page.keyboard.press("Escape")
+    expect(escaped).to_have_count(0)

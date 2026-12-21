@@ -472,16 +472,18 @@ document.addEventListener("alpine:init", () => {
     // Per-severity timing:
     //   success / info / debug -> 5000 ms
     //   warning                -> 7000 ms
-    //   error                  -> persistent (no auto-dismiss)
+    //   error                  -> no auto-dismiss
+    //   any, with data-persistent -> no auto-dismiss
     //
     // The dismiss timer pauses on hover, on keyboard focus inside the toast,
     // and while the window has lost focus. Pause/resume preserves the
     // remaining time rather than restarting the timer from zero.
     //
-    // Soft cap: at most 5 visible non-error toasts. When this toast is the
-    // 6th non-error, the oldest non-error in either ARIA region is dismissed.
-    // If 5 errors are already visible and this is a non-error, this toast is
-    // dropped silently.
+    // Soft cap: at most 5 visible toasts per ARIA region. When this toast is
+    // the 6th in the polite region, the oldest one there is dismissed. If 5
+    // toasts are already visible in the assertive region and this toast is
+    // bound for the polite one, this toast is dropped silently. A persistent
+    // toast counts toward the cap like any other.
     Alpine.data("toast", () => ({
         show: true,
         _timeoutId: null,
@@ -493,16 +495,17 @@ document.addEventListener("alpine:init", () => {
 
         init() {
             const severity = this.$el.dataset.severity || "info";
+            const persistent = "persistent" in this.$el.dataset;
 
             // Soft-cap eviction must run before we install timers / show.
-            if (this._enforceCap(severity)) {
-                // This toast was dropped (non-error and 5 errors are visible).
+            if (this._enforceCap()) {
+                // This toast was dropped (the assertive region is full).
                 return;
             }
 
-            const duration = this._durationFor(severity);
+            const duration = this._durationFor(severity, persistent);
             if (duration === null) {
-                // Errors are persistent. No timer, no window listeners.
+                // No timer, no window listeners.
                 return;
             }
             this._remainingMs = duration;
@@ -570,7 +573,8 @@ document.addEventListener("alpine:init", () => {
             }, 200);
         },
 
-        _durationFor(severity) {
+        _durationFor(severity, persistent) {
+            if (persistent) return null;
             if (severity === "warning") return 7000;
             if (severity === "error") return null;
             return 5000;
@@ -601,16 +605,14 @@ document.addEventListener("alpine:init", () => {
         },
 
         // Enforce the soft cap. Returns true if this toast was dropped.
-        _enforceCap(severity) {
-            const polite = document.getElementById("toast-region-polite");
+        _enforceCap() {
+            const region = this.$el.parentElement;
             const assertive = document.getElementById("toast-region-assertive");
-            // Visible non-error toasts (live in the polite region) and errors
-            // (live in the assertive region). $el is already in the DOM here.
-            const nonErrorEls = polite ? Array.from(polite.children) : [];
-            const errorCount = assertive ? assertive.children.length : 0;
+            const inAssertive = region === assertive;
 
-            // If 5 errors are already visible and this is a non-error, drop it.
-            if (severity !== "error" && errorCount >= 5) {
+            // A toast bound for the polite region is dropped when the
+            // assertive region already holds 5.
+            if (!inAssertive && assertive && assertive.children.length >= 5) {
                 this.show = false;
                 if (this.$el && this.$el.parentNode) {
                     this.$el.remove();
@@ -618,14 +620,14 @@ document.addEventListener("alpine:init", () => {
                 return true;
             }
 
-            // Cap non-error toasts at 5. If this is a non-error and we are now
-            // over the cap, evict the oldest non-error from the polite region.
-            // Children are appended in DOM order; oldest is the first child,
-            // which is also visually furthest from the viewport edge under
-            // flex-col (newest at the bottom).
-            if (severity !== "error") {
-                while (nonErrorEls.length > 5) {
-                    const oldest = nonErrorEls.shift();
+            // Cap each region at 5. If this toast puts its region over the cap,
+            // evict the oldest one there. Children are appended in DOM order;
+            // oldest is the first child, which is also visually furthest from
+            // the viewport edge under flex-col (newest at the bottom).
+            if (!inAssertive && region) {
+                const siblings = Array.from(region.children);
+                while (siblings.length > 5) {
+                    const oldest = siblings.shift();
                     if (!oldest || oldest === this.$el) continue;
                     this._dismissSibling(oldest);
                 }

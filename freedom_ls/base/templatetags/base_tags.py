@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import dataclass
 
 from django import template
 from django.contrib.messages.storage.base import Message
@@ -7,6 +8,25 @@ from django.http import HttpRequest
 from freedom_ls.base.middleware import CALLOUT_TAGS
 
 register = template.Library()
+
+
+@dataclass(frozen=True)
+class ToastStyle:
+    """How one severity of toast looks and which live region announces it."""
+
+    severity: str
+    region: str
+    icon: str
+    icon_class: str
+
+
+_TOAST_STYLES = {
+    "error": ToastStyle("error", "assertive", "error", "text-error"),
+    "warning": ToastStyle("warning", "polite", "warning", "text-warning"),
+    "success": ToastStyle("success", "polite", "success", "text-success"),
+    "debug": ToastStyle("debug", "polite", "info", "text-muted"),
+    "info": ToastStyle("info", "polite", "info", "text-primary"),
+}
 
 
 @register.simple_tag
@@ -27,6 +47,24 @@ def toast_uid() -> str:
     Then use {{ uid }} in id="toast-{{ uid }}".
     """
     return uuid.uuid4().hex
+
+
+@register.simple_tag
+def toast_style(message_or_severity: Message | str) -> ToastStyle:
+    """The style of the toast for a message, or for a severity name.
+
+    A message takes the first of error, warning, success and debug found among
+    its tags; any other message is info.
+
+    Usage: {% toast_style message as style %}
+    """
+    if isinstance(message_or_severity, str):
+        return _TOAST_STYLES.get(message_or_severity, _TOAST_STYLES["info"])
+    tags = set(message_or_severity.tags.split())
+    for severity in ("error", "warning", "success", "debug"):
+        if severity in tags:
+            return _TOAST_STYLES[severity]
+    return _TOAST_STYLES["info"]
 
 
 @register.simple_tag(takes_context=True)
