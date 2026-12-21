@@ -75,6 +75,11 @@
 
 ## QA Login
 
+These are the only QA login credentials. `uv run python manage.py qa_ensure_login` creates or
+restores exactly this user on the dev site, and `Login setup` below runs it before a walk logs in,
+so a fresh or reset dev database logs in first time. Don't override this section in
+`config.local.md`.
+
 - Admin email: demodev@email.com
 - Admin password: demodev@email.com  # pragma: allowlist secret
 - Base URL: http://127.0.0.1:8000
@@ -85,6 +90,7 @@
 - DB drop: .claude/fls-dev/scripts/dev_db_delete.sh
 - DB create: .claude/fls-dev/scripts/dev_db_init.sh
 - Migrate: uv run python manage.py migrate
+- Login setup: uv run python manage.py qa_ensure_login
 
 ## Testing Skills
 
