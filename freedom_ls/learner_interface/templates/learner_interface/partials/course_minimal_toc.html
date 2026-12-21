@@ -85,6 +85,60 @@
 {% endpartialdef %}
 
 {% comment %}
+The row partials read child.position, child.child_position and child.index, so one row renders
+alone with the same number and markup as in the full outline. row_ids gives an item row
+id="outline-row-<index>" and a part header id="outline-part-<position>"; set it on one outline per
+page, or the ids repeat. oob adds hx-swap-oob so a row sent alone replaces its twin in the page.
+{% endcomment %}
+{% partialdef outline-part-header %}
+    <button {% if row_ids %}id="outline-part-{{ child.position }}"{% endif %}
+            {% if oob %}hx-swap-oob="true"{% endif %}
+            x-on:click="toggleExpanded"
+            x-bind:aria-expanded="expanded"
+            class="flex items-center justify-between gap-2 w-full text-left hover:text-primary transition-colors cursor-pointer">
+        <span class="flex items-baseline gap-2 flex-1 min-w-0">
+            {% with parent_counter=child.position text_size="text-sm" counter_width="w-5" %}
+                {% partial content-row-inner %}
+            {% endwith %}
+        </span>
+        <span class="flex items-center gap-2 shrink-0">
+            {% comment %} Decorative chevron: state is conveyed by
+            aria-expanded, so it is hidden from AT. {% endcomment %}
+            <span class="text-muted shrink-0 text-sm" aria-hidden="true">
+                <span class="inline-flex motion-safe:transition-[rotate]"
+                      x-bind:class="expanded ? 'rotate-180' : ''">
+                    <c-icon name="expand" class="size-4" />
+                </span>
+            </span>
+        </span>
+    </button>
+{% endpartialdef %}
+
+{% partialdef outline-part-child-row %}
+    <li {% if row_ids %}id="outline-row-{{ child.index }}"{% endif %}
+        {% if oob %}hx-swap-oob="true"{% endif %}
+        class="text-sm{% if child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
+        <div class="flex items-baseline gap-1 min-w-0">
+            {% with parent_counter=child.position child_counter=child.child_position text_size="text-xs" counter_width="w-8" %}
+                {% partial content-row-inner %}
+            {% endwith %}
+        </div>
+    </li>
+{% endpartialdef %}
+
+{% partialdef outline-item-row %}
+    <li {% if row_ids %}id="outline-row-{{ child.index }}"{% endif %}
+        {% if oob %}hx-swap-oob="true"{% endif %}
+        class="py-1.5{% if child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
+        <div class="flex items-baseline gap-2 min-w-0">
+            {% with parent_counter=child.position text_size="text-sm" counter_width="w-5" %}
+                {% partial content-row-inner %}
+            {% endwith %}
+        </div>
+    </li>
+{% endpartialdef %}
+
+{% comment %}
 course-children takes optional variables, each defaulting to the learning-path outline:
 outline_label names the <nav>; unnumbered drops the row numbers, and no_counter_column also drops
 their empty column; storage_scope gives the parts
@@ -102,7 +156,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                     {% if storage_scope %}
                         {% course_part_storage_key_tag course.slug child.slug storage_scope as part_storage_key %}
                     {% else %}
-                        {% course_part_storage_key_tag course.slug forloop.counter as part_storage_key %}
+                        {% course_part_storage_key_tag course.slug child.position as part_storage_key %}
                     {% endif %}
 
                     <li x-data="coursePart"
@@ -113,25 +167,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                         class="py-1.5{% if anchor_parts %} scroll-mt-24{% endif %}">
                         {% comment %} Whole row toggles expand/collapse; chevron sits at the
                         right end where the status icon used to be. {% endcomment %}
-                        <button x-on:click="toggleExpanded"
-                                x-bind:aria-expanded="expanded"
-                                class="flex items-center justify-between gap-2 w-full text-left hover:text-primary transition-colors cursor-pointer">
-                            <span class="flex items-baseline gap-2 flex-1 min-w-0">
-                                {% with parent_counter=forloop.counter text_size="text-sm" counter_width="w-5" %}
-                                    {% partial content-row-inner %}
-                                {% endwith %}
-                            </span>
-                            <span class="flex items-center gap-2 shrink-0">
-                                {% comment %} Decorative chevron: state is conveyed by
-                                aria-expanded, so it is hidden from AT. {% endcomment %}
-                                <span class="text-muted shrink-0 text-sm" aria-hidden="true">
-                                    <span class="inline-flex motion-safe:transition-[rotate]"
-                                          x-bind:class="expanded ? 'rotate-180' : ''">
-                                        <c-icon name="expand" class="size-4" />
-                                    </span>
-                                </span>
-                            </span>
-                        </button>
+                        {% partial outline-part-header %}
                         {% comment %} Nested children of course part. {% endcomment %}
                         <ul x-show="expanded"
                             x-collapse
@@ -139,13 +175,9 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                             class="list-none ml-6 mt-1 space-y-1">
                             {% if child.children %}
                                 {% for part_child in child.children %}
-                                    <li class="text-sm{% if part_child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
-                                        <div class="flex items-baseline gap-1 min-w-0">
-                                            {% with child=part_child parent_counter=forloop.parentloop.counter child_counter=forloop.counter text_size="text-xs" counter_width="w-8" %}
-                                                {% partial content-row-inner %}
-                                            {% endwith %}
-                                        </div>
-                                    </li>
+                                    {% with child=part_child %}
+                                        {% partial outline-part-child-row %}
+                                    {% endwith %}
                                 {% endfor %}
                             {% else %}
                                 <li class="text-xs text-muted/50 italic list-none">
@@ -156,13 +188,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                     </li>
                 {% else %}
                     {% comment %} Regular content item (Topic, Form, Course). {% endcomment %}
-                    <li class="py-1.5{% if child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
-                        <div class="flex items-baseline gap-2 min-w-0">
-                            {% with parent_counter=forloop.counter text_size="text-sm" counter_width="w-5" %}
-                                {% partial content-row-inner %}
-                            {% endwith %}
-                        </div>
-                    </li>
+                    {% partial outline-item-row %}
                 {% endif %}
             {% endfor %}
         </ul>

@@ -1503,7 +1503,7 @@ def _outline_part_buttons(logged_in_client, user, course) -> list[str]:
     content = response.content.decode()
     outline = content.split('<nav aria-label="Course outline">')[1].split("</nav>")[0]
     return re.findall(
-        r'<button x-on:click="toggleExpanded".*?</button>', outline, re.DOTALL
+        r'<button\b[^>]*x-on:click="toggleExpanded".*?</button>', outline, re.DOTALL
     )
 
 
@@ -1570,7 +1570,7 @@ def test_course_part_row_announces_in_progress_over_completed_children(
         .split("</nav>")[0]
     )
     (button,) = re.findall(
-        r'<button x-on:click="toggleExpanded".*?</button>', outline, re.DOTALL
+        r'<button\b[^>]*x-on:click="toggleExpanded".*?</button>', outline, re.DOTALL
     )
     button_text = " ".join(re.sub(r"<[^>]+>", " ", button).split())
 

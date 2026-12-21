@@ -634,7 +634,7 @@ def get_course_index(
             course_progress, course.viewable_collection_items(), now
         )
 
-    children = []
+    children: list[dict] = []
     next_status = READY  # First item starts as READY
     global_index = (
         0  # Running count of viewable items consumed (CourseParts are skipped)
@@ -655,6 +655,10 @@ def get_course_index(
             now=now,
             outline_mode=outline_mode,
         )
+        position = len(children) + 1
+        child_dict["position"] = position
+        for part_child_dict in child_dict.get("children", []):
+            part_child_dict["position"] = position
         children.append(child_dict)
         global_index += items_added
 
@@ -895,7 +899,7 @@ def create_child_dict_with_flattened_index(
         # CourseParts do not consume a URL slot in the viewable-only index space.
         items_added = 0
         part_items = live_collection_items(content_item)
-        part_children_dicts = []
+        part_children_dicts: list[dict] = []
         part_next_status = next_status  # Use the incoming next_status for children
 
         # Calculate status and URL for each child of the CoursePart
@@ -934,6 +938,8 @@ def create_child_dict_with_flattened_index(
                 "type": part_child.content_type,
                 "url": _row_url(child_url, child_status, outline_mode),
                 "status": child_status,
+                "index": part_child_index,
+                "child_position": len(part_children_dicts) + 1,
                 "is_current": current_index == part_child_index,
                 **keys,
             }
@@ -1026,6 +1032,7 @@ def create_child_dict_with_flattened_index(
             "status": status,
             "url": _row_url(url, status, outline_mode),
             "type": content_item.content_type,
+            "index": start_index + 1,
             "is_current": current_index == start_index + 1,
             "out_of_attempts": status == FAILED
             and placement is not None

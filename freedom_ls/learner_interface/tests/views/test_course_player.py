@@ -15,6 +15,7 @@ from PIL import Image
 from django.contrib.sites.models import Site
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -5800,3 +5801,168 @@ def test_player_outline_is_inside_the_boost_wrapper(mock_site_context):
     assert not [a for a in status.iterancestors() if a.get("id") == "interface-main"]
     assert not [a for a in status.iterancestors() if a.get("id") == "course-toc-region"]
     assert page.cssselect("#interface-main #main-content[tabindex='-1']")
+
+
+OUTLINE_TEMPLATE = "learner_interface/partials/course_minimal_toc.html"
+
+
+@pytest.fixture
+def outline_course(mock_site_context):
+    """A course with a part of two topics followed by a loose topic, and a registered learner."""
+    course: Course = CourseFactory()
+    part: CoursePart = CoursePartFactory()
+    course.items.create(child=part, order=0)
+    course.items.create(child=TopicFactory(), order=1)
+    part.items.create(child=TopicFactory(), order=0)
+    part.items.create(child=TopicFactory(), order=1)
+    user = UserFactory()
+    register_user_for_course(course, user)
+    client = Client()
+    client.force_login(user)
+    return course, user, client
+
+
+def _normalised(element: lxml.html.HtmlElement) -> str:
+    return " ".join(lxml.html.tostring(element, encoding="unicode").split())
+
+
+def _alone(partial: str, course: Course, child: dict, **flags: bool) -> str:
+    """One outline partial rendered on its own, as a single normalised element."""
+    html = render_to_string(
+        f"{OUTLINE_TEMPLATE}#{partial}",
+        {"course": course, "child": child, **flags},
+    )
+    return _normalised(lxml.html.fragment_fromstring(html))
+
+
+def _player_page(client: Client, course: Course) -> lxml.html.HtmlElement:
+    response = client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+    return lxml.html.fromstring(response.content.decode())
+
+
+def _index(course: Course, user: User) -> list[dict]:
+    return get_course_index(user, course, can_access_content=True, current_index=1)
+
+
+@pytest.mark.django_db
+def test_outline_item_row_alone_matches_the_row_in_the_full_outline(outline_course):
+    course, user, client = outline_course
+    loose = _index(course, user)[1]
+
+    [in_page] = _player_page(client, course).cssselect(f"#outline-row-{loose['index']}")
+
+    assert _alone("outline-item-row", course, loose, row_ids=True) == _normalised(
+        in_page
+    )
+
+
+@pytest.mark.django_db
+def test_outline_part_header_alone_matches_the_header_in_the_full_outline(
+    outline_course,
+):
+    course, user, client = outline_course
+    page = _player_page(client, course)
+    part = _index(course, user)[0]
+
+    [in_page] = page.cssselect(f"#outline-part-{part['position']}")
+
+    assert _alone("outline-part-header", course, part, row_ids=True) == _normalised(
+        in_page
+    )
+
+
+@pytest.mark.django_db
+def test_outline_part_child_row_alone_matches_the_row_in_the_full_outline(
+    outline_course,
+):
+    course, user, client = outline_course
+    second = _index(course, user)[0]["children"][1]
+
+    [in_page] = _player_page(client, course).cssselect(
+        f"#outline-row-{second['index']}"
+    )
+
+    assert _alone("outline-part-child-row", course, second, row_ids=True) == (
+        _normalised(in_page)
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("partial", "row"),
+    [
+        ("outline-item-row", lambda rows: rows[1]),
+        ("outline-part-header", lambda rows: rows[0]),
+        ("outline-part-child-row", lambda rows: rows[0]["children"][0]),
+    ],
+)
+def test_outline_partial_with_oob_carries_hx_swap_oob(outline_course, partial, row):
+    course, user, _ = outline_course
+
+    html = render_to_string(
+        f"{OUTLINE_TEMPLATE}#{partial}",
+        {"course": course, "child": row(_index(course, user)), "oob": True},
+    )
+
+    assert lxml.html.fragment_fromstring(html).get("hx-swap-oob") == "true"
+
+
+@pytest.mark.django_db
+def test_player_outline_rows_and_part_headers_have_ids(outline_course):
+    course, _, client = outline_course
+
+    page = _player_page(client, course)
+
+    assert sorted(e.get("id") for e in page.cssselect("[id^='outline-']")) == [
+        "outline-part-1",
+        "outline-row-1",
+        "outline-row-2",
+        "outline-row-3",
+    ]
+
+
+@pytest.mark.django_db
+def test_player_page_ids_are_unique(outline_course):
+    course, _, client = outline_course
+
+    ids = [e.get("id") for e in _player_page(client, course).cssselect("[id]")]
+
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.django_db
+def test_course_detail_outline_has_no_row_ids(outline_course):
+    course, _, client = outline_course
+
+    response = client.get(
+        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug})
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    assert not page.cssselect("[id^='outline-row-'], [id^='outline-part-']")
+
+
+@pytest.mark.django_db
+def test_course_reference_outlines_have_no_row_ids_and_the_page_ids_are_unique(
+    outline_course,
+):
+    course, _, client = outline_course
+
+    response = client.get(
+        reverse(
+            "learner_interface:course_reference", kwargs={"course_slug": course.slug}
+        )
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    reference_navs = page.cssselect(
+        'nav[aria-label="Reference topics"], nav[aria-label="Reference"]'
+    )
+    ids = [e.get("id") for e in page.cssselect("[id]")]
+    assert not [e for nav in reference_navs for e in nav.cssselect("[id^='outline-']")]
+    assert len(ids) == len(set(ids))

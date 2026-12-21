@@ -1233,6 +1233,23 @@ def test_get_course_index_omits_a_retired_child_of_a_part(
 
 
 @pytest.mark.django_db
+def test_get_course_index_rows_carry_index_and_position(
+    part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
+) -> None:
+    course, _, _, _, _ = part_and_topic_course
+
+    part_row, loose_row = get_course_index(
+        UserFactory(), course, can_access_content=False
+    )
+
+    assert [
+        (c["index"], c["position"], c["child_position"]) for c in part_row["children"]
+    ] == [(1, 1, 1), (2, 1, 2)]
+    assert (loose_row["index"], loose_row["position"]) == (3, 2)
+    assert part_row["position"] == 1
+
+
+@pytest.mark.django_db
 def test_get_course_index_omits_a_retired_part_and_numbers_the_rest_from_one(
     part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
 ) -> None:

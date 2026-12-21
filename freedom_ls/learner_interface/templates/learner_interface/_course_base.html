@@ -162,7 +162,7 @@ would mean restructuring the grid, and would put the footer back inside
         {% if course_index %}
             <c-player-nav>
                 {% with children=course_index %}
-                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" %}
+                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" with row_ids=True %}
                 {% endwith %}
             </c-player-nav>
         {% endif %}
