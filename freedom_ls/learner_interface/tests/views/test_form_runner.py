@@ -915,6 +915,89 @@ def test_save_on_exit_dialog_posts_the_page_form_to_save_and_exit(
     assert "{% url" not in content
 
 
+def _runner_page_document(
+    client: Client, *, submit_on_exit: bool, page_number: int
+) -> lxml.html.HtmlElement:
+    """The rendered runner page of a started two-page form."""
+    user = UserFactory()
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=submit_on_exit)
+    course = _start_save_on_exit_form(client, user, form)
+    if page_number == 2:
+        # Page 2 opens once page 1 is saved.
+        client.post(
+            reverse(
+                "learner_interface:form_fill_page",
+                kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+            ),
+            {},
+        )
+    response = client.get(
+        reverse(
+            "learner_interface:form_fill_page",
+            kwargs={
+                "course_slug": course.slug,
+                "index": 1,
+                "page_number": page_number,
+            },
+        )
+    )
+    assert response.status_code == 200
+    return lxml.html.fromstring(response.content.decode())
+
+
+def _has_busy_label(control: lxml.html.HtmlElement) -> bool:
+    return len(control.cssselect("[data-loading-label]")) == 1
+
+
+@pytest.mark.django_db
+def test_runner_controls_on_an_intermediate_page_render_the_busy_label(
+    mock_site_context, client
+):
+    document = _runner_page_document(client, submit_on_exit=False, page_number=1)
+
+    next_button = document.cssselect('button[x-ref="nextButton"]')
+    leave = document.cssselect('[data-testid="leave-and-save-button"]')
+    assert len(next_button) == 1
+    assert _has_busy_label(next_button[0])
+    assert next_button[0].get("form") == "runner-page-form"
+    assert next_button[0].get("type") == "submit"
+    assert len(leave) == 1
+    assert _has_busy_label(leave[0])
+
+
+@pytest.mark.django_db
+def test_runner_controls_on_the_final_page_render_the_busy_label(
+    mock_site_context, client
+):
+    document = _runner_page_document(client, submit_on_exit=True, page_number=2)
+
+    previous = document.cssselect("a[data-testid='runner-previous-button']")
+    next_button = document.cssselect('button[x-ref="nextButton"]')
+    submit = document.cssselect("button[x-ref='submitButton']")
+    leave = document.cssselect('[data-testid="leave-and-submit-button"]')
+    assert len(previous) == 1
+    assert _has_busy_label(previous[0])
+    assert previous[0].get("href")
+    assert len(next_button) == 1
+    assert _has_busy_label(next_button[0])
+    assert len(submit) == 1
+    assert _has_busy_label(submit[0])
+    assert len(leave) == 1
+    assert _has_busy_label(leave[0])
+
+
+@pytest.mark.django_db
+def test_runner_page_dots_dim_while_busy_and_stay_links(mock_site_context, client):
+    document = _runner_page_document(client, submit_on_exit=False, page_number=2)
+
+    dots = document.cssselect('[aria-label="Form pages"] a')
+    assert dots
+    for dot in dots:
+        assert "[&[data-busy]]:opacity-" in dot.get("class")
+        assert dot.get("href")
+        assert dot.get("x-on:click") == "markBusy"
+
+
 @pytest.mark.django_db
 def test_save_and_exit_stores_the_posted_page_and_keeps_the_sitting_open(
     mock_site_context, client

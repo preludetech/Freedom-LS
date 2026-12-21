@@ -920,6 +920,129 @@ def test_an_unticked_declaration_is_rejected_again_on_submit(
     expect(page.get_by_test_id("agreed-error")).to_be_visible()
 
 
+# Records, on each submit, what the pressed control and the form region showed, in
+# sessionStorage because a page that is navigating away cannot be read. With
+# `cancel` it also cancels the submit, so the page stays to be looked at.
+RECORD_SUBMITS = """(cancel) => document.addEventListener("submit", (event) => {
+    const seen = JSON.parse(sessionStorage.getItem("submits") ?? "[]");
+    seen.push({
+        busy: event.submitter.hasAttribute("data-busy"),
+        regionBusy: document.getElementById("runner-page-form").ariaBusy,
+        cancelled: event.defaultPrevented,
+    });
+    sessionStorage.setItem("submits", JSON.stringify(seen));
+    if (cancel) event.preventDefault();
+})"""
+
+BUSY_CONTROLS = """() => [...document.querySelectorAll("[data-busy]")].map(
+    (el) => el.dataset.testid ?? el.getAttribute("aria-label") ?? el.textContent.trim(),
+)"""
+
+PAGESHOW_RESTORED = """(persisted) => window.dispatchEvent(
+    new PageTransitionEvent("pageshow", {persisted}),
+)"""
+
+
+def test_runner_controls_show_a_busy_state_and_press_once(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """The runner's Previous, Next, Submit, Leave and page dots show busy on press.
+
+    A repeat press does nothing, and a page restored from the back/forward cache
+    shows no busy state. Chromium does not cache these pages (they are served
+    no-store), so the restore is a dispatched `pageshow` with `persisted` set.
+    """
+    page = logged_in_page
+    survey = _two_page_survey_course()
+    register_user_for_course(survey, logged_in_user)
+    posts: list[str] = []
+    page.on(
+        "request",
+        lambda request: posts.append(request.url) if request.method == "POST" else None,
+    )
+
+    # Next: both presses land before the browser leaves the page, so the second
+    # one finds the first already underway.
+    navigate_to_form(page, live_server, survey)
+    start_form(page)
+    answer_multiple_choice_question(page, "4")
+    page.get_by_label("What is your name?").fill("John Doe")
+    page.evaluate(RECORD_SUBMITS, False)
+    page.get_by_role("button", name="Next").evaluate(
+        "(button) => { button.click(); button.click(); }"
+    )
+    expect(page).to_have_url(re.compile(r"/fill_form/2$"))
+    page.wait_for_load_state()
+    submits = json.loads(page.evaluate("sessionStorage.getItem('submits')"))
+    assert submits == [
+        {"busy": True, "regionBusy": "true", "cancelled": False},
+        {"busy": True, "regionBusy": "true", "cancelled": True},
+    ], "Next marks itself busy once and cancels a repeat"
+    assert len(posts) == 1, "a repeat press of Next posts once"
+
+    # Previous and a page dot are links: the first press marks Previous, and a dot
+    # pressed meanwhile does nothing. Navigation is cancelled so the page can be read.
+    page.evaluate(
+        """() => document.addEventListener("click", (event) => {
+            if (event.target.closest("a[href]")) event.preventDefault();
+        })"""
+    )
+    previous = page.get_by_test_id("runner-previous-button")
+    dot = page.get_by_role("link", name="Page 1")
+    previous.click()
+    expect(previous).to_have_attribute("data-busy", "")
+    expect(previous.locator("[data-loading-label]")).to_be_visible()
+    expect(page.locator("#runner-page-form")).to_have_attribute("aria-busy", "true")
+    dot.click()
+    assert page.evaluate(BUSY_CONTROLS) == ["runner-previous-button"]
+
+    # A page restored from the cache shows no busy state and takes a press again;
+    # a `pageshow` that is not a restore changes nothing.
+    page.evaluate(PAGESHOW_RESTORED, False)
+    assert page.evaluate(BUSY_CONTROLS) == ["runner-previous-button"]
+    page.evaluate(PAGESHOW_RESTORED, True)
+    assert page.evaluate(BUSY_CONTROLS) == []
+    expect(page.locator("#runner-page-form")).not_to_have_attribute("aria-busy", "true")
+    dot.click()
+    assert page.evaluate(BUSY_CONTROLS) == ["Page 1"]
+    expect(dot).to_have_attribute("data-busy", "")
+    page.evaluate(PAGESHOW_RESTORED, True)
+
+    # Leave and save is a submit button: it shows busy the same way.
+    page.evaluate(RECORD_SUBMITS, True)
+    page.get_by_role("button", name="Exit test").click()
+    page.get_by_test_id("leave-and-save-button").click()
+    expect(page.get_by_test_id("leave-and-save-button")).to_have_attribute(
+        "data-busy", ""
+    )
+    page.evaluate(PAGESHOW_RESTORED, True)
+    assert page.evaluate(BUSY_CONTROLS) == []
+
+    # Submit goes through form.submit(), which fires no submit event: the page
+    # stands in for it so the busy look can be read, and a second press adds nothing.
+    page.evaluate(
+        """() => {
+            window.formSubmits = 0;
+            HTMLFormElement.prototype.submit = () => { window.formSubmits += 1; };
+        }"""
+    )
+    page.keyboard.press("Escape")
+    click_next(page)
+    dialog = page.get_by_role("dialog", name="Ready to submit?")
+    expect(dialog).to_be_visible()
+    # Found by test id: a busy button's name is its loading label, not "Submit".
+    submit = page.get_by_test_id("runner-submit-button")
+    submit.click()
+    expect(submit).to_have_attribute("data-busy", "")
+    expect(submit.locator("[data-loading-label]")).to_be_visible()
+    expect(page.locator("#runner-page-form")).to_have_attribute("aria-busy", "true")
+    assert page.evaluate("window.formSubmits") == 1
+    page.evaluate(PAGESHOW_RESTORED, True)
+    assert page.evaluate(BUSY_CONTROLS) == []
+
+
 def _timed_quiz_course(limit_minutes: int = 1) -> Course:
     """A timed quiz with two required multiple-choice questions."""
     form = FormFactory(

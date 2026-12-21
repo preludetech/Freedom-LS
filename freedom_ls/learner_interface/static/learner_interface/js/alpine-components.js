@@ -429,8 +429,11 @@ document.addEventListener("alpine:init", () => {
     //   x-on:keydown.escape.window="closeSubmitDialog"  on the dialog panel
     //   x-show="open"  x-cloak  on the dialog panel
     //   x-on:click="submit($refs.pageForm)"  x-bind:disabled="submitting"  on Submit
+    //   x-ref="submitButton"     on Submit (marked busy where it calls form.submit())
+    //   x-on:click="markBusy"    on Previous and each page dot
     Alpine.data("examRunnerForm", makeConfirmDialog({
         submitting: false,
+        leaving: false,
         answeredCount: 0,
         _answeredBase: 0,
         _formEl: null,
@@ -459,14 +462,18 @@ document.addEventListener("alpine:init", () => {
                 // exit endpoint and carrying formnovalidate. Leaving scores the
                 // attempt as it stands, so the required-checkbox gate — the JS
                 // stand-in for validation HTML cannot express — must let it past.
-                if (event.submitter?.formNoValidate) return;
-                if (this._revealMissingCheckboxGroups()) {
+                if (!event.submitter?.formNoValidate && this._revealMissingCheckboxGroups()) {
                     event.preventDefault();
                     // The examRunner listener runs in the capture phase, so it has
                     // already flagged this as a deliberate navigation. Nothing is
                     // navigating, so re-arm the unsaved-changes guard.
                     runnerNavigating = false;
+                    return;
                 }
+                // Busy is set on the submit event, not on the click: a click the
+                // browser's own validation or the checkbox gate above stops would
+                // leave the button busy with nothing navigating.
+                startLeaving(this, event, event.submitter, this._formEl);
             };
             if (this._formEl) {
                 this._formEl.addEventListener("input", this._recompute);
@@ -480,10 +487,12 @@ document.addEventListener("alpine:init", () => {
             // bfcache (e.g. back button), which does not re-run init().
             // Without this the button could come back disabled from a prior
             // submit attempt. Also clear the nav flag so the beforeunload
-            // guard is armed again on the restored page.
-            this._onPageShow = () => {
+            // guard is armed again on the restored page, and any busy look.
+            const clearBusy = clearBusyWhenRestored(this, this._formEl);
+            this._onPageShow = (event) => {
                 this.submitting = false;
                 runnerNavigating = false;
+                clearBusy(event);
             };
             window.addEventListener("pageshow", this._onPageShow);
         },
@@ -585,6 +594,13 @@ document.addEventListener("alpine:init", () => {
             this.$refs.nextButton.click();
         },
 
+        // Previous and the page dots are links: the first press marks the link busy,
+        // a repeat press is cancelled. Next and the Leave buttons are submit buttons
+        // and are marked on the form's submit event.
+        markBusy(event) {
+            startLeaving(this, event, event.currentTarget, this._formEl);
+        },
+
         // Guard against double-submit on slow networks.
         // formEl is the <form> element passed from the template via $refs.
         submit(formEl) {
@@ -594,6 +610,7 @@ document.addEventListener("alpine:init", () => {
             // form.submit() fires no submit event, so the examRunner capture
             // listener cannot catch this path; set the flag directly.
             runnerNavigating = true;
+            setControlBusy(this.$refs.submitButton, formEl);
             formEl.submit();
         },
     }));

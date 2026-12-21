@@ -31,7 +31,8 @@ Do NOT reuse c-form-page-link — it is a numbered link, not a dot.
         {% for page in page_links %}
             {% if page.is_accessible %}
                 <a href="{{ page.url }}"
-                   class="block size-2.5 rounded-pill
+                   x-on:click="markBusy"
+                   class="block size-2.5 rounded-pill [&[data-busy]]:opacity-40 [&[data-busy]]:animate-pulse
                           {% if page.is_current %}bg-primary{% else %}bg-border hover:bg-primary/40{% endif %}"
                    aria-label="Page {{ page.number }}{% if page.is_current %} (current){% endif %}"
                    {% if page.is_current %}aria-current="page"{% endif %}>
@@ -183,6 +184,8 @@ examRunnerForm scope (no intermediate x-data between them).
                                                   form="runner-page-form"
                                                   formaction="{{ submit_and_exit_url }}"
                                                   formnovalidate
+                                                  loading="true"
+                                                  loading_text="Loading..."
                                                   data-testid="leave-and-submit-button">
                                             Leave and submit
                                         </c-button>
@@ -197,6 +200,8 @@ examRunnerForm scope (no intermediate x-data between them).
                                                   form="runner-page-form"
                                                   formaction="{{ save_and_exit_url }}"
                                                   formnovalidate
+                                                  loading="true"
+                                                  loading_text="Loading..."
                                                   data-testid="leave-and-save-button">
                                             Leave and save
                                         </c-button>
@@ -379,11 +384,17 @@ examRunnerForm scope (no intermediate x-data between them).
 
                     {% comment %}Previous: plain GET link — does NOT save answers{% endcomment %}
                     {% if previous_page_url %}
-                        <a href="{{ previous_page_url }}"
-                           class="btn btn-ghost btn-sm w-full sm:w-auto flex items-center justify-center gap-2">
-                            <c-icon name="previous" class="size-5" />
+                        <c-button href="{{ previous_page_url }}"
+                                  variant="ghost"
+                                  size="small"
+                                  loading="true"
+                                  loading_text="Loading..."
+                                  icon_left="previous"
+                                  class="w-full sm:w-auto"
+                                  x-on:click="markBusy"
+                                  data-testid="runner-previous-button">
                             Previous
-                        </a>
+                        </c-button>
                     {% else %}
                         <div></div>
                     {% endif %}
@@ -396,13 +407,16 @@ examRunnerForm scope (no intermediate x-data between them).
                             Using form.submit() is triggered by this button being inside the form —
                             the <form> itself is the ancestor and this button is inside it.
                             {% endcomment %}
-                            <button type="submit"
-                                    form="runner-page-form"
-                                    x-ref="nextButton"
-                                    class="btn btn-primary btn-sm w-full sm:w-auto flex items-center justify-center gap-2">
+                            <c-button type="submit"
+                                      form="runner-page-form"
+                                      size="small"
+                                      loading="true"
+                                      loading_text="Loading..."
+                                      icon_right="next"
+                                      class="w-full sm:w-auto"
+                                      x-ref="nextButton">
                                 Next
-                                <c-icon name="next" class="size-5" />
-                            </button>
+                            </c-button>
                         {% else %}
                             {% comment %}
                             Final page. Real type="submit" targeting the page form so the
@@ -413,14 +427,17 @@ examRunnerForm scope (no intermediate x-data between them).
                             method). The examRunnerForm scope wraps both this button and the
                             dialog panel.
                             {% endcomment %}
-                            <button type="submit"
-                                    form="runner-page-form"
-                                    x-ref="nextButton"
-                                    class="btn btn-primary btn-sm w-full sm:w-auto flex items-center justify-center gap-2"
-                                    x-on:click.prevent="openSubmitDialog($el)">
+                            <c-button type="submit"
+                                      form="runner-page-form"
+                                      size="small"
+                                      loading="true"
+                                      loading_text="Loading..."
+                                      icon_right="next"
+                                      class="w-full sm:w-auto"
+                                      x-ref="nextButton"
+                                      x-on:click.prevent="openSubmitDialog($el)">
                                 Next
-                                <c-icon name="next" class="size-5" />
-                            </button>
+                            </c-button>
                         {% endif %}
                     </div>
 
@@ -497,6 +514,10 @@ examRunnerForm scope (no intermediate x-data between them).
                                 </c-button>
                                 <c-button variant="primary"
                                           type="button"
+                                          loading="true"
+                                          loading_text="Loading..."
+                                          x-ref="submitButton"
+                                          data-testid="runner-submit-button"
                                           x-on:click="submit($refs.pageForm)"
                                           x-bind:disabled="submitting">
                                     Submit
