@@ -24,11 +24,9 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.tests.helpers import (
+    PREVIEW_AVAILABLE,
     _content_action_url,
     organisation_admin_viewer,
-)
-from freedom_ls.educator_interface.tests.panels.course.test_content_preview import (
-    PREVIEW_AVAILABLE,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 

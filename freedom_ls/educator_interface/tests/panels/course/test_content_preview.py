@@ -39,6 +39,7 @@ from freedom_ls.educator_interface.panels.course.content_preview import (
     reference_rows,
 )
 from freedom_ls.educator_interface.tests.helpers import (
+    PREVIEW_AVAILABLE,
     _content_action_url,
     _get_document,
     _interface_url,
@@ -1648,14 +1649,6 @@ def test_a_user_with_no_role_cannot_open_the_course_details_preview(
     )
 
     assert response.status_code == 404
-
-
-PREVIEW_AVAILABLE = [
-    ("no_owner", True),
-    ("owned", True),
-    ("shared", True),
-    ("held", False),
-]
 
 
 def _topic_item_of(course: CourseModel) -> uuid.UUID:

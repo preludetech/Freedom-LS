@@ -85,6 +85,15 @@ class RoleHolderClient(Protocol):
     ) -> Client: ...
 
 
+#: Each way a course stands to an organisation, and whether it may be previewed there.
+PREVIEW_AVAILABLE = [
+    ("no_owner", True),
+    ("owned", True),
+    ("shared", True),
+    ("held", False),
+]
+
+
 def organisation_admin_viewer(organisation: Organisation) -> User:
     viewer = cast(User, UserFactory(staff=True))
     assign_object_role(viewer, organisation, "organisation_admin")
