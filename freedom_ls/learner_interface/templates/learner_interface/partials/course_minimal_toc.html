@@ -25,8 +25,9 @@
 {% endpartialdef %}
 
 {% partialdef content-icon %}
-    {% comment %} Type icon, coloured by status; status also announced via sr-only text. {% endcomment %}
-    <span class="shrink-0 {% if child.status == "BLOCKED" %}text-muted/50{% elif child.status == "COMPLETE" %}text-success{% elif child.status == "FAILED" %}text-error{% elif child.status == "CLOSED" or child.status == "PAUSED" %}text-muted{% elif child.status == "READY" or child.status == "IN_PROGRESS" %}text-primary{% else %}text-muted{% endif %}">
+    {% comment %} Type icon, coloured by status; status also announced via sr-only text. The box is one
+    line of the row's text tall, so the icon centres on the title's first line when the chip wraps. {% endcomment %}
+    <span class="shrink-0 flex items-center {% if text_size == "text-xs" %}h-4{% else %}h-5{% endif %} {% if child.status == "BLOCKED" %}text-muted/50{% elif child.status == "COMPLETE" %}text-success{% elif child.status == "FAILED" %}text-error{% elif child.status == "CLOSED" or child.status == "PAUSED" %}text-muted{% elif child.status == "READY" or child.status == "IN_PROGRESS" %}text-primary{% else %}text-muted{% endif %}">
         {% if child.type == "TOPIC" %}
             <c-icon name="topic" class="size-4" />
         {% elif child.type == "FORM" %}
@@ -113,7 +114,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                         <button x-on:click="toggleExpanded"
                                 x-bind:aria-expanded="expanded"
                                 class="flex items-center justify-between gap-2 w-full text-left hover:text-primary transition-colors cursor-pointer">
-                            <span class="flex items-center gap-2 flex-1 min-w-0">
+                            <span class="flex items-start gap-2 flex-1 min-w-0">
                                 {% with parent_counter=forloop.counter text_size="text-sm" counter_width="w-5" %}
                                     {% partial content-row-inner %}
                                 {% endwith %}
@@ -137,7 +138,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                             {% if child.children %}
                                 {% for part_child in child.children %}
                                     <li class="text-sm{% if part_child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
-                                        <div class="flex items-center gap-1 min-w-0">
+                                        <div class="flex items-start gap-1 min-w-0">
                                             {% with child=part_child parent_counter=forloop.parentloop.counter child_counter=forloop.counter text_size="text-xs" counter_width="w-8" %}
                                                 {% partial content-row-inner %}
                                             {% endwith %}
@@ -154,7 +155,7 @@ row id="<slug>" so a link can jump to it (set it on one outline per page, or the
                 {% else %}
                     {% comment %} Regular content item (Topic, Form, Course). {% endcomment %}
                     <li class="py-1.5{% if child.is_current %} bg-primary/10 -mx-1 px-1 rounded{% endif %}">
-                        <div class="flex items-center gap-2 min-w-0">
+                        <div class="flex items-start gap-2 min-w-0">
                             {% with parent_counter=forloop.counter text_size="text-sm" counter_width="w-5" %}
                                 {% partial content-row-inner %}
                             {% endwith %}
