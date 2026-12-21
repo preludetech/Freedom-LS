@@ -97,6 +97,7 @@ def test_course_page_buttons_are_only_preview_and_comment_triggers(
     )
     assert {button.get("aria-label") for button in buttons} == {
         "Preview course details page",
+        "Comment on the course",
         "Preview Intro",
         "Comment on Intro",
     }
@@ -395,15 +396,21 @@ def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -
         page_one.get("id"),
         page_two.get("id"),
     }
-    (survey_trigger,) = survey_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    (survey_trigger,) = survey_row.cssselect(
+        "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
+    )
     assert trigger_url(survey_trigger).endswith(f"?item={survey_item.pk}")
-    (page_trigger,) = page_one.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    (page_trigger,) = page_one.cssselect(
+        "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
+    )
     assert trigger_url(page_trigger).endswith(f"?item={survey_item.pk}&page={first.pk}")
     assert page_trigger.get("aria-label") == "Preview Survey: About you"
     assert page_one.cssselect("td")[2].text_content().strip() == "Page"
     assert page_two.cssselect("td .font-medium")[0].text_content().strip() == "Page 2"
     assert quiz_row.cssselect("button[aria-controls]") == []
-    (quiz_trigger,) = quiz_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    (quiz_trigger,) = quiz_row.cssselect(
+        "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
+    )
     assert "page=" not in str(trigger_url(quiz_trigger))
 
 
@@ -625,7 +632,7 @@ def test_the_count_cell_names_its_comments_for_a_screen_reader(
 
     panel = _course_content_panel(staff_client, course)
 
-    (cell,) = panel.cssselect("[data-testid='open-comments']")
+    (cell,) = panel.cssselect("table [data-testid='open-comments']")
     assert cell.get("aria-label") == "1 open comment"
 
 
@@ -640,6 +647,124 @@ def test_a_course_wide_comment_counts_on_the_course_details_row_only(
 
     assert counts["Course details"] == "1"
     assert counts["Intro"] == ""
+
+
+def _comment_buttons(panel: lxml.html.HtmlElement) -> set[str]:
+    return {
+        button.get("aria-label", "")
+        for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
+        if button.text_content().strip() == "Comment"
+    }
+
+
+@pytest.mark.django_db
+def test_comment_buttons_name_the_course_the_form_and_its_pages(
+    staff_client: Client,
+) -> None:
+    course = cast(CourseModel, CourseFactory())
+    survey = FormFactory(title="Survey")
+    FormPageFactory(form=survey, title="Only page", order=0)
+    ContentCollectionItemFactory(collection_object=course, child_object=survey, order=0)
+    long_form = FormFactory(title="Long form")
+    FormPageFactory(form=long_form, title="First", order=0)
+    FormPageFactory(form=long_form, title="Second", order=1)
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=long_form, order=1
+    )
+
+    panel = _course_content_panel(staff_client, course)
+
+    assert _comment_buttons(panel) == {
+        "Comment on the course",
+        "Comment on Survey",
+        "Comment on Long form",
+        "Comment on Long form: First",
+        "Comment on Long form: Second",
+    }
+
+
+@pytest.mark.django_db
+def test_a_retired_child_that_is_still_placed_keeps_its_comment_button(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(retired(TopicFactory(title="Gone")))
+
+    panel = _course_content_panel(staff_client, course)
+
+    assert "Comment on Gone" in _comment_buttons(panel)
+
+
+@pytest.mark.django_db
+def test_a_non_holders_quiz_rows_show_their_count_but_no_comment_button(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _available_course(organisation)
+    quiz = _quiz_form("Safety quiz", pages=2)
+    _place(course, quiz, 0)
+    _place(course, TopicFactory(title="Intro"), 1)
+    ContentCommentFactory(course=course, anchor=quiz)
+    ContentCommentFactory(course=course, anchor=quiz.pages.first())
+    client = _question_viewer_client(organisation, holds_role=False)
+
+    document = _get_document(
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+    )
+
+    panel = document.cssselect("section[data-panel='content']")[0]
+    assert _comment_buttons(panel) == {"Comment on the course", "Comment on Intro"}
+    counts = _comment_counts(panel)
+    assert (counts["Safety quiz"], counts["Page 1"], counts["Page 2"]) == ("1", "1", "")
+
+
+@pytest.mark.django_db
+def test_a_holders_quiz_rows_keep_their_comment_buttons(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _available_course(organisation)
+    _place(course, _quiz_form("Safety quiz", pages=2), 0)
+    client = _question_viewer_client(organisation, holds_role=True)
+
+    document = _get_document(
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+    )
+
+    panel = document.cssselect("section[data-panel='content']")[0]
+    assert {
+        "Comment on Safety quiz",
+        "Comment on Safety quiz: Page 1",
+        "Comment on Safety quiz: Page 2",
+    } <= _comment_buttons(panel)
+
+
+@pytest.mark.django_db
+def test_an_outline_card_shows_its_open_comment_count_only_above_zero(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(TopicFactory(title="Commented"))
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title="Quiet"), order=1
+    )
+    ContentCommentFactory(course=course, anchor=course.collection_items()[0].child)
+
+    panel = _course_content_panel(staff_client, course)
+
+    labels = {}
+    for card in panel.cssselect("li.panel-data-table-card"):
+        title = card.cssselect("[data-card-title]")[0].text_content()
+        for name in ("Commented", "Quiet"):
+            if name in title:
+                labels[name] = [
+                    (dt.text_content().strip(), dd.text_content().strip())
+                    for dt, dd in zip(
+                        card.cssselect("dl dt"), card.cssselect("dl dd"), strict=True
+                    )
+                ]
+    assert labels["Commented"] == [("Type", "Topic"), ("Comments", "1")]
+    assert labels["Quiet"] == [("Type", "Topic")]
 
 
 @pytest.mark.django_db
@@ -1542,7 +1667,9 @@ def test_the_course_content_table_opens_with_the_course_details_row(
     assert panel.cssselect("header button") == []
     first_row = _outline_rows(panel)[0]
     assert "Course details" in first_row.text_content()
-    (trigger,) = first_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    (trigger,) = first_row.cssselect(
+        "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
+    )
     assert trigger_url(trigger) == _course_details_preview_url(organisation, course)
     assert trigger.text_content().strip() == "Preview"
     assert trigger.get("aria-label") == "Preview course details page"
@@ -2768,9 +2895,11 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
         for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
     } == {
         "Preview course details page",
+        "Comment on the course",
         "Preview Intro",
         "Comment on Intro",
         "Preview Plain survey",
+        "Comment on Plain survey",
     }
 
 

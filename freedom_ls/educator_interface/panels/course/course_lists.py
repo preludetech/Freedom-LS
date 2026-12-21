@@ -23,12 +23,13 @@ from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
-from freedom_ls.form_engine.models import Form, FormStrategy
+from freedom_ls.form_engine.models import Form, FormPage, FormStrategy
 from freedom_ls.learner_management.capabilities import can_view_course_questions
 
 __all__ = [
     "CourseList",
     "all_collection_items",
+    "anchor_withheld",
     "course_list_items",
     "find_placement",
     "is_quiz",
@@ -107,18 +108,55 @@ def request_param(request: HttpRequest, name: str) -> str | None:
     return request.GET.get(name)
 
 
-def resolve_anchor(ctx: PanelContext, course_list: CourseList) -> Anchor:
-    """What a comment action acts on: the row its `item` parameter names,
-    found among the course's own placements. A missing, malformed or foreign
-    id, or a placement that is not a topic, is a 404."""
-    course = cast(Course, ctx.instance)
-    raw = request_param(ctx.request, "item")
+def anchor_withheld(request: HttpRequest, anchor: Anchor | None) -> bool:
+    """Whether `anchor` belongs to a quiz the viewer may not see the questions
+    of. Its comments may quote question detail, so they stay out of reach."""
+    form = anchor.form if isinstance(anchor, FormPage) else anchor
+    return is_quiz(form) and not may_view_questions(request)
 
-    def load() -> Anchor:
-        placement = find_placement(course, course_list, uuid_or_404(raw))
-        child = placement.child
-        if not isinstance(child, Topic):
+
+def _find_anchor(
+    course: Course,
+    course_list: CourseList,
+    item: str | None,
+    page: str | None,
+) -> Anchor | None:
+    if item is None:
+        if page is not None:
+            raise Http404
+        return None
+    child = find_placement(course, course_list, uuid_or_404(item)).child
+    if page is None:
+        if not isinstance(child, Topic | Form):
             raise Http404
         return child
+    if not isinstance(child, Form):
+        raise Http404
+    page_pk = uuid_or_404(page)
+    found = next(
+        (form_page for form_page in child.pages.all() if form_page.pk == page_pk), None
+    )
+    if found is None:
+        raise Http404
+    return found
 
-    return ctx.once(("comment_anchor", course.pk, course_list, raw), load)
+
+def resolve_anchor(ctx: PanelContext, course_list: CourseList) -> Anchor | None:
+    """What a comment action acts on, from the request's `item` and `page`
+    parameters: none of them is the course itself (None), `item` is the topic
+    or form of that placement, `item` with `page` is a page of that form.
+    A malformed or foreign id, a part, a page on a topic, a `part` parameter
+    and a quiz the viewer may not see the questions of are all a 404."""
+    course = cast(Course, ctx.instance)
+    if request_param(ctx.request, "part") is not None:
+        raise Http404
+    item = request_param(ctx.request, "item")
+    page = request_param(ctx.request, "page")
+
+    def load() -> Anchor | None:
+        anchor = _find_anchor(course, course_list, item, page)
+        if anchor_withheld(ctx.request, anchor):
+            raise Http404
+        return anchor
+
+    return ctx.once(("comment_anchor", course.pk, course_list, item, page), load)

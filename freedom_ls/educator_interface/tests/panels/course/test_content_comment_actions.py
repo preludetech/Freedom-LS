@@ -9,9 +9,11 @@ from typing import cast
 import lxml.html
 import pytest
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.test import Client
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_comments.models import ContentComment
@@ -22,13 +24,21 @@ from freedom_ls.content_engine.factories import (
     CourseReferencePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.educator_interface.tests.helpers import (
     PREVIEW_AVAILABLE,
     _content_action_url,
     organisation_admin_viewer,
 )
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+)
+from freedom_ls.form_engine.models import Form, FormPage, FormStrategy
+from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -233,3 +243,220 @@ def test_the_comment_is_attributed_to_the_signed_in_educator_and_their_organisat
 
     comment = ContentComment.objects.get()
     assert (comment.author, comment.organisation) == (educator, organisation)
+
+
+def _form_course(
+    *, pages: int = 2, strategy: str = FormStrategy.CATEGORY_VALUE_SUM
+) -> tuple[Course, Form, uuid.UUID, list[FormPage]]:
+    course = cast(Course, CourseFactory())
+    form = cast(
+        Form, FormFactory(title="Survey", strategy=strategy, slug=uuid.uuid4().hex)
+    )
+    form_pages = [
+        cast(FormPage, FormPageFactory(form=form, title=f"Page {n}", order=n))
+        for n in range(pages)
+    ]
+    for page in form_pages:
+        FormQuestionFactory(form_page=page)
+    item = ContentCollectionItemFactory(
+        collection_object=course, child_object=form, order=0
+    )
+    return course, form, cast(uuid.UUID, item.pk), form_pages
+
+
+def _stored_anchor(comment: ContentComment) -> tuple[int | None, uuid.UUID | None]:
+    return comment.content_type_id, comment.object_id
+
+
+def test_a_comment_with_no_parameters_is_on_the_course_itself(
+    staff_client: Client,
+) -> None:
+    course, _item = _topic_course()
+
+    opened = staff_client.get(_url(course), **HTMX)
+    saved = staff_client.post(
+        _url(course), {"reason": "error", "text": "Wrong dates.", "quote": ""}, **HTMX
+    )
+
+    assert opened.status_code == 200
+    assert f"Comment on {course.title}" in opened.content.decode()
+    assert saved.status_code == 204
+    comment = ContentComment.objects.get()
+    assert (comment.course, _stored_anchor(comment)) == (course, (None, None))
+
+
+def test_a_comment_on_a_form_row_is_stored_on_the_form(staff_client: Client) -> None:
+    course, form, item, _pages = _form_course(pages=1)
+
+    response = staff_client.post(_url(course), _valid(item), **HTMX)
+
+    assert response.status_code == 204
+    comment = ContentComment.objects.get()
+    assert _stored_anchor(comment) == (
+        ContentType.objects.get_for_model(Form).pk,
+        form.pk,
+    )
+
+
+def test_a_comment_on_a_page_row_is_stored_on_the_page_and_titled_with_it(
+    staff_client: Client,
+) -> None:
+    course, _form, item, pages = _form_course()
+    data = _valid(item, page=str(pages[1].pk))
+
+    opened = staff_client.get(f"{_url(course)}?item={item}&page={pages[1].pk}", **HTMX)
+    saved = staff_client.post(_url(course), data, **HTMX)
+
+    assert "Comment on Page 1" in opened.content.decode()
+    assert saved.status_code == 204
+    comment = ContentComment.objects.get()
+    assert _stored_anchor(comment) == (
+        ContentType.objects.get_for_model(FormPage).pk,
+        pages[1].pk,
+    )
+
+
+def test_the_form_opened_on_a_page_posts_the_same_item_and_page(
+    staff_client: Client,
+) -> None:
+    course, _form, item, pages = _form_course()
+
+    response = staff_client.get(
+        f"{_url(course)}?item={item}&page={pages[0].pk}", **HTMX
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert {
+        field.get("name"): field.get("value")
+        for field in document.cssselect("input[type=hidden]")
+        if field.get("name") in ("item", "page")
+    } == {"item": str(item), "page": str(pages[0].pk)}
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_a_part_parameter_is_a_404_never_a_course_wide_comment(
+    staff_client: Client, method: str
+) -> None:
+    course, _item = _topic_course()
+    part = CoursePartFactory()
+
+    response = (
+        staff_client.get(f"{_url(course)}?part={part.pk}", **HTMX)
+        if method == "get"
+        else staff_client.post(
+            _url(course),
+            {"part": str(part.pk), "reason": "error", "text": "x", "quote": ""},
+            **HTMX,
+        )
+    )
+
+    assert response.status_code == 404
+    assert ContentComment.objects.count() == 0
+
+
+def test_a_page_on_a_topic_is_a_404(staff_client: Client) -> None:
+    course, item = _topic_course()
+
+    response = staff_client.get(
+        f"{_url(course)}?item={item}&page={uuid.uuid4()}", **HTMX
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_page_with_no_item_is_a_404(staff_client: Client) -> None:
+    course, _form, _item, pages = _form_course()
+
+    response = staff_client.get(f"{_url(course)}?page={pages[0].pk}", **HTMX)
+
+    assert response.status_code == 404
+
+
+def test_a_page_of_another_form_is_a_404(staff_client: Client) -> None:
+    course, _form, item, _pages = _form_course()
+    _other_course, _other_form, _other_item, other_pages = _form_course()
+
+    response = staff_client.post(
+        _url(course), _valid(item, page=str(other_pages[0].pk)), **HTMX
+    )
+
+    assert response.status_code == 404
+    assert ContentComment.objects.count() == 0
+
+
+def _quiz_client(
+    organisation: Organisation,
+    logged_in_client: Callable[[User], Client],
+    *,
+    holds_role: bool,
+) -> Client:
+    user = cast(User, UserFactory(staff=True))
+    grantor = cast(User, UserFactory(superuser=True))
+    assign_role(grantor, user, "organisation_admin", organisation)
+    if holds_role:
+        assign_role(grantor, user, "question_bank_viewer", organisation)
+    return logged_in_client(user)
+
+
+def _quiz_in_available_course(
+    organisation: Organisation,
+) -> tuple[Course, uuid.UUID, list[FormPage]]:
+    course = cast(Course, CourseFactory(audience=CourseAudience.PUBLIC))
+    course.organisations.add(organisation)
+    form = FormFactory(title="Safety quiz", strategy=FormStrategy.QUIZ)
+    pages = [
+        cast(FormPage, FormPageFactory(form=form, title=f"Page {n}", order=n))
+        for n in range(2)
+    ]
+    item = ContentCollectionItemFactory(
+        collection_object=course, child_object=form, order=0
+    )
+    return course, cast(uuid.UUID, item.pk), pages
+
+
+def test_a_question_bank_viewer_comments_on_a_quiz_and_its_page(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, item, pages = _quiz_in_available_course(organisation)
+    client = _quiz_client(organisation, logged_in_client, holds_role=True)
+    url = _content_action_url(organisation, course, "add_content_comment")
+
+    on_quiz = client.post(url, _valid(item), **HTMX)
+    on_page = client.post(url, _valid(item, page=str(pages[0].pk)), **HTMX)
+
+    assert (on_quiz.status_code, on_page.status_code) == (204, 204)
+    assert ContentComment.objects.count() == 2
+
+
+@pytest.mark.parametrize("with_page", [False, True])
+def test_a_viewer_without_the_role_gets_a_404_on_a_quiz_for_get_and_post(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    with_page: bool,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, item, pages = _quiz_in_available_course(organisation)
+    client = _quiz_client(organisation, logged_in_client, holds_role=False)
+    url = _content_action_url(organisation, course, "add_content_comment")
+    extra = {"page": str(pages[0].pk)} if with_page else {}
+    query = "&".join(f"{k}={v}" for k, v in {"item": item, **extra}.items())
+
+    opened = client.get(f"{url}?{query}", **HTMX)
+    saved = client.post(url, _valid(item, **extra), **HTMX)
+
+    assert (opened.status_code, saved.status_code) == (404, 404)
+    assert ContentComment.objects.count() == 0
+
+
+def test_a_viewer_without_the_role_still_comments_on_the_course_itself(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, _item, _pages = _quiz_in_available_course(organisation)
+    client = _quiz_client(organisation, logged_in_client, holds_role=False)
+    url = _content_action_url(organisation, course, "add_content_comment")
+
+    response = client.post(url, {"reason": "error", "text": "Hi", "quote": ""}, **HTMX)
+
+    assert response.status_code == 204

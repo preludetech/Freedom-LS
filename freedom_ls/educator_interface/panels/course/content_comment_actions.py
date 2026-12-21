@@ -66,7 +66,8 @@ class AddContentCommentAction(_ContentCommentFormAction):
 
     def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
         anchor = resolve_anchor(ctx, self.course_list)
-        return f"Comment on {getattr(anchor, 'title', '')}"
+        title = cast(Course, ctx.instance).title if anchor is None else anchor.title
+        return f"Comment on {title}"
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         course = cast(Course, ctx.instance)
