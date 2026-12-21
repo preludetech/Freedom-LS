@@ -14,6 +14,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 from freedom_ls.accounts.models import User
 from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_comments.models import ContentComment
+from freedom_ls.content_comments.queries import comments_on
 from freedom_ls.content_engine.models import (
     Course,
     CourseCategory,
@@ -205,3 +206,47 @@ def test_a_second_run_adds_no_course_part_topic_or_form(qa_site: Site) -> None:
         Topic.objects.count(),
         Form.objects.count(),
     )
+
+
+def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
+    seeded_site: Site,
+) -> None:
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+    comments = ContentComment.objects.filter(course=course)
+    anchor_kinds = {
+        None if c.content_type is None else c.content_type.model for c in comments
+    }
+
+    assert anchor_kinds == {None, "coursepart", "topic", "form", "formpage"}
+    assert comments.count() == 9
+    assert ContentComment.objects.filter(course__slug=seed.DRAFT_SLUG).count() == 0
+    assert comments.filter(organisation__slug="northwind-logistics").count() == 1
+    assert max(c.replies.count() for c in comments) == 2
+
+
+def test_the_changed_and_retired_comments_report_their_markers(
+    seeded_site: Site,
+) -> None:
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+    reading = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-02_reading")
+    old = Topic._base_manager.get(slug=f"{seed.PREVIEW_SLUG}-06_old_reading")
+    welcome = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-01_welcome")
+
+    (changed,) = comments_on(course, reading)
+    (retired,) = comments_on(course, old)
+
+    assert old.is_retired
+    assert changed.content_changed
+    assert not changed.content_retired
+    assert retired.content_retired
+    assert not any(c.content_changed for c in comments_on(course, welcome))
+
+
+def test_the_course_is_shared_and_has_a_reference_part(seeded_site: Site) -> None:
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    assert [o.slug for o in course.shared_with.all()] == ["northwind-logistics"]
+    assert [r.course_part.title for r in course.reference_parts.all()] == [
+        "Style guide"
+    ]

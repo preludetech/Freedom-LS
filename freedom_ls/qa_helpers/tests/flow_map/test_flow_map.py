@@ -13,9 +13,11 @@ from django.apps import apps
 from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.db import connection
+from django.db.models import Model, QuerySet
 from django.test import Client
 
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.dev_tools.demo_organisations import NORTHWIND_LOGISTICS_SLUG
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import ensure_organisation
@@ -232,10 +234,20 @@ def row_counts() -> dict[str, int]:
     while the fixture that creates it runs."""
     tables = set(connection.introspection.table_names())
     return {
-        model._meta.label: model._base_manager.count()
+        model._meta.label: _countable_rows(model).count()
         for model in apps.get_models()
         if model._meta.db_table in tables
     }
+
+
+def _countable_rows(model: type[Model]) -> QuerySet[Model]:
+    """The rows of `model` a re-seed must not add. The audit log is append-only, so
+    the entries written for a seeded course's comments outlive the comments a re-seed
+    deletes and re-creates; those entries are left out."""
+    rows = model._base_manager.all()
+    if model is AuditLogEntry:
+        return rows.exclude(action__startswith="content_comment.")
+    return rows
 
 
 def rows_that_changed(before: dict[str, int]) -> dict[str, tuple[int, int]]:

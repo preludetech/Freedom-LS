@@ -13,6 +13,16 @@ organisation, with Northwind Logistics as the second organisation:
   Part "Further reading" / Feedback survey. Welcome holds a picture (a real
   uploaded PNG), a file download, a flashcard, a 10-column table and a code
   block with a 200-character line. Reading holds a content-link to Welcome.
+  Professional Communication belongs to Your Brand and is shared with Northwind
+  Logistics. It also holds a retired topic "Old reading" placed last, and a
+  reference part "Style guide" holding one topic, "Style rules".
+- Content comments on Professional Communication, written through the comment
+  services: one each on the course, the part "Giving feedback", Welcome, Feedback
+  survey, its page "Your feedback" and Module quiz; two replies on the
+  course comment; a comment on Reading whose
+  content the command then edits, so it reports a change; a comment on the
+  retired "Old reading"; and a comment on Welcome by Northwind's educator,
+  written after that educator exists.
 - "Customer Service Essentials" (published, no items).
 - "Professional Communication Redesign" (the preview course's shape, own copies of
   every child, ``table_of_contents_in_development=True``, published).
@@ -43,15 +53,22 @@ from PIL import Image, ImageDraw
 from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.db import transaction
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import ContentComment
+from freedom_ls.content_comments.models import (
+    Anchor,
+    ContentComment,
+    kind_of,
+)
+from freedom_ls.content_comments.services import add_comment, add_reply
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseCategoryFactory,
     CourseFactory,
     CoursePartFactory,
+    CourseReferencePartFactory,
     FileFactory,
     TopicFactory,
 )
@@ -129,6 +146,7 @@ ALL_SLUGS = (PREVIEW_SLUG, EMPTY_SLUG, DRAFT_SLUG, OTHER_SLUG)
 
 PICTURE_NAME = "communication-picture.png"
 HANDOUT_NAME = "communication-handout.pdf"
+HOME_EDUCATOR_EMAIL = "demodev@email.com"
 
 CODE_LINE = (
     "2026-11-10T09:15:42Z INFO request_id=7f3a9c21 path=/educator/organisations/"
@@ -564,6 +582,107 @@ def _build_outline(site: Site, course: Course) -> Built:
     return built
 
 
+def _add_review_content(site: Site, course: Course, built: Built) -> Topic:
+    """Add a retired topic placed last and a reference part holding one topic.
+    Returns the retired topic."""
+    prefix = course.slug
+    old = _topic(site, prefix, "06_old_reading", "Old reading", "Superseded reading.")
+    old.retired_at = timezone.now()
+    old.save(update_fields=["retired_at"])
+    built.items["Old reading"] = _place(site, course, old, 5)
+
+    style_guide = cast(
+        CoursePart,
+        CoursePartFactory(
+            title="Style guide",
+            slug=f"{prefix}-style-guide",
+            file_path=f"{prefix}/style_guide",
+            site=site,
+        ),
+    )
+    rules = _topic(site, prefix, "style_rules", "Style rules", "Prefer short words.")
+    _place(site, style_guide, rules, 0)
+    CourseReferencePartFactory(
+        course=course, course_part=style_guide, order=0, site=site
+    )
+    return old
+
+
+def _comment(
+    course: Course,
+    anchor: Anchor | None,
+    reason: str,
+    text: str,
+    author: User | None,
+    organisation: Organisation,
+) -> ContentComment:
+    return add_comment(
+        course=course,
+        anchor=anchor,
+        kind=kind_of(reason),
+        reason=reason,
+        text=text,
+        quote="",
+        author=author,
+        organisation=organisation,
+    )
+
+
+def _seed_comments(
+    site: Site, course: Course, built: Built, org: Organisation
+) -> list[str]:
+    """Comment on every kind of anchor, then change Reading so its comment
+    reports a change. Returns one output line per comment."""
+    author = User.objects.filter(email=HOME_EDUCATOR_EMAIL).first()
+    form_survey = cast(Form, built.items["Feedback survey"].child)
+    survey_page = FormPage._base_manager.get(form=form_survey, order=0)
+
+    def on(anchor: Anchor | None, reason: str, text: str) -> ContentComment:
+        return _comment(course, anchor, reason, text, author, org)
+
+    on_course = on(
+        None, "outdated", "The course description predates the new template."
+    )
+    on(built.items["Giving feedback"].child, "unclear", "Say who gives the feedback.")
+    welcome = on(
+        built.items["Welcome"].child, "broken_link_or_media", "The picture is blurry."
+    )
+    on(form_survey, "change", "Shorten the survey.")
+    on(survey_page, "addition", "Add a question about the pace.")
+    on(built.items["Module quiz"].child, "error", "Question 2 has two correct answers.")
+    reading = on(
+        built.items["Reading"].child, "unclear", "The second paragraph is vague."
+    )
+    on(
+        built.items["Old reading"].child,
+        "outdated",
+        "This topic was dropped from the source.",
+    )
+
+    add_reply(
+        comment=on_course,
+        text="I will update it this week.",
+        author=author,
+        organisation=org,
+    )
+    add_reply(
+        comment=on_course,
+        text="Thanks, ping me when it is done.",
+        author=author,
+        organisation=org,
+    )
+
+    reading_topic = cast(Topic, built.items["Reading"].child)
+    reading_topic.content += "\nA new closing paragraph.\n"
+    reading_topic.save(update_fields=["content"])
+    return [
+        f"Comment on the course: {on_course.pk} (two replies)",
+        f"Comment on Welcome: {welcome.pk}",
+        f"Comment on Reading: {reading.pk} (content changed)",
+        "Comments on the part, survey, survey page, quiz and 'Old reading' (retired)",
+    ]
+
+
 def _course(site: Site, title: str, slug: str, **fields: object) -> Course:
     return cast(
         Course,
@@ -634,7 +753,11 @@ def command(site_name: str) -> None:
             **_rich_fields(category),
         )
         preview.categories.add(category)
+        preview.organisations.set([home_org])
+        preview.shared_with.set([other_org])
         preview_built = _build_outline(site, preview)
+        _add_review_content(site, preview, preview_built)
+        comment_lines = _seed_comments(site, preview, preview_built, home_org)
 
         empty = _course(site, "Customer Service Essentials", EMPTY_SLUG)
 
@@ -692,6 +815,20 @@ def command(site_name: str) -> None:
         PASSWORD,
     )
 
+    other_educator = User.objects.get(email=OTHER_EDUCATOR_EMAIL)
+    welcome = preview_built.items["Welcome"].child
+    northwind_comment = _comment(
+        preview,
+        cast(Topic, welcome),
+        "change",
+        "Add a short summary for Northwind drivers.",
+        other_educator,
+        other_org,
+    )
+    comment_lines.append(
+        f"Comment on Welcome by {OTHER_EDUCATOR_EMAIL} (Northwind): {northwind_comment.pk}"
+    )
+
     click.secho("\n--- Course content preview ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     click.echo(
@@ -706,6 +843,12 @@ def command(site_name: str) -> None:
         for title, item in built.items.items():
             click.echo(f"  {label} item '{title}': {item.pk}")
     click.echo(f"  Northwind item 'Loading bay rules': {other_item.pk}")
+    click.echo(
+        "New rows: topic 'Old reading' (retired), part 'Style guide' with topic "
+        "'Style rules' (reference part), content comments:"
+    )
+    for line in comment_lines:
+        click.echo(f"  {line}")
     for course in (preview, empty, draft):
         click.echo(f"URL: /educator/organisations/{home_org.slug}/courses/{course.pk}")
     click.echo(
