@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
+from django_cotton.compiler_regex import CottonCompiler
 from playwright.sync_api import Page
-from pytest_django.fixtures import SettingsWrapper
 
-from django.template.loader import render_to_string
+from django.template import Context, Template
 
 from freedom_ls.base.tests.tailwind_build import build_fls_css_with_theme
 
 MIN_CONTRAST = 4.5
+_cotton_compiler = CottonCompiler()
+
+DISABLED_BUTTONS_MARKUP = """
+<div id="buttons" style="background-color: var(--color-surface); padding: 1rem">
+  <c-button id="primary" variant="primary" disabled="disabled">Primary</c-button>
+  <c-button id="secondary" variant="secondary" disabled="disabled">Secondary</c-button>
+  <c-button id="ghost" variant="ghost" disabled="disabled">Ghost</c-button>
+  <c-button id="link" variant="link" disabled="disabled">Link</c-button>
+  <c-button id="accent" variant="accent" disabled="disabled">Accent</c-button>
+  <c-button id="success" variant="success" disabled="disabled">Success</c-button>
+  <c-button id="error" variant="error" disabled="disabled">Error</c-button>
+  <a id="aria-primary" class="btn btn-primary" aria-disabled="true">Aria disabled</a>
+</div>
+"""
 BUTTON_IDS = [
     "primary",
     "secondary",
@@ -69,10 +81,9 @@ def _contrast(foreground: list[float], background: list[float]) -> float:
 
 
 @pytest.fixture
-def fixture_html(settings: SettingsWrapper) -> str:
-    templates = Path(__file__).parent / "templates"
-    settings.TEMPLATES[0]["DIRS"] = [templates]
-    return render_to_string("disabled_buttons.html")
+def fixture_html() -> str:
+    processed = _cotton_compiler.process(DISABLED_BUTTONS_MARKUP)
+    return Template(processed).render(Context())
 
 
 @pytest.fixture(params=["default", "first_class"])
