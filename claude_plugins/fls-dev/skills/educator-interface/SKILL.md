@@ -13,6 +13,8 @@ is particular to the educator pages built from it.
 
 ## Placement
 
+Anything scoped to an organisation, cohort, learner or registration has its screen here and no admin page: `Skill(fls-dev:admin-interface)` holds the rule and its exceptions.
+
 A control sits beside the thing it changes, as the brand's visual system says. On the educator
 instance pages that puts each action here:
 
@@ -30,6 +32,8 @@ instance pages that puts each action here:
 | A learner course page's Pause and policy panel | Pause course or Resume course (header), never both; a retired course offers only Resume course, while paused |
 | A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row; none of them on a retired course |
 | A learner course page's Extensions panel | Revoke on each extension not yet revoked, on a retired course too |
+| A learner course page's Automatic exits panel | None: a read-only list of the times the presence rule took the learner off a page of this run, newest first |
+| A learner course page's Form answers panel | The form's name opens the answers page for that sitting (full page only); one row per non-quiz sitting of this run, newest first |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
 | A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
@@ -37,7 +41,7 @@ instance pages that puts each action here:
 | A cohort's Courses tab, Deadlines column | Edit deadlines and Extend for cohort, on an active registration |
 | The selection bar of the Learners list and of a cohort's Learners tab | Extend deadlines, after the actions that came before it, so under More where the bar is full |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
-| The Organisation settings page | Two tabs. Profile: Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) |
+| The Organisation settings page | Two tabs. Profile: Name (the name field, Save in the card footer), Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) and Registration rules (a checkbox, Save registration rules in the card footer), the switch for the organisation's registration rules, contributed by `hr_attributes` |
 | A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
 | A cohort's Courses panel and a learner's Courses tab | Messaging settings on each registration's row: that registration's own override of the three flags |
 
@@ -121,7 +125,7 @@ learner's Courses tab and is not in the menu.
     refreshes only the table of a data table panel. Deadlines has one row per dated item, then the
     time limit, with where the date was set (Course default, Cohort or This learner). A revoked
     extension stays listed with a Revoked badge.
-  - **Learning time**: only on a course that records it, between Extensions and Quiz results. A
+  - **Learning time**: only on a course that records it, between Extensions and Automatic exits. A
     muted line under the heading says it counts active time on topics only, not idle time,
     paused time or quiz time. One row per topic the learner has opened, in course order,
     unfinished topics included, plus a part row for each course part with a minimum, placed
@@ -136,7 +140,12 @@ learner's Courses tab and is not in the menu.
       quiz with no cap shows the attempt count alone. When none are left it shows the at-risk
       flag's own "no attempts left" badge in place of "K left". A passed quiz shows the count only.
       `attempt_status_lines` (`panels/common/attempt_status.py`) is the one source of this wording.
-  - **Extra attempts**: between Quiz results and Completed items, only when the run has an extra
+  - **Automatic exits**: between Learning time and Quiz results, only once the run has one.
+  - **Form answers**: after Quiz results, only once the run has a non-quiz sitting. Each row
+    opens the answers page, drawn as "Submitted answers" says. Its answers load only for a viewer
+    who holds `view_course_questions`, on the page's own htmx request; each load and each file
+    download is recorded as a question view.
+  - **Extra attempts**: after Form answers and before Completed items, only when the run has an extra
     attempts entry. One row per quiz (Quiz, Extra attempts, Unused, Actions); child rows, newest
     first, one per entry: Given or Revoked, count, who, when, reason. Revoke extra attempts is in
     the quiz row's Actions cell. An earlier run's panel is read only.
@@ -325,7 +334,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   absent when no course has a minimum.
 - A learner course page has a "Back to <learner>" link, no header badge, and these panels:
   badges above four figures, then Pause and policy, Deadlines and Extensions for a viewer who holds
-  `view_deadlines`, Quiz results with every quiz row collapsed and a "N quizzes" footer,
+  `view_deadlines`, Automatic exits and Form answers when the run has any (Form answers after Quiz
+  results), Quiz results with every quiz row collapsed and a "N quizzes" footer,
   Completed items with its footer count. On a course with a minimum there is also a Learning time
   tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
   panel with its muted note, a first column headed "Item", one row per opened topic in course
