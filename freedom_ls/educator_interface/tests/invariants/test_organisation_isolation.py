@@ -1032,7 +1032,7 @@ class TestLearnerRegistrationIsolation:
         "path",
         [
             "__actions/register_for_course",
-            "__tabs/overview/__panels/registrations/__actions/deactivate_registration",
+            "__tabs/courses/__panels/courses/__actions/deactivate_registration",
         ],
     )
     def test_another_organisations_learner_answers_404(

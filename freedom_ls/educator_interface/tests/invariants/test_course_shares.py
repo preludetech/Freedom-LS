@@ -207,19 +207,21 @@ def test_revoking_a_share_makes_reactivating_a_registration_on_it_answer_422(
 
 
 @pytest.mark.django_db
-def test_revoking_a_share_takes_the_reactivate_trigger_off_the_registrations_card(
+def test_revoking_a_share_takes_the_reactivate_trigger_off_the_courses_tab(
     revoked_share: RevokedShare, logged_in_client: Callable[[User], Client]
 ):
     client = logged_in_client(organisation_admin_viewer(revoked_share.organisation))
 
-    document = _learner_page(client, revoked_share.learner, "overview")
+    document = _learner_page(client, revoked_share.learner, "courses")
 
     (row,) = [
         row
-        for row in document.cssselect("[data-testid='registration-row']")
+        for row in document.cssselect("table tbody tr")
         if "Individual" in row.text_content()
     ]
-    assert "Reactivate" not in row.text_content()
+    assert "Reactivate" not in [
+        button.text_content().strip() for button in row.cssselect("a, button")
+    ]
 
 
 @pytest.mark.django_db
@@ -234,10 +236,12 @@ def test_an_inactive_registration_on_an_available_course_still_offers_reactivate
     LearnerCourseRegistrationFactory(learner=learner, course=course, is_active=False)
     client = logged_in_client(organisation_admin_viewer(organisation))
 
-    document = _learner_page(client, learner, "overview")
+    document = _learner_page(client, learner, "courses")
 
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "Reactivate" in row.text_content()
+    (row,) = document.cssselect("table tbody tr")
+    assert "Reactivate" in [
+        button.text_content().strip() for button in row.cssselect("a, button")
+    ]
 
 
 @pytest.mark.django_db

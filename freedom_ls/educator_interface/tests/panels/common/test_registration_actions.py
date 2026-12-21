@@ -187,7 +187,7 @@ def _learner_ctx(
         request=request,
         instance=learner,
         base_url="/x",
-        name="registrations",
+        name="courses",
         config=LearnerConfig,
         reason="No longer needed",
     )

@@ -784,7 +784,7 @@ def _learner_register_url(organisation: Organisation, learner: Learner) -> str:
 def _learner_unregister_url(organisation: Organisation, learner: Learner) -> str:
     return _interface_url(
         organisation.slug,
-        f"learners/{learner.pk}/__tabs/overview/__panels/registrations"
+        f"learners/{learner.pk}/__tabs/courses/__panels/courses"
         "/__actions/deactivate_registration",
     )
 
@@ -792,7 +792,7 @@ def _learner_unregister_url(organisation: Organisation, learner: Learner) -> str
 def _learner_reregister_url(organisation: Organisation, learner: Learner) -> str:
     return _interface_url(
         organisation.slug,
-        f"learners/{learner.pk}/__tabs/overview/__panels/registrations"
+        f"learners/{learner.pk}/__tabs/courses/__panels/courses"
         "/__actions/reactivate_registration",
     )
 

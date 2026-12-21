@@ -314,7 +314,7 @@ class TestLearnerCoursesPanel:
             button.get("aria-label")
             for button in row.cssselect("td:last-child a, td:last-child button")
         ]
-        assert labels == ["Messaging settings for Geometry"]
+        assert labels == ["Deactivate Geometry", "Messaging settings for Geometry"]
 
     def test_the_course_cards_list_shows_no_list_markers(self, logged_in_client):
         """The theme bullets bare lists, so each course card had a stray marker."""
@@ -1451,3 +1451,312 @@ class TestDeadlinesOnTheCoursesTab:
 
         with django_assert_max_num_queries(len(queries)):
             _courses_panel_html(client, learner.organisation.slug, learner)
+
+
+def _action_labels(row: lxml.html.HtmlElement) -> list[str]:
+    """The accessible names of the buttons in a row's actions cell, in order."""
+    return [
+        str(button.get("aria-label") or button.text_content()).strip()
+        for button in row.cssselect("td:last-child a, td:last-child button")
+    ]
+
+
+def _card_action_labels(document: lxml.html.HtmlElement) -> list[list[str]]:
+    """The accessible names in each course card's footer, a card with none giving []."""
+    return [
+        [
+            str(button.get("aria-label") or button.text_content()).strip()
+            for button in card.cssselect(
+                "[data-item-footer] a, [data-item-footer] button"
+            )
+        ]
+        for card in document.cssselect("ul[data-row-cards] > li")
+    ]
+
+
+@pytest.mark.django_db
+class TestRegistrationActionsOnTheCoursesTab:
+    def test_a_current_individual_run_offers_every_registration_action_that_applies(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        assert _action_labels(row) == [
+            "Restart Algebra",
+            "Deactivate Algebra",
+            "Extend deadline for Algebra",
+            "Pause Algebra",
+            "Messaging settings for Algebra",
+        ]
+
+    def test_a_current_run_through_a_cohort_offers_restart_extend_and_pause_only(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        cohort = CohortFactory(organisation=organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        course = CourseFactory(title="Algebra")
+        registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        CourseProgressFactory(
+            learner=learner,
+            course=course,
+            learner_registration=None,
+            cohort_registration=registration,
+        )
+        client = logged_in_client(_org_admin(organisation))
+
+        (row,) = _rows(client, learner)
+
+        assert _action_labels(row) == [
+            "Restart Algebra",
+            "Extend deadline for Algebra",
+            "Pause Algebra",
+        ]
+
+    def test_a_paused_run_offers_resume_in_place_of_pause(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        CoursePauseFactory(course_progress=record)
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        labels = _action_labels(row)
+        assert "Resume Algebra" in labels
+        assert "Pause Algebra" not in labels
+
+    def test_a_paused_retired_course_offers_resume_but_no_extend_or_pause(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        course = CourseFactory(title="Algebra")
+        record = CourseProgressFactory(course=course)
+        CoursePauseFactory(course_progress=record)
+        retired(course)
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        assert _action_labels(row) == [
+            "Deactivate Algebra",
+            "Resume Algebra",
+            "Messaging settings for Algebra",
+        ]
+
+    def test_an_unpaused_retired_course_offers_neither_extend_nor_pause(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        course = CourseFactory(title="Algebra")
+        record = CourseProgressFactory(course=course)
+        retired(course)
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        assert _action_labels(row) == [
+            "Deactivate Algebra",
+            "Messaging settings for Algebra",
+        ]
+
+    def test_an_inactive_individual_registration_with_a_record_offers_reactivate_only(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        _deactivate(record.learner_registration)
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        assert _action_labels(row) == ["Reactivate Algebra"]
+
+    def test_an_inactive_individual_registration_without_a_record_offers_reactivate_only(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        registration = LearnerCourseRegistrationFactory(
+            course=CourseFactory(title="Algebra"), is_active=False
+        )
+        client = logged_in_client(_org_admin(registration.learner.organisation))
+
+        (row,) = _rows(client, registration.learner)
+
+        assert _action_labels(row) == ["Reactivate Algebra"]
+
+    def test_an_inactive_registration_of_a_course_the_organisation_cannot_use_offers_nothing(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        course = CourseFactory(title="Algebra")
+        course.organisations.set([OrganisationFactory()])
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=course, is_active=False
+        )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        (row,) = _rows(client, learner)
+
+        assert _action_labels(row) == []
+
+    def test_a_closed_cohort_registration_offers_no_action(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=True)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        rows = [
+            row
+            for row in _rows(client, earlier.learner)
+            if "Earlier run" in row.text_content()
+        ]
+
+        (earlier_row,) = rows
+        assert _action_labels(earlier_row) == []
+
+    def test_a_run_with_no_record_offers_no_deadline_action(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        registration = LearnerCourseRegistrationFactory(
+            course=CourseFactory(title="Algebra")
+        )
+        client = logged_in_client(_org_admin(registration.learner.organisation))
+
+        (row,) = _rows(client, registration.learner)
+
+        assert _action_labels(row) == [
+            "Restart Algebra",
+            "Deactivate Algebra",
+            "Messaging settings for Algebra",
+        ]
+
+    def test_a_completed_course_offers_no_deadline_action(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(
+            course=CourseFactory(title="Algebra"), completed_time=timezone.now()
+        )
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        (row,) = _rows(client, record.learner)
+
+        labels = _action_labels(row)
+        assert not [label for label in labels if label.startswith(("Extend", "Pause"))]
+
+    def test_an_earlier_run_offers_no_action(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        _current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert "Earlier run" in earlier_row.text_content()
+        assert _action_labels(earlier_row) == []
+
+    def test_the_viewers_own_learner_page_offers_no_deadline_action(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        viewer = cast(User, record.learner.user)
+        viewer.is_staff = True
+        viewer.save(update_fields=["is_staff"])
+        assign_object_role(viewer, record.learner.organisation, "organisation_admin")
+        client = logged_in_client(viewer)
+
+        (row,) = _rows(client, record.learner)
+
+        labels = _action_labels(row)
+        assert not [label for label in labels if label.startswith(("Extend", "Pause"))]
+
+    def test_a_row_with_no_action_has_no_card_footer_and_a_row_with_actions_has_one(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                client, earlier.learner.organisation.slug, earlier.learner
+            )
+        )
+
+        with_actions, without = _card_action_labels(document)
+        assert with_actions
+        assert without == []
+
+    def test_the_card_footer_holds_one_set_of_actions_in_one_actions_wrapper(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                client, record.learner.organisation.slug, record.learner
+            )
+        )
+
+        (footer,) = document.cssselect("ul[data-row-cards] [data-item-footer]")
+        assert len(footer.cssselect(".panel-data-table-actions")) == 1
+
+    def test_deactivating_an_active_individual_row_makes_the_registration_inactive(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+        (row,) = _rows(client, learner)
+        (trigger,) = [
+            button
+            for button in row.cssselect("a, button")
+            if button.get("aria-label") == "Deactivate Algebra"
+        ]
+
+        response = client.post(
+            trigger_url(trigger),
+            {"registration": str(record.learner_registration_id), "reason": ""},
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert response.status_code == 204
+        record.learner_registration.refresh_from_db()
+        assert record.learner_registration.is_active is False
+
+    def test_reactivating_an_inactive_individual_row_makes_the_registration_active(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        registration = LearnerCourseRegistrationFactory(
+            course=CourseFactory(title="Algebra"), is_active=False
+        )
+        client = logged_in_client(_org_admin(registration.learner.organisation))
+        (row,) = _rows(client, registration.learner)
+        (trigger,) = [
+            button
+            for button in row.cssselect("a, button")
+            if button.get("aria-label") == "Reactivate Algebra"
+        ]
+
+        response = client.post(
+            trigger_url(trigger),
+            {"registration": str(registration.pk), "reason": ""},
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert response.status_code == 204
+        registration.refresh_from_db()
+        assert registration.is_active is True
+
+    def test_the_overview_tab_holds_details_and_cohorts_only(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        record = CourseProgressFactory(course=CourseFactory(title="Algebra"))
+        client = logged_in_client(_org_admin(record.learner.organisation))
+
+        document = _learner_page(client, record.learner, "overview")
+
+        assert document.cssselect("[data-testid='registration-row']") == []
+        assert "Registrations" not in [
+            heading.text_content().strip() for heading in document.cssselect("h2")
+        ]

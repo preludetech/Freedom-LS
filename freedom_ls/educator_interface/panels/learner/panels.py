@@ -14,6 +14,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.queries import open_pauses_for
 from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.contributions import (
     LEARNER_REGISTRATION_ROW_ACTIONS,
@@ -31,11 +32,18 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.learner.actions import (
+    DeactivateRegistrationAction,
     EditLearnerNameAction,
+    ReactivateRegistrationAction,
     RegisterLearnerForCourseAction,
     ResendSetupEmailAction,
     RestartCourseAction,
     learner_state_actions,
+)
+from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    RegistrationExtendDeadline,
+    RegistrationPauseCourse,
+    RegistrationResumeCourse,
 )
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
 from freedom_ls.educator_interface.panels.learner.quick_view import (
@@ -48,7 +56,11 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.queries import learner_for_course, learner_status
+from freedom_ls.learner_management.queries import (
+    available_to_organisation_expression,
+    learner_for_course,
+    learner_status,
+)
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import inactive_registrations_for_learner
 from freedom_ls.reports.gather import (
@@ -142,6 +154,17 @@ class CourseTabRow:
     deadline_summary: DeadlineSummary | None
     # True when the panel contributes row actions the viewer may take.
     offers_contributed_actions: bool = False
+    # The registration actions below are set only when the viewer may take the action,
+    # so a row never renders an empty actions cell.
+    offers_deactivate: bool = False
+    # An inactive individual registration whose course the learner's organisation may
+    # still use; reactivating registers the learner again.
+    can_be_reactivated: bool = False
+    # The deadlines on the learner's unfinished record for this run can move.
+    can_extend: bool = False
+    can_pause: bool = False
+    # The learner's unfinished record for this run is paused.
+    is_paused: bool = False
 
     @property
     def course(self) -> Course:
@@ -154,6 +177,15 @@ class CourseTabRow:
         if not self.detail.is_active:
             return CourseRowKind.INACTIVE_REGISTRATION
         return CourseRowKind.EARLIER_RUN
+
+    @property
+    def can_deactivate(self) -> bool:
+        return (
+            self.offers_deactivate
+            and self.kind == CourseRowKind.CURRENT_RUN
+            and isinstance(self.registration, LearnerCourseRegistration)
+            and self.registration.is_active
+        )
 
     @property
     def individual_registration_pk(self) -> UUID | None:
@@ -170,7 +202,14 @@ class CourseTabRow:
     @property
     def has_actions(self) -> bool:
         """True when the row offers at least one row action."""
-        return self.restartable or self.individual_registration_pk is not None
+        return (
+            self.restartable
+            or self.individual_registration_pk is not None
+            or self.can_deactivate
+            or self.can_be_reactivated
+            or self.can_extend
+            or self.is_paused
+        )
 
 
 class LearnerCoursesPanel(Panel):
@@ -195,6 +234,11 @@ class LearnerCoursesPanel(Panel):
         return [
             RegisterLearnerForCourseAction(),
             RestartCourseAction(),
+            DeactivateRegistrationAction(),
+            ReactivateRegistrationAction(),
+            RegistrationExtendDeadline(),
+            RegistrationPauseCourse(),
+            RegistrationResumeCourse(),
             *(action_class() for action_class in LEARNER_REGISTRATION_ROW_ACTIONS),
         ]
 
@@ -216,19 +260,48 @@ class LearnerCoursesPanel(Panel):
         return resolved[course.pk]
 
     @staticmethod
-    def _deadline_summaries(
-        details: list[LearnerCourseDetail],
-    ) -> dict[UUID, DeadlineSummary]:
-        """The summary of each current run's record, in a fixed number of queries."""
+    def _current_records(details: list[LearnerCourseDetail]) -> list[CourseProgress]:
+        """The record of each current run, in one query."""
         record_ids = [
             detail.course_progress_id
             for detail in details
             if detail.run.is_current and detail.course_progress_id is not None
         ]
-        records = CourseProgress.objects.filter(pk__in=record_ids).select_related(
-            "site", "course"
+        return list(
+            CourseProgress.objects.filter(pk__in=record_ids).select_related(
+                "site", "course"
+            )
         )
-        return deadline_summaries(records, timezone.now())
+
+    @staticmethod
+    def _reactivatable_registration_ids(
+        learner: Learner,
+        details: list[LearnerCourseDetail],
+        by_registration: dict[
+            UUID, LearnerCourseRegistration | CohortCourseRegistration
+        ],
+    ) -> set[UUID]:
+        """The inactive individual registrations a reactivation may reach: those
+        whose course is available to the learner's organisation, in one query.
+        Reactivating registers the learner again, which an educator may do only
+        for such a course."""
+        inactive = {
+            detail.registration_id: by_registration[detail.registration_id].course_id
+            for detail in details
+            if not detail.is_active and detail.registration_id is not None
+        }
+        if not inactive:
+            return set()
+        available_courses = set(
+            Course.objects.filter(pk__in=inactive.values())
+            .filter(available_to_organisation_expression(learner.organisation))
+            .values_list("pk", flat=True)
+        )
+        return {
+            registration_id
+            for registration_id, course_id in inactive.items()
+            if course_id in available_courses
+        }
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
@@ -261,8 +334,37 @@ class LearnerCoursesPanel(Panel):
             ]
         }
         can_view_deadlines = can(request.user, VIEW_DEADLINES, learner)
-        summaries = self._deadline_summaries(details) if can_view_deadlines else {}
         context = super().get_context_data()
+        urls = cast("dict[str, str]", context["row_action_urls"])
+        # An educator never gets deadline actions on their own run.
+        deadline_actions_apply = request.user.pk != learner.user_id and any(
+            name in urls
+            for name in (
+                "registration_extend_deadline",
+                "registration_pause_course",
+                "registration_resume_course",
+            )
+        )
+        records = (
+            self._current_records(details)
+            if can_view_deadlines or deadline_actions_apply
+            else []
+        )
+        now = timezone.now()
+        summaries = deadline_summaries(records, now) if can_view_deadlines else {}
+        unfinished = {
+            record.pk: record
+            for record in records
+            if deadline_actions_apply and record.completed_time is None
+        }
+        paused_ids = (
+            set(open_pauses_for(unfinished.values(), now)) if unfinished else set()
+        )
+        reactivatable_ids = (
+            self._reactivatable_registration_ids(learner, details, by_registration)
+            if "reactivate_registration" in urls
+            else set()
+        )
         context["can_view_deadlines"] = can_view_deadlines
         context["inactive_status_badge"] = active_status_badge(False)
         context["learner_name"] = learner.user.display_name
@@ -270,17 +372,13 @@ class LearnerCoursesPanel(Panel):
             detail.learning_seconds is not None for detail in details
         )
         triggers = contributed_row_triggers(
-            self.available_actions,
-            LEARNER_REGISTRATION_ROW_ACTIONS,
-            cast("dict[str, str]", context["row_action_urls"]),
+            self.available_actions, LEARNER_REGISTRATION_ROW_ACTIONS, urls
         )
         context["contributed_row_triggers"] = triggers
         # Each course's detail beside who shares the course, when another
         # organisation owns it, and its individual registration's pk when a
         # contributed row action applies to the row.
-        restart_url = cast("dict[str, str]", context["row_action_urls"]).get(
-            "restart_course"
-        )
+        restart_url = urls.get("restart_course")
         rows: list[CourseTabRow] = []
         work_cohort_names: dict[UUID, str | None] = {}
         for detail in details:
@@ -298,12 +396,28 @@ class LearnerCoursesPanel(Panel):
                 and detail.cohort_name
                 == self._work_cohort_name(learner, course, work_cohort_names)
             )
+            record = unfinished.get(cast(UUID, detail.course_progress_id))
+            # A retired course is closed to deadline changes, and so is an inactive
+            # learner, but a paused run can always be resumed.
+            can_extend = (
+                record is not None and not course.is_retired and learner.is_active
+            )
+            is_paused = record is not None and record.pk in paused_ids
             rows.append(
                 CourseTabRow(
                     detail=detail,
                     registration=registration,
                     sharers=course.shared_by(request.organisation),
                     restartable=restartable,
+                    offers_deactivate="deactivate_registration" in urls,
+                    can_be_reactivated=(detail.registration_id in reactivatable_ids),
+                    can_extend=(can_extend and "registration_extend_deadline" in urls),
+                    can_pause=(
+                        can_extend
+                        and not is_paused
+                        and "registration_pause_course" in urls
+                    ),
+                    is_paused=is_paused and "registration_resume_course" in urls,
                     deadline_summary=(
                         summaries.get(detail.course_progress_id)
                         if detail.course_progress_id is not None

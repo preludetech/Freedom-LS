@@ -750,7 +750,7 @@ class SetDeadline(DeadlineActionMixin):
 
 
 class RegistrationRowDeadlineMixin(DeadlineActionMixin):
-    """Points a deadline action at a row of the learner's Registrations card. The row is a
+    """Points a deadline action at a row of the learner's Courses tab. The row is a
     registration of the learner, individual or through a cohort, and the record acted on is
     the learner's current run of that registration's course. A registration of anyone else,
     or one with no current record, is a 404."""
@@ -820,7 +820,7 @@ class RegistrationRowDeadlineMixin(DeadlineActionMixin):
 
 
 class RegistrationExtendDeadline(RegistrationRowDeadlineMixin, ExtendDeadline):
-    """Extend deadline from the Registrations card: the whole course or the time limit,
+    """Extend deadline from a row of the Courses tab: the whole course or the time limit,
     by days."""
 
     action_name = "registration_extend_deadline"

@@ -243,7 +243,7 @@ def test_a_contributed_learner_row_action_renders_only_on_current_individual_row
     LEARNER_REGISTRATION_ROW_ACTIONS.append(_StubRowAction)
     learner = LearnerFactory()
     current = LearnerCourseRegistrationFactory(learner=learner, course__title="Biology")
-    inactive = LearnerCourseRegistrationFactory(
+    LearnerCourseRegistrationFactory(
         learner=learner, course__title="Dormant", is_active=False
     )
     earlier = LearnerCourseRegistrationFactory(
@@ -257,5 +257,4 @@ def test_a_contributed_learner_row_action_renders_only_on_current_individual_row
 
     assert {t.get("aria-label") for t in triggers} == {"Stub row action for Biology"}
     assert all(str(current.pk) in str(trigger_url(t)) for t in triggers)
-    assert str(inactive.pk) not in html
     assert str(earlier.pk) not in html

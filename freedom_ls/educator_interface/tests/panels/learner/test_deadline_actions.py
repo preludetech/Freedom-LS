@@ -1223,7 +1223,7 @@ def test_a_cohort_admin_of_another_cohort_gets_404_on_set_deadline(
 
 @dataclass
 class CardPage:
-    """A learner's Registrations card and the deadline actions on it."""
+    """A learner's Courses tab and the registration deadline actions on its rows."""
 
     page: Page
     registration: LearnerCourseRegistration
@@ -1234,7 +1234,7 @@ class CardPage:
         return (
             _interface_url(
                 learner.organisation.slug,
-                f"learners/{learner.pk}/__tabs/overview/__panels/registrations/"
+                f"learners/{learner.pk}/__tabs/courses/__panels/courses/"
                 f"__actions/{action}",
             )
             + f"?registration={pk}"
@@ -1354,8 +1354,10 @@ def _retire_course(page: Page) -> None:
 
 def _card_text(client: Client, card: CardPage) -> str:
     learner = card.page.learner
-    url = _interface_url(learner.organisation.slug, f"learners/{learner.pk}")
-    (row,) = _get_document(client, url).cssselect("[data-testid=registration-row]")
+    url = _interface_url(
+        learner.organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+    )
+    (row,) = _get_document(client, url).cssselect("table tbody tr")
     return str(row.text_content())
 
 

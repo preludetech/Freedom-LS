@@ -76,9 +76,8 @@ def test_opening_a_learner_and_their_courses_tab(
 ) -> None:
     """Opening a learner from the list shows their Courses tab; the sidebar
     shows the educator's profile picture, then their initials once the file
-    is gone; and at every viewport the pages do not overflow and the
-    registration rows sit on the left edge of the Registrations heading (they
-    used to be indented by the default list margin)."""
+    is gone; and at every viewport the pages do not overflow, hold only boxes
+    on the canvas, and the Overview tab has no Registrations heading."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     learner = LearnerFactory(
@@ -105,7 +104,7 @@ def test_opening_a_learner_and_their_courses_tab(
     page.locator("#main-content").get_by_role(
         "link", name="Courses", exact=True
     ).click()
-    expect(page.get_by_text("Algebra")).to_be_visible()
+    expect(page.get_by_text("Algebra").locator("visible=true")).to_be_visible()
     expect(
         page.get_by_text("Nothing completed yet").locator("visible=true")
     ).to_be_visible()
@@ -127,25 +126,74 @@ def test_opening_a_learner_and_their_courses_tab(
         page.goto(learner_url)
         assert_no_horizontal_overflow(page)
 
+        assert_canvas_holds_only_boxes(page)
+
         page.goto(
             interface_url(live_server, organisation.slug, f"learners/{learner.pk}")
         )
-        heading = page.get_by_role("heading", name="Registrations", exact=True)
-        row = page.get_by_test_id("registration-row")
         expect(
-            row, f"registration row not shown at {viewport['width']}px"
-        ).to_be_visible()
-        heading_box = heading.bounding_box()
-        row_box = row.bounding_box()
-        assert heading_box is not None
-        assert row_box is not None
-        heading_left = heading_box["x"]
-        row_left = row_box["x"]
-        # Within a pixel: sub-pixel rounding is not an indent.
-        assert abs(row_left - heading_left) < 1, (
-            f"registration row at x={row_left}, heading at x={heading_left} "
-            f"at {viewport['width']}px"
-        )
+            page.get_by_role("heading", name="Registrations", exact=True),
+            f"Registrations heading shown on Overview at {viewport['width']}px",
+        ).to_have_count(0)
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
+
+
+def test_the_courses_tab_rows_hold_their_registration_actions_at_every_width(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The Courses tab is a table at 1440, and cards at 768, on a phone and
+    beside an open quick view; every row's registration actions stay inside the
+    viewport and the page never scrolls sideways."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(organisation=organisation)
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Algebra")
+    )
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Biology"), is_active=False
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    url = interface_url(
+        live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+    )
+    main = page.locator("#main-content")
+    table = main.get_by_role("table")
+    cards = main.locator("ul[data-row-cards]")
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(url)
+    expect(table, "table hidden at 1440px").to_be_visible()
+    expect(cards, "cards shown at 1440px without the quick view").to_be_hidden()
+    expect(table.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+    expect(table.get_by_role("link", name="Reactivate Biology")).to_be_visible()
+    assert_no_horizontal_overflow(page)
+    assert_canvas_holds_only_boxes(page)
+
+    main.get_by_role("row").filter(has_text="Algebra").locator(
+        "[hx-get*='__quick-view']"
+    ).click()
+    expect(page.get_by_text("Quick view", exact=True)).to_be_visible()
+    expect(cards, "cards hidden beside the quick view").to_be_visible()
+    expect(table, "table shown beside the quick view").to_be_hidden()
+    expect(cards.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+    expect(cards.get_by_role("link", name="Reactivate Biology")).to_be_visible()
+    assert_no_horizontal_overflow(page)
+    assert_canvas_holds_only_boxes(page)
+
+    for viewport in ({"width": 768, "height": 1024}, QA_VIEWPORTS[0]):
+        page.set_viewport_size(viewport)
+        page.goto(url)
+        expect(cards, f"cards hidden at {viewport['width']}px").to_be_visible()
+        expect(table, f"table shown at {viewport['width']}px").to_be_hidden()
+        expect(cards.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+        expect(cards.get_by_role("link", name="Reactivate Biology")).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
 
 
 def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(

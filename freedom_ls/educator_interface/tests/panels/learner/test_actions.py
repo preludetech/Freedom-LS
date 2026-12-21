@@ -1733,10 +1733,12 @@ def test_reregister_is_offered_on_an_inactive_individual_row_only(
     CohortCourseRegistrationFactory(cohort=cohort, is_active=False)
 
     triggers = _reregister_triggers(
-        staff_client, _interface_url(organisation.slug, f"learners/{learner.pk}")
+        staff_client,
+        _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/courses"),
     )
 
-    assert [t.split("?registration=")[1] for t in triggers] == [str(inactive.pk)]
+    # The Courses tab renders each row twice, as a table row and as a card.
+    assert {t.split("?registration=")[1] for t in triggers} == {str(inactive.pk)}
 
 
 @pytest.mark.django_db

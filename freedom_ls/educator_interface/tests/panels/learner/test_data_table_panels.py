@@ -1,7 +1,6 @@
 """The learner page's data table panels: educator_interface/panels/learner/data_table_panels.py.
 
-The Overview tab's Cohorts and Registrations cards, and the History tab with its
-CSV export.
+The Overview tab's Cohorts card, and the History tab with its CSV export.
 """
 
 from __future__ import annotations
@@ -28,8 +27,6 @@ from freedom_ls.audit_log.writer import (
 from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
-from freedom_ls.content_engine.models import Course
-from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     QUERY_BUDGET,
     _card_summary,
@@ -47,7 +44,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _who_choice_labels,
 )
 from freedom_ls.learner_management.factories import (
-    CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
@@ -65,12 +61,9 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
-from freedom_ls.learner_progress.factories import CourseProgressFactory
-from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.panel_triggers import trigger_url
-from freedom_ls.tests.retire import retire
 
 if TYPE_CHECKING:
     pass
@@ -91,127 +84,6 @@ def test_the_learner_cohorts_card_shows_the_join_date(staff_client: Client):
 
     (table,) = document.cssselect("#cohorts-table")
     assert "5 Mar 2024, 00:00" in " ".join(table.text_content().split())
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_names_an_individual_registration_individual(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "Individual" in row.text_content()
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_names_the_cohort_of_a_cohort_registration(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "via Evening group" in row.text_content()
-
-
-@pytest.mark.django_db
-def test_a_registration_rows_button_sits_in_the_rows_item_footer(
-    staff_client: Client,
-):
-    """The Deactivate button sat in the row's trailing slot beside the badge.
-
-    It belongs in the row's item footer under the title, and the badge stays
-    in the trailing slot, outside the footer.
-    """
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Geometry")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    (footer,) = row.cssselect("[data-item-footer]")
-    assert "Deactivate" in footer.text_content()
-    assert "Individual" not in footer.text_content()
-    assert not row.cssselect("[data-testid='registration-action-slot']")
-
-
-@pytest.mark.django_db
-def test_a_registration_row_without_an_action_has_no_item_footer(
-    staff_client: Client,
-):
-    """A cohort registration has no button, so its row renders no empty footer."""
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    cohort = CohortFactory(organisation=organisation)
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert not row.cssselect("[data-item-footer]")
-
-
-@pytest.mark.django_db
-def test_the_registrations_list_shows_no_list_markers(staff_client: Client):
-    """The theme bullets and indents bare lists, so the card's rows sat 24px in."""
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "list-none" in row.getparent().get("class").split()
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_shows_an_inactive_individual_registration_inactive(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Algebra"), is_active=False
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "Inactive" in row.text_content()
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_leaves_out_a_course_from_an_inactive_cohort(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    cohort = CohortFactory(organisation=organisation, is_active=False)
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    assert not document.cssselect("[data-testid='registration-row']")
 
 
 @pytest.mark.django_db
@@ -955,36 +827,6 @@ def test_a_learners_history_tab_shows_the_actors_picture(
     assert actor.profile_picture_url in sources
 
 
-@pytest.mark.django_db
-def test_the_registrations_card_marks_a_retired_course_with_a_retired_badge(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=retire(cast(Course, CourseFactory(title="Algebra")))
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    (badge,) = row.cssselect("[data-testid='retired-badge']")
-    assert badge.text_content().strip() == "Retired"
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_marks_a_live_course_with_no_retired_badge(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Algebra")
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    assert document.cssselect("[data-testid='retired-badge']") == []
-
-
 def _restarted_individual_learner() -> tuple[Learner, LearnerCourseRegistration]:
     """A learner whose individual registration was superseded by a restart."""
     learner = cast(Learner, LearnerFactory(organisation=OrganisationFactory()))
@@ -995,78 +837,6 @@ def _restarted_individual_learner() -> tuple[Learner, LearnerCourseRegistration]
     )
     restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
     return learner, earlier
-
-
-def _restarted_cohort_learner() -> Learner:
-    """A cohort learner whose cohort registration a restart closed."""
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-    course = CourseFactory(title="Algebra")
-    CohortCourseRegistrationFactory(cohort=cohort, course=course)
-    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
-    return learner
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_marks_a_superseded_individual_row_an_earlier_run_without_actions(
-    staff_client: Client,
-) -> None:
-    learner, earlier = _restarted_individual_learner()
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    rows = document.cssselect("[data-testid='registration-row']")
-    marked = [row for row in rows if "Earlier run" in row.text_content()]
-    (earlier_row,) = marked
-    assert "Active" not in earlier_row.text_content()
-    assert not earlier_row.cssselect("[data-item-footer]")
-    assert str(earlier.pk) not in lxml.html.tostring(earlier_row, encoding="unicode")
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_marks_a_closed_cohort_row_an_earlier_run_without_actions(
-    staff_client: Client,
-) -> None:
-    learner = _restarted_cohort_learner()
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    rows = document.cssselect("[data-testid='registration-row']")
-    (earlier_row,) = [row for row in rows if "via Evening group" in row.text_content()]
-    assert "Earlier run" in earlier_row.text_content()
-    assert not earlier_row.cssselect("[data-item-footer]")
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_shows_a_restart_registration_as_staff_restart_with_actions(
-    staff_client: Client,
-) -> None:
-    learner, _earlier = _restarted_individual_learner()
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    rows = document.cssselect("[data-testid='registration-row']")
-    (current_row,) = [row for row in rows if "Earlier run" not in row.text_content()]
-    text = " ".join(current_row.text_content().split())
-    assert "Individual" in text
-    assert "Started: Staff restart" in text
-    assert "Active" in text
-    assert "Deactivate" in current_row.cssselect("[data-item-footer]")[0].text_content()
-
-
-@pytest.mark.django_db
-def test_the_registrations_card_shows_an_ordinary_registration_without_a_start_label(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (row,) = document.cssselect("[data-testid='registration-row']")
-    assert "Started:" not in row.text_content()
 
 
 @pytest.mark.django_db
@@ -1161,8 +931,9 @@ def test_the_history_scope_line_pads_like_the_card_header(
 
 #: Ceiling for a cohort admin's learner Courses tab. A grants load per can()
 #: call, in place of one per read request, costs 64. It includes the deadline summary
-#: reads and the two reads for the learner's inactive registrations.
-COHORT_ADMIN_COURSES_TAB_BUDGET = 49
+#: reads, the two reads for the learner's inactive registrations and the permission
+#: checks of the registration actions.
+COHORT_ADMIN_COURSES_TAB_BUDGET = 50
 
 
 @pytest.mark.django_db
@@ -1179,87 +950,6 @@ def test_a_cohort_admins_learner_courses_tab_stays_within_budget(
         response = client.get(url)
 
     assert response.status_code == 200
-
-
-def _footer_labels(row: lxml.html.HtmlElement) -> list[str]:
-    return [
-        " ".join(str(button.text_content()).split())
-        for button in row.cssselect("[data-item-footer] a, [data-item-footer] button")
-    ]
-
-
-@pytest.mark.django_db
-def test_the_current_run_row_shows_extend_and_pause_then_resume_once_paused(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    record = CourseProgressFactory(learner=learner, course=CourseFactory())
-
-    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
-        "[data-testid='registration-row']"
-    )
-    assert "Extend deadline" in _footer_labels(row)
-    assert "Pause course" in _footer_labels(row)
-    assert "Resume course" not in _footer_labels(row)
-
-    CoursePauseFactory(course_progress=record)
-
-    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
-        "[data-testid='registration-row']"
-    )
-    assert "Extend deadline" in _footer_labels(row)
-    assert "Resume course" in _footer_labels(row)
-    assert "Pause course" not in _footer_labels(row)
-
-
-@pytest.mark.django_db
-def test_an_earlier_run_row_shows_no_deadline_actions(staff_client: Client) -> None:
-    learner, _earlier = _restarted_individual_learner()
-    CourseProgressFactory(
-        learner=learner,
-        course=LearnerCourseRegistration.objects.get(
-            learner=learner, superseded_at__isnull=False
-        ).course,
-        learner_registration=LearnerCourseRegistration.objects.get(
-            learner=learner, superseded_at__isnull=False
-        ),
-    )
-
-    rows = _learner_page(staff_client, learner, "overview").cssselect(
-        "[data-testid='registration-row']"
-    )
-    (earlier_row,) = [row for row in rows if "Earlier run" in row.text_content()]
-    assert not earlier_row.cssselect("[data-item-footer]")
-
-
-@pytest.mark.django_db
-def test_a_row_without_a_record_shows_no_deadline_actions(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    record = CourseProgressFactory(learner=learner, course=CourseFactory())
-    CourseProgress.objects.filter(pk=record.pk).delete()
-
-    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
-        "[data-testid='registration-row']"
-    )
-    assert "Extend deadline" not in _footer_labels(row)
-    assert "Pause course" not in _footer_labels(row)
-
-
-@pytest.mark.django_db
-def test_a_completed_course_row_shows_no_deadline_actions(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    CourseProgressFactory(
-        learner=learner, course=CourseFactory(), completed_time=timezone.now()
-    )
-
-    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
-        "[data-testid='registration-row']"
-    )
-    assert "Extend deadline" not in _footer_labels(row)
 
 
 @pytest.mark.django_db

@@ -21,14 +21,13 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
-| A learner's Courses tab | Register for a course (header); Restart course on each current run's row: the one registration the learner's work on that course is recorded under (not on another cohort's row for the same course, an earlier run's row or a retired course's row, which shows the Retired badge) |
+| A learner's Courses tab | Register for a course (header); on each row, the actions that apply to its registration. Restart course on each current run's row: the one registration the learner's work on that course is recorded under (not on another cohort's row for the same course, an earlier run's row or a retired course's row, which shows the Retired badge). Deactivate on an active individual run's row, Reactivate on an inactive individual registration's row. On the row the learner's unfinished current run came through, individual or cohort, Extend deadline and Pause course or Resume course (a retired course offers only Resume course, and only while paused) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner course page's Quiz results table | Give extra attempts, in an Actions column on each quiz row (an attempt row's cell is empty; the card shows it in its footer), on a quiz with a cap in the learner's current run, for a viewer who is not the learner |
 | An attempt review's Summary panel | Give extra attempts (same offer rules, for the sitting's own run and quiz) |
 | A learner course page's Extra attempts panel | Revoke extra attempts on a quiz row while the learner has unused extra attempts, on the current run only |
 | An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
-| A learner's Registrations card (Overview tab) | Deactivate / Reactivate a registration; on the row the learner's unfinished current run came through, Extend deadline and Pause course or Resume course (a retired course offers only Resume course, and only while paused) |
 | A learner course page's Pause and policy panel | Pause course or Resume course (header), never both; a retired course offers only Resume course, while paused |
 | A learner course page's Deadlines panel | Extend deadline (header, opening on the whole course); Extend deadline and Set deadline on each row; none of them on a retired course |
 | A learner course page's Extensions panel | Revoke on each extension not yet revoked, on a retired course too |

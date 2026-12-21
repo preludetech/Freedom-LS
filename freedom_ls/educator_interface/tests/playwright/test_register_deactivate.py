@@ -84,6 +84,45 @@ def test_registering_then_unregistering_a_cohort_from_the_courses_tab(
     ).to_have_count(1)
 
 
+def test_deactivating_then_reactivating_a_learner_registration_from_the_courses_tab(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(organisation=organisation)
+    registration = LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Algebra")
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+        )
+    )
+    modal = page.locator("#app-modal")
+    row = page.locator("#main-content").get_by_role("row").filter(has_text="Algebra")
+
+    row.get_by_role("link", name="Deactivate Algebra", exact=True).click()
+    modal.get_by_role("button", name="Deactivate", exact=True).click()
+
+    expect(modal).to_be_hidden()
+    expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
+    registration.refresh_from_db()
+    assert registration.is_active is False
+
+    row.get_by_role("link", name="Reactivate Algebra", exact=True).click()
+    modal.get_by_role("button", name="Reactivate", exact=True).click()
+
+    expect(modal).to_be_hidden()
+    expect(row.get_by_text("Inactive", exact=True)).to_have_count(0)
+    registration.refresh_from_db()
+    assert registration.is_active is True
+
+
 def test_deactivating_a_learner_registration_with_javascript_off(
     live_server: LiveServer,
     browser: Browser,

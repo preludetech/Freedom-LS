@@ -349,7 +349,7 @@ class DeactivateRegistrationAction(
     EducatorReasonMixin, LearnerRegistrationDeactivation
 ):
     """Deactivates one of the learner's active individual registrations, from
-    the registrations card, where it renders per row and never as a footer
+    a row of the Courses tab, where it renders per row and never as a footer
     button."""
 
     def registration_scope(
@@ -362,7 +362,7 @@ class DeactivateRegistrationAction(
 
 class ReactivateRegistrationAction(LearnerRegistrationReactivation):
     """Reactivates one of the learner's inactive individual registrations, from
-    the registrations card, where it renders per row."""
+    a row of the Courses tab, where it renders per row."""
 
     def registration_scope(
         self, ctx: PanelContext

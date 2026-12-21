@@ -20,7 +20,6 @@ from freedom_ls.educator_interface.panels.learner.actions import (
 from freedom_ls.educator_interface.panels.learner.data_table_panels import (
     LearnerCohortsPanel,
     LearnerHistoryPanel,
-    LearnerRegistrationsPanel,
 )
 from freedom_ls.educator_interface.panels.learner.messages import (
     LearnerMessagesStack,
@@ -53,7 +52,6 @@ class LearnerOverviewStack(PanelStack):
     children = {
         "details": LearnerDetailsPanel,
         "cohorts": LearnerCohortsPanel,
-        "registrations": LearnerRegistrationsPanel,
     }
 
 
