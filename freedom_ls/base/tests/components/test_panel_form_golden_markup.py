@@ -156,10 +156,10 @@ class="btn btn-primary "
 
 
 
-<span class="inline-flex items-center gap-2 [.htmx-request_&]:hidden">
+<span class="inline-flex items-center gap-2 [.htmx-request_&]:hidden [[data-busy]_&]:hidden">
                     Save
                 </span>
-<span class="hidden [.htmx-request_&]:inline-flex [.htmx-request_&]:items-center [.htmx-request_&]:gap-2">
+<span class="hidden [.htmx-request_&]:inline-flex [.htmx-request_&]:items-center [.htmx-request_&]:gap-2 [[data-busy]_&]:inline-flex [[data-busy]_&]:items-center [[data-busy]_&]:gap-2">
 
 
 

@@ -17,6 +17,11 @@ When the page sets player_state_headers, the wrapper sends them on every boosted
 server can answer a step between items of the course with the changed rows only. A full-page
 response refreshes them. htmx merges them with the body's CSRF hx-headers.
 
+Every boosted request syncs on #player-status with "drop", so a press made while a step is in flight
+sends nothing. That element sits outside every swap, so the queue outlives the swapped column. The
+buttons inside carry c-button's loading prop: the playerSteps component marks the pressed control
+busy (data-busy) for the span of the request.
+
 Only wrap the navigation controls and the outline, never the markdown content:
 content links must stay un-boosted (they may point off-site). Course detail's
 outline is left unwrapped, so its links stay full-page.
@@ -34,6 +39,7 @@ Usage:
      hx-select="#interface-main"
      hx-swap="outerHTML show:window:top"
      hx-select-oob="#course-toc-region"
+     hx-sync="#player-status:drop"
      {% if player_state_headers %}hx-headers='{{ player_state_headers }}'{% endif %}>
     {{ slot }}
 </div>

@@ -49,7 +49,7 @@
         <span class="font-semibold text-on-surface" aria-current="page">{{ child.title }}</span>
     {% elif child.url %}
         <a href="{{ child.url }}"
-           class="text-muted hover:text-primary no-underline">{{ child.title }}</a>
+           class="text-muted hover:text-primary no-underline [&[data-busy]]:opacity-60 [&[data-busy]]:animate-pulse">{{ child.title }}</a>
     {% else %}
         <span class="text-muted">{{ child.title }}</span>
     {% endif %}

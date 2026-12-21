@@ -17,7 +17,14 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from playwright.sync_api import FloatRect, Locator, Page, ViewportSize, expect
+from playwright.sync_api import (
+    FloatRect,
+    Locator,
+    Page,
+    Route,
+    ViewportSize,
+    expect,
+)
 from pytest_django.live_server_helper import LiveServer
 
 from django.apps import apps
@@ -1751,3 +1758,91 @@ def test_a_step_swaps_only_the_changed_outline_rows(
     expect(page).to_have_title(re.compile("Alpha One"))
 
     assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
+
+
+HELD_STEP_BODY = '<div id="interface-main">The step failed.</div>'
+
+
+def _hold_boosted_requests(page: Page) -> list[Route]:
+    """Hold every htmx request the page makes, returning the list the held routes join."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        if route.request.headers.get("hx-request") == "true":
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(re.compile(r"/outline-course/"), hold)
+    return held
+
+
+def _assert_player_idle(page: Page, control: Locator) -> None:
+    expect(control).not_to_have_attribute("data-busy", "")
+    expect(control).not_to_have_attribute("aria-disabled", "true")
+    expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
+    expect(page.locator("#player-status")).to_have_text("")
+
+
+def test_a_player_control_shows_busy_until_its_request_ends(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """Next shows the busy look at once, a second press sends nothing, and a failure clears it."""
+    page = logged_in_page
+    course = _outline_course(logged_in_user)
+    page.goto(_item_url(live_server, course, 1))
+    page.wait_for_load_state()
+    held = _hold_boosted_requests(page)
+    # Its accessible name becomes "Loading..." while busy, so find it by its form name.
+    next_button = page.locator("button[name=mark_complete]")
+
+    next_button.click()
+
+    expect(next_button).to_have_attribute("data-busy", "")
+    expect(next_button).to_have_attribute("aria-disabled", "true")
+    expect(next_button.get_by_text("Loading...")).to_be_visible()
+    expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
+    expect(page.locator("#player-status")).to_have_text("Loading")
+
+    next_button.click(force=True)
+    page.wait_for_timeout(300)
+    assert len(held) == 1
+
+    held[0].fulfill(status=500, body=HELD_STEP_BODY)
+    _assert_player_idle(page, next_button)
+    page.unroute(re.compile(r"/outline-course/"))
+
+    held = _hold_boosted_requests(page)
+    next_button.click()
+    expect(next_button).to_have_attribute("data-busy", "")
+    held[0].abort()
+    _assert_player_idle(page, next_button)
+    page.unroute(re.compile(r"/outline-course/"))
+
+
+def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """The pressed outline link pulses while its step loads, and the state clears on arrival."""
+    page = logged_in_page
+    course = _outline_course(logged_in_user)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    for topic in course.viewable_items()[:2]:
+        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    page.goto(_item_url(live_server, course, 1))
+    page.wait_for_load_state()
+    held = _hold_boosted_requests(page)
+    outline = page.locator("#course-toc-region")
+    link = outline.get_by_role("link", name="Topic Three")
+
+    link.click()
+
+    expect(link).to_have_attribute("data-busy", "")
+    expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
+
+    held[0].continue_()
+    expect(page.get_by_role("heading", name="Topic Three", level=1)).to_be_visible()
+    expect(page.locator("[data-busy]")).to_have_count(0)
+    expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
+    expect(page.locator("#player-status")).to_have_text("")
+    page.unroute(re.compile(r"/outline-course/"))

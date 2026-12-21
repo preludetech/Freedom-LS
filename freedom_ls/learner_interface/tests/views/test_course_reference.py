@@ -1020,3 +1020,27 @@ def test_reference_pages_send_no_player_state(
 
     assert page.cssselect("[hx-boost='true']")
     assert not [e for e in page.cssselect("[hx-boost='true']") if e.get("hx-headers")]
+
+
+@pytest.mark.django_db
+def test_reference_previous_and_next_show_the_busy_label_and_sync(
+    mock_site_context: Site,
+) -> None:
+    course: Course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+    part = _reference_part(
+        course,
+        TopicFactory(slug="ref-a"),
+        TopicFactory(slug="ref-b"),
+        TopicFactory(slug="ref-c"),
+    )
+    client, _user = _registered_client(course)
+
+    page = _page(client.get(_topic_url(course, part, "ref-b")))
+
+    controls = page.cssselect("#interface-main a.btn")
+    assert len(controls) == 2
+    for control in controls:
+        assert control.cssselect('span[data-loading-label="Loading..."]')
+        [wrapper] = [a for a in control.iterancestors() if a.get("hx-boost") == "true"]
+        assert wrapper.get("hx-sync") == "#player-status:drop"

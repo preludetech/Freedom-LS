@@ -209,10 +209,10 @@ would mean restructuring the grid, and would put the footer back inside
 {% endblock navigation_content %}
 
 {% comment %}
-Live region for player steps. It sits outside #interface-main and #course-toc-region, so no
+Live region for player steps, and the hx-sync element of every player control. It sits outside #interface-main and #course-toc-region, so no
 boosted swap replaces it and the component on it outlives every step.
 {% endcomment %}
 {% block overlays %}
     {{ block.super }}
-    <div id="player-status" x-data="playerSteps" x-on:htmx:before-request.document="rememberOutlineStep" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
+    <div id="player-status" x-data="playerSteps" x-on:htmx:before-request.document="markBusy" x-on:htmx:after-request.document="clearBusy" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
 {% endblock overlays %}

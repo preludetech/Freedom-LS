@@ -9,10 +9,12 @@ from django.template import Context, Template
 _cotton_compiler = CottonCompiler()
 
 # The two loading states are driven from the `.htmx-request` class HTMX puts on
-# the ancestor that triggered the request, reached with a descendant variant on
-# each span.
+# the ancestor that triggered the request, or from a `data-busy` attribute a
+# script sets on the control, reached with a descendant variant on each span.
 IDLE_STATE = "[.htmx-request_&]:hidden"
 BUSY_STATE = "[.htmx-request_&]:inline-flex"
+IDLE_STATE_BUSY_ATTRIBUTE = "[[data-busy]_&]:hidden"
+BUSY_STATE_BUSY_ATTRIBUTE = "[[data-busy]_&]:inline-flex"
 
 
 class TestButtonLoadingProp:
@@ -33,6 +35,11 @@ class TestButtonLoadingProp:
         result = self._render('<c-button loading="true">Save</c-button>')
         assert IDLE_STATE in result
         assert BUSY_STATE in result
+
+    def test_loading_states_also_follow_a_data_busy_attribute(self) -> None:
+        result = self._render('<c-button loading="true">Save</c-button>')
+        assert IDLE_STATE_BUSY_ATTRIBUTE in result
+        assert BUSY_STATE_BUSY_ATTRIBUTE in result
 
     def test_loading_default_text_shows_default_loading_text(self) -> None:
         result = self._render('<c-button loading="true">Save</c-button>')

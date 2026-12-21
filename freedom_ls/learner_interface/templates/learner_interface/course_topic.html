@@ -33,40 +33,40 @@
                         {% csrf_token %}
                         {% if is_last_item %}
                             {% if learning_time_shortfall %}
-                                <c-button type="submit" name="mark_complete" icon_left="check" size="small"
+                                <c-button loading="true" loading_text="Loading..." type="submit" name="mark_complete" icon_left="check" size="small"
                                           disabled="disabled" id="learning-time-next" aria_describedby="learning-time-reason">
                                     Finish Course
                                 </c-button>
                             {% else %}
-                                <c-button type="submit" name="mark_complete" icon_left="check" size="small">
+                                <c-button loading="true" loading_text="Loading..." type="submit" name="mark_complete" icon_left="check" size="small">
                                     Finish Course
                                 </c-button>
                             {% endif %}
                         {% elif learning_time_shortfall %}
-                            <c-button type="submit" name="mark_complete" icon_right="next" size="small"
+                            <c-button loading="true" loading_text="Loading..." type="submit" name="mark_complete" icon_right="next" size="small"
                                       disabled="disabled" id="learning-time-next" aria_describedby="learning-time-reason">
                                 Next
                             </c-button>
                         {% else %}
-                            <c-button type="submit" name="mark_complete" icon_right="next" size="small">
+                            <c-button loading="true" loading_text="Loading..." type="submit" name="mark_complete" icon_right="next" size="small">
                                 Next
                             </c-button>
                         {% endif %}
                     </form>
                 {% elif next_url %}
-                    <c-button href="{{ next_url }}" icon_right="next" size="small">
+                    <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small">
                         Next
                     </c-button>
                 {% elif is_last_item %}
                     {% if is_course_complete %}
-                        <c-button href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"
                                   variant="secondary"
                                   icon_left="home"
                                   size="small">
                             Home
                         </c-button>
                     {% else %}
-                        <c-button href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"
                                   icon_left="check"
                                   size="small">
                             Finish Course

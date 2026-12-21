@@ -74,7 +74,7 @@
             <c-player-footer :previous_url="previous_url">
                 {% for button in buttons %}
                     {% if button.action == "continue" %}
-                        <c-button href="{% url 'learner_interface:form_fill_page' course.slug index page_number %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:form_fill_page' course.slug index page_number %}"
                                   data-testid="continue-form-button"
                                   icon_right="next"
                                   size="small">
@@ -84,7 +84,7 @@
                         {% url 'learner_interface:form_start' course.slug index as start_url %}
                         {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=start_url label=button.text testid="start-form-button" button_id="learning-time-start" describedby="learning-time-reason" icon="next" %}
                     {% elif button.action == "start" %}
-                        <c-button href="{% url 'learner_interface:form_start' course.slug index %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:form_start' course.slug index %}"
                                   data-testid="start-form-button"
                                   icon_right="next"
                                   size="small">
@@ -97,21 +97,21 @@
                         {% url 'learner_interface:form_start' course.slug index as retry_url %}
                         {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label=button.text testid="try-again-button" %}
                     {% elif button.action == "try_again" %}
-                        <c-button href="{% url 'learner_interface:form_start' course.slug index %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:form_start' course.slug index %}"
                                   data-testid="try-again-button"
                                   icon_left="retry"
                                   size="small">
                             {{ button.text }}
                         </c-button>
                     {% elif button.action == "next" %}
-                        <c-button href="{{ next_url }}"
+                        <c-button loading="true" loading_text="Loading..." href="{{ next_url }}"
                                   data-testid="next-button"
                                   icon_right="next"
                                   size="small">
                             {{ button.text }}
                         </c-button>
                     {% elif button.action == "finish_course" %}
-                        <c-button href="{% url 'learner_interface:course_finish' course_slug=course.slug %}"
+                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:course_finish' course_slug=course.slug %}"
                                   data-testid="finish-course-button"
                                   icon_left="check"
                                   size="small">

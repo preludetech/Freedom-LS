@@ -185,3 +185,32 @@ def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_
     expect(
         page.get_by_text("Learning time only counts while you're active")
     ).to_have_count(0)
+
+
+def test_next_held_by_learning_time_never_shows_busy(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """Pressing the disabled Next sends no request, so it keeps its reason and never turns busy."""
+    page = logged_in_page
+    course = CourseFactory(access_config={"access_type": "free"})
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=TopicFactory(minimum_learning_minutes=MINIMUM_MINUTES),
+        order=0,
+    )
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=1
+    )
+    page.goto(_item_url(live_server, course, 1))
+    page.wait_for_load_state()
+    next_button = page.locator("#learning-time-next")
+
+    next_button.click(force=True)
+
+    expect(next_button).to_be_disabled()
+    expect(next_button).to_have_attribute("aria-describedby", "learning-time-reason")
+    expect(next_button).not_to_have_attribute("data-busy", "")
+    expect(page.locator("#player-status")).to_have_text("")

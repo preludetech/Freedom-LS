@@ -28,7 +28,7 @@ Usage:
 <c-player-nav class="flex items-center justify-between pt-4 border-t border-border gap-3 {{ class }}">
     <div>
         {% if previous_url %}
-            <c-button href="{{ previous_url }}"
+            <c-button loading="true" loading_text="Loading..." href="{{ previous_url }}"
                       variant="secondary"
                       icon_left="previous"
                       size="small"

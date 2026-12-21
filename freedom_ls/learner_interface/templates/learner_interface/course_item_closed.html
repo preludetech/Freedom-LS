@@ -35,7 +35,7 @@
 
             <c-player-footer :previous_url="previous_url" class="mx-auto max-w-reading">
                 {% if next_url %}
-                    <c-button href="{{ next_url }}" icon_right="next" size="small">
+                    <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small">
                         Next
                     </c-button>
                 {% endif %}

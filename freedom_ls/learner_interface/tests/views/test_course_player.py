@@ -6344,3 +6344,122 @@ class TestPartialStep:
             )
 
         assert response.status_code == 200
+
+
+def _is_busy_control(control: lxml.html.HtmlElement) -> bool:
+    """Whether a control carries the c-button busy label, so `data-busy` can show it."""
+    return bool(control.cssselect('span[data-loading-label="Loading..."]'))
+
+
+@pytest.mark.django_db
+def test_previous_and_next_show_the_busy_label(
+    two_part_course, authenticated_client_for
+):
+    course = two_part_course["course"]
+    client = authenticated_client_for(course)
+
+    response = client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 2},
+        )
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    [previous] = page.cssselect('[data-testid="previous-button"]')
+    next_controls = [
+        a for a in page.cssselect("#interface-main a.btn") if "Next" in a.text_content()
+    ]
+    assert _is_busy_control(previous)
+    assert next_controls
+    assert all(_is_busy_control(a) for a in next_controls)
+
+
+@pytest.mark.django_db
+def test_mark_complete_button_shows_the_busy_label(mock_site_context):
+    course: Course = CourseFactory()
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=0
+    )
+    user = UserFactory()
+    register_user_for_course(course, user)
+    client = Client()
+    client.force_login(user)
+
+    page = _player_page(client, course)
+
+    [button] = page.cssselect("button[name='mark_complete']")
+    assert _is_busy_control(button)
+
+
+@pytest.mark.django_db
+def test_form_start_page_footer_buttons_show_the_busy_label(
+    topic_then_form_course, client_on_completed_form
+):
+    course = topic_then_form_course["course"]
+
+    response = client_on_completed_form.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 2},
+        )
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    controls = page.cssselect("#interface-main .btn")
+    assert controls
+    assert all(_is_busy_control(c) for c in controls)
+
+
+@pytest.mark.django_db
+def test_form_completion_page_footer_buttons_show_the_busy_label(
+    topic_then_form_course, client_on_completed_form
+):
+    course = topic_then_form_course["course"]
+
+    response = client_on_completed_form.get(
+        reverse(
+            "learner_interface:course_form_complete",
+            kwargs={"course_slug": course.slug, "index": 2},
+        )
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    controls = page.cssselect("#interface-main .btn")
+    assert controls
+    assert all(_is_busy_control(c) for c in controls)
+
+
+@pytest.mark.django_db
+def test_player_status_is_the_live_region_and_the_sync_element(mock_site_context):
+    course: Course = CourseFactory()
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=0
+    )
+    user = UserFactory()
+    register_user_for_course(course, user)
+    client = Client()
+    client.force_login(user)
+
+    page = _player_page(client, course)
+
+    [status] = page.cssselect("#player-status")
+    assert status.get("role") == "status"
+    assert status.get("aria-live") == "polite"
+    [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
+    [wrapper] = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
+    assert wrapper.get("hx-sync") == "#player-status:drop"
+
+
+@pytest.mark.django_db
+def test_outline_links_carry_the_busy_look_class(
+    two_part_course, authenticated_client_for
+):
+    course = two_part_course["course"]
+    client = authenticated_client_for(course)
+
+    page = _player_page(client, course)
+
+    links = page.cssselect("#course-toc-region nav a")
+    assert links
+    assert all("[&[data-busy]]:animate-pulse" in a.get("class", "") for a in links)

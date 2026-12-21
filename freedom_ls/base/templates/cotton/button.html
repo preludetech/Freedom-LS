@@ -56,9 +56,10 @@ class="btn btn-{{ variant }}{% if size == 'small' %} btn-sm{% endif %}{% if tone
 >
 {% if loading %}
 {# HTMX puts .htmx-request on the element that triggered the request, which #}
-{# is an ancestor of these spans, so both states are driven from there.     #}
-<span class="inline-flex items-center gap-2 [.htmx-request_&]:hidden">{% if icon_left %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_left" class="size-5" /></span>{% endif %}{{ slot }}{% if icon_right %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_right" class="size-5" /></span>{% endif %}</span>
-<span data-loading-label="{{ loading_text }}" class="hidden [.htmx-request_&]:inline-flex [.htmx-request_&]:items-center [.htmx-request_&]:gap-2"><c-icon name="loading" class="size-5 animate-spin" /> {{ loading_text }}</span>
+{# is an ancestor of these spans, so both states are driven from there. A   #}
+{# script that sends no htmx request sets data-busy on the control instead. #}
+<span class="inline-flex items-center gap-2 [.htmx-request_&]:hidden [[data-busy]_&]:hidden">{% if icon_left %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_left" class="size-5" /></span>{% endif %}{{ slot }}{% if icon_right %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_right" class="size-5" /></span>{% endif %}</span>
+<span data-loading-label="{{ loading_text }}" class="hidden [.htmx-request_&]:inline-flex [.htmx-request_&]:items-center [.htmx-request_&]:gap-2 [[data-busy]_&]:inline-flex [[data-busy]_&]:items-center [[data-busy]_&]:gap-2"><c-icon name="loading" class="size-5 animate-spin" /> {{ loading_text }}</span>
 {% else %}
 {% if icon_left %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_left" class="size-5" /></span>{% endif %}{{ slot }}{% if icon_right %}<span aria-hidden="true" class="inline-flex"><c-icon :name="icon_right" class="size-5" /></span>{% endif %}
 {% endif %}
@@ -116,7 +117,10 @@ Usage Examples:
        Note: loading only works when the HTMX attribute (e.g. hx-post) is on an
        ancestor element (like a <form>), not on the button itself. HTMX adds the
        htmx-request class to the triggering element, and the two spans respond to
-       it with a [.htmx-request_&] descendant variant. -->
+       it with a [.htmx-request_&] descendant variant. A data-busy attribute on
+       the button, or on an ancestor, shows the same busy look, for a control a
+       script marks busy (a boosted player control, or a form that submits
+       without htmx). -->
   <c-button type="submit" loading="true">Save</c-button>
   <c-button type="submit" variant="error" loading="true" loading_text="Deleting...">Delete</c-button>
 {% endcomment %}

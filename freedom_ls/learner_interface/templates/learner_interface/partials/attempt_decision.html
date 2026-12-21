@@ -45,7 +45,7 @@ a plain GET once it is enabled. Reads action_url, label and testid, and optional
 button_id, describedby and icon, which default to the retry countdown's own.
 {% endcomment %}
 <form method="get" action="{{ action_url }}">
-    <c-button type="submit"
+    <c-button loading="true" loading_text="Loading..." type="submit"
               disabled="disabled"
               id="{{ button_id|default:'attempt-retry-button' }}"
               aria_describedby="{{ describedby|default:'attempt-wait-reason' }}"

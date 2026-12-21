@@ -142,16 +142,32 @@ document.addEventListener("alpine:init", () => {
 
     // playerSteps — lives on #player-status, which no boosted swap replaces.
     //
-    // After an outline link swaps the player, moves focus to #main-content so a
+    // Busy state: a boosted request from a player control marks the control that
+    // sent it busy (data-busy, aria-disabled) and #interface-main aria-busy, and
+    // announces "Loading" through its own live-region text. c-button shows its
+    // spinner and loading label from data-busy. Nothing is disabled: a disabled
+    // submitter would drop out of the posted data, and the learning-time Next
+    // keeps its own disabled state. htmx fires afterRequest for a success, an
+    // error response, a network error, an abort and a timeout, so it is the one
+    // event that clears the state. hx-sync="#player-status:drop" on the boost
+    // wrapper sends nothing for a press made while a step is in flight.
+    //
+    // A step swaps the outline's rows in place, so by the time the request ends
+    // the pressed element may have left the document, and htmx then fires
+    // afterRequest on some other element. The request is matched by its XHR,
+    // kept from the start, not by the element.
+    //
+    // Focus: after an outline link swaps the player, focuses #main-content so a
     // keyboard or screen-reader user lands on the new page. Previous, Next and
     // mark-complete keep the focus handling they already have; only a request
-    // that began inside the outline moves it.
-    //
-    // Whether a request began in the outline is read when it starts: a step swaps the
-    // outline's rows in place, so by the time it settles the link that was clicked has
-    // left the document and no longer sits inside the outline.
+    // that began inside the outline moves it. Whether a request began in the
+    // outline is read when it starts, for the same reason.
     Alpine.data("playerSteps", () => ({
         fromOutline: false,
+        requestXhr: null,
+        _inPlayerNav(elt) {
+            return Boolean(elt && elt.closest && elt.closest('[hx-sync="#player-status:drop"]'));
+        },
         rememberOutlineStep(event) {
             const source = event.detail ? event.detail.elt : null;
             this.fromOutline = Boolean(
@@ -159,6 +175,28 @@ document.addEventListener("alpine:init", () => {
                     source.closest &&
                     source.closest('#course-toc-region, nav[aria-label="Reference topics"]'),
             );
+        },
+        markBusy(event) {
+            this.rememberOutlineStep(event);
+            if (!this._inPlayerNav(event.detail.elt)) return;
+            this.requestXhr = event.detail.xhr;
+            // The control that sent the request: a form's submitter, else the element itself.
+            const triggering = event.detail.requestConfig?.triggeringEvent;
+            const control = triggering?.submitter ?? event.detail.elt;
+            control.setAttribute("aria-disabled", "true");
+            control.dataset.busy = "";
+            document.getElementById("interface-main")?.setAttribute("aria-busy", "true");
+            this.$el.textContent = "Loading";
+        },
+        clearBusy(event) {
+            if (!this.requestXhr || event.detail.xhr !== this.requestXhr) return;
+            this.requestXhr = null;
+            for (const el of document.querySelectorAll("[data-busy]")) {
+                el.removeAttribute("aria-disabled");
+                delete el.dataset.busy;
+            }
+            document.getElementById("interface-main")?.removeAttribute("aria-busy");
+            this.$el.textContent = "";
         },
         focusMainAfterOutlineStep() {
             if (!this.fromOutline) return;
