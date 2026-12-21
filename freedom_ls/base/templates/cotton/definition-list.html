@@ -1,0 +1,12 @@
+<c-vars class="" />
+
+{% comment %}
+Definition list for a learner page: a course item's settings or facts as label/value
+rows, one label column beside one value column. Holds <c-definition-row> pairs.
+Panel pages use <c-panel-definition-list> instead.
+
+Attributes:
+  class  Extra classes, joined to the list's own.
+{% endcomment %}
+
+<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 text-left text-sm [&>div]:contents [&>div>dt]:max-w-28 [&>div>dt]:text-muted [&>div>dd]:min-w-0 [&>div>dd]:break-words {{ class }}" {{ attrs }}>{{ slot }}</dl>

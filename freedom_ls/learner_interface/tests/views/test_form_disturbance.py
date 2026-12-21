@@ -579,7 +579,7 @@ def _fill_page(client: Client, course: Course, user: User, form: Form) -> str:
         {"disturbance": Disturbance.NONE, "submit_on_exit": True},
     ],
 )
-def test_the_start_page_callout_names_the_timeout_under_a_rule(
+def test_the_start_page_lists_the_timeout_under_a_rule(
     mock_site_context: object, client: Client, fields: dict[str, object]
 ) -> None:
     user = UserFactory()
@@ -590,8 +590,8 @@ def test_the_start_page_callout_names_the_timeout_under_a_rule(
     content = _start_page(client, course)
 
     assert (
-        'data-testid="disturbance-callout"' in content,
-        "2 minutes 30 seconds" in content,
+        'data-testid="quiz-setting-auto-exit"' in content,
+        "After 2 minutes 30 seconds away" in content,
     ) == (
         True,
         True,
@@ -599,7 +599,7 @@ def test_the_start_page_callout_names_the_timeout_under_a_rule(
 
 
 @pytest.mark.django_db
-def test_the_start_page_callout_is_absent_without_a_rule(
+def test_the_start_page_lists_no_auto_exit_without_a_rule(
     mock_site_context: object, client: Client
 ) -> None:
     user = UserFactory()
@@ -607,17 +607,7 @@ def test_the_start_page_callout_is_absent_without_a_rule(
     register_user_for_course(course, user)
     client.force_login(user)
 
-    assert 'data-testid="disturbance-callout"' not in _start_page(client, course)
-
-
-@pytest.mark.django_db
-def test_the_start_page_callout_is_absent_while_paused(
-    ruled_course: RuledCourse, client: Client
-) -> None:
-    course, _form, _user, record = ruled_course
-    CoursePauseFactory(course_progress=record)
-
-    assert 'data-testid="disturbance-callout"' not in _start_page(client, course)
+    assert 'data-testid="quiz-setting-auto-exit"' not in _start_page(client, course)
 
 
 @pytest.mark.django_db

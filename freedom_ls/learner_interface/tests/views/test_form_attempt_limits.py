@@ -138,6 +138,22 @@ def test_the_start_page_at_the_cap_says_no_attempts_are_left_and_offers_no_retry
 
 
 @pytest.mark.django_db
+def test_the_start_page_at_the_cap_puts_the_badge_on_the_attempts_row(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+
+    tree = lxml.html.fromstring(client.get(_start_page_url(course)).content)
+
+    (row,) = tree.xpath("//*[@data-testid='quiz-setting-attempts']")
+    assert (
+        " ".join(row.text_content().split()) == "Attempts 2 of 2 used No attempts left"
+    )
+    assert not tree.xpath("//*[@x-data='coursePlayer']//*[contains(@class, 'callout')]")
+
+
+@pytest.mark.django_db
 def test_the_start_page_with_an_open_sitting_at_the_cap_offers_continue_and_no_refusal(
     capped_course: tuple[Course, Form, User], client: Client
 ) -> None:
@@ -163,8 +179,10 @@ def test_the_start_page_past_the_cap_counts_the_sittings_used(
     response = client.get(_start_page_url(course))
 
     tree = lxml.html.fromstring(response.content)
-    callout = tree.xpath("//*[@data-testid='attempt-no-attempts-left']")[0]
-    assert f"You have used all {MAX_ATTEMPTS + 1} attempts." in callout.text_content()
+    row = tree.xpath("//*[@data-testid='quiz-setting-attempts']")[0]
+    assert f"{MAX_ATTEMPTS + 1} of {MAX_ATTEMPTS} used" in " ".join(
+        row.text_content().split()
+    )
 
 
 @pytest.mark.django_db
@@ -274,7 +292,7 @@ def test_form_start_after_a_pass_redirects_to_the_start_page_and_writes_nothing(
 
 
 @pytest.mark.django_db
-def test_the_start_page_after_a_pass_shows_the_passed_note_and_no_count_on_every_visit(
+def test_the_start_page_after_a_pass_shows_the_passed_badge_and_the_count_on_every_visit(
     mock_site_context: object, client: Client
 ) -> None:
     course = _passed_course(client)
@@ -282,8 +300,7 @@ def test_the_start_page_after_a_pass_shows_the_passed_note_and_no_count_on_every
     first = _testids(client.get(_start_page_url(course)))
     second = _testids(client.get(_start_page_url(course)))
 
-    assert "attempt-passed-note" in first & second
-    assert "attempt-count" not in first | second
+    assert {"attempt-passed-note", "attempt-count"} <= first & second
 
 
 WAIT_MINUTES = 30
@@ -585,7 +602,7 @@ def test_the_start_page_reads_the_raised_allowance_after_an_extra_attempt(
 
     response = client.get(_start_page_url(course))
 
-    assert _attempt_count_text(response) == "Attempts: 2 of 3 used, 1 left."
+    assert _attempt_count_text(response) == "2 of 3 used"
     assert "try-again-button" in _testids(response)
 
 

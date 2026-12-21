@@ -644,6 +644,14 @@ def test_view_form_context_includes_question_count_and_page_count(
     assert response.context["page_count"] == 2
 
 
+def _setting_value(content: str, name: str) -> str:
+    """The text of a start-page settings row's value."""
+    [row] = lxml.html.fromstring(content).xpath(
+        f"//*[@data-testid='quiz-setting-{name}']"
+    )
+    return " ".join(row.xpath("./dd")[0].text_content().split())
+
+
 @pytest.mark.django_db
 def test_form_start_page_shows_question_and_page_counts(mock_site_context, client):
     """The rendered start screen names the question and page counts."""
@@ -665,13 +673,17 @@ def test_form_start_page_shows_question_and_page_counts(mock_site_context, clien
     response = client.get(url)
     content = response.content.decode()
 
-    assert "3 questions" in content
-    assert "2 pages" in content
+    assert (_setting_value(content, "questions"), _setting_value(content, "pages")) == (
+        "3",
+        "2",
+    )
 
 
 @pytest.mark.django_db
-def test_form_start_page_counts_are_singular_for_one(mock_site_context, client):
-    """A one-question, one-page form is described in the singular."""
+def test_form_start_page_counts_one_question_and_one_page_for_a_minimal_form(
+    mock_site_context, client
+):
+    """A one-question, one-page form lists one question and one page."""
     user = UserFactory()
     form = FormFactory()
     page = FormPageFactory(form=form, order=0)
@@ -687,8 +699,10 @@ def test_form_start_page_counts_are_singular_for_one(mock_site_context, client):
     response = client.get(url)
     content = response.content.decode()
 
-    assert re.search(r"1 question(?!s)", content)
-    assert re.search(r"1 page(?!s)", content)
+    assert (_setting_value(content, "questions"), _setting_value(content, "pages")) == (
+        "1",
+        "1",
+    )
 
 
 @pytest.mark.django_db
@@ -5545,8 +5559,7 @@ def test_the_start_screen_counts_the_drawn_questions_not_the_pool(
     content = response.content.decode()
 
     assert response.context["question_count"] == pool_quiz.sitting_question_count
-    assert f"{pool_quiz.sitting_question_count} questions" in content
-    assert f"{POOL_SIZE + 1} questions" not in content
+    assert _setting_value(content, "questions") == str(pool_quiz.sitting_question_count)
 
 
 @pytest.mark.django_db
@@ -5678,9 +5691,9 @@ def test_form_start_page_shows_the_time_limit_and_notice_for_a_timed_quiz(
 ):
     content = _start_page_content(client, time_limit_minutes=90)
 
+    assert 'data-testid="quiz-setting-time-limit"' in content
     assert "1 hour 30 minutes" in content
-    assert "This quiz has a time limit of 1 hour 30 minutes." in content
-    assert "The clock starts when you press Start Form" in content
+    assert "The clock keeps running if you leave." in content
 
 
 @pytest.mark.django_db

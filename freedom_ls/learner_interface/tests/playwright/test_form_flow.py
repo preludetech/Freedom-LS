@@ -1099,7 +1099,7 @@ def test_a_timed_quiz_submits_itself_when_the_countdown_reaches_zero(
 
     navigate_to_form(page, live_server, course)
     expect(page.get_by_text("1 minute").first).to_be_visible()
-    expect(page.get_by_text("This quiz has a time limit of 1 minute.")).to_be_visible()
+    expect(page.get_by_test_id("quiz-setting-time-limit")).to_contain_text("1 minute")
     start_form(page)
 
     # Leave a few seconds on the clock rather than waiting out the whole minute.
@@ -1286,7 +1286,7 @@ def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rul
     register_user_for_course(course, logged_in_user)
     quiz_url = navigate_to_form(page, live_server, course)
     results_url = form_item_url(live_server, course, "course_form_complete")
-    expect(page.get_by_test_id("disturbance-callout")).to_be_visible()
+    expect(page.get_by_test_id("quiz-setting-auto-exit")).to_be_visible()
 
     start_form(page)
     answer_multiple_choice_question(page, "4")

@@ -1,0 +1,45 @@
+{% comment %}
+The settings a quiz start page lists before anyone starts, one definition-list row
+each and only when the setting applies. Reads form, question_count, page_count,
+attempt_decision, sitting_open, disturbance_rule, disturbance_duration and
+presence_rule. Under the list, one plain sentence says what the time limit and the
+disturbance rule do.
+{% endcomment %}
+{% load form_engine_tags presence_tags %}
+<div class="space-y-3">
+    <c-definition-list data-testid="quiz-settings">
+        <c-definition-row label="Questions" data-testid="quiz-setting-questions">{{ question_count }}</c-definition-row>
+        <c-definition-row label="Pages" data-testid="quiz-setting-pages">{{ page_count }}</c-definition-row>
+        {% if form.quiz_pass_percentage is not None %}
+            <c-definition-row label="Pass mark" data-testid="quiz-setting-pass-mark">{{ form.quiz_pass_percentage }}%</c-definition-row>
+        {% endif %}
+        {% if form.time_limit_minutes %}
+            <c-definition-row label="Time limit" data-testid="quiz-setting-time-limit">{{ form.time_limit_minutes|quiz_time_limit_text }}</c-definition-row>
+        {% endif %}
+        {% if attempt_decision.max_attempts or attempt_decision.refusal == "passed" and not sitting_open %}
+            <c-definition-row label="Attempts" data-testid="quiz-setting-attempts">
+                {% if attempt_decision.max_attempts %}
+                    <span data-testid="attempt-count">{{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used</span>
+                {% endif %}
+                {% if sitting_open %}
+                {% elif attempt_decision.refusal == "no_attempts_left" %}
+                    <c-panel-status-badge tone="error" label="No attempts left" data-testid="attempt-no-attempts-left" />
+                {% elif attempt_decision.refusal == "passed" %}
+                    <c-panel-status-badge tone="success" label="Passed" data-testid="attempt-passed-note" />
+                {% endif %}
+            </c-definition-row>
+        {% endif %}
+        {% if disturbance_rule %}
+            <c-definition-row label="Auto exit" data-testid="quiz-setting-auto-exit">After {{ disturbance_duration }} away</c-definition-row>
+        {% endif %}
+        {% if presence_rule %}
+            <c-definition-row label="Stay active" data-testid="quiz-setting-stay-active">Every {{ presence_rule.timeout_seconds|presence_duration_text }}</c-definition-row>
+        {% endif %}
+    </c-definition-list>
+    {% if form.time_limit_minutes or disturbance_rule %}
+        <p class="text-sm text-muted text-left">
+            {% if form.time_limit_minutes %}The clock keeps running if you leave.{% endif %}
+            {% if disturbance_rule.outcome == "auto_fail" %}If you leave for longer, your attempt ends and is failed with a score of 0.{% elif disturbance_rule %}If you leave for longer, your attempt is marked with your saved answers.{% endif %}
+        </p>
+    {% endif %}
+</div>

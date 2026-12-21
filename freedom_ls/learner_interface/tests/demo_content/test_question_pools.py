@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
@@ -31,6 +32,14 @@ COURSE_FILE_PATH = "functionality_demo_question_pools/course.md"
 FIRST_SEED = 1
 DRAWN_PER_SITTING = 3 + 2 * 2
 POOL_TOTAL = 6 + 4 * 2
+
+
+def _setting_value(content: str, name: str) -> str:
+    """The text of a start-page settings row's value."""
+    [row] = lxml.html.fromstring(content).xpath(
+        f"//*[@data-testid='quiz-setting-{name}']"
+    )
+    return " ".join(row.xpath("./dd")[0].text_content().split())
 
 
 @dataclass
@@ -202,8 +211,8 @@ def test_a_sitting_shows_the_drawn_count_and_no_question_outside_its_paper(
     ]
 
     assert (
-        f"{DRAWN_PER_SITTING} questions" in landing,
-        f"{POOL_TOTAL} questions" in landing,
+        _setting_value(landing, "questions") == str(DRAWN_PER_SITTING),
+        _setting_value(landing, "questions") == str(POOL_TOTAL),
         len(unserved_text),
         [text for text in unserved_text if any(text in page for page in pages_seen)],
     ) == (True, False, POOL_TOTAL - DRAWN_PER_SITTING, [])
