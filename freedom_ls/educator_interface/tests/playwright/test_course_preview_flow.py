@@ -377,7 +377,10 @@ def test_course_list_shows_a_retired_badge_on_a_retired_course_at_every_viewport
     page = educator_logged_in_page
     organisation, course = _seed_course(educator_user)
     retire(course)
-    courses_url = interface_url(live_server, organisation.slug, "courses")
+    courses_url = (
+        interface_url(live_server, organisation.slug, "courses")
+        + "?courses-status=retired"
+    )
 
     for viewport in QA_VIEWPORTS:
         with no_console_errors(page):

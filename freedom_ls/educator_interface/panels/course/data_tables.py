@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import cast
 from uuid import UUID
 
+from panel_framework.filters import TableFilter
 from panel_framework.tables import (
     BadgeColumn,
     Column,
@@ -30,6 +31,7 @@ from freedom_ls.educator_interface.panels.common.tables import (
     _learner_column,
     _registration_columns,
 )
+from freedom_ls.educator_interface.panels.course.filters import CourseStatusFilter
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     LearnerCourseRegistration,
@@ -51,6 +53,11 @@ __all__ = [
 class CourseDataTable(DataTable):
     empty_message = "Courses available to your organisation will appear here."
     empty_no_results = "No courses match these filters."
+    search_fields = ["title"]
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return [CourseStatusFilter()]
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:

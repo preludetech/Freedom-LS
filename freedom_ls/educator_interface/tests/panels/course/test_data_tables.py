@@ -45,12 +45,14 @@ from freedom_ls.tests.retire import retire
 
 
 def _organisation_request(
-    site_aware_request: RequestFactory, organisation: Organisation | None = None
+    site_aware_request: RequestFactory,
+    organisation: Organisation | None = None,
+    params: dict[str, str] | None = None,
 ):
     """A request resolved onto an organisation, as interface() leaves it: the
     course table reads the organisation to scope its cohort and learner
     counts."""
-    request = site_aware_request.get("/")
+    request = site_aware_request.get("/", params or {})
     request.user = UserFactory(superuser=True)
     request.organisation = organisation or OrganisationFactory()
     return request
@@ -314,7 +316,9 @@ def test_course_table_lists_a_retired_course_with_a_retired_badge(
 ) -> None:
     course = retire(cast(Course, CourseFactory()))
 
-    request = _organisation_request(site_aware_request)
+    request = _organisation_request(
+        site_aware_request, params={"courses-status": "retired"}
+    )
     query = CourseDataTable.parse_query(request, "courses")
     page = CourseDataTable.get_rows(
         request, CourseDataTable.get_queryset(request), query
@@ -350,7 +354,11 @@ def test_course_cards_leave_out_the_status_label_for_a_live_course(
     gone.organisations.add(organisation)
     client = logged_in_client(organisation_admin_viewer(organisation))
 
-    document = _get_document(client, _interface_url(organisation.slug, "courses"))
+    document = _get_document(
+        client,
+        _interface_url(organisation.slug, "courses")
+        + "?courses-status=live&courses-status=retired",
+    )
 
     status_labels_by_card = {
         "Gone Safety" in card.text_content(): [
@@ -400,3 +408,147 @@ class TestRestartedLearnersCountOnce:
         rows = list(CourseLearnerRegistrationDataTable.get_queryset(request))
 
         assert [row.pk for row in rows] == [restart.pk]
+
+
+@pytest.fixture
+def retired_course_organisation() -> Organisation:
+    """An organisation with one live course ("Live Safety") and one retired
+    course ("Gone Safety")."""
+    organisation = OrganisationFactory()
+    CourseFactory(title="Live Safety").organisations.add(organisation)
+    retire(cast(Course, CourseFactory(title="Gone Safety"))).organisations.add(
+        organisation
+    )
+    return cast(Organisation, organisation)
+
+
+def _courses_content(
+    client: Client, organisation: Organisation, params: dict[str, str | list[str]]
+) -> str:
+    return client.get(
+        _interface_url(organisation.slug, "courses"), params
+    ).content.decode()
+
+
+@pytest.mark.django_db
+class TestCourseStatusFilter:
+    def test_a_retired_course_is_hidden_by_default(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        retired_course_organisation: Organisation,
+    ) -> None:
+        client = logged_in_client(
+            organisation_admin_viewer(retired_course_organisation)
+        )
+
+        content = _courses_content(client, retired_course_organisation, {})
+
+        assert "Live Safety" in content
+        assert "Gone Safety" not in content
+
+    def test_the_retired_status_lists_the_retired_course_with_its_badge(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        retired_course_organisation: Organisation,
+    ) -> None:
+        client = logged_in_client(
+            organisation_admin_viewer(retired_course_organisation)
+        )
+
+        content = _courses_content(
+            client, retired_course_organisation, {"courses-status": "retired"}
+        )
+
+        assert "Gone Safety" in content
+        assert "Live Safety" not in content
+        assert "Retired" in content
+
+    def test_both_statuses_list_every_course(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        retired_course_organisation: Organisation,
+    ) -> None:
+        client = logged_in_client(
+            organisation_admin_viewer(retired_course_organisation)
+        )
+
+        content = _courses_content(
+            client,
+            retired_course_organisation,
+            {"courses-status": ["live", "retired"]},
+        )
+
+        assert "Live Safety" in content
+        assert "Gone Safety" in content
+
+    def test_an_emptied_status_returns_to_live_courses(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        retired_course_organisation: Organisation,
+    ) -> None:
+        client = logged_in_client(
+            organisation_admin_viewer(retired_course_organisation)
+        )
+
+        content = _courses_content(
+            client, retired_course_organisation, {"courses-status": ""}
+        )
+
+        assert "Live Safety" in content
+        assert "Gone Safety" not in content
+
+    def test_the_status_chip_has_no_remove_control_at_its_default(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        retired_course_organisation: Organisation,
+    ) -> None:
+        client = logged_in_client(
+            organisation_admin_viewer(retired_course_organisation)
+        )
+
+        document = lxml.html.fromstring(
+            _courses_content(client, retired_course_organisation, {})
+        )
+
+        assert document.xpath("//*[@id='courses-table']//summary") != []
+        assert document.xpath("//a[@aria-label='Remove Status filter']") == []
+
+    def test_a_table_of_only_retired_courses_offers_to_show_all(
+        self, mock_site_context: Site, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        retire(cast(Course, CourseFactory(title="Gone Safety"))).organisations.add(
+            organisation
+        )
+        client = logged_in_client(organisation_admin_viewer(organisation))
+
+        content = _courses_content(client, organisation, {})
+
+        assert "No courses match these filters." in content
+        assert CourseDataTable.empty_message not in content
+        document = lxml.html.fromstring(content)
+        (href,) = {
+            link.get("href")
+            for link in document.xpath("//a[normalize-space()='Show all courses']")
+        }
+        assert "Gone Safety" in client.get(href).content.decode()
+
+
+@pytest.mark.django_db
+def test_the_course_search_matches_part_of_a_title(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    CourseFactory(title="Forklift Safety").organisations.add(organisation)
+    CourseFactory(title="Python Basics").organisations.add(organisation)
+    client = logged_in_client(organisation_admin_viewer(organisation))
+
+    content = _courses_content(client, organisation, {"courses-q": "klift"})
+
+    assert "Forklift Safety" in content
+    assert "Python Basics" not in content
