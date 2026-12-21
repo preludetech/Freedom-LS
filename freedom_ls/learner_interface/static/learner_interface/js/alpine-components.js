@@ -15,6 +15,47 @@ function clearFieldError(input, errorId) {
     else input.removeAttribute("aria-describedby");
 }
 
+// Busy look shared by the player's steps, the declaration page and the exam runner.
+// c-button shows its spinner and loading label for a [data-busy] control; aria-busy
+// goes on the region the press is reloading, never on a container that holds
+// buttons, so a busy region never makes every button in it spin. Nothing is
+// disabled: a disabled submitter would drop out of the posted data.
+function setControlBusy(control, region) {
+    if (control) control.dataset.busy = "";
+    region?.setAttribute("aria-busy", "true");
+}
+
+function clearControlsBusy(region) {
+    for (const el of document.querySelectorAll("[data-busy]")) {
+        el.removeAttribute("aria-disabled");
+        delete el.dataset.busy;
+    }
+    region?.removeAttribute("aria-busy");
+}
+
+// A page that leaves on a press sends it once. The first press marks the control
+// busy and sets `owner.leaving`; a repeat is cancelled. Returns whether the press
+// went ahead.
+function startLeaving(owner, event, control, region) {
+    if (owner.leaving) {
+        event.preventDefault();
+        return false;
+    }
+    owner.leaving = true;
+    setControlBusy(control, region);
+    return true;
+}
+
+// A page restored from the back/forward cache is the page the learner left
+// mid-press: it shows no busy state and takes presses again.
+function clearBusyWhenRestored(owner, region) {
+    return (event) => {
+        if (!event.persisted) return;
+        owner.leaving = false;
+        clearControlsBusy(region);
+    };
+}
+
 document.addEventListener("alpine:init", () => {
     // Shared between examRunner (owns the beforeunload guard) and examRunnerForm
     // (owns submit). Set true when the user triggers a DELIBERATE in-runner
@@ -184,18 +225,13 @@ document.addEventListener("alpine:init", () => {
             const triggering = event.detail.requestConfig?.triggeringEvent;
             const control = triggering?.submitter ?? event.detail.elt;
             control.setAttribute("aria-disabled", "true");
-            control.dataset.busy = "";
-            document.getElementById("interface-main")?.setAttribute("aria-busy", "true");
+            setControlBusy(control, document.getElementById("interface-main"));
             this.$el.textContent = "Loading";
         },
         clearBusy(event) {
             if (!this.requestXhr || event.detail.xhr !== this.requestXhr) return;
             this.requestXhr = null;
-            for (const el of document.querySelectorAll("[data-busy]")) {
-                el.removeAttribute("aria-disabled");
-                delete el.dataset.busy;
-            }
-            document.getElementById("interface-main")?.removeAttribute("aria-busy");
+            clearControlsBusy(document.getElementById("interface-main"));
             this.$el.textContent = "";
         },
         focusMainAfterOutlineStep() {
@@ -1213,7 +1249,25 @@ document.addEventListener("alpine:init", () => {
     // Server-rendered declaration errors. A fixed field drops its error at once, so the
     // learner is not left reading a message that no longer applies. Emptying the field
     // again brings nothing back: the server says what is wrong on the next submit.
+    //
+    // The form posts natively, outside the player's boost, so the signing press marks
+    // the Sign button busy here and a second press sends nothing.
     Alpine.data("declarationErrors", () => ({
+        leaving: false,
+        _onPageShow: null,
+        init() {
+            this._onPageShow = clearBusyWhenRestored(
+                this,
+                document.getElementById("interface-main"),
+            );
+            window.addEventListener("pageshow", this._onPageShow);
+        },
+        destroy() {
+            window.removeEventListener("pageshow", this._onPageShow);
+        },
+        markBusy(event) {
+            startLeaving(this, event, event.submitter, document.getElementById("interface-main"));
+        },
         clearAgreedError() {
             if (this.$el.checked) clearFieldError(this.$el, "agreed-error");
         },

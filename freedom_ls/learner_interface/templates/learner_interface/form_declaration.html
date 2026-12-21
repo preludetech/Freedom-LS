@@ -19,7 +19,9 @@
 
             <p>Before you start, read this declaration and sign it.</p>
 
-            <form method="post" class="space-y-6" x-data="declarationErrors">
+            {% comment %}This form posts natively: it wraps the footer from outside the player's boost, so the
+            busy look comes from declarationErrors, not from the player's request events.{% endcomment %}
+            <form method="post" class="space-y-6" x-data="declarationErrors" x-on:submit="markBusy">
                 {% csrf_token %}
                 {{ declaration_form.text_hash }}
 

@@ -9,6 +9,7 @@ the leave prompt, the dialog's focus trap, the exit dialog, and layout.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -818,9 +819,42 @@ def test_a_declaration_quiz_asks_for_a_signature_before_page_one(
 
     page.get_by_test_id("declaration-agreed").check()
     page.get_by_test_id("declaration-typed-name").fill("Sheena O'Connell")
-    page.get_by_test_id("sign-declaration-button").click()
+    page.wait_for_load_state()
+
+    # The form posts natively, so the press shows the busy look at once and a
+    # second press sends nothing. Playwright cannot read a page that is
+    # navigating away, so each submit records what the page showed in
+    # sessionStorage, which the next page still holds.
+    page.evaluate(
+        """() => document.addEventListener("submit", (event) => {
+            const label = event.submitter.querySelector("[data-loading-label]");
+            const seen = JSON.parse(sessionStorage.getItem("submits") ?? "[]");
+            seen.push({
+                busy: event.submitter.hasAttribute("data-busy"),
+                labelShown: getComputedStyle(label).display !== "none",
+                regionBusy: document.getElementById("interface-main").ariaBusy,
+                cancelled: event.defaultPrevented,
+            });
+            sessionStorage.setItem("submits", JSON.stringify(seen));
+        })"""
+    )
+    posts: list[str] = []
+    page.on(
+        "request",
+        lambda request: posts.append(request.url) if request.method == "POST" else None,
+    )
+    # Both presses land before the browser starts leaving the page.
+    page.get_by_test_id("sign-declaration-button").evaluate(
+        "(button) => { button.click(); button.click(); }"
+    )
 
     expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+    submits = json.loads(page.evaluate("sessionStorage.getItem('submits')"))
+    assert submits == [
+        {"busy": True, "labelShown": True, "regionBusy": "true", "cancelled": False},
+        {"busy": True, "labelShown": True, "regionBusy": "true", "cancelled": True},
+    ]
+    assert len(posts) == 1
     expect(page.get_by_text("Which option is right?")).to_be_visible()
 
 
