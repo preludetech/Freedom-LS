@@ -317,6 +317,25 @@ def _describe_run_summary(entry: AuditLogEntry) -> str:
     )
 
 
+def _counts_text(counts: object) -> str:
+    """Record counts as the force delete confirmation page writes them."""
+    if not isinstance(counts, dict):
+        return ""
+    return ", ".join(f"{name} ({count})" for name, count in counts.items())
+
+
+def _describe_force_delete(entry: AuditLogEntry) -> str:
+    """How many of each kind of record went, with the ones matched by email
+    address apart, as no foreign key ties them to the person."""
+    erased = _counts_text(entry.details.get("counts"))
+    unlinked = _counts_text(entry.details.get("unlinked"))
+    parts = [
+        f"Erased: {erased}" if erased else "",
+        f"Found by email address: {unlinked}" if unlinked else "",
+    ]
+    return ". ".join(part for part in parts if part)
+
+
 def _describe_export(entry: AuditLogEntry) -> str:
     """The scope label when the export was one learner's or cohort's
     history, the row count, and the filters that narrowed it."""
@@ -370,7 +389,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "learner.renamed", "Learner renamed", _describe_rename, group="Learners"
     ),
     AuditAction("learner.deactivated", "Learner deactivated", group="Learners"),
-    AuditAction("learner.removed", "Learner force deleted", group="Learners"),
+    AuditAction(
+        "learner.removed",
+        "Learner force deleted",
+        _describe_force_delete,
+        group="Learners",
+    ),
     AuditAction(
         "learner.reactivated",
         "Learner reactivated",
@@ -558,7 +582,7 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("api_key.issued", "API key issued"),
     AuditAction("api_key.revoked", "API key revoked"),
     AuditAction("audit_log.exported", "Audit log exported", _describe_export),
-    AuditAction("user.deleted", "User force deleted"),
+    AuditAction("user.deleted", "User force deleted", _describe_force_delete),
     AuditAction("record.created", "Record created", _describe_record_fields),
     AuditAction("record.changed", "Record changed", _describe_record_fields),
     AuditAction("record.deleted", "Record deleted", _describe_record_deleted),

@@ -89,8 +89,8 @@ it. Nothing is erased. Ask whoever runs your system.
 
 ### What the audit log records
 
-Each force delete writes its entries before anything is erased. Each entry shows who did it, when
-and the reason.
+Each force delete writes its entries before anything is erased. Each entry shows who did it, when,
+the reason and how many of each kind of record were erased.
 
 - A user force delete writes one **User force deleted** entry, which belongs to no organisation, plus
   one **Learner force deleted** entry in each organisation the person belonged to.
@@ -169,7 +169,7 @@ someone you believe has left.
    lists the organisation's changes, newest first.
 
    The **Learner force deleted** row for the person is at the top. Select its arrow to read the
-   reason. As a site admin you also see the **User force deleted** row, marked **Site-wide**. The
+   reason and how many of each kind of record were erased. As a site admin you also see the **User force deleted** row, marked **Site-wide**. The
    organisation's own admins don't see that row.
 
    ![The educator Audit log for Your Brand. The Learner force deleted row, open on its reason, and the User force deleted row marked Site-wide are outlined.](../images/admin-force-delete-a-user-09.png)

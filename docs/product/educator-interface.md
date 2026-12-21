@@ -221,7 +221,7 @@ Every mark change is recorded in the Audit log and the learner's History tab, wi
 
 Every give and revoke of extra attempts is recorded in the Audit log and the learner's History tab, with the quiz, how many, the learner's limit before and after, who made the change and their reason.
 
-A superuser who force deletes a learner, or a user with learners, leaves a "Learner force deleted" entry in each affected organisation's log, with the reason; see [security and data handling](./security-and-data-handling.md).
+A superuser who force deletes a learner, or a user with learners, leaves a "Learner force deleted" entry in each affected organisation's log, with the reason and how many of each kind of record were erased; see [security and data handling](./security-and-data-handling.md).
 
 Not recorded: logins, changes made in a Django admin that is not built on the site-aware bases, and anything before the "History starts on" date (there is no backfill). The log has no search, and entries cannot be edited or undone. For how long entries are kept and how they are protected, see [security and data handling](./security-and-data-handling.md#audit-log-built).
 

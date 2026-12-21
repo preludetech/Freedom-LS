@@ -137,7 +137,7 @@ row's grey summary says, with example values.
 | **Learner added** | The learner | **Account created and setup email sent** or **Joined the organisation**, and the cohort when one was chosen. |
 | **Learner renamed** | The learner | **From** the old name **to** the new one. |
 | **Learner deactivated** | The learner | None. A reason may be given. |
-| **Learner force deleted** | The learner | None. The reason is always given. |
+| **Learner force deleted** | The learner | **Erased:** and how many of each kind of record went. The reason is always given. |
 | **Learner reactivated** | The learner | **Added to** a cohort when that is what reactivated them. Entries written before self-registration stopped reactivating learners can show **Self-registered for** a course instead. |
 | **Setup email resent** | The learner | None. |
 
@@ -228,7 +228,7 @@ row's grey summary says, with example values.
 | **API key issued** | The API key | None. |
 | **API key revoked** | The API key | None. |
 | **Audit log exported** | The organisation | The learner or cohort when one **History** tab was exported, the number of entries, and the filters applied. |
-| **User force deleted** | The person's account | None. A site-wide entry. |
+| **User force deleted** | The person's account | **Erased:** and how many of each kind of record went, then **Found by email address:** and the records matched that way, when there are any. A site-wide entry. |
 | **Record created** | The added row, under its name | Each field set, by name, then **in the Django admin**. |
 | **Record changed** | The changed row | Each field that changed: **changed from** the old value **to** the new one where the admin keeps values, the field's name alone otherwise. Rows added, changed or deleted in a form's inline tables are listed too. |
 | **Record deleted** | The deleted row, under the name it had | The kind of row, then **deleted in the Django admin**. |

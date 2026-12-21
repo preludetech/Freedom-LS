@@ -371,6 +371,33 @@ def test_question_viewed_describes_its_surface_and_form_titles(
     assert get_audit_action("question.viewed").describe(entry) == expected
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("code", ["learner.removed", "user.deleted"])
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [
+        (
+            {"counts": {"course progress records": 2, "learners": 1}},
+            "Erased: course progress records (2), learners (1)",
+        ),
+        (
+            {"counts": {"users": 1}, "unlinked": {"anonymous applicants": 3}},
+            "Erased: users (1). Found by email address: anonymous applicants (3)",
+        ),
+        ({"counts": {"users": 1}, "unlinked": {}}, "Erased: users (1)"),
+        ({}, ""),
+    ],
+)
+def test_force_delete_describes_how_many_of_each_record_it_erased(
+    code: str, details: dict[str, object], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(action=code, details=details)
+
+    action = get_audit_action(code)
+    assert action.describe is not None
+    assert action.describe(entry) == expected
+
+
 def test_mark_moderated_is_registered_under_other() -> None:
     action = get_audit_action("mark.moderated")
 
