@@ -301,6 +301,7 @@ def test_an_idle_learner_with_an_unsaved_answer_is_warned_and_leaves_without_a_p
     - The dialog says unsaved answers on the page will be lost.
     - The exit lands on the dashboard with no "Leave site?" prompt.
     - The sitting stays open.
+    - The toast's link opens the course again.
     """
     page = logged_in_page
     course = _enforced_quiz_course(logged_in_user)
@@ -333,6 +334,12 @@ def test_an_idle_learner_with_an_unsaved_answer_is_warned_and_leaves_without_a_p
     assert prompts == []
     assert AutoExit.objects.count() == 1
     assert FormProgress.objects.get(user=logged_in_user).completed_time is None
+
+    page.locator("#toast-region-polite").get_by_role(
+        "link", name=re.compile("Go back to")
+    ).click()
+
+    expect(page).to_have_url(re.compile(rf"/courses/{course.slug}/"))
 
 
 def test_a_timed_quiz_exits_when_the_presence_clock_is_due_first(
