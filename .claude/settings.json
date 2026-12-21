@@ -177,7 +177,8 @@
       "Bash(bash /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/python_with.sh:*)",
       "Bash(/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/copy_local_config.sh:*)",
       "Bash(bash /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/copy_local_config.sh:*)",
-      "Skill(panel-framework:*)"
+      "Skill(panel-framework:*)",
+      "Bash(/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/commit_paths.sh:*)"
     ],
     "deny": [
       "Bash(git commit --no-verify:*)",
@@ -189,6 +190,9 @@
       "Read(**/*.key)",
       "Edit(.env)",
       "Read(.env)"
+    ],
+    "additionalDirectories": [
+      "/home/sheena/workspace/control_plane/managed_projects/freedom_ls/freedom_ls/specs"
     ]
   },
   "worktree": {

@@ -122,3 +122,7 @@ so a fresh or reset dev database logs in first time. Don't override this section
 - freedom_ls/*/models.py
 - docs/product/
 - docs/app_structure.md
+
+## Specs
+
+- Spec root: /home/sheena/workspace/control_plane/managed_projects/freedom_ls/freedom_ls/specs
