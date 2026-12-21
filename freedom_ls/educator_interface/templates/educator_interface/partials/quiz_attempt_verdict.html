@@ -24,7 +24,7 @@ quick view of).
             {% if mark.system_verdict != "not_marked" %}
                 {% if can_moderate or mark.mark_moderation %}
                     {% with position=question_positions|get_dict_item:question.id|stringformat:"s" %}
-                        {# Classes follow panel_framework/partials/quick_view_button.html: 44px below md, size-8 from md. #}
+                        {# Copied from panel_framework/partials/quick_view_button.html so this trigger keeps the quick-view button's size and touch target. #}
                         <c-quick-view-trigger href="{{ sitting_url }}#question-{{ question.id }}"
                                               url="{{ sitting_url }}/__quick-view?question={{ question.id }}"
                                               aria-label="Mark details for question {{ position }}"
