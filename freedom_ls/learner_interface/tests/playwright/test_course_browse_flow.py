@@ -933,14 +933,9 @@ def test_desktop_outline_row_keeps_its_title_readable_beside_a_chip_and_date(
     assert _box(title)["width"] >= 100, _box(title)
 
 
-def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_when_the_chip_wraps(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A theme font wide enough to wrap the chip under the title must not pull the number and icon down with it."""
-    page = logged_in_page
-    course = CourseFactory(title="Wrap Course", slug="wrap-course")
+def _chip_row_course(logged_in_user: User) -> Course:
+    """A course whose first item is a started form with a deadline, so its outline row shows the chip and date."""
+    course: Course = CourseFactory.create(title="Wrap Course", slug="wrap-course")
     form = FormFactory(title="Knowledge Check")
     ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
     ContentCollectionItemFactory(
@@ -953,23 +948,62 @@ def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_when_the
     )
     set_due_date(course, form, due_date=date(2999, 1, 1))
     form_attempt(course, logged_in_user, form)
+    return course
 
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto(_item_url(live_server, course, 2))
-    # Stand in for a theme whose font sets the chip wider than FLS's own.
-    page.add_style_tag(
-        content='[data-testid="outline-row-in-progress"] { letter-spacing: 0.5em; }'
-    )
 
-    outline = page.locator("dialog.side-panel-dialog").first
-    row = _outline_row(outline, "Knowledge Check")
+def _assert_number_and_icon_sit_beside_the_title(row: Locator) -> FloatRect:
     title = _box(row.locator("span.truncate").filter(has_text="Knowledge Check"))
-    chip = _box(row.get_by_test_id("outline-row-in-progress"))
-    assert chip["y"] >= title["y"] + title["height"], (title, chip)
     title_middle = title["y"] + title["height"] / 2
     for part in (row.locator(".toc-counter"), row.locator("svg").first):
         box = _box(part)
         assert abs(box["y"] + box["height"] / 2 - title_middle) <= 3, (title, box)
+    return title
+
+
+# Stand-ins for a theme whose font and chip padding set the chip taller, or
+# wider, than FLS's own.
+TALL_CHIP = '[data-testid="outline-row-in-progress"] { padding-block: 0.5rem; }'
+WIDE_CHIP = '[data-testid="outline-row-in-progress"] { letter-spacing: 0.5em; }'
+
+
+def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_when_the_chip_wraps(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """A chip wide enough to wrap under the title must not pull the number and icon down with it."""
+    page = logged_in_page
+    course = _chip_row_course(logged_in_user)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(_item_url(live_server, course, 2))
+    page.add_style_tag(content=TALL_CHIP + WIDE_CHIP)
+
+    outline = page.locator("dialog.side-panel-dialog").first
+    row = _outline_row(outline, "Knowledge Check")
+    title = _assert_number_and_icon_sit_beside_the_title(row)
+    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    assert chip["y"] >= title["y"] + title["height"], (title, chip)
+
+
+def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_beside_a_tall_chip(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """A chip taller than the title's line must not leave the number and icon above the title."""
+    page = logged_in_page
+    course = _chip_row_course(logged_in_user)
+
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(_item_url(live_server, course, 2))
+    page.add_style_tag(content=TALL_CHIP)
+
+    outline = page.locator("dialog.side-panel-dialog").first
+    row = _outline_row(outline, "Knowledge Check")
+    title = _assert_number_and_icon_sit_beside_the_title(row)
+    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    assert chip["y"] < title["y"] + title["height"], (title, chip)
 
 
 def test_learner_reads_reference_topics_from_the_mobile_outline(
