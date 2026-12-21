@@ -129,7 +129,7 @@ question_detail_note (what to show in their place when they may not).
                 <section aria-labelledby="report-confusion-{{ forloop.counter }}-title" class="space-y-3">
                     <c-panel-heading tag="h4" id="report-confusion-{{ forloop.counter }}-title">{{ card.heading }}</c-panel-heading>
                     {% if card.quiz.retired %}<c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}
-                    <c-panel-table caption="{{ card.heading }}" class="[&_td]:px-3 [&_th]:px-3 sm:[&_td]:px-4 sm:[&_th]:px-4">
+                    <c-panel-table caption="{{ card.heading }}" cards="true" class="[&_td]:px-3 [&_th]:px-3 sm:[&_td]:px-4 sm:[&_th]:px-4">
                         <c-slot name="head">
                             <tr>
                                 <th scope="col">Q</th>
@@ -142,17 +142,27 @@ question_detail_note (what to show in their place when they may not).
                             <tr class="align-top">
                                 <td class="whitespace-nowrap">Q{{ question.question_number }}</td>
                                 <td>
-                                    {{ question.question_text }}{% if question.question_retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}
-                                    <div class="mt-1 flex flex-wrap gap-1">{% for option in question.correct_options %}<c-chip variant="success" size="xs" class="whitespace-normal text-left">{{ option.text }}{% if option.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-chip>{% endfor %}</div>
+                                    {% partialdef question-text inline %}{{ question.question_text }}{% if question.question_retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}{% endpartialdef %}
+                                    {% partialdef correct-chips inline %}<div class="mt-1 flex flex-wrap gap-1">{% for option in question.correct_options %}<c-chip variant="success" size="xs" class="whitespace-normal text-left">{{ option.text }}{% if option.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-chip>{% endfor %}</div>{% endpartialdef %}
                                 </td>
                                 <td>
-                                    <div class="flex flex-wrap gap-1">{% for text, count, retired in question.distractors %}<c-chip variant="error" size="xs" class="whitespace-normal text-left">{{ text }}{% if retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %} ×{{ count }}</c-chip>{% endfor %}</div>
+                                    {% partialdef distractor-chips inline %}<div class="flex flex-wrap gap-1">{% for text, count, retired in question.distractors %}<c-chip variant="error" size="xs" class="whitespace-normal text-left">{{ text }}{% if retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %} ×{{ count }}</c-chip>{% endfor %}</div>{% endpartialdef %}
                                 </td>
                                 <td>
-                                    {% if question.show_percentage %}{{ question.wrong_percentage }}% of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% else %}{{ question.wrong_count }} of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% endif %}
+                                    {% partialdef wrong-figure inline %}{% if question.show_percentage %}{{ question.wrong_percentage }}% of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% else %}{{ question.wrong_count }} of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% endif %}{% endpartialdef %}
                                 </td>
                             </tr>
                         {% endfor %}
+                        <c-slot name="card_rows">
+                            {% for question in card.block.questions %}
+                                <c-panel-table-card>
+                                    <c-slot name="primary">Q{{ question.question_number }} {% partial question-text %}</c-slot>
+                                    <c-slot name="content">{% partial correct-chips %}</c-slot>
+                                    <c-panel-definition-row label="Incorrect answers chosen">{% partial distractor-chips %}</c-panel-definition-row>
+                                    <c-panel-definition-row label="Got it wrong">{% partial wrong-figure %}</c-panel-definition-row>
+                                </c-panel-table-card>
+                            {% endfor %}
+                        </c-slot>
                     </c-panel-table>
                     {% include "reports/partials/cap_disclosure.html" with shown=card.block.shown total=card.block.total noun="questions with at least one incorrect answer" %}
                 </section>

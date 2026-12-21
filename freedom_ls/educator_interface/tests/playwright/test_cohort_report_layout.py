@@ -8,7 +8,7 @@ import time
 from typing import cast
 
 import pytest
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -97,7 +97,9 @@ def _seed_report_tab(
         type=QuestionType.MULTIPLE_CHOICE,
         order=0,
     )
-    QuestionOptionFactory(question=question, text="Zero", correct=True, order=0)
+    QuestionOptionFactory(
+        question=question, text="The number zero itself", correct=True, order=0
+    )
     wrong = QuestionOptionFactory(
         question=question, text="One hundred and one", correct=False, order=1
     )
@@ -142,15 +144,39 @@ def _assert_learner_column_pinning(page: Page, width: int) -> None:
     )
 
 
+def _confusions_scroll_region(page: Page) -> Locator:
+    """The scroll region of the first quiz's confusions showing at this width:
+    the table from md up, the cards below. Its <section> shares the name."""
+    return page.locator("div[role='region'][aria-label='Unit quiz one']:visible")
+
+
 def _assert_confusions_not_clipped(page: Page, width: int) -> None:
-    """The Quiz confusions table fits its region: its question cell wraps
-    rather than pushing the last column past the edge."""
-    confusions = page.get_by_role("table", name="Unit quiz one")
-    expect(confusions, f"confusions table missing at {width}px").to_be_attached()
-    fits = confusions.evaluate(
-        "table => table.scrollWidth <= table.parentElement.clientWidth"
+    """The Quiz confusions fit their region at this width: as cards on a
+    phone, as a table from md up, with nothing past the edge."""
+    confusions = _confusions_scroll_region(page)
+    expect(confusions, f"confusions region missing at {width}px").to_be_visible()
+    fits = confusions.evaluate("region => region.scrollWidth <= region.clientWidth")
+    assert fits, f"Quiz confusions clipped at {width}px"
+
+
+def _assert_chips_not_word_per_line(page: Page, width: int) -> None:
+    """No answer chip in the confusions breaks into more than two lines. The confusions
+    table used to squeeze its answer chips to the width of their longest word,
+    so "One hundred and one x1" stacked one word per line on a phone."""
+    chips = _confusions_scroll_region(page).locator(".chip")
+    assert chips.count() >= 2, f"expected a correct and a wrong chip at {width}px"
+    line_counts = chips.evaluate_all(
+        """els => els.map(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const tops = new Set(
+                [...range.getClientRects()].map(rect => Math.round(rect.top))
+            );
+            return [el.textContent.trim().replace(/\\s+/g, " "), tops.size];
+        })"""
     )
-    assert fits, f"Quiz confusions table clipped at {width}px"
+    for text, lines in line_counts:
+        assert lines <= 2, f'chip "{text}" spans {lines} lines at {width}px'
 
 
 def test_cohort_report_layout_flow(
@@ -165,7 +191,8 @@ def test_cohort_report_layout_flow(
     - the Downloads table fits a phone's card with its Download buttons
       reachable, and the page does not widen;
     - the Learner column is pinned from 640px up and scrolls with the table
-      on a phone, and the Quiz confusions table fits a phone's region;
+      on a phone, and the Quiz confusions show as cards that fit a phone
+      without stacking their answer chips one word per line;
     - names are whole and the "Not started" badge stays on one line;
     - at 375px the Download link sits inside its scroll region and the
       requester line is readable on one line.
@@ -203,6 +230,7 @@ def test_cohort_report_layout_flow(
 
         if width == 375:
             _assert_confusions_not_clipped(page, width)
+            _assert_chips_not_word_per_line(page, width)
         else:
             continue
 
