@@ -158,7 +158,7 @@ def test_an_idle_learner_lands_on_the_dashboard_and_back_reloads_the_topic(
 ) -> None:
     """A learner idles past the rule on an enforced topic.
 
-    - They land on the dashboard with the callout naming the page.
+    - They land on the dashboard with a persistent toast naming the page.
     - Back from the dashboard loads the topic afresh, so the clock runs again.
     """
     page = logged_in_page
@@ -183,9 +183,16 @@ def test_an_idle_learner_lands_on_the_dashboard_and_back_reloads_the_topic(
     expect(page).to_have_url(
         str(reverse_url(live_server, "learner_interface:dashboard"))
     )
-    callout = page.get_by_test_id("auto-exit-callout")
-    expect(callout).to_be_visible()
-    expect(callout).to_contain_text("Safety rules")
+    toast = page.locator("#toast-region-polite [data-severity=warning]")
+    expect(toast).to_be_visible()
+    expect(toast).to_contain_text("Safety rules")
+    page.clock.fast_forward(8_000)
+    expect(toast).to_be_visible()
+    expect(toast.get_by_role("link", name=re.compile("Go back to"))).to_have_attribute(
+        "href", re.compile(rf"/courses/{course.slug}/")
+    )
+    toast.get_by_role("button", name="Dismiss notification").click()
+    expect(toast).to_have_count(0)
     assert AutoExit.objects.count() == 1
 
     page.go_back()
@@ -204,7 +211,7 @@ def test_an_idle_learner_on_a_logout_topic_is_signed_out_and_signing_in_returns_
     """A learner idles past a logout rule on an enforced topic.
 
     - The dialog says they will be signed out.
-    - They land on the login page with the callout.
+    - They land on the login page with a persistent toast.
     - Signing in returns them to the course.
     """
     page = logged_in_page
@@ -227,7 +234,9 @@ def test_an_idle_learner_on_a_logout_topic_is_signed_out_and_signing_in_returns_
     page.clock.fast_forward(60_000)
 
     expect(page).to_have_url(re.compile(r"/accounts/login/"))
-    expect(page.get_by_test_id("auto-exit-callout")).to_contain_text("Safety rules")
+    toast = page.locator("#toast-region-polite [data-severity=warning]")
+    expect(toast).to_contain_text("Safety rules")
+    expect(page.get_by_text("Forgot your password?")).to_be_visible()
 
     page.locator("input[name=login]").fill(logged_in_user.email)
     page.locator("input[name=password]").fill("testpass")

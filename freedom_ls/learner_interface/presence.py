@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from freedom_ls.accounts.utils import redirect_to_auth
-from freedom_ls.base.middleware import AUTO_EXIT_TAG
+from freedom_ls.base.middleware import PERSISTENT_TAG
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
@@ -503,6 +503,6 @@ def perform_auto_exit(
                 record.exit,
                 attempt_ended,
             ),
-            extra_tags=AUTO_EXIT_TAG,
+            extra_tags=PERSISTENT_TAG,
         )
     return _exit_response(request, target, as_json=as_json)

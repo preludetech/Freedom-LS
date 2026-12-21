@@ -21,7 +21,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.base.middleware import AUTO_EXIT_TAG
+from freedom_ls.base.middleware import PERSISTENT_TAG
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import (
     CourseFactory,
@@ -506,7 +506,7 @@ def test_an_auto_exit_queues_one_tagged_message_that_escapes_the_title(
 
     queued = list(get_messages(request))
     assert len(queued) == 1
-    assert AUTO_EXIT_TAG in queued[0].extra_tags
+    assert PERSISTENT_TAG in queued[0].extra_tags
     assert "&lt;b&gt;Unit&lt;/b&gt;" in queued[0].message
     assert "<b>Unit</b>" not in queued[0].message
 
@@ -597,7 +597,7 @@ def test_a_logout_auto_exit_signs_the_user_out_and_targets_the_login_page(
         f"{reverse('account_login')}?next={quote(course_home, safe='/')}"
     )
     queued = list(get_messages(request))
-    assert [AUTO_EXIT_TAG in message.extra_tags for message in queued] == [True]
+    assert [PERSISTENT_TAG in message.extra_tags for message in queued] == [True]
 
 
 @pytest.mark.django_db

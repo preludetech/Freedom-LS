@@ -19,7 +19,6 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from freedom_ls.base.middleware import (
-    AUTO_EXIT_TAG,
     LOCKED_ITEM_TAG,
     PERSISTENT_TAG,
     HtmxMessagesMiddleware,
@@ -139,17 +138,13 @@ class TestHtmxMessagesMiddleware:
         assert "data-persistent" in body
         assert "Keep this" in body
 
-    def test_an_auto_exit_message_is_kept_for_the_next_page_not_toasted(
+    def test_a_persistent_message_is_toasted_on_the_next_htmx_response(
         self,
     ) -> None:
         factory = RequestFactory()
-        request = _request_with_messages(
-            factory,
-            htmx=True,
-            messages_to_queue=[(message_constants.SUCCESS, "Saved")],
-        )
+        request = _request_with_messages(factory, htmx=True)
         request._messages.add(
-            message_constants.WARNING, "No activity", extra_tags=AUTO_EXIT_TAG
+            message_constants.WARNING, "No activity", extra_tags=PERSISTENT_TAG
         )
         response = HttpResponse(b"<p>page</p>", content_type="text/html")
         middleware = HtmxMessagesMiddleware(_make_get_response(response))
@@ -158,12 +153,27 @@ class TestHtmxMessagesMiddleware:
         request._messages.update(result)
 
         body = result.content.decode("utf-8")
-        kept = list(SessionStorage(request))
-        assert "Saved" in body
-        assert "No activity" not in body
-        assert [(m.message, m.extra_tags) for m in kept] == [
-            ("No activity", AUTO_EXIT_TAG)
-        ]
+        assert "No activity" in body
+        assert "data-persistent" in body
+        assert list(SessionStorage(request)) == []
+
+    def test_a_persistent_message_is_toasted_in_a_full_page_render(self) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(factory, htmx=False)
+        request._messages.add(
+            message_constants.WARNING, "No activity", extra_tags=PERSISTENT_TAG
+        )
+
+        body = render_to_string(
+            "partials/messages.html",
+            {"messages": request._messages, "oob": False},
+            request=request,
+        )
+
+        body = re.sub(r"<template\b.*?</template>", "", body, flags=re.S)
+        assert body.count('data-severity="warning"') == 1
+        assert "No activity" in body
+        assert "data-persistent" in body
 
     def test_a_locked_item_message_is_kept_for_the_next_page(self) -> None:
         factory = RequestFactory()
@@ -309,10 +319,12 @@ class TestHtmxMessagesMiddleware:
         assert request._messages.used is False
 
     @pytest.mark.parametrize("oob", [False, True], ids=["page", "oob"])
-    def test_a_message_tagged_auto_exit_is_never_a_toast(self, oob: bool) -> None:
+    def test_a_message_tagged_locked_item_is_never_a_toast(self, oob: bool) -> None:
         factory = RequestFactory()
         request = _request_with_messages(factory, htmx=False)
-        request._messages.add(message_constants.WARNING, "Brought back", "auto_exit")
+        request._messages.add(
+            message_constants.WARNING, "Brought back", LOCKED_ITEM_TAG
+        )
         request._messages.add(message_constants.WARNING, "Heads up")
 
         body = render_to_string(

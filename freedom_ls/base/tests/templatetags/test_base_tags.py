@@ -7,7 +7,7 @@ import pytest
 from django.contrib.messages import constants as message_constants
 from django.contrib.messages.storage.base import Message
 
-from freedom_ls.base.middleware import AUTO_EXIT_TAG, LOCKED_ITEM_TAG
+from freedom_ls.base.middleware import LOCKED_ITEM_TAG
 from freedom_ls.base.templatetags.base_tags import (
     callout_body,
     callout_title,
@@ -42,7 +42,7 @@ def test_callout_body_is_the_whole_message_when_there_is_no_newline() -> None:
 
 @pytest.mark.parametrize(
     ("extra_tags", "expected"),
-    [(LOCKED_ITEM_TAG, True), (AUTO_EXIT_TAG, True), ("", False)],
+    [(LOCKED_ITEM_TAG, True), ("", False)],
 )
 def test_is_callout_message_is_true_only_for_callout_tags(
     extra_tags: str, expected: bool

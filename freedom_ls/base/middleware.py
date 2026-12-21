@@ -28,11 +28,10 @@ from django.urls import is_valid_path
 from django.utils.http import escape_leading_slashes
 
 # Tags a message that a landing page shows as a callout, never as a toast. Such
-# a message waits in the queue for the page that shows it: the dashboard for
-# AUTO_EXIT_TAG, the course player for LOCKED_ITEM_TAG.
-AUTO_EXIT_TAG = "auto_exit"
+# a message waits in the queue for the page that shows it: the course player
+# for LOCKED_ITEM_TAG.
 LOCKED_ITEM_TAG = "locked_item"
-CALLOUT_TAGS = frozenset({AUTO_EXIT_TAG, LOCKED_ITEM_TAG})
+CALLOUT_TAGS = frozenset({LOCKED_ITEM_TAG})
 
 # Tags a toast that stays until the learner closes it, for a message whose loss
 # costs them. It is not a callout tag: the message is still shown as a toast.

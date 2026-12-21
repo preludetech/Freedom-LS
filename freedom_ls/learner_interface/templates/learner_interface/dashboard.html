@@ -10,7 +10,6 @@
 {% block content %}
     <c-page>
         <div class="space-y-8 lg:space-y-12">
-            {% include "partials/auto_exit_callout.html" %}
             {% if user.is_authenticated %}
                 <div id="dashboard-greeting" x-data="dateEyebrow" class="text-left">
                     <p x-text="formatted" x-cloak class="text-sm text-muted"></p>
