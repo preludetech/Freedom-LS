@@ -596,8 +596,10 @@ document.addEventListener("alpine:init", () => {
 
         // Previous and the page dots are links: the first press marks the link busy,
         // a repeat press is cancelled. Next and the Leave buttons are submit buttons
-        // and are marked on the form's submit event.
+        // and are marked on the form's submit event. A press that opens the link in a
+        // new tab or window, or downloads it, leaves this page usable.
         markBusy(event) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             startLeaving(this, event, event.currentTarget, this._formEl);
         },
 

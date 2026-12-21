@@ -1760,6 +1760,62 @@ def test_a_step_swaps_only_the_changed_outline_rows(
     assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
 
 
+# The outline's nearest scrolling ancestor; it reads -1 when nothing scrolls.
+OUTLINE_SCROLL_TOP = """() => {
+    let el = document.querySelector('#course-toc-region');
+    while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement;
+    return el && el !== document.documentElement ? el.scrollTop : -1;
+}"""
+
+
+def test_a_step_keeps_the_outlines_scroll_position_and_opened_parts(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A step to a row already in view leaves a long outline where it was scrolled to.
+
+    A part the learner opened by hand stays open too.
+    """
+    page = logged_in_page
+    course = CourseFactory(title="Long Outline", slug="long-outline")
+    part = CoursePartFactory(title="Part Beta")
+    course.items.create(child=part, order=0)
+    topics = [TopicFactory(title="Beta One")]
+    part.items.create(child=topics[0], order=0)
+    for order in range(1, 31):
+        topics.append(TopicFactory(title=f"Extra {order}"))
+        course.items.create(child=topics[-1], order=order)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    # Every item is complete, so any row can be opened. Beta One is item 1.
+    for topic in topics:
+        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    page.set_viewport_size({"width": 1280, "height": 500})
+    page.goto(_item_url(live_server, course, 19))
+    page.wait_for_load_state()
+    outline = page.locator("#course-toc-region")
+    outline.get_by_role("button", name=re.compile("Part Beta")).click()
+    # Playwright scrolls a row into view to click it, so the position to hold is the
+    # one at the press.
+    page.evaluate(
+        f"""() => document.addEventListener("click", () => {{
+            window.__scrollAtPress = ({OUTLINE_SCROLL_TOP})();
+        }}, true)"""
+    )
+
+    outline.get_by_role("link", name="Extra 19").click()
+
+    expect(page).to_have_title(re.compile("Extra 19"))
+    expect(page.locator("#outline-row-20 [aria-current='page']")).to_have_count(1)
+    expect(page.locator("#player-status")).to_have_text("")
+    at_press = page.evaluate("window.__scrollAtPress")
+    assert at_press > 0, "the outline is scrolled when the step starts"
+    assert page.evaluate(OUTLINE_SCROLL_TOP) == at_press
+    expect(
+        outline.get_by_role("button", name=re.compile("Part Beta"))
+    ).to_have_attribute("aria-expanded", "true")
+
+
 HELD_STEP_BODY = '<div id="interface-main">The step failed.</div>'
 
 

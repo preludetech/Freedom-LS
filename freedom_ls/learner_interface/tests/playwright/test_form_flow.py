@@ -991,6 +991,9 @@ def test_runner_controls_show_a_busy_state_and_press_once(
     )
     previous = page.get_by_test_id("runner-previous-button")
     dot = page.get_by_role("link", name="Page 1")
+    # A press that opens a new tab leaves this page where it is, so it stays usable.
+    previous.click(modifiers=["ControlOrMeta"])
+    assert page.evaluate(BUSY_CONTROLS) == []
     previous.click()
     expect(previous).to_have_attribute("data-busy", "")
     expect(previous.locator("[data-loading-label]")).to_be_visible()
