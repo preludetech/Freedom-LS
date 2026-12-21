@@ -75,9 +75,9 @@ The probe reports no layout flags. The underlined link seen in the 7.2 and table
 | Bug | Status |
 |---|---|
 | B1 | **FIXED** (commit: 8cfa238a2) — Answer file download link is underlined. Re-checked in the browser: the link now has no underline and keeps the primary colour (`page-2026-12-20T22-19-24-605Z.png`) |
-| B2 | **UNRESOLVED** — A file download's audit entry reads the same as a page view (reason: the wording of a download entry is not defined in the spec, plan or audit README; needs the owner's choice) |
+| B2 | **FIXED** (commit: b35fa7092) — A file download's audit entry reads the same as a page view. The owner chose the wording "Form answers: Intake Survey, downloaded certificate.pdf". Re-checked in the browser: a new download entry reads that way, and the page-view entry is unchanged |
 
-The tests selected for the fix (`24dc573a6..HEAD`) ran after it: 13,069 passed, 0 failed.
+The tests selected for the fix (`24dc573a6..HEAD`) ran after it: 13,069 passed, 0 failed. After the B2 fix, the tests selected for `ce78c1b52..HEAD` ran: 23,769 passed, 0 failed.
 
 ## General notes
 
@@ -106,4 +106,4 @@ Observations with no action:
 - An unchanged Registration rules save writes no audit entry but still shows the "saved" toast.
 - Screenshot `page-2026-12-20T22-02-11-908Z.png` has the debug toolbar open over the right edge. It was retaken as `page-2026-12-20T22-02-25-687Z.png`. `page-2026-12-20T22-02-48-097Z.png` caught the lazy panel's loading skeleton. `page-2026-12-20T22-04-53-735Z.png` is in the folder but no record cites it. In `page-2026-12-20T22-09-23-899Z.png`, the header band mid-page is the sticky header captured after scrolling, not a layout fault.
 
-status: ok · reason: 2 bugs — 1 fixed, 1 unresolved; report rendered, screenshots verified
+status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
