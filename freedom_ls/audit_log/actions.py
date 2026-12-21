@@ -55,7 +55,10 @@ _QUESTION_VIEW_SURFACES = {
 
 
 def _describe_question_view(entry: AuditLogEntry) -> str:
-    """Where the question detail was shown and which quizzes it belonged to."""
+    """Where the question detail was shown and which quizzes it belonged to.
+
+    A download of an uploaded answer file ends with the file name.
+    """
     surface = _QUESTION_VIEW_SURFACES.get(str(entry.details.get("surface", "")), "")
     forms = entry.details.get("forms")
     titles = (
@@ -67,7 +70,12 @@ def _describe_question_view(entry: AuditLogEntry) -> str:
         if isinstance(forms, list)
         else ""
     )
-    return ": ".join(part for part in (surface, titles) if part)
+    description = ": ".join(part for part in (surface, titles) if part)
+    file_detail = entry.details.get("file")
+    if isinstance(file_detail, dict) and file_detail.get("name"):
+        download = f"downloaded {file_detail['name']}"
+        return f"{description}, {download}" if description else download
+    return description
 
 
 def _mark_word(value: object) -> str:

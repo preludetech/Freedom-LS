@@ -335,6 +335,30 @@ def test_question_viewed_is_registered_under_other() -> None:
             {"surface": "form_answers", "forms": [{"id": "1", "title": "Intake"}]},
             "Form answers: Intake",
         ),
+        (
+            {
+                "surface": "form_answers",
+                "forms": [{"id": "1", "title": "Intake Survey"}],
+                "file": {"id": "9", "name": "certificate.pdf"},
+            },
+            "Form answers: Intake Survey, downloaded certificate.pdf",
+        ),
+        (
+            {
+                "surface": "form_answers",
+                "forms": [{"id": "1", "title": "Intake Survey"}],
+                "file": "certificate.pdf",
+            },
+            "Form answers: Intake Survey",
+        ),
+        (
+            {
+                "surface": "form_answers",
+                "forms": [{"id": "1", "title": "Intake Survey"}],
+                "file": {"id": "9"},
+            },
+            "Form answers: Intake Survey",
+        ),
         ({"surface": "unknown", "forms": "not a list"}, ""),
         ({"forms": [{"id": "1"}, "stray"]}, ""),
     ],
