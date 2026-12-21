@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -70,6 +71,7 @@ from freedom_ls.learner_interface.utils import (
     get_item_part,
     get_resume_index,
     index_for_collection_item,
+    mark_current_started,
     next_deadline_card,
     next_entry,
     outline_step_rows,
@@ -78,6 +80,9 @@ from freedom_ls.learner_interface.utils import (
     reached_entry,
 )
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_management.tests.helpers import register_user_for_course
+from freedom_ls.learner_progress.models import TopicProgress
+from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
@@ -1466,3 +1471,51 @@ def test_outline_step_rows_returns_nothing_for_an_index_that_is_not_a_row(
     rows = get_course_index(UserFactory(), course, can_access_content=False)
 
     assert outline_step_rows(rows, (99, 1)) == []
+
+
+def _learner_before_visit(
+    course: Course, topics: list[Topic], current_index: int, before: str | None
+) -> User:
+    """A registered learner who finished every topic before the current one, with the
+    current topic's progress row in the state ``before`` names (None: no row yet)."""
+    user: User = UserFactory()
+    register_user_for_course(course, user)
+    course_progress_record(course, user)
+    for earlier in topics[: current_index - 1]:
+        topic_completion(course, user, earlier, complete_time=timezone.now())
+    if before is not None:
+        topic_completion(
+            course,
+            user,
+            topics[current_index - 1],
+            complete_time=timezone.now() if before == "complete" else None,
+        )
+    return user
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("current_index", [1, 2, 3])
+@pytest.mark.parametrize("before", [None, "started", "complete"])
+def test_mark_current_started_equals_a_rebuild_after_the_visit(
+    part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
+    current_index: int,
+    before: str | None,
+) -> None:
+    course, _, first, second, loose = part_and_topic_course
+    topics = [first, second, loose]
+    user = _learner_before_visit(course, topics, current_index, before)
+    record = course_progress_for(user, course)
+    assert record is not None
+    rows = get_course_index(
+        user, course, current_index, can_access_content=True, course_progress=record
+    )
+    TopicProgress.objects.get_or_create(
+        course_progress=record,
+        collection_item=collection_item_for(course, topics[current_index - 1]),
+        defaults={"topic": topics[current_index - 1], "site_id": record.site_id},
+    )
+    rebuilt = get_course_index(
+        user, course, current_index, can_access_content=True, course_progress=record
+    )
+
+    assert mark_current_started(rows) == rebuilt

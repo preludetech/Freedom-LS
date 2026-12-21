@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
@@ -39,12 +40,40 @@ if TYPE_CHECKING:
 def live_collection_items(
     collection: Course | CoursePart,
 ) -> list[ContentCollectionItem]:
-    """The collection's own collection items whose child is not retired."""
-    return [
-        item
-        for item in collection.collection_items()
-        if item.child is None or not item.child.is_retired
-    ]
+    """The collection's own collection items whose child is not retired.
+
+    Memoized per instance. The memo is keyed on the list ``collection_items()`` returns
+    and on each child's retired flag, so a collection whose items were reloaded, or a
+    child retired or restored on the same instance, is filtered afresh instead of
+    served from the memo."""
+    items = collection.collection_items()
+    key = (id(items), tuple(_is_live(item) for item in items))
+    memo = getattr(collection, "_live_collection_items_cache", None)
+    if memo is None or memo[0] != key:
+        memo = (key, [item for item in items if _is_live(item)])
+        collection._live_collection_items_cache = memo
+    return list(memo[1])
+
+
+def _is_live(item: ContentCollectionItem) -> bool:
+    child = item._state.fields_cache.get("child") or item.child
+    return child is None or not child.is_retired
+
+
+def _load_part_collection_items(parts: list[CoursePart]) -> None:
+    """Load the collection items of every part in ``parts`` in one pass, so walking a
+    course costs the same queries however many parts it has instead of two per part.
+
+    Each part's ``collection_items()`` memo is set from the shared result."""
+    by_part: dict[uuid.UUID, list[ContentCollectionItem]] = defaultdict(list)
+    for item in ContentCollectionItem.objects.filter(
+        collection_type=DjangoContentType.objects.get_for_model(CoursePart),
+        collection_id__in={part.pk for part in parts},
+    ).prefetch_related("child"):
+        by_part[item.collection_id].append(item)
+    for part in parts:
+        if not hasattr(part, "_collection_items_cache"):
+            part._collection_items_cache = by_part[part.pk]
 
 
 def part_holding(
@@ -195,6 +224,10 @@ class Course(MarkdownContent, TitledContent):
     """Course - contains an ordered list of child content."""
 
     CONTENT_TYPE = SchemaContentTypes.COURSE
+
+    # Per-instance memos, set on first use; see collection_items().
+    _live_collection_items_cache: tuple[object, list[ContentCollectionItem]]
+    _viewable_collection_items_cache: tuple[object, list[ContentCollectionItem]]
 
     categories = models.ManyToManyField(
         "freedom_ls_content_engine.CourseCategory",
@@ -533,7 +566,13 @@ class Course(MarkdownContent, TitledContent):
         from this, so the two can never disagree about order.
         """
         if not hasattr(self, "_collection_items_cache"):
-            self._collection_items_cache = list(self.items.prefetch_related("child"))
+            items = list(self.items.prefetch_related("child"))
+            parts = [item.child for item in items if isinstance(item.child, CoursePart)]
+            # The first part asked for its items loads them for all of these, and a
+            # course nobody walks into its parts pays for none.
+            for part in parts:
+                part._sibling_parts = parts
+            self._collection_items_cache = items
         return self._collection_items_cache
 
     def collection_items_flat(
@@ -551,23 +590,59 @@ class Course(MarkdownContent, TitledContent):
         )
         for item in own:
             flattened.append(item)
-            if isinstance(item.child, CoursePart):
+            child = item.child
+            if isinstance(child, CoursePart):
                 flattened.extend(
-                    item.child.collection_items()
+                    child.collection_items()
                     if include_retired
-                    else live_collection_items(item.child)
+                    else live_collection_items(child)
                 )
         return flattened
 
     def viewable_collection_items(
         self, include_retired: bool = False
     ) -> list[ContentCollectionItem]:
-        """Return ordered list of all viewable collection items (no CoursePart sentinels)."""
-        return [
-            item
-            for item in self.collection_items_flat(include_retired)
-            if not isinstance(item.child, CoursePart)
-        ]
+        """Return ordered list of all viewable collection items (no CoursePart sentinels).
+
+        The live list is memoized per instance, keyed on the live items of this course
+        and of each part in it, so adding, removing, reloading or retiring items on the
+        same instance walks afresh instead of serving the memo."""
+        if include_retired:
+            return self._walk_viewable(include_retired=True)
+        own = live_collection_items(self)
+        key: list[int] = [id(item) for item in own]
+        for item in own:
+            child = item._state.fields_cache.get("child") or item.child
+            if isinstance(child, CoursePart):
+                key.append(-1)
+                key.extend(id(part_item) for part_item in live_collection_items(child))
+        memo = getattr(self, "_viewable_collection_items_cache", None)
+        if memo is None or memo[0] != key:
+            memo = (key, self._walk_viewable(include_retired=False))
+            self._viewable_collection_items_cache = memo
+        return list(memo[1])
+
+    def _walk_viewable(self, *, include_retired: bool) -> list[ContentCollectionItem]:
+        viewable = []
+        own = (
+            self.collection_items() if include_retired else live_collection_items(self)
+        )
+        for item in own:
+            child = item.child
+            if not isinstance(child, CoursePart):
+                viewable.append(item)
+                continue
+            part_items = (
+                child.collection_items()
+                if include_retired
+                else live_collection_items(child)
+            )
+            viewable.extend(
+                part_item
+                for part_item in part_items
+                if not isinstance(part_item.child, CoursePart)
+            )
+        return viewable
 
     def children(self):
         """Return ordered list of child content items.
@@ -617,6 +692,10 @@ class CoursePart(TitledContent):
 
     CONTENT_TYPE = SchemaContentTypes.COURSE_PART
 
+    # Per-instance memos, set on first use; see collection_items().
+    _live_collection_items_cache: tuple[object, list[ContentCollectionItem]]
+    _sibling_parts: list[CoursePart]
+
     category = models.CharField(max_length=200, blank=True, default="")
     presence_timeout_seconds = models.PositiveIntegerField(null=True, blank=True)
     presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
@@ -655,7 +734,13 @@ class CoursePart(TitledContent):
         from this, so the two can never disagree about order.
         """
         if not hasattr(self, "_collection_items_cache"):
-            self._collection_items_cache = list(self.items.prefetch_related("child"))
+            siblings = getattr(self, "_sibling_parts", None)
+            if siblings is None:
+                self._collection_items_cache = list(
+                    self.items.prefetch_related("child")
+                )
+            else:
+                _load_part_collection_items(siblings)
         return self._collection_items_cache
 
     def children(self):

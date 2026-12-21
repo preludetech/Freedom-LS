@@ -248,6 +248,7 @@ from .utils import (
     get_item_part,
     get_resume_index,
     item_rows,
+    mark_current_started,
     next_deadline_card,
     next_entry,
     outline_step_rows,
@@ -2475,15 +2476,10 @@ def view_course_item(request, course_slug, index):
             course_progress, current_collection_item, current_item
         )
         if created:
-            # The outline reads In progress from this row, so a first visit
-            # rebuilds it once the row exists.
-            player_index = _player_course_index(
-                request.user,
-                course,
-                index,
-                course_progress,
-                outline_mode=outline_mode,
-            )
+            # The outline reads In progress from the row just written. Patching the
+            # current row gives what a rebuild would: nothing else in the outline
+            # depends on this row, since the rows after it were locked behind it already.
+            mark_current_started(player_index.rows)
         return view_topic(
             request,
             topic=current_item,
@@ -2534,9 +2530,14 @@ def _ensure_player_course_progress(
     resolved = learner_for_course(user, course)
     if resolved is None:
         return None
-    return ensure_course_progress_record(
+    record = ensure_course_progress_record(
         resolved.learner, course, resolved.registration
     )
+    # Hand the record the request's own course. Its lazy ``course`` is a second
+    # instance that would load and walk every placement again, once for each reader
+    # of ``record.course`` on the page.
+    record.course = course
+    return record
 
 
 def _outline_header_context(

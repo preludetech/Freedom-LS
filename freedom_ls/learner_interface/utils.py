@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, TypedDict, cast
@@ -680,6 +681,37 @@ def current_entry(course_index: list[dict]) -> dict | None:
     return None
 
 
+def mark_current_started(course_index: list[dict]) -> list[dict]:
+    """``course_index`` as a rebuild reads it once the current topic has a progress row.
+
+    A READY current row becomes IN_PROGRESS, and the part holding it is re-derived: its
+    status, and the child its row links to, which is the first one under way. A row in any
+    other status already has its row, so nothing changes. The rows after the current one
+    were BLOCKED behind it already, so they stay as they are. Only for a full outline
+    (``OutlineMode.FULL``), the only mode a learner reaches a topic's first visit in.
+    Edits the rows in place and returns them.
+    """
+    for entry in course_index:
+        children = entry.get("children")
+        if children is None:
+            continue
+        if entry.get("contains_current"):
+            current = next(child for child in children if child["is_current"])
+            if current["status"] == READY:
+                current["status"] = IN_PROGRESS
+                entry["status"] = derive_part_status(
+                    [child["status"] for child in children]
+                )
+                entry["url"] = next(
+                    child["url"] for child in children if child["status"] == IN_PROGRESS
+                )
+            return course_index
+    current = current_entry(course_index)
+    if current is not None and current["status"] == READY:
+        current["status"] = IN_PROGRESS
+    return course_index
+
+
 def outline_step_rows(
     course_index: list[dict], indices: tuple[int, ...]
 ) -> list[tuple[dict, dict | None]]:
@@ -891,6 +923,21 @@ def _closed_if_past_close(status: str, keys: DeadlineKeys) -> str:
     return CLOSED if keys["is_closed"] else status
 
 
+_URL_INDEX_PLACEHOLDER = 987654321
+
+
+def _item_url_for(course: Course) -> Callable[[int], str]:
+    """A function giving the player URL of this course's item at a 1-based index.
+
+    Reverses the URL once and formats the index into it, so an outline of hundreds of rows
+    does not pay for a ``reverse()`` each."""
+    prefix, suffix = reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": _URL_INDEX_PLACEHOLDER},
+    ).rsplit(str(_URL_INDEX_PLACEHOLDER), 1)
+    return lambda index: f"{prefix}{index}{suffix}"
+
+
 def create_child_dict_with_flattened_index(
     collection_item: ContentCollectionItem,
     course: Course,
@@ -922,6 +969,7 @@ def create_child_dict_with_flattened_index(
     Returns tuple of (child_dict, updated_next_status, number_of_items_added)
     """
     now = now or timezone.now()
+    item_url = _item_url_for(course)
     content_item = cast("Topic | Form | CoursePart", collection_item.child)
     reads_progress = can_access_content or outline_mode is not OutlineMode.FULL
     row_deadlines = None if outline_mode is OutlineMode.PAUSED else course_deadlines
@@ -948,13 +996,7 @@ def create_child_dict_with_flattened_index(
                     topic_progress_map,
                     form_placement_map,
                 )
-                child_url = reverse(
-                    "learner_interface:view_course_item",
-                    kwargs={
-                        "course_slug": course.slug,
-                        "index": start_index + items_added + 1,
-                    },
-                )
+                child_url = item_url(start_index + items_added + 1)
             else:
                 child_status = BLOCKED
                 child_url = ""
@@ -1045,10 +1087,7 @@ def create_child_dict_with_flattened_index(
             status, next_status = get_content_status(
                 collection_item, next_status, topic_progress_map, form_placement_map
             )
-            url = reverse(
-                "learner_interface:view_course_item",
-                kwargs={"course_slug": course.slug, "index": start_index + 1},
-            )
+            url = item_url(start_index + 1)
         else:
             status = BLOCKED
             url = ""

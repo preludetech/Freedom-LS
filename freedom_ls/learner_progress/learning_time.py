@@ -222,20 +222,18 @@ def is_recording_course(course: Course) -> bool:
     walked them.
     """
     return any(
-        (
-            isinstance(item.child, Topic)
-            and topic_minimum_seconds(item.child) is not None
-        )
-        or (
-            isinstance(item.child, CoursePart)
-            and part_minimum_seconds(course, item.child) is not None
-        )
-        or (
-            isinstance(item.child, Form)
-            and quiz_minimum_seconds(item.child) is not None
-        )
-        for item in course.collection_items_flat()
+        _sets_minimum(course, item.child) for item in course.collection_items_flat()
     )
+
+
+def _sets_minimum(course: Course, child: object) -> bool:
+    if isinstance(child, Topic):
+        return topic_minimum_seconds(child) is not None
+    if isinstance(child, CoursePart):
+        return part_minimum_seconds(course, child) is not None
+    if isinstance(child, Form):
+        return quiz_minimum_seconds(child) is not None
+    return False
 
 
 def completion_seconds_left(

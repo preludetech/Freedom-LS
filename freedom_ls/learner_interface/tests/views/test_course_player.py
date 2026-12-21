@@ -1528,13 +1528,13 @@ def test_player_page_query_count_is_bounded(
     ``CoursePart.children`` memoize per instance, so the repeated chrome
     traversals share one resolution -- and (b) bulk-fetches all topic/form
     progress into maps via ``_fetch_player_progress_maps`` instead of one query
-    per item. The ceiling is 78, well below what a reintroduced full traversal
+    per item. The ceiling is 62, well below what a reintroduced full traversal
     or a per-item progress N+1 would cost. See
     ``test_player_page_query_count_does_not_grow_with_items``, which holds a
     course three times the size to two queries more.
 
-    78 is the cold number of a first visit, which writes the topic's row and builds the
-    outline a second time so the open topic reads In progress; a revisit costs 62. It
+    62 is the cold number of a first visit, which writes the topic's row and marks the
+    open topic In progress in the outline it already built; a revisit costs the same. It
     includes one retired-child check per content type the deadline resolver meets, and
     the presence middleware's lookup of the learner's last interaction, which every
     learner page navigation makes. Some of these queries are served from caches that
@@ -1551,7 +1551,7 @@ def test_player_page_query_count_is_bounded(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "resume-course", "index": 1},
     )
-    with django_assert_max_num_queries(78):
+    with django_assert_max_num_queries(62):
         response = client.get(url)
     assert response.status_code == 200
 
@@ -1591,9 +1591,9 @@ def test_player_page_query_count_does_not_grow_with_items(
     ceiling instead.
 
     The learner has no progress yet, so this is a first visit: it writes the topic's
-    row and builds the outline a second time so the open topic reads In progress.
-    Two builds make the forms' query two, so the ceiling is the test above's 78
-    plus 2. 80 is the cold number -- see the test above's docstring for why the
+    row and marks the open topic In progress in the outline it already built. The
+    forms add one query, so the ceiling is the test above's 62 plus 1. 63 is the cold
+    number -- see the test above's docstring for why the
     budget is the cold figure rather than the warm one.
     """
     user = UserFactory()
@@ -1604,7 +1604,7 @@ def test_player_page_query_count_does_not_grow_with_items(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "big-course", "index": 1},
     )
-    with django_assert_max_num_queries(80):
+    with django_assert_max_num_queries(63):
         response = client.get(url)
     assert response.status_code == 200
 

@@ -18,6 +18,7 @@ from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import override_settings
+from django.utils import timezone
 
 from freedom_ls.content_base.models import BaseContent
 from freedom_ls.content_engine.factories import (
@@ -1586,3 +1587,54 @@ def test_part_holding_a_course_level_placement_is_none(
     placement = course.items.create(child=TopicFactory(), order=0)
 
     assert part_holding(Course.objects.get(pk=course.pk), placement) is None
+
+
+@pytest.mark.django_db
+def test_walking_a_course_costs_the_same_queries_whatever_its_part_count(
+    mock_site_context: object, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
+    course = CourseFactory()
+    for number in range(8):
+        part = CoursePartFactory()
+        course.items.create(child=part, order=number)
+        part.items.create(child=TopicFactory(), order=0)
+        part.items.create(child=TopicFactory(), order=1)
+    placed = Course.objects.get(pk=course.pk)
+
+    with django_assert_max_num_queries(6):
+        titles = [item.child.title for item in placed.viewable_collection_items()]
+
+    assert len(titles) == 16
+
+
+@pytest.mark.django_db
+def test_viewable_items_follow_an_item_added_to_a_part_on_the_same_instance(
+    mock_site_context: object,
+) -> None:
+    course = CourseFactory()
+    part = CoursePartFactory()
+    course.items.create(child=part, order=0)
+    part.items.create(child=TopicFactory(), order=0)
+    placed = Course.objects.get(pk=course.pk)
+    assert len(placed.viewable_collection_items()) == 1
+
+    placed_part = placed.collection_items()[0].child
+    part.items.create(child=TopicFactory(), order=1)
+    del placed_part._collection_items_cache
+
+    assert len(placed.viewable_collection_items()) == 2
+
+
+@pytest.mark.django_db
+def test_viewable_items_drop_a_topic_retired_on_the_same_instance(
+    mock_site_context: object,
+) -> None:
+    course = CourseFactory()
+    topic = TopicFactory()
+    course.items.create(child=topic, order=0)
+    placed = Course.objects.get(pk=course.pk)
+    assert len(placed.viewable_collection_items()) == 1
+
+    placed.collection_items()[0].child.retired_at = timezone.now()
+
+    assert placed.viewable_collection_items() == []
