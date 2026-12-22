@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-22_
 
 ## Summary
 
@@ -156,7 +156,7 @@ Visibility is set only in the course's content frontmatter and takes effect on i
 
 ## Staff and roles
 
-![Staff list with each staff member's roles and the cohorts a role covers, the actions on each role and each staff member, and an Add staff member button](screenshots/educator_members.png)
+![Staff list with each staff member's organisation roles and their role on each cohort, an Edit roles button for each person, and an Add staff member button](screenshots/educator_members.png)
 
 Staff are the people who help run an organisation, whether or not they teach. A staff member holds one or more roles in the organisation, or none yet:
 
@@ -168,17 +168,17 @@ Staff are the people who help run an organisation, whether or not they teach. A 
 - **Cohort admin**: manages the learners and course registrations in their cohorts, and the staff on them.
 - **Cohort viewer**: sees the learners and progress in their cohorts, and changes nothing.
 
-The two staff viewer roles open the Staff section and no other section. The question bank viewer opens no section by itself: it adds question detail to what the person's other roles already let them reach. No other role carries it, organisation admins included, so an organisation admin who needs to see question detail is given it as well. Likewise no other role can change marks, so an organisation admin who moderates marks is given Mark moderator too. A further role, **site admin**, gives full access to every organisation on the site. It is not given from this interface (see [Limits](#limits)), and a site admin is listed as staff of an organisation only through a role they hold in it. A learner is a staff member only if they also hold one of these roles.
+The two staff viewer roles open the Staff section and no other section. The question bank viewer opens no section by itself: it adds question detail to what the person's other roles already let them reach. Of the other roles only Mark moderator carries it, so an organisation admin who needs to see question detail is given it as well. Likewise no other role can change marks, so an organisation admin who moderates marks is given Mark moderator too. A further role, **site admin**, gives full access to every organisation on the site. It is not given from this interface (see [Limits](#limits)), and a site admin is listed as staff of an organisation only through a role they hold in it. A learner is a staff member only if they also hold one of these roles.
 
-The Staff section is open to organisation admins, site admins and the two staff viewer roles. It lists each staff member with their roles, the cohorts a cohort role covers, and who added each role and when, and can be searched and filtered by role. An organisation staff viewer sees names only. From it an organisation admin can:
+The Staff section is open to organisation admins, site admins and the two staff viewer roles. It lists each staff member with their organisation roles and their role on each cohort, and a person's quick view adds who gave each role and when. The list can be searched by name, email or cohort, and filtered by role. An organisation staff viewer sees names only. From it an organisation admin can:
 
-- **Add a staff member** by typing a name or a full email. Matches appear as you type, drawn from the organisation's staff and active learners; a full email also reaches an account that is not yet in the organisation. An existing account shows that person's name and email before anything is saved; a new address gets an account and an [account setup email](#adding-learners). The admin picks one role and, for a cohort role, the cohorts it covers, which does not extend to cohorts added later, or picks no role yet.
-- **Add a role** to a staff member later.
-- **Change the cohorts** on a cohort role.
-- **Deactivate a role.** The person keeps their account, their other roles and any place as a learner.
+- **Add a staff member** by typing a name or a full email. Matches appear as you type, drawn from the organisation's staff and active learners; a full email also reaches an account that is not yet in the organisation. An existing account shows that person's name and email before anything is saved; a new address gets an account and an [account setup email](#adding-learners). The admin then sets the person's roles as in **Edit roles**, or adds them with no roles yet.
+- **Edit roles.** One dialog sets every role a person holds: any number of organisation roles, and Cohort admin, Cohort viewer or no role on each cohort. A review step lists what will be added and deactivated, and the changes are saved together or not at all. Roles the admin cannot change are shown but locked. Someone who loses a role keeps their account and any place as a learner.
 - **Deactivate a staff member**, which stops everything they can do in this organisation while keeping their roles, and **reactivate** them.
 
-Admins can give only roles at or below their own; organisation admins grant the question bank viewer and the mark moderator, and a cohort admin cannot. A change that gives someone access they did not have, or takes access away, is confirmed first and says what changes. Roles add up: to change someone's role, assign the new one and deactivate the old. The person is not notified when a role is assigned or deactivated, a setup email cannot be resent from this section, and staff members have no page of their own. Adding a staff member, role changes and staff deactivations are recorded in the [Audit log](#audit-log).
+![Edit roles dialog with a checkbox for each organisation role and a role choice for each cohort](screenshots/educator_edit_roles.png)
+
+Admins can give only roles at or below their own; organisation admins grant the question bank viewer and the mark moderator, and a cohort admin cannot. A change that gives someone access they did not have, or takes access away, is confirmed first and says what changes. Organisation roles add up, and a cohort role does not extend to cohorts created later. The person is not notified when a role is assigned or deactivated, a setup email cannot be resent from this section, and staff members have no page of their own. Adding a staff member, role changes and staff deactivations are recorded in the [Audit log](#audit-log).
 
 ## Organisation settings
 
@@ -263,7 +263,7 @@ The interface is designed for phones as well as desktop. On a phone, tables beco
 
 Every action works by keyboard. Dialogs and the quick view take their names from their headings, move focus in when opened, close on Escape and return focus afterwards; tables are labelled and mark the sorted column; and results and notices are announced to screen readers. Text and borders are designed to meet WCAG contrast targets in both themes.
 
-Dialogs also work with JavaScript turned off: they open, submit, show their errors and cancel, and the educator lands back on the same page with its filters, sort and page kept. The quick view still needs JavaScript.
+Dialogs also work with JavaScript turned off: they open, submit, show their errors and cancel, and the educator lands back on the same page with its filters, sort and page kept. The quick view and the choice of staff roles still need JavaScript.
 
 Not done: no screen reader (NVDA, VoiceOver or TalkBack) has been run through the screens, only a browser check of names, announcements and keyboard flow. Inline links inside table cells and the footer's Terms and Privacy links are smaller than 44px on a phone.
 
