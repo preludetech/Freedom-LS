@@ -284,6 +284,7 @@ def test_dev_server_start_form_carries_the_project_directory() -> None:
         "project-root:",
         "diff-range:",
         "update_concrete_settings_",
+        "## Not walked",
     ],
 )
 def test_qa_cell_names_do_qa_project_root_mode(spelled: str) -> None:
