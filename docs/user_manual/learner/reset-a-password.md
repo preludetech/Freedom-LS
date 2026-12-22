@@ -10,11 +10,13 @@ url_paths:
 source_files:
   - config/settings_base.py
   - freedom_ls/base/templates/account/login.html
+  - freedom_ls/base/templates/account/password_reset_from_key.html
+  - freedom_ls/base/templates/partials/password_rules.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: e03e92966
+captured: 4a6d767e7
 ---
 
 # How to reset a password
@@ -69,7 +71,7 @@ Learner.
 
    ![The Change Password form listing the four password rules, with both fields filled in and the Change Password button outlined.](../images/learner-reset-a-password-06.png)
 
-   *As Learner: the rules are listed under the first field.*
+   *As Learner: the rules are listed above the first field.*
 
 ## Result
 

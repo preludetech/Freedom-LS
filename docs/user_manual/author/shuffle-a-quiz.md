@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/form_engine/models.py
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/content_engine/validate.py
-captured: 12c53e778
+captured: 4a6d767e7
 ---
 
 # How to shuffle a quiz
@@ -94,29 +94,28 @@ A group is also refused when:
 
 ## What learners see
 
-The quiz page shows the introduction text before the learner starts.
+The quiz page looks the same as for any other quiz. Any introduction text you write shows above
+the list, before the learner starts.
 
-![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-quiz-02.png)
+![Quiz start page for Stock Counting Check listing Questions 6, Pages 3 and Pass mark 50%, with the Start Form button outlined.](../images/learner-take-a-quiz-02.png)
 
-*As Aisha Khan: the introduction tells learners the order changes for every sitting.*
+*As Aisha Khan: this quiz has no introduction. Nothing on the page says the order changes.*
 
 The learner's first page can be any page of the quiz.
 
-![First quiz page, Mixed questions, with question 1 outlined and Earth chosen.](../images/learner-take-a-quiz-03.png)
+![First quiz page, Cycle counts, with question 1, Why count the fastest-moving stock more often?, outlined.](../images/learner-take-a-quiz-03.png)
 
-*As Aisha Khan: the first page of this attempt is Mixed questions.*
+*As Aisha Khan: this attempt opens with Why count the fastest-moving stock more often?*
 
-Questions in a group come straight after their picture or passage.
+Another learner, or the same learner on a re-sit, gets the page in a different order. Here Rachel
+Ndlovu sits the same quiz.
 
-![The second quiz page, The sky, with its own question answered and the picture outlined, followed by the first question about it.](../images/learner-take-a-quiz-05.png)
+![The same page for another learner. Question 1 is now What is a cycle count?, and the other question comes second.](../images/learner-resume-a-form-03.png)
 
-*As Aisha Khan: the picture and its two questions stay together at the end of The sky.*
+*As Rachel Ndlovu: the two questions, and the options of the second, are in another order.*
 
-Options are shuffled, but a locked option stays where you wrote it.
-
-![Last quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-quiz-06.png)
-
-*As Aisha Khan: the options are shuffled, but All of the above stays last.*
+This quiz has no groups and no locked options. A group would keep its passage and questions
+together, and a locked option would stay where you wrote it.
 
 ## Result
 

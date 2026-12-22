@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to continue a course

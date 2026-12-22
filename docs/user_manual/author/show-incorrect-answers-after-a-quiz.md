@@ -8,7 +8,7 @@ source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/templates/learner_interface/course_form_complete.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
-captured: f1b7b8d3e
+captured: 4a6d767e7
 ---
 
 # How to choose what learners see after a quiz
@@ -69,7 +69,7 @@ the score a quiz with no pass mark gives.
 ## What learners see
 
 With `true`, the review sits under the learner's score on the results page. Claire Dubois got
-questions 2 and 5 of the Mid course Quiz wrong.
+questions 2 and 5 of Schedule Check wrong.
 
 The learner's organisation shows by logo and name above the course outline, here **Your Brand**.
 
@@ -78,9 +78,9 @@ The learner's organisation shows by logo and name above the course outline, here
 *As Claire Dubois: with `true`, each wrong question shows her answer and the correct answer.*
 
 With `false`, the results page ends at the score, even when questions were wrong. Isaac Cohen
-got three of the six questions on the End course Quiz wrong.
+got one of the two questions on Final Assessment wrong.
 
-![Results page for End course Quiz reading Quiz passed!, a score of 50% and 3 / 6 correct, then Previous and Continue, with no list of questions.](../images/author-show-incorrect-answers-after-a-quiz-02.png)
+![Results page for Final Assessment reading Quiz passed, a score of 50% and 1 / 2 correct, then Previous and Continue, with no list of questions.](../images/author-show-incorrect-answers-after-a-quiz-02.png)
 
 *As Isaac Cohen: with `false`, he sees the score and verdict only.*
 

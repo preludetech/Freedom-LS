@@ -9,13 +9,13 @@ source_files:
   - freedom_ls/form_engine/schema.py
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/learner_progress/learning_time.py
-  - freedom_ls/learner_progress/presence.py
+  - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to set a minimum learning time
@@ -48,7 +48,7 @@ while they are working on a topic page. See "What counts as learning time" below
 | `minimum_learning_estimated` | `true` or `false` | Use the estimated reading and listening time as the minimum |
 
 The learner can't select **Next**, or **Finish Course** on the last item, until they have spent
-the minimum on that topic. The page says how much time is left, and counts it down while they
+the minimum on that topic. The page shows the time left, and counts it down while they
 work.
 
 Set one of the two, not both. The estimate counts the words on the page at 200 words a minute,
@@ -80,7 +80,7 @@ The learner can't start an attempt at the quiz until their learning time across 
 reaches the minimum. It counts every topic in the course, in any part. A learner who already has
 an attempt open can carry on with it.
 
-When a quiz waits on both its course minimum and its part's minimum, the quiz page names the one
+When a quiz waits on both its course minimum and its part's minimum, the quiz page shows the one
 with the most time left.
 
 The minimum holds back starting the quiz, not submitting it. Time spent on the quiz itself never
@@ -112,16 +112,17 @@ passed. Learning time is only recorded on a course that sets a minimum somewhere
 
 ## What learners see
 
-On a topic with a minimum, **Next** is greyed out. The sentence above it says how much more time
-is needed and how much the learner has spent, counting down as they work.
+On a topic with a minimum, **Next** is pale and off. **Time left** beside it counts down as the
+learner works.
 
-![A topic page with Next greyed out, outlined, under the sentence Next opens after 19 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
+![The topic Assessing a Load. At the bottom, Time left 0:21 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
 
 *As Mina Park (learner): a topic with a 1-minute minimum.*
 
-On a quiz held back by a minimum, **Start Form** is greyed out, with the same kind of sentence.
+On a quiz held back by a minimum, **Start Form** is pale and off, with the learning time left
+beside it.
 
-![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 12 seconds more learning time in Reporting and Review.](../images/learner-meet-a-minimum-learning-time-04.png)
+![The Safe Lifting Check page. Under a minute of learning time left and a pale Start Form button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
 
 *As Mina Park (learner): a quiz whose part has a minimum that is not yet met.*
 

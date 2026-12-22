@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to review a quiz attempt
@@ -76,7 +76,7 @@ holders of the **Question bank viewer** role, and to a mark moderator, whose rol
 | **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. **Disturbance: failed** or **Disturbance: marked** when the learner left a quiz set to end the attempt; see [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md). |
 | **Time limit** | The time limit that applied to this attempt. It shows only when the attempt had one. |
 | **Pass mark (current setting)** | The quiz's pass mark as it is set now, which may differ from when the learner sat it. |
-| **Attempts (current standing)** | How many attempts the learner has used and how many are left now, not when they sat this attempt. It shows only on a quiz with an attempt limit. |
+| **Attempts (current standing)** | How many attempts the learner has used by now, not when they sat this attempt. A **No attempts left** badge shows when none are left. It shows only on a quiz with an attempt limit. |
 | **Next attempt opens** | When the learner can start their next attempt, while a retry wait after a failed attempt runs. |
 | **Paper** | Every page in the order this learner was served it, with their answers and a mark per question. |
 
@@ -100,7 +100,7 @@ when that version was saved and, when one is recorded, the commit it came from. 
 | **Version 1 · Retired** | The question has been withdrawn from the course, whichever version the learner answered. |
 | **Version not recorded** | Nothing records which version the learner was given, such as a question left blank on an attempt made before the learning system kept papers. |
 
-The eye icon beside a mark opens the question's mark details.
+The clipboard icon beside a mark opens the question's mark details.
 
 An option marked **Added after this attempt** was not on the learner's paper, but today's
 marking counts it. A note at the top of the **Paper** says when the quiz has changed since the
@@ -143,12 +143,12 @@ For everything an attempt keeps, see
    *As Amara Okafor: each option the learner chose is labelled Learner's answer, and the correct one Correct answer.*
 
    Each question shows its version line, its number and its wording as the learner read it. The
-   eye icon beside a mark opens the question's mark details. Without the **Question bank viewer**
+   clipboard icon beside a mark opens the question's mark details. Without the **Question bank viewer**
    role, the **Paper** reads "Question detail is hidden: you do not have permission to view questions."
    Ask an organisation admin to give you the role (see
    [How to give a staff role](give-a-staff-role.md)).
 
-To see how many attempts a learner has left at each quiz, or to give them more, see
+To see how many attempts a learner has used at each quiz, or to give them more, see
 [How to give a learner extra quiz attempts](give-extra-quiz-attempts.md). To change a mark, see
 [How to moderate a quiz mark](moderate-a-quiz-mark.md).
 
@@ -164,7 +164,7 @@ line shows a commit, quote it when you ask a course author which edit a version 
 You see the attempt's recorded score, its result against today's pass mark, why it ended, and,
 with the **Question bank viewer** role, the paper as the learner was served it, with the version
 of each question they answered. On a quiz with an attempt limit, the **Summary** also shows how
-many attempts the learner has left, and when the next one opens.
+many attempts the learner has used, and when the next one opens.
 
 Each time you open the paper, the **Audit log** records it, and the learner's **History** tab
 shows that you reviewed their attempt. Select **Back to** and the course name at the top of the

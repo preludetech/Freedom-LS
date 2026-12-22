@@ -10,7 +10,9 @@ source_files:
   - freedom_ls/educator_interface/panels/staff/data_tables.py
   - freedom_ls/educator_interface/panels/staff/actions.py
   - freedom_ls/educator_interface/role_changes.py
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_cohort_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_member_actions.html
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_organisation_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/edit_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/role_screen.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/role_review.html
@@ -24,7 +26,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 27b387ef7
+captured: 4a6d767e7
 ---
 
 # How to give access to quiz questions
@@ -90,7 +92,7 @@ question detail without the role, and their views are logged the same way.
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with their roles and an **Edit roles** button. The box at the top of the sidebar shows your organisation's logo and name.
+2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with an **Edit roles** button. Their roles sit under **Organisation roles** and **Cohort roles**. The box at the top of the sidebar shows your organisation's logo and name.
 
    ![The educator Dashboard. Staff in the sidebar under Administration is outlined.](../images/educator-give-access-to-quiz-questions-02.png)
 
@@ -138,7 +140,7 @@ question detail without the role, and their views are logged the same way.
 
    *As Nadia Hassan, on a phone: Will be added lists the new role.*
 
-6. On the **Staff** page, find the staff member's row again. It now lists **Question bank viewer**.
+6. On the **Staff** page, find the staff member's row again. It now lists **Question bank viewer** under **Organisation roles**.
 
    ![Hannah Weber's row, outlined, lists Organisation admin and Question bank viewer.](../images/educator-give-access-to-quiz-questions-06.png)
 

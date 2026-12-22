@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 3bd615d0a
+captured: 4a6d767e7
 ---
 
 # How to review automatic exits

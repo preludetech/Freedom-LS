@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/at_risk.py
   - freedom_ls/reports/templates/reports/partials/methodology.html
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to set a quiz pass mark
@@ -71,7 +71,7 @@ Every quiz you write in a content file needs a pass mark. A quiz saved before pa
 required can still have none. Quizzes cannot be set up or changed in the Admin Panel. Such a quiz gives a score and no verdict: no pass and no
 fail.
 
-- The learner sees their score, with **Quiz complete** in place of passed or not passed.
+- The learner sees their score, with **Quiz complete** in place of passed or failed.
 - Finishing an attempt is enough to move on, whatever the score.
 - Educators see that no pass mark is set, such as **No pass mark** on an attempt's summary.
 
@@ -86,23 +86,22 @@ The setting is refused on a form that is not a quiz.
 ## What learners see
 
 The results page opens when the learner submits an attempt. A learner below the pass mark sees
-**Quiz not passed**, with the pass mark they needed and an invitation to try again. The learner's
+**Quiz failed**, with the pass mark they needed. The learner's
 organisation shows by logo and name above the course outline, here **Your Brand**.
 
-![Results page for Complaint Handling Quiz reading Quiz not passed, You need 50% to pass, outlined, above a score of 0%, with Your Brand in the sidebar.](../images/author-set-a-quiz-pass-mark-01.png)
+![Results page for Complaint Handling Quiz reading Quiz failed, You needed 50% to pass, outlined, above a score of 0%, with Your Brand in the sidebar.](../images/author-set-a-quiz-pass-mark-01.png)
 
-*As Daniel Smit: a score below the pass mark shows Quiz not passed.*
+*As Daniel Smit: a score below the pass mark shows Quiz failed.*
 
-A learner at or above the pass mark sees **Quiz passed!** and can continue.
+A learner at or above the pass mark sees **Quiz passed** and can continue.
 
-![Results page reading Quiz passed! Well done for completing Complaint Handling Quiz, outlined, above a score of 50% and 2 / 4 correct.](../images/author-set-a-quiz-pass-mark-02.png)
+![Results page for Complaint Handling Quiz reading Quiz passed, outlined, above a score of 50% and 2 / 4 correct.](../images/author-set-a-quiz-pass-mark-02.png)
 
 *As Grace Mokoena: a score of 50% passes a quiz whose pass mark is 50.*
 
-A learner who sat a quiz with no pass mark sees **Quiz complete** and their score, with a line
-that says there is no pass or fail.
+A learner who sat a quiz with no pass mark sees **Quiz complete** and their score.
 
-![Results page for Warehouse Safety Check reading Quiz complete, the quiz has no pass mark so there is no pass or fail, outlined, above a score of 100%.](../images/author-set-a-quiz-pass-mark-03.png)
+![Results page for Warehouse Safety Check reading Quiz complete, outlined, above a score of 100%.](../images/author-set-a-quiz-pass-mark-03.png)
 
 *As Grace Mokoena: a quiz with no pass mark shows the score and no verdict.*
 
@@ -115,7 +114,7 @@ badge on the educator's **Learners** list. A quiz with no pass mark never raises
 
 ## Result
 
-Each attempt at the quiz is passed or not passed against the pass mark, and learners must pass
+Each attempt at the quiz passes or fails against the pass mark, and learners must pass
 to move on.
 
 ## Related pages

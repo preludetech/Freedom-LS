@@ -19,12 +19,12 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
-  - freedom_ls/learner_interface/templates/learner_interface/partials/presence_notice.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/presence_clock.html
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/base/templates/account/login.html
-  - freedom_ls/base/templates/partials/auto_exit_callout.html
-captured: 3bd615d0a
+  - freedom_ls/base/templates/partials/messages.html
+captured: 4a6d767e7
 ---
 
 # How to stay active on a timed page
@@ -42,9 +42,8 @@ Learner
 
 The course author decides which topics and quizzes need your activity, and how often.
 
-- A page with the rule shows one line under its title, such as "This page needs some activity at
-  least every 45 seconds." Quiz pages with questions don't show the line, but the rule still
-  applies there.
+- A quiz with the rule lists **Stay active** on its start page, such as **Every 2 minutes 30
+  seconds**. Topics and the quiz's question pages don't say so, but the rule still applies there.
 - Clicking, typing, scrolling, touching the screen and moving the pointer all count as activity.
   Clicking into a video or PDF on the page counts once.
 - Watching a video or reading a PDF does not count. Move the pointer or scroll now and then.
@@ -83,31 +82,33 @@ marked on the answers you saved. See [How to take a quiz](take-a-quiz.md).
 
    *As Aisha Khan, on a phone: the outline covers the lower part of the page.*
 
-3. Under the page title, read how often the page needs your activity. Then work through the page.
+3. Work through the page. On a quiz's start page, read **Stay active** before you select **Start
+   Form**: it says how often the quiz needs your activity.
 
-   ![The Before You Enter the Dock topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
+   ![The Dock Safety Check start page, with the row Stay active, Every 2 minutes 30 seconds outlined.](../images/learner-stay-active-on-a-timed-page-03.png)
 
-   *As Aisha Khan: this example page needs activity at least every 45 seconds.*
+   *As Aisha Khan: this quiz needs activity at least every 2 minutes 30 seconds.*
 
 4. If the **Are you still there?** window opens, select **I'm still here**, or move the pointer or
    press a key. The window closes and the time starts again.
 
-   ![The Are you still there? window reading We'll sign you out in 0:20 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
+   ![The Are you still there? window reading We'll sign you out in 0:19 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
 
    *As Aisha Khan: the countdown shows how long you have left.*
 
-5. If you were signed out, the sign-in page says why. Sign in to go back to the course.
+5. If you were signed out, a message at the bottom of the sign-in page says why. It stays until you
+   close it. Sign in to go back to the course.
 
-   ![Log in page with a notice: You were signed out because there was no activity on Before You Enter the Dock for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
+   ![Log in page. A message at the bottom right says there was no activity on Before You Enter the Dock for 45 seconds, outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
 
-   *As Aisha Khan: the notice names the page and the time.*
+   *As Aisha Khan: the message names the page and the time.*
 
-6. If you were taken to your dashboard, a notice at the top says why. Select **Go back to**
+6. If you were taken to your dashboard, a message at the bottom of the page says why. Select **Go back to**
    followed by the course name to return to the course.
 
-   ![Dashboard with a notice: There was no activity on Trucks and Forklifts for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
+   ![Dashboard. A message at the bottom right, outlined, says there was no activity on Trucks and Forklifts for 2 minutes 30 seconds.](../images/learner-stay-active-on-a-timed-page-06.png)
 
-   *As Aisha Khan: the notice links back to your course.*
+   *As Aisha Khan: the message links back to your course.*
 
 ## Result
 

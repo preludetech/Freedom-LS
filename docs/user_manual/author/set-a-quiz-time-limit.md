@@ -11,11 +11,12 @@ source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/content_engine/validate.py
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: b39de5113
+captured: 4a6d767e7
 ---
 
 # How to set a quiz time limit
@@ -44,7 +45,7 @@ Say the time limit in the quiz's introduction too, so learners know it before th
 
 - The clock starts when the learner selects **Start Form**.
 - On a quiz longer than 5 minutes, warnings appear with 5 minutes and 1 minute left. A time limit
-  of 5 minutes or less shows the countdown only.
+  of 5 minutes or less shows only the 1-minute warning.
 - At 0:00 the quiz submits itself. The answers saved so far, and those on the open page, are
   marked.
 - The clock keeps running if the learner leaves, closes the tab or signs out. The learning system
@@ -73,28 +74,29 @@ The setting is refused on a form that is not a quiz.
 
 ## What learners see
 
-The quiz page shows the time limit, with a note that the clock does not stop if they leave.
+The quiz page shows the time limit, with a line that the clock keeps running if they leave.
 
-![Quiz start page showing 4 questions, 2 pages, 10 minutes, a time limit note and the Start Form button outlined.](../images/learner-take-a-timed-quiz-02.png)
+![Quiz start page listing Questions 4, Pages 2, Pass mark 50% and Time limit 10 minutes, with the Start Form button outlined.](../images/learner-take-a-timed-quiz-02.png)
 
 *As Aisha Khan: the quiz page shows the time limit before the learner starts.*
 
 A countdown at the top of each quiz page shows the time left.
 
-![First quiz page with two answered questions and the countdown at 9:46 outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
+![First quiz page with two answered questions and the countdown at 9:50 outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
 
 *As Aisha Khan: the countdown sits beside the number of questions answered.*
 
-With 5 minutes left, a warning reminds the learner that their saved answers are submitted when
-time runs out. A second warning follows with 1 minute left.
+With 5 minutes left, a warning at the bottom right reminds the learner that their saved answers are
+submitted when time runs out. A second warning follows with 1 minute left. Each stays until the
+learner closes it.
 
-![Quiz page with the warning 5 minutes left. When time runs out, your quiz is submitted with your saved answers.](../images/learner-take-a-timed-quiz-04.png)
+![Quiz page with a warning outlined at the bottom right: 5 minutes left. When time runs out, your saved answers are submitted.](../images/learner-take-a-timed-quiz-04.png)
 
 *As Aisha Khan: the 5-minute warning.*
 
 When the clock runs out, the result page says so.
 
-![Result page reading Quiz passed! with the line Time ran out outlined, a score of 75% and 3 of 4 correct.](../images/learner-take-a-timed-quiz-06.png)
+![Result page reading Quiz passed, with the line Time ran out outlined, a score of 50% and 2 of 4 correct.](../images/learner-take-a-timed-quiz-06.png)
 
 *As Aisha Khan: the result page after the time ran out.*
 

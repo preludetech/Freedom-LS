@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to moderate a quiz mark
@@ -121,13 +121,13 @@ What stays the same, whichever button you choose:
 
 ## Award a mark
 
-4. Scroll to **Paper** and find the question to change. Select the eye icon after its mark.
+4. Scroll to **Paper** and find the question to change. Select the clipboard icon after its mark.
    The line above each question names the version the learner answered; see
    [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
 
-   ![Question 4 of the paper, with Mayday as the learner's answer and Marked incorrect. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
+   ![Question 4 of the paper, with Mayday as the learner's answer and Marked incorrect. The clipboard icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
 
-   *As Moses Banda, mark moderator: the eye icon opens the question's mark details.*
+   *As Moses Banda, mark moderator: the clipboard icon opens the question's mark details.*
 
 5. In the question's quick view, select **Award mark**. Without the **Mark moderator** role, the
    quick view shows the mark and no **Award mark** button. Ask an organisation admin to give you
@@ -173,10 +173,10 @@ What stays the same, whichever button you choose:
 
 Removing a mark works the same way. Here it reverses the change made above.
 
-8. Under **Paper**, find the question. Its mark now has **Moderated** beside it. Select the eye
-   icon after the mark.
+8. Under **Paper**, find the question. Its mark now has **Moderated** beside it. Select the
+   clipboard icon after the mark.
 
-   ![Question 4, now Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-08.png)
+   ![Question 4, now Marked correct with a Moderated label. The clipboard icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-08.png)
 
    *As Moses Banda, mark moderator: the Moderated label shows the mark was changed.*
 

@@ -9,7 +9,9 @@ source_files:
   - freedom_ls/educator_interface/panels/staff/data_tables.py
   - freedom_ls/educator_interface/panels/staff/actions.py
   - freedom_ls/educator_interface/role_changes.py
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_cohort_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_member_actions.html
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_organisation_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/edit_roles.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/role_screen.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/role_review.html
@@ -19,7 +21,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 27b387ef7
+captured: 4a6d767e7
 ---
 
 # How to give a staff role
@@ -90,7 +92,7 @@ with the person's role on it.
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with their roles and an **Edit roles** button. The box at the top of the sidebar shows your organisation's logo and name.
+2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with an **Edit roles** button. Their roles sit under **Organisation roles** and **Cohort roles**. The box at the top of the sidebar shows your organisation's logo and name.
 
    ![The educator Dashboard. Staff in the sidebar under Administration is outlined.](../images/educator-give-a-staff-role-02.png)
 
@@ -107,13 +109,13 @@ with the person's role on it.
 
    ![The Staff list with a row per staff member. Edit roles on Colin Barnes's row is outlined.](../images/educator-give-a-staff-role-03.png)
 
-   *As Nadia Hassan: organisation roles show in bold, and each cohort role names its cohort.*
+   *As Nadia Hassan: under Cohort roles, each cohort's name has the person's role beneath it.*
 
    On a phone: each staff member is a card. **Edit roles** sits under the roles on the card.
 
    ![Colin Barnes's card on a phone, with Edit roles outlined under his role.](../images/educator-give-a-staff-role-03-phone.png)
 
-   *As Nadia Hassan, on a phone: the card shows Colin Barnes as Cohort admin on Foundations Cohort.*
+   *As Nadia Hassan, on a phone: a card heads each kind of role the person holds.*
 
 4. In the dialog, choose the kind of role to give. For a role on the whole organisation, tick it under **Organisation roles**, then select **Review changes** and go to step 7. For a role on a cohort, select **Add cohort** under **Cohort roles**. This example selects **Add cohort**.
 
@@ -154,7 +156,7 @@ with the person's role on it.
 
 8. On the **Staff** page, find the staff member's row again. It now lists the role you gave.
 
-   ![Colin Barnes's row, outlined, lists Foundations Cohort, Cohort admin and Communication Skills March Intake, Cohort viewer.](../images/educator-give-a-staff-role-08.png)
+   ![Colin Barnes's row, outlined. Under Cohort roles: Foundations Cohort, Cohort admin, and Communication Skills March Intake, Cohort viewer.](../images/educator-give-a-staff-role-08.png)
 
    *As Nadia Hassan: Colin Barnes now has a role on two cohorts.*
 
@@ -162,7 +164,7 @@ with the person's role on it.
 
    ![Colin Barnes's card on a phone, outlined, listing his roles on two cohorts.](../images/educator-give-a-staff-role-08-phone.png)
 
-   *As Nadia Hassan, on a phone: each cohort role is on its own line.*
+   *As Nadia Hassan, on a phone: each role sits under its cohort's name.*
 
 ## Result
 

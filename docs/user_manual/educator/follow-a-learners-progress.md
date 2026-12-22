@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: e3a3f636f
+captured: 4a6d767e7
 ends_on: learner's course page
 ---
 
@@ -144,21 +144,21 @@ explains how each figure and each flag is worked out.
    that. The page then shows whether the course is paused, and the learner's deadlines and
    extensions. **Quiz results**, further down, lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 22 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 20 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
    *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
 
-   On a phone: the figures on the **Progress** card stack in two columns, and each quiz in **Quiz
+   On a phone: the **Progress** card keeps one figure to a line, and each quiz in **Quiz
    results** is a card listing its attempts, best and latest score, pass mark and result.
 
-   ![The Progress card on a phone, outlined, with its figures in two columns.](../images/educator-follow-a-learners-progress-07-phone.png)
+   ![The Progress card on a phone, outlined, with one figure to a line beside its label.](../images/educator-follow-a-learners-progress-07-phone.png)
 
    *As Amara Okafor, on a phone: the card holds the same figures as on a larger screen.*
 
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 22 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 20 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 

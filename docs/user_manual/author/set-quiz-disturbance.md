@@ -13,8 +13,9 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -101,11 +102,12 @@ A quiz placed straight under a course, with no course part, needs its own inacti
 
 ## What learners see
 
-The quiz's start page tells the learner what happens if they leave.
+The quiz's start page lists **Auto exit**, the time the learner may be away, and says what happens
+if they leave for longer.
 
-![The Fire Safety Assessment start page. A notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
+![The Fire Safety Assessment start page. Outlined: Auto exit after 2 minutes 30 seconds away, and the attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
 
-*As David Botha: an `auto_fail` quiz tells the learner to finish and submit before they leave.*
+*As David Botha: an `auto_fail` quiz says the attempt is failed.*
 
 When the learner selects the close button to exit the quiz, the window that asks them to confirm
 repeats the rule.
@@ -117,7 +119,7 @@ repeats the rule.
 A learner who comes back sees the quiz's results page, which says how and when the attempt
 ended.
 
-![Quiz not passed. An outlined note reads: You were away from the quiz for more than 2 minutes 30 seconds, so it ended at 21 Dec 2026, 18:31. Your attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
+![Quiz failed. An outlined note says the learner was away for more than 2 minutes 30 seconds, and the attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
 
 *As David Botha: an auto-failed attempt shows no list of incorrect answers.*
 
@@ -125,7 +127,7 @@ ended.
 
 The attempt's **Summary** shows why it ended, what made the learner leave and when.
 
-![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 21 Dec 2026, 18:31.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 22 Dec 2026, 19:57.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
 *As Amara Okafor: the Summary of an auto-failed attempt.*
 

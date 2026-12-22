@@ -13,10 +13,11 @@ source_files:
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/accounts/utils.py
   - freedom_ls/base/templates/account/signup.html
+  - freedom_ls/base/templates/partials/password_rules.html
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 364631eb3
+captured: 4a6d767e7
 ---
 
 # How to create an account
@@ -36,7 +37,8 @@ a confirmation link to it.
 
 ## Choosing a password
 
-The learning system checks your password when you create your account. It refuses a password that:
+The sign-up page lists the password rules, and the learning system checks your password when you
+create your account. It refuses a password that:
 
 - has fewer than 10 characters
 - is on a list of commonly used passwords
@@ -55,12 +57,12 @@ each rule.
    *As Learner: Sign up is at the top right when you are not signed in.*
 
 2. On the **Create an account** page, fill in your email address, your first name, your last name,
-   and your password twice. If the page shows **I accept the Terms and Conditions** and **I accept
+   and your password twice. The rules for a password are listed above the first **Password** field. If the page shows **I accept the Terms and Conditions** and **I accept
    the Privacy Policy**, tick both: you can't create an account without them. Each label links to
    the document. To check what you typed in a password field, select the eye button at its right
    end, and select it again to hide the password. Then select **Create account**.
 
-   ![The Create an account form filled in, with both acceptance boxes ticked and the Create account button outlined.](../images/learner-create-an-account-02.png)
+   ![The Create an account form filled in, with the password rules above the Password field and the Create account button outlined.](../images/learner-create-an-account-02.png)
 
    *As Learner: the form with every field filled in. Your first name is required.*
 

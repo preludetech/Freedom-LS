@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 309eb4728
+captured: 4a6d767e7
 ---
 
 # How to draw quiz questions from a pool
@@ -103,21 +103,21 @@ A drawing page is also refused when:
 The question count on the quiz page counts only what one attempt is served. A learner never sees
 how many questions the pool holds.
 
-![Quiz start page reading 7 questions and 2 pages, with the Start Form button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
+![Quiz start page listing Questions 7, Pages 2 and Pass mark 50%, with the Start Form button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
 
 *As Aisha Khan: the question count is the number in one attempt, not the size of the pool.*
 
 Each passage drawn comes with its own questions.
 
-![Second quiz page, Short passages, with a passage about the tides and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+![Second quiz page, Papers for a shipment, with a passage about a container of machine parts and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
 *As Aisha Khan: each passage comes with its own questions.*
 
 A re-sit can ask questions the first attempt did not.
 
-![First quiz page of the new attempt, with the question Which planet do we live on?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+![First quiz page of the new attempt. When is a delivery note signed as received?, which the first attempt did not ask, is outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
-*As Aisha Khan: the new attempt asks the three planet questions the first one did not.*
+*As Aisha Khan: the new attempt asks the three questions the first one did not.*
 
 ## What educators see
 

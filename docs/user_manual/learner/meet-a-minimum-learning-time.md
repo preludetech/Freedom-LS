@@ -10,8 +10,8 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
-  - freedom_ls/learner_progress/presence.py
-captured: 5186adb90
+  - freedom_ls/learner_interface/presence.py
+captured: 4a6d767e7
 ---
 
 # How to meet a minimum learning time
@@ -33,22 +33,22 @@ Some courses ask you to spend a minimum amount of time learning before you move 
 can sit on one page, on a part of the course, or on the whole course before a quiz. Until you
 have spent it:
 
-- **Next** on the page stays greyed out, or **Finish Course** on the last page
-- a quiz's **Start Form** stays greyed out
+- **Next** on the page stays pale and off, or **Finish Course** on the last page
+- a quiz's **Start Form** stays pale and off
 
-A sentence above the button says how much more time you need, where, and how much you have spent.
-On a page, the time counts down as you work. The button opens when the countdown ends.
+The time you still need shows beside the button. On a page, it counts down as you work, such as
+**Time left 0:21**. The button opens when the countdown ends. A quiz shows the time left in whole
+minutes.
 
 A quiz that ends a part of the course can wait on two minimums: the part's and the whole
-course's. The sentence names the one with the most time left.
+course's. The quiz shows the one with the most time left.
 
 ## What counts as learning time
 
 - **Being active on a page.** Time counts while you move the mouse, scroll, tap or type on a
   course page.
-- **Not idle time.** After about two and a half minutes with no activity, the clock stops. The page
-  says **Learning time only counts while you're active on the page.** It starts again when you
-  interact with the page.
+- **Not idle time.** After about two and a half minutes with no activity, the clock stops, and
+  so does the countdown. It starts again when you interact with the page.
 - **Not quiz time.** Time on a quiz never counts as learning time.
 - **Not paused time.** While your course is paused, no time counts.
 
@@ -60,30 +60,29 @@ back until it is met.
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. On a page with a minimum, read the sentence above **Next**. It says how much longer you need
-   on this page, such as "Next opens after 40 seconds more learning time on this page", and how
-   much you have spent so far. **Next** is greyed out until then. Your organisation's logo and name
+2. On a page with a minimum, read **Time left** beside **Next**. It says how much longer you need
+   on this page. **Next** is pale and off until then. Your organisation's logo and name
    appear above the **Course outline**.
 
-   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 19 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
+   ![The topic Assessing a Load. At the bottom, Time left 0:21 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
 
    *As Mina Park: the page counts down the time left.*
 
-3. Keep working on the page until the countdown ends, then select **Next**. The sentence goes
+3. Keep working on the page until the countdown ends, then select **Next**. **Time left** goes
    away and **Next** turns from pale to solid blue. A screen reader announces **Next is now
    available.**
 
-   ![The same page with the sentence gone and Next available, outlined.](../images/learner-meet-a-minimum-learning-time-03.png)
+   ![The same page with the time left gone and Next available, outlined.](../images/learner-meet-a-minimum-learning-time-03.png)
 
    *As Mina Park: Next opens once the minimum is met.*
 
-4. On a quiz held back by a minimum, read the sentence above **Start Form**. It names the part,
-   or the whole course, where you need more time. Go back to the course's pages to spend it, then
-   return to the quiz.
+4. On a quiz held back by a minimum, read the learning time left beside **Start Form**. Go back to
+   the course's pages to spend it, then return to the quiz. When a part's minimum holds the quiz
+   back, only time on that part's pages counts towards it.
 
-   ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 12 seconds more learning time in Reporting and Review.](../images/learner-meet-a-minimum-learning-time-04.png)
+   ![The Safe Lifting Check page. Under a minute of learning time left and a pale Start Form button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
 
-   *As Mina Park: the quiz names where the missing time must be spent.*
+   *As Mina Park: the quiz opens after a little more time in this part of the course.*
 
 ## Result
 

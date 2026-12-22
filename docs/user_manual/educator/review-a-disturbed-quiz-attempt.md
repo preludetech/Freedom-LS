@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to review a disturbed quiz attempt
@@ -106,7 +106,7 @@ A disturbed attempt is listed like any other, with its score and result.
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 21 Dec 2026, 18:31, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 22 Dec 2026, 19:57, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Amara Okafor: David stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -130,7 +130,7 @@ A disturbed attempt is listed like any other, with its score and result.
 6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
    **Disturbance: marked**.
 
-   ![The Summary of Manual Handling Assessment, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 21 Dec 2026, 18:28.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
+   ![The Summary of Manual Handling Assessment, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 22 Dec 2026, 19:54.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
    *As Amara Okafor: David signed out, and the answers saved by then were marked.*
 

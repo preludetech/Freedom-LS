@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5186adb90
+captured: 4a6d767e7
 ---
 
 # How to give a learner extra quiz attempts
@@ -105,7 +105,7 @@ did it, when and why.
 
    ![The Quiz results card for Navigation assessment: 2 of 2 used, No attempts left, Failed. Give extra attempts at the bottom is outlined.](../images/educator-give-extra-quiz-attempts-02.png)
 
-   *As Amara Okafor, organisation admin: the Attempts line shows the attempt limit and what is left.*
+   *As Amara Okafor, organisation admin: the Attempts line shows the attempts used and the limit.*
 
    On a phone: each quiz is always a card, and the quick view covers the lower part of the screen. Scroll up above it to reach **Give extra attempts**.
 
@@ -132,13 +132,13 @@ did it, when and why.
 
 4. The page reloads. Under **Quiz results**, the quiz's **Attempts** shows the raised limit.
 
-   ![The Quiz results table: Navigation assessment now reads 2 of 3 used, 1 left, outlined, with Give extra attempts in the Actions column.](../images/educator-give-extra-quiz-attempts-04.png)
+   ![The Quiz results table: Navigation assessment now reads 2 of 3 used, outlined, with Give extra attempts in the Actions column.](../images/educator-give-extra-quiz-attempts-04.png)
 
    *As Amara Okafor, organisation admin: 2 of 2 used became 2 of 3 used.*
 
    On a phone: the quiz's card shows the raised limit on its **Attempts** line.
 
-   ![The Quiz results card on a phone. Attempts 2 of 3 used, 1 left is outlined.](../images/educator-give-extra-quiz-attempts-04-phone.png)
+   ![The Quiz results card on a phone. Attempts 2 of 3 used is outlined.](../images/educator-give-extra-quiz-attempts-04-phone.png)
 
    *As Amara Okafor, on a phone: the card lists the same figures as the table.*
 
@@ -166,7 +166,7 @@ out, such as when their retake is booked for today.
 7. Under **Quiz results**, find the quiz. Its **Attempts** shows when the next attempt opens.
    Select **Give extra attempts**.
 
-   ![Quiz results for Wren Fraser: Meteorology assessment, 1 of 3 used, Next attempt opens 21 Dec 2026, 19:08. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
+   ![Quiz results for Wren Fraser: Meteorology assessment, 1 of 3 used, Next attempt opens 22 Dec 2026, 21:04. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
 
    *As Amara Okafor, organisation admin: Air law assessment has no attempt limit, so it has no button.*
 
@@ -196,13 +196,13 @@ out, such as when their retake is booked for today.
 9. The page reloads. The quiz's **Attempts** shows the raised limit, and the next attempt opens
    time is gone.
 
-   ![Quiz results: Meteorology assessment now reads 1 of 4 used, 3 left, outlined, with no Next attempt opens line.](../images/educator-give-extra-quiz-attempts-09.png)
+   ![Quiz results: Meteorology assessment now reads 1 of 4 used, outlined, with no Next attempt opens line.](../images/educator-give-extra-quiz-attempts-09.png)
 
    *As Amara Okafor, organisation admin: Wren can start her next attempt now.*
 
    On a phone: the quiz's card shows the raised limit on its **Attempts** line.
 
-   ![The Meteorology assessment card on a phone. Attempts 1 of 4 used, 3 left is outlined.](../images/educator-give-extra-quiz-attempts-09-phone.png)
+   ![The Meteorology assessment card on a phone. Attempts 1 of 4 used is outlined.](../images/educator-give-extra-quiz-attempts-09-phone.png)
 
    *As Amara Okafor, on a phone: the Air law assessment card below still shows its wait.*
 

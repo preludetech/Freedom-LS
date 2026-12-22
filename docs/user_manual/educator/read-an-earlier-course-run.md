@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: e3a3f636f
+captured: 4a6d767e7
 ---
 
 # How to read a learner's earlier course run

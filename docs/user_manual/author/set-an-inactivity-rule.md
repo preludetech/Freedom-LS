@@ -14,12 +14,13 @@ source_files:
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
-  - freedom_ls/learner_interface/templates/learner_interface/partials/presence_notice.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
+  - freedom_ls/base/templates/partials/messages.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/presence_clock.html
   - demo_content/functionality_demo_presence_rule/01. start-here/content.md
   - demo_content/functionality_demo_presence_rule/02. Enforced part/part.yaml
   - demo_content/functionality_demo_presence_rule/02. Enforced part/02. rule-off/content.md
-captured: 3bd615d0a
+captured: 4a6d767e7
 ---
 
 # How to set an inactivity rule
@@ -122,31 +123,34 @@ A warning time or exit with no timeout, or beside a timeout of `0`, is refused.
 
 ## What learners see
 
-A page with a rule shows one line under its title, with the page's own time. Quiz pages, where
-the questions are, don't show the line, but the rule still applies there.
+A quiz or other form with a rule lists **Stay active** on its start page, with its own time.
+Topics and pages with questions don't show the rule, but it still applies there. Say so in the
+topic's text if learners need to know.
 
-![The Before You Enter the Dock topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
+![The Dock Safety Check start page, with the row Stay active, Every 2 minutes 30 seconds outlined.](../images/learner-stay-active-on-a-timed-page-03.png)
 
-*As Aisha Khan: this example page needs activity at least every 45 seconds.*
+*As Aisha Khan: this quiz needs activity at least every 2 minutes 30 seconds.*
 
 When the warning time is reached, a window asks whether the learner is still there, with a
 countdown.
 
-![The Are you still there? window reading We'll sign you out in 0:20 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
+![The Are you still there? window reading We'll sign you out in 0:19 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
 
 *As Aisha Khan: the countdown shows how long is left.*
 
-With the `logout` exit, the sign-in page then says why the learner was signed out.
+With the `logout` exit, a message at the bottom of the sign-in page then says why the learner was
+signed out.
 
-![Log in page with a notice: You were signed out because there was no activity on Before You Enter the Dock for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
+![Log in page. A message at the bottom right says there was no activity on Before You Enter the Dock for 45 seconds, outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
 
-*As Aisha Khan: the notice names the page and the time.*
+*As Aisha Khan: the message names the page and the time.*
 
-With the `dashboard` exit, the dashboard says why the learner was brought back.
+With the `dashboard` exit, a message at the bottom of the dashboard says why the learner was
+brought back.
 
-![Dashboard with a notice: There was no activity on Trucks and Forklifts for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
+![Dashboard. A message at the bottom right, outlined, says there was no activity on Trucks and Forklifts for 2 minutes 30 seconds.](../images/learner-stay-active-on-a-timed-page-06.png)
 
-*As Aisha Khan: the notice links back to the course.*
+*As Aisha Khan: the message links back to the course.*
 
 ## What educators see
 
@@ -159,8 +163,8 @@ happened.
 
 ## Result
 
-Each page with a rule shows the one-line notice under its title. A learner who stops
-interacting sees the warning, then goes to their dashboard or is signed out.
+Each quiz with a rule lists **Stay active** on its start page. On any page with a rule, a learner
+who stops interacting sees the warning, then goes to their dashboard or is signed out.
 
 To remove a rule, remove its settings.
 

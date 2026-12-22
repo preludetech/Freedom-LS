@@ -16,11 +16,11 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_course_learning_time.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learning_time_item.html
   - freedom_ls/learner_progress/learning_time.py
-  - freedom_ls/learner_progress/presence.py
+  - freedom_ls/learner_interface/presence.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: e3a3f636f
+captured: 4a6d767e7
 ---
 
 # How to see a learner's learning time
@@ -107,10 +107,10 @@ shows no learning time.
 
    *As Amara Okafor: the Courses tab gives the learning time for each course.*
 
-5. On the course page, read the **Learning time** figure in the **Progress** panel. The course
+5. On the course page, read **Learning time** in the **Progress** panel. The course
    page shows the learner's progress, learning time, quiz results and completed items.
 
-   ![The learner's course page. The Learning time figure, 4 minutes 33 seconds with Quiz minimum 4 minutes, is outlined.](../images/educator-see-a-learners-learning-time-05.png)
+   ![The learner's course page. The Learning time line, 4 minutes 33 seconds with Quiz minimum 4 minutes, is outlined.](../images/educator-see-a-learners-learning-time-05.png)
 
    *As Amara Okafor: the figure sits with the learner's progress.*
 
