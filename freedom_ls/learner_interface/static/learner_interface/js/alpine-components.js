@@ -1330,25 +1330,34 @@ document.addEventListener("alpine:init", () => {
 
     // Sits inside the runner's sticky footer and measures the footer, its parent.
     // Toasts sit above it: the footer's height is published as
-    // --toast-offset, which the toast container reads for its bottom edge. Leaving the
-    // runner removes the property so toasts return to the viewport bottom.
+    // --toast-offset, which the toast container reads for its bottom edge. The
+    // height the toasts take is published as --toast-room, which the runner body
+    // reads for its bottom padding, so what a toast covers can be scrolled above it.
+    // Leaving the runner removes both properties.
     Alpine.data("stickyFooterOffset", () => ({
         observer: null,
         init() {
             const footer = this.$el.parentElement;
+            const toasts = document.getElementById("toast-container");
+            const root = document.documentElement.style;
             const publish = () => {
-                document.documentElement.style.setProperty(
-                    "--toast-offset",
-                    `${footer.offsetHeight}px`,
+                root.setProperty("--toast-offset", `${footer.offsetHeight}px`);
+                if (!toasts) return;
+                // An empty container still has its own padding, which covers nothing.
+                const showing = [...toasts.querySelectorAll('[id^="toast-region-"]')].some(
+                    (region) => region.offsetHeight > 0,
                 );
+                root.setProperty("--toast-room", `${showing ? toasts.offsetHeight : 0}px`);
             };
             publish();
             this.observer = new ResizeObserver(publish);
             this.observer.observe(footer);
+            if (toasts) this.observer.observe(toasts);
         },
         destroy() {
             if (this.observer) this.observer.disconnect();
             document.documentElement.style.removeProperty("--toast-offset");
+            document.documentElement.style.removeProperty("--toast-room");
         },
     }));
 });
