@@ -28,7 +28,7 @@ the table. Lines carry no list padding or spacing: the list's gap sets it.
             {% endfor %}
         </ul>
         <div>
-            <c-panel-button type="button" variant="link" x-on:click="toggle" aria-expanded="false" x-bind:aria-expanded="open" aria-label="Show all {{ cohort_roles|length }} cohorts for {{ object.display_name }}" x-bind:aria-label="toggleLabel + ' for ' + $root.dataset.name" aria-controls="{{ id_prefix }}-folded-{{ object.pk }}"><span x-text="toggleLabel">Show all {{ cohort_roles|length }} cohorts</span></c-panel-button>
+            <c-panel-button type="button" variant="link" class="px-0" x-on:click="toggle" aria-expanded="false" x-bind:aria-expanded="open" aria-label="Show all {{ cohort_roles|length }} cohorts for {{ object.display_name }}" x-bind:aria-label="toggleLabel + ' for ' + $root.dataset.name" aria-controls="{{ id_prefix }}-folded-{{ object.pk }}"><span x-text="toggleLabel">Show all {{ cohort_roles|length }} cohorts</span></c-panel-button>
         </div>
     {% endif %}
 </div>

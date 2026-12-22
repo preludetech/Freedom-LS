@@ -275,3 +275,35 @@ def test_roles_cell_lines_stay_on_one_line_and_sit_tightly_at_wide_widths(
     assert toggle_box is not None
     offset = toggle_box["x"] - boxes[0]["x"]
     assert abs(offset) <= 1, f"Toggle starts {offset}px from the lines' left edge"
+
+
+@requires_tailwind_bundle
+def test_show_all_cohorts_text_starts_level_with_the_cohort_lines(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    """The "Show all" link button kept its side padding, so its text sat 8px in
+    from the cohort lines above it, in the table and on the phone card."""
+    page = educator_logged_in_page
+    organisation = _seed_five_cohort_member(educator_user)
+    for viewport in (VIEWPORTS[0], QA_VIEWPORTS[0]):
+        where = f"at {viewport['width']}x{viewport['height']}"
+        page.set_viewport_size(viewport)
+        page.goto(interface_url(live_server, organisation.slug, "staff"))
+        cell = page.locator("#main-content [data-name='Five Cohorts']").locator(
+            "visible=true"
+        )
+        toggle = cell.get_by_role("button")
+        # The span holds the text, so its edge leaves out the button's padding.
+        label = toggle.locator("span[x-text]")
+        for state in ("Show all 5 cohorts", "Show fewer"):
+            expect(label).to_have_text(state)
+            line_box = cell.locator("li").first.bounding_box()
+            label_box = label.bounding_box()
+            assert line_box is not None
+            assert label_box is not None
+            offset = label_box["x"] - line_box["x"]
+            assert abs(offset) <= 1, (
+                f'"{state}" starts {offset}px in from the cohort lines {where}'
+            )
+            # From the keyboard: a pointer left on the button would scale it.
+            toggle.press("Enter")
