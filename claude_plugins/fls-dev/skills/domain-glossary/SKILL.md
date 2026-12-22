@@ -37,6 +37,8 @@ right and this file needs fixing.
 | **blog** | `freedom_ls/blog` | The public index that lists a site's published articles. |
 | **byline** | article page | The line under an article's title that shows its `published_on` date and its `author`, each only when shown. |
 | `File` | `files.py` | An uploaded file attached to content. |
+| `ContentComment` | `content_comments/models.py` | A comment an educator left on one course, about the course itself or one topic, form or form page in it. A child placed in two courses has separate comments in each. |
+| `ContentCommentReply` | `content_comments/models.py` | One reply to a `ContentComment`. It has no anchor of its own and is gated with its comment. |
 | `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo. The directory given to `content_save` stays a **source path**. |
 | **owner** (narrowed) | `ContentOwnership` in `content_repos.py` | Of a retirable row, the `ContentRepo` that last saved it in a repo-scoped save. A row with none is **unowned**. Not a course's **owning organisation** (`Course.organisations`). `content_save.py` also says "owner" for the row that holds a slug. |
 | **repo-scoped save** (coined) | `content_save --content-repo`, `save_content_to_db(content_repo=...)` | A save made as a `ContentRepo`: it owns every row it writes and retires only that repo's missing rows. Any other save is a **whole-site save**. |
@@ -248,7 +250,7 @@ fails a code that steps outside this section.
 
 The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membership`, `registration`
 (a `LearnerCourseRegistration`), `cohort_registration`, `role`, `staff_member` (a `StaffMember`),
-`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension, or one unmet deadline), `deadline_override` (a `CohortDeadlineOverride` or `LearnerDeadlineOverride`), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row), `record` (a row of any model edited or exported through the Django admin that no more specific code names), `report` (a `GeneratedReport`, the cohort report PDF). The verb comes from this list and nowhere else:
+`user`, `course`, `content_comment` (a `ContentComment`), `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension, or one unmet deadline), `deadline_override` (a `CohortDeadlineOverride` or `LearnerDeadlineOverride`), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row), `record` (a row of any model edited or exported through the Django admin that no more specific code names), `report` (a `GeneratedReport`, the cohort report PDF). The verb comes from this list and nowhere else:
 
 | Verb | Means | Not |
 | --- | --- | --- |
@@ -270,6 +272,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `moderated` | A mark moderator changed one question's mark in a sitting by writing a `MarkModeration`: `mark.moderated`, labelled "Quiz mark moderated". | `graded`, `overridden`, `adjusted`, `regraded` |
 | `exported` | A copy of records left the system as a file: `audit_log.exported`. | `downloaded` |
 | `changed` | A field or setting of an existing object took a new value: `organisation.changed`, `messaging_config.changed`. Not names, which stay `renamed`. | `updated`, `edited`, `modified` |
+| `replied` | A `ContentCommentReply` was written on a `ContentComment`: `content_comment.replied`. | `commented`, `answered` |
 | `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`. | |
 
 The audit log groups codes by the noun's family in the "What" filter. `course.paused`,
