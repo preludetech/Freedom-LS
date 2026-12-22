@@ -387,6 +387,9 @@ def test_edit_roles_add_cohort_searches_and_adds_a_cohort_viewer_row(
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
+    """Driven by keyboard. Choosing a result removes the pressed button with
+    the search, which used to drop the focus to the page body; it moves to the
+    new row's role choice."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     grantor = LearnerFactory(user__superuser=True).user
@@ -397,14 +400,18 @@ def test_edit_roles_add_cohort_searches_and_adds_a_cohort_viewer_row(
     assign_role(grantor, person, "mark_moderator", organisation)
 
     modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
-    modal.get_by_role("button", name="Add cohort").click()
-    modal.get_by_label("Search cohorts").fill("beta")
+    modal.get_by_role("button", name="Add cohort").press("Enter")
+    expect(modal.get_by_label("Search cohorts")).to_be_focused()
+    page.keyboard.type("beta")
     expect(modal.get_by_role("button", name="Alpha Cohort", exact=True)).to_have_count(
         0
     )
-    modal.get_by_role("button", name="Beta Cohort", exact=True).click()
+    page.keyboard.press("Tab")
+    expect(modal.get_by_role("button", name="Beta Cohort", exact=True)).to_be_focused()
+    page.keyboard.press("Enter")
 
     expect(modal.get_by_label("Role on Beta Cohort")).to_have_value("cohort_viewer")
+    expect(modal.get_by_label("Role on Beta Cohort")).to_be_focused()
 
 
 def test_edit_roles_add_cohort_leaves_out_a_cohort_already_listed(

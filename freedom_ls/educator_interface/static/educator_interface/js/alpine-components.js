@@ -80,6 +80,9 @@ document.addEventListener("alpine:init", () => {
             this.listed.push(cohort.pk);
             this.query = "";
             this.searching = false;
+            // The pressed button goes with the search, so move on to the new
+            // row's role choice, which exists after the next tick.
+            this.$nextTick(() => document.getElementById("cohort-role-" + cohort.pk).focus());
         },
 
         syncTicked() {
