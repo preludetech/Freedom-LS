@@ -60,6 +60,15 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("flashcard", () => ({
         flipped: false,
         flip() { this.flipped = !this.flipped; },
+        // Selectable text takes the click meant for the trigger under it, so a click
+        // on it flips the card too. Dragging over it, or using a link in it, does not.
+        flipFromText(event) {
+            const target = event.target;
+            if (!target.closest("[data-selectable-text]")) return;
+            if (target.closest("a, button, summary, table, pre, input, select, textarea, label")) return;
+            if (!document.getSelection().isCollapsed) return;
+            this.flip();
+        },
         frontStyle() { return { transform: this.flipped ? "rotateY(180deg)" : "rotateY(0deg)" }; },
         backStyle()  { return { transform: this.flipped ? "rotateY(0deg)" : "rotateY(180deg)" }; },
     }));

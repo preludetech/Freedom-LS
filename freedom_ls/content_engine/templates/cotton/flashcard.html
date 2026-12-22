@@ -106,8 +106,8 @@ Styling:
         pointer-events: auto;
     }
 
-    /* Where a page needs the text selected, the text takes pointer events back
-     * and only the rest of the card flips it. */
+    /* Where a page needs the text selected, the text takes pointer events back;
+     * flipFromText() still flips the card when it is clicked. */
     [data-selectable-text] .flashcard-face :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, dt, dd) {
         pointer-events: auto;
     }
@@ -176,7 +176,8 @@ Styling:
         would take the click meant for the trigger underneath.
         {% endcomment %}
         <div class="grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] transform-3d
-                    pointer-events-none">
+                    pointer-events-none"
+             x-on:click="flipFromText($event)">
 
             {% comment %}
             inert removes the hidden face's subtree from tab order, pointer

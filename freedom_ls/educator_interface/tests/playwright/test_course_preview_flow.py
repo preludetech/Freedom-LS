@@ -273,7 +273,7 @@ def test_educator_previews_course_content(
             # The flashcard's Alpine component runs after the htmx swap.
             flip = modal.get_by_role("button", name="Flip card")
             expect(flip).to_have_attribute("aria-pressed", "false")
-            flip.click()
+            modal.get_by_text("What is two plus two?").click()
             expect(flip).to_have_attribute("aria-pressed", "true")
 
             _press_escape_and_expect_closed(page)

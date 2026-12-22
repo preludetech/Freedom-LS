@@ -227,7 +227,13 @@ To be read.
     page = open_preview()
     text = page.get_by_text("Why write letters?")
     text.scroll_into_view_if_needed()
-    text.dblclick()
+    box = text.bounding_box()
+    assert box is not None
+    middle = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] / 2 - 40, middle)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2 + 40, middle, steps=5)
+    page.mouse.up()
 
     expect(page.locator("[data-comment-selection]")).to_be_visible()
     expect(page.get_by_role("button", name="Flip card")).to_have_attribute(
