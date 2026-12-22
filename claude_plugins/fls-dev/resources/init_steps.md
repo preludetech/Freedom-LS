@@ -118,6 +118,7 @@ non-blank key stays as it is.
 | `Todo helper` | `<plugins>/sdd/commands/protected/update_todo.md` |
 | `Hotfix command` | `<plugins>/sdd/commands/hotfix.md` |
 | `Idea folder` | `<Spec root>/1_next` when `## Specs` in `.claude/sdd/config.md` sets a `Spec root`, else `spec_dd/1. next` |
+| `Idea commit command` | `<plugins>/sdd/scripts/commit_paths.sh` when the row above fills `Idea folder` from a `Spec root` outside the project, else blank |
 | `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
 | `Diagram skill` | `drawio:drawio-diagrams`, the skill of the `drawio` plugin from the control-plane marketplace. Its theme lives in `.claude/drawio/config.md` |
 | `Baseline seed`, `After seed`, `Example organisation`, `Persona map` | Stay blank. A project fills the `## Project data` keys itself. |
