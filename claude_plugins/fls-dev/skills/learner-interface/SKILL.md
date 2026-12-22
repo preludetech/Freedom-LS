@@ -47,6 +47,21 @@ and any control a later spec adds.
   content, or whose run is in the state that control ends. Anyone else goes to course detail, as
   on every other player page.
 
+## Every move shows busy, and a step sends only what changed
+
+- Every control that moves the learner shows the busy state from press to arrival, and a second
+  press sends nothing. This covers item, reference and exam runner navigation, outline links and the
+  footer buttons of the player pages. A new one follows `cotton/player-nav.html`. A busy control is
+  never `disabled`, which would drop a submitter from the posted data. The course finish, revision,
+  pause and resume controls and the closed-item page's body buttons have no busy state yet.
+- A player step (one item to another of the same course, through `view_course_item`) swaps only two
+  outline rows, the one left and the one reached, with their part headers and the outline's non-row
+  pieces. So a new non-row piece of the outline that a step can change is also sent out of band in
+  `_course_base.html`, and a change to any other row shows at the next full load.
+- Everything else gets the full page: reference pages, results, paused and other player views, a
+  non-HTMX request, a history restore, and a page whose course record or outline mode has changed
+  since it rendered. Course detail's outline links are plain full-page links.
+
 ## Demo content demonstrates functionality
 
 The courses in `demo_content/` show how FLS features and content widgets work. They are not real
@@ -73,3 +88,7 @@ What QA checks in a screenshot of a learner page.
 - A course detail outline row shows a number, an icon and a title: no chip (Paused, In progress),
   no label, no date.
 - A control over the learner's run (pause, resume and the like) appears only in the course player.
+- A pressed player or exam runner button shows a spinner and "Loading...". A pressed outline link or
+  page dot dims.
+- After a player step the outline keeps its scroll position and opened parts, and marks only the new
+  item as current.
