@@ -784,30 +784,44 @@ def test_a_holders_quiz_rows_keep_their_comment_buttons(
 
 
 @pytest.mark.django_db
-def test_an_outline_card_shows_its_open_comment_count_only_above_zero(
-    staff_client: Client,
+@pytest.mark.parametrize(
+    ("comments", "help_text"), [(1, "1 open comment"), (2, "2 open comments")]
+)
+def test_an_outline_card_shows_its_open_comments_as_an_icon_only_above_zero(
+    staff_client: Client, comments: int, help_text: str
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Commented"))
     ContentCollectionItemFactory(
         collection_object=course, child_object=TopicFactory(title="Quiet"), order=1
     )
-    ContentCommentFactory(course=course, anchor=course.collection_items()[0].child)
+    ContentCommentFactory.create_batch(
+        comments, course=course, anchor=course.collection_items()[0].child
+    )
 
     panel = _course_content_panel(staff_client, course)
 
     labels = {}
+    counts = {}
     for card in panel.cssselect("li.panel-data-table-card"):
         title = card.cssselect("[data-card-title]")[0].text_content()
         for name in ("Commented", "Quiet"):
             if name in title:
+                counts[name] = card.cssselect(
+                    "[data-card-title] [data-testid='open-comments']"
+                )
                 labels[name] = [
                     (dt.text_content().strip(), dd.text_content().strip())
                     for dt, dd in zip(
                         card.cssselect("dl dt"), card.cssselect("dl dd"), strict=True
                     )
                 ]
-    assert labels["Commented"] == [("Type", "Topic"), ("Comments", "1")]
-    assert labels["Quiet"] == [("Type", "Topic")]
+    assert labels == {"Commented": [("Type", "Topic")], "Quiet": [("Type", "Topic")]}
+    assert counts["Quiet"] == []
+    (count,) = counts["Commented"]
+    assert count.text_content().strip() == str(comments)
+    assert count.get("title") == help_text
+    assert count.get("aria-label") == help_text
+    assert count.cssselect("svg[data-icon='comment']")
 
 
 @pytest.mark.django_db

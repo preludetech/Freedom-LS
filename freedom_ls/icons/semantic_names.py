@@ -40,6 +40,7 @@ SEMANTIC_ICON_NAMES: set[str] = {
     "add",
     "send",
     "message",
+    "comment",
     # Content types
     "topic",
     "form",
