@@ -480,6 +480,7 @@ def test_a_refused_reply_answers_422_with_its_box_open_and_the_text_kept(
     (textarea,) = box.cssselect("textarea")
     assert "z" * 4001 in textarea.text_content()
     assert textarea.get("aria-invalid") == "true"
+    assert textarea.get("maxlength") == "4000"
 
 
 @pytest.mark.parametrize(

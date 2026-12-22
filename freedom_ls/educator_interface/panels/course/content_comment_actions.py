@@ -15,7 +15,12 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import QUOTE_LENGTH, Anchor, ContentComment
+from freedom_ls.content_comments.models import (
+    QUOTE_LENGTH,
+    TEXT_LENGTH,
+    Anchor,
+    ContentComment,
+)
 from freedom_ls.content_comments.queries import comments_about, comments_on
 from freedom_ls.content_comments.services import add_comment, add_reply
 from freedom_ls.content_engine.models import Course
@@ -86,6 +91,7 @@ def comments_column_context(
         "comment_url": AddContentCommentAction(course_list).get_action_url(ctx),
         "reply_url": ReplyToContentCommentAction(course_list).get_action_url(ctx),
         "quote_limit": QUOTE_LENGTH,
+        "text_limit": TEXT_LENGTH,
         # Without JavaScript nothing can open the boxes, so they start open.
         "boxes_closed": _is_htmx(ctx),
     }

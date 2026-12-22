@@ -228,10 +228,14 @@ document.addEventListener("alpine:init", () => {
     // The text of a content preview, indexed so a quote can be found in it.
     // White space is left out of the index: the browser, the markup and an
     // edit to the source all vary it without changing the words. `gaps` says
-    // where a space belongs when text is read back out.
+    // where a space belongs when text is read back out. An equation holds its
+    // text three times over (cotton/equation.html): only the copy on screen counts.
     const COMMENT_BLOCKS =
         "p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, pre, blockquote, figcaption, " +
         "label, button, section, div";
+    const UNREAD_TEXT =
+        "script, style, noscript, template, svg, textarea, " +
+        "[role='math'] > [hidden], .katex-mathml";
     const QUOTE_CONTEXT = 64;
 
     function indexText(root) {
@@ -240,7 +244,7 @@ document.addEventListener("alpine:init", () => {
         const offsets = [];
         const gaps = [];
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (node) =>
-            node.parentElement.closest("script, style, noscript, template, svg, textarea")
+            node.parentElement.closest(UNREAD_TEXT)
                 ? NodeFilter.FILTER_REJECT
                 : NodeFilter.FILTER_ACCEPT,
         );
@@ -429,8 +433,14 @@ document.addEventListener("alpine:init", () => {
             listen(this._column, "htmx:afterSwap", (event) => {
                 if (event.detail.target === this._column) this._onColumnSwap();
             });
+            // Registered after the panel framework's own listener, which would swap
+            // the "no longer available" dialog into the column, over the typed text.
+            listen(document, "htmx:beforeSwap", (event) => this._refuseUnavailable(event));
             this._observer.observe(this._content);
-            this._readColumn();
+            // Widgets inside the content start after this and may rewrite their text.
+            this.$nextTick(() => {
+                if (!signal.aborted) this._readColumn();
+            });
         },
 
         destroy() {
@@ -502,7 +512,33 @@ document.addEventListener("alpine:init", () => {
                 return;
             }
             const refused = this._column.querySelector("[aria-invalid='true']");
-            if (refused) refused.focus({ preventScroll: true });
+            if (!refused) return;
+            this._keepUnsaved(refused.form);
+            refused.focus({ preventScroll: true });
+        },
+
+        // Right after this event the dialog takes what the forms hold as saved. A
+        // refused form's text is not, so its fields are empty for that moment.
+        _keepUnsaved(form) {
+            const typed = this._fields(form).map((field) => [field, field.value, field.checked]);
+            this._clear(form);
+            queueMicrotask(() => {
+                typed.forEach(([field, value, checked]) => {
+                    if (field.type === "checkbox") field.checked = checked;
+                    else field.value = value;
+                });
+                if (this._draft()) this._announceEdit(form);
+            });
+        },
+
+        // Shows the form's own error, with the text still in it, when what is
+        // commented on is gone.
+        _refuseUnavailable(event) {
+            const { target, xhr, requestConfig } = event.detail;
+            if (target !== this._column || ![403, 404].includes(xhr.status)) return;
+            event.detail.shouldSwap = false;
+            event.detail.isError = true;
+            requestConfig.panelErrorShown = false;
         },
 
         _draw() {
@@ -665,12 +701,8 @@ document.addEventListener("alpine:init", () => {
         },
         _closeBox() {
             const box = this._box();
-            ["text", "quote", "quote_prefix", "quote_suffix"].forEach((name) => {
-                box.elements[name].value = "";
-            });
-            box.querySelectorAll("input[type='checkbox']").forEach((tag) => {
-                tag.checked = false;
-            });
+            this._clear(box);
+            this._announceEdit(box);
             box.hidden = true;
             this._draftRange = null;
             this._draw();
@@ -690,7 +722,8 @@ document.addEventListener("alpine:init", () => {
         },
         _closeReplies() {
             this._column.querySelectorAll("[data-reply-box]:not([hidden])").forEach((form) => {
-                form.elements.text.value = "";
+                this._clear(form);
+                this._announceEdit(form);
                 form.hidden = true;
                 form.closest("[data-comment]").querySelector("[data-reply-open]").hidden = false;
             });
@@ -725,6 +758,23 @@ document.addEventListener("alpine:init", () => {
         },
 
         // ── Unsaved text ──────────────────────────────────────────────────
+        // What a person fills in, by typing, selecting or ticking.
+        _fields(form) {
+            return Array.from(
+                form.querySelectorAll("textarea, [name^='quote'], input[type='checkbox']"),
+            );
+        },
+        _clear(form) {
+            this._fields(form).forEach((field) => {
+                if (field.type === "checkbox") field.checked = false;
+                else field.value = "";
+            });
+        },
+        // A value set from script fires no event, and the dialog only looks for
+        // unsaved text on one.
+        _announceEdit(form) {
+            form.dispatchEvent(new Event("input", { bubbles: true }));
+        },
         // The text area holding text that is not saved, if any.
         _draft() {
             return Array.from(

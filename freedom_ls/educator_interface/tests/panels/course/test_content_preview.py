@@ -23,6 +23,7 @@ from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
+    ActivityFactory,
     ContentCollectionItemFactory,
     CourseFactory,
     CoursePartFactory,
@@ -923,6 +924,25 @@ def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
     assert "<form" not in _previewed_content(html)
     assert "Mark complete" not in html
     assert "<nav" not in html
+
+
+@pytest.mark.django_db
+def test_an_activity_previews_without_comments(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    item = ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=ActivityFactory(title="Practise", content="Try **this**"),
+        order=0,
+    )
+    url = _preview_url(staff_client, organisation, course)
+
+    response = staff_client.get(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<strong>this</strong>" in html
+    assert "data-comment" not in html
 
 
 @pytest.mark.django_db

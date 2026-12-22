@@ -62,6 +62,7 @@ comment.
         {% include "panel_framework/partials/request_error.html" only %}
         <textarea name="text"
                   rows="2"
+                  maxlength="{{ text_limit }}"
                   placeholder="Reply"
                   aria-label="Reply"
                   {% if reply_to.pk == comment.pk %}aria-invalid="true" aria-describedby="{{ reply_form.text.auto_id }}_error"{% endif %}>{% if reply_to.pk == comment.pk %}{{ reply_form.text.value|default_if_none:"" }}{% endif %}</textarea>

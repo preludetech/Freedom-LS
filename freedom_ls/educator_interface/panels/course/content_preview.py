@@ -37,6 +37,7 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
+    Topic,
 )
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
@@ -711,8 +712,9 @@ class PreviewContentAction(PanelAction):
         context: dict[str, object] = {
             "collection_item": collection_item,
             "child": collection_item.child,
-            **comments_column_context(ctx, self.course_list),
         }
+        if isinstance(collection_item.child, Topic | Form):
+            context.update(comments_column_context(ctx, self.course_list))
         sequence = preview_sequence(
             outline_rows(course, may_view_questions=may_view)
             if self.course_list == "learning_path"

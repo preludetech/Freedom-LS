@@ -25,7 +25,7 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -454,6 +454,106 @@ def test_closing_the_preview_asks_before_dropping_a_started_comment(
     expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
         "Half written"
     )
+
+
+def test_a_cancelled_comment_or_reply_leaves_nothing_to_discard(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
+    page = open_preview()
+    card = page.get_by_test_id("content-comment")
+
+    def close_and_reopen() -> None:
+        page.keyboard.press("Escape")
+        expect(page.locator("#app-modal")).to_be_hidden()
+        _visible(page.get_by_role("link", name="Preview Letters")).click()
+        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Half written")
+    _box(page).get_by_role("button", name="Cancel").click()
+    close_and_reopen()
+
+    card.get_by_role("button", name="Reply").click()
+    page.keyboard.type("Half written")
+    card.get_by_role("button", name="Cancel").click()
+    close_and_reopen()
+
+    _start_comment(page, "the main point first")
+    _submit(page)
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_attribute(
+        "aria-invalid", "true"
+    )
+    _box(page).get_by_role("button", name="Cancel").click()
+    close_and_reopen()
+
+
+def test_closing_the_preview_asks_before_dropping_a_refused_reply(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
+    page = open_preview()
+    card = page.get_by_test_id("content-comment")
+    card.get_by_role("button", name="Reply").click()
+    reply = card.get_by_role("textbox", name="Reply")
+    # Set from script, so the browser's own length limit does not apply.
+    reply.evaluate("(field, text) => { field.value = text; }", "a" * 4001)
+    card.locator("[data-reply-box] button[type=submit]").click()
+    expect(reply).to_have_attribute("aria-invalid", "true")
+
+    page.keyboard.press("Escape")
+
+    page.locator("#app-modal").get_by_role("button", name="Keep editing").locator(
+        "visible=true"
+    ).click()
+    expect(reply).to_have_value("a" * 4001)
+
+
+def test_a_comment_on_content_no_longer_available_keeps_its_words(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Half written")
+    ContentCollectionItem.objects.all().delete()
+
+    _submit(page)
+
+    expect(
+        _box(page).get_by_text("Your changes could not be saved. Try again.")
+    ).to_be_visible()
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
+        "Half written"
+    )
+
+
+def test_a_quote_across_an_equation_is_found_when_the_preview_opens_again(
+    open_preview: Callable[[], Page],
+) -> None:
+    Topic.objects.filter(title="Letters").update(
+        content="Before it.\n\n<c-equation>x^2 + y^2</c-equation>\n\nAfter it."
+    )
+    page = open_preview()
+    expect(page.locator("[data-comment-content] .katex").first).to_be_visible()
+    page.evaluate(
+        """() => {
+            const paragraphs = document.querySelectorAll("[data-comment-content] p");
+            const range = document.createRange();
+            range.setStartBefore(paragraphs[0]);
+            range.setEndAfter(paragraphs[paragraphs.length - 1]);
+            document.getSelection().removeAllRanges();
+            document.getSelection().addRange(range);
+        }"""
+    )
+    page.locator("[data-comment-selection]").click()
+    page.keyboard.type("Nice work")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_be_visible()
+    assert "x^2" not in ContentComment.objects.get().quote
+
+    page = open_preview()
+
+    page.wait_for_function("CSS.highlights.has('content-comment')")
 
 
 def test_next_asks_before_dropping_a_started_comment(
