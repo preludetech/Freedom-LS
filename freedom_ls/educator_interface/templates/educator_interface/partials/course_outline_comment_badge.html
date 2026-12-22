@@ -1,15 +1,26 @@
 {% comment %}
 A row's open comment count, in the look of the header's notification bell:
-the comment icon with the number in a badge on its corner. The help text is
-also the accessible name, since the number alone does not say what it counts.
+the comment icon with the number in a badge on its corner. With preview_url it
+opens that preview. The fragment takes the reader to the comments where they
+follow the content, and gives this link an address of its own, by which focus
+comes back to it after the table is refreshed. row_name names the row.
 {% endcomment %}
 {% if object.open_comments %}
+    {% with n=object.open_comments %}
     <span data-testid="open-comments"
-          role="img"
-          title="{{ object.open_comments }} open comment{{ object.open_comments|pluralize }}"
-          aria-label="{{ object.open_comments }} open comment{{ object.open_comments|pluralize }}"
-          class="relative ml-1 mr-2 inline-flex shrink-0 text-muted">
-        <c-icon name="comment" class="size-6" />
-        <span class="absolute -top-2 left-3.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-error px-1 text-xs font-semibold text-on-error ring-2 ring-surface">{{ object.open_comments }}</span>
+          title="{{ n }} open comment{{ n|pluralize }}"
+          {% if not preview_url %}role="img" aria-label="{{ n }} open comment{{ n|pluralize }}"{% endif %}
+          class="relative inline-flex size-9 shrink-0 items-center justify-center text-muted md:-my-1">
+        {% if preview_url %}
+            <c-panel-button-table-cell url="{{ preview_url }}#content-comments"
+                                       variant="ghost"
+                                       icon_left="comment"
+                                       class="size-9 justify-center p-0!"
+                                       aria_label="{{ n }} open comment{{ n|pluralize }} on {{ row_name }}, open preview" />
+        {% else %}
+            <c-icon name="comment" class="size-5" />
+        {% endif %}
+        <span {% if preview_url %}aria-hidden="true"{% endif %} class="pointer-events-none absolute -top-0.5 left-5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-error px-1 text-xs font-semibold text-on-error ring-2 ring-surface">{{ n }}</span>
     </span>
+    {% endwith %}
 {% endif %}

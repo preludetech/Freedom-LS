@@ -392,7 +392,7 @@ def test_closing_after_a_comment_leaves_the_part_open_with_the_new_count(
     expect(page.get_by_test_id("content-comment")).to_be_visible()
 
     count = _visible(page.get_by_test_id("open-comments"))
-    expect(count).to_have_attribute("aria-label", "1 open comment")
+    expect(count).to_have_attribute("title", "1 open comment")
 
     page.keyboard.press("Escape")
 
@@ -400,6 +400,29 @@ def test_closing_after_a_comment_leaves_the_part_open_with_the_new_count(
     expect(count).to_be_visible()
     preview = _visible(page.get_by_role("link", name="Preview Letters"))
     expect(preview).to_be_focused()
+
+
+def test_a_count_opens_the_preview_and_takes_focus_back_with_the_new_count(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
+    page = open_preview()
+    page.keyboard.press("Escape")
+    expect(page.locator("#app-modal")).to_be_hidden()
+
+    _visible(page.get_by_role("link", name="1 open comment on Letters")).click()
+    expect(page.locator("#app-modal").get_by_test_id("content-comment")).to_be_visible()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Nice work")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_have_count(2)
+    count = _visible(page.locator("[aria-label^='2 open comments on Letters']"))
+    expect(count).to_be_visible()
+
+    page.keyboard.press("Escape")
+
+    expect(page.locator("#app-modal")).to_be_hidden()
+    expect(count).to_be_focused()
 
 
 def test_escape_closes_an_empty_box_and_then_the_preview(

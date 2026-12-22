@@ -1,6 +1,6 @@
 {% comment %}
-A preview's body: the content on the left, the comments on the right, in one
-scroller. Below lg the comments follow the content and an open comment box is
+A preview's body: the content on a page at its reading width, the comments to the
+right of the page, in one scroller. Below lg the comments follow the content and an open comment box is
 pinned to the dialog's bottom edge. Context: content_template, the partial that
 shows the content, and what comments_column_context gives.
 
@@ -10,11 +10,11 @@ Only the column is swapped after a save, so the content keeps its state.
 {% endcomment %}
 <div x-data="contentComments"
      data-quote-limit="{{ quote_limit }}"
-     class="relative grid items-stretch gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div data-comment-content data-selectable-text class="min-w-0">
+     class="relative grid min-h-full items-stretch gap-8 lg:grid-cols-[minmax(0,calc(var(--container-reading)+6rem))_22rem] lg:justify-center">
+    <div data-comment-content data-selectable-text class="min-w-0 rounded-md border border-border bg-surface p-5 shadow-md sm:p-8 lg:px-12 lg:py-10">
         {% include content_template %}
     </div>
-    <aside id="content-comments" aria-labelledby="content-comments-heading" class="min-w-0">
+    <aside id="content-comments" aria-labelledby="content-comments-heading" class="min-w-0 scroll-mt-5">
         {% include "educator_interface/partials/content_comments_column.html" %}
     </aside>
     <button type="button" hidden

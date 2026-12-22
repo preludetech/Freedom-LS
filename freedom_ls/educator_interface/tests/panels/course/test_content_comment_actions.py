@@ -517,7 +517,7 @@ def _course_with_topic() -> tuple[Course, Topic, uuid.UUID]:
     return course, Topic.objects.get(), item
 
 
-def test_a_card_shows_name_date_text_and_tags_but_no_email_or_organisation(
+def test_a_card_shows_a_named_author_by_name_without_email_or_organisation(
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -557,15 +557,19 @@ def test_a_comment_with_no_tags_shows_none(staff_client: Client) -> None:
     assert entry.cssselect("[aria-label=Tags]") == []
 
 
-def test_an_author_with_no_name_is_never_shown_by_email(staff_client: Client) -> None:
+def test_an_author_with_no_name_or_picture_shows_as_email_and_initials(
+    staff_client: Client,
+) -> None:
     course, topic, item = _course_with_topic()
     author = UserFactory(first_name="", last_name="", email="quiet@example.com")
     ContentCommentFactory(course=course, anchor=topic, author=author)
 
     (entry,) = _entries(_preview(staff_client, course, item))
 
-    assert "Name not set" in entry.text_content()
-    assert "quiet" not in lxml.html.tostring(entry).decode().lower()
+    assert "quiet@example.com" in entry.text_content()
+    (avatar,) = entry.cssselect("[class*='panel-avatar-']")
+    assert avatar.text_content().strip() == author.initials
+    assert entry.cssselect("svg[data-icon='user']") == []
 
 
 def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:

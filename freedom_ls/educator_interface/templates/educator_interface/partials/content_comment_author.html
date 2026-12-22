@@ -1,20 +1,15 @@
 {% comment %}
-Who wrote a comment or reply and when: picture or initials, name, date. Never
-the email address, which `display_name` falls back to. Context: author, None
-once the user is deleted, and written_at.
+Who wrote a comment or reply and when. Context: author, None once the user is
+deleted, and written_at.
 {% endcomment %}
-{% load educator_tags %}
-{% author_name author as name %}
 <header class="flex items-center gap-2 text-sm">
-    {% if author and name %}
-        <c-panel-avatar-chip :name="name" :user_id="author.pk" :initials="author.initials" :picture_url="author.profile_picture_url" name_hidden="true" />
-    {% elif author.profile_picture_url %}
-        <c-panel-avatar-chip name="Name not set" :user_id="author.pk" :picture_url="author.profile_picture_url" name_hidden="true" />
+    {% if author %}
+        <c-panel-avatar-chip name_hidden="true" :name="author.display_name" :initials="author.initials" :user_id="author.pk" :picture_url="author.profile_picture_url" />
     {% else %}
-        <c-panel-avatar-chip name="" fallback_icon="user" name_hidden="true" />
+        <c-panel-avatar-chip name="Deleted user" fallback_icon="user" name_hidden="true" />
     {% endif %}
     <div class="min-w-0">
-        <p class="font-semibold wrap-anywhere">{% if name %}{{ name }}{% elif author %}Name not set{% else %}Deleted user{% endif %}</p>
+        <p class="font-semibold wrap-anywhere">{% if author %}{{ author.display_name }}{% else %}Deleted user{% endif %}</p>
         <p class="text-xs text-muted"><c-panel-datetime :value="written_at" /></p>
     </div>
 </header>

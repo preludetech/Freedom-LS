@@ -450,9 +450,9 @@ class CourseOutlineTable(DataTable):
             Column(
                 header="Actions",
                 template_name="educator_interface/partials/course_outline_actions.html",
-                header_class="w-40 min-w-40 max-w-40",
+                header_class="w-60 min-w-60 max-w-60",
                 header_hidden=True,
-                cell_class="w-40 min-w-40 max-w-40",
+                cell_class="w-60 min-w-60 max-w-60",
             ),
         ]
 

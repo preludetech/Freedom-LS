@@ -597,12 +597,12 @@ def test_reference_panel_query_count_does_not_grow_with_topics(
 def _comment_counts(
     panel: lxml.html.HtmlElement, label: str = "Course outline items"
 ) -> dict[str, str]:
-    """The comment count in each outline row's title cell, by the row's title;
+    """The comment count in each outline row's last cell, by the row's title;
     empty where none shows."""
     counts = {}
     for row in _outline_rows(panel, label):
         (title,) = row.cssselect("td .font-medium.break-words")
-        badges = row.cssselect("[data-testid='open-comments']")
+        badges = row.cssselect("td:last-child [data-testid='open-comments']")
         counts[title.text_content().strip()] = "".join(
             badge.text_content().strip() for badge in badges
         )
@@ -631,16 +631,17 @@ def test_a_row_shows_the_open_comments_on_its_own_anchor_and_is_blank_at_zero(
 
 
 @pytest.mark.django_db
-def test_the_count_cell_names_its_comments_for_a_screen_reader(
+def test_the_count_names_its_comments_and_row_for_a_screen_reader(
     staff_client: Client,
 ) -> None:
-    course, _item = _course_with_topic()
+    course, _item = _course_with_topic(TopicFactory(title="Welcome"))
     ContentCommentFactory(course=course, anchor=course.collection_items()[0].child)
 
     panel = _course_content_panel(staff_client, course)
 
     (cell,) = panel.cssselect("table [data-testid='open-comments']")
-    assert cell.get("aria-label") == "1 open comment"
+    (link,) = cell.cssselect("a")
+    assert link.get("aria-label") == "1 open comment on Welcome, open preview"
 
 
 @pytest.mark.django_db
@@ -691,6 +692,33 @@ def test_a_non_holders_quiz_rows_show_their_count(
     panel = document.cssselect("section[data-panel='content']")[0]
     counts = _comment_counts(panel)
     assert (counts["Safety quiz"], counts["Page 1"], counts["Page 2"]) == ("1", "1", "")
+    for badge in panel.cssselect("[data-testid='open-comments']"):
+        assert badge.cssselect("a, button") == []
+        assert badge.get("aria-label") == "1 open comment"
+
+
+@pytest.mark.django_db
+def test_a_count_opens_the_same_preview_as_its_rows_preview_button(
+    staff_client: Client,
+) -> None:
+    course, _item = _course_with_topic(TopicFactory(title="Commented"))
+    form = FormFactory(title="Survey")
+    pages = [FormPageFactory(form=form, order=order) for order in range(2)]
+    ContentCollectionItemFactory(collection_object=course, child_object=form, order=1)
+    for anchor in (course.collection_items()[0].child, form, pages[0]):
+        ContentCommentFactory(course=course, anchor=anchor)
+    ContentCommentFactory(course=course)
+
+    panel = _course_content_panel(staff_client, course)
+
+    badges = panel.cssselect("table [data-testid='open-comments']")
+    assert len(badges) == 4
+    for badge in badges:
+        (link,) = badge.cssselect("a")
+        preview = badge.getparent().cssselect("a")[0]
+        assert preview.text_content().strip() == "Preview"
+        assert link.get("href") == f"{preview.get('href')}#content-comments"
+        assert link.get("hx-target") == "#app-modal-body"
 
 
 @pytest.mark.django_db
@@ -717,7 +745,7 @@ def test_an_outline_card_shows_its_open_comments_as_an_icon_only_above_zero(
         for name in ("Commented", "Quiet"):
             if name in title:
                 counts[name] = card.cssselect(
-                    "[data-card-title] [data-testid='open-comments']"
+                    "[data-item-footer] [data-testid='open-comments']"
                 )
                 labels[name] = [
                     (dt.text_content().strip(), dd.text_content().strip())
@@ -730,7 +758,6 @@ def test_an_outline_card_shows_its_open_comments_as_an_icon_only_above_zero(
     (count,) = counts["Commented"]
     assert count.text_content().strip() == str(comments)
     assert count.get("title") == help_text
-    assert count.get("aria-label") == help_text
     assert count.cssselect("svg[data-icon='comment']")
 
 
@@ -887,7 +914,7 @@ def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'data-modal-size="xwide"' in html
+    assert 'data-modal-size="full"' in html
     assert "Intro (Preview)" in html
     assert "Topic" in html
     assert "Nothing here is saved." not in html
@@ -1642,7 +1669,7 @@ def test_opening_the_course_details_preview_renders_the_learner_facing_page(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'data-modal-size="xwide"' in html
+    assert 'data-modal-size="full"' in html
     assert "Intro to Rust (Preview)" in html
     assert "Course details" in html
     assert "Nothing here is saved." not in html

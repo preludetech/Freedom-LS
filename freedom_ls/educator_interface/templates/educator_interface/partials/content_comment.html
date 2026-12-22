@@ -13,7 +13,7 @@ comment.
          data-quote-prefix="{{ comment.quote_prefix }}"
          data-quote-suffix="{{ comment.quote_suffix }}"
          {% if added.pk == comment.pk %}data-comment-added{% endif %}
-         class="content-comment-item flex flex-col gap-2 rounded-md bg-surface-2 p-3">
+         class="content-comment-item flex flex-col gap-2 rounded-md border border-border bg-surface p-3">
     {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}
     {% if comment.content_changed or comment.content_retired %}
         <p class="text-xs text-muted">
