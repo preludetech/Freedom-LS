@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Callable
+from datetime import datetime
 from typing import cast
 
 import lxml.html
@@ -451,7 +452,9 @@ def test_a_cohorts_learners_tab_exports_its_members_as_a_csv_named_for_the_cohor
     assert [row[:5] for row in rows] == [
         ["Ada Able", "ada@example.com", "Active", "Night class", "Hydrology"]
     ]
-    assert rows[0][5] == timezone.localdate().strftime("%Y-%m-%d")
+    last_active = datetime.fromisoformat(rows[0][5])
+    assert last_active.date() == timezone.localdate()
+    assert last_active.utcoffset() is not None
     assert disposition == (
         f'attachment; filename="learners-night-class-{timezone.localdate():%Y-%m-%d}.csv"'
     )
