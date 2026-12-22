@@ -38,6 +38,7 @@ from django.utils import timezone
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.actions import SUMMARY_ACTIONS
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.queries import with_site_zone
 from freedom_ls.audit_log.writer import RUN_ROWS_KEPT, record_entry
 from freedom_ls.base.date_display import display_date
 from freedom_ls.educator_interface.avatars import user_picture_urls
@@ -276,7 +277,7 @@ class AuditLogEntryTable(DataTable):
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:
-        return organisation_entries(request).select_related("actor", "site")
+        return with_site_zone(organisation_entries(request)).select_related("actor")
 
     @classmethod
     def filter_queryset(
@@ -523,8 +524,8 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
             in_run = Q(run_id=run_id, organisation_id=organisation_id)
             in_runs |= in_run if action is None else in_run & Q(action=action)
         per_object = (
-            AuditLogEntry.objects.filter(in_runs)
-            .select_related("actor", "site")
+            with_site_zone(AuditLogEntry.objects.filter(in_runs))
+            .select_related("actor")
             .exclude(action__in=SUMMARY_ACTIONS)
         )
         entries_by_run: dict[_RunKey, list[AuditLogEntry]] = {}

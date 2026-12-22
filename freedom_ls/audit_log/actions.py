@@ -8,14 +8,15 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from functools import cache
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 
 from freedom_ls.audit_log.config import config
 from freedom_ls.base.date_display import days_text, display_date
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 if TYPE_CHECKING:
-    from django.contrib.sites.models import Site
-
     from freedom_ls.audit_log.models import AuditLogEntry
 
 
@@ -244,7 +245,14 @@ def _describe_revoked(entry: AuditLogEntry) -> str:
     return f"{_extension_target_text(entry)} -{days_text(int(str(entry.details.get('days', 0))))}"
 
 
-def _override_value_text(canonical: object, site: Site) -> str:
+def _site_zone(entry: AuditLogEntry) -> ZoneInfo:
+    """The entry's site zone, from `with_site_zone` when the query carried it."""
+    if not hasattr(entry, "site_zone_name"):
+        return site_time_zone(entry.site)
+    return ZoneInfo(entry.site_zone_name or settings.TIME_ZONE)
+
+
+def _override_value_text(canonical: object, entry: AuditLogEntry) -> str:
     """A stored override value as a person reads it: a date, "N days after registration"
     or "No deadline". `canonical` is `DeadlineValue.canonical()`; None is no override,
     which reads "Default", the deadline dialog's own word for it. A set time is a time of day
@@ -259,18 +267,18 @@ def _override_value_text(canonical: object, site: Site) -> str:
         text = display_date(date.fromisoformat(detail))
         if not time_text:
             return text
-        due_at = datetime.fromisoformat(rest).replace(tzinfo=site_time_zone(site))
+        due_at = datetime.fromisoformat(rest).replace(tzinfo=_site_zone(entry))
         return f"{text}, {time_text} {due_at.tzname()}"
     text = f"{days_text(int(detail))} after registration"
-    return f"{text}, {time_text} {site_time_zone(site).key}" if time_text else text
+    return f"{text}, {time_text} {_site_zone(entry).key}" if time_text else text
 
 
 def _describe_override(entry: AuditLogEntry) -> str:
     """The item (or the time limit) and its value before and after."""
     details = entry.details
     target = details.get("collection_item") or "Time limit"
-    before = _override_value_text(details.get("value_before"), entry.site)
-    after = _override_value_text(details.get("value_after"), entry.site)
+    before = _override_value_text(details.get("value_before"), entry)
+    after = _override_value_text(details.get("value_after"), entry)
     return f"{target}: {before} \u2192 {after}"
 
 

@@ -15,8 +15,10 @@ from pytest_mock import MockerFixture
 
 from django.contrib import admin
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.http import QueryDict
 from django.test import Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -87,6 +89,7 @@ from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
     delete_role_rows_for,
 )
+from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
@@ -1716,3 +1719,41 @@ def test_a_role_removed_row_for_a_deleted_user_shows_the_stored_name_and_neutral
 
     assert stored_name in cell
     assert "panel-avatar-" not in cell
+
+
+@pytest.mark.django_db
+def test_an_export_of_deadline_changes_reads_the_site_zone_once(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    SiteTimeZoneConfig.objects.create(
+        site=Site.objects.get_current(), time_zone="Africa/Johannesburg"
+    )
+    AuditLogEntryFactory.create_batch(
+        5,
+        target=organisation,
+        action="deadline_override.changed",
+        details={
+            "collection_item": "Week 1",
+            "value_before": "relative:14T09:30",
+            "value_after": "fixed:2026-03-20T17:00",
+        },
+    )
+
+    with CaptureQueriesContext(connection) as queries:
+        header, rows, _ = _export_audit_csv(
+            staff_client, _audit_log_url(organisation), "audit_log"
+        )
+
+    description = header.index("Description")
+    assert [row[description] for row in rows] == [
+        "Week 1: 14 days after registration, 09:30 Africa/Johannesburg"
+        " \u2192 20 Mar 2026, 17:00 SAST"
+    ] * 5
+    table = SiteTimeZoneConfig._meta.db_table
+    alone = [
+        q
+        for q in queries
+        if q["sql"].count(f'FROM "{table}"') and "auditlogentry" not in q["sql"]
+    ]
+    assert len(alone) <= 1
