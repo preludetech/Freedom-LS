@@ -328,6 +328,18 @@ def test_a_comment_without_a_selection_uses_the_icon_at_the_top(
     assert (comment.quote, comment.tags) == ("", ["urgent"])
 
 
+def test_the_icon_at_the_top_quotes_the_selected_text(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    page.evaluate(SELECT, ["Filler", 1])
+    expect(page.locator("[data-comment-selection]")).to_be_visible()
+
+    page.get_by_role("button", name="Comment on the whole page").click()
+
+    expect(_box(page).locator("[name=quote]")).to_have_value("Filler")
+
+
 def test_selecting_other_text_moves_a_started_comment_and_keeps_its_words(
     open_preview: Callable[[], Page],
 ) -> None:

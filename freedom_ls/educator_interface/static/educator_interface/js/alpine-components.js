@@ -412,6 +412,9 @@ document.addEventListener("alpine:init", () => {
             listen(this._button, "pointerdown", (event) => event.preventDefault());
             listen(this._button, "mousedown", (event) => event.preventDefault());
             listen(this._button, "click", () => this._startComment(this._selected));
+            listen(this._column, "mousedown", (event) => {
+                if (event.target.closest("[data-comment-page]")) event.preventDefault();
+            });
             listen(this._column, "click", (event) => this._onColumnClick(event));
             listen(this._column, "focusin", (event) => {
                 // A press focuses before it clicks, and activating moves the comment:
