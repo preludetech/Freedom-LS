@@ -6,5 +6,5 @@ the card lands in the polite region (see partials/messages.html).
 {% endcomment %}
 {% toast_uid as uid %}
 <div hx-swap-oob="beforeend:#toast-region-polite">
-    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" severity_token="border-primary" icon_name="info" icon_class="text-primary" %}
+    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
 </div>

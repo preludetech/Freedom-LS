@@ -27,23 +27,23 @@ Severity routing:
         {% toast_uid as uid %}
         {% if 'error' in message.tags %}
             <div hx-swap-oob="beforeend:#toast-region-assertive">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" severity_token="border-error" icon_name="error" icon_class="text-error" %}
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" icon_name="error" icon_class="text-error" %}
             </div>
         {% elif 'warning' in message.tags %}
             <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" severity_token="border-warning" icon_name="warning" icon_class="text-warning" %}
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" icon_name="warning" icon_class="text-warning" %}
             </div>
         {% elif 'success' in message.tags %}
             <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" severity_token="border-success" icon_name="success" icon_class="text-success" %}
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" icon_name="success" icon_class="text-success" %}
             </div>
         {% elif 'debug' in message.tags %}
             <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" severity_token="border-muted" icon_name="info" icon_class="text-muted" %}
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" icon_name="info" icon_class="text-muted" %}
             </div>
         {% else %}
             <div hx-swap-oob="beforeend:#toast-region-polite">
-                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" severity_token="border-primary" icon_name="info" icon_class="text-primary" %}
+                {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
             </div>
         {% endif %}
         {% endif %}
@@ -59,13 +59,13 @@ Severity routing:
                 {% if 'error' not in message.tags and not message|is_callout_message %}
                     {% toast_uid as uid %}
                     {% if 'warning' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" severity_token="border-warning" icon_name="warning" icon_class="text-warning" %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" icon_name="warning" icon_class="text-warning" %}
                     {% elif 'success' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" severity_token="border-success" icon_name="success" icon_class="text-success" %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="success" icon_name="success" icon_class="text-success" %}
                     {% elif 'debug' in message.tags %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" severity_token="border-muted" icon_name="info" icon_class="text-muted" %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="debug" icon_name="info" icon_class="text-muted" %}
                     {% else %}
-                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" severity_token="border-primary" icon_name="info" icon_class="text-primary" %}
+                        {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="info" icon_name="info" icon_class="text-primary" %}
                     {% endif %}
                 {% endif %}
             {% endfor %}
@@ -77,7 +77,7 @@ Severity routing:
             {% for message in messages %}
                 {% if 'error' in message.tags and not message|is_callout_message %}
                     {% toast_uid as uid %}
-                    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" severity_token="border-error" icon_name="error" icon_class="text-error" %}
+                    {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" icon_name="error" icon_class="text-error" %}
                 {% endif %}
             {% endfor %}
         </div>

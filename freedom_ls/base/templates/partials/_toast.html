@@ -4,7 +4,6 @@ A single toast element. Caller passes:
   - uid: unique hex id; becomes id="toast-{{ uid }}"
   - oob_target: e.g. "beforeend:#toast-region-polite", or None for non-OOB
   - severity: one of "debug", "info", "success", "warning", "error"
-  - severity_token: tailwind border colour class, e.g. "border-success"
   - icon_name: c-icon name for the severity icon
   - icon_class: tailwind text colour class for the icon, e.g. "text-success"
 {% endcomment %}
@@ -25,7 +24,7 @@ A single toast element. Caller passes:
      x-on:focusin="onFocusIn"
      x-on:focusout="onFocusOut"
      x-on:keydown.escape="onKeydown"
-     class="pointer-events-auto bg-surface rounded-lg shadow-lg border-l-4 {{ severity_token }} flex items-start gap-3 p-4 w-full md:w-96">
+     class="pointer-events-auto bg-surface rounded-lg shadow-lg flex items-start gap-3 p-4 w-full md:w-96">
     <div class="shrink-0 mt-0.5">
         <c-icon name="{{ icon_name }}" class="size-5 {{ icon_class }}" />
     </div>
