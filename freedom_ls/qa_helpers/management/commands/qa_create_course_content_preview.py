@@ -17,12 +17,13 @@ organisation, with Northwind Logistics as the second organisation:
   Logistics. It also holds a retired topic "Old reading" placed last, and a
   reference part "Style guide" holding one topic, "Style rules".
 - Content comments on Professional Communication, written through the comment
-  services: one each on the course, the part "Giving feedback", Welcome, Feedback
-  survey, its page "Your feedback" and Module quiz; two replies on the
-  course comment; a comment on Reading whose
-  content the command then edits, so it reports a change; a comment on the
-  retired "Old reading"; and a comment on Welcome by Northwind's educator,
-  written after that educator exists.
+  services by Megan Fourie (profile picture) and Sipho Khumalo (initials):
+  on the course, one with no selection and two replies and one on a learning
+  outcome; on Welcome, two on phrases close together; on Reading, one on the
+  second use of a repeated phrase and one whose text the command then edits
+  away; one each on Feedback survey, its page "Your feedback", Module quiz and
+  the retired "Old reading"; and one on Welcome by Northwind's educator, written
+  after that educator exists.
 - "Customer Service Essentials" (published, no items).
 - "Professional Communication Redesign" (the preview course's shape, own copies of
   every child, ``table_of_contents_in_development=True``, published).
@@ -32,6 +33,8 @@ organisation, with Northwind Logistics as the second organisation:
 - Learner thando.mabaso@yourbrand.test / testpass123 in that cohort.
 - Educator anika.jansen@yourbrand.test / testpass123, organisation_admin
   of Northwind Logistics only (via qa_create_single_org_educator).
+- Educator megan.fourie@yourbrand.test / testpass123, organisation_admin of Your
+  Brand only: a named educator to comment as.
 - Learner lindiwe.dlamini@yourbrand.test / testpass123 in "Northwind Drivers Cohort".
 
 Usage:
@@ -41,6 +44,7 @@ Usage:
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -51,17 +55,15 @@ from allauth.account.models import EmailAddress
 from PIL import Image, ImageDraw
 
 from django.contrib.sites.models import Site
+from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.db import transaction
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.images import PROFILE_PICTURE_SIDE, encode_profile_picture
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import (
-    Anchor,
-    ContentComment,
-    kind_of,
-)
+from freedom_ls.content_comments.models import Anchor, ContentComment
 from freedom_ls.content_comments.services import add_comment, add_reply
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -84,10 +86,7 @@ from freedom_ls.content_engine.models import (
     PriceKind,
     Topic,
 )
-from freedom_ls.dev_tools.demo_organisations import (
-    NORTHWIND_LOGISTICS_SLUG,
-    ensure_northwind_logistics,
-)
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -146,7 +145,8 @@ ALL_SLUGS = (PREVIEW_SLUG, EMPTY_SLUG, DRAFT_SLUG, OTHER_SLUG)
 
 PICTURE_NAME = "communication-picture.png"
 HANDOUT_NAME = "communication-handout.pdf"
-HOME_EDUCATOR_EMAIL = "demodev@email.com"
+PICTURE_AUTHOR_EMAIL = "megan.fourie@yourbrand.test"
+INITIALS_AUTHOR_EMAIL = "sipho.khumalo@yourbrand.test"
 
 CODE_LINE = (
     "2026-11-10T09:15:42Z INFO request_id=7f3a9c21 path=/educator/organisations/"
@@ -540,6 +540,8 @@ def _build_outline(site: Site, course: Course) -> Built:
         "02_reading",
         "Reading",
         "Some reading for the course.\n\n"
+        "Put the main point first. A busy reader may stop after one sentence.\n\n"
+        "In a message to a customer, say the main point first and add the detail after it.\n\n"
         'Go back to <c-content-link path="01_welcome.md">the Welcome topic</c-content-link>.\n',
     )
     built.items["Welcome"] = _place(site, course, welcome, 0)
@@ -611,75 +613,158 @@ def _add_review_content(site: Site, course: Course, built: Built) -> Topic:
 def _comment(
     course: Course,
     anchor: Anchor | None,
-    reason: str,
     text: str,
-    author: User | None,
+    author: User,
     organisation: Organisation,
+    *,
+    selected: tuple[str, str, str] = ("", "", ""),
+    tags: Sequence[str] = (),
 ) -> ContentComment:
+    """`selected` is the text before the quote, the quote and the text after it."""
+    prefix, quote, suffix = selected
     return add_comment(
         course=course,
         anchor=anchor,
-        kind=kind_of(reason),
-        reason=reason,
         text=text,
-        quote="",
         author=author,
         organisation=organisation,
+        tags=tags,
+        quote=quote,
+        quote_prefix=prefix,
+        quote_suffix=suffix,
+    )
+
+
+def _give_picture(user: User) -> None:
+    if user.profile_picture:
+        return
+    side = PROFILE_PICTURE_SIDE
+    image = Image.new("RGB", (side, side), (214, 232, 226))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse(
+        (side * 0.15, side * 0.62, side * 0.85, side * 1.3), fill=(38, 106, 98)
+    )
+    draw.ellipse(
+        (side * 0.31, side * 0.18, side * 0.69, side * 0.6), fill=(150, 98, 66)
+    )
+    user.profile_picture.save(
+        "picture.webp", ContentFile(encode_profile_picture(image))
     )
 
 
 def _seed_comments(
     site: Site, course: Course, built: Built, org: Organisation
 ) -> list[str]:
-    """Comment on every kind of anchor, then change Reading so its comment
-    reports a change. Returns one output line per comment."""
-    author = User.objects.filter(email=HOME_EDUCATOR_EMAIL).first()
-    form_survey = cast(Form, built.items["Feedback survey"].child)
-    survey_page = FormPage._base_manager.get(form=form_survey, order=0)
+    """Comment on every kind of anchor, then edit Reading so its comments
+    report a change and one of them loses its text. Returns output lines."""
+    megan = _ensure_user(site, PICTURE_AUTHOR_EMAIL, "Megan", "Fourie")
+    _give_picture(megan)
+    sipho = _ensure_user(site, INITIALS_AUTHOR_EMAIL, "Sipho", "Khumalo")
+    tag = ContentComment.Tag
+    survey = cast(Form, built.items["Feedback survey"].child)
+    survey_page = FormPage._base_manager.get(form=survey, order=0)
+    welcome = cast(Topic, built.items["Welcome"].child)
+    reading = cast(Topic, built.items["Reading"].child)
 
-    def on(anchor: Anchor | None, reason: str, text: str) -> ContentComment:
-        return _comment(course, anchor, reason, text, author, org)
+    on_course = _comment(
+        course, None, "The price needs to match the new brochure.", megan, org
+    )
+    _comment(
+        course,
+        None,
+        "Add an example of feedback like this.",
+        sipho,
+        org,
+        selected=("", "Give feedback that a colleague can act on", ""),
+    )
+    _comment(
+        course,
+        welcome,
+        "Nice work",
+        megan,
+        org,
+        selected=(
+            "",
+            "Welcome to the Professional Communication course.",
+            " This topic",
+        ),
+    )
+    _comment(
+        course,
+        welcome,
+        "Learners will not know this word. Say 'activities'.",
+        sipho,
+        org,
+        selected=("This topic shows the ", "widgets", " you will meet in the lessons."),
+        tags=[tag.UNCLEAR, tag.URGENT],
+    )
+    _comment(
+        course,
+        reading,
+        "Show a before and after here.",
+        megan,
+        org,
+        selected=(
+            "In a message to a customer, say ",
+            "the main point first",
+            " and add the detail after it.",
+        ),
+    )
+    _comment(
+        course,
+        reading,
+        "This sentence says nothing yet.",
+        sipho,
+        org,
+        selected=("", "Some reading for the course.", " Put the main point first."),
+        tags=[tag.UNCLEAR],
+    )
+    _comment(course, survey, "Shorten the survey.", megan, org)
+    _comment(
+        course,
+        survey_page,
+        "Ask for the month only.",
+        sipho,
+        org,
+        selected=("", "When did you finish?", ""),
+    )
+    _comment(
+        course,
+        cast(Form, built.items["Module quiz"].child),
+        "Nine is not prime, so check the marking.",
+        megan,
+        org,
+        selected=("", "Which of these are prime numbers?", ""),
+        tags=[tag.ERROR],
+    )
+    _comment(
+        course,
+        cast(Topic, built.items["Old reading"].child),
+        "Learners should read the new topic now.",
+        sipho,
+        org,
+        selected=("", "Superseded reading.", ""),
+        tags=[tag.OUTDATED],
+    )
 
-    on_course = on(
-        None, "outdated", "The course description predates the new template."
-    )
-    on(built.items["Giving feedback"].child, "unclear", "Say who gives the feedback.")
-    welcome = on(
-        built.items["Welcome"].child, "broken_link_or_media", "The picture is blurry."
-    )
-    on(form_survey, "change", "Shorten the survey.")
-    on(survey_page, "addition", "Add a question about the pace.")
-    on(built.items["Module quiz"].child, "error", "Question 2 has two correct answers.")
-    reading = on(
-        built.items["Reading"].child, "unclear", "The second paragraph is vague."
-    )
-    on(
-        built.items["Old reading"].child,
-        "outdated",
-        "This topic was dropped from the source.",
-    )
+    for author, text in (
+        (sipho, "I will ask for the new price list."),
+        (megan, "Thanks, tell me when you have it."),
+    ):
+        add_reply(comment=on_course, text=text, author=author, organisation=org)
 
-    add_reply(
-        comment=on_course,
-        text="I will update it this week.",
-        author=author,
-        organisation=org,
+    reading.content = reading.content.replace(
+        "Some reading for the course.",
+        "These two habits make a message easy to act on.",
     )
-    add_reply(
-        comment=on_course,
-        text="Thanks, ping me when it is done.",
-        author=author,
-        organisation=org,
-    )
-
-    reading_topic = cast(Topic, built.items["Reading"].child)
-    reading_topic.content += "\nA new closing paragraph.\n"
-    reading_topic.save(update_fields=["content"])
+    reading.save(update_fields=["content"])
     return [
-        f"Comment on the course: {on_course.pk} (two replies)",
-        f"Comment on Welcome: {welcome.pk}",
-        f"Comment on Reading: {reading.pk} (content changed)",
-        "Comments on the part, survey, survey page, quiz and 'Old reading' (retired)",
+        f"On the course: one with no selection ({on_course.pk}, two replies), one on a "
+        "learning outcome",
+        "On Welcome: two on phrases close together",
+        "On Reading: one on a repeated phrase, one whose text was edited away",
+        "One each on the survey, its first page, the quiz and 'Old reading' (retired)",
+        f"By {PICTURE_AUTHOR_EMAIL} (picture) and {INITIALS_AUTHOR_EMAIL} (initials)",
     ]
 
 
@@ -799,28 +884,30 @@ def command(site_name: str) -> None:
         other_learner = _ensure_user(site, OTHER_LEARNER_EMAIL, "Lindiwe", "Dlamini")
         _ensure_member(site, other_cohort, other_learner)
 
-    call_command(
-        "qa_create_single_org_educator",
-        "--site",
-        site_name,
-        "--organisation-slug",
-        NORTHWIND_LOGISTICS_SLUG,
-        "--email",
-        OTHER_EDUCATOR_EMAIL,
-        "--first-name",
-        "Anika",
-        "--last-name",
-        "Jansen",
-        "--password",
-        PASSWORD,
-    )
+    for email, first, last, org in (
+        (OTHER_EDUCATOR_EMAIL, "Anika", "Jansen", other_org),
+        (PICTURE_AUTHOR_EMAIL, "Megan", "Fourie", home_org),
+    ):
+        call_command(
+            "qa_create_single_org_educator",
+            "--site",
+            site_name,
+            "--organisation-slug",
+            org.slug,
+            "--email",
+            email,
+            "--first-name",
+            first,
+            "--last-name",
+            last,
+            "--password",
+            PASSWORD,
+        )
 
     other_educator = User.objects.get(email=OTHER_EDUCATOR_EMAIL)
-    welcome = preview_built.items["Welcome"].child
     northwind_comment = _comment(
         preview,
-        cast(Topic, welcome),
-        "change",
+        cast(Topic, preview_built.items["Welcome"].child),
         "Add a short summary for Northwind drivers.",
         other_educator,
         other_org,
@@ -852,5 +939,6 @@ def command(site_name: str) -> None:
     for course in (preview, empty, draft):
         click.echo(f"URL: /educator/organisations/{home_org.slug}/courses/{course.pk}")
     click.echo(
-        f"Users (password {PASSWORD}): {LEARNER_EMAIL}, {OTHER_EDUCATOR_EMAIL}, {OTHER_LEARNER_EMAIL}"
+        f"Users (password {PASSWORD}): {LEARNER_EMAIL}, {OTHER_EDUCATOR_EMAIL}, "
+        f"{OTHER_LEARNER_EMAIL}, {PICTURE_AUTHOR_EMAIL}"
     )

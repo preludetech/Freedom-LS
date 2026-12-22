@@ -135,11 +135,21 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **Separate outcomes get separate panels.** A result page puts what succeeded and what failed in two sibling panels, never one card holding both. The learner import result shows the "Added…" summary in one `<c-panel-card>` and the error block as its own panel beside it in the stack.
 
+## Forms
+
+A form asks only for what the job needs and the system does not know. What the system can read from
+the page, the selection or the record fills itself in. A field the job works without is optional, and
+a classification is a row of chips to switch on, all off to begin with. A choice that changes nothing
+about what happens next is left out.
+
 ## Placement
 
 A control that changes a thing sits where the thing is shown, so the person changes what they are
 looking at without going somewhere else. A new panel or action goes next to what it changes. A
 Settings tab is the last resort, for actions with no home of their own.
+
+An action on a thing is offered in the view where the person reads that thing, at the point they are
+looking at. A person reading a document acts on it there, with the document still in sight.
 
 The cohort Settings tab is the Name, Staff and Status panels. The learner Settings tab is the Name
 and Account panels. On the Staff table, Add role sits in the Staff member actions column, beside the
@@ -167,6 +177,8 @@ What QA checks in a screenshot of any FLS page.
 - Only a link in the middle of a sentence is underlined. A link in a table cell, a definition list, a card, a list or on a line of its own has no underline.
 - A control that changes a thing sits beside the thing it changes; a Settings tab holds only the
   actions with no home of their own.
+- An action on something a person reads is in the view where they read it, with the thing still visible.
+- A form has no field whose answer is already on the screen, and no required choice the job works without.
 - Status badges carry one of the five status tones; a label that is not a status is a chip.
 - Every button label sits on one line at 375px, 768px and 1280px.
 - At 375px no field label in a label-and-value row is split mid-word: "Learner", never "Learn / er".

@@ -12,6 +12,7 @@ from panel_framework.views import StatusBadge
 
 from django import template
 
+from freedom_ls.accounts.models import User, display_name_for
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.avatars import PersonAvatar
@@ -37,6 +38,18 @@ from freedom_ls.reports.report_data import AtRiskFlag
 from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 register = template.Library()
+
+
+@register.simple_tag
+def author_name(author: User | None) -> str:
+    """The name of someone who wrote something, empty when none is saved.
+    `User.display_name` falls back to the email address, which stays private
+    to the pages that manage the account."""
+    return (
+        ""
+        if author is None
+        else display_name_for(author.first_name, author.last_name, "")
+    )
 
 
 @register.simple_tag(name="progress_status_badge")

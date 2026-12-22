@@ -5,35 +5,35 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 
-from freedom_ls.content_engine.models import CoursePart, Topic
+from freedom_ls.content_engine.models import Topic
 from freedom_ls.form_engine.models import Form, FormPage
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
 
 TEXT_LENGTH = 4000
-QUOTE_LENGTH = 500
+QUOTE_LENGTH = 2000
+#: How much text either side of a quote is kept, to find it again.
+QUOTE_CONTEXT_LENGTH = 64
 
 #: The models a comment may be anchored on. A comment on the course itself has no anchor.
-ANCHOR_MODELS = Q(
-    app_label="freedom_ls_content_engine", model__in=["coursepart", "topic"]
-) | Q(app_label="freedom_ls_form_engine", model__in=["form", "formpage"])
+ANCHOR_MODELS = Q(app_label="freedom_ls_content_engine", model="topic") | Q(
+    app_label="freedom_ls_form_engine", model__in=["form", "formpage"]
+)
 
-type Anchor = CoursePart | Topic | Form | FormPage
-
-#: Each kind's reasons, as stored. The reason-within-kind constraint is built
-#: from this, so the two cannot disagree.
-REASONS_BY_KIND: dict[str, tuple[str, ...]] = {
-    "problem": ("error", "broken_link_or_media", "outdated", "unclear"),
-    "request": ("change", "addition"),
-}
+type Anchor = Topic | Form | FormPage
 
 
 class ContentComment(SiteAwareModel, TimestampedModel):
     """One comment an educator left on a course, about the course itself or
-    about one part, topic, form or form page in it.
+    about one topic, form or form page in it.
+
+    `quote` is the text the author selected, empty for a comment on the whole
+    page. `quote_prefix` and `quote_suffix` are the text either side of it, so
+    a phrase that appears twice is found in the right place.
 
     The anchor belongs to the course the comment was left in: a child placed
     in two courses has separate comments in each. `content_hash` is the hash
@@ -46,17 +46,11 @@ class ContentComment(SiteAwareModel, TimestampedModel):
     content_changed: bool = False
     content_retired: bool = False
 
-    class Kind(models.TextChoices):
-        PROBLEM = "problem", "Problem"
-        REQUEST = "request", "Request"
-
-    class Reason(models.TextChoices):
-        ERROR = "error", "Error"
-        BROKEN_LINK_OR_MEDIA = "broken_link_or_media", "Broken link or media"
-        OUTDATED = "outdated", "Outdated"
+    class Tag(models.TextChoices):
         UNCLEAR = "unclear", "Unclear"
-        CHANGE = "change", "Change"
-        ADDITION = "addition", "Addition"
+        ERROR = "error", "Error"
+        OUTDATED = "outdated", "Outdated"
+        URGENT = "urgent", "Urgent"
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"
@@ -77,12 +71,15 @@ class ContentComment(SiteAwareModel, TimestampedModel):
     )
     object_id = models.UUIDField(null=True, blank=True)
     anchor = GenericForeignKey("content_type", "object_id")
-    kind = models.CharField(max_length=10, choices=Kind.choices)
-    reason = models.CharField(max_length=20, choices=Reason.choices)
+    tags = ArrayField(
+        models.CharField(max_length=10, choices=Tag.choices), default=list, blank=True
+    )
     # A TextField's max_length is only enforced by a form widget, and the
     # service that writes comments runs without a form.
     text = models.TextField(validators=[MaxLengthValidator(TEXT_LENGTH)])
     quote = models.TextField(blank=True, validators=[MaxLengthValidator(QUOTE_LENGTH)])
+    quote_prefix = models.CharField(max_length=QUOTE_CONTEXT_LENGTH, blank=True)
+    quote_suffix = models.CharField(max_length=QUOTE_CONTEXT_LENGTH, blank=True)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -116,28 +113,14 @@ class ContentComment(SiteAwareModel, TimestampedModel):
                 | Q(content_type__isnull=False, object_id__isnull=False),
                 name="content_comment_anchor_both_or_neither",
             ),
-            models.CheckConstraint(
-                condition=Q(
-                    *(
-                        Q(kind=kind, reason__in=list(reasons))
-                        for kind, reasons in REASONS_BY_KIND.items()
-                    ),
-                    _connector=Q.OR,
-                ),
-                name="content_comment_reason_within_kind",
-            ),
         ]
 
     def __str__(self) -> str:
-        return f"ContentComment({self.pk}, {self.reason})"
+        return f"ContentComment({self.pk})"
 
-
-def kind_of(reason: str) -> ContentComment.Kind:
-    """The kind a reason belongs to. Raises ValueError for an unknown reason."""
-    for kind, reasons in REASONS_BY_KIND.items():
-        if reason in reasons:
-            return ContentComment.Kind(kind)
-    raise ValueError(f"{reason!r} is not a comment reason.")
+    @property
+    def tag_labels(self) -> list[str]:
+        return [str(self.Tag(tag).label) for tag in self.tags]
 
 
 class ContentCommentReply(SiteAwareModel, TimestampedModel):

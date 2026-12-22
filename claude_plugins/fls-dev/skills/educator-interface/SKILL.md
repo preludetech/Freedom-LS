@@ -278,8 +278,35 @@ starts collapsed.
   panel. It has no details row and its own footer count. A course with no reference parts shows
   "No reference material in this course yet." and no count. It shows the same withheld note and
   opens the same preview as "Course content".
+- An outline row's open comments show as the `comment` icon with a count badge after the title, in the
+  table and on the card (`partials/course_outline_comment_badge.html`), with "2 open comments" as help
+  text. A row with none shows nothing. The outline has no comment button or column.
 - The outline table declares `cards_when_narrow`: it shows as cards at 768, on a phone and beside
   an open quick view, and as a table only where its columns fit.
+
+## Comments on content
+
+People comment on content inside its preview, as in Google Docs. The preview has two columns that
+scroll together: the content, then its comments on the right.
+
+- Selecting text shows a floating `comment` icon button, "Add comment". It opens the comment box
+  level with the selection, and the quote is the selection. The icon button at the top of the column
+  comments on the whole page.
+- The comment box is a text box, the optional tag chips (Unclear, Error, Outdated, Urgent), Cancel and
+  Comment.
+- A comment sits level with the text it is about, which is highlighted. A comment on the whole page,
+  or one whose text is gone, sits at the top; the second shows its quote.
+- Below 1024px the comments follow the content and the comment box is pinned to the dialog's bottom
+  edge.
+- Reply opens a text box inside the comment, never a dialog.
+- A course part has no preview, so it takes no comments.
+- A withheld quiz has no preview, so its comments are out of reach; its count still shows.
+
+## People who wrote something
+
+The author of a comment, a reply or a note is shown by profile picture (or initials) and name, with
+the date. An author with no name saved reads "Name not set", and a removed one "Deleted user". The
+email address belongs to the pages that manage the person's account.
 
 ## Submitted answers
 
@@ -339,6 +366,12 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   viewing organisation's own courses show the title alone, and no label wraps out of its control.
 - An educator's notification opens a page in an organisation whose learners it counts; one about
   another organisation's course is plain text, not a link.
+- An outline row has Preview as its only button, and its open comments as an icon with a count after
+  the title.
+- A preview shows comments on the right from 1024px up, each level with its highlighted text and none
+  overlapping; below that they follow the content.
+- The comment box holds one text box, four chips and two buttons. No reason, no quote field.
+- A comment shows a picture or initials, a name and a date: no email address, no organisation.
 - A page showing submitted answers has no form fields: text answers read as text under "Learner's
   answer" in a thin-bordered box like a chosen option row (no thick start bar), and every choice
   question, a dropdown included, lists its options as rows. Each question heading is "n. text"

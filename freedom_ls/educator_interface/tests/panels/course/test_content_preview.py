@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.django_db
-def test_course_page_buttons_are_only_preview_and_comment_triggers(
+def test_course_page_buttons_are_only_preview_triggers(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -97,11 +97,16 @@ def test_course_page_buttons_are_only_preview_and_comment_triggers(
     )
     assert {button.get("aria-label") for button in buttons} == {
         "Preview course details page",
-        "Comment on the course",
         "Preview Intro",
-        "Comment on Intro",
     }
     assert document.cssselect("section[data-panel] footer button") == []
+
+
+def _previewed_content(html: str) -> str:
+    """The markup of the content a preview shows, without the comments beside it."""
+    (content,) = lxml.html.fromstring(html).cssselect("[data-comment-content]")
+    markup: str = lxml.html.tostring(content, encoding="unicode")
+    return markup
 
 
 def _course_content_panel(
@@ -349,9 +354,7 @@ def test_course_content_part_rows_are_expandable_buttons(staff_client: Client) -
     dialogs = button.xpath("ancestor::tr")[0].cssselect(
         "a[aria-haspopup='dialog'][hx-get]"
     )
-    assert {dialog.get("aria-label") for dialog in dialogs} == {
-        f"Comment on {part.title}"
-    }
+    assert dialogs == []
 
 
 @pytest.mark.django_db
@@ -594,13 +597,15 @@ def test_reference_panel_query_count_does_not_grow_with_topics(
 def _comment_counts(
     panel: lxml.html.HtmlElement, label: str = "Course outline items"
 ) -> dict[str, str]:
-    """The Comments cell text of each outline row, by the row's title: the
-    last line of its title cell, after the kind icon's label."""
+    """The comment count in each outline row's title cell, by the row's title;
+    empty where none shows."""
     counts = {}
     for row in _outline_rows(panel, label):
-        _number, title, _type, comments, _actions = row.cssselect("td")
-        lines = [line.strip() for line in title.text_content().splitlines()]
-        counts[[line for line in lines if line][-1]] = comments.text_content().strip()
+        (title,) = row.cssselect("td .font-medium.break-words")
+        badges = row.cssselect("[data-testid='open-comments']")
+        counts[title.text_content().strip()] = "".join(
+            badge.text_content().strip() for badge in badges
+        )
     return counts
 
 
@@ -651,94 +656,22 @@ def test_a_course_wide_comment_counts_on_the_course_details_row_only(
     assert counts["Intro"] == ""
 
 
-def _comment_buttons(panel: lxml.html.HtmlElement) -> set[str]:
-    return {
-        button.get("aria-label", "")
-        for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
-        if button.text_content().strip() == "Comment"
-    }
-
-
 @pytest.mark.django_db
-def test_comment_buttons_name_the_course_the_form_and_its_pages(
-    staff_client: Client,
-) -> None:
-    course = cast(CourseModel, CourseFactory())
-    survey = FormFactory(title="Survey")
-    FormPageFactory(form=survey, title="Only page", order=0)
-    ContentCollectionItemFactory(collection_object=course, child_object=survey, order=0)
-    long_form = FormFactory(title="Long form")
-    FormPageFactory(form=long_form, title="First", order=0)
-    FormPageFactory(form=long_form, title="Second", order=1)
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=long_form, order=1
-    )
-
-    panel = _course_content_panel(staff_client, course)
-
-    assert _comment_buttons(panel) == {
-        "Comment on the course",
-        "Comment on Survey",
-        "Comment on Long form",
-        "Comment on Long form: First",
-        "Comment on Long form: Second",
-    }
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("panel", ["content", "reference"])
-def test_a_part_row_has_a_comment_button_that_opens_in_the_modal_host(
-    staff_client: Client, panel: str
-) -> None:
-    course = cast(CourseModel, CourseFactory())
-    part = CoursePartFactory(title="Chapter")
-    if panel == "content":
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=part, order=0
-        )
-    else:
-        CourseReferencePartFactory(course=course, course_part=part, order=0)
-
-    document = _course_content_panel(staff_client, course, panel=panel)
-
-    buttons = document.cssselect("a[aria-label='Comment on Chapter']")
-    assert buttons
-    for button in buttons:
-        assert f"part={part.pk}" in button.get("hx-get", "")
-        assert "content_comments" in button.get("hx-get", "")
-        assert button.get("hx-target") != "#app-modal-stacked"
-
-
-@pytest.mark.django_db
-def test_a_part_counts_only_its_own_comments(staff_client: Client) -> None:
+def test_a_part_shows_no_count_for_the_comments_inside_it(staff_client: Client) -> None:
     course = cast(CourseModel, CourseFactory())
     part = CoursePartFactory(title="Chapter")
     topic = TopicFactory(title="Inside")
     ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
     ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
-    ContentCommentFactory(course=course, anchor=part)
-    ContentCommentFactory(course=course, anchor=topic)
     ContentCommentFactory(course=course, anchor=topic)
 
     counts = _comment_counts(_course_content_panel(staff_client, course))
 
-    assert counts["Chapter"] == "1"
-    assert counts["Inside"] == "2"
+    assert (counts["Chapter"], counts["Inside"]) == ("", "1")
 
 
 @pytest.mark.django_db
-def test_a_retired_child_that_is_still_placed_keeps_its_comment_button(
-    staff_client: Client,
-) -> None:
-    course, _item = _course_with_topic(retired(TopicFactory(title="Gone")))
-
-    panel = _course_content_panel(staff_client, course)
-
-    assert "Comment on Gone" in _comment_buttons(panel)
-
-
-@pytest.mark.django_db
-def test_a_non_holders_quiz_rows_show_their_count_but_no_comment_button(
+def test_a_non_holders_quiz_rows_show_their_count(
     mock_site_context: object,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -756,31 +689,8 @@ def test_a_non_holders_quiz_rows_show_their_count_but_no_comment_button(
     )
 
     panel = document.cssselect("section[data-panel='content']")[0]
-    assert _comment_buttons(panel) == {"Comment on the course", "Comment on Intro"}
     counts = _comment_counts(panel)
     assert (counts["Safety quiz"], counts["Page 1"], counts["Page 2"]) == ("1", "1", "")
-
-
-@pytest.mark.django_db
-def test_a_holders_quiz_rows_keep_their_comment_buttons(
-    mock_site_context: object,
-) -> None:
-    organisation = cast(Organisation, OrganisationFactory())
-    course = _available_course(organisation)
-    _place(course, _quiz_form("Safety quiz", pages=2), 0)
-    client = _question_viewer_client(organisation, holds_role=True)
-
-    document = _get_document(
-        client,
-        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
-    )
-
-    panel = document.cssselect("section[data-panel='content']")[0]
-    assert {
-        "Comment on Safety quiz",
-        "Comment on Safety quiz: Page 1",
-        "Comment on Safety quiz: Page 2",
-    } <= _comment_buttons(panel)
 
 
 @pytest.mark.django_db
@@ -839,9 +749,8 @@ def test_a_child_placed_twice_shows_its_count_on_both_rows(
     panel = _course_content_panel(staff_client, course)
 
     shared = [
-        row.cssselect("td")[3].text_content().strip()
-        for row in _outline_rows(panel)
-        if "Shared" in row.text_content()
+        badge.text_content().strip()
+        for badge in panel.cssselect("table [data-testid='open-comments']")
     ]
     assert shared == ["1", "1"]
 
@@ -860,34 +769,18 @@ def test_another_courses_comment_on_the_same_topic_shows_no_count(
 
 
 @pytest.mark.django_db
-def test_the_reference_outline_shows_the_count_of_a_part_and_of_its_topic(
+def test_the_reference_outline_shows_the_count_of_a_topic(
     staff_client: Client,
 ) -> None:
     course = cast(CourseModel, CourseFactory())
     part = _reference_part(course, order=0, topic_count=1)
     topic = part.collection_items()[0].child
-    ContentCommentFactory(course=course, anchor=part)
     ContentCommentFactory(course=course, anchor=topic)
 
     panel = _course_content_panel(staff_client, course, panel="reference")
 
     counts = _comment_counts(panel, REFERENCE_LABEL)
-    assert sorted(counts.values()) == ["1", "1"]
-
-
-@pytest.mark.django_db
-def test_the_topic_row_carries_a_comment_trigger_for_its_collection_item(
-    staff_client: Client,
-) -> None:
-    course, item = _course_with_topic(TopicFactory(title="Intro"))
-
-    panel = _course_content_panel(staff_client, course)
-
-    (trigger,) = panel.cssselect("table a[aria-label='Comment on Intro']")
-    assert trigger_url(trigger).endswith(
-        f"/__actions/add_content_comment?item={item.pk}"
-    )
-    assert trigger.text_content().strip() == "Comment"
+    assert sorted(counts.values()) == ["", "1"]
 
 
 @pytest.mark.django_db
@@ -981,7 +874,7 @@ def test_a_topic_row_carries_a_preview_trigger_for_its_collection_item(
 
 
 @pytest.mark.django_db
-def test_opening_a_topic_preview_renders_it_read_only_in_the_wide_dialog(
+def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -994,13 +887,13 @@ def test_opening_a_topic_preview_renders_it_read_only_in_the_wide_dialog(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'data-modal-size="wide"' in html
+    assert 'data-modal-size="xwide"' in html
     assert "Intro (Preview)" in html
     assert "Topic" in html
     assert "Nothing here is saved." not in html
     assert "max-w-reading" in html
     assert "<strong>learners</strong>" in html
-    assert "<form" not in html
+    assert "<form" not in _previewed_content(html)
     assert "Mark complete" not in html
     assert "<nav" not in html
 
@@ -1304,14 +1197,14 @@ def test_opening_a_form_preview_renders_every_question_type_disabled(
     assert "About you" in html
     (heading,) = document.cssselect("h2")
     assert heading.text_content().split() == ["Intake", "(Preview)", "Form"]
-    controls = document.cssselect("input, textarea, select")
+    controls = document.cssselect("[data-comment-content] :is(input, textarea, select)")
     assert controls
     assert all(control.get("disabled") is not None for control in controls)
     assert "File upload question" in html
     assert "questionFileUpload" not in html
-    assert "hx-post" not in html
-    assert "<form" not in html
-    assert document.cssselect("button[type='submit']") == []
+    assert "hx-post" not in _previewed_content(html)
+    assert "<form" not in _previewed_content(html)
+    assert document.cssselect("[data-comment-content] button[type='submit']") == []
 
 
 @pytest.mark.django_db
@@ -1387,7 +1280,7 @@ def test_a_page_previews_alone_headed_by_its_place_and_its_condition(
     assert "Do you smoke?" not in html.split("Shown only if")[0]
     assert "Third page" not in html
     assert "<strong>everything</strong>" not in html
-    assert "<form" not in html
+    assert "<form" not in _previewed_content(html)
 
 
 @pytest.mark.django_db
@@ -1436,7 +1329,7 @@ def test_a_multi_page_form_previews_its_start_page(staff_client: Client) -> None
     assert "3 pages" in html
     assert "2 questions" in html
     for absent in ("Do you smoke?", "First page", "Shown only if", "<form", "Start"):
-        assert absent not in html
+        assert absent not in _previewed_content(html)
 
 
 def _drawing_page_preview(
@@ -1749,7 +1642,7 @@ def test_opening_the_course_details_preview_renders_the_learner_facing_page(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'data-modal-size="wide"' in html
+    assert 'data-modal-size="xwide"' in html
     assert "Intro to Rust (Preview)" in html
     assert "Course details" in html
     assert "Nothing here is saved." not in html
@@ -1766,7 +1659,7 @@ def test_opening_the_course_details_preview_renders_the_learner_facing_page(
         "<form",
         reverse("learner_interface:course_detail", args=[course.slug]) + "start",
     ):
-        assert absent not in html
+        assert absent not in _previewed_content(html)
 
 
 @pytest.mark.django_db
@@ -2162,7 +2055,7 @@ def test_outline_tables_fix_the_width_of_every_column_but_title() -> None:
 
     for table in (CourseOutlineTable, ReferenceOutlineTable):
         columns = {column.header: column for column in table.get_columns()}
-        for header in ("#", "Type", "Comments", "Actions"):
+        for header in ("#", "Type", "Actions"):
             column = columns[header]
             header_widths = [
                 c for c in column.header_class.split() if c.startswith("w-")
@@ -2952,11 +2845,8 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
         for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
     } == {
         "Preview course details page",
-        "Comment on the course",
         "Preview Intro",
-        "Comment on Intro",
         "Preview Plain survey",
-        "Comment on Plain survey",
     }
 
 
@@ -3298,40 +3188,74 @@ def test_an_htmx_content_preview_carries_no_server_open_dialog(
     assert "Intro (Preview)" in html
 
 
+def _comment_box(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement:
+    document = lxml.html.fromstring(response.content.decode())
+    (box,) = document.cssselect("[data-comment-box]")
+    return box
+
+
+def _posted_with(box: lxml.html.HtmlElement) -> dict[str, str]:
+    return {
+        field.get("name"): field.get("value")
+        for field in box.cssselect("input[name=item], input[name=page]")
+    }
+
+
 @pytest.mark.django_db
-def test_a_topic_preview_ends_in_a_comments_section_that_loads_its_own_list(
+def test_a_topic_preview_has_its_content_beside_a_comment_box_that_starts_closed(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    item = _place(course, TopicFactory(title="Intro", content="The body."))
+
+    response = _preview_get(staff_client, organisation, course, f"item={item.pk}")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (content,) = document.cssselect("[x-data=contentComments] [data-comment-content]")
+    assert "The body." in content.text_content()
+    box = _comment_box(response)
+    assert "hidden" in box.attrib
+    assert box.get("hx-post", "").endswith("/__actions/add_content_comment")
+    assert box.get("hx-target") == "#content-comments"
+    assert _posted_with(box) == {"item": str(item.pk)}
+    assert document.cssselect("#content-comments [data-comment-page]")
+
+
+@pytest.mark.django_db
+def test_the_comment_box_asks_for_the_text_and_offers_four_optional_tags(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     course = cast(CourseModel, CourseFactory())
     item = _place(course, TopicFactory(title="Intro"))
 
-    response = _preview_get(staff_client, organisation, course, f"item={item.pk}")
+    box = _comment_box(
+        _preview_get(staff_client, organisation, course, f"item={item.pk}")
+    )
 
-    document = lxml.html.fromstring(response.content.decode())
-    (heading,) = document.xpath("//h3[normalize-space()='Comments']")
-    assert heading is not None
-    (list_element,) = document.cssselect("#content-comments-list")
-    assert list_element.get("hx-get", "").endswith(
-        f"/__actions/content_comments?item={item.pk}"
-    )
-    assert list_element.get("hx-trigger") == ("load, contentCommentsChanged from:body")
-    (comment_button,) = [
-        link
-        for link in document.cssselect("a[hx-target='#app-modal-stacked-body']")
-        if link.text_content().strip() == "Comment"
+    assert [field.get("name") for field in box.cssselect("textarea, select")] == [
+        "text"
     ]
-    assert comment_button.get("hx-get", "").endswith(
-        f"/__actions/add_content_comment?item={item.pk}"
-    )
-    assert document.cssselect("noscript")
-    assert len(document.cssselect("footer[data-modal-footer] a, footer button")) >= 2
+    tags = box.cssselect("input[type=checkbox][name=tags]")
+    assert [tag.get("value") for tag in tags] == [
+        "unclear",
+        "error",
+        "outdated",
+        "urgent",
+    ]
+    assert not any("checked" in tag.attrib for tag in tags)
+    assert {field.get("name") for field in box.cssselect("input[type=hidden]")} == {
+        "csrfmiddlewaretoken",
+        "item",
+        "quote",
+        "quote_prefix",
+        "quote_suffix",
+    }
 
 
 @pytest.mark.django_db
-def test_a_form_page_preview_names_its_item_and_page_in_the_section_urls(
-    staff_client: Client,
-) -> None:
+def test_a_form_page_preview_comments_on_the_page(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     course = cast(CourseModel, CourseFactory())
     form = FormFactory(title="Survey", strategy=FormStrategy.CATEGORY_VALUE_SUM)
@@ -3344,26 +3268,10 @@ def test_a_form_page_preview_names_its_item_and_page_in_the_section_urls(
         staff_client, organisation, course, f"item={item.pk}&page={page.pk}"
     )
 
-    document = lxml.html.fromstring(response.content.decode())
-    (list_element,) = document.cssselect("#content-comments-list")
-    assert list_element.get("hx-get", "").endswith(
-        f"/__actions/content_comments?item={item.pk}&page={page.pk}"
-    )
-
-
-@pytest.mark.django_db
-def test_the_course_details_preview_has_a_comments_section_for_the_course_itself(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    course = cast(CourseModel, CourseFactory())
-    url = _content_action_url(organisation, course, "preview_course_details")
-
-    response = staff_client.get(url, HTTP_HX_REQUEST="true")
-
-    document = lxml.html.fromstring(response.content.decode())
-    (list_element,) = document.cssselect("#content-comments-list")
-    assert list_element.get("hx-get", "").endswith("/__actions/content_comments")
+    assert _posted_with(_comment_box(response)) == {
+        "item": str(item.pk),
+        "page": str(page.pk),
+    }
 
 
 @pytest.mark.django_db
@@ -3378,26 +3286,17 @@ def test_the_reference_panels_preview_comments_through_the_reference_actions(
         staff_client, organisation, course, f"item={item.pk}", panel="reference"
     )
 
-    document = lxml.html.fromstring(response.content.decode())
-    (list_element,) = document.cssselect("#content-comments-list")
-    assert "/__panels/reference/__actions/content_comments" in list_element.get(
-        "hx-get", ""
-    )
+    assert "/__panels/reference/__actions/" in _comment_box(response).get("action", "")
 
 
 @pytest.mark.django_db
-def test_a_preview_separates_its_comments_section_from_the_content_above(
+def test_the_course_details_preview_comments_on_the_course_itself(
     staff_client: Client,
 ) -> None:
-    """The comments section keeps its top border where content sits above it."""
     organisation = OrganisationFactory()
     course = cast(CourseModel, CourseFactory())
-    item = _place(course, TopicFactory(title="Intro"))
+    url = _content_action_url(organisation, course, "preview_course_details")
 
-    response = _preview_get(staff_client, organisation, course, f"item={item.pk}")
+    response = staff_client.get(url, HTTP_HX_REQUEST="true")
 
-    document = lxml.html.fromstring(response.content.decode())
-    (section,) = document.cssselect(
-        "section[aria-labelledby='content-comments-heading']"
-    )
-    assert "border-t" in section.get("class", "").split()
+    assert _posted_with(_comment_box(response)) == {}

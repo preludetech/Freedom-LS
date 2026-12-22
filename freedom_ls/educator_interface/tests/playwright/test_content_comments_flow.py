@@ -1,42 +1,37 @@
-"""Browser flow for commenting from the course outline: the Comment form
-opens in the dialog stacked above the page, and saving it refreshes the
-outline without closing the part the row sits in.
+"""Browser flow for commenting inside a content preview: select text, press the
+comment icon, type beside the text.
 
-Focus placement, the dialog stack and which groups stay open across an htmx
-swap are browser state the Django test client never runs.
+Selections, highlights, where a card sits and what guards unsaved text are
+browser state the Django test client never runs.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from typing import cast
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
 from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, CoursePart
-from freedom_ls.form_engine.factories import (
-    FormFactory,
-    FormPageFactory,
-    FormQuestionFactory,
-)
-from freedom_ls.form_engine.models import FormStrategy
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.organisations.models import Organisation
 
 from .helpers import interface_url, no_console_errors
 
@@ -44,276 +39,372 @@ from .helpers import interface_url, no_console_errors
 # data this test's connection committed.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
+FILLER = "\n\n".join(f"Filler paragraph number {n}." for n in range(1, 13))
+CONTENT = (
+    f"Say the main point first.\n\n{FILLER}\n\n"
+    "In a letter, put the main point first as well."
+)
 
-def _seed_course(user: AbstractBaseUser) -> tuple[Organisation, Course]:
-    """An organisation `user` administers, holding a course with one part that
-    holds one topic."""
-    organisation = cast(Organisation, OrganisationFactory(name="Org A"))
+#: Selects the nth use of a phrase in the previewed content, as a drag would.
+SELECT = """([phrase, nth]) => {
+    const root = document.querySelector("[data-comment-content]");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const at = node.data.indexOf(phrase);
+        if (at === -1 || (seen += 1) < nth) continue;
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + phrase.length);
+        node.parentElement.scrollIntoView({ block: "center" });
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return;
+    }
+    throw new Error(`"${phrase}" is not in the preview`);
+}"""
+
+#: The text around each highlighted range: what comes before it in its block.
+HIGHLIGHTS = """(name) => Array.from(CSS.highlights.get(name) || [], (range) => [
+    range.startContainer.data.slice(0, range.startOffset).trim(),
+    range.toString(),
+])"""
+
+#: How far a card's top is from the top of a phrase's first highlighted range.
+OFFSET_FROM_HIGHLIGHT = """(card) => {
+    const [range] = [
+        ...(CSS.highlights.get("content-comment-active") || []),
+        ...(CSS.highlights.get("content-comment") || []),
+    ];
+    return Math.abs(card.getBoundingClientRect().top - range.getBoundingClientRect().top);
+}"""
+
+
+@pytest.fixture
+def course(educator_user: AbstractBaseUser) -> Course:
+    """A course of an organisation the educator administers: a part holding the
+    topic "Letters", then the topic "After"."""
+    organisation = OrganisationFactory(name="Org A", slug="org-a")
     grantor = LearnerFactory(user__superuser=True).user
-    assign_role(grantor, user, "organisation_admin", organisation)
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
     course = cast(Course, CourseFactory(title="Algebra"))
     LearnerCourseRegistrationFactory(
         learner=LearnerFactory(organisation=organisation), course=course
     )
     part = CoursePartFactory(title="Chapter One")
-    topic = TopicFactory(title="Inside the part", content="Part body.")
     ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
-    ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
-    return organisation, course
-
-
-def test_commenting_on_a_row_in_a_part_leaves_the_part_open(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    ContentCollectionItemFactory(
+        collection_object=part,
+        child_object=TopicFactory(title="Letters", content=CONTENT),
+        order=0,
     )
-    stacked = page.locator("#app-modal-stacked")
-
-    with no_console_errors(page):
-        page.goto(content_url)
-        page.get_by_role("button", name="Chapter One", exact=True).locator(
-            "visible=true"
-        ).click()
-        comment_button = page.get_by_role(
-            "link", name="Comment on Inside the part"
-        ).locator("visible=true")
-        comment_button.click()
-
-        expect(stacked).to_be_visible()
-        expect(page.locator("#app-modal")).to_be_hidden()
-        dialog = page.get_by_role("dialog", name="Comment on Inside the part")
-        dialog.get_by_label("Reason").select_option(index=1)
-        dialog.locator("textarea[name=text]").fill("This step is unclear.")
-        dialog.get_by_role("button", name="Comment", exact=True).click()
-
-        expect(stacked).to_be_hidden()
-        expect(
-            page.get_by_text("Inside the part", exact=True).locator("visible=true")
-        ).to_be_visible()
-        expect(
-            page.get_by_role("button", name="Chapter One", exact=True).locator(
-                "visible=true"
-            )
-        ).to_have_attribute("aria-expanded", "true")
-        count = page.locator("[data-testid='open-comments']").locator("visible=true")
-        expect(count).to_have_count(1)
-        expect(count).to_have_attribute("aria-label", "1 open comment")
-        expect(
-            page.get_by_role("link", name="Comment on Inside the part").locator(
-                "visible=true"
-            )
-        ).to_be_focused()
-
-
-def _open_part_preview(page: Page, content_url: str) -> None:
-    page.goto(content_url)
-    page.get_by_role("button", name="Chapter One", exact=True).locator(
-        "visible=true"
-    ).click()
-    page.get_by_role("link", name="Preview Inside the part").locator(
-        "visible=true"
-    ).click()
-    expect(page.locator("#app-modal")).to_be_visible()
-
-
-def _comment_from_the_open_preview(page: Page, text: str) -> None:
-    section = page.locator("#app-modal-body section", has_text="Comments")
-    section.get_by_role("link", name="Comment", exact=True).click()
-    dialog = page.get_by_role("dialog", name="Comment on Inside the part")
-    dialog.get_by_label("Reason").select_option(index=1)
-    dialog.locator("textarea[name=text]").fill(text)
-    dialog.get_by_role("button", name="Comment", exact=True).click()
-
-
-def test_commenting_from_inside_a_preview_updates_the_list_and_count_under_it(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title="After"), order=1
     )
-    stacked = page.locator("#app-modal-stacked")
-    views: list[str] = []
+    return course
+
+
+@pytest.fixture
+def open_preview(
+    live_server: LiveServer, educator_logged_in_page: Page, course: Course
+) -> Callable[[], Page]:
+    def open_letters() -> Page:
+        page = educator_logged_in_page
+        page.goto(
+            interface_url(live_server, "org-a", f"courses/{course.pk}/__tabs/content")
+        )
+        _visible(
+            page.get_by_role("button", name="Chapter One", exact=True)
+        ).first.click()
+        _visible(page.get_by_role("link", name="Preview Letters")).click()
+        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+        return page
+
+    return open_letters
+
+
+def _visible(locator: Locator) -> Locator:
+    return locator.locator("visible=true")
+
+
+def _box(page: Page) -> Locator:
+    return page.locator("[data-comment-box]")
+
+
+def _start_comment(page: Page, phrase: str, nth: int = 1) -> None:
+    page.evaluate(SELECT, [phrase, nth])
+    page.locator("[data-comment-selection]").click()
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_be_focused()
+
+
+def _submit(page: Page) -> None:
+    _box(page).get_by_role("button", name="Comment", exact=True).click()
+
+
+def test_commenting_on_selected_text_puts_the_comment_beside_it(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    previews: list[str] = []
     page.on(
         "request",
         lambda request: (
-            views.append(request.url)
+            previews.append(request.url)
             if "__actions/preview_content" in request.url
             else None
         ),
     )
 
     with no_console_errors(page):
-        _open_part_preview(page, content_url)
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "No one has commented yet."
+        _start_comment(page, "the main point first", nth=2)
+        assert _box(page).evaluate(OFFSET_FROM_HIGHLIGHT) < 40
+        page.keyboard.type("Nice work")
+        _submit(page)
+
+        card = page.get_by_test_id("content-comment")
+        expect(card).to_contain_text("Nice work")
+        expect(card).to_be_focused()
+        expect(_box(page)).to_be_hidden()
+        page.wait_for_function(
+            f"card => ({OFFSET_FROM_HIGHLIGHT})(card) < 40", arg=card.element_handle()
         )
-        previews_opened = len(views)
+        assert page.evaluate(HIGHLIGHTS, "content-comment-active") == [
+            ["In a letter, put", "the main point first"]
+        ]
 
-        _comment_from_the_open_preview(page, "This step is unclear.")
-
-        expect(stacked).to_be_hidden()
-        expect(page.locator("#app-modal")).to_be_visible()
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "This step is unclear."
-        )
-        expect(page.locator("#content-comments-list")).to_contain_text("Org A")
-        count = page.locator("[data-testid='open-comments']").locator("visible=true")
-        expect(count).to_have_attribute("aria-label", "1 open comment")
-        assert len(views) == previews_opened
+    comment = ContentComment.objects.get()
+    assert (comment.quote, comment.tags) == ("the main point first", [])
+    assert comment.quote_prefix.endswith("In a letter, put")
+    assert comment.quote_suffix.startswith("as well.")
+    assert previews == []
 
 
-def test_escape_in_the_stacked_dialog_leaves_the_preview_open_with_focus_on_comment(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
+def test_a_saved_comment_on_a_repeated_phrase_marks_the_use_it_was_made_on(
+    open_preview: Callable[[], Page], course: Course
 ) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    ContentCommentFactory(
+        course=course,
+        anchor=Topic.objects.get(title="Letters"),
+        quote="the main point first",
+        quote_prefix="Filler paragraph number 12. In a letter, put ",
+        quote_suffix=" as well.",
     )
+
+    page = open_preview()
+
+    page.wait_for_function("CSS.highlights.has('content-comment')")
+    assert page.evaluate(HIGHLIGHTS, "content-comment") == [
+        ["In a letter, put", "the main point first"]
+    ]
+
+
+def test_a_comment_whose_text_is_gone_sits_first_and_shows_its_quote(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    topic = Topic.objects.get(title="Letters")
+    ContentCommentFactory(
+        course=course, anchor=topic, text="Found", quote="Say the main point"
+    )
+    ContentCommentFactory(
+        course=course, anchor=topic, text="Lost", quote="A line edited away"
+    )
+
+    page = open_preview()
+
+    cards = page.get_by_test_id("content-comment")
+    expect(cards).to_have_text([re.compile("Lost"), re.compile("Found")])
+    expect(cards.first.get_by_text("A line edited away")).to_be_in_viewport()
+    page.wait_for_function(
+        "([first, second]) => first.getBoundingClientRect().bottom"
+        " <= second.getBoundingClientRect().top",
+        arg=cards.element_handles(),
+    )
+
+
+def test_clicking_commented_text_brings_its_comment_forward(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    topic = Topic.objects.get(title="Letters")
+    for quote in ("Say the main point", "Filler paragraph number 1."):
+        ContentCommentFactory(course=course, anchor=topic, text=quote, quote=quote)
+    page = open_preview()
+
+    page.get_by_text("Filler paragraph number 1.", exact=True).first.click(
+        position={"x": 10, "y": 8}
+    )
+
+    active = page.locator("[data-comment][data-active]")
+    expect(active).to_have_count(1)
+    expect(active).to_contain_text("Filler paragraph number 1.")
+
+
+def test_a_comment_without_a_selection_uses_the_icon_at_the_top(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+
+    page.get_by_role("button", name="Comment on the whole page").click()
+    page.keyboard.type("Good length.")
+    tags = _box(page).get_by_role("group", name="Tags, optional")
+    tags.get_by_text("Error", exact=True).click()
+    tags.get_by_text("Urgent", exact=True).click()
+    tags.get_by_text("Error", exact=True).click()
+    expect(tags.get_by_role("checkbox", name="Urgent")).to_be_checked()
+    _submit(page)
+
+    expect(page.get_by_test_id("content-comment")).to_contain_text("Good length.")
+    comment = ContentComment.objects.get()
+    assert (comment.quote, comment.tags) == ("", ["urgent"])
+
+
+def test_selecting_other_text_moves_a_started_comment_and_keeps_its_words(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Half written")
+
+    _start_comment(page, "number 3")
+
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
+        "Half written"
+    )
+    expect(_box(page).locator("input[name=quote]")).to_have_value("number 3")
+
+
+def test_a_reply_is_written_in_the_card(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    ContentCommentFactory(
+        course=course, anchor=Topic.objects.get(title="Letters"), text="Too long."
+    )
+    page = open_preview()
+    card = page.get_by_test_id("content-comment")
 
     with no_console_errors(page):
-        _open_part_preview(page, content_url)
-        section = page.locator("#app-modal-body section", has_text="Comments")
-        comment_button = section.get_by_role("link", name="Comment", exact=True)
-        comment_button.click()
-        expect(page.locator("#app-modal-stacked")).to_be_visible()
+        card.get_by_role("button", name="Reply").click()
+        expect(card.get_by_role("textbox", name="Reply")).to_be_focused()
+        page.keyboard.type("Shortened.")
+        card.locator("[data-reply-box] button[type=submit]").click()
 
-        page.keyboard.press("Escape")
-
-        expect(page.locator("#app-modal-stacked")).to_be_hidden()
-        expect(page.locator("#app-modal")).to_be_visible()
-        expect(comment_button).to_be_focused()
+        expect(card.get_by_test_id("content-comment-reply")).to_contain_text(
+            "Shortened."
+        )
+        expect(card.locator("[data-reply-box]")).to_be_hidden()
 
 
-def test_commenting_from_the_course_details_preview_lists_the_comment(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
+def test_closing_after_a_comment_leaves_the_part_open_with_the_new_count(
+    open_preview: Callable[[], Page],
 ) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    page = open_preview()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Nice work")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_be_visible()
+
+    count = _visible(page.get_by_test_id("open-comments"))
+    expect(count).to_have_attribute("aria-label", "1 open comment")
+
+    page.keyboard.press("Escape")
+
+    expect(page.locator("#app-modal")).to_be_hidden()
+    expect(count).to_be_visible()
+    preview = _visible(page.get_by_role("link", name="Preview Letters"))
+    expect(preview).to_be_focused()
+
+
+def test_escape_closes_an_empty_box_and_then_the_preview(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    _start_comment(page, "the main point first")
+
+    page.keyboard.press("Escape")
+    expect(_box(page)).to_be_hidden()
+    expect(page.locator("#app-modal")).to_be_visible()
+
+    page.keyboard.press("Escape")
+    expect(page.locator("#app-modal")).to_be_hidden()
+
+
+def test_closing_the_preview_asks_before_dropping_a_started_comment(
+    open_preview: Callable[[], Page],
+) -> None:
+    page = open_preview()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Half written")
+
+    page.keyboard.press("Escape")
+
+    page.locator("#app-modal").get_by_role("button", name="Keep editing").locator(
+        "visible=true"
+    ).click()
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
+        "Half written"
     )
 
-    with no_console_errors(page):
-        page.goto(content_url)
-        page.get_by_role("link", name="Preview course details page").locator(
-            "visible=true"
-        ).click()
-        section = page.locator("#app-modal-body section", has_text="Comments")
-        section.get_by_role("link", name="Comment", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Comment on Algebra")
-        dialog.get_by_label("Reason").select_option(index=1)
-        dialog.locator("textarea[name=text]").fill("The summary is out of date.")
-        dialog.get_by_role("button", name="Comment", exact=True).click()
 
-        expect(page.locator("#app-modal-stacked")).to_be_hidden()
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "The summary is out of date."
-        )
-        expect(page.get_by_role("dialog", name="Algebra (Preview)")).to_be_visible()
-
-
-def test_a_viewer_without_the_question_role_sees_no_comment_on_a_quiz_row(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
+def test_next_asks_before_dropping_a_started_comment(
+    open_preview: Callable[[], Page],
 ) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    quiz = FormFactory(title="Safety quiz", strategy=FormStrategy.QUIZ)
-    FormQuestionFactory(form_page=FormPageFactory(form=quiz, title="Q one"))
-    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=1)
+    page = open_preview()
+    _start_comment(page, "the main point first")
+    page.keyboard.type("Half written")
+    guard = page.get_by_role("alertdialog", name="Discard your comment?")
+    next_link = page.locator("#app-modal").get_by_role("link", name="Next")
 
-    page.goto(
-        interface_url(
-            live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
-        )
+    next_link.click()
+    guard.get_by_role("button", name="Keep editing").click()
+    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
+        "Half written"
     )
 
+    next_link.click()
+    guard.get_by_role("button", name="Discard").click()
+    expect(page.get_by_role("dialog", name=re.compile("After"))).to_be_visible()
+    assert ContentComment.objects.count() == 0
+
+
+def test_a_selection_over_the_limit_says_so_and_cannot_be_sent(
+    open_preview: Callable[[], Page],
+) -> None:
+    topic = Topic.objects.get(title="Letters")
+    topic.content = "word " * 500
+    topic.save()
+    page = open_preview()
+
+    page.locator("[data-comment-content] p").first.click(click_count=3)
+    page.locator("[data-comment-selection]").click()
+
+    expect(_box(page).get_by_text("Select less text")).to_be_visible()
     expect(
-        page.get_by_role("button", name="Needs permission")
-        .locator("visible=true")
-        .first
-    ).to_be_visible()
-    expect(page.get_by_role("link", name="Comment on Safety quiz")).to_have_count(0)
+        _box(page).get_by_role("button", name="Comment", exact=True)
+    ).to_be_disabled()
 
 
-def test_commenting_from_a_part_s_dialog_lists_the_comment_with_the_dialog_open(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
+def test_on_a_phone_the_box_is_pinned_below_the_text_and_the_list_follows_it(
+    open_preview: Callable[[], Page],
 ) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    page = open_preview()
+    page.set_viewport_size({"width": 375, "height": 812})
+
+    _start_comment(page, "the main point first")
+
+    dialog = page.locator("#app-modal").bounding_box()
+    box = _box(page).bounding_box()
+    assert dialog
+    assert box
+    assert abs((dialog["y"] + dialog["height"]) - (box["y"] + box["height"])) <= 2
+    highlight = page.evaluate(
+        "[...CSS.highlights.get('content-comment-active')][0]"
+        ".getBoundingClientRect().bottom"
     )
-
-    with no_console_errors(page):
-        page.goto(content_url)
-        page.get_by_role("link", name="Comment on Chapter One").locator(
-            "visible=true"
-        ).click()
-        expect(page.locator("#app-modal")).to_be_visible()
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "No one has commented yet."
-        )
-        section = page.locator("#app-modal-body section", has_text="Comments")
-        section.get_by_role("link", name="Comment", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Comment on Chapter One")
-        dialog.get_by_label("Reason").select_option(index=1)
-        dialog.locator("textarea[name=text]").fill("Reorder this chapter.")
-        dialog.get_by_role("button", name="Comment", exact=True).click()
-
-        expect(page.locator("#app-modal-stacked")).to_be_hidden()
-        expect(page.locator("#app-modal")).to_be_visible()
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "Reorder this chapter."
-        )
-
-
-def test_replying_in_a_part_s_dialog_lists_the_reply_and_returns_focus_to_reply(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    page = educator_logged_in_page
-    organisation, course = _seed_course(educator_user)
-    part = CoursePart.objects.get(title="Chapter One")
-    comment = ContentCommentFactory(course=course, anchor=part, text="Reorder this.")
-    content_url = interface_url(
-        live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
+    assert highlight < box["y"]
+    page.keyboard.type("Nice work")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_be_in_viewport()
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
     )
-
-    with no_console_errors(page):
-        page.goto(content_url)
-        page.get_by_role("link", name="Comment on Chapter One").locator(
-            "visible=true"
-        ).click()
-        reply_button = page.locator(f"#content-comment-reply-{comment.pk}")
-        reply_button.click()
-        dialog = page.get_by_role("dialog", name="Reply to comment")
-        expect(page.locator("#app-modal-stacked")).to_be_visible()
-        dialog.locator("textarea[name=text]").fill("Done in the next import.")
-        dialog.get_by_role("button", name="Reply", exact=True).click()
-
-        expect(page.locator("#app-modal-stacked")).to_be_hidden()
-        expect(page.locator("#app-modal")).to_be_visible()
-        expect(page.locator("#content-comments-list")).to_contain_text(
-            "Done in the next import."
-        )
-        expect(page.get_by_test_id("content-comment-reply")).to_have_count(1)
-        expect(reply_button).to_be_focused()

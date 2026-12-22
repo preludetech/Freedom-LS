@@ -22,8 +22,7 @@ def _comment_details(
             "id": str(anchor.pk),
             "title": str(getattr(anchor, "title", "")),
         },
-        "kind": comment.kind,
-        "reason": comment.reason,
+        "tags": list(comment.tags),
     }
 
 

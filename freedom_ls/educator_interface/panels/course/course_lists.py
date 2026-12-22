@@ -11,7 +11,7 @@ from panel_framework.context import PanelContext
 from django.http import Http404, HttpRequest
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import Anchor, ContentComment
+from freedom_ls.content_comments.models import Anchor
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
@@ -30,9 +30,7 @@ __all__ = [
     "CourseList",
     "all_collection_items",
     "anchor_withheld",
-    "comment_withheld",
     "course_list_items",
-    "find_part",
     "find_placement",
     "is_quiz",
     "may_view_questions",
@@ -117,52 +115,12 @@ def anchor_withheld(request: HttpRequest, anchor: Anchor | None) -> bool:
     return is_quiz(form) and not may_view_questions(request)
 
 
-def comment_withheld(request: HttpRequest, comment: ContentComment) -> bool:
-    """Whether `comment` is on a quiz the viewer may not see the questions
-    of, judged from the comment's own anchor. An anchor row that is gone can
-    no longer be shown not to be a quiz, so a form or form page that is gone
-    counts as one."""
-    content_type = comment.content_type
-    if content_type is None:
-        return False
-    anchor = comment.anchor
-    if anchor is None:
-        return content_type.model in {"form", "formpage"} and not may_view_questions(
-            request
-        )
-    return anchor_withheld(request, anchor)
-
-
-def find_part(course: Course, course_list: CourseList, pk: UUID) -> CoursePart:
-    """The part `pk` among the parts of one list of `course`: a part inside
-    the list at any depth or, for the reference list, a reference part's own
-    part. Any other part is as missing as a made-up id: a 404."""
-    parts = [
-        item.child
-        for item in course_list_items(course, course_list)
-        if isinstance(item.child, CoursePart)
-    ]
-    if course_list == "reference":
-        parts.extend(
-            reference_part.course_part for reference_part in reference_parts(course)
-        )
-    found = next((part for part in parts if part.pk == pk), None)
-    if found is None:
-        raise Http404
-    return found
-
-
 def _find_anchor(
     course: Course,
     course_list: CourseList,
     item: str | None,
     page: str | None,
-    part: str | None,
 ) -> Anchor | None:
-    if part is not None:
-        if item is not None or page is not None:
-            raise Http404
-        return find_part(course, course_list, uuid_or_404(part))
     if item is None:
         if page is not None:
             raise Http404
@@ -186,19 +144,17 @@ def _find_anchor(
 def resolve_anchor(ctx: PanelContext, course_list: CourseList) -> Anchor | None:
     """What a comment action acts on, from the request's `item` and `page`
     parameters: none of them is the course itself (None), `item` is the topic
-    or form of that placement, `item` with `page` is a page of that form.
-    `part` alone is a part of this list. A malformed or foreign id, a `part`
-    with `item` or `page`, a page on a topic and a quiz the viewer may not
-    see the questions of are all a 404."""
+    or form of that placement, `item` with `page` is a page of that form. A
+    malformed or foreign id, a course part, a page on a topic and a quiz the
+    viewer may not see the questions of are all a 404."""
     course = cast(Course, ctx.instance)
-    part = request_param(ctx.request, "part")
     item = request_param(ctx.request, "item")
     page = request_param(ctx.request, "page")
 
     def load() -> Anchor | None:
-        anchor = _find_anchor(course, course_list, item, page, part)
+        anchor = _find_anchor(course, course_list, item, page)
         if anchor_withheld(ctx.request, anchor):
             raise Http404
         return anchor
 
-    return ctx.once(("comment_anchor", course.pk, course_list, item, page, part), load)
+    return ctx.once(("comment_anchor", course.pk, course_list, item, page), load)

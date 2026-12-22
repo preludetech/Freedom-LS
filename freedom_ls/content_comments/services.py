@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 
@@ -24,12 +26,13 @@ def add_comment(
     *,
     course: Course,
     anchor: Anchor | None,
-    kind: str,
-    reason: str,
     text: str,
-    quote: str,
     author: User | None,
     organisation: Organisation | None,
+    tags: Sequence[str] = (),
+    quote: str = "",
+    quote_prefix: str = "",
+    quote_suffix: str = "",
 ) -> ContentComment:
     """Write one comment and its audit entry together. `anchor` is None for
     a comment on the course itself. Raises ValidationError, writing nothing,
@@ -44,10 +47,11 @@ def add_comment(
                 None if anchor is None else ContentType.objects.get_for_model(anchor)
             ),
             object_id=None if anchor is None else anchor.pk,
-            kind=kind,
-            reason=reason,
             text=text,
+            tags=list(tags),
             quote=quote,
+            quote_prefix=quote_prefix,
+            quote_suffix=quote_suffix,
             author=author,
             organisation=organisation,
             content_hash=content_hash(content),

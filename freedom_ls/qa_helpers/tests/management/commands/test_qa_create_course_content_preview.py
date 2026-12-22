@@ -51,7 +51,13 @@ def qa_site(mock_site_context) -> Site:
     return site
 
 
-SEED_EMAILS = [seed.LEARNER_EMAIL, seed.OTHER_LEARNER_EMAIL, seed.OTHER_EDUCATOR_EMAIL]
+SEED_EMAILS = [
+    seed.LEARNER_EMAIL,
+    seed.OTHER_LEARNER_EMAIL,
+    seed.OTHER_EDUCATOR_EMAIL,
+    seed.PICTURE_AUTHOR_EMAIL,
+    seed.INITIALS_AUTHOR_EMAIL,
+]
 
 
 @pytest.fixture
@@ -217,8 +223,8 @@ def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
         None if c.content_type is None else c.content_type.model for c in comments
     }
 
-    assert anchor_kinds == {None, "coursepart", "topic", "form", "formpage"}
-    assert comments.count() == 9
+    assert anchor_kinds == {None, "topic", "form", "formpage"}
+    assert comments.count() == 11
     assert ContentComment.objects.filter(course__slug=seed.DRAFT_SLUG).count() == 0
     assert comments.filter(organisation__slug="northwind-logistics").count() == 1
     assert max(c.replies.count() for c in comments) == 2
@@ -232,14 +238,37 @@ def test_the_changed_and_retired_comments_report_their_markers(
     old = Topic._base_manager.get(slug=f"{seed.PREVIEW_SLUG}-06_old_reading")
     welcome = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-01_welcome")
 
-    (changed,) = comments_on(course, reading)
+    changed = comments_on(course, reading)
     (retired,) = comments_on(course, old)
 
     assert old.is_retired
-    assert changed.content_changed
-    assert not changed.content_retired
+    assert all(c.content_changed and not c.content_retired for c in changed)
     assert retired.content_retired
     assert not any(c.content_changed for c in comments_on(course, welcome))
+
+
+def test_every_quote_is_in_its_content_except_the_one_edited_away(
+    seeded_site: Site,
+) -> None:
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+    topics = Topic._base_manager.filter(slug__startswith=seed.PREVIEW_SLUG)
+    missing = [
+        comment.quote
+        for topic in topics
+        for comment in comments_on(course, topic)
+        if comment.quote not in topic.content
+    ]
+
+    assert missing == ["Some reading for the course."]
+    reading = topics.get(slug=f"{seed.PREVIEW_SLUG}-02_reading")
+    assert reading.content.count("the main point first") == 2
+
+
+def test_one_comment_author_has_a_picture_and_the_other_only_initials(
+    seeded_site: Site,
+) -> None:
+    assert User.objects.get(email=seed.PICTURE_AUTHOR_EMAIL).profile_picture
+    assert not User.objects.get(email=seed.INITIALS_AUTHOR_EMAIL).profile_picture
 
 
 def test_the_course_is_shared_and_has_a_reference_part(seeded_site: Site) -> None:

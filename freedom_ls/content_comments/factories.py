@@ -11,16 +11,14 @@ from freedom_ls.site_aware_models.factories import SiteAwareFactory
 
 
 class ContentCommentFactory(SiteAwareFactory):
-    """A course-wide problem comment. Pass `content_type` and `object_id`, or
-    `anchor`, to put it on a part, topic, form or form page."""
+    """A course-wide comment. Pass `content_type` and `object_id`, or
+    `anchor`, to put it on a topic, form or form page."""
 
     class Meta:
         model = ContentComment
 
     course = factory.SubFactory(CourseFactory)
     author = factory.SubFactory(UserFactory)
-    kind = ContentComment.Kind.PROBLEM
-    reason = ContentComment.Reason.ERROR
     text = factory.Faker("sentence")
     content_hash = "0" * 64
 

@@ -1,22 +1,22 @@
-"""The actions that add to the comments on a course's content."""
+"""The comments column of a content preview, and the actions that add to it."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import cast
 from urllib.parse import urlencode
 
-from panel_framework.actions import FormPanelAction, ModalPanelAction, changed_response
+from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
+from panel_framework.return_url import RETURN_URL_PARAM
 
-from django import forms
 from django.db.models import QuerySet
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import ContentComment, kind_of
-from freedom_ls.content_comments.queries import comments_on
+from freedom_ls.content_comments.models import QUOTE_LENGTH, Anchor, ContentComment
+from freedom_ls.content_comments.queries import comments_about, comments_on
 from freedom_ls.content_comments.services import add_comment, add_reply
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
@@ -29,177 +29,174 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
-    comment_withheld,
     request_param,
     resolve_anchor,
 )
 
 __all__ = [
-    "COMMENTS_LIST_ID",
+    "PREVIEW_CONTENT",
+    "PREVIEW_COURSE_DETAILS",
     "AddContentCommentAction",
-    "ContentCommentsAction",
     "ReplyToContentCommentAction",
-    "comment_section_context",
+    "comments_column_context",
 ]
 
-#: The parameters that name the row a comment action acts on.
-ANCHOR_PARAMS = ("item", "page", "part")
-
-#: The element a Preview or dialog loads the comment list into.
-COMMENTS_LIST_ID = "content-comments-list"
-
-
-class _ContentCommentFormAction(FormPanelAction):
-    """A form that opens from an outline row or a Preview. It resolves the
-    row it acts on from the request, so a made-up or foreign id is a 404 on
-    both the GET and the POST."""
-
-    capability = None
-    renders_in_footer = False
-    stacked = True
-    success_events = (CONTENT_COMMENTS_CHANGED,)
-
-    def __init__(self, course_list: CourseList = "learning_path") -> None:
-        self.course_list = course_list
-
-    @property
-    def is_inline(self) -> bool:
-        # The form always opens in a dialog, though no footer holds its
-        # trigger. Treated as inline, a post without htmx would answer with a
-        # redirect and lose what was typed.
-        return False
+#: The action names of the previews that hold the column, for the way back to
+#: one after a save with JavaScript off.
+PREVIEW_CONTENT = "preview_content"
+PREVIEW_COURSE_DETAILS = "preview_course_details"
 
 
-class AddContentCommentAction(_ContentCommentFormAction):
-    """Leaves a comment on one row of the course, from its outline row."""
-
-    action_name = "add_content_comment"
-    label = "Comment"
-    form_class = ContentCommentForm
-    submit_buttons = [{"label": "Comment", "variant": "primary"}]
-
-    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
-        resolve_anchor(ctx, self.course_list)
-        params = {name: request_param(ctx.request, name) for name in ANCHOR_PARAMS}
-        return {name: value for name, value in params.items() if value is not None}
-
-    def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
-        anchor = resolve_anchor(ctx, self.course_list)
-        title = cast(Course, ctx.instance).title if anchor is None else anchor.title
-        return f"Comment on {title}"
-
-    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
-        course = cast(Course, ctx.instance)
-        data = cast(ContentCommentForm, form).cleaned_data
-        request = cast(OrganisationScopedRequest, ctx.request)
-        add_comment(
-            course=course,
-            anchor=resolve_anchor(ctx, self.course_list),
-            kind=kind_of(data["reason"]),
-            reason=data["reason"],
-            text=data["text"],
-            quote=data["quote"],
-            author=cast(User, request.user),
-            organisation=request.organisation,
-        )
-        return changed_response(self.get_success_events(course))
+def _anchor_params(ctx: PanelContext) -> dict[str, str]:
+    """The request's own `item` and `page`, which name what it comments on."""
+    params = {name: request_param(ctx.request, name) for name in ("item", "page")}
+    return {name: value for name, value in params.items() if value}
 
 
-class ReplyToContentCommentAction(_ContentCommentFormAction):
-    """Replies to one comment of the course, from the comment in a list. The
-    comment is the row; its own anchor, not the request's, decides whether the
-    viewer may reach it."""
-
-    action_name = "reply_to_content_comment"
-    label = "Reply"
-    form_class = ContentCommentReplyForm
-    row_param = "comment"
-    submit_buttons = [{"label": "Reply", "variant": "primary"}]
-
-    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentComment]:
-        return ContentComment.objects.filter(course=cast(Course, ctx.instance))
-
-    def get_row_object(self, ctx: PanelContext) -> ContentComment:
-        comment = cast(ContentComment, super().get_row_object(ctx))
-        if comment_withheld(ctx.request, comment):
-            raise Http404
-        return comment
-
-    def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
-        return "Reply to comment"
-
-    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
-        course = cast(Course, ctx.instance)
-        request = cast(OrganisationScopedRequest, ctx.request)
-        add_reply(
-            comment=cast(ContentComment, self.get_row_object(ctx)),
-            text=cast(ContentCommentReplyForm, form).cleaned_data["text"],
-            author=cast(User, request.user),
-            organisation=request.organisation,
-        )
-        return changed_response(self.get_success_events(course))
+def _is_htmx(ctx: PanelContext) -> bool:
+    return ctx.request.headers.get("HX-Request") == "true"
 
 
-def comment_section_context(
-    ctx: PanelContext, course_list: CourseList, anchor_query: Mapping[str, str]
-) -> dict[str, str]:
-    """The URLs the Comments section needs for one anchor: the Comment form's
-    and the list's. `anchor_query` names the anchor as the actions read it,
-    empty for the course itself."""
-    query = f"?{urlencode(anchor_query)}" if anchor_query else ""
+def _anchor_title(ctx: PanelContext, anchor: Anchor | None) -> str:
+    return str(cast(Course, ctx.instance).title if anchor is None else anchor.title)
+
+
+def comments_column_context(
+    ctx: PanelContext,
+    course_list: CourseList,
+    *,
+    comment_form: ContentCommentForm | None = None,
+    reply_form: ContentCommentReplyForm | None = None,
+    reply_to: ContentComment | None = None,
+    added: ContentComment | None = None,
+) -> dict[str, object]:
+    """What `partials/content_comments_column.html` reads, for the content the
+    request names. A bound form comes back with its text and errors, open;
+    `reply_to` is the comment a bound `reply_form` answers. `added` is the
+    comment just written or just replied to."""
     return {
-        "comment_url": AddContentCommentAction(course_list).get_action_url(ctx) + query,
-        "comments_url": ContentCommentsAction(course_list).get_action_url(ctx) + query,
+        "comments": comments_on(
+            cast(Course, ctx.instance), resolve_anchor(ctx, course_list)
+        ),
+        "comment_form": comment_form or ContentCommentForm(),
+        "reply_form": reply_form,
+        "reply_to": reply_to,
+        "added": added,
+        "anchor_params": _anchor_params(ctx),
+        "comment_url": AddContentCommentAction(course_list).get_action_url(ctx),
+        "reply_url": ReplyToContentCommentAction(course_list).get_action_url(ctx),
+        "quote_limit": QUOTE_LENGTH,
+        # Without JavaScript nothing can open the boxes, so they start open.
+        "boxes_closed": _is_htmx(ctx),
     }
 
 
-class ContentCommentsAction(ModalPanelAction):
-    """The comments on one row of the course. Fetched into the list element of
-    a Preview it renders the list alone; any other request renders the whole
-    dialog. Opening is a read, so there is nothing to submit."""
+class _CommentsColumnAction(PanelAction):
+    """A form in the comments column. It answers with the column alone, so
+    the content beside it is never rendered, or logged as viewed, again. Only
+    a POST is answered: the form is already in the preview."""
 
-    action_name = "content_comments"
-    label = "Comments"
     capability = None
     renders_in_footer = False
-    stacked = False
-    template_name = "educator_interface/modal/content_comments.html"
-    list_template_name = "educator_interface/partials/content_comments_list.html"
+    template_name = None
+    success_events = (CONTENT_COMMENTS_CHANGED,)
+    column_template_name = "educator_interface/partials/content_comments_column.html"
+    dialog_template_name = "educator_interface/modal/content_comments.html"
 
     def __init__(self, course_list: CourseList = "learning_path") -> None:
         self.course_list = course_list
 
-    @staticmethod
-    def reply_url(ctx: PanelContext) -> str:
-        """The reply form's URL, to which each comment adds its own pk."""
-        return ReplyToContentCommentAction().get_action_url(ctx)
+    def saved_response(self, ctx: PanelContext, added: ContentComment) -> HttpResponse:
+        """The column with the new text in it, or, with JavaScript off, the
+        way back to the preview."""
+        if not _is_htmx(ctx):
+            return HttpResponseRedirect(self._preview_url(ctx), status=303)
+        context = comments_column_context(ctx, self.course_list, added=added)
+        response = render(ctx.request, self.column_template_name, context)
+        response["HX-Trigger"] = build_hx_trigger(
+            self.get_success_events(cast(Course, ctx.instance))
+        )
+        return response
 
-    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
-        if ctx.request.headers.get("HX-Target") == COMMENTS_LIST_ID:
-            anchor = resolve_anchor(ctx, self.course_list)
-            return render(
-                ctx.request,
-                self.list_template_name,
-                {
-                    "comments": comments_on(cast(Course, ctx.instance), anchor),
-                    "reply_url": self.reply_url(ctx),
-                },
-            )
-        return super().render_fragment(ctx)
-
-    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        course = cast(Course, ctx.instance)
+    def refused_response(
+        self, ctx: PanelContext, context: dict[str, object]
+    ) -> HttpResponse:
+        """The column with the errors and the typed text; with JavaScript off,
+        the same in a dialog over the page."""
+        template = (
+            self.column_template_name if _is_htmx(ctx) else self.dialog_template_name
+        )
         anchor = resolve_anchor(ctx, self.course_list)
-        params = {name: request_param(ctx.request, name) for name in ANCHOR_PARAMS}
-        anchor_query = {name: value for name, value in params.items() if value}
-        return {
-            **super().get_context_data(ctx),
-            **comment_section_context(ctx, self.course_list, anchor_query),
-            "title": course.title if anchor is None else anchor.title,
-            "comments": comments_on(course, anchor),
-            "reply_url": self.reply_url(ctx),
-        }
+        return render(
+            ctx.request,
+            template,
+            {**context, "title": _anchor_title(ctx, anchor)},
+            status=422,
+        )
+
+    @staticmethod
+    def _preview_url(ctx: PanelContext) -> str:
+        params = _anchor_params(ctx)
+        name = PREVIEW_CONTENT if params else PREVIEW_COURSE_DETAILS
+        if return_url := ctx.request.POST.get(RETURN_URL_PARAM):
+            params[RETURN_URL_PARAM] = return_url
+        query = f"?{urlencode(params)}" if params else ""
+        return f"{ctx.base_url}/__actions/{name}{query}"
+
+
+class AddContentCommentAction(_CommentsColumnAction):
+    """Leaves a comment on what a preview shows, on the text the educator
+    selected or on the whole page."""
+
+    action_name = "add_content_comment"
+    label = "Comment"
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        # Opening is a read; there is nothing to submit.
-        raise Http404
+        anchor = resolve_anchor(ctx, self.course_list)
+        form = ContentCommentForm(ctx.request.POST)
+        if not form.is_valid():
+            return self.refused_response(
+                ctx, comments_column_context(ctx, self.course_list, comment_form=form)
+            )
+        request = cast(OrganisationScopedRequest, ctx.request)
+        comment = add_comment(
+            course=cast(Course, ctx.instance),
+            anchor=anchor,
+            author=cast(User, request.user),
+            organisation=request.organisation,
+            **form.cleaned_data,
+        )
+        return self.saved_response(ctx, comment)
+
+
+class ReplyToContentCommentAction(_CommentsColumnAction):
+    """Replies to one comment on what a preview shows. A comment on anything
+    else is a 404, so a reply passes the same gate as the preview."""
+
+    action_name = "reply_to_content_comment"
+    label = "Reply"
+    row_param = "comment"
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentComment]:
+        return comments_about(
+            cast(Course, ctx.instance), resolve_anchor(ctx, self.course_list)
+        )
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        comment = cast(ContentComment, self.get_row_object(ctx))
+        form = ContentCommentReplyForm(ctx.request.POST)
+        if not form.is_valid():
+            return self.refused_response(
+                ctx,
+                comments_column_context(
+                    ctx, self.course_list, reply_form=form, reply_to=comment
+                ),
+            )
+        request = cast(OrganisationScopedRequest, ctx.request)
+        add_reply(
+            comment=comment,
+            text=form.cleaned_data["text"],
+            author=cast(User, request.user),
+            organisation=request.organisation,
+        )
+        return self.saved_response(ctx, comment)

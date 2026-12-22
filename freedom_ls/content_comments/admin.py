@@ -17,9 +17,9 @@ class ContentCommentAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     """Every comment on the site, for reading. Comments are written only by
     the educator panels."""
 
-    list_display = ["course", "kind", "reason", "status", "author", "created_at"]
+    list_display = ["course", "tags", "status", "author", "created_at"]
     list_select_related = ["course", "author", "organisation", "content_type"]
-    list_filter = ["status", "kind", "reason"]
+    list_filter = ["status"]
     search_fields = ["text", "course__title"]
     inlines = [ContentCommentReplyInline]
 

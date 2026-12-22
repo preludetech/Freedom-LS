@@ -1,38 +1,76 @@
 {% comment %}
-One comment in a list. Context: comment and reply_url (the reply form). The text and the quote print as
-escaped plain text with their line breaks kept, never as markdown.
+One comment in the comments column, with its replies and its reply box.
+Context: comment, and what comments_column_context gives. The text and the
+quote print as escaped plain text with their line breaks kept, never as
+markdown. The script hides the quote while its text is highlighted beside the
+comment.
 {% endcomment %}
-<article class="flex flex-col gap-2 py-4" data-testid="content-comment">
-    <header class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span class="font-semibold">{% if comment.author %}{{ comment.author.display_name }}{% else %}Deleted user{% endif %}</span>
-        {% if comment.organisation %}<span class="text-muted">{{ comment.organisation.name }}</span>{% endif %}
-        <span class="text-muted"><c-panel-datetime :value="comment.created_at" /></span>
-        <c-chip size="xs">{{ comment.get_kind_display }}</c-chip>
-        <c-chip size="xs">{{ comment.get_reason_display }}</c-chip>
-        {% if comment.content_changed %}<c-panel-chip size="xs" variant="warning" data-testid="content-changed">Content changed since this comment</c-panel-chip>{% endif %}
-        {% if comment.content_retired %}<c-panel-chip size="xs" variant="warning" data-testid="content-retired">Content retired</c-panel-chip>{% endif %}
-    </header>
+<article id="content-comment-{{ comment.pk }}"
+         tabindex="-1"
+         data-testid="content-comment"
+         data-comment
+         data-quote="{{ comment.quote }}"
+         data-quote-prefix="{{ comment.quote_prefix }}"
+         data-quote-suffix="{{ comment.quote_suffix }}"
+         {% if added.pk == comment.pk %}data-comment-added{% endif %}
+         class="content-comment-item flex flex-col gap-2 rounded-md bg-surface-2 p-3">
+    {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}
+    {% if comment.content_changed or comment.content_retired %}
+        <p class="text-xs text-muted">
+            {% if comment.content_changed %}<span data-testid="content-changed">Content changed since this comment.</span>{% endif %}
+            {% if comment.content_retired %}<span data-testid="content-retired">Content retired.</span>{% endif %}
+        </p>
+    {% endif %}
     {% if comment.quote %}
-        <blockquote class="border-l-2 border-border pl-3 text-muted">{{ comment.quote|linebreaksbr }}</blockquote>
+        <blockquote data-comment-quote class="line-clamp-3 text-sm text-muted italic wrap-anywhere">“{{ comment.quote|linebreaksbr }}”</blockquote>
     {% endif %}
     <p class="wrap-anywhere">{{ comment.text|linebreaksbr }}</p>
+    {% if comment.tag_labels %}
+        <ul class="ms-0 flex list-none flex-wrap gap-1 space-y-0" role="list" aria-label="Tags">
+            {% for label in comment.tag_labels %}<li class="py-0"><c-chip size="xs">{{ label }}</c-chip></li>{% endfor %}
+        </ul>
+    {% endif %}
     {% if comment.replies.all %}
-        <ul class="flex flex-col gap-3 border-l-2 border-border pl-3" aria-label="Replies">
+        <ul class="ms-4 flex list-none flex-col gap-3 space-y-0 pt-1" role="list" aria-label="Replies">
             {% for reply in comment.replies.all %}
-                <li data-testid="content-comment-reply" class="flex flex-col gap-1">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span class="font-semibold">{% if reply.author %}{{ reply.author.display_name }}{% else %}Deleted user{% endif %}</span>
-                        {% if reply.organisation %}<span class="text-muted">{{ reply.organisation.name }}</span>{% endif %}
-                        <span class="text-muted"><c-panel-datetime :value="reply.created_at" /></span>
-                    </div>
+                <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
+                    {% include "educator_interface/partials/content_comment_author.html" with author=reply.author written_at=reply.created_at only %}
                     <p class="wrap-anywhere">{{ reply.text|linebreaksbr }}</p>
                 </li>
             {% endfor %}
         </ul>
     {% endif %}
-    <div>
-        <c-panel-button-table-cell url="{{ reply_url }}?comment={{ comment.pk }}" label="Reply" stacked="true"
-                                   id="content-comment-reply-{{ comment.pk }}"
-                                   aria_label="Reply to {% if comment.author %}{{ comment.author.display_name }}{% else %}deleted user{% endif %}" />
-    </div>
+    {% if boxes_closed %}
+        <div data-reply-open {% if reply_to.pk == comment.pk %}hidden{% endif %}>
+            <c-panel-button-table-cell variant="link" id="content-comment-reply-{{ comment.pk }}">Reply</c-panel-button-table-cell>
+        </div>
+    {% endif %}
+    <form method="post"
+          action="{{ reply_url }}"
+          hx-post="{{ reply_url }}"
+          hx-target="#content-comments"
+          hx-swap="innerHTML"
+          hx-disabled-elt="find button[type='submit']"
+          data-reply-box
+          aria-label="Reply"
+          {% if boxes_closed and reply_to.pk != comment.pk %}hidden{% endif %}
+          class="flex flex-col gap-2">
+        {% csrf_token %}
+        {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
+        {% for name, value in anchor_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <input type="hidden" name="comment" value="{{ comment.pk }}">
+        {% include "panel_framework/partials/request_error.html" only %}
+        <textarea name="text"
+                  rows="2"
+                  placeholder="Reply"
+                  aria-label="Reply"
+                  {% if reply_to.pk == comment.pk %}aria-invalid="true" aria-describedby="content-comment-reply-error"{% endif %}>{% if reply_to.pk == comment.pk %}{{ reply_form.text.value|default_if_none:"" }}{% endif %}</textarea>
+        {% if reply_to.pk == comment.pk %}
+            <div id="content-comment-reply-error" class="text-sm text-error">{% for error in reply_form.text.errors %}<p>{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+        <div class="flex justify-end gap-2">
+            {% if boxes_closed %}<c-panel-button-table-cell data-reply-cancel="true">Cancel</c-panel-button-table-cell>{% endif %}
+            <c-panel-button-table-cell type="submit" loading="true" loading_text="Saving…" variant="primary">Reply</c-panel-button-table-cell>
+        </div>
+    </form>
 </article>

@@ -13,7 +13,6 @@ from django.utils import timezone
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_engine.factories import (
     CourseFactory,
-    CoursePartFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.management.commands.content_save import (
@@ -40,7 +39,7 @@ def test_the_hash_is_a_sha256_hex_digest(mock_site_context):
     int(digest, 16)
 
 
-@pytest.mark.parametrize("factory", [TopicFactory, CourseFactory, CoursePartFactory])
+@pytest.mark.parametrize("factory", [TopicFactory, CourseFactory])
 def test_unchanged_content_hashes_the_same(mock_site_context, factory):
     anchor = factory()
 
@@ -61,16 +60,6 @@ def test_changing_a_hashed_field_of_a_topic_or_course_changes_the_hash(
     setattr(anchor, field, "Something else entirely")
 
     assert content_hash(anchor) != before
-
-
-@pytest.mark.parametrize("field", ["title", "subtitle", "description"])
-def test_changing_a_hashed_field_of_a_part_changes_the_hash(mock_site_context, field):
-    part = CoursePartFactory()
-    before = content_hash(part)
-
-    setattr(part, field, "Something else entirely")
-
-    assert content_hash(part) != before
 
 
 def test_moving_text_between_fields_changes_the_hash(mock_site_context):

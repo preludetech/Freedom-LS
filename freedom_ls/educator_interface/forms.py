@@ -12,8 +12,8 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_comments.models import (
+    QUOTE_CONTEXT_LENGTH,
     QUOTE_LENGTH,
-    REASONS_BY_KIND,
     TEXT_LENGTH,
     ContentComment,
 )
@@ -72,38 +72,41 @@ class LineBreakNormalisingTextarea(forms.Textarea):
         return value.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _grouped_reason_choices() -> list[tuple[str, object]]:
-    """The reasons under their kind, which Django renders as optgroups."""
-    return [
-        ("", "Choose a reason"),
-        *(
-            (
-                ContentComment.Kind(kind).label,
-                [(reason, ContentComment.Reason(reason).label) for reason in reasons],
-            )
-            for kind, reasons in REASONS_BY_KIND.items()
-        ),
-    ]
-
-
 class ContentCommentForm(forms.Form):
-    """A comment on one row of a course. The kind is not a field: the
-    reason decides it."""
+    """A comment on what a preview shows. Only the text is asked for: the
+    quote and the text around it are read from the educator's selection."""
 
     use_required_attribute = False
 
-    reason = forms.ChoiceField(choices=_grouped_reason_choices)
     text = forms.CharField(
         label="Comment",
         max_length=TEXT_LENGTH,
-        widget=LineBreakNormalisingTextarea(attrs={"rows": 5}),
+        widget=LineBreakNormalisingTextarea(
+            attrs={"rows": 3, "placeholder": "Add a comment"}
+        ),
+    )
+    tags = forms.MultipleChoiceField(
+        choices=ContentComment.Tag.choices,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
     )
     quote = forms.CharField(
-        label="Quote",
         required=False,
         max_length=QUOTE_LENGTH,
-        help_text="The words you mean, if you are pointing at some.",
-        widget=LineBreakNormalisingTextarea(attrs={"rows": 3}),
+        strip=False,
+        widget=forms.HiddenInput,
+    )
+    quote_prefix = forms.CharField(
+        required=False,
+        max_length=QUOTE_CONTEXT_LENGTH,
+        strip=False,
+        widget=forms.HiddenInput,
+    )
+    quote_suffix = forms.CharField(
+        required=False,
+        max_length=QUOTE_CONTEXT_LENGTH,
+        strip=False,
+        widget=forms.HiddenInput,
     )
 
 
@@ -115,7 +118,7 @@ class ContentCommentReplyForm(forms.Form):
     text = forms.CharField(
         label="Reply",
         max_length=TEXT_LENGTH,
-        widget=LineBreakNormalisingTextarea(attrs={"rows": 4}),
+        widget=LineBreakNormalisingTextarea(attrs={"rows": 2, "placeholder": "Reply"}),
     )
 
 

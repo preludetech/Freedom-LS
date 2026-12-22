@@ -23,10 +23,7 @@ def _add(**overrides):
     values = {
         "course": CourseFactory(),
         "anchor": TopicFactory(),
-        "kind": "problem",
-        "reason": "error",
         "text": "A typo in the second paragraph.",
-        "quote": "",
         "author": UserFactory(),
         "organisation": OrganisationFactory(),
     }
@@ -47,6 +44,23 @@ def test_add_comment_writes_one_comment_and_one_audit_entry(mock_site_context):
     entry = AuditLogEntry.objects.get(action="content_comment.created")
     assert entry.target_object_id == str(course.pk)
     assert entry.organisation == organisation
+
+
+def test_add_comment_keeps_the_quote_its_context_and_the_tags(mock_site_context):
+    comment = _add(
+        quote="second paragraph",
+        quote_prefix="In the ",
+        quote_suffix=" we",
+        tags=["urgent"],
+    )
+
+    comment.refresh_from_db()
+    assert (comment.quote, comment.quote_prefix, comment.quote_suffix) == (
+        "second paragraph",
+        "In the ",
+        " we",
+    )
+    assert comment.tags == ["urgent"]
 
 
 def test_a_course_wide_comment_has_no_anchor_and_hashes_the_course(mock_site_context):
@@ -90,10 +104,7 @@ def test_add_comment_sets_the_courses_site_with_no_request(mock_site_context):
     comment = add_comment(
         course=course,
         anchor=topic,
-        kind="problem",
-        reason="error",
         text="Broken.",
-        quote="",
         author=author,
         organisation=organisation,
     )

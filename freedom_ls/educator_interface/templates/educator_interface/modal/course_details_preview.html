@@ -1,17 +1,14 @@
 {% comment %}
 The course details page as a learner sees it, without the sign-up elements
-or the content outline. No <form> element: the modal then closes on a
-backdrop click and never asks about unsaved changes.
+or the content outline, beside the comments on the course. The only forms are
+the comment boxes: the dialog asks before it drops text typed in one, and
+otherwise closes on a backdrop click.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
-<div data-modal-size="wide">
+<div data-modal-size="xwide" class="content-comments-dialog">
     <c-modal-header focus_title="true" close_href="{{ return_url }}">{{ course.title }} (Preview) <c-chip size="xs">Course details</c-chip></c-modal-header>
     <c-modal-body>
-        <div class="flex flex-col gap-6">
-            {% include "content_engine/partials/course_details_hero.html" %}
-            {% include "content_engine/partials/course_details_body.html" %}
-            {% include "educator_interface/partials/content_comments_section.html" %}
-        </div>
+        {% include "educator_interface/partials/content_with_comments.html" with content_template="educator_interface/partials/course_details_preview_body.html" %}
     </c-modal-body>
     {% include "educator_interface/partials/preview_stepping_footer.html" %}
 </div>

@@ -8,7 +8,7 @@ import json
 from django.db.models import prefetch_related_objects
 
 from freedom_ls.content_comments.models import Anchor
-from freedom_ls.content_engine.models import Course, CoursePart, Topic
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import (
     Form,
     FormContent,
@@ -81,12 +81,6 @@ def _source(anchor: Anchor | Course) -> Source:
     if isinstance(anchor, FormPage):
         prefetch_related_objects([anchor], "text_items", "questions__options")
         return _page_source(anchor)
-    if isinstance(anchor, CoursePart):
-        return {
-            "title": anchor.title,
-            "subtitle": anchor.subtitle,
-            "description": anchor.description,
-        }
     if isinstance(anchor, Course | Topic):
         return {
             "title": anchor.title,

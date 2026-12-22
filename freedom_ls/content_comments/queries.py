@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, QuerySet
 
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import (
@@ -47,28 +47,34 @@ def _current_anchor(course: Course, anchor: Anchor | None) -> Anchor | Course | 
     return model._base_manager.filter(pk=pk).first()
 
 
+def comments_about(course: Course, anchor: Anchor | None) -> QuerySet[ContentComment]:
+    """The comments on one anchor of `course`; `None` is the course itself. The same content in
+    another course has its own comments, which are never among these."""
+    if anchor is None:
+        return ContentComment.objects.filter(
+            course=course, content_type__isnull=True, object_id__isnull=True
+        )
+    type_id, pk = anchor_key(anchor)
+    return ContentComment.objects.filter(
+        course=course, content_type_id=type_id, object_id=pk
+    )
+
+
 def comments_on(course: Course, anchor: Anchor | None) -> list[ContentComment]:
     """The comments on one anchor of `course`, newest first, each with its replies oldest
-    first. `None` is the course itself. The same content in another course has its own comments,
-    which are never listed here.
+    first, as `comments_about` narrows them.
 
     Each comment's `content_changed` says the anchor's content no longer hashes to what it did
     when the comment was written, and `content_retired` says the anchor was retired or is gone.
     A gone anchor is retired, not changed. The anchor is read and hashed once for the call,
     and not at all when there are no comments.
     """
-    replies = ContentCommentReply.objects.select_related("author", "organisation")
-    queryset = (
-        ContentComment.objects.filter(course=course)
-        .select_related("author", "organisation")
+    replies = ContentCommentReply.objects.select_related("author")
+    comments = list(
+        comments_about(course, anchor)
+        .select_related("author")
         .prefetch_related(Prefetch("replies", queryset=replies))
     )
-    if anchor is None:
-        queryset = queryset.filter(content_type__isnull=True, object_id__isnull=True)
-    else:
-        type_id, pk = anchor_key(anchor)
-        queryset = queryset.filter(content_type_id=type_id, object_id=pk)
-    comments = list(queryset)
     if not comments:
         return comments
 

@@ -1,0 +1,28 @@
+{% comment %}
+A preview's body: the content on the left, the comments on the right, in one
+scroller. Below lg the comments follow the content and an open comment box is
+pinned to the dialog's bottom edge. Context: content_template, the partial that
+shows the content, and what comments_column_context gives.
+
+Selecting text in [data-comment-content] shows the floating Add comment button.
+contentComments (alpine-components.js) places each comment level with its text.
+Only the column is swapped after a save, so the content keeps its state.
+{% endcomment %}
+<div x-data="contentComments"
+     data-quote-limit="{{ quote_limit }}"
+     class="relative grid items-stretch gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div data-comment-content class="min-w-0">
+        {% include content_template %}
+    </div>
+    <aside id="content-comments" aria-labelledby="content-comments-heading" class="min-w-0">
+        {% include "educator_interface/partials/content_comments_column.html" %}
+    </aside>
+    <button type="button" hidden
+            data-comment-selection
+            aria-label="Add comment"
+            title="Add comment"
+            class="absolute z-20 flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-on-surface shadow-md hover:bg-surface-2">
+        <c-icon name="comment" class="size-5" />
+    </button>
+    <p class="sr-only" role="status" data-comment-status></p>
+</div>

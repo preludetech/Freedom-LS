@@ -426,52 +426,34 @@ class TestExtendDeadlinesForm:
         assert "target" in form.errors
 
 
-def _comment_form(**overrides: str) -> ContentCommentForm:
-    data = {"reason": "error", "text": "A typo.", "quote": "", **overrides}
+def _comment_form(**overrides: object) -> ContentCommentForm:
+    data = {"text": "A typo.", **overrides}
     return ContentCommentForm(data=data)
 
 
-def test_a_comment_form_with_a_reason_and_text_is_valid() -> None:
+def test_a_comment_needs_only_its_text() -> None:
     assert _comment_form().is_valid()
+    assert set(_comment_form(text=" ").errors) == {"text"}
 
 
-def test_a_comment_needs_text_and_a_reason() -> None:
-    form = _comment_form(text=" ", reason="")
+def test_a_comment_takes_any_number_of_the_four_tags() -> None:
+    tags = ["unclear", "error", "outdated", "urgent"]
+    form = _comment_form(tags=tags)
 
-    assert set(form.errors) == {"text", "reason"}
-
-
-def test_a_comment_refuses_a_reason_that_is_not_offered() -> None:
-    assert "reason" in _comment_form(reason="nonsense").errors
-
-
-def test_a_comments_quote_is_optional() -> None:
-    assert _comment_form(quote="").is_valid()
+    assert form.is_valid()
+    assert form.cleaned_data["tags"] == tags
+    assert "tags" in _comment_form(tags=["nonsense"]).errors
 
 
-def test_a_comment_offers_its_reasons_grouped_by_kind() -> None:
-    choices = ContentCommentForm().fields["reason"].choices
+def test_a_comment_keeps_the_spaces_around_its_quote() -> None:
+    form = _comment_form(quote="word", quote_prefix="before ", quote_suffix=" after")
 
-    assert list(choices) == [
-        ("", "Choose a reason"),
-        (
-            "Problem",
-            [
-                ("error", "Error"),
-                ("broken_link_or_media", "Broken link or media"),
-                ("outdated", "Outdated"),
-                ("unclear", "Unclear"),
-            ],
-        ),
-        ("Request", [("change", "Change"), ("addition", "Addition")]),
-    ]
+    assert form.is_valid()
+    assert form.cleaned_data["quote_prefix"] == "before "
+    assert form.cleaned_data["quote_suffix"] == " after"
 
 
-def test_a_comment_has_no_kind_field() -> None:
-    assert "kind" not in ContentCommentForm().fields
-
-
-@pytest.mark.parametrize(("field", "limit"), [("text", 4000), ("quote", 500)])
+@pytest.mark.parametrize(("field", "limit"), [("text", 4000), ("quote", 2000)])
 def test_a_comment_field_takes_exactly_its_limit(field: str, limit: int) -> None:
     assert _comment_form(**{field: "x" * limit}).is_valid()
     assert field in _comment_form(**{field: "x" * (limit + 1)}).errors

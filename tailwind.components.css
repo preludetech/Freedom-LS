@@ -474,4 +474,77 @@
         align-items: baseline;
         gap: 0.5rem;
     }
+
+    /* ── Comments on content (educator previews) ──────────────────────────
+     *
+     * contentComments marks its root data-ready and its list data-placed once
+     * it runs, so without JavaScript everything stays in the normal flow.
+     */
+    .content-comment-tag {
+        @apply inline-flex items-center rounded-full border border-border px-2.5 py-1 text-xs
+               font-semibold text-muted transition-colors hover:bg-surface-2;
+    }
+    .content-comment-box label:has(> .content-comment-tag) {
+        @apply relative;
+    }
+    .content-comment-box label:has(> .content-comment-tag) > input {
+        @apply sr-only;
+    }
+    .content-comment-box input:checked + .content-comment-tag {
+        @apply border-primary bg-primary text-on-primary;
+    }
+    .content-comment-box input:focus-visible + .content-comment-tag {
+        @apply ring-2 ring-primary ring-offset-2;
+    }
+    .content-comment-item[data-active] {
+        @apply shadow-md ring-1 ring-primary;
+    }
+    .content-comment-guard {
+        @apply sticky bottom-0 z-20 mt-auto;
+    }
+    @media (min-width: 1024px) {
+        [data-comment-list][data-placed] > .content-comment-item {
+            position: absolute;
+            inset-inline: 0;
+            top: var(--comment-top, 0);
+        }
+        /* The box opens in its place; only the comments make way for it. */
+        [data-comment-list][data-placed] > [data-comment] {
+            transition: top 150ms ease;
+        }
+        [data-comment-list][data-placed] > .content-comment-box {
+            z-index: 5;
+        }
+    }
+    @media (max-width: 1023.98px) {
+        /* Makes the dialog the containing block of the pinned box, so the box
+         * spans the dialog and not the screen. */
+        .content-comments-dialog {
+            transform: translateZ(0);
+        }
+        [data-ready] :is(.content-comment-box, .content-comment-guard) {
+            position: fixed;
+            inset-inline: 0;
+            bottom: 0;
+            z-index: 30;
+            border-radius: 0;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        [data-comment-list][data-placed] > [data-comment] {
+            transition: none;
+        }
+    }
+}
+
+/* The commented text in a preview, drawn by the browser over the content
+ * without touching its markup. The text colour is set too, so words on a
+ * coloured button stay readable on the highlight. */
+::highlight(content-comment) {
+    background-color: color-mix(in oklab, var(--color-warning) 35%, var(--color-surface));
+    color: var(--color-on-surface);
+}
+::highlight(content-comment-active) {
+    background-color: color-mix(in oklab, var(--color-warning) 85%, var(--color-surface));
+    color: var(--color-on-surface);
 }

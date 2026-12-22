@@ -12,13 +12,9 @@ from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
 )
-from freedom_ls.content_comments.models import (
-    REASONS_BY_KIND,
-    ContentComment,
-    kind_of,
-)
-from freedom_ls.content_engine.factories import TopicFactory
-from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_comments.models import ContentComment
+from freedom_ls.content_engine.factories import CoursePartFactory, TopicFactory
+from freedom_ls.content_engine.models import Course, CoursePart, Topic
 
 pytestmark = pytest.mark.django_db
 
@@ -55,10 +51,13 @@ def test_a_comment_can_be_anchored_on_a_topic(mock_site_context):
     assert ContentComment.objects.get(pk=comment.pk).anchor == topic
 
 
-def test_a_course_is_not_an_anchor_model(mock_site_context):
+@pytest.mark.parametrize(
+    ("model", "factory"), [(Course, TopicFactory), (CoursePart, CoursePartFactory)]
+)
+def test_a_course_or_a_part_is_not_an_anchor_model(mock_site_context, model, factory):
     comment = ContentCommentFactory(
-        content_type=ContentType.objects.get_for_model(Course),
-        object_id=TopicFactory().pk,
+        content_type=ContentType.objects.get_for_model(model),
+        object_id=factory().pk,
     )
 
     with pytest.raises(ValidationError) as raised:
@@ -67,42 +66,22 @@ def test_a_course_is_not_an_anchor_model(mock_site_context):
     assert "content_type" in raised.value.message_dict
 
 
-@pytest.mark.parametrize(
-    ("kind", "reason"),
-    [(kind, reason) for kind, reasons in REASONS_BY_KIND.items() for reason in reasons],
-)
-def test_every_reason_is_valid_within_its_own_kind(mock_site_context, kind, reason):
-    ContentCommentFactory(kind=kind, reason=reason)
+def test_a_comment_needs_no_tag_and_takes_several(mock_site_context):
+    ContentCommentFactory().full_clean()
+    ContentCommentFactory(tags=["unclear", "error", "outdated", "urgent"]).full_clean()
 
 
-@pytest.mark.parametrize(
-    ("kind", "reason"), [("problem", "change"), ("request", "error")]
-)
-def test_a_reason_outside_its_kind_is_refused(mock_site_context, kind, reason):
-    with pytest.raises(IntegrityError), transaction.atomic():
-        ContentCommentFactory(kind=kind, reason=reason)
+def test_an_unknown_tag_is_refused(mock_site_context):
+    comment = ContentCommentFactory(tags=["nonsense"])
 
+    with pytest.raises(ValidationError) as raised:
+        comment.full_clean()
 
-@pytest.mark.parametrize(
-    ("reason", "kind"),
-    [
-        ("error", ContentComment.Kind.PROBLEM),
-        ("unclear", ContentComment.Kind.PROBLEM),
-        ("change", ContentComment.Kind.REQUEST),
-        ("addition", ContentComment.Kind.REQUEST),
-    ],
-)
-def test_kind_of_names_the_kind_a_reason_belongs_to(reason, kind):
-    assert kind_of(reason) == kind
-
-
-def test_kind_of_refuses_an_unknown_reason():
-    with pytest.raises(ValueError, match="not a comment reason"):
-        kind_of("nonsense")
+    assert "tags" in raised.value.message_dict
 
 
 def test_text_and_quote_limits_are_validated_without_a_form(mock_site_context):
-    comment = ContentCommentFactory.build(text="x" * 4001, quote="y" * 501)
+    comment = ContentCommentFactory.build(text="x" * 4001, quote="y" * 2001)
 
     with pytest.raises(ValidationError) as raised:
         comment.full_clean()

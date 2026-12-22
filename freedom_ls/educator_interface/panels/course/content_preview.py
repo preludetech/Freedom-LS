@@ -44,10 +44,11 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.course.content_comment_actions import (
+    PREVIEW_CONTENT,
+    PREVIEW_COURSE_DETAILS,
     AddContentCommentAction,
-    ContentCommentsAction,
     ReplyToContentCommentAction,
-    comment_section_context,
+    comments_column_context,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
@@ -114,19 +115,10 @@ class OutlineRow:
     retired: bool = False
     preview_withheld: bool = False
     # The content type and pk comments on this row are stored under. None for
-    # the course row, a note, and a placement whose child no longer exists.
+    # the course row, a part, a note, and a placement whose child no longer exists.
     anchor_type: int | None = None
     anchor_pk: UUID | None = None
     open_comments: int = 0
-
-    @property
-    def comment_query(self) -> str:
-        """The query string of the Comment trigger: the Preview's own for a
-        topic, form or page, the part's pk for a part, empty for a row that
-        cannot be commented on."""
-        if self.kind == "part":
-            return f"part={self.anchor_pk}" if self.anchor_pk else ""
-        return self.preview_query
 
     @property
     def has_preview(self) -> bool:
@@ -225,7 +217,6 @@ def _part_row(
         title=part.title,
         kind="part",
         retired=part.is_retired,
-        **_anchor_fields(part, open_counts),
         children=children
         or (
             OutlineRow(number="", title="", kind="part", note="No items in this part."),
@@ -457,17 +448,11 @@ class CourseOutlineTable(DataTable):
                 card="md_only",
             ),
             Column(
-                header="Comments",
-                template_name="educator_interface/partials/course_outline_comments.html",
-                header_class="w-28 min-w-28 max-w-28",
-                cell_class="w-28 min-w-28 max-w-28 tabular-nums",
-            ),
-            Column(
                 header="Actions",
                 template_name="educator_interface/partials/course_outline_actions.html",
-                header_class="w-56 min-w-56 max-w-56",
+                header_class="w-40 min-w-40 max-w-40",
                 header_hidden=True,
-                cell_class="w-56 min-w-56 max-w-56",
+                cell_class="w-40 min-w-40 max-w-40",
             ),
         ]
 
@@ -530,7 +515,6 @@ class CourseContentPanel(DataTablePanel):
             PreviewContentAction(),
             PreviewCourseDetailsAction(),
             AddContentCommentAction(),
-            ContentCommentsAction(),
             ReplyToContentCommentAction(),
         ]
 
@@ -584,8 +568,7 @@ class CourseReferencePanel(CourseContentPanel):
         return [
             PreviewContentAction(course_list="reference"),
             AddContentCommentAction(course_list="reference"),
-            ContentCommentsAction(course_list="reference"),
-            ReplyToContentCommentAction(),
+            ReplyToContentCommentAction(course_list="reference"),
         ]
 
 
@@ -696,7 +679,7 @@ class PreviewContentAction(PanelAction):
     shows question detail, so it needs the permission to see it and each
     preview of a quiz page is recorded in the audit log."""
 
-    action_name = "preview_content"
+    action_name = PREVIEW_CONTENT
     label = "Preview"
     capability = None
     renders_in_footer = False
@@ -728,12 +711,7 @@ class PreviewContentAction(PanelAction):
         context: dict[str, object] = {
             "collection_item": collection_item,
             "child": collection_item.child,
-            **comment_section_context(
-                ctx,
-                self.course_list,
-                {"item": str(collection_item.pk)}
-                | ({"page": str(page_pk)} if page_pk else {}),
-            ),
+            **comments_column_context(ctx, self.course_list),
         }
         sequence = preview_sequence(
             outline_rows(course, may_view_questions=may_view)
@@ -799,7 +777,7 @@ class PreviewCourseDetailsAction(PanelAction):
     """Shows the course's learner-facing details page, without its sign-up
     elements or content outline, in the app modal."""
 
-    action_name = "preview_course_details"
+    action_name = PREVIEW_COURSE_DETAILS
     capability = None
     renders_in_footer = False
     template_name = "educator_interface/modal/course_details_preview.html"
@@ -818,7 +796,7 @@ class PreviewCourseDetailsAction(PanelAction):
                 0,
                 "learning_path",
             ),
-            **comment_section_context(ctx, "learning_path", {}),
+            **comments_column_context(ctx, "learning_path"),
             "course": course,
             "in_modal": True,
             "extra_stats": [],

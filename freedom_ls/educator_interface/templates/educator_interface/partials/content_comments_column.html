@@ -1,0 +1,75 @@
+{% comment %}
+The comments on what a preview shows, and the box to add one. Context: what
+comments_column_context gives. It is swapped whole after each save or refusal.
+With boxes_closed the comment box and every reply box start hidden, for the
+script to open; without JavaScript they all show.
+{% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<div class="sticky -top-5 z-10 -mt-5 flex items-center justify-between gap-3 bg-surface pt-5 pb-2">
+    <h3 id="content-comments-heading" class="text-base font-semibold">Comments</h3>
+    <button type="button"
+            data-comment-page{% if not boxes_closed %} hidden{% endif %}
+            aria-label="Comment on the whole page"
+            title="Comment on the whole page"
+            class="-my-2 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-on-surface">
+        <c-icon name="comment" class="size-5" />
+    </button>
+</div>
+
+<div data-comment-list class="relative flex flex-col gap-3">
+    <form method="post"
+          action="{{ comment_url }}"
+          hx-post="{{ comment_url }}"
+          hx-target="#content-comments"
+          hx-swap="innerHTML"
+          hx-disabled-elt="find button[type='submit']"
+          data-comment-box
+          aria-label="Add a comment"
+          {% if boxes_closed and not comment_form.is_bound %}hidden{% endif %}
+          class="content-comment-item content-comment-box flex flex-col gap-3 rounded-md border border-primary bg-surface p-3 shadow-md">
+        {% csrf_token %}
+        {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
+        {% for name, value in anchor_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        {{ comment_form.quote }}{{ comment_form.quote_prefix }}{{ comment_form.quote_suffix }}
+        {% include "panel_framework/partials/request_error.html" only %}
+        <p data-quote-preview hidden class="line-clamp-2 text-xs text-muted lg:hidden"></p>
+        <div>
+            <label for="{{ comment_form.text.id_for_label }}" class="sr-only">Comment</label>
+            {{ comment_form.text }}
+            {% include "panel_framework/partials/field_error.html" with field=comment_form.text extra_class="mt-1 text-sm" only %}
+            {% include "panel_framework/partials/field_error.html" with field=comment_form.quote extra_class="mt-1 text-sm" only %}
+            <p data-quote-too-long hidden class="mt-1 text-sm text-error">Select less text: a comment can quote up to {{ quote_limit }} characters.</p>
+        </div>
+        <fieldset class="flex flex-wrap gap-2 border-0 p-0">
+            <legend class="sr-only">Tags, optional</legend>
+            {% for tag in comment_form.tags %}
+                <label class="mb-0 cursor-pointer">
+                    {{ tag.tag }}
+                    <span class="content-comment-tag">{{ tag.choice_label }}</span>
+                </label>
+            {% endfor %}
+        </fieldset>
+        <div class="flex justify-end gap-2">
+            {% if boxes_closed %}<c-panel-button-table-cell data-comment-cancel="true">Cancel</c-panel-button-table-cell>{% endif %}
+            <c-panel-button-table-cell type="submit" loading="true" loading_text="Saving…" variant="primary">Comment</c-panel-button-table-cell>
+        </div>
+    </form>
+
+    {% for comment in comments %}
+        {% include "educator_interface/partials/content_comment.html" %}
+    {% empty %}
+        <p data-comments-empty class="text-muted">No one has commented yet.{% if boxes_closed %} Select some text to comment on it.{% endif %}</p>
+    {% endfor %}
+</div>
+
+<div hidden
+     data-comment-guard
+     role="alertdialog"
+     aria-labelledby="content-comments-guard"
+     class="content-comment-guard flex flex-col gap-3 rounded-md border border-border bg-surface p-3 shadow-md">
+    <p id="content-comments-guard" class="font-semibold">Discard your comment?</p>
+    <div class="flex justify-end gap-2">
+        <c-panel-button-table-cell data-guard-keep="true">Keep editing</c-panel-button-table-cell>
+        <c-panel-button-table-cell variant="error" data-guard-discard="true">Discard</c-panel-button-table-cell>
+    </div>
+</div>

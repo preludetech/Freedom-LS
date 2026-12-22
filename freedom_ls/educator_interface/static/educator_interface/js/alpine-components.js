@@ -224,4 +224,537 @@ document.addEventListener("alpine:init", () => {
             }
         },
     }));
+
+    // The text of a content preview, indexed so a quote can be found in it.
+    // White space is left out of the index: the browser, the markup and an
+    // edit to the source all vary it without changing the words. `gaps` says
+    // where a space belongs when text is read back out.
+    const COMMENT_BLOCKS =
+        "p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, pre, blockquote, figcaption, " +
+        "label, button, section, div";
+    const QUOTE_CONTEXT = 64;
+
+    function indexText(root) {
+        const text = [];
+        const nodes = [];
+        const offsets = [];
+        const gaps = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (node) =>
+            node.parentElement.closest("script, style, noscript, template, svg, textarea")
+                ? NodeFilter.FILTER_REJECT
+                : NodeFilter.FILTER_ACCEPT,
+        );
+        let gap = false;
+        let block = null;
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const itsBlock = node.parentElement.closest(COMMENT_BLOCKS);
+            if (itsBlock !== block) gap = true;
+            block = itsBlock;
+            for (let offset = 0; offset < node.data.length; offset += 1) {
+                if (/\s/.test(node.data[offset])) {
+                    gap = true;
+                    continue;
+                }
+                text.push(node.data[offset]);
+                nodes.push(node);
+                offsets.push(offset);
+                gaps.push(gap);
+                gap = false;
+            }
+        }
+        return { solid: text.join(""), text, nodes, offsets, gaps };
+    }
+
+    function readIndex(index, start, end) {
+        let read = "";
+        for (let i = start; i < end; i += 1) {
+            read += (index.gaps[i] && i > start ? " " : "") + index.text[i];
+        }
+        return read;
+    }
+
+    function indexRange(index, start, end) {
+        const range = document.createRange();
+        range.setStart(index.nodes[start], index.offsets[start]);
+        range.setEnd(index.nodes[end - 1], index.offsets[end - 1] + 1);
+        return range;
+    }
+
+    // The first indexed character at or after the start of `range`, or, with
+    // `past` set, at or after its end.
+    function boundaryIndex(index, range, past) {
+        let low = 0;
+        let high = index.nodes.length;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            const side = range.comparePoint(index.nodes[middle], index.offsets[middle]);
+            // A point at the range's end counts as inside it, yet the character
+            // that follows the point is not.
+            const atEnd =
+                index.nodes[middle] === range.endContainer &&
+                index.offsets[middle] === range.endOffset;
+            const before = past ? side <= 0 && !atEnd : side < 0;
+            if (before) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
+
+    // What a comment on `range` stores, or null when it holds no text.
+    function quoteOf(index, range) {
+        const start = boundaryIndex(index, range, false);
+        const end = boundaryIndex(index, range, true);
+        if (end <= start) return null;
+        const before = readIndex(index, Math.max(0, start - QUOTE_CONTEXT), start);
+        const after = readIndex(index, end, Math.min(index.text.length, end + QUOTE_CONTEXT));
+        return {
+            quote: readIndex(index, start, end),
+            prefix: before.slice(-QUOTE_CONTEXT),
+            suffix: after.slice(0, QUOTE_CONTEXT),
+        };
+    }
+
+    // How many characters two strings share, counted from the start of both or,
+    // with `fromEnd`, from the end.
+    function sharedLength(a, b, fromEnd) {
+        const limit = Math.min(a.length, b.length);
+        let count = 0;
+        while (
+            count < limit &&
+            (fromEnd ? a.at(-1 - count) === b.at(-1 - count) : a[count] === b[count])
+        ) {
+            count += 1;
+        }
+        return count;
+    }
+
+    // The range of a stored quote, or null when the text no longer has it. Of
+    // several matches, the one whose surrounding text is most like the stored
+    // text wins.
+    function findQuote(index, stored) {
+        const solid = (value) => value.replace(/\s+/g, "");
+        const quote = solid(stored.quote);
+        if (!quote) return null;
+        const prefix = solid(stored.prefix);
+        const suffix = solid(stored.suffix);
+        let best = null;
+        for (
+            let at = index.solid.indexOf(quote);
+            at !== -1;
+            at = index.solid.indexOf(quote, at + 1)
+        ) {
+            const end = at + quote.length;
+            const before = index.solid.slice(Math.max(0, at - prefix.length), at);
+            const after = index.solid.slice(end, end + suffix.length);
+            const score = sharedLength(before, prefix, true) + sharedLength(after, suffix, false);
+            if (best === null || score > best.score) best = { at, end, score };
+        }
+        return best && indexRange(index, best.at, best.end);
+    }
+
+    // Where a range shows on screen: its first line, or the nearest shown
+    // ancestor for text inside a closed widget.
+    function rangeTop(range) {
+        const rect = Array.from(range.getClientRects()).find((box) => box.height > 0);
+        if (rect) return rect.top;
+        let element = range.startContainer.parentElement;
+        while (element && element.getClientRects().length === 0) element = element.parentElement;
+        return element ? element.getBoundingClientRect().top : 0;
+    }
+
+    // A browser without the Custom Highlight API shows each comment's quote in
+    // the comment instead.
+    const canHighlight = Boolean(window.CSS && CSS.highlights);
+
+    function setHighlight(name, ranges) {
+        if (!canHighlight) return;
+        if (ranges.length === 0) CSS.highlights.delete(name);
+        else CSS.highlights.set(name, new Highlight(...ranges));
+    }
+
+    // A content preview with its comments (partials/content_with_comments.html).
+    // It turns a selection into a comment's quote, highlights commented text and
+    // places each comment level with its text. The column is swapped by htmx
+    // after a save, so nothing in it is held on to: `_readColumn` reads it anew.
+    Alpine.data("contentComments", () => ({
+        _root: null,
+        _content: null,
+        _column: null,
+        _button: null,
+        _items: [],
+        _draftRange: null,
+        _selected: null,
+        _active: null,
+        _guarded: null,
+        _wide: null,
+        _observer: null,
+        _listeners: null,
+        _selectionTimer: null,
+        _frame: null,
+
+        init() {
+            this._root = this.$el;
+            this._content = this._root.querySelector("[data-comment-content]");
+            this._column = this._root.querySelector("#content-comments");
+            this._button = this._root.querySelector("[data-comment-selection]");
+            this._root.setAttribute("data-ready", "");
+            this._wide = window.matchMedia("(min-width: 1024px)");
+            this._observer = new ResizeObserver(() => this._place());
+            this._listeners = new AbortController();
+            const signal = this._listeners.signal;
+            const listen = (target, type, handler) =>
+                target.addEventListener(type, handler, { signal });
+
+            listen(document, "selectionchange", () => this._noteSelection());
+            listen(this._content, "click", (event) => this._pickHighlight(event));
+            // Pressing the button must not clear the selection it is for.
+            listen(this._button, "pointerdown", (event) => event.preventDefault());
+            listen(this._button, "mousedown", (event) => event.preventDefault());
+            listen(this._button, "click", () => this._startComment(this._selected));
+            listen(this._column, "click", (event) => this._onColumnClick(event));
+            listen(this._column, "focusin", (event) => {
+                const comment = event.target.closest("[data-comment]");
+                if (comment) this._activate(comment);
+            });
+            listen(this._column, "keydown", (event) => this._onColumnKeydown(event));
+            listen(document, "htmx:confirm", (event) => this._guardLeaving(event));
+            listen(document, "htmx:afterSwap", (event) => {
+                if (event.detail.target === this._column) this._onColumnSwap();
+            });
+            this._observer.observe(this._content);
+            this._readColumn();
+        },
+
+        destroy() {
+            this._listeners.abort();
+            this._observer.disconnect();
+            clearTimeout(this._selectionTimer);
+            cancelAnimationFrame(this._frame);
+            setHighlight("content-comment", []);
+            setHighlight("content-comment-active", []);
+        },
+
+        _list() {
+            return this._column.querySelector("[data-comment-list]");
+        },
+        _box() {
+            return this._column.querySelector("[data-comment-box]");
+        },
+
+        // Finds every comment's text again and orders the comments by it, with
+        // those that have no place in the text first.
+        _readColumn() {
+            const index = indexText(this._content);
+            const list = this._list();
+            this._items = Array.from(list.querySelectorAll("[data-comment]"), (element) => ({
+                element,
+                range: findQuote(index, {
+                    quote: element.dataset.quote,
+                    prefix: element.dataset.quotePrefix,
+                    suffix: element.dataset.quoteSuffix,
+                }),
+            }));
+            this._items.sort((a, b) => {
+                if (!a.range || !b.range) {
+                    return Number(Boolean(a.range)) - Number(Boolean(b.range));
+                }
+                return a.range.compareBoundaryPoints(Range.START_TO_START, b.range);
+            });
+            this._items.forEach(({ element, range }) => {
+                list.append(element);
+                const quote = element.querySelector("[data-comment-quote]");
+                if (quote) quote.classList.toggle("lg:sr-only", Boolean(range) && canHighlight);
+                this._observer.observe(element);
+            });
+            const box = this._box();
+            this._observer.observe(box);
+            if (!box.hidden) {
+                this._draftRange = findQuote(index, {
+                    quote: box.elements.quote.value,
+                    prefix: box.elements.quote_prefix.value,
+                    suffix: box.elements.quote_suffix.value,
+                });
+                this._showQuotePreview();
+            }
+            list.setAttribute("data-placed", "");
+            this._draw();
+            this._place();
+        },
+
+        _onColumnSwap() {
+            this._active = null;
+            this._guarded = null;
+            this._draftRange = null;
+            this._readColumn();
+            const added = this._column.querySelector("[data-comment-added]");
+            this._root.querySelector("[data-comment-status]").textContent = added ? "Saved." : "";
+            if (added) {
+                this._activate(added);
+                added.focus({ preventScroll: this._wide.matches });
+                return;
+            }
+            const refused = this._column.querySelector("[aria-invalid='true']");
+            if (refused) refused.focus({ preventScroll: true });
+        },
+
+        _draw() {
+            const active = this._items.find(({ element }) => element === this._active);
+            const strong = [active && active.range, this._draftRange].filter(Boolean);
+            const soft = this._items
+                .map(({ range }) => range)
+                .filter((range) => range && !strong.includes(range));
+            setHighlight("content-comment", soft);
+            setHighlight("content-comment-active", strong);
+        },
+
+        _activate(comment) {
+            if (this._active === comment) return;
+            if (this._active) this._active.removeAttribute("data-active");
+            this._active = comment;
+            if (comment) comment.setAttribute("data-active", "");
+            this._draw();
+            this._place();
+        },
+
+        // Places the open box and the comments down the column, each level with
+        // its text. The one being read or written keeps its place and moves the
+        // others up or down.
+        _place() {
+            cancelAnimationFrame(this._frame);
+            this._frame = requestAnimationFrame(() => this._placeNow());
+        },
+        _placeNow() {
+            const list = this._list();
+            if (!list || list.getClientRects().length === 0) return;
+            if (!this._wide.matches) {
+                list.style.minHeight = "";
+                return;
+            }
+            const gap = 12;
+            const origin = list.getBoundingClientRect().top;
+            const box = this._box();
+            const wanted = (range) => (range ? Math.max(0, rangeTop(range) - origin) : 0);
+            const places = this._items.map(({ element, range }) => ({
+                element,
+                top: wanted(range),
+            }));
+            if (!box.hidden) {
+                const top = wanted(this._draftRange);
+                const at = places.findIndex((place) => place.top >= top);
+                places.splice(at === -1 ? places.length : at, 0, { element: box, top });
+            }
+            const height = (place) => place.element.offsetHeight + gap;
+            const lead = box.hidden ? this._active : box;
+            const leadAt = places.findIndex((place) => place.element === lead);
+            for (let i = leadAt - 1; i >= 0; i -= 1) {
+                const room = places[i + 1].top - height(places[i]);
+                places[i].top = Math.max(0, Math.min(places[i].top, room));
+            }
+            for (let i = 1; i < places.length; i += 1) {
+                const above = places[i - 1];
+                places[i].top = Math.max(places[i].top, above.top + height(above));
+            }
+            places.forEach(({ element, top }) =>
+                element.style.setProperty("--comment-top", `${Math.round(top)}px`),
+            );
+            const last = places.at(-1);
+            list.style.minHeight = last ? `${Math.round(last.top + height(last))}px` : "";
+        },
+
+        // ── Selecting text ────────────────────────────────────────────────
+        _currentSelection() {
+            const selection = document.getSelection();
+            if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+            const range = selection.getRangeAt(0).cloneRange();
+            if (!range.intersectsNode(this._content)) return null;
+            // A triple click ends its selection at the start of the next block,
+            // which for the last paragraph lies outside the content.
+            const content = document.createRange();
+            content.selectNodeContents(this._content);
+            if (range.compareBoundaryPoints(Range.START_TO_START, content) < 0) {
+                range.setStart(content.startContainer, content.startOffset);
+            }
+            if (range.compareBoundaryPoints(Range.END_TO_END, content) > 0) {
+                range.setEnd(content.endContainer, content.endOffset);
+            }
+            return range.toString().trim() === "" ? null : range;
+        },
+        // Waits for the selection to settle, so the button does not chase it.
+        _noteSelection() {
+            clearTimeout(this._selectionTimer);
+            this._selectionTimer = setTimeout(() => {
+                this._selected = this._currentSelection();
+                this._showButton();
+            }, 150);
+        },
+        _showButton() {
+            const rects = this._selected ? Array.from(this._selected.getClientRects()) : [];
+            const last = rects.filter((rect) => rect.width > 0).pop();
+            this._button.hidden = !last;
+            if (!last) return;
+            const root = this._root.getBoundingClientRect();
+            const content = this._content.getBoundingClientRect();
+            const left = Math.min(last.right, content.right - this._button.offsetWidth);
+            this._button.style.left = `${Math.max(0, left - root.left)}px`;
+            this._button.style.top = `${last.bottom - root.top + 6}px`;
+        },
+        // A click on commented text brings its comment forward. Of nested
+        // highlights the shortest is meant.
+        _pickHighlight(event) {
+            if (this._currentSelection()) return;
+            const { clientX, clientY } = event;
+            const isHit = (rect) =>
+                clientX >= rect.left &&
+                clientX <= rect.right &&
+                clientY >= rect.top &&
+                clientY <= rect.bottom;
+            const hit = this._items
+                .filter(({ range }) => range && Array.from(range.getClientRects()).some(isHit))
+                .sort((a, b) => a.range.toString().length - b.range.toString().length)[0];
+            this._activate(hit ? hit.element : null);
+            if (hit && !this._wide.matches) hit.element.scrollIntoView({ block: "center" });
+        },
+
+        // ── The comment box ───────────────────────────────────────────────
+        _startComment(range) {
+            // A comment already begun moves to the new selection with its text.
+            if (!this._box().hidden) this._openBox(range);
+            else this._whenNoDraft(() => this._openBox(range));
+        },
+        _openBox(range) {
+            this._closeReplies();
+            const box = this._box();
+            const found = range ? quoteOf(indexText(this._content), range) : null;
+            box.elements.quote.value = found ? found.quote : "";
+            box.elements.quote_prefix.value = found ? found.prefix : "";
+            box.elements.quote_suffix.value = found ? found.suffix : "";
+            const tooLong =
+                found !== null && found.quote.length > Number(this._root.dataset.quoteLimit);
+            box.querySelector("[data-quote-too-long]").hidden = !tooLong;
+            box.querySelector("button[type='submit']").disabled = tooLong;
+            this._draftRange = found ? range : null;
+            this._showQuotePreview();
+            box.hidden = false;
+            this._button.hidden = true;
+            this._selected = null;
+            document.getSelection().removeAllRanges();
+            this._activate(null);
+            this._draw();
+            this._placeNow();
+            box.elements.text.focus({ preventScroll: true });
+            box.scrollIntoView({ block: "nearest" });
+        },
+        // The box is pinned away from its text on a small screen, so it says
+        // which text it is about.
+        _showQuotePreview() {
+            const box = this._box();
+            const preview = box.querySelector("[data-quote-preview]");
+            preview.textContent = box.elements.quote.value;
+            preview.hidden = !box.elements.quote.value;
+        },
+        _closeBox() {
+            const box = this._box();
+            ["text", "quote", "quote_prefix", "quote_suffix"].forEach((name) => {
+                box.elements[name].value = "";
+            });
+            box.querySelectorAll("input[type='checkbox']").forEach((tag) => {
+                tag.checked = false;
+            });
+            box.hidden = true;
+            this._draftRange = null;
+            this._draw();
+            this._place();
+            this._column.querySelector("[data-comment-page]").focus({ preventScroll: true });
+        },
+
+        // ── Replies ───────────────────────────────────────────────────────
+        _openReply(comment) {
+            if (!this._box().hidden) this._closeBox();
+            this._closeReplies();
+            const form = comment.querySelector("[data-reply-box]");
+            form.hidden = false;
+            comment.querySelector("[data-reply-open]").hidden = true;
+            this._activate(comment);
+            form.elements.text.focus({ preventScroll: this._wide.matches });
+        },
+        _closeReplies() {
+            this._column.querySelectorAll("[data-reply-box]:not([hidden])").forEach((form) => {
+                form.elements.text.value = "";
+                form.hidden = true;
+                form.closest("[data-comment]").querySelector("[data-reply-open]").hidden = false;
+            });
+        },
+        _cancelReply(comment) {
+            this._closeReplies();
+            comment.querySelector("[data-reply-open] button").focus({ preventScroll: true });
+        },
+
+        _onColumnClick(event) {
+            const comment = event.target.closest("[data-comment]");
+            const pressed = (selector) => event.target.closest(selector) !== null;
+            if (pressed("[data-comment-page]")) this._startComment(this._currentSelection());
+            else if (pressed("[data-comment-cancel]")) this._closeBox();
+            else if (pressed("[data-guard-keep]")) this._keepDraft();
+            else if (pressed("[data-guard-discard]")) this._discardDraft();
+            else if (pressed("[data-reply-cancel]")) this._cancelReply(comment);
+            else if (pressed("[data-reply-open] button")) {
+                this._whenNoDraft(() => this._openReply(comment));
+            } else if (comment) this._activate(comment);
+        },
+        // Escape leaves an empty box only. With text in it, the dialog's own
+        // discard question answers.
+        _onColumnKeydown(event) {
+            if (event.key !== "Escape" || this._draft()) return;
+            const reply = event.target.closest("[data-reply-box]");
+            if (!reply && !event.target.closest("[data-comment-box]")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (reply) this._cancelReply(reply.closest("[data-comment]"));
+            else this._closeBox();
+        },
+
+        // ── Unsaved text ──────────────────────────────────────────────────
+        // The text area holding text that is not saved, if any.
+        _draft() {
+            return Array.from(
+                this._column.querySelectorAll("form:not([hidden]) textarea"),
+            ).find((field) => field.value.trim() !== "");
+        },
+        // Does `proceed` at once, or, when text would be lost, once the person
+        // agrees to drop it.
+        _whenNoDraft(proceed) {
+            if (!this._draft()) {
+                proceed();
+                return;
+            }
+            this._guarded = proceed;
+            this._guard().hidden = false;
+            this._guard().querySelector("[data-guard-keep]").focus({ preventScroll: true });
+        },
+        _guard() {
+            return this._column.querySelector("[data-comment-guard]");
+        },
+        _keepDraft() {
+            this._guarded = null;
+            this._guard().hidden = true;
+            this._draft().focus({ preventScroll: true });
+        },
+        _discardDraft() {
+            const proceed = this._guarded;
+            this._guarded = null;
+            this._guard().hidden = true;
+            this._closeReplies();
+            if (!this._box().hidden) this._closeBox();
+            proceed();
+        },
+        // Previous and Next replace the whole preview, the box included.
+        _guardLeaving(event) {
+            const target = event.detail.target;
+            if (!target || target === this._column || !target.contains(this._root)) return;
+            if (!this._draft()) return;
+            event.preventDefault();
+            this._whenNoDraft(() => event.detail.issueRequest(true));
+        },
+    }));
 });
