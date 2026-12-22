@@ -59,13 +59,12 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort,
 )
+from freedom_ls.qa_helpers.management.commands.qa_create_learner_administration_scenario import (
+    _ensure_user,
+)
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
     _site_context,
-)
-from freedom_ls.qa_helpers.management.commands.qa_create_staff_administration_scenario import (
-    _ensure_user,
-    _require_superuser,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
@@ -74,6 +73,8 @@ from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
     deactivate_object_role,
 )
+
+SUPERUSER_EMAIL = "demodev@email.com"
 
 COHORT_A = "Agri Logistics Cohort"
 COHORT_B = "Bonded Warehouse Cohort"
@@ -161,6 +162,19 @@ SECOND_ADMIN = StaffSpec(
     "Mbeki",
 )
 STAFF: tuple[StaffSpec, ...] = (SAM, CHRIS, PAT, JO, OLIVE, CARA, SECOND_ADMIN)
+
+
+def _require_superuser(site: Site) -> User:
+    """The site's superuser, who grants every role the seed gives."""
+    superuser: User | None = User._base_manager.filter(
+        site=site, email=SUPERUSER_EMAIL, is_superuser=True
+    ).first()
+    if superuser is None:
+        raise click.ClickException(
+            f"Superuser {SUPERUSER_EMAIL} not found on {site.name}; "
+            "run create_demo_data first."
+        )
+    return superuser
 
 
 def _staff_grants(organisation: Organisation) -> Q:
