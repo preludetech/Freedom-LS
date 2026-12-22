@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import lxml.html
@@ -22,6 +23,7 @@ from freedom_ls.educator_interface.tests.helpers import (
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     LearnerFactory,
+    StaffMemberFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -747,6 +749,55 @@ def test_a_site_level_or_turned_off_row_offers_neither_state_action(
 
     assert _state_triggers(row, "deactivate") == []
     assert _state_triggers(row, "reactivate") == []
+
+
+@pytest.mark.django_db
+def test_a_turned_off_row_offers_edit_roles_while_a_changeable_role_is_held(
+    role_holder_client: Callable[[Organisation, str], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory(email="other@example.com")
+    _hold(user, "mark_moderator", organisation)
+    _turn_off(user, organisation)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
+
+    assert len(_state_triggers(row, "edit_roles")) == 1
+
+
+@pytest.mark.django_db
+def test_a_turned_off_row_with_no_role_offers_no_edit_roles(
+    role_holder_client: Callable[[Organisation, str], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory(email="other@example.com")
+    StaffMemberFactory(user=user, organisation=organisation)
+    _turn_off(user, organisation)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    row = _staff_member_row(_staff_document(client, organisation), "other@example.com")
+
+    assert _state_triggers(row, "edit_roles") == []
+
+
+@pytest.mark.django_db
+def test_a_turned_off_row_offers_no_edit_roles_for_a_role_the_viewer_cannot_change(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory(email="other@example.com")
+    _hold(user, "mark_moderator", organisation)
+    _turn_off(user, organisation)
+    viewer = UserFactory(staff=True)
+    _hold(viewer, "organisation_staff_roles_viewer", organisation)
+    _hold(viewer, "cohort_admin", CohortFactory(organisation=organisation))
+
+    row = _staff_member_row(
+        _staff_document(logged_in_client(viewer), organisation), "other@example.com"
+    )
+
+    assert _state_triggers(row, "edit_roles") == []
 
 
 @pytest.mark.django_db

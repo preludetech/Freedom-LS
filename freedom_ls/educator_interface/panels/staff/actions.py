@@ -134,8 +134,10 @@ __all__ = [
     "UnusablePersonError",
     "_organisation",
     "_refused",
+    "changeable_roles",
     "grantable_roles_for",
     "has_grantable_roles",
+    "holds_changeable_role",
     "role_entries_shown_to",
     "role_reach",
     "role_refusal_response",
@@ -213,6 +215,36 @@ def has_grantable_roles(ctx: PanelContext) -> bool:
     can() is false for a cohort admin, so the per-entry actions ask this
     instead and assign_role / deactivate_role re-check each target."""
     return bool(grantable_roles_for(ctx.request))
+
+
+def changeable_roles(request: HttpRequest) -> Changeable:
+    """The organisation roles the viewer may give, when they may see staff
+    roles, and the cohorts they may give both cohort roles on. Inactive
+    cohorts are in it, so a role on one can still be removed. An
+    organisation role the site's config leaves out is not in it."""
+    organisation = cast("OrganisationScopedRequest", request).organisation
+    config = get_role_config(organisation.site.name)
+    organisation_roles = (
+        frozenset(
+            grantable.role
+            for grantable in grantable_roles_for(request)
+            if grantable.cohorts is None and grantable.role in config
+        )
+        if may_see_staff_roles(request)
+        else frozenset()
+    )
+    cohorts = set.intersection(*(role_reach(request, role) for role in COHORT_ROLES))
+    return Changeable(organisation_roles, frozenset(cohorts))
+
+
+def holds_changeable_role(request: HttpRequest, entries: list[RoleEntry]) -> bool:
+    """Whether any of these roles is one the viewer may change."""
+    changeable = changeable_roles(request)
+    return any(
+        entry.role in changeable.organisation_roles
+        or not changeable.cohorts.isdisjoint(entry.cohorts)
+        for entry in entries
+    )
 
 
 #: The in-dialog message for each refusal the interface can show. NOT_PERMITTED is
@@ -342,24 +374,8 @@ class RoleChangeStepsMixin(PanelAction):
         raise NotImplementedError
 
     def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
-        """The organisation roles the viewer may give, when they may see staff
-        roles, and the cohorts they may give both cohort roles on. Inactive
-        cohorts are in it, so a role on one can still be removed. An
-        organisation role the site's config leaves out is not in it."""
-        config = get_role_config(_organisation(ctx).site.name)
-        organisation_roles = (
-            frozenset(
-                grantable.role
-                for grantable in grantable_roles_for(ctx.request)
-                if grantable.cohorts is None and grantable.role in config
-            )
-            if may_see_staff_roles(ctx.request)
-            else frozenset()
-        )
-        cohorts = set.intersection(
-            *(role_reach(ctx.request, role) for role in COHORT_ROLES)
-        )
-        return Changeable(organisation_roles, frozenset(cohorts))
+        """What the viewer may change anywhere in the organisation."""
+        return changeable_roles(ctx.request)
 
     def _dialog_title(self, ctx: PanelContext, user: User) -> str:
         return f"Edit roles for {user.display_name}"

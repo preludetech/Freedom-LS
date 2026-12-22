@@ -35,6 +35,7 @@ from freedom_ls.educator_interface.panels.common.tables import (
     FULL_NAME_SEARCH_FIELD,
     annotate_full_name,
 )
+from freedom_ls.educator_interface.panels.staff.actions import holds_changeable_role
 from freedom_ls.educator_interface.panels.staff.filters import (
     StaffRoleFilter,
     may_see_staff_roles,
@@ -162,6 +163,10 @@ class StaffDataTable(DataTable):
             row.is_site_level = row.pk in site_level_ids
             row.role_entries = staff_role_entries(row, site)
             row.shown_cohort_roles = shown_cohort_roles(row, site)
+            # A turned-off account can't be given a role, only lose one.
+            row.may_edit_roles = row.is_active or holds_changeable_role(
+                request, row.role_entries
+            )
             row.is_inactive = not any(m.is_active for m in row.member_rows)
         return page_obj
 

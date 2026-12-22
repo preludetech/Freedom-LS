@@ -3287,3 +3287,17 @@ def test_a_step_that_replaces_another_focuses_its_title(
     )
 
     assert _htmx_dialog_autofocus(response) == ["title"]
+
+
+@pytest.mark.django_db
+def test_a_role_can_be_removed_from_a_turned_off_account(
+    admin_client: Client, organisation: Organisation
+) -> None:
+    user = _staff_member_holding("mark_moderator", organisation)
+    User.objects.filter(pk=user.pk).update(is_active=False)
+
+    response = _edit_roles(
+        admin_client, organisation, user, **_review_fields({"mark_moderator": "0"})
+    )
+
+    assert (response.status_code, _active_roles(user)) == (204, set())

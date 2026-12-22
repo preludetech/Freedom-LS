@@ -179,6 +179,8 @@ opens its quick view.
   ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
   place. In the last column Edit roles comes first, then Deactivate or Reactivate staff member,
   and each names its object.
+- The row of someone whose account is turned off shows Edit roles while they hold a role the viewer
+  can change, so the role can be taken away. Giving them a role is refused.
 - Who added a role, and when, is in the staff member's quick view, not the row.
 - A cohort's Staff list shows every role that reaches the cohort, one row per person, and edits
   only cohort roles. The row names the person's cohort role on the cohort first, then each
@@ -194,8 +196,8 @@ opens its quick view.
   Cohort viewer", with no role description or scope.
 - The role screen needs JavaScript; Add staff member's email and search step does not.
 - With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
-  The person then presses a match, or Next for a typed address. The dialog has no hidden first
-  submit.
+  The person then presses a match, or Next for a typed address. The email step has no hidden
+  first submit.
 - Someone whose own change leaves them no staff role lands on the site home page with a short
   message that they no longer have staff access, never on an educator URL that now answers 404.
 - Deactivating or reactivating a registration shows no success message, with or without
