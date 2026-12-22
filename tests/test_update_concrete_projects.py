@@ -291,6 +291,13 @@ def test_qa_cell_names_do_qa_project_root_mode(spelled: str) -> None:
     assert spelled in COMMAND.read_text()
 
 
+def test_gate_starts_in_the_background_before_the_qa_walk() -> None:
+    step_4 = section(COMMAND.read_text(), "## Step 4: Integrate")
+
+    assert "`run_in_background`" in step_4
+    assert step_4.index("Start the gate") < step_4.index("## QA in the concrete")
+
+
 def test_command_never_uses_diffsettings() -> None:
     fragments = code_fragments(COMMAND.read_text())
 

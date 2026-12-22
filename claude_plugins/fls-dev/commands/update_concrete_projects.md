@@ -176,10 +176,10 @@ Before a cell, apply Resume (below). Then, for `<p>` the project path:
 1. Read the upgrade notes of every spec in the cell and merge them: a flag is set when any spec sets it, and each `changed_*` list is the union. Where two specs change the same thing, the later one's notes win. A sync cell has no notes: read `git diff --stat <submodule-sha>..<target>` instead, and set each flag the changed files call for.
 2. Follow `concrete_spec_integration.md` once for the whole cell, with `<project-root>` set to `<p>`, `<spec-commit>` set to `<target>`, `<fls-done>` set to `<fls-done>` and the merged notes from item 1, up to but not including the test run in 3i. Its 3c keeps the `fetch` line and replaces the `checkout` line with `claude_plugins/fls-dev/scripts/concrete_pointer_move.sh <p> <target>`. Make every project change the notes ask for (breaking changes and manual steps) here, before the gate.
 3. Apply this cell's approved removals as `## Workaround removal` describes.
-4. Run the portable contract test set from `concrete_spec_integration.md` with `-rf` appended, so failing node ids are listed. This gate runs with the approved removals applied.
-5. Compare the failing ids with the project's baseline ids. An id not in the baseline is new. Re-run the new ids once, together, and keep as new only those that fail again. This one re-run is the whole flake allowance.
-6. A new id, or a file, that an approved removal touched means that removal is still needed: revert it as `## Workaround removal` says and re-run the gate. If any id is then still new, or any resource step errored, the cell fails. Follow `## Failure handling`: the failure is fixed, in FLS or in the project, and the cell retries.
-7. When any spec in the cell has a `3*. frontend_qa.md` in its done directory, follow `## QA in the concrete project`. A QA bug fails the cell: follow `## Failure handling`.
+4. Start the gate: the portable contract test set from `concrete_spec_integration.md` with `-rf` appended, so failing node ids are listed, as one Bash call with `run_in_background`. It runs with the approved removals applied.
+5. While the gate runs, follow `## QA in the concrete project` when any spec in the cell has a `3*. frontend_qa.md` in its done directory. The gate uses the test database and the walk the dev database, so they do not disturb each other. Until both have finished, change nothing in `<p>`: an edit would leave the gate's result describing neither tree. A gate that finishes first waits for the walk, failures included, so one round of fixes covers both.
+6. Read the gate. An id not in the project's baseline is new. Re-run the new ids once, together, and keep as new only those that fail again. This one re-run is the whole flake allowance. A new id, or a file, that an approved removal touched means that removal is still needed: revert it as `## Workaround removal` says and re-run the gate.
+7. The cell passes when the gate has no new id and the walk no bug. Otherwise, or when a resource step errored in item 2, it fails: take every gate failure and QA bug together through `## Failure handling`, where each is fixed, in FLS or in the project, and the cell retries. A retry runs the full gate again, but walks only the plan's steps that failed and those showing a page the fix changed.
 8. Run 3j: `git -C <p> add -A`, then `uv run --directory <p> git commit -m "Update FLS: <spec>, <spec>, …"` naming every spec in the cell, with the body 3j gives. Name every one: Step 2 reads these subjects to decide what is still pending. A sync cell's subject is `Update FLS: final sync to origin/main <target>`. Approved removals are part of the staged tree.
 9. Record the project's new last good: `git -C <p> rev-parse HEAD`.
 10. Write the cell result file.
@@ -275,9 +275,11 @@ One line per workaround: `path:line | what it works around | evidence line | rem
 
 ## Failure handling
 
-A cell fails when a resource step errors or the gate has a new failure. Work in this order.
+A cell fails when a resource step errors, the gate has a new failure or the walk finds a bug. Work in this order, with all of the cell's failures at once.
 
-**Evidence, then rollback.** Before touching anything, capture the step and command that failed, the last 30 lines of its output, the new failing node ids, and `git -C <p> diff --stat` of the integration. Replace every line matching `KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL` with `[redacted]` before the evidence is written anywhere, and say in the report that lines were redacted when any were. Then roll back:
+**Evidence.** Before touching anything, capture the step and command that failed, the last 30 lines of its output, the new failing node ids, and `git -C <p> diff --stat` of the integration. Replace every line matching `KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL` with `[redacted]` before the evidence is written anywhere, and say in the report that lines were redacted when any were.
+
+**Rollback or in place.** With a `recorded` or `resumed` baseline, the ids that failed at last good are already known. So classify the failures now and make each project fix in place, on the integrated tree, with no rollback. Roll back first in every other case: the baseline is `lazy`, a resource step errored, a failure needs an FLS fix, or a failure survived its fix in place. To roll back:
 
 ```
 claude_plugins/fls-dev/scripts/concrete_rollback.sh <p> <last-good-sha>
@@ -285,7 +287,7 @@ claude_plugins/fls-dev/scripts/concrete_rollback.sh <p> <last-good-sha>
 
 `<last-good-sha>` is the project's last good. Then run `uv run --directory <p> python manage.py migrate --check`. The Rollback section's closing test run is skipped: the check below re-runs the only ids that matter at last good.
 
-**Baseline check.** Every source takes this step. A lazy baseline has never run the set, and a reused one can behave differently on an identical tree through `.env`, local services or the venv. So re-run the new failing ids at last good, now that the rollback put the project there, in one `pytest <id> <id> … -rf` call. An id that fails there too is pre-existing: add it to the baseline file's `ids:` and retry the cell. That retry does not count as the fix attempt. An id that last good does not have (a test the spec added) is new, not pre-existing. Classify only the ids that pass at last good or do not exist there.
+**Baseline check.** Every rollback for a failed test takes this step, whatever the baseline's source. A lazy baseline has never run the set, and a reused one can behave differently on an identical tree through `.env`, local services or the venv. So re-run the new failing ids at last good, now that the rollback put the project there, in one `pytest <id> <id> … -rf` call. An id that fails there too is pre-existing: add it to the baseline file's `ids:` and retry the cell. That retry does not count as the fix attempt. An id that last good does not have (a test the spec added) is new, not pre-existing. Classify only the ids that pass at last good or do not exist there.
 
 Print a stop card: project, spec, step, failing ids, diff stat, class and proposed action.
 
@@ -300,7 +302,7 @@ Print a stop card: project, spec, step, failing ids, diff stat, class and propos
 - An environment failure is fixed once: `npm --prefix <p> install` for `node_modules`, or tell the operator the database is unreachable. The cell then retries, and that retry does not count as the fix attempt.
 - Stale project code is fixed in the project. It is never left as a line in the report for the operator to fix.
 
-**Project fix.** Fixing the project's stale code is the run's job, not the operator's. The rollback put the project at last good, so run the cell again from its item 2 and change the project code before the gate:
+**Project fix.** Fixing the project's stale code is the run's job, not the operator's. After a rollback, run the cell again from its item 2 and make the fix before the gate. In place, make the fix and run the cell again from its item 4:
 
 - The spec's `upgrade_notes.md` says what to change. Re-check that every breaking change and manual step was applied, then search the project for every other use of what the spec removed, renamed or now requires.
 - Update the project's tests that assert the old behaviour.
