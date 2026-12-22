@@ -303,7 +303,7 @@ def test_delivery_schedules_quizzes_carry_their_settings(mock_site_context):
     assert page_sizes == [3, 3]
     assert final.strategy == FormStrategy.QUIZ
     assert final.quiz_pass_percentage == 50
-    assert final.quiz_show_incorrect is True
+    assert final.quiz_show_incorrect is False
 
 
 def test_delivery_schedules_reads_as_real_content(mock_site_context):

@@ -695,7 +695,10 @@ _FINAL_ASSESSMENT_PAGE = (
 
 
 def ensure_delivery_schedules_course(site: Site) -> Course:
-    """A course of a topic, a quiz, a topic and a quiz, both quizzes showing incorrect answers."""
+    """A course of a topic, a quiz, a topic and a quiz.
+
+    The first quiz shows incorrect answers and the second hides them.
+    """
     slug = DELIVERY_SCHEDULES_SLUG
     course = _ensure_course(
         site,
@@ -720,7 +723,7 @@ def ensure_delivery_schedules_course(site: Site) -> Course:
         "Final Assessment",
         FormStrategy.QUIZ,
         quiz_pass_percentage=50,
-        quiz_show_incorrect=True,
+        quiz_show_incorrect=False,
         max_attempts=0,
         retry_wait_minutes=[],
     )
