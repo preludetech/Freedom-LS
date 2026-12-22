@@ -97,6 +97,27 @@ class TestViewOnly:
         assert response.status_code == 200
         assert "Acme" in response.content.decode()
 
+    def test_the_change_page_offers_no_link_to_the_refused_permissions_page(
+        self, staff_client: Client
+    ) -> None:
+        """The page used to offer an Object permissions button that only bounced
+        the reader to the admin index."""
+        organisation = OrganisationFactory()
+        permissions_url = reverse(
+            "admin:freedom_ls_organisations_organisation_permissions",
+            args=[organisation.pk],
+        )
+        history_url = reverse(
+            "admin:freedom_ls_organisations_organisation_history",
+            args=[organisation.pk],
+        )
+
+        response = staff_client.get(reverse(CHANGE_URL_NAME, args=[organisation.pk]))
+
+        content = response.content.decode()
+        assert history_url in content
+        assert permissions_url not in content
+
     def test_the_changelist_lists_organisations(self, staff_client: Client) -> None:
         OrganisationFactory(name="Acme")
 

@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from django.contrib import admin
+from django.contrib.admin import AdminSite
 from django.http import HttpRequest
 from django.utils.html import format_html_join
 
@@ -35,6 +36,13 @@ class OrganisationAdmin(GuardedSiteAwareModelAdmin):
     # needs to manually load this model's guardian object-permissions page in the
     # browser and confirm it renders correctly under the unfold theme before this
     # comment can be removed.
+
+    def __init__(self, model: type[Organisation], admin_site: AdminSite) -> None:
+        super().__init__(model, admin_site)
+        # guardian's change-page template always draws an "Object permissions"
+        # button. The permissions page needs change permission, which is refused
+        # here, so use the plain change page.
+        self.change_form_template = "admin/change_form.html"
 
     @admin.display(description="Related")
     def contributed_summaries(self, obj: Organisation) -> str:
