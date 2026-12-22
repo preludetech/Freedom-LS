@@ -177,7 +177,8 @@ opens its quick view.
 
 - On the Staff table, the Roles cell lists organisation roles by name, then one line per cohort
   ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
-  place. Edit roles and Deactivate staff member take the last column, and each names its object.
+  place. In the last column Edit roles comes first, then Deactivate or Reactivate staff member,
+  and each names its object.
 - Who added a role, and when, is in the staff member's quick view, not the row.
 - A cohort's Staff list shows every role that reaches the cohort, one row per person, and edits
   only cohort roles. The row names the person's cohort role on the cohort first, then each
@@ -188,7 +189,10 @@ opens its quick view.
 - In Edit roles, a cohort role is taken away with "No role", the last option of its select. Cohort
   roles the viewer may see but not change follow under "Cohort roles you can't change", as
   "Cohort A, Cohort viewer" lines, with a sentence naming who can change them.
-- A role confirm dialog states the role's description and its scope, and nothing more.
+- The review step of Edit roles and Add staff member states each change as a line under "Will be
+  added" or "Will be deactivated": an organisation role by its name, a cohort role as "Cohort A,
+  Cohort viewer", with no role description or scope.
+- The role screen needs JavaScript; Add staff member's email and search step does not.
 - With JavaScript off, Enter in Add staff member's email field runs Search and lists the matches.
   The person then presses a match, or Next for a typed address. The dialog has no hidden first
   submit.
