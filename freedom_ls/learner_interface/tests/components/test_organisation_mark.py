@@ -108,6 +108,17 @@ def test_raised_mark_ring_is_thin(mock_site_context):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("field_name", ["logo", "profile_logo"])
+def test_a_raised_logo_nearly_fills_its_circle(mock_site_context, field_name):
+    """Wide padding inside a raised circle reads as a thick white border."""
+    organisation = OrganisationFactory(**{field_name: _gif("image.gif")})
+
+    result = _render(organisation, 'size="lg" raised="true"')
+
+    assert "object-contain p-[2%]" in result
+
+
+@pytest.mark.django_db
 def test_flat_mark_has_a_border_ring(mock_site_context):
     organisation = OrganisationFactory(name="Acme Academy")
 

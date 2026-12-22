@@ -19,15 +19,16 @@ Params:
     lg (the course page organisation card and the course card avatar that
     overlaps the card header)
   raised — swaps the hairline border for a thin surface-coloured ring and a
-    shadow, so the circle stands off a coloured surface it overlaps
+    shadow, so the circle stands off a coloured surface it overlaps. The logo
+    gets almost no padding, or the white around it reads as a thick border
   class — extra classes merged onto the circle
 {% endcomment %}
 <span data-testid="organisation-mark"
       class="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface {% if raised %}ring-2 ring-surface shadow-md{% else %}ring-1 ring-border{% endif %} {% if size == 'lg' %}size-12 text-lg{% elif size == 'md' %}size-10 text-base{% else %}size-8 text-sm{% endif %} {{ class }}">
     {% if organisation.profile_logo %}
-        <img src="{{ organisation.profile_logo.url }}" alt="" class="size-full object-contain p-[8%]" />
+        <img src="{{ organisation.profile_logo.url }}" alt="" class="size-full object-contain {% if raised %}p-[2%]{% else %}p-[8%]{% endif %}" />
     {% elif organisation.logo %}
-        <img src="{{ organisation.logo.url }}" alt="" class="size-full object-contain p-1" />
+        <img src="{{ organisation.logo.url }}" alt="" class="size-full object-contain {% if raised %}p-[2%]{% else %}p-1{% endif %}" />
     {% elif organisation.initials %}
         <span aria-hidden="true"
               class="flex size-full select-none items-center justify-center bg-surface-2 font-semibold text-on-surface">
