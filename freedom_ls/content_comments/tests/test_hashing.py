@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from django.utils import timezone
 
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_engine.factories import (
+    CourseCategoryFactory,
     CourseFactory,
     TopicFactory,
 )
@@ -26,7 +28,12 @@ from freedom_ls.form_engine.factories import (
     FormQuestionFactory,
     QuestionOptionFactory,
 )
-from freedom_ls.form_engine.models import Form, FormContent, FormQuestion
+from freedom_ls.form_engine.models import (
+    Form,
+    FormContent,
+    FormQuestion,
+    FormStrategy,
+)
 from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.django_db
@@ -60,6 +67,51 @@ def test_changing_a_hashed_field_of_a_topic_or_course_changes_the_hash(
     setattr(anchor, field, "Something else entirely")
 
     assert content_hash(anchor) != before
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("learning_outcomes", ["Give feedback"]),
+        ("difficulty", "advanced"),
+        ("estimated_duration", timedelta(hours=9)),
+        ("time_limit_days", 9),
+        ("price_kind", "free"),
+        ("price_amount", Decimal("9.5")),
+        ("price_sale_amount", Decimal("8.5")),
+        ("price_sale_ends_on", date(2030, 1, 1)),
+        ("price_low_amount", Decimal("7.5")),
+        ("price_high_amount", Decimal("10.5")),
+        ("price_currency", "ZAR"),
+        ("price_tax_note", "Including VAT"),
+    ],
+)
+def test_changing_a_detail_the_course_page_shows_changes_the_hash(
+    mock_site_context, field, value
+):
+    course = CourseFactory()
+    before = content_hash(course)
+
+    setattr(course, field, value)
+
+    assert content_hash(course) != before
+
+
+def test_changing_a_courses_dashboard_category_changes_the_hash(mock_site_context):
+    course = CourseFactory()
+    before = content_hash(course)
+
+    course.dashboard_category = CourseCategoryFactory()
+
+    assert content_hash(course) != before
+
+
+def test_a_price_hashes_the_same_before_and_after_it_is_stored(mock_site_context):
+    course = CourseFactory(
+        price_kind="fixed", price_amount=Decimal("49"), price_currency="USD"
+    )
+
+    assert content_hash(_fresh(course)) == content_hash(course)
 
 
 def test_moving_text_between_fields_changes_the_hash(mock_site_context):
@@ -131,6 +183,54 @@ def test_changing_what_a_form_page_shows_changes_the_hash(
     changed.save()
 
     assert content_hash(_fresh(quiz[anchor_index])) != before
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("quiz_pass_percentage", 99),
+        ("time_limit_minutes", 99),
+        ("max_attempts", 9),
+        ("retry_wait_minutes", [9]),
+        ("quiz_show_incorrect", True),
+        ("submit_on_exit", True),
+        ("disturbance", "auto_fail"),
+        ("shuffle_pages", True),
+        ("shuffle_questions", True),
+        ("shuffle_options", True),
+    ],
+)
+def test_changing_a_quiz_setting_changes_the_hash(mock_site_context, field, value):
+    quiz = FormFactory(strategy=FormStrategy.QUIZ)
+    before = content_hash(quiz)
+
+    setattr(quiz, field, value)
+
+    assert content_hash(quiz) != before
+
+
+@pytest.mark.parametrize("anchor_index", [0, 1], ids=["form", "page"])
+def test_changing_a_pages_draw_or_condition_changes_the_hash(
+    mock_site_context, anchor_index
+):
+    form, page, _question, _option = _quiz_page()
+    earlier = FormQuestionFactory(
+        form_page=FormPageFactory(form=form, order=1), question="Do you manage people?"
+    )
+    anchor = (form, page)[anchor_index]
+    hashes = [content_hash(_fresh(anchor))]
+
+    page.draw = 1
+    page.save()
+    hashes.append(content_hash(_fresh(anchor)))
+    page.condition_option = QuestionOptionFactory(question=earlier, text="Yes")
+    page.save()
+    hashes.append(content_hash(_fresh(anchor)))
+    earlier.question = "Do you lead a team?"
+    earlier.save()
+    hashes.append(content_hash(_fresh(anchor)))
+
+    assert len(set(hashes)) == len(hashes)
 
 
 def test_changing_a_text_item_changes_the_page_hash(mock_site_context):
