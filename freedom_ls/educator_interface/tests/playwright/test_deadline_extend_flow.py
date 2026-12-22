@@ -1,5 +1,6 @@
 """Staff extend a learner's time limit from the learner course page and the new deadline
-shows, with no horizontal overflow at any viewport with the dialog open."""
+shows, with no horizontal overflow at any viewport with the dialog open. Extending from
+the panel's header leaves focus on the header button once the panel has refreshed."""
 
 from __future__ import annotations
 
@@ -74,3 +75,16 @@ def test_staff_extend_the_time_limit_by_five_days(
             "cell", name="5 days", exact=True
         )
     ).to_be_visible()
+
+    header_trigger = page.locator(
+        "#learner_course_deadlines-table-actions"
+    ).get_by_role("link", name="Extend deadline")
+    header_trigger.evaluate("(link) => link.setAttribute('data-before-refresh', '')")
+    header_trigger.click()
+    modal.get_by_label("Days to add").fill("2")
+    modal.get_by_role("button", name="Extend deadline").click()
+    expect(modal).to_be_hidden()
+    expect(
+        page.locator("[data-before-refresh]"), "the refresh replaces the header button"
+    ).to_have_count(0)
+    expect(header_trigger, "focus returns to the new header button").to_be_focused()

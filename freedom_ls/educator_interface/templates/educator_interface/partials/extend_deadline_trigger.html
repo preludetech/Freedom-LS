@@ -1,0 +1,6 @@
+{% comment %}
+The Deadlines panel's Extend deadline button. Context: action_url, label and variant.
+A refresh of the panel replaces the button, and htmx gives focus back to the element
+with the same id, so the id keeps focus on it after its dialog closes.
+{% endcomment %}
+<c-panel-button-header id="extend-deadline-trigger" url="{{ action_url }}" label="{{ label }}" variant="{{ variant }}" />

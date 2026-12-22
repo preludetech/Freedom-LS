@@ -9,8 +9,13 @@ import pytest
 from django.http import HttpRequest
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.factories import (
+    CourseFactory,
+    CoursePartFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_interface.player_state import (
     PLAYER_STATE_HEADER,
@@ -40,7 +45,7 @@ def _boosted_request(
     headers = {
         "HX-Request": "true",
         "HX-Current-URL": f"http://testserver{_item_url(course, left)}",
-        PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+        PLAYER_STATE_HEADER: player_state(course, record, OutlineMode.FULL),
     }
     headers.update(overrides)
     return RequestFactory().generic(method, _item_url(course, 2), headers=headers)
@@ -55,18 +60,46 @@ def course_and_record(mock_site_context) -> tuple[Course, CourseProgress]:
 
 @pytest.mark.django_db
 def test_player_state_names_the_record_and_the_outline_mode(course_and_record):
-    _, record = course_and_record
+    course, record = course_and_record
 
-    assert player_state(record, OutlineMode.FULL) == f"{record.pk}:full"
-    assert player_state(record, OutlineMode.PAUSED) == f"{record.pk}:paused"
+    full = player_state(course, record, OutlineMode.FULL)
+    paused = player_state(course, record, OutlineMode.PAUSED)
+
+    assert full.startswith(f"{record.pk}:full:")
+    assert paused.startswith(f"{record.pk}:paused:")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["insert", "retire", "move_into_part"])
+def test_player_state_changes_when_the_outlines_rows_change(mock_site_context, change):
+    course: Course = CourseFactory()
+    part = CoursePartFactory()
+    topic = TopicFactory()
+    course.items.create(child=part, order=0)
+    part.items.create(child=TopicFactory(), order=0)
+    placement = course.items.create(child=topic, order=1)
+    record: CourseProgress = CourseProgressFactory(course=course)
+    before = player_state(Course.objects.get(pk=course.pk), record, OutlineMode.FULL)
+
+    if change == "insert":
+        course.items.create(child=TopicFactory(), order=2)
+    elif change == "retire":
+        topic.retired_at = timezone.now()
+        topic.save()
+    else:
+        placement.delete()
+        part.items.create(child=topic, order=1)
+
+    after = player_state(Course.objects.get(pk=course.pk), record, OutlineMode.FULL)
+    assert after != before
 
 
 @pytest.mark.django_db
 def test_player_state_headers_is_json_carrying_the_player_state(course_and_record):
-    _, record = course_and_record
+    course, record = course_and_record
 
-    assert json.loads(player_state_headers(record, OutlineMode.ENDED)) == {
-        PLAYER_STATE_HEADER: player_state(record, OutlineMode.ENDED)
+    assert json.loads(player_state_headers(course, record, OutlineMode.ENDED)) == {
+        PLAYER_STATE_HEADER: player_state(course, record, OutlineMode.ENDED)
     }
 
 

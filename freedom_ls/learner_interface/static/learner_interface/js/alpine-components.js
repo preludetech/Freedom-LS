@@ -33,17 +33,31 @@ function clearControlsBusy(region) {
     region?.removeAttribute("aria-busy");
 }
 
+// How long a pressed control waits for its navigation. No event says the browser
+// dropped one (the Stop button, a lost connection), so a page still here after this
+// long takes presses again.
+const LEAVE_TIMEOUT_MS = 10000;
+
+function stopLeaving(owner, region) {
+    clearTimeout(owner.leavingTimer);
+    owner.leaving = false;
+    clearControlsBusy(region);
+}
+
 // A page that leaves on a press sends it once. The first press marks the control
-// busy and sets `owner.leaving`; a repeat is cancelled. Returns whether the press
-// went ahead.
-function startLeaving(owner, event, control, region) {
+// busy and sets `owner.leaving`; a repeat is cancelled until LEAVE_TIMEOUT_MS has
+// passed. `onStay` runs when the page turns out not to have left.
+function startLeaving(owner, event, control, region, onStay) {
     if (owner.leaving) {
         event.preventDefault();
-        return false;
+        return;
     }
     owner.leaving = true;
     setControlBusy(control, region);
-    return true;
+    owner.leavingTimer = setTimeout(() => {
+        stopLeaving(owner, region);
+        onStay?.();
+    }, LEAVE_TIMEOUT_MS);
 }
 
 // A page restored from the back/forward cache is the page the learner left
@@ -51,8 +65,7 @@ function startLeaving(owner, event, control, region) {
 function clearBusyWhenRestored(owner, region) {
     return (event) => {
         if (!event.persisted) return;
-        owner.leaving = false;
-        clearControlsBusy(region);
+        stopLeaving(owner, region);
     };
 }
 
@@ -63,6 +76,10 @@ document.addEventListener("alpine:init", () => {
     // does not fire for it — the warning is only meant to catch accidental
     // leaves (closing the tab, typing a new URL).
     let runnerNavigating = false;
+
+    function armUnloadGuard() {
+        runnerNavigating = false;
+    }
 
     const PRESENCE_EVENTS = [
         "pointermove",
@@ -201,25 +218,21 @@ document.addEventListener("alpine:init", () => {
     // Focus: after an outline link swaps the player, focuses #main-content so a
     // keyboard or screen-reader user lands on the new page. Previous, Next and
     // mark-complete keep the focus handling they already have; only a request
-    // that began inside the outline moves it. Whether a request began in the
-    // outline is read when it starts, for the same reason.
+    // that began inside the outline moves it. Whether a player request began in the
+    // outline is read when it starts, for the same reason, and its XHR is kept so
+    // that no other request on the page (a badge poll) stands in for it.
     Alpine.data("playerSteps", () => ({
-        fromOutline: false,
+        outlineXhr: null,
         requestXhr: null,
         _inPlayerNav(elt) {
             return Boolean(elt && elt.closest && elt.closest('[hx-sync="#player-status:drop"]'));
         },
-        rememberOutlineStep(event) {
-            const source = event.detail ? event.detail.elt : null;
-            this.fromOutline = Boolean(
-                source &&
-                    source.closest &&
-                    source.closest('#course-toc-region, nav[aria-label="Reference topics"]'),
-            );
+        _inOutline(elt) {
+            return Boolean(elt.closest('#course-toc-region, nav[aria-label="Reference topics"]'));
         },
         markBusy(event) {
-            this.rememberOutlineStep(event);
             if (!this._inPlayerNav(event.detail.elt)) return;
+            this.outlineXhr = this._inOutline(event.detail.elt) ? event.detail.xhr : null;
             this.requestXhr = event.detail.xhr;
             // The control that sent the request: a form's submitter, else the element itself.
             const triggering = event.detail.requestConfig?.triggeringEvent;
@@ -234,9 +247,9 @@ document.addEventListener("alpine:init", () => {
             clearControlsBusy(document.getElementById("interface-main"));
             this.$el.textContent = "";
         },
-        focusMainAfterOutlineStep() {
-            if (!this.fromOutline) return;
-            this.fromOutline = false;
+        focusMainAfterOutlineStep(event) {
+            if (!this.outlineXhr || event.detail.xhr !== this.outlineXhr) return;
+            this.outlineXhr = null;
             const main = document.getElementById("main-content");
             if (main) main.focus({ preventScroll: true });
         },
@@ -434,6 +447,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("examRunnerForm", makeConfirmDialog({
         submitting: false,
         leaving: false,
+        leavingTimer: null,
         answeredCount: 0,
         _answeredBase: 0,
         _formEl: null,
@@ -473,7 +487,7 @@ document.addEventListener("alpine:init", () => {
                 // Busy is set on the submit event, not on the click: a click the
                 // browser's own validation or the checkbox gate above stops would
                 // leave the button busy with nothing navigating.
-                startLeaving(this, event, event.submitter, this._formEl);
+                startLeaving(this, event, event.submitter, this._formEl, armUnloadGuard);
             };
             if (this._formEl) {
                 this._formEl.addEventListener("input", this._recompute);
@@ -509,6 +523,7 @@ document.addEventListener("alpine:init", () => {
                 window.removeEventListener("pageshow", this._onPageShow);
                 this._onPageShow = null;
             }
+            clearTimeout(this.leavingTimer);
             this._closeDialog();
         },
 
@@ -600,7 +615,7 @@ document.addEventListener("alpine:init", () => {
         // new tab or window, or downloads it, leaves this page usable.
         markBusy(event) {
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            startLeaving(this, event, event.currentTarget, this._formEl);
+            startLeaving(this, event, event.currentTarget, this._formEl, armUnloadGuard);
         },
 
         // Guard against double-submit on slow networks.
@@ -1273,6 +1288,7 @@ document.addEventListener("alpine:init", () => {
     // the Sign button busy here and a second press sends nothing.
     Alpine.data("declarationErrors", () => ({
         leaving: false,
+        leavingTimer: null,
         _onPageShow: null,
         init() {
             this._onPageShow = clearBusyWhenRestored(
@@ -1283,6 +1299,7 @@ document.addEventListener("alpine:init", () => {
         },
         destroy() {
             window.removeEventListener("pageshow", this._onPageShow);
+            clearTimeout(this.leavingTimer);
         },
         markBusy(event) {
             startLeaving(this, event, event.submitter, document.getElementById("interface-main"));

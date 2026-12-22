@@ -938,6 +938,9 @@ BUSY_CONTROLS = """() => [...document.querySelectorAll("[data-busy]")].map(
     (el) => el.dataset.testid ?? el.getAttribute("aria-label") ?? el.textContent.trim(),
 )"""
 
+# How long the runner waits for a pressed control's navigation before it takes presses again.
+LEAVE_TIMEOUT_MS = 10_000
+
 PAGESHOW_RESTORED = """(persisted) => window.dispatchEvent(
     new PageTransitionEvent("pageshow", {persisted}),
 )"""
@@ -953,8 +956,10 @@ def test_runner_controls_show_a_busy_state_and_press_once(
     A repeat press does nothing, and a page restored from the back/forward cache
     shows no busy state. Chromium does not cache these pages (they are served
     no-store), so the restore is a dispatched `pageshow` with `persisted` set.
+    A navigation the learner stops leaves the page usable again after a while.
     """
     page = logged_in_page
+    page.clock.install()
     survey = _two_page_survey_course()
     register_user_for_course(survey, logged_in_user)
     posts: list[str] = []
@@ -999,6 +1004,14 @@ def test_runner_controls_show_a_busy_state_and_press_once(
     expect(previous.locator("[data-loading-label]")).to_be_visible()
     expect(page.locator("#runner-page-form")).to_have_attribute("aria-busy", "true")
     dot.click()
+    assert page.evaluate(BUSY_CONTROLS) == ["runner-previous-button"]
+
+    # The navigation never happened and the page is still here, as after the browser's
+    # Stop button: the controls take a press again.
+    page.clock.fast_forward(LEAVE_TIMEOUT_MS)
+    assert page.evaluate(BUSY_CONTROLS) == []
+    expect(page.locator("#runner-page-form")).not_to_have_attribute("aria-busy", "true")
+    previous.click()
     assert page.evaluate(BUSY_CONTROLS) == ["runner-previous-button"]
 
     # A page restored from the cache shows no busy state and takes a press again;

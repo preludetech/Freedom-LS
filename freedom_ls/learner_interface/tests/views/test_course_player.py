@@ -6033,7 +6033,7 @@ def _step_headers(
     headers = {
         "HX-Request": "true",
         "HX-Current-URL": f"http://testserver{_step_url(course, left)}",
-        PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+        PLAYER_STATE_HEADER: player_state(course, record, OutlineMode.FULL),
     }
     headers.update(overrides)
     return headers
@@ -6256,6 +6256,44 @@ class TestPartialStep:
 
         assert not _row_ids(page)
 
+    def test_a_step_after_the_course_content_changed_returns_the_full_page(
+        self, step_course
+    ):
+        course, user, client = step_course
+        _complete_all(course, user)
+        client.get(_step_url(course, 1))
+        headers = _step_headers(course, user, 1)
+        course.items.create(child=TopicFactory(), order=3)
+
+        page = _step_page(client.get(_step_url(course, 2), headers=headers))
+
+        assert page.cssselect("#course-toc-region")
+
+    def test_a_step_that_submits_a_left_sitting_returns_the_full_page(
+        self, mock_site_context
+    ):
+        """Submitting the sitting unlocks the item after the form, a row the step
+        would not send."""
+        course: Course = CourseFactory()
+        form = FormFactory(submit_on_exit=True)
+        course.items.create(child=TopicFactory(), order=0)
+        course.items.create(child=form, order=1)
+        course.items.create(child=TopicFactory(), order=2)
+        user = UserFactory()
+        register_user_for_course(course, user)
+        client = Client()
+        client.force_login(user)
+        _complete_topic(course, user, course.viewable_items()[0])
+        client.get(_step_url(course, 1))
+        form_attempt(course, user, form)
+
+        page = _step_page(
+            client.get(_step_url(course, 2), headers=_step_headers(course, user, 1))
+        )
+
+        [unlocked] = page.cssselect("#course-toc-region #outline-row-3")
+        assert unlocked.cssselect(f'a[href="{_step_url(course, 3)}"]')
+
     def test_a_locked_item_redirects_instead_of_returning_rows(
         self, gated_course, gated_learner, client
     ):
@@ -6270,7 +6308,7 @@ class TestPartialStep:
             headers={
                 "HX-Request": "true",
                 "HX-Current-URL": f"http://testserver{_gated_item_url(1)}",
-                PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+                PLAYER_STATE_HEADER: player_state(course, record, OutlineMode.FULL),
             },
         )
 
@@ -6298,7 +6336,7 @@ class TestPartialStep:
 
         page = _step_page(response)
 
-        state = player_state(record, OutlineMode.FULL)
+        state = player_state(course, record, OutlineMode.FULL)
         for scope in ("#interface-main", "#course-toc-region"):
             [nav] = [
                 e

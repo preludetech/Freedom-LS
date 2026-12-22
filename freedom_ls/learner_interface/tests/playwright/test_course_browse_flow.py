@@ -31,6 +31,7 @@ from pytest_django.live_server_helper import LiveServer
 from django.apps import apps
 from django.contrib.sites.models import Site
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
@@ -1925,7 +1926,11 @@ def test_a_player_control_shows_busy_until_its_request_ends(
 def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
     live_server: LiveServer, logged_in_page: Page, logged_in_user: User
 ) -> None:
-    """The pressed outline link pulses while its step loads, and the state clears on arrival."""
+    """The pressed outline link pulses while its step loads, and the state clears on arrival.
+
+    Focus then lands on the main content, even when another htmx request on the page
+    started and ended during the step.
+    """
     page = logged_in_page
     course = _outline_course(logged_in_user)
     page.set_viewport_size({"width": 1280, "height": 900})
@@ -1942,8 +1947,13 @@ def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
     expect(link).to_have_attribute("data-busy", "")
     expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
 
+    page.evaluate(
+        """(url) => htmx.ajax("GET", url, {target: "#player-status", swap: "none"})""",
+        f"{live_server.url}{reverse('learner_interface:courses')}",
+    )
     held[0].continue_()
     expect(page.get_by_role("heading", name="Topic Three", level=1)).to_be_visible()
+    expect(page.locator("#main-content")).to_be_focused()
     expect(page.locator("[data-busy]")).to_have_count(0)
     expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
     expect(page.locator("#player-status")).to_have_text("")

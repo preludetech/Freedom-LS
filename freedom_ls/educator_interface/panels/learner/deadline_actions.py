@@ -381,6 +381,7 @@ class ExtendDeadline(DeadlineActionMixin):
     loading_text = "Extending…"
     confirm_variant = "primary"
     template_name = "educator_interface/modal/deadline_extend.html"
+    trigger_template_name = "educator_interface/partials/extend_deadline_trigger.html"
     preview_template_name = "educator_interface/partials/deadline_extend_preview.html"
 
     def initial_target(self, ctx: PanelContext) -> str:

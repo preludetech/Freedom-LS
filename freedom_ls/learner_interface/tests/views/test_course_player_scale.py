@@ -70,7 +70,7 @@ def test_a_partial_step_stays_within_the_same_queries_and_size_on_any_course(
             "learner_interface:view_course_item",
             kwargs={"course_slug": slug, "index": 1},
         ),
-        PLAYER_STATE_HEADER: player_state(record, OutlineMode.FULL),
+        PLAYER_STATE_HEADER: player_state(course, record, OutlineMode.FULL),
     }
 
     with django_assert_max_num_queries(STEP_QUERY_BUDGET):

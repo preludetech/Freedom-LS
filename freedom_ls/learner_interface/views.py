@@ -2396,6 +2396,9 @@ def view_course_item(request, course_slug, index):
             outline_mode=outline_mode,
         )
         course_index = player_index.rows
+        # Submitting the sitting can unlock the rows after this one, which a step
+        # does not send, so the page renders its whole outline.
+        left_index = None
 
     def player_chrome(player_index: PlayerCourseIndex) -> dict:
         """Player chrome context shared by topic and form item pages: the outline
@@ -2656,7 +2659,7 @@ def _player_chrome_context(
             else []
         ),
         "player_state_headers": (
-            player_state_headers(course_progress, outline_mode)
+            player_state_headers(course, course_progress, outline_mode)
             if course_progress is not None
             else None
         ),
