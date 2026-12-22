@@ -104,7 +104,8 @@ Cohort report PDFs never include questions or answers, whoever downloads them. R
 ## Who can comment on course content
 
 Anyone who can open a course's **Content** tab can comment in an item's preview, and reply to
-other educators' comments there. **Cohort viewer** and **Mark moderator** can too. Comments on a
+other educators' comments there (see
+[How to comment on course content](../educator/comment-on-course-content.md)). **Cohort viewer** and **Mark moderator** can too. Comments on a
 quiz follow the rule for quiz questions, because they can quote them. Without **Question bank
 viewer** or **Mark moderator**, a person sees how many comments a quiz has, but not what they say.
 

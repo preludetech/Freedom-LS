@@ -109,6 +109,21 @@
 - Uses:
   - nina | navigate-to-educator-interface
 
+## comment-on-course-content
+
+- Topic: Courses and content
+- Focus: Comment on a topic in its preview, on selected text and on the whole page, tag the comment, and reply to a colleague's; not stepping through the previews or finding the comments in the Audit log.
+- Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Start: /educator/organisations/your-brand/courses
+- Personas:
+  - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/comment-on-course-content.md
+- Uses:
+  - nina | view-course-content
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+
 ## add-media-to-a-topic
 
 - Topic: Courses and content

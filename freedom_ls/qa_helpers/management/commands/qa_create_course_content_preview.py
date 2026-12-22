@@ -575,7 +575,9 @@ def _build_outline(site: Site, course: Course) -> Built:
         "Some reading for the course.\n\n"
         "Put the main point first. A busy reader may stop after one sentence.\n\n"
         "In a message to a customer, say the main point first and add the detail after it.\n\n"
-        'Go back to <c-content-link path="01_welcome.md">the Welcome topic</c-content-link>.\n',
+        "Then say what you need and by when. 'Please send the signed form by Friday' is "
+        "easier to act on than 'Please get back to me'.\n\n"
+        'Go back to <c-content-link path="01_welcome.md">the Welcome topic</c-content-link> for the course handout.\n',
     )
     built.items["Welcome"] = _place(site, course, welcome, 0)
     built.items["Reading"] = _place(site, course, reading, 1)

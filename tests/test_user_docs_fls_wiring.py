@@ -140,6 +140,7 @@ EXPECTED_FLOWS = {
     "continue-a-course": ["learner/continue-a-course.md"],
     "read-a-course-details-page": ["learner/read-a-course-details-page.md"],
     "view-course-content": ["educator/view-course-content.md"],
+    "comment-on-course-content": ["educator/comment-on-course-content.md"],
     "add-media-to-a-topic": ["author/add-media-to-a-topic.md"],
     "minimum-learning-time": [
         "author/set-a-minimum-learning-time.md",
@@ -151,6 +152,7 @@ EXPECTED_FLOWS = {
         "educator/spot-retired-content.md",
     ],
     "follow-a-learners-progress": ["educator/follow-a-learners-progress.md"],
+    "read-a-learners-form-answers": ["educator/read-a-learners-form-answers.md"],
     "message-a-learner": [
         "educator/message-a-learner.md",
         "learner/reply-to-a-message.md",
@@ -162,6 +164,9 @@ EXPECTED_FLOWS = {
     "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
     "educator-messaging-settings": ["educator/set-who-learners-can-message.md"],
     "organisation-settings": ["educator/change-your-organisations-logos-and-bio.md"],
+    "turn-registration-rules-on-or-off": [
+        "educator/turn-registration-rules-on-or-off.md",
+    ],
     "take-a-quiz": ["learner/take-a-quiz.md"],
     "resume-a-form": ["learner/resume-a-form.md"],
     "shuffle-a-quiz": ["author/shuffle-a-quiz.md", "none"],
@@ -194,7 +199,7 @@ EXPECTED_FLOWS = {
     "inactivity-auto-exit": [
         "author/set-an-inactivity-rule.md",
         "learner/stay-active-on-a-timed-page.md",
-        "admin/review-automatic-exits.md",
+        "educator/review-automatic-exits.md",
     ],
     "quiz-disturbance": [
         "author/set-quiz-disturbance.md",
@@ -361,6 +366,7 @@ def test_question_access_seeds_pass_the_your_brand_organisation() -> None:
     assert seeding_flows == [
         "open-a-cohort-report",
         "view-course-content",
+        "comment-on-course-content",
         "question-bank-access",
         "give-a-staff-role",
     ]

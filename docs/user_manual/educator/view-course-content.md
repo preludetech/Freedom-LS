@@ -86,7 +86,7 @@ says what each role covers.
 
 5. Under **Course content**, read the quiz rows. Each one shows a greyed-out **Needs permission** button where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
 
-   A speech bubble with a number beside **Preview** counts the comments educators have left on that item. Select it to open the preview and read them.
+   A speech bubble with a number beside **Preview** counts the comments educators have left on that item. Select it to open the preview and read them. To add your own or reply, see [How to comment on course content](comment-on-course-content.md).
 
    The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
@@ -107,6 +107,7 @@ You are on the course's **Content** tab and can see every item in the course.
 
 ## Related pages
 
+- [How to comment on course content](comment-on-course-content.md)
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md)
 - [How to give a staff role](give-a-staff-role.md)
 - [How to view quiz questions](view-quiz-questions.md)
