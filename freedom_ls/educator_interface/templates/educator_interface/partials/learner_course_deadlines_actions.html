@@ -1,0 +1,8 @@
+{% load panel_tags %}
+{% comment %}
+The Deadlines panel's header buttons. Context: region_id, panel_header_actions and
+panel. Optional: oob, to replace the buttons already on the page.
+{% endcomment %}
+<div id="{{ region_id }}-actions"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if panel_header_actions %}<c-panel-button-group variant="right" class="flex-wrap">{% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}</c-panel-button-group>{% endif %}
+</div>

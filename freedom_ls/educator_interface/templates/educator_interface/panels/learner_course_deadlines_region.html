@@ -1,0 +1,7 @@
+{% comment %}
+The Deadlines table. A swap of the table alone brings the panel's header buttons
+with it out of band, since they sit outside the region and what they offer
+changes when the registration does.
+{% endcomment %}
+{% include "panel_framework/panels/data_table_region.html" %}
+{% if request.headers.hx_target == region_id %}{% include "educator_interface/partials/learner_course_deadlines_actions.html" with oob=True %}{% endif %}

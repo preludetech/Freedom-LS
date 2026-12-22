@@ -202,6 +202,10 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
 
     model = CourseProgress
     title = "Deadlines"
+    template_name = "educator_interface/panels/learner_course_deadlines_table.html"
+    region_template_name = (
+        "educator_interface/panels/learner_course_deadlines_region.html"
+    )
     data_table = LearnerCourseDeadlinesTable
     table_key = "learner_course_deadlines"
     refresh_events = (LEARNER_CHANGED,)

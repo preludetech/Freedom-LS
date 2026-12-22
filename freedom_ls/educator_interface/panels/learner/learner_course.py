@@ -566,6 +566,7 @@ class LearnerCourseQuizResultsPanel(DataTablePanel):
     title = "Quiz results"
     data_table = LearnerCourseQuizTable
     table_key = "learner_course_quizzes"
+    refresh_events = (REGISTRATION_CHANGED,)
 
     def get_actions(self) -> list[PanelAction]:
         return [GiveExtraAttemptsOnCourse()]
@@ -702,6 +703,7 @@ class LearnerCourseExtraAttemptsPanel(DataTablePanel):
     title = "Extra attempts"
     data_table = LearnerCourseExtraAttemptsTable
     table_key = "learner_course_extra_attempts"
+    refresh_events = (REGISTRATION_CHANGED,)
 
     def is_shown(self) -> bool:
         return super().is_shown() and bool(

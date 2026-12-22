@@ -1,4 +1,5 @@
 {% extends "panel_framework/panels/panel.html" %}
+{% load panel_tags %}
 {% comment %}
 How the learner holds the course. Context: cohort_name (None for an individual
 registration), registered_at and status_badge. The actions render in the card
@@ -16,3 +17,5 @@ footer from the panel base. A refresh that finds none left hides the whole panel
         </c-panel-definition-list>
     {% endif %}
 {% endblock panel_body %}
+
+{% block panel_actions %}{% if actions %}<c-panel-button-group variant="right" class="flex-wrap">{% for action in actions %}{% render_action action panel.ctx %}{% endfor %}</c-panel-button-group>{% endif %}{% endblock panel_actions %}

@@ -1,0 +1,7 @@
+{% extends "panel_framework/panels/data_table.html" %}
+
+{% comment %}
+The learner course page's Deadlines table. Its header buttons sit in an element
+with an id, so a refresh of the table can replace them too.
+{% endcomment %}
+{% block panel_header_action %}{% include "educator_interface/partials/learner_course_deadlines_actions.html" %}{% endblock panel_header_action %}

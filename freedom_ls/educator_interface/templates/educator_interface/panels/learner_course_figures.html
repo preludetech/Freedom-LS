@@ -12,16 +12,16 @@ badge in place of it. Required context: detail (LearnerCourseDetail), inactive_s
 {% endcomment %}
 {% block panel_body %}
     <div class="space-y-4">
-        {% if not detail.is_active %}
-            <div><c-panel-status-badge :badge="inactive_status_badge" data-testid="inactive-badge" /></div>
-        {% endif %}
         {% if detail.run.course_has_several_runs %}
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
                 {% if not detail.run.is_current and detail.is_active %}<c-panel-status-badge label="Earlier run" tone="muted" />{% endif %}
                 <span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
             </div>
         {% endif %}
-        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags paused=paused %}
+        <div class="flex flex-col gap-1">
+            {% if not detail.is_active %}<div><c-panel-status-badge :badge="inactive_status_badge" data-testid="inactive-badge" /></div>{% endif %}
+            {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags paused=paused %}
+        </div>
         <c-panel-stat-row variant="inline">
             <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />
             <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />

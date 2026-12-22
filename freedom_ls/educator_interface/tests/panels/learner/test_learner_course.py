@@ -53,7 +53,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.attempts import AttemptDecision
 from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
@@ -2039,3 +2039,71 @@ def test_the_quick_view_shows_a_paused_badge_only_for_a_paused_run_to_a_deadline
     assert response.status_code == 200
     text = _text(lxml.html.fromstring(response.content))
     assert ("Paused" in text) is expected
+
+
+DEADLINES_REGION = "learner_course_deadlines-table"
+
+
+def _deadlines_panel_refresh(
+    client: Client, organisation: Organisation, record: CourseProgress
+) -> lxml.html.HtmlElement:
+    """The Deadlines panel's answer to the refresh a registration change fires."""
+    url = f"{_url(organisation, record)}/__panels/deadlines"
+    response = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET=DEADLINES_REGION)
+    assert response.status_code == 200
+    (actions,) = lxml.html.fromstring(response.content).cssselect(
+        f"#{DEADLINES_REGION}-actions[hx-swap-oob]"
+    )
+    return actions
+
+
+@pytest.mark.parametrize(("is_active", "offers_extend"), [(True, True), (False, False)])
+def test_a_refresh_of_the_deadlines_table_replaces_its_header_buttons(
+    logged_in_client: Callable[[User], Client],
+    is_active: bool,
+    offers_extend: bool,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    LearnerCourseRegistration.objects.filter(pk=record.learner_registration_id).update(
+        is_active=is_active
+    )
+
+    actions = _deadlines_panel_refresh(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert ("Extend deadline" in _text(actions)) is offers_extend
+
+
+def test_the_page_holds_one_set_of_deadline_header_buttons_and_none_out_of_band(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (actions,) = document.cssselect(f"#{DEADLINES_REGION}-actions")
+    assert actions.get("hx-swap-oob") is None
+    assert "Extend deadline" in _text(actions)
+
+
+@pytest.mark.parametrize("panel", ["quizzes", "extra_attempts"])
+def test_a_table_with_attempt_buttons_refreshes_when_the_registration_changes(
+    logged_in_client: Callable[[User], Client], panel: str
+) -> None:
+    organisation = OrganisationFactory()
+    record = _quiz_page_with_failed_quizzes(organisation, 1)
+    _give(record, "Quiz 0")
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (section,) = document.cssselect(
+        f"section[hx-get='{_url(organisation, record)}/__panels/{panel}']"
+    )
+    assert "registrationChanged from:body" in str(section.get("hx-trigger"))
