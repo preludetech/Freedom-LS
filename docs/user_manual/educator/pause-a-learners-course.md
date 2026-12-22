@@ -10,7 +10,7 @@ source_files:
   - freedom_ls/educator_interface/forms.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/deadline_pause.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/deadline_resume.html
-  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_registrations.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/learner_course.html
   - freedom_ls/deadlines/actions.py
   - freedom_ls/deadlines/models.py
   - freedom_ls/deadlines/shifts.py
@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5790fa55c
+captured: e3a3f636f
 ---
 
 # How to pause a learner's course
@@ -89,11 +89,12 @@ you make counts in **Pauses used**.
 
    *As Amara Okafor: the card says whether the course is paused now.*
 
-   On a phone: scroll down past the **Progress** card to reach **Pause and policy**.
+   On a phone: scroll down past the **Progress** and **Registration** cards to reach **Pause and
+   policy**.
 
    ![The learner's course page on a phone. Pause course on the Pause and policy card is outlined.](../images/educator-pause-a-learners-course-02-phone.png)
 
-   *As Amara Okafor, on a phone: the card sits under the learner's progress.*
+   *As Amara Okafor, on a phone: the card sits under the Registration card.*
 
 3. In the dialog, pick a **Resume on** date or leave it empty. Add a **Reason** if you want one,
    then select **Pause course**. The learner never sees the reason. This example chooses
@@ -116,7 +117,8 @@ you make counts in **Pauses used**.
 
    *As Amara Okafor: the pause began on 14 December 2026.*
 
-You can also pause and resume from the learner's **Overview** tab, on the **Registrations** card.
+You can also pause and resume from the learner's **Courses** tab. Select the eye icon beside the
+course, then **Pause course** or **Resume course** in the quick view.
 
 ## Resume the course
 

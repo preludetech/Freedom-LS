@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/modal/deadline_revoke.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/deadline_extend_preview.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/deadline_override_fields.html
-  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_registrations.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/learner_course.html
   - freedom_ls/deadlines/actions.py
   - freedom_ls/deadlines/overrides.py
   - freedom_ls/deadlines/forms.py
@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5790fa55c
+captured: e3a3f636f
 ---
 
 # How to change a learner's deadlines
@@ -137,8 +137,8 @@ learner's history.
 
    *As Amara Okafor: only Loading the Van has moved.*
 
-You can also extend the whole course or its time limit from the learner's **Overview** tab, on the
-**Registrations** card.
+You can also extend a deadline from the learner's **Courses** tab. Select the eye icon beside the
+course, then **Extend deadline** in the quick view.
 
 ## Set a different deadline
 

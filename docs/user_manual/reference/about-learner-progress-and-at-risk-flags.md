@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
-captured: 3bd615d0a
+captured: e3a3f636f
 ---
 
 # About learner progress and at-risk flags

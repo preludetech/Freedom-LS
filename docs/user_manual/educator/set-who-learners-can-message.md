@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5186adb90
+captured: e3a3f636f
 ---
 
 # How to set who learners can message
@@ -230,8 +230,8 @@ example opens it for the cohort's Warehouse Induction registration.
 
     *As Oliver Grant: the row looks the same; the setting is inside the dialog.*
 
-A learner's own course registrations have the same **Messaging settings** button, on the
-learner's **Courses** tab.
+A learner registered on a course by themselves, not through a cohort, has the same **Messaging
+settings** button. It is on the **Registration** card of the learner's course page.
 
 ## Set a learner's messaging settings
 

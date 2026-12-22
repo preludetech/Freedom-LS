@@ -21,7 +21,10 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/data_tables.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/educator_interface/panels/learner/panels.py
-  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_registrations.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/learner_course.html
+  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_course_registration.html
+  - freedom_ls/educator_interface/panels/course/filters.py
+  - freedom_ls/educator_interface/panels/learner/course_registration_actions.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/panels/common/registration_actions.py
@@ -38,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 27b387ef7
+captured: e3a3f636f
 ---
 
 # How to spot retired content
@@ -84,11 +87,10 @@ Where the badge appears:
 | The **Cohorts** page | A course in a cohort's list of courses |
 | A cohort's **Overview** tab | A course under **Course completion** |
 | The **Learners** page | A course in a learner's list of courses |
-| A learner's **Registrations** panel | A registered course. Its row offers no **Extend deadline** or **Pause course** |
-| A learner's **Courses** tab | A course. Its row offers no **Restart course** |
+| A learner's **Courses** tab | A registered course |
 | A cohort's **Courses** tab | A registered course |
 | A quiz attempt's **Paper** | A question, in its version line: **Version 1 · Retired**. The paper still shows the wording the learner answered |
-| The **Courses** page and a course's page | The course, and its retired parts, topics, quizzes, questions and options in the content preview |
+| The **Courses** page and a course's page | The course (the **Courses** page lists it once you choose **Retired** in its **Status** filter), and its retired parts, topics, quizzes, questions and options in the content preview |
 
 What retiring changes in the numbers:
 
@@ -178,28 +180,24 @@ What retiring changes in the numbers:
 
    *As Amara Okafor, on a phone: long course names are cut short on the card.*
 
-7. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
-   **Retired** badge beside its **Active** status. It has no **Extend deadline** or **Pause
-   course** button.
+7. On the learner's page, select the **Courses** tab. It shows the learner's progress on each
+   course they are registered on.
 
-   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Cold Store Procedures row, with Retired and Active badges and no buttons, is outlined.](../images/educator-spot-retired-content-07.png)
-
-   *As Amara Okafor: the registration stays active, but Yusuf Karim can't open the course.*
-
-8. Select the **Courses** tab. It shows the learner's progress on each course they are
-   registered on.
-
-   ![Yusuf Karim's Overview tab. The Courses tab beside Overview is outlined.](../images/educator-spot-retired-content-08.png)
+   ![Yusuf Karim's Overview tab. The Courses tab beside Overview is outlined.](../images/educator-spot-retired-content-07.png)
 
    *As Amara Okafor: the tabs sit under the learner's name and email.*
 
-9. On the **Courses** tab, find the course with a **Retired** badge beside its name. Its
-   **Items** and **Progress** are as they stood when the course was retired. It has no
-   **Restart course** button, because the learner can't go back into a retired course.
+8. On the **Courses** tab, find the course with a **Retired** badge beside its name. Its
+   **Items** and **Progress** are as they stood when the course was retired. The learner is still
+   registered on it, but can't open it.
 
-   ![The Courses panel. The row for Cold Store Procedures, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
+   ![The Courses panel. The row for Cold Store Procedures, with a Retired badge, 29% progress and 2 of 7 items, is outlined.](../images/educator-spot-retired-content-08.png)
 
-   *As Amara Okafor: the live courses below it each offer Restart course.*
+   *As Amara Okafor: the two live courses below it have no badge.*
+
+   Select the course's name to open the learner's course page. A retired course's page has no
+   **Restart course**, **Extend deadline** or **Pause course** button, because the learner can't go
+   back into the course.
 
 ## Result
 

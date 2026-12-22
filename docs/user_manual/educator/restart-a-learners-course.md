@@ -6,6 +6,7 @@ url_paths:
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/courses
+  - /educator/organisations/<id>/learner-courses/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/history
 source_files:
   - freedom_ls/educator_interface/panels/learner/config.py
@@ -14,6 +15,8 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/actions.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
+  - freedom_ls/educator_interface/panels/learner/course_registration_actions.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_course_registration.html
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py
   - freedom_ls/educator_interface/panels/common/registration_actions.py
@@ -22,6 +25,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_course_figures.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/restart_course_confirmation.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/learner_course.html
   - freedom_ls/learner_management/learner_actions.py
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/learner_progress/mark_moderation.py
@@ -29,7 +33,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5186adb90
+captured: e3a3f636f
 ---
 
 # How to restart a learner's course
@@ -140,38 +144,40 @@ registration that is deactivated.
 
    *As Amara Okafor: the tabs sit under the learner's name.*
 
-6. On the **Courses** tab, find the course and select **Restart course**. The **Courses** tab
-   lists each course the learner is registered for, with their status and progress.
+6. On the **Courses** tab, select the course's name. The **Courses** tab lists each course the
+   learner is registered for, with their status and progress. The eye icon beside the name opens a
+   quick view, which has the same **Restart course** button.
 
-   ![The Courses tab. Reading Delivery Schedules is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
+   ![The Courses tab. Reading Delivery Schedules is In progress at 25%, 1 of 4 items. Its name is outlined.](../images/educator-restart-a-learners-course-06.png)
 
-   *As Amara Okafor: Restart course sits under the course's current run.*
+   *As Amara Okafor: Claire Dubois has one run of the course so far.*
 
-   On a phone: each run of a course is a card. **Restart course** sits near the bottom of the current
-   run's card.
+7. On the learner's course page, find the **Registration** card and select **Restart course**. The
+   page shows the learner's progress, registration, deadlines and quiz results for this course.
 
-   ![The Courses tab on a phone, with the course's run as a card. Restart course is outlined.](../images/educator-restart-a-learners-course-06-phone.png)
+   ![The learner's course page. On the Registration card, Restart course is outlined, beside Messaging settings and Deactivate.](../images/educator-restart-a-learners-course-07.png)
 
-   *As Amara Okafor, on a phone: Restart course sits under the run's figures.*
+   *As Amara Okafor: the Registration card shows how and when Claire was registered.*
 
-7. In the dialog, type a **Reason**, then select **Restart course**. The dialog says how far
+8. In the dialog, type a **Reason**, then select **Restart course**. The dialog says how far
    through the course the learner is, and what the restart changes. This example types **Asked to
    start again after a long break**. With no reason, the dialog shows **This field is required.**
    and nothing changes.
 
-   ![The restart dialog. Claire Dubois is 25% through. The text says the run stays readable and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-07.png)
+   ![The restart dialog. Claire Dubois is 25% through. The text says the run stays readable and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-08.png)
 
    *As Amara Okafor: the dialog says the earlier run stays readable and the restart can't be undone.*
 
    On a phone: the dialog opens as a sheet that covers most of the screen. **Reason** and the
    buttons sit at the bottom of the sheet.
 
-   ![The restart sheet on a phone, with the reason typed. Restart course is outlined.](../images/educator-restart-a-learners-course-07-phone.png)
+   ![The restart sheet on a phone, with the reason typed. Restart course is outlined.](../images/educator-restart-a-learners-course-08-phone.png)
 
    *As Amara Okafor, on a phone: the sheet holds the same text as the dialog.*
 
-The **Courses** tab now shows the new run first, at 0%, marked **Run 2** and **Staff restart**,
-with your reason. The earlier run follows it, with an **Earlier run** badge. See
+The page you are on now shows the **Earlier run** badge, and its **Registration** card is gone.
+On the learner's **Courses** tab, the new run comes first, at 0%, marked **Run 2** and **Staff
+restart**, with your reason. The earlier run follows it, with an **Earlier run** badge. See
 [How to read a learner's earlier course run](read-an-earlier-course-run.md).
 
 ## Find the reason for a restart
@@ -179,17 +185,17 @@ with your reason. The earlier run follows it, with an **Earlier run** badge. See
 The reason shows under the new run on the **Courses** tab. The learner's history also records who
 restarted the course, and when.
 
-8. On the learner's page, select the **History** tab. Select the arrow on the **Learner course
+9. On the learner's page, select the **History** tab. Select the arrow on the **Learner course
    registration restarted** row to read its **Description** and **Reason**.
 
-   ![The History tab. The Learner course registration restarted row is open, its arrow outlined, with the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-08.png)
+   ![The History tab. The Learner course registration restarted row is open, its arrow outlined, with the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-09.png)
 
    *As Amara Okafor: the history records who restarted the course, when and why.*
 
    On a phone: each entry is a card. Select the arrow beside the entry's name to read its
    **Description** and **Reason**.
 
-   ![The History tab on a phone, with each entry as a card. The arrow on the open Learner course registration restarted card is outlined.](../images/educator-restart-a-learners-course-08-phone.png)
+   ![The History tab on a phone, with each entry as a card. The arrow on the open Learner course registration restarted card is outlined.](../images/educator-restart-a-learners-course-09-phone.png)
 
    *As Amara Okafor, on a phone: each card shows when and who; the arrow opens the description and reason.*
 

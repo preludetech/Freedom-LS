@@ -9,6 +9,7 @@ url_paths:
 source_files:
   - freedom_ls/educator_interface/panels/course/config.py
   - freedom_ls/educator_interface/panels/course/data_tables.py
+  - freedom_ls/educator_interface/panels/course/filters.py
   - freedom_ls/educator_interface/panels/course/instance_view.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
@@ -65,9 +66,9 @@ says what each role covers.
 
    *As Nadia Hassan, on a phone: the navigation panel holds the same sections as the sidebar.*
 
-3. On the **Courses** page, select the course's name. Use the page numbers below the list if the course is not on the first page. The cohort names in the row open each cohort instead. The course's page opens with tabs under its name.
+3. On the **Courses** page, select the course's name. To find it in a long list, type part of its title in **Search** first. The list leaves out retired courses until you choose **Retired** in the **Status** filter. The cohort names in the row open each cohort instead. The course's page opens with tabs under its name.
 
-   ![The Courses list. The course name Professional Communication is outlined.](../images/educator-view-course-content-03.png)
+   ![The Courses list searched for Professional, showing two courses. The course name Professional Communication is outlined.](../images/educator-view-course-content-03.png)
 
    *As Nadia Hassan: each row shows the course's visibility, learners and cohorts.*
 

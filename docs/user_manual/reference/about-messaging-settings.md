@@ -124,7 +124,7 @@ An organisation that chooses roles and ticks none offers its learners none of th
 | Organisation | The **Settings** tab of **Organisation settings** | **Organisation admin**, **Site admin** |
 | Cohort | The cohort's **Settings** tab | **Organisation admin**, **Site admin** |
 | Learner | The learner's **Settings** tab | **Organisation admin**, **Site admin** |
-| Course registration | **Messaging settings** on the registration's row, on a cohort's **Courses** tab or a learner's **Courses** tab | **Organisation admin**, **Site admin** |
+| Course registration | **Messaging settings** on the registration's row on a cohort's **Courses** tab, or on the **Registration** card of a learner's course page | **Organisation admin**, **Site admin** |
 
 **Cohort admin** cannot change any messaging setting. Each save in the educator interface is
 recorded in the organisation's **Audit log** as **Messaging settings changed**. A change to a
