@@ -9,7 +9,13 @@ source_files:
   - freedom_ls/educator_interface/panels/staff/config.py
   - freedom_ls/educator_interface/panels/staff/data_tables.py
   - freedom_ls/educator_interface/panels/staff/actions.py
-  - freedom_ls/educator_interface/templates/educator_interface/modal/add_staff_member.html
+  - freedom_ls/educator_interface/role_changes.py
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_member_actions.html
+  - freedom_ls/educator_interface/templates/educator_interface/modal/edit_roles.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/role_screen.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/role_review.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/staff_card.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/staff_roles_list.html
   - freedom_ls/educator_interface/panels/course/data_tables.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
@@ -18,7 +24,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 6be80386d
+captured: 27b387ef7
 ---
 
 # How to give access to quiz questions
@@ -66,14 +72,14 @@ Quiz questions, options and correct answers decide whether an assessment is fair
   have permission to view questions."
 - On a learner's quiz attempt, the **Paper** reads the same sentence.
 
-When you add the role, the dialog lists every role you can give. This page covers **Question
+The dialog where you give the role lists every other role too. This page covers **Question
 bank viewer**. **Mark moderator** shows question detail too, alongside changing marks. To give
 any other role, see [How to give a staff role](give-a-staff-role.md).
 
 | What the role does | Detail |
 | --- | --- |
 | Shows question detail | In course content previews, the quiz confusions on a cohort's **Report** tab, and a learner's quiz attempts. |
-| Covers the whole organisation | The dialog shows **Scope: Whole organisation.** There is no cohort to pick. |
+| Covers the whole organisation | The role is in the dialog's **Organisation roles** list. There is no cohort to pick. |
 | Adds to other roles | It opens no cohorts, learners or courses on its own. The person sees questions only on pages their other roles already let them open. |
 | Logs every view | Each time the person opens question detail, the **Audit log** records who, which quizzes and where. |
 
@@ -84,7 +90,7 @@ question detail without the role, and their views are logged the same way.
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with their roles, where each role applies and the buttons to change them.
+2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with their roles and an **Edit roles** button. The box at the top of the sidebar shows your organisation's logo and name.
 
    ![The educator Dashboard. Staff in the sidebar under Administration is outlined.](../images/educator-give-access-to-quiz-questions-02.png)
 
@@ -96,49 +102,49 @@ question detail without the role, and their views are logged the same way.
 
    *As Nadia Hassan, on a phone: the panel holds the same sections as the sidebar.*
 
-3. On the **Staff** page, find the staff member's row and select **Add role**. A long list runs over several pages: type a name in the search box, or use the page numbers under the table. The eye icon beside their name opens a quick view instead. The **Add a role** dialog opens.
+3. On the **Staff** page, find the staff member's row and select **Edit roles**. A long list runs over several pages: type a name in the search box, or use the page numbers under the table. The eye icon beside their name opens a quick view instead. The **Edit roles** dialog opens, showing the roles the person holds now.
 
-   ![The Staff list with a row per staff member. Add role on Hannah Weber's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
+   ![The Staff list with a row per staff member. Edit roles on Hannah Weber's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
 
-   *As Nadia Hassan: each row lists the person's roles and the buttons to change them.*
+   *As Nadia Hassan: each row lists the person's roles beside the buttons to change them.*
 
-   On a phone: each staff member is a card. **Add role** sits under the roles on their card.
+   On a phone: each staff member is a card. **Edit roles** sits under the roles on their card.
 
-   ![A staff member's card on a phone, under Hannah Weber's Organisation admin role. Add role is outlined.](../images/educator-give-access-to-quiz-questions-03-phone.png)
+   ![A staff member's card on a phone. Edit roles, under Hannah Weber's Organisation admin role, is outlined.](../images/educator-give-access-to-quiz-questions-03-phone.png)
 
-   *As Nadia Hassan, on a phone: Deactivate staff member sits under Add role.*
+   *As Nadia Hassan, on a phone: Deactivate staff member sits under Edit roles.*
 
-4. In the dialog, under **Role**, choose **Question bank viewer**. Then select **Next**.
+4. In the dialog, under **Organisation roles**, tick **Question bank viewer**. Then select **Review changes**.
 
-   ![The Add a role for Hannah Weber dialog. The Question bank viewer option, with its description, is chosen and outlined.](../images/educator-give-access-to-quiz-questions-04.png)
+   ![The Edit roles for Hannah Weber dialog. Organisation admin is ticked. Question bank viewer is ticked and outlined.](../images/educator-give-access-to-quiz-questions-04.png)
 
-   *As Nadia Hassan: a role the person already holds shows Already held and cannot be chosen.*
+   *As Nadia Hassan: Organisation admin is ticked because Hannah Weber already holds it.*
 
-   On a phone: the dialog opens from the bottom of the screen. Scroll the list of roles inside it; **Next** stays at its foot.
+   On a phone: the dialog opens from the bottom of the screen. Scroll the list of roles inside it; **Review changes** stays at its foot.
 
-   ![The Add a role dialog on a phone, with Question bank viewer chosen and outlined.](../images/educator-give-access-to-quiz-questions-04-phone.png)
+   ![The Edit roles dialog on a phone, with Question bank viewer ticked and outlined.](../images/educator-give-access-to-quiz-questions-04-phone.png)
 
    *As Nadia Hassan, on a phone: each role's description wraps under its name.*
 
-5. Check the **Now** and **After** lists, then select **Confirm**.
+5. Check that **Will be added** lists **Question bank viewer**, then select **Save changes**. Select **Back** to change your choices.
 
-   ![The confirmation dialog. After lists Organisation admin and Question bank viewer, both on the whole organisation. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-05.png)
+   ![The Review changes for Hannah Weber dialog. Will be added lists Question bank viewer. Save changes is outlined.](../images/educator-give-access-to-quiz-questions-05.png)
 
-   *As Nadia Hassan: the dialog repeats the role's description and its scope.*
+   *As Nadia Hassan: the review lists only what changes, so Organisation admin is not on it.*
 
-   On a phone: the confirmation opens from the bottom of the screen, with **Confirm** at its foot.
+   On a phone: the review opens from the bottom of the screen, with **Save changes** at its foot.
 
-   ![The confirmation dialog on a phone. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-05-phone.png)
+   ![The Review changes dialog on a phone. Save changes is outlined.](../images/educator-give-access-to-quiz-questions-05-phone.png)
 
-   *As Nadia Hassan, on a phone: Now and After list the roles before and after.*
+   *As Nadia Hassan, on a phone: Will be added lists the new role.*
 
 6. On the **Staff** page, find the staff member's row again. It now lists **Question bank viewer**.
 
-   ![Hannah Weber's row, outlined, lists Organisation admin and Question bank viewer, each on the whole organisation, with a Deactivate role button beside each.](../images/educator-give-access-to-quiz-questions-06.png)
+   ![Hannah Weber's row, outlined, lists Organisation admin and Question bank viewer.](../images/educator-give-access-to-quiz-questions-06.png)
 
-   *As Nadia Hassan: each role has its own Deactivate role button.*
+   *As Nadia Hassan: Hannah Weber holds both roles.*
 
-   On a phone: the staff member's card lists both roles, each with its own **Deactivate role** button.
+   On a phone: the staff member's card lists both roles.
 
    ![Hannah Weber's card on a phone, outlined, listing Organisation admin and Question bank viewer.](../images/educator-give-access-to-quiz-questions-06-phone.png)
 
@@ -149,8 +155,8 @@ question detail without the role, and their views are logged the same way.
 The staff member can now read quiz questions, options and correct answers in your
 organisation. The **Audit log** shows a **Role assigned** entry with your name.
 
-To take the access away, select **Deactivate role** beside **Question bank viewer** on their
-row. The **Audit log** records that as **Role deactivated**.
+To take the access away, select **Edit roles** on their row again and untick **Question bank
+viewer**, then review and save. The **Audit log** records that as **Role deactivated**.
 
 What happens next: the staff member reads the questions. See
 [How to view quiz questions](view-quiz-questions.md).

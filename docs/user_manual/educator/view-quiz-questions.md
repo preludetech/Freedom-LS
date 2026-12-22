@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 6be80386d
+captured: 27b387ef7
 ---
 
 # How to view quiz questions
