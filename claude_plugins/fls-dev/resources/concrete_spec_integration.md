@@ -1,16 +1,16 @@
-# Integrating one completed FLS spec into a concrete project
+# Integrating completed FLS specs into a concrete project
 
-Inputs from the caller: `<project-root>` (absolute path, or `.` when run inside the project), `<spec-commit>` (the FLS commit that landed the spec) and `<fls-done>` (FLS's done folder: the central `3_done` named by FLS's `Spec root`, or the legacy `spec_dd/3. done` of an FLS checkout at or after `<spec-commit>`).
+Inputs from the caller: `<project-root>` (absolute path, or `.` when run inside the project), `<spec-commit>` (the FLS commit to integrate to: the one that landed the spec, or for a batch a commit that contains every spec in it) and `<fls-done>` (FLS's done folder: the central `3_done` named by FLS's `Spec root`, or the legacy `spec_dd/3. done` of an FLS checkout at or after `<spec-commit>`).
 
 Every command targets the project through `<project-root>`, so it behaves the same from any working directory: `git -C <project-root> …`, `uv run --directory <project-root> …`, `uv sync --directory <project-root>`, `npm --prefix <project-root> …`. The working tree must be clean when the integration starts. That precondition lets 3j commit everything and Rollback delete every untracked file.
 
-# Per-spec integration
+# Integration
 
-Run 3a to 3j in order for one spec.
+Run 3a to 3j in order, once per spec. A caller may instead pass a **batch**: several specs integrated together, with one pointer move, one test run and one commit. For a batch, a flag is set when any spec sets it, each `changed_*` list is the union, and every step below runs once.
 
 ## 3a. Read the upgrade notes
 
-Read `<fls-done>/<spec-dir>/upgrade_notes.md` and parse its frontmatter flags. They decide which steps below run.
+Read `<fls-done>/<spec-dir>/upgrade_notes.md` and parse its frontmatter flags (each spec's, for a batch). They decide which steps below run.
 
 **Backward compatibility:** if the file is absent, **warn** that the spec has no structured notes and **fall back to prose inference**: read the spec's `1. spec.md` and `2. plan.md` (and, if needed, the code diff for that commit) to infer the integration work. The flag-driven steps below then become judgement calls based on that reading.
 
@@ -26,7 +26,7 @@ If this fails, stop and resolve the dirty migration state before integrating fur
 
 ## 3c. Move the submodule pointer
 
-Update `submodules/Freedom-LS` to the commit that completed this spec:
+Update `submodules/Freedom-LS` to `<spec-commit>`:
 
 ```
 git -C <project-root>/submodules/Freedom-LS fetch origin main
@@ -140,7 +140,7 @@ submodules/Freedom-LS: <old-sha> -> <new-sha>"
 
 `<spec-name>` is the spec's done directory name, the same string as `<spec-dir>`, so a later run can match the subject against FLS's done directory names (only the subject is parsed; older bodies read `spec_dd/3. done/<spec-dir>`). Both `-m` arguments are required: a commit with no message would open an editor, which has no terminal here. The first is the subject; the second is the body, naming the FLS spec directory and the pointer move.
 
-Specs that need nothing beyond the pointer update may be combined into one commit, but this is the exception.
+A batch is one commit. Its subject names every spec, `Update FLS: <spec-name>, <spec-name>, …`, and its body has one `FLS spec:` line per spec and one pointer line.
 
 # Final sync
 

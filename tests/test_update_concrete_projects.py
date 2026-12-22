@@ -204,8 +204,7 @@ def test_deny_list_blocks_no_verify_in_projects(entry: str) -> None:
         "update_concrete_answers.md",
         "final-failing-ids",
         "failing:",
-        "concrete_pointer_move.sh <p> <spec-commit>",
-        "concrete_pointer_move.sh <p> origin/main",
+        "concrete_pointer_move.sh <p> <target>",
         "concrete_rollback.sh <p> <last-good-sha>",
     ],
 )
@@ -229,6 +228,7 @@ def test_loop_names_the_gate_flags_and_every_cell_result(spelled: str) -> None:
         "blocked-on-spec",
         "parked on",
         "Update FLS: <spec>, <spec>",
+        "## Splitting a cell",
     ],
 )
 def test_failure_handling_names_every_path(spelled: str) -> None:
@@ -354,7 +354,7 @@ def test_scans_start_before_the_steps_that_do_not_feed_them() -> None:
         text.index("Then spawn the workaround workers"),
         text.index("## Step 3: Preview and questions"),
         text.index("## Step 3b: Environment and baseline"),
-        text.index("## Step 4: The loop"),
+        text.index("## Step 4: Integrate"),
     ]
 
     assert order == sorted(order)
