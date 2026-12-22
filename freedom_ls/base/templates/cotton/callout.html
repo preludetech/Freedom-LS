@@ -1,4 +1,4 @@
-<c-vars tone="info" title="" class="" />
+<c-vars tone="info" title="" class="" role="" />
 
 {% comment %}
 A static, toned status box in an app page, panel or dialog: a tone icon, an
@@ -12,6 +12,8 @@ Attributes:
          in place.
   title  A bold first line. Not a heading: its right level depends on where
          the callout sits.
+  role   Overrides the role the tone implies, for a callout whose announcement
+         the surrounding markup already decides (for example `status`).
 
 The `.callout` theme classes carry the colours, so a theme restyles every
 callout in one place. A <ul> or <ol> in the slot needs no classes: the
@@ -20,10 +22,10 @@ callout puts its bullets level with the title text. Course content uses
 {% endcomment %}
 
 {% partialdef callout-box %}
-<div class="callout callout-{{ known_tone }}{% if class %} {{ class }}{% endif %}"{% if known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
+<div class="callout callout-{{ known_tone }}{% if class %} {{ class }}{% endif %}"{% if role %} role="{{ role }}"{% elif known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
     <div class="flex items-start gap-3">
         <c-icon :name="known_tone" class="callout-icon size-5 shrink-0" />
-        <div class="min-w-0 space-y-3">
+        <div class="min-w-0 grow space-y-3">
             {% if title %}<strong class="block font-semibold">{{ title }}</strong>{% endif %}
             {{ slot }}
         </div>

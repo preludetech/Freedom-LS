@@ -64,6 +64,14 @@ def test_callout_role_follows_its_tone(tone: str, role: str | None) -> None:
     assert box.get("role") == role
 
 
+@pytest.mark.parametrize("component", ["c-callout", "c-panel-callout"])
+def test_a_passed_role_replaces_the_role_of_the_tone(component: str) -> None:
+    html = _render(f'<{component} tone="error" role="status">Body</{component}>')
+
+    assert html.count("role=") == 1
+    assert 'role="status"' in html
+
+
 def test_callout_title_is_a_strong_and_not_a_heading() -> None:
     box = _box('<c-callout tone="info" title="Heads up">Body</c-callout>')
 
