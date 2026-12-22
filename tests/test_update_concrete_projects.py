@@ -321,16 +321,15 @@ def test_roadmap_sync_runs_once_at_the_end_of_the_run() -> None:
     assert "Skill(sdd:roadmap)" in section(text, "## End of run")
 
 
-def test_questions_are_asked_in_step_3_or_for_a_project_fix_decision() -> None:
+def test_optional_questions_wait_until_every_project_is_pushed() -> None:
     text = COMMAND.read_text()
-    step_3 = section(text, "## Step 3: Preview and questions")
+    step_6 = section(text, "## Step 6: Optional questions")
     project_fix = section(text, "**Project fix.**")
 
-    assert step_3.count("`AskUserQuestion`") > 0
+    assert text.index("4. Push: `git -C <p> push`") < text.index(step_6)
+    assert step_6.count("`AskUserQuestion`") == 1
     assert project_fix.count("`AskUserQuestion`") == 1
-    assert text.count("`AskUserQuestion`") == (
-        step_3.count("`AskUserQuestion`") + project_fix.count("`AskUserQuestion`")
-    )
+    assert text.count("`AskUserQuestion`") == 2
 
 
 def test_stale_project_code_is_fixed_not_reported() -> None:
@@ -360,7 +359,7 @@ def test_scans_start_before_the_steps_that_do_not_feed_them() -> None:
         text.index("Then spawn the pull-in workers"),
         text.index("## Step 1: Project preflight"),
         text.index("Then spawn the workaround workers"),
-        text.index("## Step 3: Preview and questions"),
+        text.index("## Step 3: Preview"),
         text.index("## Step 3b: Environment and baseline"),
         text.index("## Step 4: Integrate"),
     ]
@@ -371,13 +370,13 @@ def test_scans_start_before_the_steps_that_do_not_feed_them() -> None:
 def test_pull_in_scan_skips_code_an_fls_idea_already_covers() -> None:
     text = COMMAND.read_text()
     section = text[
-        text.index("## Pull-in scan") : text.index("## Step 5: After the last spec")
+        text.index("## Pull-in scan") : text.index("## Step 5: Report and push")
     ]
 
     assert "`<fls-next>/`" in section
     assert "`<fls-in-progress>/`" in section
     assert "## Already in FLS" in section
-    assert "Step 3 asks nothing about the `## Already in FLS` lines" in section
+    assert "Step 6 asks nothing about the `## Already in FLS` lines" in section
 
 
 BUG_CLASSIFICATION = FLS_DEV / "resources/user_manual_bug_classification.md"
@@ -430,17 +429,12 @@ def test_readme_resource_count_matches_the_files_on_disk() -> None:
 def pull_in_section() -> str:
     text = COMMAND.read_text()
     return text[
-        text.index("\n## Pull-in scan") : text.index("## Step 5: After the last spec")
+        text.index("\n## Pull-in scan") : text.index("## Step 5: Report and push")
     ]
 
 
-def step_5_items() -> str:
-    text = COMMAND.read_text()
-    return text[
-        text.index("## Step 5: After the last spec") : text.index(
-            "### The integration report"
-        )
-    ]
+def step_6() -> str:
+    return section(COMMAND.read_text(), "## Step 6: Optional questions")
 
 
 def test_pull_in_read_set_names_the_upstream_idea_glob_and_marker() -> None:
@@ -491,8 +485,8 @@ def test_idea_handover_commit_subject_is_spelled() -> None:
     assert "`Fix in:` line" in questions
 
 
-def test_step_5_deletes_and_stages_the_handed_over_directory() -> None:
-    items = step_5_items()
+def test_step_6_deletes_and_stages_the_handed_over_directory() -> None:
+    items = step_6()
 
     assert "git -C <p> rm -r" in items
     assert "no force flag" in items
