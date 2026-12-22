@@ -106,6 +106,12 @@ Styling:
         pointer-events: auto;
     }
 
+    /* Where a page needs the text selected, the text takes pointer events back
+     * and only the rest of the card flips it. */
+    [data-selectable-text] .flashcard-face :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, dt, dd) {
+        pointer-events: auto;
+    }
+
     /* A table has to stop being a table box before it can scroll; max-content
      * keeps the columns from collapsing once it does. */
     .flashcard-face table {

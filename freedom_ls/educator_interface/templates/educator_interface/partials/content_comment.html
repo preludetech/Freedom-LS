@@ -64,9 +64,9 @@ comment.
                   rows="2"
                   placeholder="Reply"
                   aria-label="Reply"
-                  {% if reply_to.pk == comment.pk %}aria-invalid="true" aria-describedby="content-comment-reply-error"{% endif %}>{% if reply_to.pk == comment.pk %}{{ reply_form.text.value|default_if_none:"" }}{% endif %}</textarea>
+                  {% if reply_to.pk == comment.pk %}aria-invalid="true" aria-describedby="{{ reply_form.text.auto_id }}_error"{% endif %}>{% if reply_to.pk == comment.pk %}{{ reply_form.text.value|default_if_none:"" }}{% endif %}</textarea>
         {% if reply_to.pk == comment.pk %}
-            <div id="content-comment-reply-error" class="text-sm text-error">{% for error in reply_form.text.errors %}<p>{{ error }}</p>{% endfor %}</div>
+            {% include "panel_framework/partials/field_error.html" with field=reply_form.text extra_class="text-sm" only %}
         {% endif %}
         <div class="flex justify-end gap-2">
             {% if boxes_closed %}<c-panel-button-table-cell data-reply-cancel="true">Cancel</c-panel-button-table-cell>{% endif %}

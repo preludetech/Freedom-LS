@@ -181,6 +181,60 @@ def test_commenting_on_selected_text_puts_the_comment_beside_it(
     assert previews == []
 
 
+def test_saving_a_comment_leaves_the_content_where_it_was(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    Topic.objects.filter(title="Letters").update(
+        content=f"{FILLER}\n\nThe middle.\n\n{FILLER}"
+    )
+    page = open_preview()
+    page.set_viewport_size({"width": 1280, "height": 480})
+    _start_comment(page, "The middle")
+    text = page.get_by_text("The middle.")
+    page.keyboard.type("Nice work")
+    expect(
+        _box(page).get_by_role("button", name="Comment", exact=True)
+    ).to_be_in_viewport(ratio=1)
+    before = text.bounding_box()
+
+    _submit(page)
+
+    expect(page.get_by_test_id("content-comment")).to_be_focused()
+    assert text.bounding_box() == before
+    # Some browsers scroll to a sticky heading that takes focus, even in passing.
+    expect(page.locator("#content-comments-heading")).not_to_have_attribute(
+        "tabindex", "-1"
+    )
+
+
+def test_text_on_a_flashcard_can_be_selected_with_the_mouse(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    Topic.objects.filter(title="Letters").update(
+        content="""<c-flashcard>
+<c-slot name="front">
+
+Why write letters?
+
+</c-slot>
+<c-slot name="back">
+
+To be read.
+
+</c-slot>
+</c-flashcard>"""
+    )
+    page = open_preview()
+    text = page.get_by_text("Why write letters?")
+    text.scroll_into_view_if_needed()
+    text.dblclick()
+
+    expect(page.locator("[data-comment-selection]")).to_be_visible()
+    expect(page.get_by_role("button", name="Flip card")).to_have_attribute(
+        "aria-pressed", "false"
+    )
+
+
 def test_a_saved_comment_on_a_repeated_phrase_marks_the_use_it_was_made_on(
     open_preview: Callable[[], Page], course: Course
 ) -> None:
@@ -221,6 +275,21 @@ def test_a_comment_whose_text_is_gone_sits_first_and_shows_its_quote(
         " <= second.getBoundingClientRect().top",
         arg=cards.element_handles(),
     )
+
+
+def test_comments_crowding_the_active_one_stay_in_the_column(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    topic = Topic.objects.get(title="Letters")
+    for quote in ("Filler", "paragraph", "number 1."):
+        ContentCommentFactory(course=course, anchor=topic, text=quote, quote=quote)
+    page = open_preview()
+    comments = page.get_by_test_id("content-comment")
+
+    comments.last.click(position={"x": 100, "y": 20})
+
+    expect(comments.last).to_have_attribute("data-active", "")
+    expect(comments.first).to_have_css("top", "0px")
 
 
 def test_clicking_commented_text_brings_its_comment_forward(

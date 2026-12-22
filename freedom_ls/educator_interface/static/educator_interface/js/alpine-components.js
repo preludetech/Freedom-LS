@@ -414,12 +414,16 @@ document.addEventListener("alpine:init", () => {
             listen(this._button, "click", () => this._startComment(this._selected));
             listen(this._column, "click", (event) => this._onColumnClick(event));
             listen(this._column, "focusin", (event) => {
+                // A press focuses before it clicks, and activating moves the comment:
+                // the click would miss. `_onColumnClick` activates for the mouse.
                 const comment = event.target.closest("[data-comment]");
-                if (comment) this._activate(comment);
+                if (comment && event.target.matches(":focus-visible")) this._activate(comment);
             });
             listen(this._column, "keydown", (event) => this._onColumnKeydown(event));
             listen(document, "htmx:confirm", (event) => this._guardLeaving(event));
-            listen(document, "htmx:afterSwap", (event) => {
+            // On the column, so its own focus comes before the panel framework's, which
+            // would scroll the content to the column's heading.
+            listen(this._column, "htmx:afterSwap", (event) => {
                 if (event.detail.target === this._column) this._onColumnSwap();
             });
             this._observer.observe(this._content);
@@ -518,8 +522,8 @@ document.addEventListener("alpine:init", () => {
         },
 
         // Places the open box and the comments down the column, each level with
-        // its text. The one being read or written keeps its place and moves the
-        // others up or down.
+        // its text. The one being read or written moves those before it up, as far
+        // as the top of the column: none may go where it cannot be scrolled to.
         _place() {
             cancelAnimationFrame(this._frame);
             this._frame = requestAnimationFrame(() => this._placeNow());
@@ -545,7 +549,10 @@ document.addEventListener("alpine:init", () => {
                 places.splice(at === -1 ? places.length : at, 0, { element: box, top });
             }
             const height = (place) => place.element.offsetHeight + gap;
-            const lead = box.hidden ? this._active : box;
+            const active = this._items.find(({ element }) => element === this._active);
+            const lead = box.hidden
+                ? active && active.range && active.element
+                : this._draftRange && box;
             const leadAt = places.findIndex((place) => place.element === lead);
             for (let i = leadAt - 1; i >= 0; i -= 1) {
                 const room = places[i + 1].top - height(places[i]);

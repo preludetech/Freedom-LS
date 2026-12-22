@@ -11,7 +11,7 @@ Only the column is swapped after a save, so the content keeps its state.
 <div x-data="contentComments"
      data-quote-limit="{{ quote_limit }}"
      class="relative grid items-stretch gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div data-comment-content class="min-w-0">
+    <div data-comment-content data-selectable-text class="min-w-0">
         {% include content_template %}
     </div>
     <aside id="content-comments" aria-labelledby="content-comments-heading" class="min-w-0">

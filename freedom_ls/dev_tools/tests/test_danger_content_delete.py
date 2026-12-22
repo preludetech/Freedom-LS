@@ -90,8 +90,7 @@ def test_danger_content_delete_removes_a_course_that_has_comments(mock_site_cont
     comment_model.objects.create(
         site=course.site,
         course=course,
-        kind="problem",
-        reason="error",
+        tags=["error"],
         text="A typo.",
         content_hash="0" * 64,
     )

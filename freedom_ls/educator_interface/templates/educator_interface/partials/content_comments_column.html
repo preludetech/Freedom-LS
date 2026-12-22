@@ -5,7 +5,7 @@ With boxes_closed the comment box and every reply box start hidden, for the
 script to open; without JavaScript they all show.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
-<div class="sticky -top-5 z-10 -mt-5 flex items-center justify-between gap-3 bg-surface pt-5 pb-2">
+<div class="sticky -top-5 z-10 -mx-1 -mt-5 flex items-center justify-between gap-3 bg-surface px-1 pt-5 pb-2">
     <h3 id="content-comments-heading" class="text-base font-semibold">Comments</h3>
     <button type="button"
             data-comment-page{% if not boxes_closed %} hidden{% endif %}
@@ -38,7 +38,7 @@ script to open; without JavaScript they all show.
             {{ comment_form.text }}
             {% include "panel_framework/partials/field_error.html" with field=comment_form.text extra_class="mt-1 text-sm" only %}
             {% include "panel_framework/partials/field_error.html" with field=comment_form.quote extra_class="mt-1 text-sm" only %}
-            <p data-quote-too-long hidden class="mt-1 text-sm text-error">Select less text: a comment can quote up to {{ quote_limit }} characters.</p>
+            <div data-quote-too-long hidden class="mt-2"><c-panel-callout tone="warning">Select less text: a comment can quote up to {{ quote_limit }} characters.</c-panel-callout></div>
         </div>
         <fieldset class="flex flex-wrap gap-2 border-0 p-0">
             <legend class="sr-only">Tags, optional</legend>
