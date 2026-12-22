@@ -116,8 +116,13 @@ class ShownCohortRole:
     assigned_at: datetime
 
     @property
+    def cohort_label(self) -> str:
+        """The cohort's name, marked when the cohort is inactive."""
+        return _cohort_label(self.cohort)
+
+    @property
     def label(self) -> str:
-        return f"{_cohort_label(self.cohort)}, {self.display_name}"
+        return f"{self.cohort_label}, {self.display_name}"
 
 
 def shown_cohort_roles(user: User, site: Site) -> list[ShownCohortRole]:

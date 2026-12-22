@@ -43,8 +43,8 @@ WHOLE_ORG_ROLE = "organisation_staff_viewer"
 
 def _seed_staff(educator_user: User) -> Organisation:
     """An organisation-admin educator; one staff member holding Cohort admin
-    on three long-named cohorts, one line each, below a whole-organisation
-    role; one staff member with only a
+    on three long-named cohorts and a
+    whole-organisation role; one staff member with only a
     whole-organisation role. Both are active staff, so their rows show
     Deactivate staff member. Names and emails, the educator's own included,
     are short or the 17-character demodev@email.com, so any ellipsis on them
@@ -244,37 +244,69 @@ def _seed_five_cohort_member(educator_user: User) -> Organisation:
 
 
 @requires_tailwind_bundle
-def test_roles_cell_lines_stay_on_one_line_and_sit_tightly_at_wide_widths(
+def test_cohort_entries_stack_name_over_role_and_sit_tightly_at_wide_widths(
     live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
 ) -> None:
-    """The Roles cell wrapped "Bonded Warehouse Cohort, Cohort admin" onto two
-    lines inside a 256px cap, and each line carried list padding and margin, so
-    lines sat far apart with the "Show all" button indented from them."""
+    """Each entry is two unwrapped lines, the cohort name over the role. List
+    padding and margin once set the entries far apart, with the "Show all"
+    button indented from them."""
     page = educator_logged_in_page
     organisation = _seed_five_cohort_member(educator_user)
     page.set_viewport_size(VIEWPORTS[1])
     page.goto(interface_url(live_server, organisation.slug, "staff"))
     row = _staff_table(page).locator("tbody tr").filter(has_text="Five Cohorts")
-    lines = row.locator("li:visible")
-    assert lines.count() == 3
-    line_height = lines.first.evaluate(
-        "el => parseFloat(getComputedStyle(el).lineHeight)"
-    )
+    entries = row.locator("li:visible")
+    assert entries.count() == 3
     boxes: list[dict[str, float]] = []
     for index in range(3):
-        box = lines.nth(index).bounding_box()
+        parts = entries.nth(index).locator("span")
+        assert parts.count() == 2
+        for part in (parts.first, parts.last):
+            one_line = part.evaluate(
+                "el => el.offsetHeight <= "
+                "parseFloat(getComputedStyle(el).lineHeight) * 1.2"
+            )
+            assert one_line, f"Entry {index} wraps or is padded"
+        box = entries.nth(index).bounding_box()
         assert box is not None
-        assert box["height"] <= line_height * 1.2, (
-            f"Role line {index} wraps or is padded: {box['height']}px tall"
-        )
         boxes.append(box)
     for index in range(2):
         gap = boxes[index + 1]["y"] - (boxes[index]["y"] + boxes[index]["height"])
-        assert gap <= 6, f"Role lines sit {gap}px apart"
+        assert gap <= 6, f"Cohort entries sit {gap}px apart"
     toggle_box = row.get_by_role("button", name="Show all 5 cohorts").bounding_box()
     assert toggle_box is not None
     offset = toggle_box["x"] - boxes[0]["x"]
-    assert abs(offset) <= 1, f"Toggle starts {offset}px from the lines' left edge"
+    assert abs(offset) <= 1, f"Toggle starts {offset}px from the entries' left edge"
+
+
+@requires_tailwind_bundle
+def test_roles_show_as_two_columns_on_desktop_and_two_card_groups_on_a_phone(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    page = educator_logged_in_page
+    organisation = _seed_staff(educator_user)
+    headings = ("Organisation roles", "Cohort roles")
+
+    page.set_viewport_size(VIEWPORTS[0])
+    page.goto(interface_url(live_server, organisation.slug, "staff"))
+    for name in headings:
+        expect(
+            _staff_table(page).get_by_role("columnheader", name=name)
+        ).to_be_visible()
+    _assert_table_fits(page, "at 1280x800")
+
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    expect(_staff_table(page)).to_be_hidden()
+    card = (
+        page.locator("#main-content li")
+        .filter(has=page.get_by_role("group", name="Cohort roles"))
+        .filter(has_text="Multi Cohort")
+        .locator("visible=true")
+    )
+    for name in headings:
+        expect(card.get_by_role("heading", name=name)).to_be_visible()
+        expect(card.get_by_role("group", name=name)).to_be_visible()
+    assert_no_horizontal_overflow(page)
 
 
 @requires_tailwind_bundle

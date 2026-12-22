@@ -1,0 +1,7 @@
+{% comment %}
+The Cohort roles column (staff_roles_list.html). Who added a role and when is
+in the staff quick view. Empty for a viewer who may see names only.
+{% endcomment %}
+{% if shows_roles %}
+{% include "educator_interface/partials/staff_roles_list.html" with group="cohort" id_prefix="staff-cohorts" line_class="max-w-60 @min-[72rem]:max-w-md" %}
+{% endif %}

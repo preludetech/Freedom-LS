@@ -328,7 +328,11 @@ def test_a_member_rows_deactivate_trigger_names_the_member(
     cell = button.xpath("ancestor::td")[0]
     assert cell.getnext() is None
     headers = [th.text_content().strip() for th in document.cssselect("thead th")]
-    assert headers[-2:] == ["Roles", "Staff member actions"]
+    assert headers[-3:] == [
+        "Organisation roles",
+        "Cohort roles",
+        "Staff member actions",
+    ]
 
 
 @pytest.mark.django_db
@@ -354,6 +358,56 @@ def test_a_staff_member_with_no_roles_says_so_and_offers_deactivate(
         if button.text_content().strip() == "Deactivate staff member"
     ]
     assert f"deactivate?user={member.pk}" in trigger_url(button)
+
+
+def _card_role_groups(
+    document: lxml.html.HtmlElement, user: User
+) -> list[tuple[str, list[str]]]:
+    """The role groups on a person's card: each group's labelling heading and
+    the text of its entries."""
+    groups = document.xpath(
+        "//li[.//div[@data-card-primary-line][contains(., $email)]]//*[@role='group']",
+        email=user.email,
+    )
+    return [
+        (
+            document.get_element_by_id(group.get("aria-labelledby")).text_content(),
+            [" ".join(e.text_content().split()) for e in group.cssselect("li")],
+        )
+        for group in groups
+    ]
+
+
+@pytest.mark.django_db
+def test_a_staff_card_groups_roles_under_their_headings(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    member = UserFactory(email="both@example.com")
+    assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
+    cohort = CohortFactory(organisation=organisation, name="Alpha")
+    assign_role(UserFactory(superuser=True), member, "cohort_viewer", cohort)
+
+    document = _staff_page(staff_client, organisation)
+
+    assert _card_role_groups(document, member) == [
+        ("Organisation roles", ["Organisation admin"]),
+        ("Cohort roles", ["Alpha Cohort viewer"]),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_staff_card_leaves_out_a_role_group_with_nothing_in_it(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    member = UserFactory(email="cohort-only@example.com")
+    cohort = CohortFactory(organisation=organisation, name="Alpha")
+    assign_role(UserFactory(superuser=True), member, "cohort_viewer", cohort)
+
+    document = _staff_page(staff_client, organisation)
+
+    assert _card_role_groups(document, member) == [
+        ("Cohort roles", ["Alpha Cohort viewer"])
+    ]
 
 
 def _staff_quick_view(

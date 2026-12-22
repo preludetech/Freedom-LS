@@ -92,11 +92,24 @@ def test_a_member_name_is_escaped(role_holder_client):
 QUERY_BOUND = 66
 
 
-def _role_lines(row) -> list[str]:
-    """The role lines of a table row: organisation roles, then cohort lines,
-    including the lines folded behind the Show all button."""
+def _organisation_cell(row) -> lxml.html.HtmlElement:
+    return row.cssselect("td")[1]
+
+
+def _cohort_cell(row) -> lxml.html.HtmlElement:
+    return row.cssselect("td")[2]
+
+
+def _organisation_role_lines(row) -> list[str]:
+    return [e.text_content().strip() for e in _organisation_cell(row).cssselect("li")]
+
+
+def _cohort_role_lines(row) -> list[tuple[str, ...]]:
+    """Each cohort entry of a table row as its parts (cohort name, role),
+    including the entries folded behind the Show all button."""
     return [
-        e.text_content().strip() for e in row.cssselect("[x-data='cohortLineList'] li")
+        tuple(part.text_content().strip() for part in entry.cssselect("span"))
+        for entry in _cohort_cell(row).cssselect("li")
     ]
 
 
@@ -108,18 +121,34 @@ def _marker_labels(row) -> set[str]:
 
 
 @pytest.mark.django_db
-def test_an_organisation_admins_roles_cell_reads_the_role_name(role_holder_client):
+def test_the_table_has_a_column_for_each_kind_of_role(role_holder_client):
     organisation = OrganisationFactory()
-    _hold(UserFactory(email="boss@example.com"), "organisation_admin", organisation)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    document = _staff_document(client, organisation)
+
+    headers = [th.text_content().strip() for th in document.cssselect("thead th")]
+    assert headers[1:3] == ["Organisation roles", "Cohort roles"]
+
+
+@pytest.mark.django_db
+def test_each_organisation_role_reads_on_its_own_line(role_holder_client):
+    organisation = OrganisationFactory()
+    user = UserFactory(email="boss@example.com")
+    _hold(user, "organisation_admin", organisation)
+    _hold(user, "question_bank_viewer", organisation)
     client = role_holder_client(organisation, "organisation_admin")
 
     row = _staff_member_row(_staff_document(client, organisation), "boss@example.com")
 
-    assert _role_lines(row) == ["Organisation admin"]
+    assert (_organisation_role_lines(row), _cohort_role_lines(row)) == (
+        ["Organisation admin", "Question bank viewer"],
+        [],
+    )
 
 
 @pytest.mark.django_db
-def test_each_cohort_reads_on_its_own_line_with_its_role(role_holder_client):
+def test_each_cohort_reads_as_its_name_and_the_role_on_it(role_holder_client):
     organisation = OrganisationFactory()
     user = UserFactory(email="two@example.com")
     _hold(user, "cohort_admin", CohortFactory(organisation=organisation, name="Alpha"))
@@ -128,7 +157,10 @@ def test_each_cohort_reads_on_its_own_line_with_its_role(role_holder_client):
 
     row = _staff_member_row(_staff_document(client, organisation), "two@example.com")
 
-    assert _role_lines(row) == ["Alpha, Cohort admin", "Bravo, Cohort viewer"]
+    assert (_organisation_role_lines(row), _cohort_role_lines(row)) == (
+        [],
+        [("Alpha", "Cohort admin"), ("Bravo", "Cohort viewer")],
+    )
 
 
 @pytest.mark.django_db
@@ -142,7 +174,7 @@ def test_a_cohort_held_as_admin_and_viewer_reads_as_admin_alone(role_holder_clie
 
     row = _staff_member_row(_staff_document(client, organisation), "both@example.com")
 
-    assert _role_lines(row) == ["Alpha, Cohort admin"]
+    assert _cohort_role_lines(row) == [("Alpha", "Cohort admin")]
 
 
 @pytest.mark.django_db
@@ -154,7 +186,7 @@ def test_an_inactive_cohort_line_carries_the_inactive_marker(role_holder_client)
 
     row = _staff_member_row(_staff_document(client, organisation), "old@example.com")
 
-    assert _role_lines(row) == ["Old (inactive), Cohort viewer"]
+    assert _cohort_role_lines(row) == [("Old (inactive)", "Cohort viewer")]
 
 
 def _hold_on_cohorts(email: str, organisation: Organisation, count: int) -> None:
@@ -185,6 +217,8 @@ def test_more_than_three_cohorts_offer_a_button_that_shows_the_rest(
         button.get("aria-controls"),
         len(folded.cssselect("li")),
     ) == ("Show all 5 cohorts", "false", folded.get("id"), 2)
+    shown = row.cssselect("[x-data='cohortLineList'] ul:not([x-show]) li")
+    assert len(shown) == 3
 
 
 @pytest.mark.django_db
@@ -211,14 +245,24 @@ def test_three_cohorts_offer_no_button(role_holder_client):
 
 
 @pytest.mark.django_db
-def test_the_roles_cell_has_no_role_action_buttons(role_holder_client):
+def test_the_overflow_toggle_is_the_only_button_in_the_role_cells(role_holder_client):
     organisation = OrganisationFactory()
-    _hold_on_cohorts("one@example.com", organisation, 1)
+    _hold_on_cohorts("five@example.com", organisation, 5)
+    _hold(
+        User.objects.get(email="five@example.com"),
+        "organisation_admin",
+        organisation,
+    )
     client = role_holder_client(organisation, "organisation_admin")
 
-    document = _staff_document(client, organisation)
+    row = _staff_member_row(_staff_document(client, organisation), "five@example.com")
 
-    assert "Role actions" not in document.text_content()
+    controls = [
+        e.text_content().strip()
+        for cell in (_organisation_cell(row), _cohort_cell(row))
+        for e in cell.cssselect("button, a")
+    ]
+    assert controls == ["Show all 5 cohorts"]
 
 
 def _make_viewer_and_subject(role_holder_client, organisation, case: str):
@@ -374,14 +418,16 @@ def test_a_staff_member_with_no_staff_member_row_is_inactive(role_holder_client)
 def test_a_superuser_holding_one_cohort_role_shows_that_role_only(role_holder_client):
     organisation = OrganisationFactory()
     superuser = UserFactory(superuser=True, email="super@example.com")
-    _hold(superuser, "cohort_viewer", CohortFactory(organisation=organisation))
+    cohort = CohortFactory(organisation=organisation, name="Alpha")
+    _hold(superuser, "cohort_viewer", cohort)
     client = role_holder_client(organisation, "organisation_admin")
 
     row = _staff_member_row(_staff_document(client, organisation), "super@example.com")
 
-    roles = row.cssselect("ul")[0]
-    assert len(roles.cssselect("li")) == 1
-    assert "Cohort viewer" in roles.text_content()
+    assert (_organisation_role_lines(row), _cohort_role_lines(row)) == (
+        [],
+        [("Alpha", "Cohort viewer")],
+    )
 
 
 @pytest.mark.django_db

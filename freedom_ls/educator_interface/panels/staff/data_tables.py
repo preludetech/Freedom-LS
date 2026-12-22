@@ -93,7 +93,7 @@ class StaffDataTable(DataTable):
     default_sort = "first_name"
     empty_message = "No staff yet. Add the first staff member to give someone access to this organisation."
     empty_no_results = "No staff members match these filters."
-    # Three columns, one of them buttons, need more room than a tablet or the
+    # Four columns, one of them buttons, need more room than a tablet or the
     # space beside the quick view gives.
     cards_when_narrow = True
     card_template_name = "educator_interface/partials/staff_card.html"
@@ -162,6 +162,9 @@ class StaffDataTable(DataTable):
         for row in page_obj.object_list:
             row.is_site_level = row.pk in site_level_ids
             row.role_entries = staff_role_entries(row, site)
+            row.organisation_roles = [
+                entry for entry in row.role_entries if entry.target == "organisation"
+            ]
             row.shown_cohort_roles = shown_cohort_roles(row, site)
             # A turned-off account can't be given a role, only lose one.
             row.may_edit_roles = row.is_active or holds_changeable_role(
@@ -181,8 +184,13 @@ class StaffDataTable(DataTable):
                 card="primary",
             ),
             Column(
-                header="Roles",
-                template_name="educator_interface/data-table-cells/staff_roles.html",
+                header="Organisation roles",
+                template_name="educator_interface/data-table-cells/staff_organisation_roles.html",
+                card="secondary",
+            ),
+            Column(
+                header="Cohort roles",
+                template_name="educator_interface/data-table-cells/staff_cohort_roles.html",
                 card="secondary",
             ),
             Column(

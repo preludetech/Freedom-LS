@@ -85,8 +85,12 @@ def test_add_a_cohort_admin_refreshes_the_list(
 
     expect(modal).to_be_hidden()
     row = main.get_by_role("row").filter(has_text="Erin Existing")
-    expect(row.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
-    expect(row.get_by_text("Beta Cohort, Cohort admin")).to_be_visible()
+    expect(row.get_by_role("listitem").filter(has_text="Alpha Cohort")).to_have_text(
+        "Alpha Cohort Cohort admin"
+    )
+    expect(row.get_by_role("listitem").filter(has_text="Beta Cohort")).to_have_text(
+        "Beta Cohort Cohort admin"
+    )
 
     main.get_by_role("link", name="Add staff member", exact=True).first.click()
     combobox = modal.get_by_role("combobox", name="Email address")
@@ -367,7 +371,9 @@ def test_edit_roles_changes_a_cohort_removes_another_and_ticks_an_organisation_r
 
     expect(modal).to_be_hidden()
     expect(row.get_by_text("Mark moderator")).to_be_visible()
-    expect(row.get_by_text("Alpha Cohort, Cohort admin")).to_be_visible()
+    expect(row.get_by_role("listitem").filter(has_text="Alpha Cohort")).to_have_text(
+        "Alpha Cohort Cohort admin"
+    )
     expect(row.get_by_text("Beta Cohort")).to_have_count(0)
 
 
