@@ -576,3 +576,25 @@ def test_the_name_panel_and_action_refuse_anyone_without_the_organisations_setti
     assert page.status_code == 404
     assert response.status_code == 404
     assert organisation.name == "Mine"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("action", "form_id", "field", "value"),
+    [
+        ("edit_name", "organisation-name-form", "name", "New name"),
+        ("edit_about", "organisation-about-form", "bio", "New bio"),
+    ],
+)
+def test_a_save_swaps_in_the_form_without_an_earlier_error(
+    staff_client: Client, action: str, form_id: str, field: str, value: str
+) -> None:
+    organisation = OrganisationFactory()
+    url = _interface_url(organisation.slug, f"organisation-settings/__actions/{action}")
+
+    response = _post(staff_client, url, {field: value})
+
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    (form,) = document.cssselect(f"form#{form_id}")
+    assert form.fields[field].strip() == value
+    assert "HX-Reswap" not in response.headers

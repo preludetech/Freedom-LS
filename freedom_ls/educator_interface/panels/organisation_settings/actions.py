@@ -13,6 +13,7 @@ from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.types import JSONValue
@@ -72,6 +73,21 @@ class _EditOrganisationFieldAction(EditAction):
         # Named explicitly: EditAction falls back to the model's change
         # permission, which no role holds on an organisation.
         return self.capability
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        # EditAction's answer swaps nothing and leaves the redraw to a refresh
+        # event. Sending the form clears an earlier error without the panel
+        # redrawing, and losing typed text, whenever a sibling panel saves.
+        saved = super().form_valid(ctx, form)
+        response = HttpResponse(
+            render_to_string(
+                self.get_fragment_template_name(),
+                self.get_fragment_context(ctx, self.get_unbound_form(ctx)),
+                request=ctx.request,
+            )
+        )
+        response["HX-Trigger"] = saved["HX-Trigger"]
+        return response
 
 
 class EditOrganisationNameAction(_EditOrganisationFieldAction):

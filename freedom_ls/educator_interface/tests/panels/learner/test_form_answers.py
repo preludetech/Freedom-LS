@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import cast
+from unittest.mock import patch
 
 import lxml.html
 import pytest
@@ -17,6 +18,10 @@ from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.educator_interface.panels.common.question_detail import (
     QUESTION_DETAIL_HIDDEN_NOTE,
+)
+from freedom_ls.educator_interface.panels.learner import form_answers
+from freedom_ls.educator_interface.panels.learner.form_answers import (
+    form_answers_context,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -33,6 +38,7 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import FormProgress, FormQuestion, FormStrategy
+from freedom_ls.form_engine.queries import AnswerGroup, answer_groups
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
@@ -326,3 +332,21 @@ def test_a_file_answer_links_its_name_to_the_download(
     assert link.get("href") == _interface_url(
         organisation.slug, f"form-answers/{sitting.pk}/files/{stored.pk}/download/"
     )
+
+
+def test_a_file_uploaded_while_the_page_loads_does_not_break_it() -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(LearnerFactory(organisation=organisation), completed=False)
+    question = _question(sitting, "Upload your ID", 1, type="file_upload")
+
+    def groups_then_upload(form_progress: FormProgress) -> list[AnswerGroup]:
+        groups = answer_groups(form_progress)
+        QuestionAnswerFileFactory(
+            answer=QuestionAnswerFactory(form_progress=sitting, question=question)
+        )
+        return groups
+
+    with patch.object(form_answers, "answer_groups", groups_then_upload):
+        context = form_answers_context(sitting, organisation)
+
+    assert context["download_urls"] == {}

@@ -22,6 +22,11 @@ from freedom_ls.tests.app_guards import app_not_installed
 if app_not_installed("freedom_ls.hr_attributes"):
     pytest.skip("hr_attributes not installed", allow_module_level=True)
 
+from freedom_ls.hr_attributes.educator_panels import (
+    SaveRegistrationRulesSwitchAction,
+)
+from freedom_ls.hr_attributes.factories import OrganisationHRSettingsFactory
+from freedom_ls.hr_attributes.forms import RegistrationRulesSwitchForm
 from freedom_ls.hr_attributes.models import OrganisationHRSettings
 
 SETTINGS_TAB = "organisation-settings/__tabs/settings"
@@ -88,6 +93,33 @@ def test_posting_the_same_value_again_writes_no_entry(staff_client: Client) -> N
 
     assert response.status_code == 200
     assert len(_changed_entries()) == 1
+
+
+@pytest.mark.django_db
+def test_a_first_save_updates_the_row_another_first_save_just_made(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    class RowMadeMeanwhileForm(RegistrationRulesSwitchForm):
+        def clean(self) -> dict[str, object] | None:
+            OrganisationHRSettingsFactory(
+                organisation=organisation, registration_rules_enabled=False
+            )
+            return super().clean()
+
+    with patch.object(
+        SaveRegistrationRulesSwitchAction, "form_class", RowMadeMeanwhileForm
+    ):
+        response = _post(
+            staff_client,
+            _url(organisation, ACTION),
+            {"registration_rules_enabled": "on"},
+        )
+
+    assert response.status_code == 200
+    row = OrganisationHRSettings.objects.get(organisation=organisation)
+    assert row.registration_rules_enabled is True
 
 
 @pytest.mark.django_db

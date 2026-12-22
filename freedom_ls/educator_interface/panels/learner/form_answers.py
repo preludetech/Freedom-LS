@@ -32,7 +32,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 )
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.conditions import sitting_path
-from freedom_ls.form_engine.models import FormProgress, QuestionAnswerFile
+from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.queries import answer_groups
 from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_progress.models import CourseFormAttempt
@@ -82,21 +82,21 @@ def form_answers_context(
     """
     groups = answer_groups(sitting)
     answers = {answer.question_id: answer for answer in sitting.answers.all()}
-    answers_by_id = {answer.pk: answer for answer in answers.values()}
     positions: dict[UUID, int] = {}
     for group in groups:
         for row in group.rows:
             positions[row.question.id] = len(positions) + 1
     download_urls = {
-        answers_by_id[file.answer_id].question_id: reverse(
+        question_id: reverse(
             "educator_interface:form_answer_file_download",
             kwargs={
                 "organisation_slug": organisation.slug,
                 "sitting_pk": sitting.pk,
-                "file_pk": file.pk,
+                "file_pk": answer.answer_file.pk,
             },
         )
-        for file in QuestionAnswerFile.objects.filter(answer__form_progress=sitting)
+        for question_id, answer in answers.items()
+        if hasattr(answer, "answer_file")
     }
     return {
         "download_urls": download_urls,

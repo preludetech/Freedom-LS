@@ -30,7 +30,7 @@ from freedom_ls.organisations.models import Organisation
 __all__ = ["RegistrationRulesSwitchPanel", "SaveRegistrationRulesSwitchAction"]
 
 
-def _on_off(enabled: object) -> str:
+def _on_off(enabled: bool) -> str:
     return "On" if enabled else "Off"
 
 
@@ -63,19 +63,29 @@ class SaveRegistrationRulesSwitchAction(FormPanelAction):
         }
 
     def save(self, ctx: PanelContext, form: forms.BaseForm) -> None:
+        organisation = cast(Organisation, ctx.instance)
         with transaction.atomic():
+            # The lock makes a second first save wait, then find the row the
+            # first one made instead of inserting another.
+            Organisation.objects.select_for_update(no_key=True).get(pk=organisation.pk)
+            hr_settings = OrganisationHRSettings.objects.filter(
+                organisation=organisation
+            ).first() or OrganisationHRSettings(organisation=organisation)
+            old = hr_settings.registration_rules_enabled
+            new = cast(forms.ModelForm, form).cleaned_data["registration_rules_enabled"]
+            hr_settings.registration_rules_enabled = new
             # save(), never update(): the evaluation hangs off post_save.
-            hr_settings = cast(forms.ModelForm, form).save()
-            if "registration_rules_enabled" in form.changed_data:
+            hr_settings.save()
+            if new != old:
                 record_organisation_change(
-                    hr_settings.organisation,
+                    organisation,
                     cast(User, ctx.request.user),
                     [
                         {
                             "field": "registration_rules_enabled",
                             "label": "Registration rules",
-                            "old": _on_off(form.initial["registration_rules_enabled"]),
-                            "new": _on_off(hr_settings.registration_rules_enabled),
+                            "old": _on_off(old),
+                            "new": _on_off(new),
                         }
                     ],
                 )
