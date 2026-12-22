@@ -488,6 +488,27 @@ def test_a_cancelled_comment_or_reply_leaves_nothing_to_discard(
     close_and_reopen()
 
 
+def test_comments_reordered_on_opening_leave_nothing_to_discard(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    """Putting the cards in the order of their text used to read as an edit, so
+    closing asked to discard changes after the comment box was merely opened."""
+    topic = Topic.objects.get(title="Letters")
+    # The list arrives newest first, so opening has to swap these two.
+    for quote in ["Say the main point first", "In a letter"]:
+        ContentCommentFactory(course=course, anchor=topic, quote=quote, text=quote)
+    page = open_preview()
+    expect(page.get_by_test_id("content-comment")).to_contain_text(
+        ["Say the main point first", "In a letter"]
+    )
+
+    _start_comment(page, "the main point first")
+    _box(page).get_by_role("button", name="Cancel").click()
+    page.keyboard.press("Escape")
+
+    expect(page.locator("#app-modal")).to_be_hidden()
+
+
 def test_closing_the_preview_asks_before_dropping_a_refused_reply(
     open_preview: Callable[[], Page], course: Course
 ) -> None:
