@@ -1,13 +1,14 @@
 ---
 name: learner-interface
-description: "Where things sit in the FreedomLS learner interface: what the course detail page may hold, and which controls belong in the course player. Use when writing an idea, spec or plan that gives learners a new control or state, when adding or moving a learner page or control, when capturing feedback on a learner page, when QA judges a demo course, and before writing an idea, spec or plan that edits `demo_content/`."
+description: "Where things sit in the FreedomLS learner interface: what the course detail page may hold, which controls belong in the course player, and the form system information takes (toast, outcome header, callout, status badge). Use when writing an idea, spec or plan that gives learners a new control or state, when adding or moving a learner page or control, when telling a learner a result, warning, setting, wait or state, when capturing feedback on a learner page, when QA judges a demo course, and before writing an idea, spec or plan that edits `demo_content/`."
 allowed-tools: Read, Grep, Glob
 ---
 
 # Learner interface
 
 `freedom_ls/learner_interface` serves the learner's pages: the dashboard, the course listing, the
-course detail page and the course player. This skill says which page holds what.
+course detail page and the course player. This skill says which page holds what, and what form
+system information takes.
 
 ## Course detail is a details page
 
@@ -62,6 +63,27 @@ and any control a later spec adds.
   non-HTMX request, a history restore, and a page whose course record or outline mode has changed
   since it rendered. Course detail's outline links are plain full-page links.
 
+## System information has one form per kind
+
+Content looks like content. What the system tells the learner takes the form for its kind:
+
+| What the learner needs to know | Form |
+| --- | --- |
+| Something just happened: an action's result, being signed out or moved, a timer warning | A toast. It is persistent when missing it costs the learner (a warning, why they were moved) and auto-dismisses otherwise. An error toast stays without being marked; any other severity needs `PERSISTENT_TAG`, or `persistent` when page JS raises it. |
+| The outcome of the page: a quiz result, a submitted form, nothing left to do | `<c-outcome-header>` |
+| A page they cannot use | Closed or blocked inside the site: a large centred icon with plain text under it (`visual.md` "Components"). An HTTP error or account lockout: `<c-error-page>`. |
+| The settings or state of something they are about to start | `<c-definition-list>` of short label and value rows, with at most one plain sentence under it where a value needs explaining |
+| A state that holds on this page and changes what they can do here: a locked item, a form error, an outdated stored score | `<c-callout>` in the state's tone. Settings never go in one. |
+| A wait or limit on one control | A short status beside the control ("Time left 0:42", "Opens in 0:42"), with the full sentence for screen readers only, as the control's description |
+| The state of a record: Passed, No attempts left | `<c-panel-status-badge>` |
+
+Never, for system information:
+
+- a muted line under the page title, because the title area belongs to the content
+- a hand-built toned box
+- settings written as prose
+- a decorative icon on a plain line of text
+
 ## Demo content demonstrates functionality
 
 The courses in `demo_content/` show how FLS features and content widgets work. They are not real
@@ -92,3 +114,19 @@ What QA checks in a screenshot of a learner page.
   page dot dims.
 - After a player step the outline keeps its scroll position and opened parts, and marks only the new
   item as current.
+- What just happened (an action's result, a sign-out or move, a timer warning) shows as a toast,
+  and a warning or the reason for a move is still there until closed.
+- A page's outcome is a centred icon and heading with no box, border or strip.
+- A closed or blocked page shows a large centred icon with plain text, and an HTTP error or lockout
+  page shows the error page. Neither uses a callout.
+- The settings or state of something not yet started are label and value rows, with at most one
+  sentence under them.
+- A state that changes what the learner can do on the page is a callout with its icon on the left
+  in the tone colour. No callout lists settings.
+- A wait or limit on one control is a short status beside that control, not a sentence above or
+  below it.
+- A record's state (Passed, No attempts left) is a status badge.
+- No system information sits in a muted line under the page title.
+- No notice is a box built by hand: a tinted or bordered notice is a callout.
+- No settings are written as sentences or paragraphs.
+- No plain line of text carries a decorative icon.

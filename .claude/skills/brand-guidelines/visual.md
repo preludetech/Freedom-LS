@@ -83,8 +83,8 @@ FLS already builds each of these, and the brand decisions above are encoded in t
 | A card or panel | `.surface`, or `<c-media-card>` for one with an image |
 | A status badge | `<c-panel-status-badge tone="success\|warning\|error\|info\|muted" label="…">`, on any screen: panel-framework pages, dashboards, learner-facing views. Choose it by what the badge says, not where it sits. If it names the state of a record (Active, Stalled, Draft), it's a status badge. It wraps `c-chip`, limits the tones to the five status meanings and keeps the badge legible in forced-colours mode. |
 | A label that isn't a status | `<c-chip variant="primary\|secondary\|success\|warning\|error\|info\|muted" size="xs">` for tags, levels and categories. `primary` and `secondary` live here because they carry no status meaning. The `.chip-success`, `.chip-warning`, `.chip-error` and `.chip-info` tints are the `-light` pairs. |
-| A callout on a page outside the panel framework | `<c-callout tone="info\|warning\|error\|success" title="…">`. On a panel-framework page (a panel, dialog, sheet or quick view) it is `<c-panel-callout>`, as `Skill(panel-framework:dialogs-and-quick-view)` says |
-| A page a person cannot use (closed or blocked) | A large centred `<c-icon>` (`size-12`) with the explanation as plain text under it, never a callout box |
+| A callout on a page outside the panel framework | `<c-callout tone="info\|warning\|error\|success" title="…">`. On a panel-framework page (a panel, dialog, sheet or quick view) it is `<c-panel-callout>`, as `Skill(panel-framework:dialogs-and-quick-view)` says. On a learner page, `Skill(fls-dev:learner-interface)` "System information has one form per kind" says when a callout is the form |
+| A page a person cannot use (closed or blocked) | A large centred `<c-icon>` (`size-12`) with the explanation as plain text under it, never a callout box. On a learner page, `Skill(fls-dev:learner-interface)` "System information has one form per kind" says when this applies |
 | A callout in course content (`c-admonition` is for course content only; everywhere else use `c-callout`) | `<c-admonition type="note\|tip\|important\|warning\|danger\|key_takeaways\|checklist">`. The admonition look belongs to course content too: an app template never hand-builds a box with a thick coloured start border (`border-s-4`, `border-l-4`) and a tint. Content that is not a notice, such as a learner's answer, sits in a plain box with a 1px border |
 | A page wrapper | `<c-page width="wide\|narrow">` |
 | A date or a date-time | `<c-date :value="…" />` / `<c-datetime :value="…" />`; a time on a learner-facing page is `{% local_time %}`. `voice.md` says how dates read |
@@ -116,7 +116,7 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **A marked answer option is tinted with its result.** Once a question is marked, the correct option takes `border-success bg-success/10` and a wrong pick takes `border-error bg-error/10`, each with its icon at the end of the row. An option that is neither stays neutral. The tint carries the result together with the icon and its text, never the icon alone.
 
-**A result and its explanation sit in a callout.** Feedback on something the person just did ("Correct", "Not quite", why an answer is right) goes in `<c-callout>` with the tone of the result: the result as the title, the explanation as the text. It is never a bare heading with a paragraph under it.
+**Feedback on a single answer sits in a callout.** Feedback on an answer the person just gave ("Correct", "Not quite", why an answer is right) goes in `<c-callout>` with the tone of the result: the result as the title, the explanation as the text. It is never a bare heading with a paragraph under it. The outcome of a whole page, such as a quiz result, is an outcome header instead.
 
 **A button label fits on one line, down to a 375px phone.** Keep it to a verb and a noun ("Download errors", "Upload a corrected file"). A count or a sentence goes in the heading or text beside the button, not in the label. A label wraps only when no shorter wording names the action.
 
@@ -214,7 +214,7 @@ What QA checks in a screenshot of any FLS page.
 - Each row or card in a list ends in one control, in the same place on every row, with one arrow; no row has an extra button.
 - A page for one record lists its state, its dates and what is left to do in a definition list above its actions.
 - A marked answer option has a green border and tint when it is the correct one and a red border and tint when it is a wrong pick; no result is shown by an icon alone.
-- A result and its explanation sit inside a callout in the result's tone, not under a bare heading.
+- Feedback on a single answer (its result and explanation) sits inside a callout in the result's tone, not under a bare heading.
 
 ## Example page
 
