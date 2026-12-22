@@ -245,43 +245,43 @@ def _ensure_multi_page_quiz(site: Site, course: Course) -> Form:
     form = _new_quiz(
         site, slug, "Tools and tone quiz", f"{PREVIEW_SLUG}/multi_page_quiz.md"
     )
-    page1 = _new_page(site, form, "Instruments", 0)
-    altimeter = _question(
+    page1 = _new_page(site, form, "Tools", 0)
+    urgent = _question(
         site,
         page1,
-        "Which instrument shows the aircraft's altitude above sea level?",
+        "Which tool suits an urgent question best?",
         QuestionType.MULTIPLE_CHOICE,
         0,
     )
     _options(
         site,
-        altimeter,
-        [("Altimeter", True), ("Tachometer", False), ("Magnetic compass", False)],
+        urgent,
+        [("Phone call", True), ("Email", False), ("Shared document", False)],
     )
-    page2 = _new_page(site, form, "Weather", 1)
-    cloud = _question(
+    page2 = _new_page(site, form, "Tone", 1)
+    opening = _question(
         site,
         page2,
-        "Which cloud type is most associated with thunderstorms?",
+        "Which opening suits a first message to a customer?",
         QuestionType.MULTIPLE_CHOICE,
         0,
     )
     _options(
         site,
-        cloud,
-        [("Cumulonimbus", True), ("Cirrus", False), ("Stratus", False)],
+        opening,
+        [("Good morning, Ms Dlamini", True), ("Hey there", False), ("Hi all", False)],
     )
-    visibility = _question(
+    polite = _question(
         site,
         page2,
-        "Which of these reduce visibility?",
+        "Which of these make a message sound polite?",
         QuestionType.CHECKBOXES,
         1,
     )
     _options(
         site,
-        visibility,
-        [("Fog", True), ("Haze", True), ("Clear sunshine", False)],
+        polite,
+        [("Please", True), ("Thank you", True), ("Words in capitals", False)],
     )
     last_order = (
         ContentCollectionItem._base_manager.filter(collection_id=course.pk)
@@ -294,7 +294,7 @@ def _ensure_multi_page_quiz(site: Site, course: Course) -> Form:
 
 
 def _ensure_reference_quiz(site: Site, course: Course) -> Form:
-    part_slug = f"{PREVIEW_SLUG}-reference-material"
+    part_slug = f"{PREVIEW_SLUG}-style-guide"
     part: CoursePart | None = CoursePart._base_manager.filter(
         site=site, slug=part_slug
     ).first()
@@ -304,7 +304,7 @@ def _ensure_reference_quiz(site: Site, course: Course) -> Form:
             CoursePartFactory(
                 title="Style guide",
                 slug=part_slug,
-                file_path=f"{PREVIEW_SLUG}/reference_material",
+                file_path=f"{PREVIEW_SLUG}/style_guide",
                 site=site,
             ),
         )
@@ -321,26 +321,26 @@ def _ensure_reference_quiz(site: Site, course: Course) -> Form:
         site,
         slug,
         "Style guide quiz",
-        f"{PREVIEW_SLUG}/reference_material/quiz.md",
+        f"{PREVIEW_SLUG}/style_guide/quiz.md",
     )
     page = _new_page(site, form, "Abbreviations", 0)
-    vfr = _question(
+    faq = _question(
         site,
         page,
-        "What does the abbreviation VFR stand for?",
+        "What does the abbreviation FAQ stand for?",
         QuestionType.MULTIPLE_CHOICE,
         0,
     )
     _options(
         site,
-        vfr,
+        faq,
         [
-            ("Visual Flight Rules", True),
-            ("Very Fast Rotation", False),
-            ("Vertical Flight Range", False),
+            ("Frequently asked questions", True),
+            ("Full answers quoted", False),
+            ("Final approval question", False),
         ],
     )
-    _place(site, part, form, 0)
+    _place(site, part, form, 1)
     return form
 
 

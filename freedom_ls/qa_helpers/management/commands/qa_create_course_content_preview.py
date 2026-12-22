@@ -9,12 +9,12 @@ organisation, with Northwind Logistics as the second organisation:
 
 - "Professional Communication" (published, priced, category, difficulty,
   duration, time limit, two learning outcomes, About markdown) with the outline
-  Welcome / Reading / Part "Giving feedback" (Inside the part, Module quiz) /
+  Welcome / Reading / Part "Giving feedback" (Preparing what to say, Module quiz) /
   Part "Further reading" / Feedback survey. Welcome holds a picture (a real
   uploaded PNG), a file download, a flashcard, a 10-column table and a code
   block with a 200-character line. Reading holds a content-link to Welcome.
   Professional Communication belongs to Your Brand and is shared with Northwind
-  Logistics. It also holds a retired topic "Old reading" placed last, and a
+  Logistics. It also holds a retired topic "Writing a formal letter" placed last, and a
   reference part "Style guide" holding one topic, "Style rules".
 - Content comments on Professional Communication, written through the comment
   services by Megan Fourie (profile picture) and Sipho Khumalo (initials):
@@ -22,7 +22,7 @@ organisation, with Northwind Logistics as the second organisation:
   outcome; on Welcome, two on phrases close together; on Reading, one on the
   second use of a repeated phrase and one whose text the command then edits
   away; one each on Feedback survey, its page "Your feedback", Module quiz and
-  the retired "Old reading"; and one on Welcome by Northwind's educator, written
+  the retired "Writing a formal letter"; and one on Welcome by Northwind's educator, written
   after that educator exists.
 - "Customer Service Essentials" (published, no items).
 - "Professional Communication Redesign" (the preview course's shape, own copies of
@@ -436,26 +436,59 @@ def _quiz(site: Site, prefix: str) -> Form:
     mc = _question(
         site,
         page,
-        "Which planet is closest to the sun?",
+        "Where is the best place to give a colleague critical feedback?",
         QuestionType.MULTIPLE_CHOICE,
         0,
     )
-    _options(site, mc, [("Venus", False), ("Mercury", True), ("Mars", False)])
+    _options(
+        site,
+        mc,
+        [
+            ("In a team meeting", False),
+            ("In a private conversation", True),
+            ("In a group email", False),
+        ],
+    )
     cb = _question(
-        site, page, "Which of these are prime numbers?", QuestionType.CHECKBOXES, 1
+        site,
+        page,
+        "Which of these make feedback easier to act on?",
+        QuestionType.CHECKBOXES,
+        1,
     )
     _options(
-        site, cb, [("Two", True), ("Four", False), ("Seven", True), ("Nine", False)]
+        site,
+        cb,
+        [
+            ("A specific example", True),
+            ("A general impression", False),
+            ("A clear next step", True),
+            ("A comparison with a colleague", False),
+        ],
     )
     dd = _question(
         site,
         page,
-        "Which colour do you get by mixing blue and yellow?",
+        "When is feedback most useful?",
         QuestionType.DROPDOWN,
         2,
     )
-    _options(site, dd, [("Purple", False), ("Green", True), ("Orange", False)])
-    _question(site, page, "Name one ocean.", QuestionType.SHORT_TEXT, 3)
+    _options(
+        site,
+        dd,
+        [
+            ("At the yearly review", False),
+            ("Soon after the event", True),
+            ("After several reminders", False),
+        ],
+    )
+    _question(
+        site,
+        page,
+        "How could you open a feedback conversation?",
+        QuestionType.SHORT_TEXT,
+        3,
+    )
     return form
 
 
@@ -560,14 +593,14 @@ def _build_outline(site: Site, course: Course) -> Built:
     inside = cast(
         Topic,
         TopicFactory(
-            title="Inside the part",
+            title="Preparing what to say",
             slug=f"{prefix}-inside-the-part",
             file_path=f"{prefix}/module_one/01_inside.md",
-            content="This topic lives **inside** Giving feedback.",
+            content="Write down what you saw, what it led to and what you would like to happen **next**.",
             site=site,
         ),
     )
-    built.items["Inside the part"] = _place(site, module_one, inside, 0)
+    built.items["Preparing what to say"] = _place(site, module_one, inside, 0)
     built.items["Module quiz"] = _place(site, module_one, _quiz(site, prefix), 1)
 
     empty = cast(
@@ -588,10 +621,16 @@ def _add_review_content(site: Site, course: Course, built: Built) -> Topic:
     """Add a retired topic placed last and a reference part holding one topic.
     Returns the retired topic."""
     prefix = course.slug
-    old = _topic(site, prefix, "06_old_reading", "Old reading", "Superseded reading.")
+    old = _topic(
+        site,
+        prefix,
+        "06_old_reading",
+        "Writing a formal letter",
+        "Open a formal letter with the full postal address.",
+    )
     old.retired_at = timezone.now()
     old.save(update_fields=["retired_at"])
-    built.items["Old reading"] = _place(site, course, old, 5)
+    built.items["Writing a formal letter"] = _place(site, course, old, 5)
 
     style_guide = cast(
         CoursePart,
@@ -731,19 +770,19 @@ def _seed_comments(
     _comment(
         course,
         cast(Form, built.items["Module quiz"].child),
-        "Nine is not prime, so check the marking.",
+        "A comparison can help too, so check the marking.",
         megan,
         org,
-        selected=("", "Which of these are prime numbers?", ""),
+        selected=("", "Which of these make feedback easier to act on?", ""),
         tags=[tag.ERROR],
     )
     _comment(
         course,
-        cast(Topic, built.items["Old reading"].child),
+        cast(Topic, built.items["Writing a formal letter"].child),
         "Learners should read the new topic now.",
         sipho,
         org,
-        selected=("", "Superseded reading.", ""),
+        selected=("", "Open a formal letter with the full postal address.", ""),
         tags=[tag.OUTDATED],
     )
 
@@ -763,7 +802,7 @@ def _seed_comments(
         "learning outcome",
         "On Welcome: two on phrases close together",
         "On Reading: one on a repeated phrase, one whose text was edited away",
-        "One each on the survey, its first page, the quiz and 'Old reading' (retired)",
+        "One each on the survey, its first page, the quiz and 'Writing a formal letter' (retired)",
         f"By {PICTURE_AUTHOR_EMAIL} (picture) and {INITIALS_AUTHOR_EMAIL} (initials)",
     ]
 
@@ -931,7 +970,7 @@ def command(site_name: str) -> None:
             click.echo(f"  {label} item '{title}': {item.pk}")
     click.echo(f"  Northwind item 'Loading bay rules': {other_item.pk}")
     click.echo(
-        "New rows: topic 'Old reading' (retired), part 'Style guide' with topic "
+        "New rows: topic 'Writing a formal letter' (retired), part 'Style guide' with topic "
         "'Style rules' (reference part), content comments:"
     )
     for line in comment_lines:
