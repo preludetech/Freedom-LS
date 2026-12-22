@@ -100,7 +100,8 @@ def learner_summary(
 
     Says "deadline" and never "due" or "overdue". `item_title` names the item when the group
     is a single collection item; `count` is the number of items otherwise. A single item
-    whose deadline carries a time of day gets that time, read in the site's `zone`. An
+    whose deadline carries a time of day gets that time, read in the site's `zone` and
+    naming it, since the stored sentence reads the same for every learner. An
     approaching deadline says how far away it is, counted from `now`: the real distance,
     not the days-before value that triggered the reminder."""
     local = due_at.astimezone(zone)
@@ -112,8 +113,7 @@ def learner_summary(
         "count": count,
     }
     if with_time:
-        with timezone.override(zone):
-            values["time"] = display_time(local)
+        values["time"] = _zoned_time(local, zone)
     if kind == DeadlineReminderKind.APPROACHING:
         days = days_until(due_at, now, zone)
         when = _approaching_when(local, zone, days, with_time=with_time)
@@ -128,6 +128,12 @@ def learner_summary(
     return _item_text(kind, with_time=with_time) % values
 
 
+def _zoned_time(local: datetime, zone: ZoneInfo) -> str:
+    """The time of day with the zone named: "17:00 SAST"."""
+    with timezone.override(zone):
+        return f"{display_time(local)} {local.tzname()}"
+
+
 def _approaching_when(
     local: datetime, zone: ZoneInfo, days: int, *, with_time: bool
 ) -> str:
@@ -135,11 +141,10 @@ def _approaching_when(
     days", or "tomorrow, 3 Nov 2026" one day out."""
     date_text = display_date(local.date())
     if with_time:
-        with timezone.override(zone):
-            date_text = _("%(date)s, at %(time)s") % {
-                "date": date_text,
-                "time": display_time(local),
-            }
+        date_text = _("%(date)s, at %(time)s") % {
+            "date": date_text,
+            "time": _zoned_time(local, zone),
+        }
     if days == 1:
         return _("tomorrow, %(date)s") % {"date": date_text}
     return _("%(date)s, in %(days)s") % {"date": date_text, "days": days_text(days)}

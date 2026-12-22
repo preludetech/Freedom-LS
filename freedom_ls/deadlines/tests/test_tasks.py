@@ -482,7 +482,7 @@ class TestRemindDeadlinesDueToday:
         _run(record, django_capture_on_commit_callbacks)
 
         assert _summaries(record) == [
-            "The deadline for Loops in Python is today, 10 Nov 2026, at 17:00."
+            "The deadline for Loops in Python is today, 10 Nov 2026, at 17:00 UTC."
         ]
 
     def test_a_time_limit_ending_today_raises_its_own_notification(

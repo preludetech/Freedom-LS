@@ -196,7 +196,7 @@ class TestLearnerSummary:
 
         assert (
             summary
-            == "The deadline for Loops in Python passed on 3 Nov 2026, at 17:00."
+            == "The deadline for Loops in Python passed on 3 Nov 2026, at 17:00 SAST."
         )
 
     def test_a_due_today_item_with_a_time_adds_it(self):
@@ -206,7 +206,7 @@ class TestLearnerSummary:
 
         assert (
             summary
-            == "The deadline for Loops in Python is today, 3 Nov 2026, at 17:00."
+            == "The deadline for Loops in Python is today, 3 Nov 2026, at 17:00 SAST."
         )
 
     def test_the_time_and_date_are_read_in_the_site_zone(self):
@@ -216,7 +216,7 @@ class TestLearnerSummary:
 
         assert (
             summary
-            == "The deadline for Loops in Python passed on 4 Nov 2026, at 00:30."
+            == "The deadline for Loops in Python passed on 4 Nov 2026, at 00:30 SAST."
         )
 
     def test_several_items_never_carry_a_time(self):
@@ -338,7 +338,7 @@ class TestApproachingSummary:
         summary = _summary(kind=DeadlineReminderKind.APPROACHING, due_at=due_at)
 
         assert summary == (
-            "The deadline for Loops in Python is 9 Nov 2026, at 17:00, in 5 days."
+            "The deadline for Loops in Python is 9 Nov 2026, at 17:00 SAST, in 5 days."
         )
 
 
