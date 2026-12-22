@@ -157,8 +157,9 @@ An action on a thing is offered in the view where the person reads that thing, a
 looking at. A person reading a document acts on it there, with the document still in sight.
 
 The cohort Settings tab is the Name, Staff and Status panels. The learner Settings tab is the Name
-and Account panels. On the Staff table, Add role sits in the Staff member actions column, beside the
-person it gives a role to; the per-role actions sit in the Role actions column.
+and Account panels. On the Staff table, the Organisation roles and
+Cohort roles columns have no buttons; Edit roles, in the Staff member actions column, is the one way
+to change roles.
 
 A link on a row or card opens the page of the record that row or card shows. A row for an
 application has a "Details" link to the application, and the course it is for is one click further

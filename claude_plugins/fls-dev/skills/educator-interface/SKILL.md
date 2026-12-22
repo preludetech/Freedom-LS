@@ -122,10 +122,10 @@ learner's Courses tab and is not in the menu.
 - The header holds the course title and the subtitle "<learner> · Individual registration" or
   "<learner> · via <cohort>". It has no badge and no stats.
 - Its panels, each doing one job, in this order:
-  - **Figures**: the status and at-risk badges the Courses tab row shows, above four figures:
-    Progress, Items completed, Quizzes passed, Last completed. A course that records learning
-    time adds a Learning time tile before Last completed, with "Quiz minimum <time>" under it
-    when a quiz sets one. A paused course adds a Paused badge.
+  - **Figures**: the status and at-risk badges the Courses tab row shows, above the course's
+    figures as a definition list with inline labels, not stat tiles. A course that records
+    learning time adds a Learning time row, with "Quiz minimum <time>" under it when a quiz sets
+    one. A paused course adds a Paused badge.
   - **Registration**: how and when the learner was registered and whether the registration is
     active, with its actions in the footer.
   - **Pause and policy**, **Deadlines**, **Extensions**: for a viewer who holds `view_deadlines`.
@@ -144,9 +144,9 @@ learner's Courses tab and is not in the menu.
     whose latest attempt failed first. A quiz's attempts are child rows, collapsed when the page
     opens. The footer counts quizzes.
     - The Attempts cell is on the quiz row only; an attempt row leaves it empty. A capped quiz
-      reads "N of M used", then "K left" and, while a wait runs, "Next attempt opens <time>". A
-      quiz with no cap shows the attempt count alone. When none are left it shows the at-risk
-      flag's own "no attempts left" badge in place of "K left". A passed quiz shows the count only.
+      reads "N of M used" and, while a wait runs, "Next attempt opens <time>", never how many are
+      left. A quiz with no cap shows the attempt count alone. When none are left it adds a bare
+      "No attempts left" badge. A passed quiz shows the count only.
       `attempt_status_lines` (`panels/common/attempt_status.py`) is the one source of this wording.
   - **Automatic exits**: between Learning time and Quiz results, only once the run has one.
   - **Form answers**: after Quiz results, only once the run has a non-quiz sitting. Each row
@@ -164,6 +164,8 @@ learner's Courses tab and is not in the menu.
 - An attempt review page opened from here has a back link that returns here.
 - The learner lists show a course's at-risk flags as badges in the Courses cell, one per line under
   the course title, without the reason text.
+- The no-attempts-left flag badge reads "No attempts left: <quiz titles>" with no reason after it,
+  on every screen that badges flags and in report downloads.
 
 ## Dashboard
 
@@ -183,10 +185,11 @@ opens its quick view.
 
 ## Staff roles
 
-- On the Staff table, the Roles cell lists organisation roles by name, then one line per cohort
-  ("Cohort A, Cohort admin"); past three cohorts a "Show all <n> cohorts" button opens the rest in
-  place. In the last column Edit roles comes first, then Deactivate or Reactivate staff member,
-  and each names its object.
+- The Staff table shows roles in two columns with no buttons: Organisation roles, one role name
+  per line, and Cohort roles, each cohort's name with the role under it. Past three cohorts a
+  "Show all <n> cohorts" button opens the rest in place. A card shows the same two groups under
+  those headings. In the last column Edit roles comes first, then Deactivate or Reactivate staff
+  member, and each names its object.
 - The row of someone whose account is turned off shows Edit roles while they hold a role the viewer
   can change, so the role can be taken away. Giving them a role is refused.
 - Who added a role, and when, is in the staff member's quick view, not the row.
@@ -409,12 +412,12 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   plain text until the learner has completed an item, sat a quiz or recorded learning time. Its Learning time column is
   absent when no course has a minimum.
 - A learner course page has a "Back to <learner>" link, no header badge, and these panels:
-  badges above four figures, then Registration for a viewer who may act on it, then Pause and policy,
-  Deadlines and Extensions for a viewer who holds `view_deadlines`, Automatic exits and Form answers
+  badges above a definition list of figures, then Registration for a viewer who may act on it,
+  then Pause and policy, Deadlines and Extensions for a viewer who holds `view_deadlines`, Automatic exits and Form answers
   when the run has any (Form answers after Quiz results), Quiz results with every quiz row collapsed
   and a "N quizzes" footer,
   Completed items with its footer count. On a course with a minimum there is also a Learning time
-  tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
+  row (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
   panel with its muted note, a first column headed "Item", one row per opened topic in course
   order with a "Part" row before the topics of each part that has a minimum, and an items
   footer; a course with no minimum has none of these.
