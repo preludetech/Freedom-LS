@@ -1,7 +1,12 @@
 {% extends "_base.html" %}
+{% load static %}
 {# QA-TEMP: Toast playground page. DEBUG-only. #}
 
 {% block head_title %}QA: Toast Playground{% endblock head_title %}
+
+{% block alpine_components %}
+    <script defer src="{% static 'qa_helpers/js/toast-playground.js' %}"></script>
+{% endblock alpine_components %}
 
 {% block content %}
     <h1 class="text-2xl font-bold">QA Toast Playground</h1>
@@ -33,45 +38,63 @@
         <p class="text-sm text-muted">
             Each button dispatches a <code>show-toast</code> window event.
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2" x-data="toastRaiser">
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised success', severity: 'success'}}))">
+                    data-message="Raised success"
+                    data-severity="success"
+                    x-on:click="raise">
                 success
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised info', severity: 'info'}}))">
+                    data-message="Raised info"
+                    data-severity="info"
+                    x-on:click="raise">
                 info
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised warning', severity: 'warning'}}))">
+                    data-message="Raised warning"
+                    data-severity="warning"
+                    x-on:click="raise">
                 warning
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised error', severity: 'error'}}))">
+                    data-message="Raised error"
+                    data-severity="error"
+                    x-on:click="raise">
                 error
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised debug', severity: 'debug'}}))">
+                    data-message="Raised debug"
+                    data-severity="debug"
+                    x-on:click="raise">
                 debug
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised persistent info', severity: 'info', persistent: true}}))">
+                    data-message="Raised persistent info"
+                    data-severity="info"
+                    data-persistent
+                    x-on:click="raise">
                 persistent info
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: 'Raised assertive warning', severity: 'warning', assertive: true}}))">
+                    data-message="Raised assertive warning"
+                    data-severity="warning"
+                    data-assertive
+                    x-on:click="raise">
                 assertive warning
             </button>
             <button type="button"
                     class="px-3 py-2 rounded bg-surface border border-border"
-                    x-on:click="window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: '<b>bold?</b> shown as text', severity: 'info'}}))">
+                    data-message="&lt;b&gt;bold?&lt;/b&gt; shown as text"
+                    data-severity="info"
+                    x-on:click="raise">
                 &lt;b&gt; in text
             </button>
         </div>
