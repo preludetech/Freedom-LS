@@ -51,6 +51,13 @@ below lg.
 {% block grid_class %}lg:gap-12 [--sidebar-width:20rem]{% endblock grid_class %}
 
 {% comment %}
+Below lg the outline is a sheet that closes as soon as a link in it is tapped, so the main region
+itself dims and pulses while its next item loads. A pressed control inside it (data-busy) already
+shows its own busy look, so the region then stays still.
+{% endcomment %}
+{% block main_class %}max-lg:aria-busy:not-has-data-busy:opacity-60 max-lg:aria-busy:not-has-data-busy:animate-pulse{% endblock main_class %}
+
+{% comment %}
 Shared content header, drawn by c-content-header so it matches blog articles.
 Same markup on every breakpoint: a top row with the mobile expand button then
 the breadcrumbs, then an optional header_extra slot (e.g. a progress bar), then

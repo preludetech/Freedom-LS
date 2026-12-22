@@ -1929,7 +1929,9 @@ def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
     """The pressed outline link pulses while its step loads, and the state clears on arrival.
 
     Focus then lands on the main content, even when another htmx request on the page
-    started and ended during the step.
+    started and ended during the step. On a phone the outline sheet closes at once, so
+    the main region pulses instead: it used to leave the old item looking idle. A
+    pressed Next keeps its own spinner and the main region stays still.
     """
     page = logged_in_page
     course = _outline_course(logged_in_user)
@@ -1946,6 +1948,7 @@ def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
 
     expect(link).to_have_attribute("data-busy", "")
     expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
+    expect(page.locator("#interface-main")).to_have_css("animation-name", "none")
 
     page.evaluate(
         """(url) => htmx.ajax("GET", url, {target: "#player-status", swap: "none"})""",
@@ -1957,4 +1960,32 @@ def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
     expect(page.locator("[data-busy]")).to_have_count(0)
     expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
     expect(page.locator("#player-status")).to_have_text("")
+    page.unroute(re.compile(r"/outline-course/"))
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    main = page.locator("#interface-main")
+    held = _hold_boosted_requests(page)
+    page.get_by_role("button", name="Open course outline").click()
+    outline.get_by_role("link", name="Topic Two").click()
+
+    expect(outline).to_be_hidden()
+    expect(main).to_have_css("animation-name", "pulse")
+    expect(main).not_to_have_css("opacity", "1")
+
+    held[0].continue_()
+    expect(page.get_by_role("heading", name="Topic Two", level=1)).to_be_visible()
+    expect(main).to_have_css("animation-name", "none")
+    expect(main).to_have_css("opacity", "1")
+    page.unroute(re.compile(r"/outline-course/"))
+
+    held = _hold_boosted_requests(page)
+    next_button = page.locator(
+        "#interface-main [hx-sync] button, #interface-main [hx-sync] a"
+    ).last
+    next_button.click()
+    expect(main).to_have_attribute("aria-busy", "true")
+    expect(main.locator("[data-busy]")).to_have_count(1)
+    expect(main).to_have_css("animation-name", "none")
+    expect(main).to_have_css("opacity", "1")
+    held[0].abort()
     page.unroute(re.compile(r"/outline-course/"))
