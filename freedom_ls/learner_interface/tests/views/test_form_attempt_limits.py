@@ -588,6 +588,23 @@ def test_the_results_page_of_a_quiz_without_the_keys_renders_nothing_from_the_at
     )
 
 
+@pytest.mark.django_db
+def test_the_results_page_centres_the_attempt_count_under_the_outcome_header(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    """The count used to hug the left edge between a centred header and score ring."""
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS - 1)
+
+    response = client.get(_results_url(course))
+
+    tree = lxml.html.fromstring(response.content)
+    (count,) = tree.xpath("//*[@data-testid='attempt-count']")
+    classes = count.get("class", "").split()
+    assert "text-center" in classes
+    assert "text-left" not in classes
+
+
 def _give_one(course: Course, form: Form, user: User) -> None:
     ExtraAttemptEntryFactory(
         course_progress=course_progress_record(course, user),

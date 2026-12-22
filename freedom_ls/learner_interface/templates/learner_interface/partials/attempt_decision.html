@@ -17,7 +17,7 @@ and the including page spaces what is emitted.
                 <c-panel-status-badge tone="error" label="No attempts left" data-testid="attempt-no-attempts-left" />
             </div>
         {% elif attempt_decision.max_attempts %}
-            <p class="text-left text-muted {{ item_class }}" data-testid="attempt-count">
+            <p class="text-center text-muted {{ item_class }}" data-testid="attempt-count">
                 Attempts: {{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used
             </p>
         {% endif %}
