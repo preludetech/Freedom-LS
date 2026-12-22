@@ -680,10 +680,10 @@ def test_form_start_page_shows_question_and_page_counts(mock_site_context, clien
 
 
 @pytest.mark.django_db
-def test_form_start_page_counts_one_question_and_one_page_for_a_minimal_form(
+def test_form_start_page_counts_one_question_and_no_pages_for_a_minimal_form(
     mock_site_context, client
 ):
-    """A one-question, one-page form lists one question and one page."""
+    """A one-question, one-page form lists its question count and no page count."""
     user = UserFactory()
     form = FormFactory()
     page = FormPageFactory(form=form, order=0)
@@ -699,10 +699,8 @@ def test_form_start_page_counts_one_question_and_one_page_for_a_minimal_form(
     response = client.get(url)
     content = response.content.decode()
 
-    assert (_setting_value(content, "questions"), _setting_value(content, "pages")) == (
-        "1",
-        "1",
-    )
+    assert _setting_value(content, "questions") == "1"
+    assert "quiz-setting-pages" not in content
 
 
 @pytest.mark.django_db
