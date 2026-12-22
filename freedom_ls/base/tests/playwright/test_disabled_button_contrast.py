@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 from django_cotton.compiler_regex import CottonCompiler
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
+from django.core.paginator import Paginator
 from django.template import Context, Template
 
 from freedom_ls.base.tests.tailwind_build import build_fls_css_with_theme
@@ -80,10 +81,23 @@ def _contrast(foreground: list[float], background: list[float]) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+# A single page, so both arrows of the section pager are disabled.
+DISABLED_PAGER_MARKUP = """
+<c-section-pagination :page_obj="page_obj" nav_label="Courses pages" />
+"""
+
+
+def _render(markup: str, context: dict[str, object] | None = None) -> str:
+    processed = _cotton_compiler.process(markup)
+    return Template(processed).render(Context(context or {}))
+
+
 @pytest.fixture
 def fixture_html() -> str:
-    processed = _cotton_compiler.process(DISABLED_BUTTONS_MARKUP)
-    return Template(processed).render(Context())
+    pager = _render(
+        DISABLED_PAGER_MARKUP, {"page_obj": Paginator(["course"], 1).page(1)}
+    )
+    return _render(DISABLED_BUTTONS_MARKUP) + pager
 
 
 @pytest.fixture(params=["default", "first_class"])
@@ -139,3 +153,13 @@ def test_hovering_a_disabled_button_does_not_change_its_colours(
             changed.append(button_id)
 
     assert changed == []
+
+
+@pytest.mark.playwright
+def test_disabled_pager_arrows_are_not_faded(themed_page: Page) -> None:
+    """The shared muted colours mark them; an opacity fade on top washed them out."""
+    arrows = themed_page.locator('nav [aria-disabled="true"]')
+
+    expect(arrows).to_have_count(2)
+    for arrow in arrows.all():
+        expect(arrow).to_have_css("opacity", "1")
