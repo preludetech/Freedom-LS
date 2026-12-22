@@ -43,7 +43,7 @@ Reads attempt_decision for the seconds left and the time the retry opens.
       data-button-id="{{ button_id|default:'attempt-retry-button' }}"
       {% endif %}>
     {% if wait %}
-        <span x-show="waiting" class="text-sm text-muted tabular-nums" aria-hidden="true" data-testid="attempt-wait-status">Opens in <span x-text="text">{{ attempt_decision.remaining_seconds|clock }}</span></span>
+        <span x-show="waiting" class="mb-0 text-sm text-muted tabular-nums" aria-hidden="true" data-testid="attempt-wait-status">Opens in <span x-text="text">{{ attempt_decision.remaining_seconds|clock }}</span></span>
         <span id="attempt-wait-reason" class="sr-only" data-testid="attempt-wait-reason">You can try again at {% local_time attempt_decision.opens_at %}.</span>
         <p class="sr-only" role="status" x-text="announcement" data-testid="attempt-open-status"></p>
     {% endif %}

@@ -1222,6 +1222,10 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     expect(wait_status, "the status sits beside the button").to_contain_text(
         re.compile(r"^Opens in 0:\d\d$")
     )
+    expect(
+        wait_status,
+        "no bottom margin lifts the status above the button's centre",
+    ).to_have_css("margin-bottom", "0px")
     first = wait_status.inner_text()
     expect(wait_status, "the status ticks").not_to_have_text(first, timeout=3000)
     expect(wait_status, "the status goes when the wait ends").to_be_hidden(
