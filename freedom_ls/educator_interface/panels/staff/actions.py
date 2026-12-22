@@ -344,12 +344,14 @@ class RoleChangeStepsMixin(PanelAction):
     def _changeable(self, ctx: PanelContext, user: User) -> Changeable:
         """The organisation roles the viewer may give, when they may see staff
         roles, and the cohorts they may give both cohort roles on. Inactive
-        cohorts are in it, so a role on one can still be removed."""
+        cohorts are in it, so a role on one can still be removed. An
+        organisation role the site's config leaves out is not in it."""
+        config = get_role_config(_organisation(ctx).site.name)
         organisation_roles = (
             frozenset(
                 grantable.role
                 for grantable in grantable_roles_for(ctx.request)
-                if grantable.cohorts is None
+                if grantable.cohorts is None and grantable.role in config
             )
             if may_see_staff_roles(ctx.request)
             else frozenset()
@@ -533,7 +535,9 @@ class RoleChangeStepsMixin(PanelAction):
             "role_inclusion": self._inclusion(ctx),
             "cohort_limited": self.cohort_limited,
             "cohort_role_options": [
-                (role, config[role].display_name) for role in reversed(COHORT_ROLES)
+                (role, config[role].display_name)
+                for role in reversed(COHORT_ROLES)
+                if role in config
             ],
         }
 
@@ -547,6 +551,7 @@ class RoleChangeStepsMixin(PanelAction):
         error: str = "",
     ) -> dict[str, object]:
         added, deactivated = review_lines(changes, held, _organisation(ctx))
+        viewer = cast("User", ctx.request.user)
         return {
             "step": "review",
             "dialog_title": f"Review changes for {user.display_name}",
@@ -555,6 +560,18 @@ class RoleChangeStepsMixin(PanelAction):
             "error_message": error,
             "added": added,
             "deactivated": deactivated,
+            # A role given to a deactivated staff member is recorded but gives
+            # no access until they are reactivated.
+            "waits_for_reactivation": bool(added)
+            and not user._state.adding
+            and StaffMember.objects.filter(
+                organisation=_organisation(ctx), user=user, is_active=False
+            ).exists(),
+            "leaves_no_organisation_admin": is_site_level_admin(
+                viewer, _organisation(ctx).site
+            )
+            and self._unticks_last_organisation_admin(ctx, user, changes),
+            "is_self": user == viewer,
             "joins_staff": changes.is_empty(),
             "screen_inputs": screen.as_inputs(),
             "reviewed_inputs": changes.as_inputs(),
@@ -565,15 +582,10 @@ class RoleChangeStepsMixin(PanelAction):
         ctx: PanelContext, user: User, changes: ReviewedChanges
     ) -> bool:
         """Whether the changes take Organisation admin from the one person who
-        holds it. A site-level admin is exempt, because they can always reach
-        the organisation."""
-        return (
-            changes.organisation_roles.get("organisation_admin") is False
-            and not is_site_level_admin(
-                cast("User", ctx.request.user), _organisation(ctx).site
-            )
-            and is_last_organisation_admin(_organisation(ctx), user)
-        )
+        holds it."""
+        return changes.organisation_roles.get(
+            "organisation_admin"
+        ) is False and is_last_organisation_admin(_organisation(ctx), user)
 
     @staticmethod
     def _posted_screen(post: QueryDict, changeable: Changeable) -> RoleScreen | None:
@@ -588,7 +600,10 @@ class RoleChangeStepsMixin(PanelAction):
         context = super().get_context_data(ctx)
         user = self._person(ctx)
         return (
-            context | self._account_context(ctx, user) | self._step_context(ctx, user)
+            context
+            | {"replaces_step": self._posted_step(ctx) in {"review", "back"}}
+            | self._account_context(ctx, user)
+            | self._step_context(ctx, user)
         )
 
     def _step_context(self, ctx: PanelContext, user: User) -> dict[str, object]:
@@ -619,7 +634,11 @@ class RoleChangeStepsMixin(PanelAction):
                     return self._empty_changes_step(
                         ctx, user, changeable, held, screen, changes
                     )
-                if self._unticks_last_organisation_admin(ctx, user, changes):
+                # A site-level admin can always reach the organisation, so they
+                # are warned on the review step instead of refused.
+                if not is_site_level_admin(
+                    cast("User", ctx.request.user), _organisation(ctx).site
+                ) and self._unticks_last_organisation_admin(ctx, user, changes):
                     return self._screen_step(
                         ctx,
                         user,
@@ -994,26 +1013,6 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
             ).exists()
         )
 
-    def _review_step(
-        self,
-        ctx: PanelContext,
-        user: User,
-        held: HeldRoles,
-        screen: RoleScreen,
-        changes: ReviewedChanges,
-        error: str = "",
-    ) -> dict[str, object]:
-        step = super()._review_step(ctx, user, held, screen, changes, error)
-        # A role given to a deactivated staff member is recorded but gives no
-        # access until they are reactivated.
-        step["waits_for_reactivation"] = bool(step["added"]) and (
-            not user._state.adding
-            and StaffMember.objects.filter(
-                organisation=_organisation(ctx), user=user, is_active=False
-            ).exists()
-        )
-        return step
-
     def _joins_staff(self, ctx: PanelContext, user: User) -> bool:
         """Whether the person has no StaffMember row and holds no staff role
         here, so a save with nothing ticked adds them to the staff."""
@@ -1054,6 +1053,13 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
                 ),
             )
         return super()._empty_changes_step(ctx, user, changeable, held, screen, changes)
+
+    def _save(self, ctx: PanelContext) -> HttpResponse:
+        try:
+            return super()._save(ctx)
+        except EmailInUseOnAnotherSite:
+            # Another site can take the address after this request matched it.
+            return self._other_site_response(ctx, self._posted_email(ctx))
 
     def _apply(self, ctx: PanelContext, user: User, changes: ReviewedChanges) -> User:
         """Creates the account when there is none, writes the changes in the

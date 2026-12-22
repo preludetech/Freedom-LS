@@ -3,7 +3,9 @@ The review step of the Edit roles dialog. Context: added and deactivated
 (lines, either may be empty), waits_for_reactivation (true when something is
 added for a deactivated staff member), joins_staff (true when nothing is added
 or deactivated and the person is only joining the staff, which Add staff member
-allows), person, and reason_form, shown only when something will be
+allows), leaves_no_organisation_admin (true when a site-level admin takes the
+role from the organisation's only admin), is_self (the viewer is changing their
+own roles), person, and reason_form, shown only when something will be
 deactivated.
 {% endcomment %}
 {% if joins_staff %}
@@ -23,5 +25,8 @@ deactivated.
     <p class="font-semibold">Will be deactivated</p>
     <ul>{% for line in deactivated %}<li>{{ line }}</li>{% endfor %}</ul>
 </div>
+{% if leaves_no_organisation_admin %}
+<c-panel-callout tone="warning">{% if is_self %}You're{% else %}{{ person.display_name }} is{% endif %} the only organisation admin. After this, nobody in the organisation can administer it until you add one.</c-panel-callout>
+{% endif %}
 {% include "panel_framework/partials/reason_field.html" %}
 {% endif %}

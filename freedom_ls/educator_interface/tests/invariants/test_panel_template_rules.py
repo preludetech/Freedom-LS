@@ -50,7 +50,11 @@ DIALOG_PART_EXEMPTIONS: dict[str, str] = {
 }
 # `find` matches the first element only, so a form with several submit buttons
 # names all of them through the modal body instead.
-MULTI_SUBMIT_DIALOGS = {"move_confirmation.html", "add_staff_member.html"}
+MULTI_SUBMIT_DIALOGS = {
+    "move_confirmation.html",
+    "add_staff_member.html",
+    "edit_roles.html",
+}
 FORBIDDEN_IN_DIALOGS = template_rules.forbidden_in_dialogs("button")
 
 

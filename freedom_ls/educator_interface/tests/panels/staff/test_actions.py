@@ -10,10 +10,12 @@ import pytest
 from allauth.account.models import EmailAddress
 from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
+from pytest_mock import MockerFixture
 
 from django.core import mail
 from django.test import Client, RequestFactory
 
+from freedom_ls.accounts.account_setup import EmailInUseOnAnotherSite
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -60,6 +62,8 @@ from freedom_ls.role_based_permissions.exceptions import (
     RoleChangeRefused,
 )
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.types import SiteRolesConfig
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
 
@@ -3152,3 +3156,123 @@ def test_removing_one_of_your_own_roles_while_keeping_another_adds_no_message(
 
     assert "You no longer have staff access." not in home.content.decode()
     assert response.get("HX-Redirect") != "/"
+
+
+@pytest.mark.django_db
+def test_the_edit_roles_review_for_a_deactivated_staff_member_says_it_waits_for_reactivation(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _deactivated_staff_member(cohort)
+
+    response = _edit_roles(
+        admin_client,
+        organisation,
+        user,
+        step="review",
+        **_screen_fields({cohort: "cohort_admin"}),
+    )
+
+    assert "takes effect only once they are reactivated" in _text(response)
+
+
+@pytest.mark.django_db
+def test_the_review_warns_a_site_admin_taking_the_last_organisation_admin(
+    mock_site_context, logged_in_client, organisation
+):
+    sole = _staff_member_holding(
+        "organisation_admin", organisation, first_name="Ada", last_name="Lovelace"
+    )
+    client = logged_in_client(UserFactory(superuser=True))
+
+    response = _edit_roles(
+        client, organisation, sole, step="review", **_screen_fields({})
+    )
+
+    assert "Ada Lovelace is the only organisation admin." in _text(response)
+
+
+@pytest.mark.django_db
+def test_the_review_has_no_warning_while_another_organisation_admin_remains(
+    mock_site_context, logged_in_client, organisation
+):
+    _staff_member_holding("organisation_admin", organisation)
+    user = _staff_member_holding("organisation_admin", organisation)
+    client = logged_in_client(UserFactory(superuser=True))
+
+    response = _edit_roles(
+        client, organisation, user, step="review", **_screen_fields({})
+    )
+
+    assert "Will be deactivated" in _text(response)
+    assert "only organisation admin" not in _text(response)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("missing", ["mark_moderator", "cohort_viewer"])
+def test_the_edit_roles_screen_leaves_out_a_role_the_site_config_lacks(
+    admin_client, organisation, mocker: MockerFixture, missing: str
+):
+    user = _staff_member_holding("question_bank_viewer", organisation)
+    cohort = _cohort(organisation)
+    assign_role(UserFactory(superuser=True), user, "cohort_admin", cohort)
+    mocker.patch(
+        "freedom_ls.role_based_permissions.loader._get_role_config_cached",
+        return_value=SiteRolesConfig(
+            {key: role for key, role in BASE_ROLES.items() if key != missing}
+        ),
+    )
+
+    document = _open_edit_roles(admin_client, organisation, user)
+
+    offered = {
+        field.get("value")
+        for field in document.cssselect("input[data-org-role], select option")
+    }
+    assert "question_bank_viewer" in offered
+    assert missing not in offered
+
+
+@pytest.mark.django_db
+def test_an_address_taken_on_another_site_during_the_save_is_422_with_the_message(
+    admin_client, organisation, monkeypatch
+):
+    def taken(*args: object, **kwargs: object) -> None:
+        raise EmailInUseOnAnotherSite
+
+    monkeypatch.setattr(actions_module, "match_or_create_user", taken)
+
+    response = _add_save(
+        admin_client, organisation, "nobody@example.com", {"mark_moderator": "1"}
+    )
+
+    assert response.status_code == 422
+    assert "belongs to an account on another site" in _text(response)
+
+
+@pytest.mark.django_db
+def test_save_is_the_first_submit_button_of_the_review_step(admin_client, organisation):
+    """Enter in the reason field presses the form's first submit button."""
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = _edit_roles(
+        admin_client, organisation, user, step="review", **_screen_fields({})
+    )
+
+    (form,) = _edit_roles_document(response).cssselect("form[method='post']")
+    submits = form.cssselect("button[type='submit']")
+    assert submits[0].get("value") == "save"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("step", ["review", "back"])
+def test_a_step_that_replaces_another_focuses_its_title(
+    admin_client, organisation, step: str
+):
+    user = _staff_member_holding("mark_moderator", organisation)
+
+    response = _edit_roles(
+        admin_client, organisation, user, step=step, **_screen_fields({})
+    )
+
+    assert _htmx_dialog_autofocus(response) == ["title"]

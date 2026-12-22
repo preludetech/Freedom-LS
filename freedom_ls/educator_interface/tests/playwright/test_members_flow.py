@@ -498,3 +498,44 @@ def test_edit_roles_ticking_organisation_admin_shows_what_it_includes(
 
     expect(reaches).to_be_hidden()
     expect(included.first).to_be_hidden()
+
+
+def test_edit_roles_review_goes_back_and_saves_on_enter_in_the_reason(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """Each step that replaces another puts the focus on its title, Back
+    returns to the role screen as it was left, and Enter in the reason field
+    saves."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    colleague = UserFactory(first_name="Eddie", last_name="Roles")
+    assign_role(grantor, colleague, "mark_moderator", organisation)
+    modal = _open_edit_roles(live_server, page, organisation.slug, "Eddie Roles")
+    moderator = modal.locator("[data-org-role][value='mark_moderator']")
+
+    moderator.uncheck()
+    modal.get_by_role("button", name="Review changes").click()
+    expect(
+        modal.get_by_role("heading", name="Review changes for Eddie Roles")
+    ).to_be_focused()
+
+    modal.get_by_role("button", name="Back").click()
+    expect(
+        modal.get_by_role("heading", name="Edit roles for Eddie Roles")
+    ).to_be_focused()
+    expect(moderator).not_to_be_checked()
+
+    modal.get_by_role("button", name="Review changes").click()
+    modal.get_by_role("textbox", name="Reason").fill("Moved teams")
+    modal.get_by_role("textbox", name="Reason").press("Enter")
+
+    expect(modal).to_be_hidden()
+    row = (
+        page.locator("#main-content").get_by_role("row").filter(has_text="Eddie Roles")
+    )
+    expect(row).to_be_visible()
+    expect(row.get_by_text("Mark moderator")).to_have_count(0)

@@ -8,7 +8,11 @@ cohort_role_options ((role, display name) pairs), cohort_choices (pk, name)
 and role_inclusion (includers, cohort_admin_includers); review adds added and
 deactivated (lines), screen_inputs and reviewed_inputs ((name, value) pairs
 the form posts again), joins_staff (true when the review lists nothing but a
-person joining the staff with no roles) and reason_form.
+person joining the staff with no roles) and reason_form. replaces_step is true
+when the step replaces another in the open dialog, so its title takes the focus.
+
+Enter in the reason field presses the form's first submit button. The review
+step starts with a hidden Save, so Enter saves and never presses Back.
 
 The Add staff member dialog renders this template for its screen and review
 steps. It then sets email, the address the person is looked up by, and
@@ -19,17 +23,18 @@ last name fields of that new account. The email is posted in place of the
 staff member's key, and a new account's names are posted on both steps.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
-<c-modal-header close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
+<c-modal-header focus_title="{% if replaces_step %}true{% endif %}" close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
 <form method="post"
       action="{{ action_url }}"
       hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
-      hx-disabled-elt="find button[type='submit']">
+      hx-disabled-elt="#app-modal-body button[type='submit']">
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% if email %}<input type="hidden" name="email" value="{{ email }}">{% else %}<input type="hidden" name="user" value="{{ person.pk }}">{% endif %}
     {% if step == "review" %}
+    <button type="submit" name="step" value="save" hidden tabindex="-1" aria-hidden="true"></button>
     {% for name, value in screen_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% for name, value in reviewed_inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% if new_account %}

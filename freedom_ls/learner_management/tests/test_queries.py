@@ -261,6 +261,19 @@ def test_role_includes_is_false_for_a_role_with_no_permissions(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("role", "other"),
+    [("organisation_admin", "not_configured"), ("not_configured", "cohort_viewer")],
+)
+def test_role_includes_is_false_for_a_role_the_config_lacks(
+    mock_site_context: Site, role: str, other: str
+) -> None:
+    included = role_includes(mock_site_context.name, role, other)
+
+    assert included is False
+
+
+@pytest.mark.django_db
 def test_role_includes_is_false_for_two_roles_with_the_same_permissions(
     mock_site_context: Site, settings: SettingsWrapper
 ) -> None:

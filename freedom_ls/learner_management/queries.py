@@ -114,8 +114,11 @@ def shown_cohort_role(held: Collection[str]) -> str | None:
 def role_includes(site_name: str | None, role: str, other: str) -> bool:
     """Whether `role` permits everything `other` does and more. Read from the
     permissions alone, so a site's own role config gets the same answer; a
-    role with no permissions is included in nothing."""
+    role with no permissions is included in nothing, and a role the config
+    leaves out neither includes nor is included."""
     config = get_role_config(site_name)
+    if role not in config or other not in config:
+        return False
     mine, theirs = config[role].permissions, config[other].permissions
     return bool(theirs) and theirs < mine
 
