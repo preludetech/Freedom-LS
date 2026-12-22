@@ -21,10 +21,11 @@ def test_signup_rules_are_visible_before_typing_and_describe_the_input(
     page: Page, live_server: LiveServer, live_server_site: object
 ) -> None:
     """Also covers the tight list: each row once picked up the site-wide list item
-    padding, leaving the rules far apart."""
+    padding, leaving the rules far apart. The list keeps its own space above the field."""
     page.goto(reverse_url(live_server, "account_signup"))
     rules = page.locator("#password-rules")
     expect(rules).to_be_visible()
+    expect(rules).to_have_css("margin-bottom", "4px")
     first_row = rules.locator("li").first
     expect(first_row).to_have_css("padding-top", "0px")
     expect(first_row).to_have_css("padding-bottom", "0px")
