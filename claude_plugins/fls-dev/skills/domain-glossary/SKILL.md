@@ -136,6 +136,8 @@ through two client organisations has **two `Learner` rows and one `User`**.
 | **pickable staff** (coined) | `queries.py` `pickable_staff` | The users an actor may pick when adding staff: their visible staff, plus the organisation's active learners for someone who holds `add_staffmember`. Not "candidate", which the messaging policy has taken. |
 | `target` (of a role) | `queries.py` `role_target` | Where a staff role is held: `"organisation"` for a role in `ORGANISATION_ROLES`, otherwise `"cohort"`. Distinct from the `target` argument of `assign_role`, which is the object the role is given on. |
 | **may edit own roles** (coined) | `role_assignment.py` `_may_act_on_self` | Whether an actor may add or deactivate their own role of a type on a target. It holds exactly when they may assign that role on that target, on an organisation or a cohort in it and never on the site. |
+| **includes** (coined) | `queries.py` `role_includes` | Role A includes role B when B's permissions, in the site's role config, are some but not all of A's and none outside them. It is about permissions, never role names, and only affects what is shown: holding A gives nobody an assignment of B. |
+| **shown cohort role** (coined) | `queries.py` `shown_cohort_role` | The one cohort role a staff member is shown as holding on one cohort: `cohort_admin` when they hold both it and `cohort_viewer`. Not the set of roles they hold there, which may be both. The control that sets it is the **role choice**. |
 
 ## Progress — `freedom_ls/learner_progress/models.py`
 
