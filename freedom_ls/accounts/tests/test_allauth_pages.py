@@ -467,3 +467,18 @@ def test_the_login_page_keeps_its_forgot_password_link(
     page = _password_page(reverse("account_login"), Client())
     assert "Forgot your password?" in page.text_content()
     assert not page.cssselect("#password-rules")
+
+
+def test_password_reset_cancel_is_quieter_than_the_change_password_button(
+    reset_from_key_page: lxml.html.HtmlElement,
+) -> None:
+    """Cancel used to render as a second filled primary button."""
+    buttons = {
+        button.text_content().strip(): button
+        for button in reset_from_key_page.cssselect("button[data-variant]")
+    }
+
+    assert buttons["Change Password"].get("data-variant") == "primary"
+    assert buttons["Cancel"].get("data-variant") == "secondary"
+    assert buttons["Cancel"].get("type") == "submit"
+    assert buttons["Cancel"].get("form") == "logout-from-stage"
