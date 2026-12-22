@@ -51,7 +51,7 @@ Questions are ranked worst-first and the list is capped per quiz with the cap di
 
 Free-text questions have no notion of a correct answer in FLS and are excluded from this analysis entirely.
 
-**This analysis is on screen only.** The PDF contains no quiz confusions and no per-learner wrong answers. On screen, the confusions need the Question bank viewer role in the cohort's organisation (see [Staff and roles](./educator-interface.md#staff-and-roles)). A staff member without it sees a note in their place, and the rest of the Report tab is unchanged. Each time a holder of the role is shown the confusions, it is recorded in the audit log; see [security and data handling](./security-and-data-handling.md).
+**This analysis is on screen only.** The PDF contains no quiz confusions and no per-learner wrong answers. On screen, the confusions need the Question bank viewer or Mark moderator role in the cohort's organisation (see [Staff and roles](./educator-interface.md#staff-and-roles)). A staff member without either sees a note in their place, and the rest of the Report tab is unchanged. Each time a holder of either role is shown the confusions, it is recorded in the audit log; see [security and data handling](./security-and-data-handling.md).
 
 ## Generating and Downloading
 
