@@ -5,8 +5,6 @@ url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
   - claude_plugins/fls-content/validate/schema.py
-  - docs/product/content-editing-workflow.md
-  - docs/product/learner-experience.md
   - demo_content/functionality_demo_quiz_declaration/2. quiz with its own declaration/form.md
   - demo_content/functionality_demo_quiz_declaration/3. quiz with the default declaration/form.md
   - freedom_ls/form_engine/config.py

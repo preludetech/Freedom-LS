@@ -264,7 +264,7 @@ after a boosted navigation it would stick to the pages that follow. See also
 `</body>`. Without the events partial, an event recorded by the page's view waits in the session
 and fires on the next FLS page instead.
 
-**Campaign links.** GA4 reads `utm_*` tags from the landing URL. [Referral links](../product/referral-codes.md)
+**Campaign links.** GA4 reads `utm_*` tags from the landing URL. Referral links
 pass the visitor's query string through to the destination, so tags on the short link reach GA4.
 GA4 ignores the referral code itself. A referral link with no `utm_*` tags shows up as direct
 traffic.

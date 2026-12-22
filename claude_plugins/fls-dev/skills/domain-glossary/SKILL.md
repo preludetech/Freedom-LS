@@ -21,7 +21,7 @@ right and this file needs fixing.
 | Term | Defined at | Means |
 | --- | --- | --- |
 | `Course` | `courses.py` | A course. The top-level content collection. |
-| `CoursePart` | `courses.py` | A chapter within a course. Also a collection. Product docs call it a "course part (chapter)". |
+| `CoursePart` | `courses.py` | A chapter within a course. Also a collection. People may call it a chapter. |
 | `Topic` | `topics.py` | A page of markdown content a learner reads. |
 | `Activity` | `topics.py` | Like a `Topic`, plus a difficulty `level`. Not currently used by FLS courses. |
 | `Form` | `form_engine/models.py` | A form or quiz, lives in the `form_engine` app. `FormPage`, `FormContent`, `FormQuestion`, `QuestionOption` hang off it. |
@@ -37,7 +37,7 @@ right and this file needs fixing.
 | **blog** | `freedom_ls/blog` | The public index that lists a site's published articles. |
 | **byline** | article page | The line under an article's title that shows its `published_on` date and its `author`, each only when shown. |
 | `File` | `files.py` | An uploaded file attached to content. |
-| `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo (`docs/product/content-editing-workflow.md`). The directory given to `content_save` stays a **source path**. |
+| `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo. The directory given to `content_save` stays a **source path**. |
 | **owner** (narrowed) | `ContentOwnership` in `content_repos.py` | Of a retirable row, the `ContentRepo` that last saved it in a repo-scoped save. A row with none is **unowned**. Not a course's **owning organisation** (`Course.organisations`). `content_save.py` also says "owner" for the row that holds a slug. |
 | **repo-scoped save** (coined) | `content_save --content-repo`, `save_content_to_db(content_repo=...)` | A save made as a `ContentRepo`: it owns every row it writes and retires only that repo's missing rows. Any other save is a **whole-site save**. |
 
@@ -166,7 +166,7 @@ through two client organisations has **two `Learner` rows and one `User`**.
 | `learner_registration` / `cohort_registration` | `CourseProgress.learner_registration` / `CourseProgress.cohort_registration` | Exactly one is set — the registration that minted this record. See `course_progress_for`. |
 | `created_at` / `started_at` | `CourseProgress.created_at` / `.started_at` | Split, and not interchangeable: `created_at` is the registration date (`auto_now_add`); `started_at` is the first content access, null until then. |
 | **progress percentage** | `CourseProgress.progress_percentage` | Denormalised completion percentage. |
-| **resume pointer** | `CourseProgress.last_accessed_item` | Where the learner left off. `docs/product/learner-tracking.md` uses this phrase — it is not coined. A concrete `ContentCollectionItem` FK (`on_delete=SET_NULL`), not the child it resolves to — a topic placed twice in a course needs the pointer to name a position, not just the topic. |
+| **resume pointer** | `CourseProgress.last_accessed_item` | Where the learner left off. A concrete `ContentCollectionItem` FK (`on_delete=SET_NULL`), not the child it resolves to — a topic placed twice in a course needs the pointer to name a position, not just the topic. |
 | **presence rule** | `PresenceRuleFields` in `content_base/schema.py`, `resolve_presence_rule` in `learner_interface/presence.py` | The front matter rule on a `Topic`, `Form` or `CoursePart`: `presence_timeout_seconds`, `presence_warning_seconds` and the exit. `0` for the timeout under a part turns the part's rule off. |
 | **interaction** | `record_interaction` in `learner_interface/presence.py` | A trusted pointer, key, wheel, scroll or touch event on an enforced page, a click into an iframe on it, or a learner interface navigation the server sees. It is what moves the presence rule's clock, which is stamped on the user's `LastInteraction` and also on the open `CourseFormAttempt` (`last_interaction_at`). Not `User.last_active`; see **last active**. |
 | `LastInteraction` | `models.py` | One row per user: `last_interaction_at`, and a snapshot of the rule and placement of the page they were on. |
@@ -294,11 +294,11 @@ Do not give these a second meaning.
 | Word | What it already means | Use instead |
 | --- | --- | --- |
 | **staff member** | What the educator interface calls a user who holds an organisation or cohort role in an organisation: the Staff section at `/<org>/staff`, "Add staff member", "Staff member deactivated". The row is a `StaffMember` (`learner_management/models.py`), the audit noun is `staff_member` (`staff_member.deactivated`), and the Python names say staff too (`StaffDataTable`, `AddStaffMemberAction`, `STAFF_ROLES`, `staff_of`). One word in the GUI and in the code. | staff, staff member. Not member, `OrganisationMember`, `member.*`: those were the old names and are retired. |
-| **grant** | A *role or object permission* — `learner_management/queries.py` ("per-cohort guardian grant", `granted_cohorts`, `assign_object_role`), `context_processors.py`, `docs/product/learner-tracking.md` ("their access grants"). | For course access: **registration**. (The verb is fine: "the registration that granted access".) |
+| **grant** | A *role or object permission* — `learner_management/queries.py` ("per-cohort guardian grant", `granted_cohorts`, `assign_object_role`), `context_processors.py`. | For course access: **registration**. (The verb is fine: "the registration that granted access".) |
 | **item** | Ambiguous already — `Course.items` are `ContentCollectionItem` rows, `viewable_items()` are children, `content_item` is the resolved `Topic`/`Form`. | **collection item** for the row, **child** for the object. |
 | **link** | An `<a href>` in ~280 template and view usages. | Fine as a verb ("links a collection to a child"); not as a noun for a model or field. |
 | **slot** | `Course.accent_slot`, palette slots, cotton template slots. | Something else. |
-| **course item** | Positional content in a course — `view_course_item`, `docs/product/educator-interface.md`. Today it means the resolved `Topic`/`Form`. | Only reuse it deliberately, and say so. |
+| **course item** | Positional content in a course — `view_course_item`. Today it means the resolved `Topic`/`Form`. | Only reuse it deliberately, and say so. |
 | **collection** | `ContentCollectionItem.collection` only. | Keep it for that; don't widen it. |
 | **is_active** | Several different things across several models: a learner active in the organisation (`Learner`), a registration in force (`LearnerCourseRegistration`, `CohortCourseRegistration`), an active cohort (`Cohort`), a staff member active in the organisation (`StaffMember`), an account that cannot sign in (`User`), a role assignment in force (`SiteRoleAssignment`, `ObjectRoleAssignment`), and a list entry retired from the pickers (`JobTitle`, `Department`, `Location`). | Fine to reuse — it is the house flag name. But a sentence naming two of them must name the model. Setting it to False is **deactivating**; setting it back is **reactivating**; the state is **Inactive** — in UI copy, audit log labels, webhook event types, identifiers and docs alike (see the Changes section above). Not "unregister", "suspend", "remove" or "revoke" for an `is_active` flip ("revoke" is kept for ending an `ApiKey`, `api_key.revoked`, for taking back extra attempts, `extra_attempts.revoked`, and for taking back an extension, `deadline.revoked`): those either name a different action or invent a new one. "Remove" and "delete" are kept for rows that are actually deleted, such as a `CohortMembership`. The one exception is the list entries, which are **retired**; so are content rows, but those carry `retired_at`, not `is_active` (see **retired**). |
 | **retired** | Two senses. A `JobTitle`, `Department` or `Location` with `is_active=False`. And a content row whose `retired_at` is set: a `content_save` run did not find it in the source. A retired content row is never served to learners and never deleted; a later run that finds its uuid (or a `File`'s path) un-retires it. Models: `Course`, `CoursePart`, `Topic`, `Activity`, `Article`, `Form`, `FormPage`, `FormContent`, `FormQuestion`, `QuestionOption`, `CourseCategory`, `File`. | **retired** / **live** (`retired_at` null; `not_retired()` on `RetirableQuerySet`, `live_children`). Not "inactive", "deactivated", "removed" or "archived" for a content row. |
@@ -349,8 +349,7 @@ The codebase has caught up. `learner-terminology-rename` moved the three apps to
 
 - `freedom_ls/*/models.py` — the canonical nouns. Model class names and field names are a document's
   nouns, and the vocabulary of last resort.
-- `docs/product/README.md` — the index, and one-paragraph definitions of every concept.
-  `docs/product/learner-tracking.md` is the progress vocabulary; `learner-experience.md` the player's.
+- `docs/user_manual/` — the words people see on screen, page by page.
 - `freedom_ls/audit_log/README.md` — every audit action code with its label, target and details,
   and which of them are also webhook event types.
 - `docs/app_structure.md` — the canonical app names and the authoritative dependency graph.

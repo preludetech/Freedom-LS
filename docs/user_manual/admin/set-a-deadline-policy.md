@@ -15,8 +15,6 @@ source_files:
   - freedom_ls/deadlines/consequences.py
   - freedom_ls/deadlines/self_pause.py
   - freedom_ls/learner_progress/admin.py
-  - docs/product/admin-interface.md
-  - docs/product/learner-experience.md
 captured: 9d59afb58
 ---
 

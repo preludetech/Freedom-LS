@@ -2,7 +2,7 @@
 
 The brand as it reaches markup. FLS is themed: every colour, face and radius reaches a template through a role token or a component, and the `default` theme maps the brand onto those tokens. Style through the token and the component, so a theme that repoints one applies everywhere. `Skill(fls-dev:frontend-styling)` owns the token mechanics (the `on-*` pairings, which roles have `*-hover`); this file owns what the brand means by them.
 
-Every rule here holds on every FLS page. A feature's own layout, its component's props and the spacing on one screen live in that feature's spec, its component's doc comment and `docs/product/`.
+Every rule here holds on every FLS page. A feature's own layout, its component's props and the spacing on one screen live in that feature's spec and its component's doc comment.
 
 ## Colour
 

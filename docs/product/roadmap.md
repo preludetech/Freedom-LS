@@ -1,13 +1,13 @@
 # Roadmap
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-22_
 
 ## Summary
 
-- This is the canonical home for features that are planned, partially built, or not started. Other product docs link here rather than restating half-built status.
-- **Half-built:** course applications (apply flow, authored application form, and application states with withdraw and re-apply built; reviewer workflow not built), role-based access control (organisation and cohort roles are managed in the educator interface; site admin is still assigned by a developer, and records edited directly in the Django admin are not logged), notifications (in-app bell and notification centre built, off by default; email and most events not built), direct messaging (one-to-one conversations built, off by default; moderation, email, real-time delivery, group messaging and help requests from the course player not built), xAPI (non-functional stub), site-aware user groups (drafted, disabled), registration rules (HR attributes and rules that register learners built; rules that recommend, an edit screen for a learner's attributes, educator-interface screens for the lists and rules, and CSV import not built).
-- **Not built:** 2FA/MFA, educator-interface management of the deadline policy, notify-on-launch for coming-soon courses, per-request access-controlled media downloads, data-retention/data-subject-rights tooling, the deliberately deferred organisation capabilities, and the deliberately deferred cohort report capabilities.
-- Shipped features are documented in their own product docs; this one covers only what is incomplete.
+- This is the canonical home for features that are planned, partially built, or not started. The other product docs link here rather than restating half-built status.
+- **Half-built:** course applications (apply flow, authored application form, and application states with withdraw and re-apply built; reviewer workflow not built), role-based access control (organisation and cohort roles are managed in the educator interface; site admin is still assigned by a developer), notifications (in-app bell and notification centre built, off by default; email and most events not built), direct messaging (one-to-one conversations built, off by default; moderation, email, real-time delivery, group messaging and help requests from the course player not built), xAPI (non-functional stub), site-aware user groups (drafted, disabled), registration rules (HR attributes and rules that register learners or recommend a course to them built; an edit screen for a learner's attributes, educator-interface screens for the lists and rules, and CSV import not built).
+- **Not built:** 2FA/MFA, educator-interface management of the deadline policy, notify-on-launch for coming-soon courses, per-request access-controlled media downloads, automatic expiry of training records and accounts, subject-access and portability tooling, the deliberately deferred organisation capabilities, and the deliberately deferred cohort report capabilities.
+- How shipped features are used is in the [user manual](../user_manual/index.md); this doc covers only what is incomplete.
 
 ## Organisation Deferrals
 
@@ -23,13 +23,11 @@ Organisations shipped as a grouping layer between a site and its cohorts and reg
 - **No per-organisation domain, subdomain, colours, or theme**, and no organisation branding in emails or certificates.
 - **The organisation switcher has no search, recents, or favourites** — it is a flat list.
 
-See [educator interface](./educator-interface.md#organisation-scope) and [admin interface](./admin-interface.md#organisation-management) for what is available today.
-
 ## Course Applications
 
 **Status: Access type, apply flow, authored application form, and application states built; reviewer workflow not built.**
 
-A course can be configured as free or application-gated. A learner browsing an application-gated course sees an "Apply now" prompt; confirming creates an application. Where the course names an application form, the applicant works through it, including a file-upload question if the form has one, before reaching the status page; a gated course with no form goes straight to the status page. The status page shows the application's state: the applicant can withdraw an open application, reads the reviewer's message if it is rejected, and can apply again after a rejected or withdrawn one. Staff with view permission read submitted answers and download uploaded files in the Django admin. See [configuration and extension](./configuration-and-extension.md) for the access backend, [learner experience](./learner-experience.md) for the applicant's flow, and [admin interface](./admin-interface.md) for the admin's answer and file views.
+A course can be configured as free or application-gated. A learner browsing an application-gated course sees an "Apply now" prompt; confirming creates an application. Where the course names an application form, the applicant works through it, including a file-upload question if the form has one, before reaching the status page; a gated course with no form goes straight to the status page. The status page shows the application's state: the applicant can withdraw an open application, reads the reviewer's message if it is rejected, and can apply again after a rejected or withdrawn one. Staff with view permission read submitted answers and download uploaded files in the Django admin. See [configuration and extension](./configuration-and-extension.md) for the access backend.
 
 What remains missing:
 
@@ -42,13 +40,12 @@ The review workflow attaches to seams already in place; it will not require rear
 
 ## Registration Rules
 
-**Status: HR attributes and rules that register learners built; rules that recommend, educator-interface screens and CSV import not built.**
+**Status: HR attributes and rules that register learners or recommend courses built; educator-interface screens and CSV import not built.**
 
-Registration rules let an organisation register learners automatically, for example "everyone with job title Driver is registered for Road Safety". Both parts are built, as optional apps: [HR attributes](./hr-attributes.md) record each learner's job title, department, location and start dates, and [registration rules](./registration-rules.md) register matching learners and retract them when they stop matching. The attribute lists and the rules are managed in the Django admin. Each organisation has a registration rules switch, off by default, that decides whether its rules act and is set in the educator interface.
+Registration rules let an organisation register learners automatically, for example "everyone with job title Driver is registered for Road Safety". Both parts are built, as optional apps: HR attributes record each learner's job title, department, location and start dates, and registration rules register matching learners and retract them when they stop matching, or recommend a course to them instead. A learner who has started the course is never retracted. The attribute lists and the rules are managed in the Django admin. Each organisation has a registration rules switch, off by default, that decides whether its rules act and is [set in the educator interface](../user_manual/educator/turn-registration-rules-on-or-off.md).
 
 Not built:
 
-- **Rules that recommend** a course rather than register for it.
 - **An edit screen for a learner's attributes** — a learner's job title, department, location and start dates cannot be edited anywhere. A follow-up feature will add one to the educator interface.
 - **Educator-interface screens** for the attribute lists and the rules; both are Django admin only. A registration's source is not shown in the educator interface, and no admin page shows which rule made a registration.
 - **CSV import** of attributes.
@@ -61,7 +58,7 @@ Not planned: syncing attributes from SSO or SCIM, line managers, relative due da
 
 **Status: Visibility and the express-interest waitlist are built; notify-on-launch and auto-enrolment are not.**
 
-Courses can be published, coming soon, or hidden, enforced consistently across every access backend, with an express-interest waitlist for coming-soon courses and an educator-facing demand view. See [learner experience](./learner-experience.md) and [educator interface](./educator-interface.md).
+Courses can be published, coming soon, or hidden, enforced consistently across every access backend, with an express-interest waitlist for coming-soon courses and an educator-facing demand view.
 
 Not built:
 
@@ -72,13 +69,13 @@ Not built:
 
 **Status: In-app notifications built; delivery and most events not built.**
 
-FLS has an in-app bell and notification centre, off by default, described in [notifications](./notifications.md). Notifications are raised when a learner is registered for a course by someone else, when staff restart a learner's course, when a background bulk action finishes, when a deadline is approaching, due today or missed, when staff extend a deadline or revoke an extension, and when a course is paused or resumed. [Direct messages](./messaging.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
+FLS has an in-app bell and notification centre, off by default. Notifications are raised when a learner is registered for a course by someone else, when staff restart a learner's course, when a background bulk action finishes, when a deadline is approaching, due today or missed, when staff extend a deadline or revoke an extension, and when a course is paused or resumed. [Direct messages](../user_manual/reference/about-messaging-settings.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
 
 ## Direct Messaging
 
 **Status: One-to-one messaging built; moderation, email and real-time delivery not built.**
 
-Educators and learners can exchange one-to-one messages where the site's messaging policy allows it; see [messaging](./messaging.md) for what is built. Not built:
+Educators and learners can exchange one-to-one messages where the site's messaging policy allows it; see [messaging](../user_manual/reference/about-messaging-settings.md) for what is built. Not built:
 
 - **Reporting and blocking** — nobody can report a message or block a user, and there is no moderation queue for site admins. Planned.
 - **Email about messages** — a new message shows only in the Messages button's unread count. Email delivery, preferences and digests are planned together with notification email.
@@ -91,17 +88,17 @@ Educators and learners can exchange one-to-one messages where the site's messagi
 
 **Status: Not built.**
 
-No 2FA or MFA code exists in any form — no MFA app, no one-time-password integration, no related models, views, or settings. It should not be presented as available. When implemented it will be documented in [authentication](./authentication.md).
+No 2FA or MFA code exists in any form — no MFA app, no one-time-password integration, no related models, views, or settings. It should not be presented as available.
 
 ## Role-Based Access Control (RBAC)
 
 **Status: Organisation and cohort roles are managed in the educator interface, and role changes are logged; site admin is not managed there.**
 
-Role assignments decide who can use the educator interface and who can generate or download a cohort report; the roles and what each allows are in [educator interface](./educator-interface.md#staff-and-roles). An organisation admin adds, deactivates and reactivates the organisation's staff, and assigns and deactivates their roles, from the educator interface. Role definitions also exist for a system administrator, learner and observer, but grant nothing yet. What is missing:
+Role assignments decide who can use the educator interface and who can generate or download a cohort report; the roles and what each allows are in [educator interface](../user_manual/reference/about-educator-roles.md). An organisation admin adds, deactivates and reactivates the organisation's staff, and assigns and deactivates their roles, from the educator interface. Role definitions also exist for a system administrator, learner and observer, but grant nothing yet. What is missing:
 
 - **Site admin is assigned by a developer.** Neither the educator interface nor the Django admin can grant or remove it.
 - **No notification** tells a person that a role was granted or removed.
-- **The audit log does not record logins or history before it started.** Role changes, including system administrator roles, are recorded, as are Django admin edits and registration-rule changes. Admins not built on FLS's site-aware bases, such as a third-party admin, are not covered, and there is no backfill of earlier history. See [educator interface](./educator-interface.md#history) for what is and is not recorded.
+- **The audit log does not record logins or history before it started.** Role changes, including system administrator roles, are recorded, as are Django admin edits and registration-rule changes. Admins not built on FLS's site-aware bases, such as a third-party admin, are not covered, and there is no backfill of earlier history. See [educator interface](../user_manual/reference/about-audit-log-entries.md) for what is and is not recorded.
 
 ## Per-Request Media Access Control
 
@@ -111,19 +108,19 @@ When object storage is configured, course files are private and served through t
 
 ## Data Retention, Deletion, and Subject Rights
 
-**Status: Not built.**
+**Status: Built in part.**
 
-There is no retention policy, scheduled deletion, subject-access-request tooling, right-to-erasure workflow, or portability export. User deletion is a manual admin or database operation, and the Django admin refuses to delete a user who has course progress or form progress records. There is also no incident-response runbook or automated alerting for data events. All of this is operator responsibility today — see [security and data handling](./security-and-data-handling.md).
+A superuser can erase a person with a force delete, and some operational records are deleted on a schedule. There is no automatic expiry of training records or accounts, no subject-access-request tooling and no portability export. There is also no incident-response runbook or automated alerting for data events. All of this is operator responsibility today — see [security and data handling](./security-and-data-handling.md).
 
-Generated [cohort reports](./reports.md) are a concrete instance of the same gap: the PDFs hold real learner names and answers and are kept until their cohort is deleted, which removes the stored files too. What is missing is automatic expiry, and any way to delete a single report.
+Generated [cohort reports](../user_manual/educator/open-a-cohort-report.md) are a concrete instance of the same gap: the PDFs hold real learner names and quiz scores and are kept until their cohort is deleted, which removes the stored files too. What is missing is automatic expiry, and any way to delete a single report.
 
-Files an applicant uploads to an application form are the same gap in miniature: they are kept until deleted by hand, and deleting the applicant's account is the only thing that removes them automatically. See [Course Applications](#course-applications).
+Files an applicant uploads to an application form are the same gap in miniature: they are kept until deleted by hand, and go only when an operator force deletes the applicant's account or erases an anonymous applicant. See [Course Applications](#course-applications).
 
 ## xAPI / Tin Can Tracking
 
 **Status: Non-functional stub.**
 
-An xAPI app directory exists but its model code is entirely commented out, and the app is not installed or connected to anything. xAPI is not a current capability. When implemented it will extend the tracking described in [learner tracking](./learner-tracking.md).
+An xAPI app directory exists but its model code is entirely commented out, and the app is not installed or connected to anything. xAPI is not a current capability. There is also no structured export of scores beyond the read-only [API](../api.md)'s course progress.
 
 ## Site-Aware User Groups
 
@@ -133,20 +130,32 @@ A site-scoped equivalent of Django's groups is written but commented out, so gro
 
 ## Educator Interface Gaps
 
-**Status: The deadline policy cannot be managed in the educator interface.**
+**Status: Several controls are one at a time or not in the educator interface.**
 
-The [deadline policy](#deadlines) is still set by an administrator in the Django admin; see [admin interface](./admin-interface.md#deadline-policy).
+The [deadline policy](#deadlines) is still set by an administrator in the Django admin; see [admin interface](../user_manual/admin/set-a-deadline-policy.md). Also not built:
+
+- **More bulk operations** — moving learners between cohorts, restarting courses, pausing courses, giving extra quiz attempts, and any bulk action on staff.
+- **Undoing a course restart**, or letting a learner restart a course themselves.
+- **Appeals and wider mark moderation** — a mark changes one question in one attempt at a time, and a learner cannot appeal a mark from FLS.
+- **Screen reader testing** — names, announcements and keyboard flow are checked in a browser, but no screen reader has been run through the screens.
+- **Dark mode** — neither theme has one.
+
+## Signup Attribution
+
+**Status: Capture, admin lists, CSV export and API built; the rest not built.**
+
+Not built: a consent gate for the tracking cookie, a per-site switch, bot filtering of the daily tally, a dashboard or conversion-rate view, QR image generation for referral codes, and any partner-facing view or payout calculation. The privacy decisions an operator must make first are in [security and data handling](./security-and-data-handling.md#signup-attribution-and-referral-links).
 
 ## Deadlines
 
 **Status: Due dates, course time limits, the overdue mark, an administrator-set consequence policy, deadline overrides, staff pausing and extending, learner self-pause and in-app deadline reminders are built; email reminders, extension requests and managing the policy in the educator interface are not available.**
 
-Authors can give topics and forms a due date and courses a time limit. Educators can override them for a cohort or a learner, extend them, and pause a learner's course; see [educator interface](./educator-interface.md#deadlines-and-pauses). Administrators set a deadline policy in the Django admin that can switch the Missed deadline mark off, close incomplete items after a grace window, and end course access once the time limit and a grace window have passed; see [admin interface](./admin-interface.md#deadline-policy). Closing and ending are off by default. Where the policy allows it, a learner can pause and resume their own course, within limits on how often and how long. Learners see the outcome described in [learner experience](./learner-experience.md#deadlines). Not built:
+Authors can give topics and forms a due date and courses a time limit. Educators can override them for a cohort or a learner, extend them, and pause a learner's course; see [educator interface](../user_manual/educator/change-a-learners-deadlines.md). Administrators set a deadline policy in the Django admin that can switch the Missed deadline mark off, close incomplete items after a grace window, and end course access once the time limit and a grace window have passed; see [admin interface](../user_manual/admin/set-a-deadline-policy.md). Closing and ending are off by default. Where the policy allows it, a learner can pause and resume their own course, within limits on how often and how long. Not built:
 
 - **Reminder delivery beyond the bell** — reminders are in-app only. There is no email, digest, quiet hours or repeat reminder, and educators get no needs-attention list of overdue learners.
 - **Extension requests** — learners cannot ask for an extension from FLS.
 - **Policy in the educator interface** — the policy is managed in the Django admin only; see [Educator Interface Gaps](#educator-interface-gaps).
-- **Overdue, closed and ended in educator views** — the "needs attention" lists and [cohort reports](./reports.md) do not flag these learners.
+- **Overdue, closed and ended in educator views** — the "needs attention" lists and [cohort reports](../user_manual/educator/open-a-cohort-report.md) do not flag these learners.
 
 ## Enforcing Content Security Policy
 
@@ -158,13 +167,13 @@ A Content Security Policy is configured but runs in report-only mode. Switching 
 
 **Status: Not built.**
 
-Completing a course produces a finish page but no certificate or downloadable completion evidence. See [learner experience](./learner-experience.md).
+Completing a course produces a finish page but no certificate or downloadable completion evidence.
 
 ## Cohort Report Deferrals
 
 **Status: Not built — deliberate deferrals.**
 
-The [cohort report](./reports.md) itself is built and shipped. Several capabilities around it were deliberately left out of this release rather than overlooked.
+The [cohort report](../user_manual/educator/open-a-cohort-report.md) itself is built and shipped. Several capabilities around it were deliberately left out of this release rather than overlooked.
 
 **No scheduled or emailed delivery.** A report is only ever produced on demand, by a staff member with the right role generating it from a cohort's Report tab in the educator interface, and whoever wants it must return there to download it. There is no recurring generation and no notification when one finishes.
 

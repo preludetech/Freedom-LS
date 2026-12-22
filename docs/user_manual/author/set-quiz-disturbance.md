@@ -14,8 +14,6 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
-  - docs/product/content-editing-workflow.md
-  - docs/product/learner-experience.md
 captured: 5186adb90
 ---
 

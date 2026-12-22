@@ -129,7 +129,7 @@ _The educator dashboard: tiles for learners, cohorts, average progress and learn
 
 Access is granted by role: site admin, organisation admin, cohort admin or cohort viewer. An educator sees only the cohorts and learners their roles cover; anything else returns the same "not found" as a record that does not exist.
 
-> **Note.** Educators cannot see or set deadlines, and moving or deleting in bulk and updating existing learners from a file are not built. Deadlines and overrides are set in the administration area. The full description is in the [educator interface product doc](docs/product/educator-interface.md).
+> **Note.** Educators cannot see or set deadlines, and moving or deleting in bulk and updating existing learners from a file are not built. Deadlines and overrides are set in the administration area. Each task has a page in the [educator section of the user manual](docs/user_manual/educator/index.md).
 
 ## Administration
 

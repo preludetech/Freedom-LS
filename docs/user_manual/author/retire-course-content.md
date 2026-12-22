@@ -11,7 +11,6 @@ source_files:
   - freedom_ls/content_base/models.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/reports/gather.py
-  - docs/product/content-editing-workflow.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml

@@ -7,7 +7,6 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/educator_interface/panels/learner/messages.py
-  - docs/product/educator-interface.md
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/educator_interface/panels/common/question_detail.py

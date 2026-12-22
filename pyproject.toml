@@ -328,8 +328,6 @@ fixable = ["ALL"]
 "claude_plugins/fls-content/validate/tests/*.py" = ["S101", "N802", "N806", "B011", "S106", "S404", "S603"]
 # Plugin validator CLI shim — allow print() calls (the __main__ entry point is a CLI tool)
 "claude_plugins/fls-content/validate/validate.py" = ["T20"]
-# Product documentation build script — allow print() calls (it is a CLI tool)
-"docs/build_product_docx.py" = ["T20"]
 # dev_db CLI tools — allow print() calls (they are CLI tools)
 "dev_db/*.py" = ["T20"]
 "scripts/generate_icon_subset.py" = ["T20"]

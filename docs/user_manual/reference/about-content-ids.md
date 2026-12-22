@@ -7,7 +7,6 @@ source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/content_base/models.py
   - freedom_ls/form_engine/models.py
-  - docs/product/content-editing-workflow.md
 captured: aa64f3eff
 ---
 

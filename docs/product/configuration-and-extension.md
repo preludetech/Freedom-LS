@@ -1,6 +1,6 @@
 # Configuration and Extension
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-22_
 
 ## Summary
 
@@ -8,8 +8,8 @@ _Last updated: 2026-12-17_
 - Theming works at three increasing depths: override CSS tokens, fill slots inside components, or replace whole template files.
 - Two themes ship (`default`, `first_class`), selected by `FLS_THEME`. Four icon sets are available, selected by `SEMANTIC_ICONS_SET`, and a deployment can add its own icons or icon set without changing FLS.
 - Course access is a pluggable backend, so a deployment can offer free enrolment, application-gated courses, or a model of its own.
-- [Deadline consequences](./learner-experience.md#deadlines) have a deployment-wide default, and the policy that decides them can be replaced.
-- [Direct messaging](./messaging.md) is off until `MESSAGING_ENABLED` is set. Who may message whom is decided by a swappable messaging policy; out of the box learners may message their educators and peer messaging stays closed.
+- [Deadline consequences](#deadline-policy) have a deployment-wide default, and the policy that decides them can be replaced.
+- [Direct messaging](../user_manual/reference/about-messaging-settings.md) is off until `MESSAGING_ENABLED` is set. Who may message whom is decided by a swappable messaging policy; out of the box learners may message their educators and peer messaging stays closed.
 - FLS is designed to be installed into a host Django project, which retains override priority at every layer.
 - An opt-in conformance suite lets a downstream project verify it has wired FLS up correctly.
 - Common wiring mistakes are reported by Django's configuration checks at boot, rather than as a runtime error on a learner's first request.
@@ -21,9 +21,9 @@ These settings control visual and email branding without any template change. Al
 | Setting | Effect |
 |---|---|
 | `HEADER_LOGO_STATIC_PATH` | Logo in the navigation bar |
-| `HEADER_LOGO_ON_DARK_STATIC_PATH` | Reversed logo variant, used where the platform mark sits on a strong colour fill — today, the [cohort report](./reports.md) cover band |
+| `HEADER_LOGO_ON_DARK_STATIC_PATH` | Reversed logo variant, used where the platform mark sits on a strong colour fill — today, the [cohort report](../user_manual/educator/open-a-cohort-report.md) cover band |
 | `FAVICON_STATIC_PATH` | Browser tab favicon |
-| `HEADER_TITLE` | The installation's display name — shown in the navigation bar and the site footer's copyright line, and used in outbound email subject lines and bodies and on [cohort reports](./reports.md) |
+| `HEADER_TITLE` | The installation's display name — shown in the navigation bar and the site footer's copyright line, and used in outbound email subject lines and bodies and on [cohort reports](../user_manual/educator/open-a-cohort-report.md) |
 | `HEADER_TITLE_STYLE` | Inline CSS applied to the header title |
 | `EMAIL_LOGO_STATIC_PATH` | Logo embedded in outbound emails |
 
@@ -39,9 +39,9 @@ Each tier is independent and they can be combined.
 
 Each component carries its own styling in its own template, so one file is the whole component: shadowing it replaces the markup and the look together. That makes Tier 3 the normal way to restyle an individual component — a content widget, say — rather than a last resort. Only a handful of shared primitives the whole interface draws on are still styled centrally, through the theme stylesheet; the [theming how-to](../how%20tos/theme-fls.md) names them.
 
-The site footer is one such component: a downstream project wanting different footer copy or links replaces that one file rather than forking the page shell around it. No setting controls footer content. See [learner experience](./learner-experience.md) for what the footer shows.
+The site footer is one such component: a downstream project wanting different footer copy or links replaces that one file rather than forking the page shell around it. No setting controls footer content. By default it shows a copyright line and links to the site's terms of service and privacy policy.
 
-**Report typography.** The [cohort report](./reports.md) follows a similar model for typefaces and most of its colour: it names no font family of its own, and takes most of its palette from the built theme stylesheet so it matches whichever theme is active. Its page and table backgrounds are the one exception — they stay a fixed white and light grey whatever the active theme, because on paper a tinted surface colour reads as a panel laid over the page rather than as the page itself. A downstream project rebrands the report by supplying its own font files and overriding the font settings — no template changes needed. The settings are listed [below](#settings-reference).
+**Report typography.** The [cohort report](../user_manual/educator/open-a-cohort-report.md) follows a similar model for typefaces and most of its colour: it names no font family of its own, and takes most of its palette from the built theme stylesheet so it matches whichever theme is active. Its page and table backgrounds are the one exception — they stay a fixed white and light grey whatever the active theme, because on paper a tinted surface colour reads as a panel laid over the page rather than as the page itself. A downstream project rebrands the report by supplying its own font files and overriding the font settings — no template changes needed. The settings are listed [below](#settings-reference).
 
 ## Themes and Icons
 
@@ -55,7 +55,7 @@ Course content can include typed "admonition" callout panels — *Note*, *Tip*, 
 
 For example, an aviation course might add a type for regulations; a parenting course might add "try this with your child".
 
-For authoring admonitions in content, see [content editing workflow](./content-editing-workflow.md).
+How authors write them is covered by the `fls-content` authoring plugin.
 
 ## Pluggable Course Access
 
@@ -63,27 +63,27 @@ Each course carries an access configuration controlling what a learner may do �
 
 FLS's reference configuration selects the application-gated backend, so both free and application-gated courses work out of the box. A deployment that does not want course applications points `COURSE_ACCESS_BACKEND` at the free-only backend instead; the apply flow, its call-to-action, and its dashboard panel all belong to the backend, so switching removes them entirely — there is nothing left behind on any core screen. The setting has no built-in fallback value: a downstream project must set it.
 
-Adding a future access model — a subscription, a per-course purchase — is a new backend class and a settings change, with no template, view, or migration work. A backend can also recognise a visitor who has no account but whose browser session holds an application, which is how the application-gated backend lets an anonymous applicant return to their application; a backend that decides by user alone needs nothing extra. See [learner experience](./learner-experience.md#applying-to-a-course) for what the applicant sees.
+Adding a future access model — a subscription, a per-course purchase — is a new backend class and a settings change, with no template, view, or migration work. A backend can also recognise a visitor who has no account but whose browser session holds an application, which is how the application-gated backend lets an anonymous applicant return to their application; a backend that decides by user alone needs nothing extra.
 
 Like course visibility, the end of access under a [deadline policy](#deadline-policy) is enforced around whichever backend is configured, so a custom backend needs no deadline handling of its own.
 
 `COURSE_ACCESS_CONFIG_VALIDATOR` names the validator that checks each course's access configuration when content is loaded. A custom backend introducing its own configuration keys points this at its own validator; most deployments never set it.
 
-Access configuration is authored per course — see [content editing workflow](./content-editing-workflow.md). For how learners experience the two current access types, see [learner experience](./learner-experience.md).
+Access configuration is authored per course, in the course's content file.
 
 ## Course Visibility
 
 Course **visibility** (published, coming soon, or hidden) is orthogonal to access: the two compose freely, so an application-gated course can also be coming soon. Visibility is enforced uniformly across every backend — including any custom one a deployment adds — with no per-backend configuration and no way to opt out. It is also outside access-configuration validation entirely, so the two remain separate pipelines.
 
-See [learner experience](./learner-experience.md) for the learner-facing effect of each state, and [content editing workflow](./content-editing-workflow.md) for how visibility is authored.
+A coming-soon course is listed but cannot be enrolled in. A hidden course is listed nowhere, and its page returns "not found" to anyone not already registered. A learner who is already registered is unaffected by either. Visibility is authored in the course's content file.
 
 ## Messaging Policy
 
-[Direct messaging](./messaging.md) is off by default; `MESSAGING_ENABLED` turns it on. Who may message whom comes from `MESSAGING_POLICY`, which a deployment can point at a policy of its own. The shipped policy lets learners message their educators and keeps messaging between learners closed. The policy also decides who sees the header Messages button: a user with no one to message and no existing conversation does not see it. `MESSAGING_DEFAULT_FLAGS` sets the deployment-wide defaults, and `MESSAGING_OFFERED_EDUCATOR_ROLES` names the staff roles learners can message (cohort admins by default). Site admins override both in the admin; see [admin interface](./admin-interface.md#messaging-configuration).
+[Direct messaging](../user_manual/reference/about-messaging-settings.md) is off by default; `MESSAGING_ENABLED` turns it on. Who may message whom comes from `MESSAGING_POLICY`, which a deployment can point at a policy of its own. The shipped policy lets learners message their educators and keeps messaging between learners closed. The policy also decides who sees the header Messages button: a user with no one to message and no existing conversation does not see it. `MESSAGING_DEFAULT_FLAGS` sets the deployment-wide defaults, and `MESSAGING_OFFERED_EDUCATOR_ROLES` names the staff roles learners can message (cohort admins by default). Site admins override both in the admin; see [admin interface](../user_manual/admin/choose-who-learners-can-message.md).
 
 ## Deadline Policy
 
-What a missed deadline leads to follows the same pattern. `DEADLINE_POLICY_DEFAULTS` sets the deployment-wide default, beneath the per-site, organisation, course, cohort and registration settings administrators choose in the admin; see [admin interface](./admin-interface.md#deadline-policy). The shipped default only shows the Missed deadline mark: nothing closes and no access ends. The same settings decide whether learners may pause their own course, how many times and for how long; by default learners may not, so a deployment opts in ([learner experience](./learner-experience.md#deadlines)). `DEADLINE_POLICY` lets a deployment point at a policy of its own to replace how those settings are combined.
+What a missed deadline leads to follows the same pattern. `DEADLINE_POLICY_DEFAULTS` sets the deployment-wide default, beneath the per-site, organisation, course, cohort and registration settings administrators choose in the admin; see [admin interface](../user_manual/admin/set-a-deadline-policy.md). The shipped default only shows the Missed deadline mark: nothing closes and no access ends. The same settings decide whether learners may pause their own course, how many times and for how long; by default learners may not, so a deployment opts in. `DEADLINE_POLICY` lets a deployment point at a policy of its own to replace how those settings are combined.
 
 ## Preview Overrides (Dev and Staging Only)
 
@@ -103,11 +103,11 @@ FLS is designed to be installed into an existing Django project as a git submodu
 - **The panel framework is a separate package.** The educator interface and the account pages are built on `django-panel-framework`, an MIT-licensed open-source package ([github.com/preludetech/django-panel-framework](https://github.com/preludetech/django-panel-framework)) that FLS installs as a dependency and that another Django project can use without FLS. Its templates are overridden by path like FLS's own.
 - **Content widget registration.** A downstream project can register additional content widgets by adding them to the markdown tag allowlist, making them available in that installation's authored content. See the [custom content widgets how-to](../how%20tos/custom-content-widgets.md).
 - **The public blog is optional.** An installation that does not want a public article blog can leave that app out. Article links in content then show as plain text and article cards show nothing, rather than breaking.
-- **HR attributes and registration rules are optional.** An installation that does not need to record a learner's job title, department, location and start dates can leave the HR attributes app out; nothing else in FLS changes. Registration rules, which register learners for a course from those attributes, are a second optional app that requires the first. See [HR attributes](./hr-attributes.md) and [registration rules](./registration-rules.md).
+- **HR attributes and registration rules are optional.** An installation that does not need to record a learner's job title, department, location and start dates can leave the HR attributes app out; nothing else in FLS changes. Registration rules, which register learners for a course from those attributes, are a second optional app that requires the first. Their limits are in the [roadmap](./roadmap.md#registration-rules).
 
 FLS is not a black box; the host project has override capability at every layer.
 
-**One stated exception — the report's at-risk rules.** The rules that flag learners as needing attention in the [cohort report](./reports.md) are a fixed, ordered list in code. There is no setting pointing at a downstream rule list and no database-backed configuration, so a project needing a rule of its own — or a different inactivity threshold — must fork until rule selection moves into the database. See the [roadmap](./roadmap.md).
+**One stated exception — the report's at-risk rules.** The rules that flag learners as needing attention in the [cohort report](../user_manual/educator/open-a-cohort-report.md) are a fixed, ordered list in code. There is no setting pointing at a downstream rule list and no database-backed configuration, so a project needing a rule of its own — or a different inactivity threshold — must fork until rule selection moves into the database. See the [roadmap](./roadmap.md).
 
 ## Conformance Suite
 
@@ -149,10 +149,10 @@ A deployment that has a good reason to accept one of these can silence it indivi
 | `ADMONITION_TYPES` | The admonition callout types available to content authors. |
 | `COURSE_ACCESS_BACKEND` | Selects the course-access backend. Must be set; the reference configuration uses the application-gated backend. |
 | `COURSE_ACCESS_CONFIG_VALIDATOR` | Validator for each course's access configuration at content-load time. |
-| `DEFAULT_CURRENCY` | Currency used when a course price omits one. See [learner experience](./learner-experience.md#course-prices). |
+| `DEFAULT_CURRENCY` | Currency used when a course price omits one. Prices are for display only: FLS takes no payment. |
 | `PRICE_LOCALE` | Locale prices are formatted in; defaults from the site language. |
-| `BLOG_URL_PREFIX` | Path the public article blog is served under; defaults to `articles`. See [learner experience](./learner-experience.md#blog). |
-| `BLOG_NAME` | Name the blog's pages show for it; defaults to "Articles". See [learner experience](./learner-experience.md#blog). |
+| `BLOG_URL_PREFIX` | Path the public article blog is served under; defaults to `articles`. |
+| `BLOG_NAME` | Name the blog's pages show for it; defaults to "Articles". |
 | `ARTICLE_SHOW_DATE` | Whether article bylines show the date; on by default. An article can override it with `show_date`. |
 | `ARTICLE_SHOW_AUTHOR` | Whether article bylines show the author; on by default. An article can override it with `show_author`. |
 | `OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE` | Dev/staging preview override — every course presents as published. |
@@ -164,24 +164,32 @@ A deployment that has a good reason to accept one of these can silence it indivi
 | `TRUSTED_PROXY_IP_HEADER` | Header to trust for the client IP behind a reverse proxy. |
 | `REFERRAL_TRACKING_COOKIE_NAME` | Name of the signup attribution cookie. |
 | `REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS` | How long the attribution cookie, and so the first-touch window, lasts; defaults to 90 days. |
-| `REFERRAL_TRACKING_FIRST_TOUCH_KEY_CAP` | Caps the distinct campaign combinations tallied per site per day; defaults to 1000. See [signup attribution](./signup-attribution.md). |
-| `REFERRAL_TRACKING_INACTIVE_DESTINATION` | Where a deactivated referral code sends visitors when it has no fallback destination of its own; defaults to `/`. See [referral codes](./referral-codes.md). |
-| `REFERRAL_TRACKING_HIT_LOG_LIMIT` | How many hits on one referral code one address may write to the hit log per window; defaults to 30. See [referral codes](./referral-codes.md). |
-| `REFERRAL_TRACKING_HIT_LOG_WINDOW_SECONDS` | The window that limit is counted over; defaults to 3600 seconds. See [referral codes](./referral-codes.md). |
-| `REFERRAL_TRACKING_ATTRIBUTION_WINDOW_DAYS` | How far back a conversion looks for the campaign touches it credits; defaults to 90 days. See [signup attribution](./signup-attribution.md). |
-| `REFERRAL_TRACKING_MAX_COOKIE_TOUCHES` | How many later landings the attribution cookie keeps beside the first touch; defaults to 10. See [signup attribution](./signup-attribution.md). |
-| `NOTIFICATIONS_ENABLED` | Shows the notification bell to signed-in users; off by default. See [notifications](./notifications.md). |
-| `NOTIFICATION_CATEGORIES` | The kinds of notification FLS can raise; a project can add its own. See [notifications](./notifications.md). |
-| `MESSAGING_ENABLED` | Turns direct messaging on; off by default. See [messaging](./messaging.md). |
+| `REFERRAL_TRACKING_FIRST_TOUCH_KEY_CAP` | Caps the distinct campaign combinations tallied per site per day; defaults to 1000. See [signup attribution](./security-and-data-handling.md#signup-attribution-and-referral-links). |
+| `REFERRAL_TRACKING_INACTIVE_DESTINATION` | Where a deactivated referral code sends visitors when it has no fallback destination of its own; defaults to `/`. |
+| `REFERRAL_TRACKING_HIT_LOG_LIMIT` | How many hits on one referral code one address may write to the hit log per window; defaults to 30. Visitors past the limit are still redirected. |
+| `REFERRAL_TRACKING_HIT_LOG_WINDOW_SECONDS` | The window that limit is counted over; defaults to 3600 seconds. |
+| `REFERRAL_TRACKING_ATTRIBUTION_WINDOW_DAYS` | How far back a conversion looks for the campaign touches it credits; defaults to 90 days. See [signup attribution](./security-and-data-handling.md#signup-attribution-and-referral-links). |
+| `REFERRAL_TRACKING_TOUCH_RETENTION_DAYS` | How long housekeeping keeps a touch no conversion names; defaults to 365 days. It cannot be shorter than the attribution window. |
+| `REFERRAL_TRACKING_HIT_RETENTION_DAYS` | How long housekeeping keeps the referral link visit log; defaults to 365 days. |
+| `REFERRAL_TRACKING_MAX_COOKIE_TOUCHES` | How many later landings the attribution cookie keeps beside the first touch; defaults to 10. See [signup attribution](./security-and-data-handling.md#signup-attribution-and-referral-links). |
+| `NOTIFICATIONS_ENABLED` | Shows the notification bell to signed-in users; off by default. Notifications are recorded for every user whether or not it is set. |
+| `NOTIFICATION_CATEGORIES` | The kinds of notification FLS can raise; a project can add its own. |
+| `NOTIFICATION_DELIVERY_BACKENDS` | Where a delivery channel beyond the bell plugs in. Empty by default, and FLS ships none. |
+| `MESSAGING_ENABLED` | Turns direct messaging on; off by default. See [messaging](../user_manual/reference/about-messaging-settings.md). |
 | `MESSAGING_POLICY` | Selects the policy that decides who may message whom; the shipped policy is used unless set. |
 | `MESSAGING_DEFAULT_FLAGS` | Deployment-wide defaults for learner-to-educator, learner-to-cohort-peer and learner-to-course-peer messaging; learner-to-educator is open by default and the two peer settings are closed. |
 | `MESSAGING_OFFERED_EDUCATOR_ROLES` | Educator roles a learner may be offered to message; defaults to cohort admins. |
 | `DEADLINE_POLICY_DEFAULTS` | Deployment-wide default deadline policy, beneath the admin's per-level settings. See [Deadline Policy](#deadline-policy). |
 | `DEADLINE_POLICY` | The policy that combines the deadline settings; the shipped layered policy unless set. |
-| `REVISION_SESSION_SIZE`, `REVISION_DESIRED_RETENTION` | How many questions one [revision](./learner-experience.md#revision) session holds, and how likely a learner is to remember a question when it comes back, which sets how soon questions return. Defaults are 15 and 0.9. |
-| `REGISTRATION_RULE_KINDS` | The ways a registration rule can decide who it matches; a project can add its own. Only attribute matching ships, and it is the default. See [registration rules](./registration-rules.md). |
-| `REGISTRATION_RULE_BATCH_SIZE` | How many learners a rule evaluation handles at a time; defaults to 500. See [registration rules](./registration-rules.md). |
-| `DJANGO_ADMIN_URL` | Path the Django admin is mounted at. See [admin interface](./admin-interface.md). |
+| `REVISION_SESSION_SIZE`, `REVISION_DESIRED_RETENTION` | How many questions one revision session holds, and how likely a learner is to remember a question when it comes back, which sets how soon questions return. Defaults are 15 and 0.9. |
+| `REGISTRATION_RULE_KINDS` | The ways a registration rule can decide who it matches; a project can add its own. Only attribute matching ships, and it is the default. |
+| `REGISTRATION_RULE_BATCH_SIZE` | How many learners a rule evaluation handles at a time; defaults to 500. |
+| `LEARNER_IMPORT_MAX_ROWS` | The most rows a learner import file may have; defaults to 2000. A larger file is rejected whole. |
+| `BULK_BACKGROUND_THRESHOLD` | Bulk actions and imports over this many rows run in the background, so they need a [worker](./deployment.md#background-tasks); defaults to 250. |
+| `BULK_RECORD_RETENTION_DAYS` | How long finished bulk actions and imports are kept; defaults to 30 days. |
+| `FORM_DECLARATION_DEFAULT_TEXT` | The declaration a learner signs before a quiz that requires one and gives no wording of its own. |
+| `AUDIT_LOG_RETENTION_DAYS` | Age past which the `prune_audit_log` command deletes entries. Unset by default. See [security and data handling](./security-and-data-handling.md#audit-log-built). |
+| `DJANGO_ADMIN_URL` | Path the Django admin is mounted at. Moving it off the default in production reduces exposure to automated discovery. |
 | `EMAIL_BACKEND` | Outgoing email is queued by default, so a message the mail host refuses for a temporary reason is retried. Set to Django's SMTP backend to send inside the request instead, with no retries. See [deployment](./deployment.md). |
 | `EMAIL_UPSTREAM_BACKEND` | The email backend the worker sends through once a message is queued; SMTP unless set. See [deployment](./deployment.md). |
 | `EMAIL_TIMEOUT` | Socket timeout for outgoing SMTP, recommended whether or not email is queued; left unset, a stalled mail host can hang the request or worker indefinitely. See [deployment](./deployment.md). |
@@ -190,13 +198,13 @@ A deployment that has a good reason to accept one of these can silence it indivi
 | `REPORTS_STORAGE_ALIAS` | Storage the cohort report PDF is written to. See [security and data handling](./security-and-data-handling.md). |
 | `CONTENT_MEDIA_STORAGE_ALIAS` | Storage course file assets are written to. See [deployment](./deployment.md). |
 | `ORGANISATION_LOGO_STORAGE_ALIAS` | Storage an organisation's logo is written to. See [deployment](./deployment.md). |
-| `PANEL_TABLE_PAGE_SIZE` | How many rows a table in the [educator interface](./educator-interface.md) shows per page when it sets no size of its own; defaults to 10. |
+| `PANEL_TABLE_PAGE_SIZE` | How many rows a table in the [educator interface](../user_manual/educator/index.md) shows per page when it sets no size of its own; defaults to 10. |
 | `REPORTS_MAX_LEARNERS` | Caps the cohort size a report will generate for, bounding render time and memory. |
 | `REPORTS_MAX_QUIZ_COLUMNS` | Caps how many quiz columns a course's landscape summary table carries before splitting into a continued table. |
-| `REPORTS_SCREEN_CACHE_SECONDS` | How long the educator interface's on-screen [reporting](./educator-interface.md#reporting) figures are kept before being recalculated; defaults to five minutes. Longer eases database load on busy pages, shorter shows new progress sooner. |
+| `REPORTS_SCREEN_CACHE_SECONDS` | How long the educator interface's on-screen [reporting](../user_manual/educator/open-a-cohort-report.md) figures are kept before being recalculated; defaults to five minutes. Longer eases database load on busy pages, shorter shows new progress sooner. |
 | `REPORTS_FONT_FACES` | The font files embedded in the report PDF. |
 | `REPORTS_FONT_DISPLAY` | Font stack for the report's headings. |
 | `REPORTS_FONT_BODY` | Font stack for the report's body text. |
 | `REPORTS_FONT_MONO` | Font stack for the report's monospace text. |
 
-Branding settings are listed [above](#branding). Deployment and storage settings are covered in [deployment](./deployment.md); per-site signup policy in [authentication](./authentication.md). What the cohort report contains is documented in [cohort reports](./reports.md).
+Branding settings are listed [above](#branding). Deployment and storage settings are covered in [deployment](./deployment.md). Each site can override the signup defaults with its own policy in the admin, which can also add registration forms a new user must complete before reaching any other page.

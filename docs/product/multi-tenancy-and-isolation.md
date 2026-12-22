@@ -1,6 +1,6 @@
 # Multi-Tenancy and Isolation
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-22_
 
 ## Summary
 
@@ -8,7 +8,7 @@ _Last updated: 2026-12-17_
 - Within a site, an **organisation** is a grouping layer for cohorts and course registrations — not an isolation boundary. Every site has at least one organisation automatically; groups needing genuine data isolation still need separate sites, not separate organisations.
 - People are associated with organisations as learners in their own right, before any enrolment, and one person can be a learner of several organisations on a site while keeping a single account. See [Organisations](#organisations).
 - Isolation is not opt-in per query: every database read during a request is scoped to the site matching the request's host, and new records are assigned to that site on save.
-- Users are site-scoped — the same email address can hold separate accounts on different sites.
+- Users are site-scoped, but an email address is unique across the whole installation: one address holds one account, on one site.
 - Isolation is enforced in the application, not the database. All tenants share one PostgreSQL database and schema.
 
 ## How Isolation Works
@@ -21,7 +21,7 @@ Deployments serving a single site can pin the site explicitly with the `FORCE_SI
 
 All of the following are site-scoped, so a given site's copy is invisible to every other site:
 
-- **User accounts**, including the ability to reuse an email address across sites.
+- **User accounts.** An email address already used on one site cannot be used for an account on another.
 - **Course content** — courses, parts, topics, activities, and forms.
 - **Learner data** — course, topic, and form progress, quiz answers, and course registrations.
 - **Cohorts** — cohorts, memberships, cohort course registrations, and the deadline overrides set on cohort course registrations or on individual learners.
@@ -48,11 +48,11 @@ A site can be subdivided into one or more **organisations** — a grouping and s
 
 Every site has at least one organisation, named after the site itself and created automatically — for existing sites on upgrade, and for every new site from then on. A single-organisation deployment needs no configuration and behaves as it did before organisations existed. Organisation names are unique within a site.
 
-**People are associated with organisations as learners.** Someone can belong to an organisation as a learner before, and independently of, any cohort membership or course registration, and every cohort membership and course registration belongs to one of those associations — an enrolment with no organisation behind it cannot exist. The same person can be a learner of several organisations on one site, keeping one account and one set of profile fields; each organisation sees only its own association, which is scoping within the site rather than an isolation boundary of its own. An organisation can mark a learner removed, which withdraws their access to courses held through that organisation while leaving their enrolments and progress history intact; it is never a hard delete. See [educator interface](./educator-interface.md#learners) for how learners are added, deactivated and reactivated.
+**People are associated with organisations as learners.** Someone can belong to an organisation as a learner before, and independently of, any cohort membership or course registration, and every cohort membership and course registration belongs to one of those associations — an enrolment with no organisation behind it cannot exist. The same person can be a learner of several organisations on one site, keeping one account and one set of profile fields; each organisation sees only its own association, which is scoping within the site rather than an isolation boundary of its own. An organisation can mark a learner removed, which withdraws their access to courses held through that organisation while leaving their enrolments and progress history intact; it is never a hard delete. See [educator interface](../user_manual/educator/index.md) for how learners are added, deactivated and reactivated.
 
-Staff access within an organisation comes from role assignments: a role on the organisation covers everything in it, including cohorts created later, and a role on a cohort covers that cohort only. Either counts only while the person is an active member of that organisation. See [educator interface](./educator-interface.md#access-control).
+Staff access within an organisation comes from role assignments: a role on the organisation covers everything in it, including cohorts created later, and a role on a cohort covers that cohort only. Either counts only while the person is an active member of that organisation. See [educator interface](../user_manual/reference/about-educator-roles.md).
 
-A course can belong to one or more organisations, declared by its authors in the course content (see [content editing workflow](./content-editing-workflow.md)). Such a course is seen and opened only by learners of those organisations, unless its audience is set to public, and it can be registered onto only through those organisations. A course with no organisation stays open to the whole site. A learner already registered keeps access for as long as the learner association they registered through stays active.
+A course can belong to one or more organisations, declared by its authors in the course content. Such a course is seen and opened only by learners of those organisations, unless its audience is set to public, and it can be registered onto only through those organisations. A course with no organisation stays open to the whole site. A learner already registered keeps access for as long as the learner association they registered through stays active.
 
 An owning organisation can **share** a course with other organisations on the site. Educators of an organisation reach the courses with no organisation, the courses it owns, and the courses shared with it, whatever a course's audience. Through a share they see, preview and register people on the course as the owner's educators do, and the course's price and application step do not apply to those registrations. Without a share, another organisation's course stays out of the educator interface, unless the organisation already holds registrations on it: the course then stays listed for those registrations, but its content cannot be previewed and nobody new can be registered on it. Learners' own access is unchanged by sharing, apart from a shared course becoming registerable through the organisations it is shared with.
 
@@ -64,9 +64,9 @@ This is the canonical statement of what an organisation is and is not; other doc
 - **Management commands run without a request**, so there is no site to scope to and the filter does not apply — commands see all sites' records and must filter explicitly. This is deliberate: it is what lets a command load content or run maintenance across sites.
 - **Site-aware user groups are not available.** A site-scoped equivalent of Django's groups is drafted but not enabled; permissions are granted per user. See [roadmap](./roadmap.md).
 - **Organisations cannot be deleted or merged**, and there is no nested (parent/child) organisation structure.
-- **No per-organisation domain, subdomain, colours, or theme.** All organisations on a site share the site's domain and theme, and there is no per-organisation brand colour. An organisation's name and logo are what distinguish it visually: learners see them in the course player and on course cards, rows and the course page — see [learner experience](./learner-experience.md) — and they are the primary brand on the cover of a [cohort progress report](./reports.md).
+- **No per-organisation domain, subdomain, colours, or theme.** All organisations on a site share the site's domain and theme, and there is no per-organisation brand colour. An organisation's name and logo are what distinguish it visually: learners see them in the course player and on course cards, rows and the course page, and they are the primary brand on the cover of a [cohort progress report](../user_manual/educator/open-a-cohort-report.md).
 - **Only course visibility and registration are organisation-scoped.** Course interest and applications are not restricted by a course's organisations, and recommendation rules are not set per organisation, though recommendations only surface courses the learner may see. See [roadmap](./roadmap.md).
 
 ## Per-Site Configuration
 
-Signup policy and registration requirements are configured per site — see [authentication](./authentication.md). Webhook endpoints and secrets are likewise per site — see [webhooks](./webhooks.md). Each site also has its own time zone for due dates, and can choose whether learners see a zone label next to them — see [admin interface](./admin-interface.md#site-time-zone).
+Signup policy and registration requirements are configured per site in the admin. Webhook endpoints and secrets are likewise per site — see [webhooks](./webhooks.md). Each site also has its own time zone for due dates, and can choose whether learners see a zone label next to them. Both are set in the admin, and a site with no zone of its own uses the server's.

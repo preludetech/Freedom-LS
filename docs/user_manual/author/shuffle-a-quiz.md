@@ -5,7 +5,6 @@ url_paths: []
 source_files:
   - claude_plugins/fls-content/skills/content-types/resources/form-files.md
   - claude_plugins/fls-content/validate/schema.py
-  - docs/product/content-editing-workflow.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/form.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/1. the solar system.yaml
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml

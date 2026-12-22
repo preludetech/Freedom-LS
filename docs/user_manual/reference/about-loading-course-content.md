@@ -11,7 +11,6 @@ source_files:
   - freedom_ls/content_engine/ignore_list.py
   - freedom_ls/base/git_utils.py
   - freedom_ls/form_engine/models.py
-  - docs/product/content-editing-workflow.md
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md

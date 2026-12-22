@@ -120,7 +120,6 @@ so a fresh or reset dev database logs in first time. Don't override this section
 
 - claude_plugins/fls-dev/skills/domain-glossary/SKILL.md
 - freedom_ls/*/models.py
-- docs/product/
 - docs/app_structure.md
 
 ## Specs

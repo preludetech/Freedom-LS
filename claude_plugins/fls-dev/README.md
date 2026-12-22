@@ -34,13 +34,11 @@ Thin overlays (reference the `ds`/`sdd` skill, add only the FLS delta): `admin-i
 (all → `ds:*`), `git-worktree-setup` (→ `sdd:git-worktree-setup`), and `panel-framework`
 (FLS delta over the `panel-framework` plugin).
 
-### Commands (9 files)
+### Commands (8 files)
 
 Top level: `init`, `update_claude_plugin_fls_content`, `update_concrete_projects`
 (run from the FLS `main` worktree: integrates completed specs into each concrete project listed in
-`.claude/fls-dev/config.local.md`), `update_product_docs`, `update_upgrade_notes`,
-`sales_feature_doc` (regenerates `docs/sales/features.md`, the sales-level list of built features,
-from `docs/product/`).
+`.claude/fls-dev/config.local.md`), `update_product_docs`, `update_upgrade_notes`.
 `concrete/`: `README`, `update_fls`.
 `protected/`: `design_check`, `frontend_check` (helpers read by path, not advertised as slash commands).
 
@@ -48,7 +46,7 @@ The three `update_*` commands (`update_upgrade_notes`, `update_product_docs`,
 `update_claude_plugin_fls_content`) run as hooks of `/sdd:document`: `## Documentation Hooks` in
 `.claude/sdd/config.md` names them as skills (`fls-dev:update_upgrade_notes`, …), after
 `ds:app_map`. They stay runnable alone. They produce the upgrade notes for downstream projects, the
-product docs under `docs/product/`, and the sync of the course-author plugin.
+six operator and integrator docs under `docs/product/`, and the sync of the course-author plugin.
 
 `/fls-dev:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions,
 the `.claude/fls-dev/` config, the `.gitignore` line) and then follows `resources/init_steps.md`:
