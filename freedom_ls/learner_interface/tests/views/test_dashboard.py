@@ -1155,6 +1155,29 @@ def test_a_bad_page_number_clamps_and_returns_200(
 
 
 @pytest.mark.django_db
+def test_paging_one_category_leaves_the_other_on_its_first_page(mock_site_context):
+    paged = CourseCategoryFactory(slug="paged")
+    unpaged = CourseCategoryFactory(slug="unpaged")
+    paged_courses = [
+        CourseFactory(title=f"Paged {letter}", dashboard_category=paged)
+        for letter in "ABCDE"
+    ]
+    unpaged_courses = [
+        CourseFactory(title=f"Unpaged {letter}", dashboard_category=unpaged)
+        for letter in "ABCD"
+    ]
+
+    response = Client().get(reverse("learner_interface:dashboard"), {"page_paged": "2"})
+
+    paged_section = rendered_section(response, "paged")
+    unpaged_section = rendered_section(response, "unpaged")
+    assert paged_section.courses == paged_courses[3:]
+    assert paged_section.position_text == "4 to 5 of 5"
+    assert unpaged_section.courses == unpaged_courses[:3]
+    assert unpaged_section.position_text == "1 to 3 of 4"
+
+
+@pytest.mark.django_db
 def test_an_unrecognised_page_parameter_is_ignored(four_available_courses):
     response = Client().get(
         reverse("learner_interface:dashboard"), {"page_no_such_section": "3"}
@@ -1567,6 +1590,27 @@ def test_category_section_query_count_does_not_grow_with_categories_per_course(
     ]
     courses[0].categories.set([category, *other_categories])
     client = Client()
+
+    with django_assert_max_num_queries(CATEGORY_SECTION_MAX_QUERIES):
+        client.get(dashboard_url)
+
+
+@pytest.mark.django_db
+def test_dashboard_query_count_does_not_grow_with_category_sections(
+    mock_site_context, django_assert_max_num_queries
+):
+    dashboard_url = reverse("learner_interface:dashboard")
+    CourseFactory(dashboard_category=CourseCategoryFactory(show_on_dashboard=True))
+    client = Client()
+
+    with django_assert_max_num_queries(CATEGORY_SECTION_MAX_QUERIES):
+        client.get(dashboard_url)
+
+    CourseFactory.create_batch(
+        4, dashboard_category=CourseCategoryFactory(show_on_dashboard=True)
+    )
+    CourseFactory(dashboard_category=CourseCategoryFactory(show_on_dashboard=True))
+    CourseFactory(dashboard_category=CourseCategoryFactory(show_on_dashboard=True))
 
     with django_assert_max_num_queries(CATEGORY_SECTION_MAX_QUERIES):
         client.get(dashboard_url)

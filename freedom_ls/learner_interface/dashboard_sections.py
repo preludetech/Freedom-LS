@@ -12,14 +12,19 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from django.core.paginator import Page
+from django.db.models import Count, F, Q, Window
+from django.db.models.functions import RowNumber
+
 from freedom_ls.base import pagination
 
 if TYPE_CHECKING:
-    from django.core.paginator import Page
+    import uuid
+
     from django.db.models import QuerySet
     from django.http import HttpRequest
 
-    from freedom_ls.content_engine.models import Course
+    from freedom_ls.content_engine.models import Course, CourseCategory
     from freedom_ls.course_recommendations.models import RecommendedCourse
 
 SECTION_PAGE_SIZE = 3
@@ -122,9 +127,52 @@ class DashboardSection:
 def page_for(
     request: HttpRequest,
     slug: str,
-    object_list: QuerySet[Course] | list[Course] | list[RecommendedCourse],
+    object_list: QuerySet[Course] | list[Course] | list[RecommendedCourse] | range,
 ) -> Page:
     """This section's page of ``object_list``, clamped to a valid page."""
     return pagination.clamped_page(
         request, _page_param_name(slug), object_list, SECTION_PAGE_SIZE
     )
+
+
+def category_pages(
+    request: HttpRequest,
+    categories: list[CourseCategory],
+    courses: QuerySet[Course],
+) -> dict[uuid.UUID, Page]:
+    """Each category's own page of ``courses``, keyed by category pk.
+
+    One grouped count and one fetch cover every category, so the query count
+    does not grow with the number of sections on the page. Positions follow
+    ``Course``'s default ordering, the one ``courses`` comes back in.
+    """
+    in_categories = courses.filter(dashboard_category__in=categories)
+    counts = dict(
+        in_categories.order_by().values_list("dashboard_category").annotate(Count("pk"))
+    )
+    # Paging a range clamps each category's page number without a query.
+    pages = {
+        category.pk: page_for(request, category.slug, range(counts.get(category.pk, 0)))
+        for category in categories
+    }
+    on_a_shown_page = Q()
+    for category_pk in counts:
+        page = pages[category_pk]
+        on_a_shown_page |= Q(
+            dashboard_category=category_pk,
+            section_position__range=(page.start_index(), page.end_index()),
+        )
+    page_courses: dict[uuid.UUID | None, list[Course]] = {pk: [] for pk in pages}
+    if counts:
+        for course in in_categories.annotate(
+            section_position=Window(
+                RowNumber(),
+                partition_by=F("dashboard_category"),
+                order_by=["title", "pk"],
+            )
+        ).filter(on_a_shown_page):
+            page_courses[course.dashboard_category_id].append(course)
+    return {
+        pk: Page(page_courses[pk], page.number, page.paginator)
+        for pk, page in pages.items()
+    }

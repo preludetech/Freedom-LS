@@ -196,6 +196,7 @@ from freedom_ls.site_aware_models.time_zones import (
 from .dashboard_sections import (
     BuiltInSection,
     DashboardSection,
+    category_pages,
     htmx_target,
     page_for,
     requested_section_slug,
@@ -514,7 +515,7 @@ def _discovery_pools(
 
     The two overlap deliberately: a coming-soon course whose dashboard category
     is shown belongs in both, so it flows into ``rest`` as well as the first
-    queryset, and ``_category_section`` picks it up the same way it picks up
+    queryset, and ``_category_sections`` picks it up the same way it picks up
     any published course. A coming-soon course with no category, or a hidden
     one, has nowhere else to render and stays out of ``rest`` entirely.
 
@@ -599,26 +600,31 @@ def _recommended_section(
     )
 
 
-def _category_section(
+def _category_sections(
     request: HttpRequest,
-    category: CourseCategory,
+    categories: list[CourseCategory],
     rest: QuerySet[Course],
     backend: CourseAccessBackend,
-) -> DashboardSection:
-    page_obj = page_for(
-        request, category.slug, rest.filter(dashboard_category=category)
-    )
-    courses = list(page_obj.object_list)
-    _annotate_discovery_courses(courses, backend)
-    return DashboardSection(
-        slug=category.slug,
-        heading=category.title,
-        wrapper_id=f"category-{category.slug}",
-        page_obj=page_obj,
-        courses=courses,
-        description=category.description,
-        browse_all_url=_browse_all_url(),
-    )
+) -> list[DashboardSection]:
+    """One section per category, in the order given, empty ones included."""
+    pages = category_pages(request, categories, rest)
+    sections = []
+    for category in categories:
+        page_obj = pages[category.pk]
+        courses = list(page_obj.object_list)
+        _annotate_discovery_courses(courses, backend)
+        sections.append(
+            DashboardSection(
+                slug=category.slug,
+                heading=category.title,
+                wrapper_id=f"category-{category.slug}",
+                page_obj=page_obj,
+                courses=courses,
+                description=category.description,
+                browse_all_url=_browse_all_url(),
+            )
+        )
+    return sections
 
 
 def _available_section(
@@ -742,12 +748,13 @@ def _dashboard_sections(
     """
     category_sections = [
         section
-        for category in CourseCategory.objects.not_retired().filter(
-            show_on_dashboard=True
+        for section in _category_sections(
+            request,
+            list(CourseCategory.objects.not_retired().filter(show_on_dashboard=True)),
+            inputs.rest,
+            inputs.backend,
         )
-        if not (
-            section := _category_section(request, category, inputs.rest, inputs.backend)
-        ).is_empty
+        if not section.is_empty
     ]
     in_progress = (
         _in_progress_section(
@@ -803,7 +810,7 @@ def _requested_section(
     category = get_object_or_404(
         CourseCategory.objects.not_retired(), slug=slug, show_on_dashboard=True
     )
-    return _category_section(request, category, inputs.rest, inputs.backend)
+    return _category_sections(request, [category], inputs.rest, inputs.backend)[0]
 
 
 def _section_page_response(
