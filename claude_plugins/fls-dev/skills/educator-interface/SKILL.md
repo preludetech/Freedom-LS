@@ -351,7 +351,7 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - The Edit deadlines dialog has an Item, Default and Current setting header above its rows from 768
   up, and stacked fields on a phone.
 - Every deadline, pause, granted and revoked time names the site's zone, never UTC unless that is
-  the site's zone.
+  the site's zone. Every other date-time reads in the viewer's zone, with no zone named.
 - A learner's Settings > Name opens with an Email row above the name fields.
 - An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
   "Current setting" control, with no Override button and no explanatory paragraph.

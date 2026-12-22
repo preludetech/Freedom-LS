@@ -28,8 +28,6 @@ from django.db.models import F, Model, Q, prefetch_related_objects
 from django.http import Http404, HttpRequest
 from django.template import RequestContext
 from django.utils import timezone
-from django.utils.dateformat import format as format_date
-from django.utils.timezone import localtime
 
 from freedom_ls.accounts.models import User
 from freedom_ls.base.templatetags.time_tags import local_time
@@ -737,7 +735,7 @@ def _history_rows(history: Sequence[MarkModeration]) -> list[dict[str, object]]:
             "set_back": moderation.awarded == moderation.system_mark,
             "moderator_label": moderation.moderator_label,
             "reason": moderation.reason,
-            "when": format_date(localtime(moderation.created_at), "j M Y, H:i"),
+            "when": moderation.created_at,
         }
         for index, moderation in enumerate(history)
     ]

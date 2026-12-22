@@ -472,6 +472,7 @@ def test_the_over_limit_warning_and_the_figures_date_sit_inside_the_cards(
     for title in ("Needs attention", "Cohort progress"):
         (description,) = _card(document, title).cssselect("header p")
         assert description.text_content().startswith("Figures as of ")
+        assert description.cssselect("time[x-data='localTime']")
     loose = [
         element
         for element in document.xpath(

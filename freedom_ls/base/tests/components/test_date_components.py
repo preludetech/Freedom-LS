@@ -49,8 +49,16 @@ def test_datetime_splits_date_and_time_so_a_narrow_cell_wraps_between_them() -> 
     result = _render('<c-datetime :value="when" />', when=instant)
 
     assert 'datetime="2026-11-03T07:37:00+02:00"' in result
-    assert '<span class="whitespace-nowrap">3 Nov 2026,</span>' in result
-    assert '<span class="whitespace-nowrap">07:37</span>' in result
+    assert (
+        '<span data-local-date class="whitespace-nowrap">3 Nov 2026,</span>' in result
+    )
+    assert '<span data-local-time class="whitespace-nowrap">07:37 SAST</span>' in result
+
+
+def test_datetime_is_rewritten_into_the_viewers_zone_by_the_browser() -> None:
+    instant = datetime(2026, 11, 3, 7, 37, tzinfo=JOHANNESBURG)
+
+    assert 'x-data="localTime"' in _render('<c-datetime :value="when" />', when=instant)
 
 
 def test_datetime_without_a_value_renders_a_dash() -> None:

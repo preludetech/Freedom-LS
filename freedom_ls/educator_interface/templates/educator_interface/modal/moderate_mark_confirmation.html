@@ -16,7 +16,7 @@ moderation), reason_form, and refusal on a 422 re-render.
         <c-panel-definition-row label="Next quiz status">{{ next_status }}</c-panel-definition-row>
         {% if last_moderated_by %}
             <c-panel-definition-row label="Last moderated by">{{ last_moderated_by }}</c-panel-definition-row>
-            <c-panel-definition-row label="Last moderated at">{{ last_moderated_at }}</c-panel-definition-row>
+            <c-panel-definition-row label="Last moderated at"><c-datetime :value="last_moderated_at" /></c-panel-definition-row>
         {% endif %}
     </c-panel-definition-list>
     {% if status_changes %}<p>{{ learner.user.display_name }} will be notified.</p>{% endif %}

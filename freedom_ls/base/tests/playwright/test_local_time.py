@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
+from django_cotton.compiler_regex import CottonCompiler
 from playwright.sync_api import Browser, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.sites.models import Site
+from django.template import Context, Template
 
 _TIME_ELEMENT = (
     '<time id="when" datetime="{instant}" x-data="localTime" '
@@ -98,5 +102,34 @@ def test_a_date_only_deadline_is_not_shifted_into_a_zone_east_of_the_site(
                 [html],
             )
             expect(page.locator("#when")).to_have_text(expected)
+    finally:
+        context.close()
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_a_datetime_split_for_wrapping_keeps_its_two_parts_in_the_viewers_zone(
+    browser: Browser, live_server: LiveServer, live_server_site: Site
+) -> None:
+    """<c-datetime> wraps between its date and its time, so the browser rewrites each
+    part in place. 22:30 UTC on 1 March is 11:30 on 2 March in Auckland."""
+    html = Template(CottonCompiler().process('<c-datetime :value="when" />')).render(
+        Context({"when": datetime(2026, 3, 1, 22, 30, tzinfo=UTC)})
+    )
+    context = browser.new_context(locale="en-NZ", timezone_id="Pacific/Auckland")
+    page = context.new_page()
+    try:
+        page.goto(live_server.url)
+        page.evaluate(
+            """([html]) => {
+                const holder = document.createElement("div");
+                holder.id = "holder";
+                holder.innerHTML = html;
+                document.body.appendChild(holder);
+            }""",
+            [html],
+        )
+        expect(page.locator("#holder [data-local-date]")).to_have_text("2 Mar 2026,")
+        expect(page.locator("#holder [data-local-time]")).to_have_text("11:30")
     finally:
         context.close()

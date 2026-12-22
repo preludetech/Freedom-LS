@@ -712,7 +712,16 @@ document.addEventListener("alpine:init", () => {
             };
             if (this.$el.dataset.format !== "short") {
                 const date = parts({ day: "numeric", month: "short", year: "numeric" });
-                this.$el.textContent = `${date.day} ${date.month} ${date.year}, ${timeText()}`;
+                const dateText = `${date.day} ${date.month} ${date.year},`;
+                // <c-datetime> holds the two in elements of their own, to wrap between them.
+                const datePart = this.$el.querySelector("[data-local-date]");
+                const timePart = this.$el.querySelector("[data-local-time]");
+                if (datePart && timePart) {
+                    datePart.textContent = dateText;
+                    timePart.textContent = timeText();
+                    return;
+                }
+                this.$el.textContent = `${dateText} ${timeText()}`;
                 return;
             }
             // A short date is "Today" on the viewer's own date, and names its year only

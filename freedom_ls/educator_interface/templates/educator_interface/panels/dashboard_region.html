@@ -55,7 +55,8 @@ is paged; a page link refetches this region with its page number.
 {% block no_script_link %}<c-panel-card>{{ block.super }}</c-panel-card>{% endblock no_script_link %}
 
 {% block loaded_body %}
-    <c-panel-card title="Needs attention" landmark="true" description="{% if figures.figures_as_of %}Figures as of {{ figures.figures_as_of|display_datetime }}{% endif %}">
+    <c-panel-card title="Needs attention" landmark="true" >
+        {% if figures.figures_as_of %}<c-slot name="description">Figures as of <c-datetime :value="figures.figures_as_of" /></c-slot>{% endif %}
         {% if figures.attention_page %}
             <c-panel-attention-list>
                 {% for row in figures.attention_page %}
@@ -89,7 +90,8 @@ is paged; a page link refetches this region with its page number.
         {% endif %}
     </c-panel-card>
 
-    <c-panel-card title="Cohort progress" landmark="true" description="{% if figures.figures_as_of %}Figures as of {{ figures.figures_as_of|display_datetime }}{% endif %}">
+    <c-panel-card title="Cohort progress" landmark="true" >
+        {% if figures.figures_as_of %}<c-slot name="description">Figures as of <c-datetime :value="figures.figures_as_of" /></c-slot>{% endif %}
         {% if figures.cohort_rows %}
             <c-panel-list>
                 {% for row in figures.cohort_rows %}

@@ -411,7 +411,7 @@ class TestReportTab:
             row.cssselect("td")[0].text_content().strip().splitlines()[0].strip()
             for row in table.cssselect("tbody tr")
         ]
-        assert dates == [f"{day} Mar 2026, 09:00" for day in (7, 6, 5, 4, 3)]
+        assert dates == [f"{day} Mar 2026, 09:00 UTC" for day in (7, 6, 5, 4, 3)]
         assert all(
             row.cssselect("td [data-report-by]") for row in table.cssselect("tbody tr")
         )

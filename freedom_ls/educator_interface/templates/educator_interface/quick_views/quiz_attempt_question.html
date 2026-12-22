@@ -38,7 +38,7 @@ moderate_aria_label.
                     {% for row in history %}
                         <li class="flex flex-col gap-1 py-3" data-testid="mark-history-row">
                             <p class="font-medium">{{ row.status }}: {% if row.set_back %}Set back to the system mark{% else %}{{ row.outcome }}{% endif %}</p>
-                            <p class="text-sm text-muted">{{ row.moderator_label }}, {{ row.when }}</p>
+                            <p class="text-sm text-muted">{{ row.moderator_label }}, <c-datetime :value="row.when" /></p>
                             <p class="text-sm wrap-anywhere">{{ row.reason }}</p>
                         </li>
                     {% endfor %}

@@ -29,12 +29,12 @@ an error. A report generated before the cohort grew is still offered.
             </c-slot>
                 {% for row in rows %}
                     <tr>
-                        <td class="whitespace-nowrap">{% if row.kind == "ready" %}<c-datetime :value="row.report.finished_at" />{% else %}<c-datetime :value="row.report.requested_at" />{% endif %}
+                        <td class="whitespace-nowrap">{% if row.kind == "ready" %}<span id="report-generated-{{ row.report.pk }}"><c-datetime :value="row.report.finished_at" /></span>{% else %}<c-datetime :value="row.report.requested_at" />{% endif %}
                             <span data-report-by class="block max-w-32 truncate text-muted sm:hidden">{{ row.report.requested_by.display_name|default:"the system" }}</span></td>
                         <td class="max-sm:hidden">{{ row.report.requested_by.display_name|default:"the system" }}</td>
                         <td class="text-right whitespace-nowrap">
                             {% if row.kind == "ready" %}
-                                <c-panel-button-table-cell icon_left="download" href="{{ row.pdf_url }}" hx-boost="false" aria_label="Download the report generated {{ row.report.finished_at|display_datetime }}">Download</c-panel-button-table-cell>
+                                <c-panel-button-table-cell icon_left="download" href="{{ row.pdf_url }}" hx-boost="false" id="report-download-{{ row.report.pk }}" aria-labelledby="report-download-{{ row.report.pk }} report-generated-{{ row.report.pk }}">Download</c-panel-button-table-cell>
                             {% elif row.kind == "in_flight" %}
                                 <span class="inline-flex items-center gap-2 text-muted"><c-icon name="loading" class="size-4 animate-spin" /> Generating…</span>
                             {% elif row.kind == "stalled" %}

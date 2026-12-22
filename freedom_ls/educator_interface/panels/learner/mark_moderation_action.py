@@ -16,8 +16,6 @@ from panel_framework.events import build_hx_trigger
 
 from django.db.models import Model, QuerySet
 from django.http import HttpResponse
-from django.utils.dateformat import format as format_date
-from django.utils.timezone import localtime
 
 from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.events import MARK_MODERATED
@@ -197,11 +195,7 @@ class ModerateMarkAction(EducatorReasonMixin, ConfirmAction):
             "next_status": verdict_text(next_summary.passed, pass_percentage),
             "status_changes": status_changes,
             "last_moderated_by": moderation.moderator_label if moderation else None,
-            "last_moderated_at": (
-                format_date(localtime(moderation.created_at), "j M Y, H:i")
-                if moderation
-                else None
-            ),
+            "last_moderated_at": moderation.created_at if moderation else None,
         }
 
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:

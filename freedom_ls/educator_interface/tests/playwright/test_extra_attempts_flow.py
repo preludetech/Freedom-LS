@@ -5,8 +5,9 @@ attempts panel."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import cast
+from zoneinfo import ZoneInfo
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -16,6 +17,7 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.utils import timezone
 
+from freedom_ls.base.date_display import display_datetime
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -288,3 +290,37 @@ def test_staff_revoke_unused_extra_attempts_from_the_panel_at_every_viewport(
             ).count()
             == revoked
         )
+
+
+@pytest.mark.browser_context_args(timezone_id="Pacific/Auckland", locale="en-NZ")
+def test_the_dialog_and_the_quiz_table_give_one_clock_time_for_the_next_attempt(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The table used the viewer's zone and the dialog the server's, so one moment
+    read as two times."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    sitting = _last_sitting_at_the_cap(organisation, retry_wait_minutes=[60])
+    Form.objects.filter(pk=sitting.form_id).update(max_attempts=MAX_ATTEMPTS + 1)
+    record = sitting.course_attempt.course_progress
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    opens = (cast(datetime, sitting.completed_time) + timedelta(minutes=60)).astimezone(
+        ZoneInfo("Pacific/Auckland")
+    )
+
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+    in_table = (
+        page.get_by_text("Next attempt opens").locator("visible=true").locator("time")
+    )
+    expect(in_table).to_have_text(display_datetime(opens.replace(tzinfo=None)))
+    page.get_by_role("link", name="Give extra attempts at Safety quiz").locator(
+        "visible=true"
+    ).click()
+
+    in_dialog = page.locator("#app-modal").get_by_text("Their next attempt opens")
+    expect(in_dialog.locator("time")).to_have_text(in_table.inner_text())

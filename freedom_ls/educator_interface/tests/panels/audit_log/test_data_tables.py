@@ -156,7 +156,7 @@ def test_the_audit_log_shows_when_as_day_month_year_and_24_hour_time(
 
     rows = _audit_log_rows(_get_document(staff_client, _audit_log_url(organisation)))
 
-    assert " ".join(rows[0][0].split()) == "3 Nov 2026, 07:37"
+    assert " ".join(rows[0][0].split()) == "3 Nov 2026, 07:37 UTC"
 
 
 @pytest.mark.django_db

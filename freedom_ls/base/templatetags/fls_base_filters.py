@@ -143,7 +143,10 @@ def display_datetime_filter(value: datetime | None) -> str:
     A date-time as FLS writes one: "3 Nov 2026, 07:37". Use <c-datetime> in markup; this
     filter is for the places a component cannot go, such as inside an attribute.
 
-    Usage: aria-label="Download the report generated {{ report.finished_at|display_datetime }}"
+    It stays in the current time zone, so never use it on a page beside times in the
+    viewer's zone.
+
+    Usage: {{ attempt.disturbed_at|display_datetime }}
     """
     return display_datetime(value) if value else ""
 
