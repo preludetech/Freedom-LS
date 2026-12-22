@@ -1055,6 +1055,12 @@ def test_runner_controls_show_a_busy_state_and_press_once(
     expect(submit.locator("[data-loading-label]")).to_be_visible()
     expect(page.locator("#runner-page-form")).to_have_attribute("aria-busy", "true")
     assert page.evaluate("window.formSubmits") == 1
+    # A submit that never leaves the page can be sent again.
+    page.clock.fast_forward(LEAVE_TIMEOUT_MS)
+    assert page.evaluate(BUSY_CONTROLS) == []
+    submit.click()
+    expect(submit).to_have_attribute("data-busy", "")
+    assert page.evaluate("window.formSubmits") == 2
     page.evaluate(PAGESHOW_RESTORED, True)
     assert page.evaluate(BUSY_CONTROLS) == []
 

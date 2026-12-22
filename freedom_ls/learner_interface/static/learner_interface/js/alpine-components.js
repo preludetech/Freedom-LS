@@ -44,9 +44,18 @@ function stopLeaving(owner, region) {
     clearControlsBusy(region);
 }
 
+// `onStay` runs when the page turns out not to have left.
+function releaseIfStillHere(owner, region, onStay) {
+    clearTimeout(owner.leavingTimer);
+    owner.leavingTimer = setTimeout(() => {
+        stopLeaving(owner, region);
+        onStay?.();
+    }, LEAVE_TIMEOUT_MS);
+}
+
 // A page that leaves on a press sends it once. The first press marks the control
 // busy and sets `owner.leaving`; a repeat is cancelled until LEAVE_TIMEOUT_MS has
-// passed. `onStay` runs when the page turns out not to have left.
+// passed.
 function startLeaving(owner, event, control, region, onStay) {
     if (owner.leaving) {
         event.preventDefault();
@@ -54,10 +63,7 @@ function startLeaving(owner, event, control, region, onStay) {
     }
     owner.leaving = true;
     setControlBusy(control, region);
-    owner.leavingTimer = setTimeout(() => {
-        stopLeaving(owner, region);
-        onStay?.();
-    }, LEAVE_TIMEOUT_MS);
+    releaseIfStillHere(owner, region, onStay);
 }
 
 // A page restored from the back/forward cache is the page the learner left
@@ -628,6 +634,10 @@ document.addEventListener("alpine:init", () => {
             // listener cannot catch this path; set the flag directly.
             runnerNavigating = true;
             setControlBusy(this.$refs.submitButton, formEl);
+            releaseIfStillHere(this, formEl, () => {
+                this.submitting = false;
+                armUnloadGuard();
+            });
             formEl.submit();
         },
     }));

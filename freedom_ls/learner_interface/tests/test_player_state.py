@@ -69,29 +69,48 @@ def test_player_state_names_the_record_and_the_outline_mode(course_and_record):
     assert paused.startswith(f"{record.pk}:paused:")
 
 
+def _full_state(record: CourseProgress) -> str:
+    """The state a new request computes, from a course loaded afresh."""
+    course = Course.objects.get(pk=record.course_id)
+    return player_state(course, record, OutlineMode.FULL)
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("change", ["insert", "retire", "move_into_part"])
-def test_player_state_changes_when_the_outlines_rows_change(mock_site_context, change):
-    course: Course = CourseFactory()
+def test_player_state_changes_when_an_item_is_added(course_and_record):
+    course, record = course_and_record
+    before = _full_state(record)
+
+    course.items.create(child=TopicFactory(), order=0)
+
+    assert _full_state(record) != before
+
+
+@pytest.mark.django_db
+def test_player_state_changes_when_an_item_is_retired(course_and_record):
+    course, record = course_and_record
+    topic = TopicFactory()
+    course.items.create(child=topic, order=0)
+    before = _full_state(record)
+
+    topic.retired_at = timezone.now()
+    topic.save()
+
+    assert _full_state(record) != before
+
+
+@pytest.mark.django_db
+def test_player_state_changes_when_an_item_moves_into_a_part(course_and_record):
+    course, record = course_and_record
     part = CoursePartFactory()
     topic = TopicFactory()
     course.items.create(child=part, order=0)
-    part.items.create(child=TopicFactory(), order=0)
     placement = course.items.create(child=topic, order=1)
-    record: CourseProgress = CourseProgressFactory(course=course)
-    before = player_state(Course.objects.get(pk=course.pk), record, OutlineMode.FULL)
+    before = _full_state(record)
 
-    if change == "insert":
-        course.items.create(child=TopicFactory(), order=2)
-    elif change == "retire":
-        topic.retired_at = timezone.now()
-        topic.save()
-    else:
-        placement.delete()
-        part.items.create(child=topic, order=1)
+    placement.delete()
+    part.items.create(child=topic, order=0)
 
-    after = player_state(Course.objects.get(pk=course.pk), record, OutlineMode.FULL)
-    assert after != before
+    assert _full_state(record) != before
 
 
 @pytest.mark.django_db
