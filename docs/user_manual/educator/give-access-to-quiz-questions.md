@@ -78,7 +78,7 @@ any other role, see [How to give a staff role](give-a-staff-role.md).
 
 | What the role does | Detail |
 | --- | --- |
-| Shows question detail | In course content previews, the quiz confusions on a cohort's **Report** tab, and a learner's quiz attempts. |
+| Shows question detail | In course content previews (including the comments on a quiz), the quiz confusions on a cohort's **Report** tab, and a learner's quiz attempts. |
 | Covers the whole organisation | The role is in the dialog's **Organisation roles** list. There is no cohort to pick. |
 | Adds to other roles | It opens no cohorts, learners or courses on its own. The person sees questions only on pages their other roles already let them open. |
 | Logs every view | Each time the person opens question detail, the **Audit log** records who, which quizzes and where. |

@@ -10,6 +10,8 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
+  - freedom_ls/educator_interface/panels/course/course_lists.py
+  - freedom_ls/educator_interface/panels/course/content_comment_actions.py
   - freedom_ls/educator_interface/panels/learner/form_answers.py
   - freedom_ls/hr_attributes/educator_panels.py
   - docs/product/security-and-data-handling.md
@@ -20,7 +22,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: 3bd615d0a
+captured: 115ac3cc4
 ---
 
 # About educator roles
@@ -67,10 +69,10 @@ Staff with one of these roles are the educators of the learners the role covers.
 
 | Role | Covers | What the person can do |
 | --- | --- | --- |
-| **Cohort viewer** | One cohort | See the cohort's learners, their progress, their deadlines and whether their course is paused, and download the cohort report. Changes nothing, and does not see the reasons given for deadline changes. |
+| **Cohort viewer** | One cohort | See the cohort's learners, their progress, their deadlines and whether their course is paused, and download the cohort report. Changes nothing about them, and does not see the reasons given for deadline changes. |
 | **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, change and extend deadlines, pause and resume a learner's course, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
 | **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff, including deadlines, extensions and pauses. Change the organisation's settings: its name, its logos, its bio, who its learners can message and whether its registration rules run. |
-| **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
+| **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else about learners or cohorts. |
 | **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. Also sees the site-wide entries in each organisation's **Audit log**. |
 
 ## Roles that do not work with learners
@@ -98,6 +100,16 @@ course's other forms, such as a survey.
 
 Cohort report PDFs never include questions or answers, whoever downloads them. Read the
 **Question detail viewed** entries in the organisation's **Audit log**.
+
+## Who can comment on course content
+
+Anyone who can open a course's **Content** tab can comment in an item's preview, and reply to
+other educators' comments there. **Cohort viewer** and **Mark moderator** can too. Comments on a
+quiz follow the rule for quiz questions, because they can quote them. Without **Question bank
+viewer** or **Mark moderator**, a person sees how many comments a quiz has, but not what they say.
+
+Educators in every organisation that can preview the course see the same comments. Learners never
+see them.
 
 ## Who can change marks
 

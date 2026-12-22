@@ -11,6 +11,9 @@ source_files:
   - freedom_ls/educator_interface/panels/course/instance_view.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/content_with_comments.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/content_comments_column.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
   - freedom_ls/educator_interface/panels/cohort/data_tables.py
   - freedom_ls/educator_interface/panels/cohort/instance_view.py
@@ -24,14 +27,14 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 27b387ef7
+captured: 115ac3cc4
 ---
 
 # How to view quiz questions
 
 Read a course's quiz questions and correct answers in the course's content. This example signs in
 as Hannah Weber, a Your Brand organisation admin who now holds **Question bank viewer**, and
-previews the Module quiz in Workplace Communication.
+previews the Module quiz in Professional Communication.
 
 Part 2 of 2. Previous: [How to give access to quiz questions](give-access-to-quiz-questions.md).
 
@@ -81,7 +84,7 @@ page around it, such as a course's **Content** tab, is not logged.
 
 3. On the quiz's row, select **Preview**. A preview dialog opens.
 
-   ![Giving feedback opened to show Inside the part and Module quiz. The Preview button on Module quiz is outlined.](../images/educator-view-quiz-questions-03.png)
+   ![Giving feedback opened to show Preparing what to say and Module quiz. The Preview button on Module quiz is outlined.](../images/educator-view-quiz-questions-03.png)
 
    *As Hannah Weber: the rows inside a part are numbered 3.1, 3.2 and so on.*
 
@@ -91,13 +94,13 @@ page around it, such as a course's **Content** tab, is not logged.
 
    *As Hannah Weber, on a phone: the cards inside a part are numbered 3.1, 3.2 and so on.*
 
-4. In the dialog, scroll past the quiz's settings to **Quiz questions**. Each correct option is marked **Correct answer**.
+4. In the dialog, scroll past the quiz's settings to **Quiz questions**. Each correct option is marked **Correct answer**. The **Comments** column beside the quiz shows what other educators have said about it.
 
-   ![The Module quiz preview with Quiz questions outlined. Mercury, Two and Seven are each marked Correct answer.](../images/educator-view-quiz-questions-04.png)
+   ![The Module quiz preview with Quiz questions outlined and correct options marked Correct answer. A comment sits beside question 2.](../images/educator-view-quiz-questions-04.png)
 
    *As Hannah Weber: Previous and Next step through the course's other items.*
 
-   On a phone: the preview fills the screen. Scroll inside it to reach **Quiz questions**.
+   On a phone: the preview fills the screen. Scroll inside it to reach **Quiz questions**. The comments come after the last question.
 
    ![The Module quiz preview filling a phone screen, with Quiz questions outlined.](../images/educator-view-quiz-questions-04-phone.png)
 

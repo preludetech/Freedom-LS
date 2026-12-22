@@ -8,6 +8,7 @@ source_files:
   - freedom_ls/audit_log/actions.py
   - freedom_ls/audit_log/models.py
   - freedom_ls/audit_log/writer.py
+  - freedom_ls/content_comments/audit.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/panels/audit_log/targets.py
@@ -26,7 +27,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 3bd615d0a
+captured: 115ac3cc4
 ---
 
 # About audit log entries
@@ -47,7 +48,7 @@ it.
 | When | The moment of the change. |
 | Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. It shows under their current name while their account exists. The name is also saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
 | What | The kind of change, from the table below. |
-| Target | The learner, cohort, staff member, quiz attempt, organisation, messaging settings or Django admin record the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. An entry that belongs to no organisation shows **Site-wide** under its target. |
+| Target | The learner, cohort, staff member, quiz attempt, course, organisation, messaging settings or Django admin record the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. An entry that belongs to no organisation shows **Site-wide** under its target. |
 | Description | A one-line summary of the details, for the kinds that have one. |
 | Reason | The reason the staff member typed, when the action asked for one. Up to 500 characters. Only staff see it. |
 
@@ -77,6 +78,8 @@ cohort they hold. Entries about the learner alone show to site and organisation 
   settings changed. A change to a course registration's setting shows on the cohort's or
   learner's tab, whichever holds the registration. A change to the organisation's own messaging
   settings shows only on the **Audit log**.
+- **Content comment created** and **Content comment replied to** target the course, so they show on
+  the **Audit log** of the commenter's organisation and on no **History** tab.
 - **Cohort report created** and **Cohort report exported** target the cohort, so they show on
   the cohort's **History** tab and on the **Audit log**.
 - The matching **Learner force deleted** entry for a **User force deleted** shows in each
@@ -215,6 +218,13 @@ row's grey summary says, with example values.
 | What | Target | Description |
 | --- | --- | --- |
 | **Messaging settings changed** | **Messaging settings of** the site, organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Use default to Open**. For the organisation's **Educators learners can message**, the role names. |
+
+### Content comments
+
+| What | Target | Description |
+| --- | --- | --- |
+| **Content comment created** | The course | **On** the topic, form, form page or course the comment is about. The comment's text is not in the entry. |
+| **Content comment replied to** | The course | **On** what the comment is about. The reply's text is not in the entry. |
 
 ### Other
 
