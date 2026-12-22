@@ -1,7 +1,8 @@
 {% comment %}
 A single toast element. Caller passes:
   - message: the django.contrib.messages Message instance, or a plain string
-  - uid: unique hex id; becomes id="toast-{{ uid }}"
+  - uid: unique hex id; becomes id="toast-{{ uid }}". Left out on the empty cards,
+    which get an id when page JS clones them
   - oob_target: e.g. "beforeend:#toast-region-polite", or None for non-OOB
   - style: the `toast_style` result for the message (severity, icon, icon_class)
   - text_slot: true on the empty cards that page JS clones; marks the text
@@ -14,7 +15,7 @@ safe flag, so a link in a message built with `format_html` renders and any other
 message stays escaped. Only text built with `format_html` may be passed as a safe
 message.
 {% endcomment %}
-<div id="toast-{{ uid }}"
+<div {% if uid %}id="toast-{{ uid }}"{% endif %}
      x-data="toast"
      data-severity="{{ style.severity }}"
      {% if 'persistent' in message.tags %}data-persistent{% endif %}

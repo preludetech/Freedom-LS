@@ -78,7 +78,7 @@ announced.
         {% toast_styles as styles %}
         {% for style in styles %}
             <template data-toast-template="{{ style.severity }}" data-region="{{ style.region }}">
-                {% include "partials/_toast.html" with message="" uid="template" oob_target=None style=style text_slot=True %}
+                {% include "partials/_toast.html" with message="" uid=None oob_target=None style=style text_slot=True %}
             </template>
         {% endfor %}
     </div>
