@@ -240,3 +240,56 @@ def test_an_assertive_browser_raised_warning_does_not_count_against_the_polite_c
         expect(
             page.locator("#toast-region-polite").get_by_text(f"Polite {i}")
         ).to_be_visible()
+
+
+def _toast_gaps(page: Page) -> list[float]:
+    """Vertical space between each pair of neighbouring toasts, once all have settled."""
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('#toast-container > div > [x-data]')]
+            .every((toast) => !toast.matches('.transition'))"""
+    )
+    gaps: list[float] = page.evaluate(
+        """() => {
+            const boxes = [...document.querySelectorAll('#toast-container > div > [x-data]')]
+                .map((toast) => toast.getBoundingClientRect());
+            return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
+        }"""
+    )
+    return gaps
+
+
+def _space_between_regions(page: Page) -> float:
+    space: float = page.evaluate(
+        """() => document.getElementById('toast-region-assertive').getBoundingClientRect().top
+            - document.getElementById('toast-region-polite').getBoundingClientRect().bottom"""
+    )
+    return space
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_polite_and_assertive_toasts_are_spaced_like_neighbours_in_one_region(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    """The last polite toast and the first assertive toast used to touch."""
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+    polite = page.locator("#toast-region-polite")
+    assertive = page.locator("#toast-region-assertive")
+
+    for message in ("First", "Second"):
+        _raise_toast(page, {"message": message, "severity": "info", "persistent": True})
+    expect(polite.get_by_text("Second")).to_be_visible()
+    assert _space_between_regions(page) == 0, "space added with only polite toasts"
+
+    for message in ("Third", "Fourth"):
+        _raise_toast(page, {"message": message, "severity": "error"})
+    expect(assertive.get_by_text("Fourth")).to_be_visible()
+    assert _toast_gaps(page) == [8, 8, 8], "uneven gaps between neighbouring toasts"
+
+    dismiss = polite.get_by_role("button", name="Dismiss notification")
+    dismiss.first.click()
+    expect(polite.get_by_text("First")).to_have_count(0)
+    dismiss.click()
+    expect(polite.get_by_text("Second")).to_have_count(0)
+    assert _space_between_regions(page) == 0, "space added with only assertive toasts"

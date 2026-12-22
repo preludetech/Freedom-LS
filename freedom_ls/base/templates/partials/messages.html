@@ -16,6 +16,9 @@ Severity routing comes from the `toast_style` tag:
 
 A message tagged `persistent` stays until it is closed.
 
+The margin between the two regions applies only while both hold a toast, so an empty
+region takes no space. It stays rendered: a hidden live region stops being announced.
+
 Page JS raises a toast with a `show-toast` window event carrying
 {message, severity, persistent, assertive}. The `toastHost` component on the
 container clones the empty card from the <template> for that severity into
@@ -47,7 +50,7 @@ announced.
         <div id="toast-region-polite"
              role="status"
              aria-live="polite"
-             class="flex flex-col gap-2 pointer-events-none">
+             class="peer flex flex-col gap-2 pointer-events-none">
             {% for message in messages %}
                 {% if not message|is_callout_message %}
                     {% toast_style message as style %}
@@ -61,7 +64,7 @@ announced.
         <div id="toast-region-assertive"
              role="alert"
              aria-live="assertive"
-             class="flex flex-col gap-2 pointer-events-none">
+             class="flex flex-col gap-2 pointer-events-none peer-has-[*]:has-[*]:mt-2">
             {% for message in messages %}
                 {% if not message|is_callout_message %}
                     {% toast_style message as style %}
