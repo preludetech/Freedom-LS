@@ -412,6 +412,21 @@ def _result_badge(row: object) -> StatusBadge | None:
     )
 
 
+def shows_paused(ctx: PanelContext, detail: LearnerCourseDetail) -> bool:
+    """Whether the viewer is told the course is paused: only those who may see
+    deadlines are, and only on a current run. The deadlines are shared with the
+    Deadlines panel, which reads them too."""
+    record = cast(CourseProgress, ctx.instance)
+    return (
+        detail.run.is_current
+        and can(ctx.request.user, VIEW_DEADLINES, record.learner)
+        and ctx.once(
+            ("course_deadlines", record.pk), lambda: course_deadlines(record)
+        ).pause
+        is not None
+    )
+
+
 class LearnerCourseFiguresPanel(Panel):
     """The status and at-risk badges the Courses tab row shows, above the
     course's four figures."""
@@ -429,14 +444,7 @@ class LearnerCourseFiguresPanel(Panel):
             **super().get_context_data(),
             "detail": detail,
             "inactive_status_badge": active_status_badge(False),
-            # The pause is told to those who may see deadlines, and only on a current run.
-            # The deadlines are shared with the Deadlines panel, which reads them too.
-            "paused": detail.run.is_current
-            and can(self.request.user, VIEW_DEADLINES, record.learner)
-            and self.ctx.once(
-                ("course_deadlines", record.pk), lambda: course_deadlines(record)
-            ).pause
-            is not None,
+            "paused": shows_paused(self.ctx, detail),
         }
 
 
@@ -1087,28 +1095,36 @@ class LearnerCourseQuickView(QuickView):
         return _registration_text(_facts(self.instance, self.request))
 
     def get_context_data(self) -> dict[str, object]:
+        detail = _facts(self.instance, self.request).detail
+        page_ctx = self._page_context()
         return {
-            "detail": _facts(self.instance, self.request).detail,
+            "detail": detail,
             "inactive_status_badge": active_status_badge(False),
-            "actions": self._page_actions(),
+            "paused": shows_paused(page_ctx, detail),
+            "actions": self._page_actions(page_ctx),
         }
 
-    def _page_actions(self) -> list[tuple[PanelAction, PanelContext]]:
+    def _page_context(self) -> PanelContext:
+        """The context the learner course page binds its panels with."""
+        organisation = cast(OrganisationScopedRequest, self.request).organisation
+        url = interface_path(organisation, f"learner-courses/{self.instance.pk}")
+        return PanelContext(
+            request=self.request,
+            instance=self.instance,
+            config=LearnerCourseConfig,
+            base_url=url,
+            name="",
+            page_url=url,
+        )
+
+    @staticmethod
+    def _page_actions(
+        page_ctx: PanelContext,
+    ) -> list[tuple[PanelAction, PanelContext]]:
         """Every panel-level action the page offers on this record, each with the
         context of the panel that offers it, read from the page's own panels so
         the drawer never offers what the page does not."""
-        organisation = cast(OrganisationScopedRequest, self.request).organisation
-        url = interface_path(organisation, f"learner-courses/{self.instance.pk}")
-        stack = LearnerCourseStack(
-            PanelContext(
-                request=self.request,
-                instance=self.instance,
-                config=LearnerCourseConfig,
-                base_url=url,
-                name="",
-                page_url=url,
-            )
-        )
+        stack = LearnerCourseStack(page_ctx)
         panels = {panel.ctx.name: panel for panel in stack.get_children()}
         return [
             (action, panels[name].ctx)

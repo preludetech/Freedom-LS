@@ -2009,3 +2009,33 @@ def test_the_form_answers_table_switches_to_cards_on_a_narrow_container(
     assert _panel(document, FORM_ANSWERS_TABLE).cssselect(
         "[data-table-layout].\\@container"
     )
+
+
+@pytest.mark.parametrize(
+    ("role", "paused", "expected"),
+    [
+        ("organisation_admin", True, True),
+        ("organisation_admin", False, False),
+        ("mark_moderator", True, False),
+    ],
+)
+def test_the_quick_view_shows_a_paused_badge_only_for_a_paused_run_to_a_deadline_holder(
+    logged_in_client: Callable[[User], Client],
+    role: str,
+    paused: bool,
+    expected: bool,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    if paused:
+        CoursePauseFactory(course_progress=record)
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, role)
+
+    response = _get_quick_view(
+        logged_in_client(viewer), organisation, f"learner-courses/{record.pk}"
+    )
+
+    assert response.status_code == 200
+    text = _text(lxml.html.fromstring(response.content))
+    assert ("Paused" in text) is expected
