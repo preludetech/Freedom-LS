@@ -17,3 +17,8 @@ metadata:
   receiver -> read it with `course_progress_for(user, course)`.
 - `can()` lives in `freedom_ls.learner_management.capabilities`. cohort_admin lacks change_organisation_settings.
 - User has `display_name`, not `get_full_name()`.
+- A course time limit takes no time of day (always 23:59:59, site zone). Learners see it only as "Access ends <date>" on the
+  dashboard card, and only with `end_course_access="on"` (CourseDeadlineConfig). The player outline names only the next item deadline.
+- A backdated AuditLogEntry: `AuditLogEntryFactory(created_at=...)`; the table is append-only, so get it right first time.
+- `form-answers/<sitting>` (page and file download) is 404 for QUIZ sittings; those show at `quiz-attempts/<sitting>`.
+- `FormQuestionVersion` has no created_at: use `.unfiltered.filter(question=q).latest("number")`.
