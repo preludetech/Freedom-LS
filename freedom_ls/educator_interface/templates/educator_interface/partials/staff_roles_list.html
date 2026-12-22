@@ -7,12 +7,11 @@ button opens it, so they are there for assistive tech once opened. An empty
 group draws nothing. Context: object (the staff member), group, and for
 "cohort" id_prefix (keeps the folded list's id unique when the table and the
 card layouts are both in the page). line_class sets the width or text size of
-the group. The table passes a max width for cohorts
-because a cell's own max-width does not bind once the table has spare room, and
-a long cohort name would otherwise widen the table. It is narrower while the
-table is, so names wrap there and leave the staff member column its room.
-Entries carry no list padding or spacing: the
-list's gap sets it.
+the group. The table passes a max width for both groups because a cell's own
+max-width does not bind once the table has spare room, and a long name would
+otherwise widen the table. It is narrower while the table is, so role and cohort
+names wrap there and leave the staff member column its room. Entries carry no
+list padding or spacing: the list's gap sets it.
 {% endcomment %}
 {% partialdef cohort-entry %}
     <li class="min-w-0 py-0 break-words">

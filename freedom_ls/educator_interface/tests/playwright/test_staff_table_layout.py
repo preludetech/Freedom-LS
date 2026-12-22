@@ -43,9 +43,8 @@ WHOLE_ORG_ROLE = "organisation_staff_viewer"
 
 def _seed_staff(educator_user: User) -> Organisation:
     """An organisation-admin educator; one staff member holding Cohort admin
-    on three long-named cohorts and a
-    whole-organisation role; one staff member with only a
-    whole-organisation role. Both are active staff, so their rows show
+    on three long-named cohorts and a whole-organisation role; one staff
+    member with only a whole-organisation role. Both are active staff, so their rows show
     Deactivate staff member. Names and emails, the educator's own included,
     are short or the 17-character demodev@email.com, so any ellipsis on them
     comes from the table being too wide."""
@@ -177,6 +176,13 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     # The educator's own row offers Edit roles but no Deactivate staff member.
     _assert_buttons_inside(page, "Edit roles", rows, where)
     _assert_buttons_inside(page, "Deactivate staff member", rows - 1, where)
+
+    # The interface font differs per machine. Spaced letters stand in for a wide one.
+    wide_font = page.add_style_tag(content="table * { letter-spacing: 0.6px; }")
+    where = "unfiltered in a wide font at 1280x800"
+    _assert_table_fits(page, where)
+    assert_names_whole(_staff_table(page), 1, "Staff member", where)
+    wide_font.evaluate("el => el.remove()")
 
     page.locator("#main-content").get_by_role("searchbox").fill("Ayesha")
     expect(_staff_table(page).locator("tbody tr")).to_have_count(1)
