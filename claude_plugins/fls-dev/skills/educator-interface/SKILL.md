@@ -21,7 +21,9 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
-| A learner's Courses tab | Register for a course (header); on each row, the actions that apply to its registration. Restart course on each current run's row: the one registration the learner's work on that course is recorded under (not on another cohort's row for the same course, an earlier run's row or a retired course's row, which shows the Retired badge). Deactivate on an active individual run's row, Reactivate on an inactive individual registration's row. On the row the learner's unfinished current run came through, individual or cohort, Extend deadline and Pause course or Resume course (a retired course offers only Resume course, and only while paused) |
+| A learner's Courses tab | Register for a course (header). A row has no buttons except Reactivate on an inactive individual registration, and Deactivate on an active individual one with no course progress record, which has no page |
+| A learner course page's Registration panel | Restart course on the one current run the learner's work on that course is recorded under (not on another cohort's registration for the same course, an earlier run or a retired course); Messaging settings and Deactivate on an active individual registration; Reactivate on an inactive one. Hidden from a viewer who may take none of them |
+| A learner course page's quick view | Every action the page's Registration, Deadlines and Pause and policy panels offer, as one wrapping row of buttons between the figures and the quiz results |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner course page's Quiz results table | Give extra attempts, in an Actions column on each quiz row (an attempt row's cell is empty; the card shows it in its footer), on a quiz with a cap in the learner's current run, for a viewer who is not the learner |
@@ -42,7 +44,7 @@ instance pages that puts each action here:
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
 | The Organisation settings page | Two tabs. Profile: Name (the name field, Save in the card footer), Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) and Registration rules (a checkbox, Save registration rules in the card footer), the switch for the organisation's registration rules, contributed by `hr_attributes` |
 | A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
-| A cohort's Courses panel and a learner's Courses tab | Messaging settings on each registration's row: that registration's own override of the three flags |
+| A cohort's Courses panel | Messaging settings on each registration's row: that registration's own override |
 
 ## Deadline actions
 
@@ -74,16 +76,17 @@ instance pages that puts each action here:
 ## Learner Courses tab
 
 The Courses panel is one table with one row per run (Course, Status, Progress, Items, Last
-completed, Actions) and nothing after it: a course's current run first, then a row per earlier run
-marked "Earlier run". Quiz results and completed items are on the learner course page.
+completed) and nothing after it: a course's current run first, then its inactive individual
+registration marked "Inactive", then a row per earlier run marked "Earlier run". Quiz results and
+completed items are on the learner course page.
 
-- Restart course is on the current run's row (the card footer when shown as cards), never on an
-  earlier run's row or a retired course's row. A retired course's row shows the Retired badge, and
-  a row with no action has no actions cell or card footer.
+- The table is for reading. What can be done to a registration is in its quick view and on its
+  learner course page. An actions column shows only when a row has the one button Placement leaves
+  on it.
+- A retired course's row shows the Retired badge.
 - The current run is the registration the learner's work on the course is recorded under
-  (`learner_for_course`). When two cohorts grant the learner the same course, only that run's row
-  offers Restart course, so the dialog always names the cohort of the row clicked. The other
-  cohort's row offers none.
+  (`learner_for_course`). When two cohorts grant the learner the same course, only that run's page
+  and quick view offer Restart course, so the dialog always names the right cohort.
 - An earlier run's course name opens the learner course page for that run's own course progress
   record, read-only, under the same rule as a current run.
 
@@ -91,6 +94,7 @@ marked "Earlier run". Quiz results and completed items are on the learner course
   with a quick view button beside it, so the deadlines of a course nobody has started can be read.
 - Under the status badges, the same viewer sees the next deadline and an Overdue badge, or a Paused
   badge with the resume date. Earlier runs show none. The learner quick view shows the same summary.
+- A viewer who may act on the registration gets the same link and button.
 - For any other viewer a course name is that link once
   the learner has completed an item or sat a quiz on the course. A failed quiz counts, and the course
   reads "In progress" even at 0%: "Not started" means no recorded activity at all, and any
@@ -119,6 +123,8 @@ learner's Courses tab and is not in the menu.
     Progress, Items completed, Quizzes passed, Last completed. A course that records learning
     time adds a Learning time tile before Last completed, with "Quiz minimum <time>" under it
     when a quiz sets one. A paused course adds a Paused badge.
+  - **Registration**: how and when the learner was registered and whether the registration is
+    active, with its actions in the footer.
   - **Pause and policy**, **Deadlines**, **Extensions**: for a viewer who holds `view_deadlines`.
     Pause state and the policy are one panel, and each table is its own, because the framework
     refreshes only the table of a data table panel. Deadlines has one row per dated item, then the
@@ -389,17 +395,21 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - Every name on the dashboard is a link: tiles, learner, cohort and (when visible) course names. A
   learner or cohort name has a quick view button beside it, in the attention rows and in Cohort
   progress.
-- On a learner's Courses tab, Restart course shows on one row per course at most: with two cohorts
-  granting the same course, the other cohort's row has none, and the dialog names the clicked
-  row's cohort.
+- A learner's Courses tab has no row buttons except Reactivate on an inactive registration, and
+  Deactivate on one with no course progress record. The quick view beside a course name offers the
+  same actions as its learner course page.
+- With two cohorts granting the same course, only one of the two learner course pages offers Restart
+  course.
 - A learner's Courses tab is the table of registrations and nothing else: a course's name is a link
-  with a quick view button beside it for a viewer who holds `view_deadlines`. For anyone else it is
+  with a quick view button beside it for a viewer who holds `view_deadlines` or may act on the
+  registration. For anyone else it is
   plain text until the learner has completed an item, sat a quiz or recorded learning time. Its Learning time column is
   absent when no course has a minimum.
 - A learner course page has a "Back to <learner>" link, no header badge, and these panels:
-  badges above four figures, then Pause and policy, Deadlines and Extensions for a viewer who holds
-  `view_deadlines`, Automatic exits and Form answers when the run has any (Form answers after Quiz
-  results), Quiz results with every quiz row collapsed and a "N quizzes" footer,
+  badges above four figures, then Registration for a viewer who may act on it, then Pause and policy,
+  Deadlines and Extensions for a viewer who holds `view_deadlines`, Automatic exits and Form answers
+  when the run has any (Form answers after Quiz results), Quiz results with every quiz row collapsed
+  and a "N quizzes" footer,
   Completed items with its footer count. On a course with a minimum there is also a Learning time
   tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
   panel with its muted note, a first column headed "Item", one row per opened topic in course
