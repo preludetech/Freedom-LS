@@ -1,0 +1,6 @@
+{% comment %}
+The Form cell of the Form answers table: the form's name, linked to the
+sitting's answers when the viewer may open them. Required context: object
+(a FormAnswersRow), column.
+{% endcomment %}
+{% if object.openable %}{% include "cotton/data-table-cells/link.html" %}{% else %}<span class="font-bold">{{ object.title }}</span>{% endif %}

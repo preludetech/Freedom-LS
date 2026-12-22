@@ -2091,13 +2091,14 @@ def test_the_page_holds_one_set_of_deadline_header_buttons_and_none_out_of_band(
     assert "Extend deadline" in _text(actions)
 
 
-@pytest.mark.parametrize("panel", ["quizzes", "extra_attempts"])
-def test_a_table_with_attempt_buttons_refreshes_when_the_registration_changes(
+@pytest.mark.parametrize("panel", ["quizzes", "extra_attempts", "form_answers"])
+def test_a_table_with_attempt_controls_refreshes_when_the_registration_changes(
     logged_in_client: Callable[[User], Client], panel: str
 ) -> None:
     organisation = OrganisationFactory()
     record = _quiz_page_with_failed_quizzes(organisation, 1)
     _give(record, "Quiz 0")
+    _form_sitting(record)
 
     document = _page(
         _admin_client(organisation, logged_in_client), organisation, record
@@ -2107,3 +2108,23 @@ def test_a_table_with_attempt_buttons_refreshes_when_the_registration_changes(
         f"section[hx-get='{_url(organisation, record)}/__panels/{panel}']"
     )
     assert "registrationChanged from:body" in str(section.get("hx-trigger"))
+
+
+def test_a_form_answers_row_has_no_link_when_the_registration_is_inactive(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    sitting = _form_sitting(record, title="Intake form")
+    LearnerCourseRegistration.objects.filter(pk=record.learner_registration_id).update(
+        is_active=False
+    )
+    client = _admin_client(organisation, logged_in_client)
+
+    document = _page(client, organisation, record)
+
+    region = _panel(document, FORM_ANSWERS_TABLE)
+    answers_url = _interface_url(organisation.slug, f"form-answers/{sitting.pk}")
+    assert client.get(answers_url).status_code == 404
+    assert [row[0] for row in _table_rows(region)] == ["Intake form"]
+    assert region.cssselect("tbody a") == []

@@ -8,7 +8,7 @@ stays out of the menu.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import cached_property
 from typing import Literal, cast
@@ -68,6 +68,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     MODERATED_BADGE,
+    openable_form_answer_ids,
     openable_sitting_ids,
 )
 from freedom_ls.educator_interface.paths import interface_path
@@ -1001,6 +1002,18 @@ def run_form_answer_sittings(record: CourseProgress) -> list[FormProgress]:
     )
 
 
+@dataclass(frozen=True)
+class FormAnswersRow:
+    """One row of the Form answers table: a sitting, and whether the viewer
+    may open its answers."""
+
+    pk: UUID
+    title: str
+    start_time: datetime
+    completed_time: datetime | None
+    openable: bool
+
+
 class LearnerCourseFormAnswersTable(DataTable):
     noun = "form sittings"
     noun_singular = "form sitting"
@@ -1009,7 +1022,10 @@ class LearnerCourseFormAnswersTable(DataTable):
     @staticmethod
     def get_columns() -> list[Column]:
         return [
-            _interface_link("Form", "form.title", "form-answers/{pk}", card="primary"),
+            replace(
+                _interface_link("Form", "title", "form-answers/{pk}", card="primary"),
+                template_name="educator_interface/partials/learner_course_form_title.html",
+            ),
             Column(
                 header="Started",
                 template_name="cotton/data-table-cells/datetime.html",
@@ -1025,17 +1041,19 @@ class LearnerCourseFormAnswersTable(DataTable):
 
     @staticmethod
     def get_row_label(row: object) -> str:
-        return cast(FormProgress, row).form.title
+        return cast(FormAnswersRow, row).title
 
 
 class LearnerCourseFormAnswersPanel(DataTablePanel):
     """The learner's non-quiz form sittings on this run, newest first, each
-    opening its answers. Shown only once the run has one."""
+    opening its answers where the viewer may read them. Shown only once the
+    run has one."""
 
     model = CourseProgress
     title = "Form answers"
     data_table = LearnerCourseFormAnswersTable
     table_key = "learner_course_form_answers"
+    refresh_events = (REGISTRATION_CHANGED,)
 
     @cached_property
     def sittings(self) -> list[FormProgress]:
@@ -1045,7 +1063,22 @@ class LearnerCourseFormAnswersPanel(DataTablePanel):
         return super().is_shown() and bool(self.sittings)
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
-        return self.sittings
+        facts = _facts(self.instance, request)
+        openable = openable_form_answer_ids(
+            cast(OrganisationScopedRequest, request),
+            [sitting.pk for sitting in self.sittings],
+            shown_registrations={facts.learner.pk: facts.shown},
+        )
+        return [
+            FormAnswersRow(
+                pk=sitting.pk,
+                title=sitting.form.title,
+                start_time=sitting.start_time,
+                completed_time=sitting.completed_time,
+                openable=sitting.pk in openable,
+            )
+            for sitting in self.sittings
+        ]
 
 
 class LearnerCourseStack(PanelStack):

@@ -183,12 +183,18 @@ def openable_sitting_ids(
 
 
 def openable_form_answer_ids(
-    request: OrganisationScopedRequest, sitting_ids: Collection[UUID]
+    request: OrganisationScopedRequest,
+    sitting_ids: Collection[UUID],
+    shown_registrations: Mapping[UUID, Sequence[LearnerRegistrationProgress]]
+    | None = None,
 ) -> set[UUID]:
     """The non-quiz sittings among `sitting_ids` this educator may open,
     complete or not."""
     return _openable_sittings(
-        request, sitting_ids, ~Q(form__strategy=FormStrategy.QUIZ)
+        request,
+        sitting_ids,
+        ~Q(form__strategy=FormStrategy.QUIZ),
+        shown_registrations,
     )
 
 
