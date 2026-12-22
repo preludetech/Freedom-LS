@@ -22,7 +22,10 @@ from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.models import LastInteraction, TopicProgress
-from freedom_ls.tests.playwright_helpers import QA_VIEWPORTS
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+)
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -145,6 +148,7 @@ def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_
     - Start is disabled and described by the reason.
     - "N min of learning time left" sits beside Start; the full sentence is the
       reason, with no status region.
+    - On a phone the disabled button's label does not break onto two lines.
     - Time passing on the page changes nothing.
     """
     page = logged_in_page
@@ -171,6 +175,11 @@ def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_
     expect(page.get_by_test_id("learning-time-left")).to_have_text(
         "10 min of learning time left"
     )
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    expect(start, "the label stays on one line on a phone").to_have_css(
+        "white-space", "nowrap"
+    )
+    assert_no_horizontal_overflow(page)
 
     page.clock.run_for(300_000)
     expect(reason).to_contain_text("10 minutes more learning time")

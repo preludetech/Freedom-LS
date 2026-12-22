@@ -33,6 +33,8 @@ button_id, describedby and icon, which default to the retry countdown's own.
 With wait set, the form is the attemptCountdown scope: a short "Opens in M:SS" status
 sits before the button and ticks, and the full sentence is read out instead of it.
 Reads attempt_decision for the seconds left and the time the retry opens.
+
+The button's label never breaks: on a phone the text beside it wraps instead.
 {% endcomment %}
 <form method="get"
       action="{{ action_url }}"
@@ -53,6 +55,7 @@ Reads attempt_decision for the seconds left and the time the retry opens.
               aria_describedby="{{ describedby|default:'attempt-wait-reason' }}"
               icon_left="{{ icon|default:'retry' }}"
               size="small"
+              class="whitespace-nowrap"
               data-testid="{{ testid }}">
         {{ label }}
     </c-button>
