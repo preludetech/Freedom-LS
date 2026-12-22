@@ -1,3 +1,17 @@
+/* A button nobody can press: disabled, marked `aria-disabled`, or busy. Busy is a
+ * button that holds a loading label (`<c-button loading="true">`) while it or an
+ * element around it is `data-busy` or sends an htmx request, the same condition
+ * that shows its spinner. */
+@custom-variant deactivated {
+    &:is(
+        :disabled,
+        [aria-disabled="true"],
+        :is([data-busy], .htmx-request, [data-busy] *, .htmx-request *):has(> [data-loading-label])
+    ) {
+        @slot;
+    }
+}
+
 @layer base {
     /* [x-cloak] is defined by the panel framework's stylesheet, which this
      * build imports (tailwind.panel_framework.css). Only Alpine lifts it, so a
@@ -262,18 +276,23 @@
                hover:bg-error-hover focus-visible:ring-error
     }
 
-    /* A disabled button keeps its shape but loses its colour, and its label stays
-     * readable: fading the whole button left white text on a pale fill. It sits
-     * after the variants so it wins over their hover rules, which have the same
-     * specificity. A link or ghost button has no fill to lose, so it keeps none. */
-    .btn:is(:disabled, [aria-disabled="true"]) {
-        @apply bg-surface-2 text-muted inset-ring-1 inset-ring-border cursor-not-allowed
-               hover:bg-surface-2 hover:text-muted hover:scale-100
+    /* A deactivated button swaps its variant's colour for the theme's own
+     * `disabled` pair, whose label stays readable: fading the whole button left
+     * white text on a pale fill. It sits after the variants, and the variant's
+     * selector outranks their hover rules. A link or ghost button has no fill to
+     * swap, so it keeps none. */
+    .btn {
+        @variant deactivated {
+            @apply bg-disabled text-on-disabled inset-ring-0 cursor-not-allowed
+                   hover:bg-disabled hover:text-on-disabled hover:scale-100
+        }
     }
 
-    .btn-link:is(:disabled, [aria-disabled="true"]),
-    .btn-ghost:is(:disabled, [aria-disabled="true"]) {
-        @apply bg-transparent inset-ring-0 hover:bg-transparent
+    .btn-link,
+    .btn-ghost {
+        @variant deactivated {
+            @apply bg-transparent hover:bg-transparent
+        }
     }
 
     /* Small button size — overrides .btn padding (must come after .btn) */

@@ -26,6 +26,29 @@ DISABLED_BUTTONS_MARKUP = """
   <a id="aria-primary" class="btn btn-primary" aria-disabled="true">Aria disabled</a>
 </div>
 """
+
+# One button per way a c-button turns busy: a script marks it, a script marks its
+# container, htmx sends its form's request, htmx sends its own request.
+BUSY_BUTTONS_MARKUP = """
+<div style="background-color: var(--color-surface); padding: 1rem">
+  <c-button id="busy-primary" loading="true" data-busy>Next</c-button>
+  <c-button id="busy-secondary" variant="secondary" loading="true" data-busy>Previous</c-button>
+  <div data-busy><c-button id="busy-container" loading="true">Next</c-button></div>
+  <form class="htmx-request">
+    <c-button id="busy-form" loading="true">Save</c-button>
+    <c-button id="live-in-busy-form">Cancel</c-button>
+  </form>
+  <c-button id="busy-own-request" loading="true" class="htmx-request">Save</c-button>
+  <c-button id="live" loading="true">Next</c-button>
+</div>
+"""
+BUSY_BUTTON_IDS = [
+    "busy-primary",
+    "busy-secondary",
+    "busy-container",
+    "busy-form",
+    "busy-own-request",
+]
 BUTTON_IDS = [
     "primary",
     "secondary",
@@ -42,10 +65,16 @@ BUTTON_IDS = [
 # transitions are finished first so the read is the settled value.
 READ_COLOURS = """
 (id) => {
-    document.getAnimations().forEach((animation) => animation.finish());
+    document.getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .forEach((transition) => transition.finish());
+    // Painted, not parsed: a color-mix() token computes to an oklab() string.
     const parse = (value) => {
-        const m = value.match(/[\\d.]+/g).map(Number);
-        return { rgb: m.slice(0, 3), alpha: m.length > 3 ? m[3] : 1 };
+        const context = document.createElement("canvas").getContext("2d");
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, alpha] = context.getImageData(0, 0, 1, 1).data;
+        return { rgb: [r, g, b], alpha: alpha / 255 };
     };
     const el = document.getElementById(id);
     const text = parse(getComputedStyle(el).color).rgb;
@@ -97,7 +126,7 @@ def fixture_html() -> str:
     pager = _render(
         DISABLED_PAGER_MARKUP, {"page_obj": Paginator(["course"], 1).page(1)}
     )
-    return _render(DISABLED_BUTTONS_MARKUP) + pager
+    return _render(DISABLED_BUTTONS_MARKUP) + _render(BUSY_BUTTONS_MARKUP) + pager
 
 
 @pytest.fixture(params=["default", "first_class"])
@@ -153,6 +182,41 @@ def test_hovering_a_disabled_button_does_not_change_its_colours(
             changed.append(button_id)
 
     assert changed == []
+
+
+@pytest.mark.playwright
+def test_a_disabled_button_has_its_own_fill_apart_from_the_neutral_surfaces(
+    themed_page: Page,
+) -> None:
+    disabled = themed_page.evaluate(READ_COLOURS, "primary")["background"]
+    surfaces = themed_page.evaluate(
+        """() => ["surface", "surface-2"].map((name) => {
+            const probe = document.createElement("div");
+            probe.id = `probe-${name}`;
+            probe.style.backgroundColor = `var(--color-${name})`;
+            document.body.append(probe);
+            return probe.id;
+        })"""
+    )
+
+    for surface_id in surfaces:
+        surface = themed_page.evaluate(READ_COLOURS, surface_id)["background"]
+        assert disabled != surface
+
+
+@pytest.mark.playwright
+def test_a_busy_button_has_the_colours_of_a_disabled_one(themed_page: Page) -> None:
+    disabled = themed_page.evaluate(READ_COLOURS, "primary")
+    live = themed_page.evaluate(READ_COLOURS, "live")
+
+    assert disabled != live
+    for button_id in BUSY_BUTTON_IDS:
+        assert themed_page.evaluate(READ_COLOURS, button_id) == disabled, button_id
+        expect(
+            themed_page.locator(f"#{button_id} [data-loading-label]")
+        ).to_be_visible()
+    # A button with no spinner to show stays live while its form is busy.
+    assert themed_page.evaluate(READ_COLOURS, "live-in-busy-form") == live
 
 
 @pytest.mark.playwright

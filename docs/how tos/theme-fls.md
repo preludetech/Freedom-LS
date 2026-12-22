@@ -174,6 +174,15 @@ Light tints are named replacements for ad-hoc opacity modifiers in chip and call
 `--color-border-input` edges text fields, selects and textareas; keep it at 3:1 or better
 against white, `--color-surface` and `--color-surface-2`, which a test enforces.
 
+#### Deactivated buttons
+
+| Role | Token | Default |
+|------|-------|---------|
+| Disabled | `--color-disabled` | 20% `--color-primary` in `--color-surface` |
+| On-disabled | `--color-on-disabled` | 50% `--color-primary` in `--color-muted` |
+
+Every button that cannot be pressed uses this pair, and so does a busy button while it shows its spinner. Both are mixed from the primary, so a theme that sets only `--color-primary` gets a deactivated colour in its own hue. Override either with an explicit value, and keep the pair at 4.5:1 or better.
+
 #### Focus ring
 
 `--color-focus-ring` is an `@theme inline` **alias** to `--color-primary`, not a standalone token:

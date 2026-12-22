@@ -77,6 +77,12 @@
      * completed course card. */
     --color-success-soft:   color-mix(in oklab, var(--color-success)   12%, var(--color-surface));
 
+    /* A button that cannot be pressed: disabled, or busy with a spinner. Tints of
+     * the primary, so a theme that only sets its primary gets a deactivated
+     * colour in its own hue. Keep the pair at 4.5:1. */
+    --color-disabled:      color-mix(in oklab, var(--color-primary) 20%, var(--color-surface));
+    --color-on-disabled:   color-mix(in oklab, var(--color-primary) 50%, var(--color-muted));
+
     /* Course-card accent palette — a curated, vibrant series used ONLY by
      * course-card hero tiles & progress bars. Deliberately separate from the
      * semantic role tokens above so card vibrancy is independent of UI colours.

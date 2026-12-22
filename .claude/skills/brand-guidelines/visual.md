@@ -102,6 +102,10 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **A button shows its focus ring on keyboard focus only.** `.btn` draws the ring under `focus-visible`, never `focus`, so a button looks the same after a mouse click or tap as before it. A toggle that swaps its label ("Show transcript" / "Hide transcript") keeps one look in both states.
 
+**A deactivated button has its own theme colour.** Every `.btn` that cannot be pressed takes the `disabled` role (`bg-disabled` with `text-on-disabled`), a tint drawn from the theme's primary, so it belongs to the theme and stands apart from the neutral surfaces and from every live variant. Its label stays at 4.5:1. A ghost or link button has no fill and takes the label colour alone.
+
+**A busy button is a deactivated button with a spinner.** From press to result a `<c-button loading="true">` shows the deactivated colour, the spinner and its loading label, whichever script or request made it busy.
+
 **An icon-only button centres its icon.** The icon sits at the button's optical centre: wrap it in a block-level box (`flex`, not a bare inline `<span>`), so no text baseline pushes it down. A play triangle, whose visual weight sits left of its box, moves right by a pixel or two (`translate-x-px`).
 
 **A callout has room inside it.** `<c-callout>` keeps its icon, title, text and buttons well clear of its border, and puts space between the title, each paragraph and the button row. The `.callout` class sets this spacing for every callout; add no extra padding at the call site.
@@ -197,6 +201,7 @@ What QA checks in a screenshot of any FLS page.
 - A form error that belongs to no single field sits in an error callout above the form, never as bare red text.
 - Buttons of one size are one height, whatever their variant: an outlined button is no taller than a filled one beside it.
 - A button clicked with the mouse shows no focus ring; a toggle looks the same in both of its states. Tab to it and the ring shows.
+- A deactivated button shows the theme's own deactivated colour, a tint of the primary with a readable label, never neutral grey and never a faded live colour. A busy button shows that colour with a spinner and its loading label.
 - The icon in an icon-only button sits at its centre, not low and not to one side.
 - A new section looks like its neighbours: headings the same size and style as their siblings, and the same row component for the same kind of list (course content always in course outline rows). Nothing on the page looks pasted in from another site.
 - Content lines up: blocks start and stop on their container's padding, buttons line up with the text above them, items of one kind share a column, and a row with a long name keeps its controls in the same columns as the rows around it.
