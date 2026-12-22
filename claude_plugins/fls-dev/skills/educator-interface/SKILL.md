@@ -22,7 +22,7 @@ instance pages that puts each action here:
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
 | A learner's Courses tab | Register for a course (header). A row has no buttons except Reactivate on an inactive individual registration, and Deactivate on an active individual one with no course progress record, which has no page |
-| A learner course page's Registration panel | Restart course on the one current run the learner's work on that course is recorded under (not on another cohort's registration for the same course, an earlier run or a retired course); Messaging settings and Deactivate on an active individual registration; Reactivate on an inactive one. Hidden from a viewer who may take none of them |
+| A learner course page's Registration panel | Restart course on the one current run the learner's work on that course is recorded under (not on another cohort's registration for the same course, an earlier run or a retired course); Messaging settings and Deactivate on an active individual registration; Reactivate on an inactive one, here and on its Courses tab row only while the learner's organisation may still use the course. Hidden from a viewer who may take none of them |
 | A learner course page's quick view | Every action the page's Registration, Deadlines and Pause and policy panels offer, as one wrapping row of buttons between the figures and the quiz results |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
@@ -80,6 +80,9 @@ completed) and nothing after it: a course's current run first, then its inactive
 registration marked "Inactive", then a row per earlier run marked "Earlier run". Quiz results and
 completed items are on the learner course page.
 
+- An inactive registration with no course progress record leaves its progress cells empty and its
+  course name plain text, for every viewer. With a record, its row, page and quick view show the
+  progress of the run it last held, under the Inactive badge.
 - The table is for reading. What can be done to a registration is in its quick view and on its
   learner course page. An actions column shows only when a row has the one button Placement leaves
   on it.

@@ -108,8 +108,10 @@ active; under a cohort, "Cohorts".
 Header: name, email subtitle, badge only if Pending or Inactive, no stats. Tabs: Overview,
 Courses, Messages, Settings, History. The Courses tab is one card "Courses" with a "Register for a
 course" button and a table: Course (link and quick-view button, muted "via {cohort}" under it) |
-Status | Progress | Items | Last completed. Rows have no buttons, except Reactivate on an inactive
-registration. It has no attempts.
+Status | Progress | Items | Last completed. An inactive individual registration is a row of its own
+under its course's current run, with an "Inactive" badge in Status. Rows have no buttons, except
+Reactivate on an inactive registration and Deactivate on an active individual one with no course
+progress record; the Actions column shows only when a row has one. It has no attempts.
 
 **Learner course** (`panels/learner/learner_course.py`). Path: Learners → a learner → Courses tab
 → the course name. Back link "Back to {learner}". h1 the course title; subtitle
@@ -117,11 +119,15 @@ registration. It has no attempts.
 
 1. "Progress": badges, then figures Progress, Items completed, Quizzes passed, Last completed.
 2. "Registration": how and when registered, with Restart course, Messaging settings and Deactivate
-   in the footer.
+   in the footer. An inactive registration has Reactivate there, and an "Inactive" badge on the
+   "Progress" card.
 3. "Quiz results": Quiz | Attempts | Best | Latest | Pass mark | Result. A quiz is a group row
    with a chevron; its child rows read "Attempt N" (a blue link that opens the quick view).
    Latest reads "80% (8/10) · {date}". Result is a Passed or Failed badge.
 4. "Completed items": Item | Completed.
+
+Its quick view, opened from the Courses tab, puts every action of the page in one wrapping row of
+buttons between the figures and the quiz results.
 
 **Quiz attempt review** (`panels/learner/quiz_attempt.py`). Path: … Learner course → Quiz results
 → expand the quiz → "Attempt N" → "Open full page" in the quick view. Back link
