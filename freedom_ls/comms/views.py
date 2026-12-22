@@ -16,6 +16,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from freedom_ls.accounts.utils import redirect_to_auth
+from freedom_ls.base.viewer_zone import in_viewer_zone
 from freedom_ls.comms.config import config
 from freedom_ls.comms.models import Notification
 from freedom_ls.comms.notify import stamp_read
@@ -66,7 +67,8 @@ login_required_htmx = login_required_htmx_to("comms:notification_list")
 def messaging_view(
     view: Callable[..., HttpResponse],
 ) -> Callable[..., HttpResponse]:
-    """Login handling for a messaging view, and a 404 while messaging is off.
+    """Login handling and the viewer's time zone for a messaging view, and a 404 while
+    messaging is off.
 
     Every messaging view carries this decorator alone, so none can skip the
     switch.
@@ -78,7 +80,7 @@ def messaging_view(
             raise Http404
         return view(request, *args, **kwargs)
 
-    return login_required_htmx_to("conversations:inbox")(gated)
+    return login_required_htmx_to("conversations:inbox")(in_viewer_zone(gated))
 
 
 def _notifications_for(request: HttpRequest) -> NotificationQuerySet:
@@ -208,6 +210,7 @@ def _mark_response(
 
 
 @login_required_htmx
+@in_viewer_zone
 def notification_list(request: HttpRequest) -> HttpResponse:
     """The notification centre. Visiting marks the user's unseen rows seen."""
     _mark_seen(request)
@@ -237,6 +240,7 @@ def notification_badge(request: HttpRequest) -> HttpResponse:
 
 
 @login_required_htmx
+@in_viewer_zone
 def notification_panel(request: HttpRequest) -> HttpResponse:
     """The bell panel: the eight newest notifications. Opening marks the
     user's unseen rows seen, and the badge OOB fragment goes along so the
@@ -267,6 +271,7 @@ def notification_open(request: HttpRequest, pk: UUID) -> HttpResponse:
 
 @login_required_htmx
 @require_POST
+@in_viewer_zone
 def notification_mark_read(request: HttpRequest, pk: UUID) -> HttpResponse:
     notification = get_object_or_404(_notifications_for(request), pk=pk)
     stamp_read(_notifications_for(request).filter(pk=pk))
@@ -278,6 +283,7 @@ def notification_mark_read(request: HttpRequest, pk: UUID) -> HttpResponse:
 
 @login_required_htmx
 @require_POST
+@in_viewer_zone
 def notification_mark_unread(request: HttpRequest, pk: UUID) -> HttpResponse:
     """Clears read_at only (Decision 4): the row keeps its seen_at, so it
     never comes back onto the badge.
@@ -299,6 +305,7 @@ def notification_mark_unread(request: HttpRequest, pk: UUID) -> HttpResponse:
 
 @login_required_htmx
 @require_POST
+@in_viewer_zone
 def notification_mark_all_read(request: HttpRequest) -> HttpResponse:
     stamp_read(_notifications_for(request).unread())
     return _mark_response(request, "mark_all")

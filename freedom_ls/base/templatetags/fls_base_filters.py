@@ -117,6 +117,16 @@ def inline_script_json(value: object) -> SafeString:
     return mark_safe(json.dumps(value).translate(_SCRIPT_JSON_ESCAPES))  # noqa: S308  # nosec B308 B703  # the JSON is escaped for a <script> context by _SCRIPT_JSON_ESCAPES  # nosemgrep: python.django.security.audit.avoid-mark-safe.avoid-mark-safe
 
 
+@register.filter
+def is_moment(value: object) -> bool:
+    """Whether a value is a point in time, whose date depends on the zone it is read in,
+    and not a calendar date.
+
+    Usage: {% if value|is_moment %}
+    """
+    return isinstance(value, datetime) and timezone.is_aware(value)
+
+
 @register.filter(name="display_date")
 def display_date_filter(value: date | None) -> str:
     """
@@ -140,11 +150,8 @@ def display_short_date_filter(value: date | None) -> str:
 @register.filter(name="display_datetime")
 def display_datetime_filter(value: datetime | None) -> str:
     """
-    A date-time as FLS writes one: "3 Nov 2026, 07:37". Use <c-datetime> in markup; this
-    filter is for the places a component cannot go, such as inside an attribute.
-
-    It stays in the current time zone, so never use it on a page beside times in the
-    viewer's zone.
+    A date-time in the current time zone, with the zone named: "3 Nov 2026, 07:37 SAST".
+    For a PDF, where no script runs; a page uses <c-datetime>.
 
     Usage: {{ attempt.disturbed_at|display_datetime }}
     """

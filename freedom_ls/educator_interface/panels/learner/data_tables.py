@@ -369,11 +369,11 @@ class LearnerDataTable(DataTable):
 
 
 def _last_active_cell(row: Model) -> str:
-    """The user's last_active as a date, matching the on-screen cell."""
+    """The user's last_active with its offset, as every time in an export reads."""
     last_active = cast(Learner, row).user.last_active
     if last_active is None:
         return ""
-    return timezone.localtime(last_active).strftime("%Y-%m-%d")
+    return timezone.localtime(last_active).isoformat()
 
 
 class CohortLearnerDataTable(LearnerDataTable):

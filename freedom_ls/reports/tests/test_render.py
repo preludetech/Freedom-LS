@@ -2220,7 +2220,7 @@ class TestDisturbanceInThePdfHtml:
 
         cell = html.split('class="attempt-reason">')[1].split("</td>")[0]
         assert "Signed out" in cell
-        assert "15 Mar 2026, 10:30" in cell
+        assert "15 Mar 2026, 10:30 UTC" in cell
         # No script runs in a PDF, so its times are plain text.
         assert "localTime" not in html
 

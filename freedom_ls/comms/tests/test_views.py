@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
+import time_machine
 from lxml import html
 from pytest_django.fixtures import SettingsWrapper
 
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.base.notification_categories import FLS_NOTIFICATION_CATEGORIES
+from freedom_ls.base.viewer_zone import VIEWER_ZONE_COOKIE
 from freedom_ls.comms.factories import (
     ConversationFactory,
     CourseFactory,
@@ -1306,3 +1308,22 @@ class TestNotificationAndConversationReadStateAreIndependent:
         )
 
         assert unread_conversation_count(user) == 0
+
+
+@pytest.mark.django_db
+@time_machine.travel(datetime(2026, 3, 2, 12, 0, tzinfo=UTC), tick=False)
+def test_a_notification_time_reads_in_the_viewers_zone(
+    mock_site_context, logged_in_client
+) -> None:
+    """20:30 UTC on 1 March is 15:30 that day in New York."""
+    user = UserFactory()
+    notification = NotificationFactory(user=user)
+    Notification.objects.filter(pk=notification.pk).update(
+        created_at=datetime(2026, 3, 1, 20, 30, tzinfo=UTC)
+    )
+    client = logged_in_client(user)
+    client.cookies[VIEWER_ZONE_COOKIE] = "America/New_York"
+
+    response = client.get(reverse("comms:notification_list"))
+
+    assert "Yesterday, 15:30" in response.content.decode()

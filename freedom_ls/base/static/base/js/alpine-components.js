@@ -6,6 +6,15 @@
  * Load this script BEFORE the Alpine CSP script.
  */
 
+// Tell the server the viewer's time zone, so the text and periods it writes agree with
+// the times localTime rewrites. base/viewer_zone.py reads it.
+(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!zone) return;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `fls_time_zone=${zone}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+})();
+
 // Allow HTMX to swap content on 422 responses (validation errors), on 403 and
 // 404 fragments marked data-htmx-swap-error (an action the user's role no
 // longer allows, or whose object has left the user's scope), and on any other
@@ -704,6 +713,17 @@ document.addEventListener("alpine:init", () => {
                 }
                 return found;
             };
+            // <c-date> for a moment: the viewer's own date, with no time.
+            if (this.$el.dataset.format === "date" || this.$el.dataset.format === "day") {
+                const date = parts({ day: "numeric", month: "short", year: "numeric" });
+                const isThisYear = instant.getFullYear() === new Date().getFullYear();
+                const dayText = `${date.day} ${date.month}`;
+                this.$el.textContent =
+                    this.$el.dataset.format === "day" && isThisYear
+                        ? dayText
+                        : `${dayText} ${date.year}`;
+                return;
+            }
             const timeOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
             if (showZone) timeOptions.timeZoneName = "short";
             const timeText = () => {

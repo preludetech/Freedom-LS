@@ -98,7 +98,7 @@ Policy is admin-only: the educator interface has no screen for it. Access that h
 
 ## Site Time Zone
 
-Each site can be given one time zone in the admin, and a choice whether to show that zone's name to learners. Without one, the server's time zone is used. The admin shows deadline dates and times in this zone, with the zone named, and so does the educator interface; other dates with a time in the educator interface show in the reader's own time zone. Learners see dates in their own browser's zone, and see the site's zone label only when **show time zone to learners** is switched on; it is off by default.
+Each site can be given one time zone in the admin, and a choice whether to show that zone's name to learners. Without one, the server's time zone is used. The admin shows deadline dates and times in this zone, with the zone named, and so does the educator interface; every other time in the educator interface, and the date anything happened, shows in the reader's own time zone. Learners see dates in their own browser's zone, and see the site's zone label only when **show time zone to learners** is switched on; it is off by default.
 
 ## Course Interest
 

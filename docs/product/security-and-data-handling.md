@@ -160,6 +160,8 @@ FLS stores, in its PostgreSQL database:
 - Employment details, only where the optional HR attributes app is installed: a learner's job title, department and location, chosen from lists the organisation maintains, and up to four dates (when they joined the organisation, and when they started in their current job title, department and location). Staff enter these in the admin; nothing is collected from the learner, and there is no sync with an HR system. See [HR attributes](./hr-attributes.md).
 - Outgoing email — recipients, subject and, until it is delivered, the full message body, which includes the single-use links in signup-verification and password-reset messages. See [queued email](#queued-email).
 
+The browser also keeps a cookie, `fls_time_zone`, that names its time zone so pages can show times in the reader's zone. FLS reads it with each request and does not store it.
+
 Outside the database, FLS stores generated [cohort progress reports](./reports.md) as PDF files. Each holds real learner names, completion history and quiz scores, and is not anonymised — the audience is internal staff, by design. See [generated cohort reports](#generated-cohort-reports).
 
 It also stores a user's profile picture, if they upload one, in private storage. The picture is re-encoded on upload, so location and other metadata in the original photo is not kept, and it is reachable only through time-limited signed links. Anyone on the site who sees that user's avatar, such as in messaging or the educator views, sees the picture.

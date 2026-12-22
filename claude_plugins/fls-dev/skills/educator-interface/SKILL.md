@@ -217,9 +217,13 @@ tab alike.
 - A History tab shows no site-level entry to anyone, site-level admins included.
 - The last page of the Audit log and of each History tab ends with "History starts on <date>.",
   from `AuditLogEntryTable.get_end_note`, never a per-table template edit. The date is the site's
-  oldest entry in the site's time zone, the same on every tab, not the tab's own oldest entry. It
+  oldest entry in the viewer's time zone, the same on every tab, not the tab's own oldest entry. It
   hides when the site has no entries. An empty page shows it only when the When filter's period
   starts before that date. The export does not carry it.
+- The When filter's periods run from the viewer's midnight, so its rows never show a day outside the
+  period. The educator views run in the viewer's zone (`base/viewer_zone.py`), which the browser
+  sends in a cookie; read the zone there, never from a second source.
+- Every time in a CSV export is ISO 8601 with its offset, the learners' Last active included.
 
 ## Course outline and content previews
 
@@ -351,7 +355,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - The Edit deadlines dialog has an Item, Default and Current setting header above its rows from 768
   up, and stacked fields on a phone.
 - Every deadline, pause, granted and revoked time names the site's zone, never UTC unless that is
-  the site's zone. Every other date-time reads in the viewer's zone, with no zone named.
+  the site's zone. Every other date-time, and every date of something that happened, reads in the
+  viewer's zone, with no zone named, so one event shows the same day everywhere on a page.
 - A learner's Settings > Name opens with an Email row above the name fields.
 - An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
   "Current setting" control, with no Override button and no explanatory paragraph.

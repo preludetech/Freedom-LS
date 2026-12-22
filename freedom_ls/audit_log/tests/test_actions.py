@@ -259,7 +259,16 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
                 "value_before": "relative:14",
                 "value_after": "fixed:2026-03-20T09:30",
             },
-            "Time limit: 14 days after registration \u2192 20 Mar 2026, 09:30",
+            "Time limit: 14 days after registration \u2192 20 Mar 2026, 09:30 UTC",
+        ),
+        (
+            "deadline_override.changed",
+            {
+                "collection_item": "Week 1",
+                "value_before": "none",
+                "value_after": "relative:14T17:00",
+            },
+            "Week 1: No deadline \u2192 14 days after registration, 17:00 UTC",
         ),
         (
             "deadline_override.deleted",

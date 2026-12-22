@@ -159,7 +159,8 @@ three.
 | **When** | Entries from **Today**, the **Last 7 days**, **Last 30 days**, **Last 90 days** or **Last 12 months**. |
 
 **Export CSV** downloads the entries the filters keep, with each person's email address and the
-reason. Each export adds an **Audit log exported** entry to the log.
+reason. Each time in the file carries its offset from UTC, such as `2026-11-03T07:37:00+02:00`.
+Each export adds an **Audit log exported** entry to the log.
 
 ## Result
 

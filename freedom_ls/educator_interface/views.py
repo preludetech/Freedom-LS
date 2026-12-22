@@ -17,6 +17,7 @@ from django.http import (
 )
 from django.urls import reverse
 
+from freedom_ls.base.viewer_zone import in_viewer_zone
 from freedom_ls.comms.views import login_required_htmx_to
 from freedom_ls.educator_interface.panels.audit_log.config import AuditLogConfig
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
@@ -139,6 +140,7 @@ def standalone_page_context(
 
 
 @login_required
+@in_viewer_zone
 def interface(
     request: HttpRequest, organisation_slug: str, path_string: str = ""
 ) -> HttpResponse | StreamingHttpResponse:

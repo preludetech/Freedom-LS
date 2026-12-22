@@ -1,4 +1,4 @@
-{% comment %}Required context: section (CourseSection). Emits course-{{ section.course_id }} — the only place that id is emitted.
+{% load fls_base_filters %}{% comment %}Required context: section (CourseSection). Emits course-{{ section.course_id }} — the only place that id is emitted.
 
 One column per quiz, deliberately: splitting each quiz into a score column and
 an attempts column would halve the number of quizzes a landscape page can carry,
@@ -6,7 +6,7 @@ and the column budget is the constraint that decides whether a table splits.
 {% endcomment %}
 <div class="course-summary-table" id="course-{{ section.course_id }}">
   <h2 class="course-heading">{{ section.title }}{% if section.retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% if not section.is_active %} <span class="inactive-marker">(inactive registration)</span>{% endif %}</h2>
-  {% if section.retired_at %}<p class="table-caption">Progress as of <c-date :value="section.retired_at" /></p>{% endif %}
+  {% if section.retired_at %}<p class="table-caption">Progress as of {{ section.retired_at|display_date }}</p>{% endif %}
   {% if not section.learner_rows %}
   <p class="empty-state" data-empty-state="course-learners">This cohort has no learners.</p>
   {% else %}
@@ -48,7 +48,7 @@ and the column budget is the constraint that decides whether a table splits.
         {% if not table.continued %}
         <td class="cell-completion">{% include "reports/partials/completion_bar.html" with percentage=row.completion_percentage completed=row.completed_item_count total=row.total_item_count has_any_progress=row.has_any_progress only %}</td>
         <td class="cell-last-item">{% if row.last_completed_title %}{{ row.last_completed_title }}{% if row.last_completed_retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% else %}—{% endif %}</td>
-        <td class="cell-when">{% if row.last_completed_at %}<c-date :value="row.last_completed_at" />{% else %}—{% endif %}</td>
+        <td class="cell-when">{% if row.last_completed_at %}{{ row.last_completed_at|display_date }}{% else %}—{% endif %}</td>
         {% endif %}
         {% for result in row.cells %}
         <td class="cell-quiz {% if result is None %}status-na-cell{% elif result.passed is True %}status-pass-cell{% elif result.passed is False %}status-fail-cell{% else %}status-no-verdict-cell{% endif %}">{% include "reports/partials/quiz_result_cell.html" with result=result only %}</td>

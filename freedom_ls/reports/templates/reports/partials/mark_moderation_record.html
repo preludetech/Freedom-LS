@@ -1,4 +1,4 @@
-{% comment %}Required context: records (tuple[MarkModerationRecord]), non-empty.
+{% load fls_base_filters %}{% comment %}Required context: records (tuple[MarkModerationRecord]), non-empty.
 
 One row per current mark moderation. Every value, the reason above all, is
 typed by a person, so each prints with autoescape and none is marked safe.
@@ -31,7 +31,7 @@ typed by a person, so each prints with autoescape and none is marked safe.
         <td>{% if record.system_mark %}Correct{% else %}Incorrect{% endif %}</td>
         <td>{% if record.moderated_mark %}Correct{% else %}Incorrect{% endif %}</td>
         <td>{{ record.moderator_label }}</td>
-        <td><c-date :value="record.moderated_at" /></td>
+        <td>{{ record.moderated_at|display_date }}</td>
         <td>{{ record.reason }}</td>
       </tr>
       {% endfor %}

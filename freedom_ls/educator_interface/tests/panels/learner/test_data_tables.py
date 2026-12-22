@@ -1227,12 +1227,12 @@ def test_learners_list_sorted_by_last_active_orders_by_the_most_recent_request(
 
 
 @pytest.mark.django_db
-def test_learners_export_last_active_cell_is_the_users_local_date() -> None:
+def test_learners_export_last_active_cell_names_its_offset() -> None:
     learner = LearnerFactory(
         user=UserFactory(last_active=datetime(2026, 3, 4, 15, 30, tzinfo=UTC))
     )
 
-    assert _last_active_cell(learner) == "2026-03-04"
+    assert _last_active_cell(learner) == "2026-03-04T15:30:00+00:00"
 
 
 @pytest.mark.django_db

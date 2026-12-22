@@ -36,7 +36,11 @@ def display_time(value: datetime) -> str:
 
 
 def display_datetime(value: datetime) -> str:
-    return formats.date_format(_in_current_zone(value), DATETIME_DISPLAY_FORMAT)
+    """A date-time in the current time zone with the zone named, "3 Nov 2026, 07:37 SAST",
+    for a file read away from the page that made it. A naive value names no zone."""
+    local = _in_current_zone(value)
+    text = formats.date_format(local, DATETIME_DISPLAY_FORMAT)
+    return f"{text} {local.tzname()}" if timezone.is_aware(local) else text
 
 
 def days_text(days: int) -> str:

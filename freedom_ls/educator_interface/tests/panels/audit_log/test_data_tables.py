@@ -28,6 +28,7 @@ from freedom_ls.audit_log.writer import (
     record_run_summary,
     subject_key,
 )
+from freedom_ls.base.viewer_zone import VIEWER_ZONE_COOKIE
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -86,7 +87,6 @@ from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
     delete_role_rows_for,
 )
-from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
@@ -292,6 +292,27 @@ def test_the_audit_log_filters_narrow_by_who_what_and_when(staff_client: Client)
     )
 
     assert [row[3] for row in _audit_log_rows(document)] == ["Match"]
+
+
+@pytest.mark.django_db
+@time_machine.travel(datetime(2026, 3, 2, 5, 0, tzinfo=UTC), tick=False)
+def test_today_runs_from_the_viewers_midnight(staff_client: Client):
+    """It is midnight on 2 March in New York, five hours behind UTC."""
+    organisation = OrganisationFactory()
+    for label, created_at in (
+        ("Yesterday", datetime(2026, 3, 2, 4, 59, tzinfo=UTC)),
+        ("Today", datetime(2026, 3, 2, 5, 0, tzinfo=UTC)),
+    ):
+        AuditLogEntryFactory(
+            target=organisation, target_label=label, created_at=created_at
+        )
+    staff_client.cookies[VIEWER_ZONE_COOKIE] = "America/New_York"
+
+    document = _get_document(
+        staff_client, f"{_audit_log_url(organisation)}?audit_log-when=today"
+    )
+
+    assert [row[3] for row in _audit_log_rows(document)] == ["Today"]
 
 
 @pytest.mark.django_db
@@ -1457,13 +1478,11 @@ def _end_note(document: lxml.html.HtmlElement) -> str | None:
 
 
 @pytest.mark.django_db
-def test_the_audit_log_ends_with_the_sites_oldest_entry_date_in_the_site_time_zone(
+def test_the_audit_log_ends_with_the_sites_oldest_entry_date_in_the_viewers_time_zone(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
-    SiteTimeZoneConfig.objects.create(
-        site=Site.objects.get_current(), time_zone="Africa/Johannesburg"
-    )
+    staff_client.cookies[VIEWER_ZONE_COOKIE] = "Africa/Johannesburg"
     AuditLogEntryFactory(
         target=organisation,
         created_at=datetime(2026, 3, 1, 23, 30, tzinfo=UTC),

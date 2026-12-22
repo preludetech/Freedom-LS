@@ -33,6 +33,7 @@ from freedom_ls.base.csv_import import (
     CsvImportError,
     write_error_csv,
 )
+from freedom_ls.base.viewer_zone import in_viewer_zone
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging import decode_cursor
 from freedom_ls.comms.messaging_views import (
@@ -109,6 +110,7 @@ __all__ = [
 
 
 @login_required_htmx_to("educator_interface:root")
+@in_viewer_zone
 def partial_oversight_thread_older(
     request: HttpRequest, organisation_slug: str, learner_pk: str, conversation_pk: str
 ) -> HttpResponse:

@@ -100,7 +100,7 @@ table. Organisation admins and cohort admins never see them, and no **History** 
 
 The **Audit log** and each **History** tab end, under the last row of the last page, with
 **History starts on** and a date. The date is that of the oldest entry the learning system holds,
-in the site's time zone. The log has no changes from before it. When a **When** filter reaches
+in your time zone. The log has no changes from before it. When a **When** filter reaches
 back past that date and nothing matches, the empty table shows the same line.
 
 ## Changes made in the Django admin

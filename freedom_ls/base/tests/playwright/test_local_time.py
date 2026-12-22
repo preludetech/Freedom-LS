@@ -12,6 +12,8 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.sites.models import Site
 from django.template import Context, Template
 
+from freedom_ls.base.viewer_zone import VIEWER_ZONE_COOKIE
+
 _TIME_ELEMENT = (
     '<time id="when" datetime="{instant}" x-data="localTime" '
     'data-show-zone="{show_zone}">server text</time>'
@@ -131,5 +133,41 @@ def test_a_datetime_split_for_wrapping_keeps_its_two_parts_in_the_viewers_zone(
         )
         expect(page.locator("#holder [data-local-date]")).to_have_text("2 Mar 2026,")
         expect(page.locator("#holder [data-local-time]")).to_have_text("11:30")
+    finally:
+        context.close()
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_the_date_of_a_moment_reads_in_the_viewers_zone_and_a_calendar_date_stays(
+    browser: Browser, live_server: LiveServer, live_server_site: Site
+) -> None:
+    """22:30 UTC on 1 March is 2 March in Auckland. The page also tells the server the
+    viewer's zone, for the text the server writes."""
+    moment = datetime(2020, 3, 1, 22, 30, tzinfo=UTC)
+    html = Template(
+        CottonCompiler().process(
+            '<p id="moment"><c-date :value="moment" /></p>'
+            '<p id="short"><c-date :value="moment" short /></p>'
+            '<p id="calendar"><c-date :value="calendar" /></p>'
+        )
+    ).render(Context({"moment": moment, "calendar": moment.date()}))
+    context = browser.new_context(locale="en-NZ", timezone_id="Pacific/Auckland")
+    page = context.new_page()
+    try:
+        page.goto(live_server.url)
+        page.evaluate(
+            """([html]) => {
+                const holder = document.createElement("div");
+                holder.innerHTML = html;
+                document.body.appendChild(holder);
+            }""",
+            [html],
+        )
+        expect(page.locator("#moment")).to_have_text("2 Mar 2020")
+        expect(page.locator("#short")).to_have_text("2 Mar 2020")
+        expect(page.locator("#calendar")).to_have_text("1 Mar 2020")
+        cookies = {cookie["name"]: cookie["value"] for cookie in context.cookies()}
+        assert cookies[VIEWER_ZONE_COOKIE] == "Pacific/Auckland"
     finally:
         context.close()

@@ -17,7 +17,6 @@ from panel_framework.tables import (
 )
 
 from django.contrib.contenttypes.models import ContentType
-from django.contrib.sites.models import Site
 from django.core.paginator import Page
 from django.db.models import (
     Case,
@@ -56,8 +55,6 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.learner_management.models import Learner, StaffMember
-from freedom_ls.site_aware_models.models import get_cached_site
-from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 __all__ = [
     "_PERSON_TARGETS",
@@ -279,7 +276,7 @@ class AuditLogEntryTable(DataTable):
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:
-        return organisation_entries(request).select_related("actor")
+        return organisation_entries(request).select_related("actor", "site")
 
     @classmethod
     def filter_queryset(
@@ -307,7 +304,7 @@ class AuditLogEntryTable(DataTable):
         cls, request: HttpRequest, query: TableQuery, page_obj: Page
     ) -> str:
         """ "History starts on <date>." on the last page, dated by the site's
-        oldest entry in the site's time zone, not the organisation's or the
+        oldest entry in the viewer's time zone, not the organisation's or the
         subject's. An empty page shows it only when the When filter's period
         starts before that entry: the log then has no history that early, as
         opposed to the filters matching nothing within it."""
@@ -316,8 +313,7 @@ class AuditLogEntryTable(DataTable):
         oldest = AuditLogEntry.objects.aggregate(first=Min("created_at"))["first"]
         if oldest is None:
             return ""
-        zone = site_time_zone(cast(Site, get_cached_site(request)))
-        line = f"History starts on {display_date(oldest.astimezone(zone).date())}."
+        line = f"History starts on {display_date(oldest)}."
         if page_obj.paginator.count:
             return line
         start = _when_filter_start(query)
@@ -528,7 +524,7 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
             in_runs |= in_run if action is None else in_run & Q(action=action)
         per_object = (
             AuditLogEntry.objects.filter(in_runs)
-            .select_related("actor")
+            .select_related("actor", "site")
             .exclude(action__in=SUMMARY_ACTIONS)
         )
         entries_by_run: dict[_RunKey, list[AuditLogEntry]] = {}
