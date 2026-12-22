@@ -1,0 +1,18 @@
+{% extends "panel_framework/panels/panel.html" %}
+{% comment %}
+How the learner holds the course. Context: cohort_name (None for an individual
+registration), registered_at and status_badge. The actions render in the card
+footer from the panel base. A refresh that finds none left hides the whole panel.
+{% endcomment %}
+
+{% block panel_attrs %}{% if not actions %}hidden{% endif %}{% endblock panel_attrs %}
+
+{% block panel_body %}
+    {% if actions %}
+        <c-panel-definition-list columns="2">
+            <c-panel-definition-row label="Registered through">{% if cohort_name %}{{ cohort_name }}{% else %}Individual registration{% endif %}</c-panel-definition-row>
+            <c-panel-definition-row label="Registered"><c-date :value="registered_at" /></c-panel-definition-row>
+            <c-panel-definition-row label="Status"><c-panel-status-badge :badge="status_badge" /></c-panel-definition-row>
+        </c-panel-definition-list>
+    {% endif %}
+{% endblock panel_body %}

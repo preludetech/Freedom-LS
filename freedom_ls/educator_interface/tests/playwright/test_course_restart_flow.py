@@ -1,6 +1,6 @@
 """An educator restarts an individual learner's and a cohort learner's course
-from the learner page's Courses tab, and each learner then opens the course at
-0%."""
+from the learner course page, reached from the learner page's Courses tab, and
+each learner then opens the course at 0%."""
 
 from __future__ import annotations
 
@@ -127,7 +127,11 @@ def test_restarting_an_individual_and_a_cohort_learners_course(
             courses.get_by_role("progressbar", name="Algebra progress").first
         ).to_have_attribute("value", "100")
 
-        courses.get_by_role("link", name="Restart Algebra").click()
+        courses.get_by_role("link", name="Algebra", exact=True).filter(
+            visible=True
+        ).click()
+        registration = main.locator("section[data-panel='registration']")
+        registration.get_by_role("link", name="Restart course", exact=True).click()
         modal.get_by_role("button", name="Restart course", exact=True).click()
         expect(modal.get_by_text("This field is required.")).to_be_visible()
         expect(modal).to_be_visible()
@@ -135,13 +139,20 @@ def test_restarting_an_individual_and_a_cohort_learners_course(
         modal.get_by_label("Reason").fill(reason)
         modal.get_by_role("button", name="Restart course", exact=True).click()
         expect(modal).to_be_hidden()
+        figures = main.locator("section[data-panel='figures']")
+        expect(figures.get_by_text("Earlier run", exact=True)).to_be_visible()
+        expect(registration).to_be_hidden()
 
+        page.goto(
+            interface_url(
+                live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+            )
+        )
         # A narrow panel shows each run as a card and a wide one as a table row.
         runs = courses.locator("tbody tr, [data-row-cards] > li").filter(visible=True)
         earlier = runs.filter(has_text="Earlier run")
         expect(earlier).to_have_count(1)
         expect(earlier.get_by_role("button")).to_have_count(0)
-        expect(courses.get_by_role("link", name="Restart Algebra")).to_have_count(1)
         assert_canvas_holds_only_boxes(page)
 
         page.get_by_label("Learner sections").get_by_role(

@@ -57,6 +57,7 @@ from freedom_ls.learner_management.queries import (
     other_grants_for,
 )
 from freedom_ls.learner_management.utils import deactivate_cohort_registration
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.organisations.utils import get_default_organisation
 
@@ -168,8 +169,13 @@ class CohortRegistrationDeactivation(ConfirmAction):
 
 def registration_changed_response(learner: Learner) -> HttpResponse:
     """The 204 every learner registration change answers with: both events,
-    and the modal closed."""
-    ids = [str(learner.pk)]
+    and the modal closed. The events name the learner and each of their course
+    progress records, since an open learner course quick view refetches only
+    for its record."""
+    record_ids = CourseProgress.objects.filter(learner=learner).values_list(
+        "pk", flat=True
+    )
+    ids = [str(learner.pk), *(str(pk) for pk in record_ids.order_by("pk"))]
     return changed_response({REGISTRATION_CHANGED: ids, LEARNER_CHANGED: ids})
 
 
@@ -185,7 +191,7 @@ class LearnerRegistrationDeactivation(ConfirmAction):
     capability = CHANGE_LEARNER_REGISTRATION
     loading_text = "Deactivating…"
     template_name = "educator_interface/modal/deactivate_registration_confirmation.html"
-    row_param = "registration"
+    row_param: str | None = "registration"
 
     def registration_scope(
         self, ctx: PanelContext
@@ -260,7 +266,7 @@ class LearnerRegistrationReactivation(ConfirmAction):
     capability = CHANGE_LEARNER_REGISTRATION
     loading_text = "Reactivating…"
     template_name = "educator_interface/modal/reactivate_registration_confirmation.html"
-    row_param = "registration"
+    row_param: str | None = "registration"
 
     def registration_scope(
         self, ctx: PanelContext
@@ -338,7 +344,7 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
     confirm_variant = "error"
     loading_text = "Restarting…"
     template_name = "educator_interface/modal/restart_course_confirmation.html"
-    row_param = "course"
+    row_param: str | None = "course"
 
     def learner(self, ctx: PanelContext) -> Learner:
         raise NotImplementedError

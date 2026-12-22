@@ -15,13 +15,21 @@ from panel_framework.actions import ReasonMixin
 from freedom_ls.educator_interface.panels.cohort import actions as cohort_actions
 from freedom_ls.educator_interface.panels.common import actions as common_actions
 from freedom_ls.educator_interface.panels.learner import actions as learner_module
+from freedom_ls.educator_interface.panels.learner import (
+    course_registration_actions,
+)
 from freedom_ls.educator_interface.panels.staff import actions as staff_actions
 
 
 def _reason_actions() -> set[type[ReasonMixin]]:
     return {
         cls
-        for module in (cohort_actions, learner_module, staff_actions)
+        for module in (
+            cohort_actions,
+            course_registration_actions,
+            learner_module,
+            staff_actions,
+        )
         for _, cls in inspect.getmembers(module, inspect.isclass)
         if issubclass(cls, ReasonMixin)
         and cls is not ReasonMixin
@@ -37,5 +45,5 @@ def test_every_reason_action_submits_through_the_mixin() -> None:
         if cls.handle_submit is not ReasonMixin.handle_submit
     ]
 
-    assert len(found) == 14
+    assert len(found) == 15
     assert bypassing == []

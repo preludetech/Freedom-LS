@@ -57,10 +57,12 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
     Learner,
+    LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.factories import ExtraAttemptEntryFactory
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
@@ -1147,3 +1149,16 @@ class _RolledBackError(Exception):
 def png_bytes(width: int = 64, height: int = 32) -> bytes:
     """A valid PNG of the given size, for a logo upload."""
     return _sample_png_bytes(width, height)
+
+
+def course_page_url(
+    registration: LearnerCourseRegistration | CohortCourseRegistration,
+    learner: Learner,
+    path: str = "",
+) -> str:
+    """A URL on the learner course page of `learner`'s run under `registration`,
+    making the run's record if there is none."""
+    record = ensure_course_progress_record(learner, registration.course, registration)
+    return _interface_url(
+        learner.organisation.slug, f"learner-courses/{record.pk}/{path}"
+    )

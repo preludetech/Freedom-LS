@@ -71,7 +71,5 @@ def test_reactivating_a_registration_from_the_courses_tab_keeps_focus_on_the_pag
     modal.get_by_role("button", name="Reactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
-    expect(
-        row.get_by_role("link", name="Deactivate Orbits", exact=True)
-    ).to_be_visible()
+    expect(row.get_by_text("Inactive", exact=True)).to_have_count(0)
     assert _focus_is_on_the_page(page), "focus dropped to <body> after reactivating"

@@ -7,13 +7,17 @@ learner's Courses tab row shows, above the course's four figures, and its
 learning time when it records any. The quiz minimum sits under the learning
 time rather than beside it, so the figure stays short on a phone.
 A course with several runs names the run and how it started, and an earlier
-run carries the Earlier run badge. Required context: detail (LearnerCourseDetail). Optional: paused, truthy when the viewer may see deadlines and the course is paused.
+run carries the Earlier run badge, and an inactive registration the Inactive
+badge in place of it. Required context: detail (LearnerCourseDetail), inactive_status_badge. Optional: paused, truthy when the viewer may see deadlines and the course is paused.
 {% endcomment %}
 {% block panel_body %}
     <div class="space-y-4">
+        {% if not detail.is_active %}
+            <div><c-panel-status-badge :badge="inactive_status_badge" data-testid="inactive-badge" /></div>
+        {% endif %}
         {% if detail.run.course_has_several_runs %}
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-                {% if not detail.run.is_current %}<c-panel-status-badge label="Earlier run" tone="muted" />{% endif %}
+                {% if not detail.run.is_current and detail.is_active %}<c-panel-status-badge label="Earlier run" tone="muted" />{% endif %}
                 <span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
             </div>
         {% endif %}

@@ -10,7 +10,7 @@ with one run shows neither its run number nor how it started.
     {% if details %}
         <div>
             {% partialdef course-cell %}
-                {% if detail.course_progress_id and detail.has_reportable_activity or detail.course_progress_id and can_view_deadlines %}
+                {% if detail.course_progress_id and detail.has_reportable_activity or detail.course_progress_id and can_view_deadlines or detail.course_progress_id and may_act %}
                     {% resolve_url_path_template detail 'educator_interface:interface' 'learner-courses/{course_progress_id}' as course_url %}
                     <p class="inline-flex items-center gap-1">
                         <a href="{{ course_url }}" class="panel-text-link font-medium text-on-surface no-underline hover:text-primary" data-testid="learner-course-link">{{ detail.course_title }}</a>
@@ -52,13 +52,8 @@ with one run shows neither its run number nor how it started.
             {% endpartialdef %}
             {% partialdef row-actions %}
                 <c-data-table-actions>
-                    {% if restartable %}<c-panel-button-table-cell url="{{ row_action_urls.restart_course }}?course={{ detail.course_id }}" label="Restart course" aria_label="Restart {{ detail.course_title }}" />{% endif %}
                     {% if row.can_deactivate %}<c-panel-button-table-cell url="{{ row_action_urls.deactivate_registration }}?registration={{ row.registration.pk }}" label="Deactivate" aria_label="Deactivate {{ detail.course_title }}" />{% endif %}
                     {% if row.can_be_reactivated %}<c-panel-button-table-cell url="{{ row_action_urls.reactivate_registration }}?registration={{ row.registration.pk }}" label="Reactivate" aria_label="Reactivate {{ detail.course_title }}" />{% endif %}
-                    {% if row.can_extend %}<c-panel-button-table-cell url="{{ row_action_urls.registration_extend_deadline }}?registration={{ row.registration.pk }}" label="Extend deadline" aria_label="Extend deadline for {{ detail.course_title }}" />{% endif %}
-                    {% if row.is_paused %}<c-panel-button-table-cell url="{{ row_action_urls.registration_resume_course }}?registration={{ row.registration.pk }}" label="Resume course" aria_label="Resume {{ detail.course_title }}" />{% endif %}
-                    {% if row.can_pause %}<c-panel-button-table-cell url="{{ row_action_urls.registration_pause_course }}?registration={{ row.registration.pk }}" label="Pause course" aria_label="Pause {{ detail.course_title }}" />{% endif %}
-                    {% if individual_registration_pk %}{% include "educator_interface/partials/contributed_row_actions.html" with registration_pk=individual_registration_pk course_title=detail.course_title %}{% endif %}
                 </c-data-table-actions>
             {% endpartialdef %}
             <c-panel-table caption="Courses for {{ learner_name }}" cards="true" cards_when_narrow="true">
@@ -70,10 +65,10 @@ with one run shows neither its run number nor how it started.
                         <th scope="col">Items</th>
                         {% if show_learning_time %}<th scope="col">Learning time</th>{% endif %}
                         <th scope="col">Last completed</th>
-                        <th scope="col"><span class="sr-only">Actions</span></th>
+                        {% if show_actions %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}
                     </tr>
                 </c-slot>
-                {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers individual_registration_pk=row.individual_registration_pk restartable=row.restartable has_actions=row.has_actions deadline_summary=row.deadline_summary %}
+                {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers has_actions=row.has_actions deadline_summary=row.deadline_summary %}
                     <tr>
                         <td>{% partial course-cell %}</td>
                         <td>{% partial status-cell %}</td>
@@ -81,11 +76,11 @@ with one run shows neither its run number nor how it started.
                         <td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{{ detail.completed_item_count }} of {{ detail.total_item_count }}{% endif %}</td>
                         {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{% include "educator_interface/partials/learning_time_against_minimum.html" %}{% endif %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
-                        <td>{% if has_actions %}{% partial row-actions %}{% endif %}</td>
+                        {% if show_actions %}<td>{% if has_actions %}{% partial row-actions %}{% endif %}</td>{% endif %}
                     </tr>
                 {% endwith %}{% endfor %}
                 <c-slot name="card_rows">
-                    {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers individual_registration_pk=row.individual_registration_pk restartable=row.restartable has_actions=row.has_actions deadline_summary=row.deadline_summary %}
+                    {% for row in details %}{% with detail=row.detail course=row.course sharers=row.sharers has_actions=row.has_actions deadline_summary=row.deadline_summary %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
                             {% if has_actions %}<c-slot name="footer">{% partial row-actions %}</c-slot>{% endif %}

@@ -84,7 +84,7 @@ def test_registering_then_unregistering_a_cohort_from_the_courses_tab(
     ).to_have_count(1)
 
 
-def test_deactivating_then_reactivating_a_learner_registration_from_the_courses_tab(
+def test_deactivating_on_the_course_page_then_reactivating_from_the_courses_tab(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
@@ -98,21 +98,31 @@ def test_deactivating_then_reactivating_a_learner_registration_from_the_courses_
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
     page.set_viewport_size({"width": 1440, "height": 900})
-    page.goto(
-        interface_url(
-            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
-        )
+    courses_url = interface_url(
+        live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
     )
+    page.goto(courses_url)
     modal = page.locator("#app-modal")
-    row = page.locator("#main-content").get_by_role("row").filter(has_text="Algebra")
+    main = page.locator("#main-content")
+    row = main.get_by_role("row").filter(has_text="Algebra")
 
-    row.get_by_role("link", name="Deactivate Algebra", exact=True).click()
+    row.get_by_role("link", name="Algebra", exact=True).click()
+    panel = main.locator("section[data-panel='registration']")
+    panel.get_by_role("link", name="Deactivate", exact=True).click()
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
-    expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
+    expect(panel.get_by_role("link", name="Reactivate", exact=True)).to_be_visible()
+    expect(
+        main.locator("section[data-panel='figures']").get_by_text(
+            "Inactive", exact=True
+        )
+    ).to_be_visible()
     registration.refresh_from_db()
     assert registration.is_active is False
+
+    page.goto(courses_url)
+    expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
 
     row.get_by_role("link", name="Reactivate Algebra", exact=True).click()
     modal.get_by_role("button", name="Reactivate", exact=True).click()

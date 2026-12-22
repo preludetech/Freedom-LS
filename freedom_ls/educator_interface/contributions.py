@@ -1,5 +1,6 @@
-"""How another app adds to an educator interface page: a panel on a stack, or a
-row action on a course-registration row."""
+"""How another app adds to an educator interface page: a panel on a stack, a row
+action on a cohort's course-registration row, or an action on the learner course
+page's Registration panel."""
 
 from __future__ import annotations
 
@@ -12,16 +13,18 @@ from django.core.exceptions import ImproperlyConfigured
 
 __all__ = [
     "COHORT_REGISTRATION_ROW_ACTIONS",
-    "LEARNER_REGISTRATION_ROW_ACTIONS",
+    "LEARNER_COURSE_REGISTRATION_ACTIONS",
     "RowTrigger",
     "contribute_panel",
     "contributed_row_triggers",
 ]
 
-#: Row actions other apps add to course-registration rows. Each action carries its own
+#: Actions other apps add to course registrations. Each action carries its own
 #: permission check and row lookup; the host instantiates one per request.
 COHORT_REGISTRATION_ROW_ACTIONS: list[type[PanelAction]] = []
-LEARNER_REGISTRATION_ROW_ACTIONS: list[type[PanelAction]] = []
+#: Footer actions of the learner course page's Registration panel, also offered in
+#: its quick view. The page's instance, `ctx.instance`, is a CourseProgress.
+LEARNER_COURSE_REGISTRATION_ACTIONS: list[type[PanelAction]] = []
 
 
 class RowTrigger(NamedTuple):

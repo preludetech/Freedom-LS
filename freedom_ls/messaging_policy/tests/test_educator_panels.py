@@ -23,6 +23,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_rows,
     _interface_url,
     _post,
+    course_page_url,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -31,7 +32,11 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.models import Cohort, Learner
+from freedom_ls.learner_management.models import (
+    Cohort,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.messaging_policy.factories import (
     CohortCourseRegistrationMessagingConfigFactory,
@@ -672,7 +677,11 @@ def test_a_stale_post_to_an_inactive_learner_is_refused_and_writes_nothing(
 
 REGISTRATION_ACTION = "__actions/registration_messaging_settings"
 COHORT_ROW_ACTION = f"__tabs/courses/{REGISTRATION_ACTION}"
-LEARNER_ROW_ACTION = f"__tabs/courses/__panels/courses/{REGISTRATION_ACTION}"
+PAGE_ACTION = f"__panels/registration/{REGISTRATION_ACTION}"
+
+
+def _course_page_url(registration: LearnerCourseRegistration, path: str = "") -> str:
+    return course_page_url(registration, registration.learner, path)
 
 
 def _registration_triggers(
@@ -778,8 +787,7 @@ def test_the_learner_dialog_title_names_the_registrations_course(
     )
 
     response = staff_client.get(
-        f"{_learner_url(registration.learner, LEARNER_ROW_ACTION)}"
-        f"?registration={registration.pk}",
+        _course_page_url(registration, PAGE_ACTION),
         HTTP_HX_REQUEST="true",
     )
 
@@ -883,38 +891,33 @@ def test_the_registration_action_is_absent_when_the_gate_is_off(
 
 
 @pytest.mark.django_db
-def test_an_organisation_admin_sees_the_action_on_current_individual_registrations(
+def test_an_organisation_admin_sees_the_action_on_an_individual_runs_page(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
-    learner = LearnerFactory()
-    registration = LearnerCourseRegistrationFactory(
-        learner=learner, course__title="Biology"
-    )
+    registration = LearnerCourseRegistrationFactory(course__title="Biology")
     client = _holder_client(
-        logged_in_client, learner.organisation, "organisation_admin"
+        logged_in_client, registration.learner.organisation, "organisation_admin"
     )
 
-    response = client.get(_learner_url(learner, "__tabs/courses/__panels/courses"))
+    response = client.get(_course_page_url(registration))
 
     document = lxml.html.fromstring(response.content.decode())
-    triggers = _registration_triggers(document.cssselect("table")[0])
-    assert [t.get("aria-label") for t in triggers] == ["Messaging settings for Biology"]
-    assert f"registration={registration.pk}" in str(trigger_url(triggers[0]))
+    (trigger,) = _registration_triggers(document)
+    assert str(trigger_url(trigger)).endswith(PAGE_ACTION)
 
 
 @pytest.mark.django_db
-def test_a_cohort_run_on_the_learner_tab_gets_no_messaging_trigger(
+def test_a_cohort_runs_page_gets_no_messaging_trigger(
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
     cohort = CohortFactory(organisation=learner.organisation)
     CohortMembershipFactory(cohort=cohort, learner=learner)
-    CohortCourseRegistrationFactory(cohort=cohort)
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
 
-    response = staff_client.get(
-        _learner_url(learner, "__tabs/courses/__panels/courses")
-    )
+    response = staff_client.get(course_page_url(registration, learner))
 
+    assert response.status_code == 200
     assert not _registration_triggers(lxml.html.fromstring(response.content.decode()))
 
 
@@ -929,8 +932,7 @@ def test_a_cohort_admin_is_denied_the_learner_registration_action(
     client = _holder_client(logged_in_client, cohort, "cohort_admin")
 
     response = client.get(
-        f"{_learner_url(learner, LEARNER_ROW_ACTION)}?registration={registration.pk}",
-        HTTP_HX_REQUEST="true",
+        _course_page_url(registration, PAGE_ACTION), HTTP_HX_REQUEST="true"
     )
 
     assert response.status_code == 403
@@ -945,8 +947,8 @@ def test_a_learner_registration_override_saves_and_shows_on_the_learners_history
 
     response = _post(
         staff_client,
-        _learner_url(learner, LEARNER_ROW_ACTION),
-        {"registration": str(registration.pk), "learner_to_course_peer": "closed"},
+        _course_page_url(registration, PAGE_ACTION),
+        {"learner_to_course_peer": "closed"},
     )
 
     assert response.status_code == 200
@@ -960,25 +962,20 @@ def test_a_learner_registration_override_saves_and_shows_on_the_learners_history
 
 
 @pytest.mark.django_db
-def test_another_learners_registration_or_another_organisation_is_a_404(
+def test_a_posted_registration_of_another_learner_is_ignored(
     staff_client: Client,
 ) -> None:
-    learner = LearnerFactory()
-    others = [
-        LearnerCourseRegistrationFactory(),
-        LearnerCourseRegistrationFactory(
-            learner=LearnerFactory(organisation=OrganisationFactory())
-        ),
-    ]
+    registration = LearnerCourseRegistrationFactory()
+    other = LearnerCourseRegistrationFactory()
 
-    for registration in others:
-        response = _post(
-            staff_client,
-            _learner_url(learner, LEARNER_ROW_ACTION),
-            {"registration": str(registration.pk), "learner_to_course_peer": "open"},
-        )
-        assert response.status_code == 404
-    assert not LearnerCourseRegistrationMessagingConfig.objects.exists()
+    _post(
+        staff_client,
+        _course_page_url(registration, PAGE_ACTION),
+        {"registration": str(other.pk), "learner_to_course_peer": "open"},
+    )
+
+    (row,) = LearnerCourseRegistrationMessagingConfig.objects.all()
+    assert row.registration_id == registration.pk
 
 
 @pytest.mark.django_db
@@ -990,8 +987,8 @@ def test_an_inactive_learners_registration_post_is_refused_and_writes_nothing(
 
     response = _post(
         staff_client,
-        _learner_url(learner, LEARNER_ROW_ACTION),
-        {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+        _course_page_url(registration, PAGE_ACTION),
+        {"learner_to_course_peer": "open"},
     )
 
     assert response.status_code == 422

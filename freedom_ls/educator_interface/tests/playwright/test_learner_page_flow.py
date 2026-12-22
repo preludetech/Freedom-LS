@@ -139,14 +139,14 @@ def test_opening_a_learner_and_their_courses_tab(
         assert_canvas_holds_only_boxes(page)
 
 
-def test_the_courses_tab_rows_hold_their_registration_actions_at_every_width(
+def test_the_courses_tab_rows_keep_to_one_button_at_every_width(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
     """The Courses tab is a table at 1440, and cards at 768, on a phone and
-    beside an open quick view; every row's registration actions stay inside the
-    viewport and the page never scrolls sideways."""
+    beside an open quick view; only the inactive row has a button, and the page
+    never scrolls sideways."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     learner = LearnerFactory(organisation=organisation)
@@ -169,7 +169,7 @@ def test_the_courses_tab_rows_hold_their_registration_actions_at_every_width(
     page.goto(url)
     expect(table, "table hidden at 1440px").to_be_visible()
     expect(cards, "cards shown at 1440px without the quick view").to_be_hidden()
-    expect(table.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+    expect(table.get_by_role("link", name="Deactivate Algebra")).to_have_count(0)
     expect(table.get_by_role("link", name="Reactivate Biology")).to_be_visible()
     assert_no_horizontal_overflow(page)
     assert_canvas_holds_only_boxes(page)
@@ -180,7 +180,7 @@ def test_the_courses_tab_rows_hold_their_registration_actions_at_every_width(
     expect(page.get_by_text("Quick view", exact=True)).to_be_visible()
     expect(cards, "cards hidden beside the quick view").to_be_visible()
     expect(table, "table shown beside the quick view").to_be_hidden()
-    expect(cards.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+    expect(cards.get_by_role("link", name="Deactivate Algebra")).to_have_count(0)
     expect(cards.get_by_role("link", name="Reactivate Biology")).to_be_visible()
     assert_no_horizontal_overflow(page)
     assert_canvas_holds_only_boxes(page)
@@ -190,10 +190,52 @@ def test_the_courses_tab_rows_hold_their_registration_actions_at_every_width(
         page.goto(url)
         expect(cards, f"cards hidden at {viewport['width']}px").to_be_visible()
         expect(table, f"table shown at {viewport['width']}px").to_be_hidden()
-        expect(cards.get_by_role("link", name="Deactivate Algebra")).to_be_visible()
+        expect(cards.get_by_role("link", name="Deactivate Algebra")).to_have_count(0)
         expect(cards.get_by_role("link", name="Reactivate Biology")).to_be_visible()
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
+
+
+def test_pausing_from_the_courses_tabs_quick_view_updates_the_drawer_and_the_row(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(organisation=organisation)
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Algebra")
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+        )
+    )
+    main = page.locator("#main-content")
+    quick_view = page.locator("#quick-view")
+    modal = page.locator("#app-modal")
+
+    main.get_by_role("row").filter(has_text="Algebra").locator(
+        "[hx-get*='__quick-view']"
+    ).click()
+    quick_view.get_by_role("link", name="Pause course", exact=True).click()
+    modal.get_by_role("button", name="Pause course", exact=True).click()
+
+    expect(modal).to_be_hidden()
+    expect(
+        quick_view.get_by_role("link", name="Resume course", exact=True)
+    ).to_be_visible()
+    expect(
+        quick_view.get_by_role("link", name="Pause course", exact=True)
+    ).to_have_count(0)
+    # The open drawer narrows the table into cards.
+    expect(
+        main.locator("ul[data-row-cards]").get_by_text("Paused", exact=True)
+    ).to_be_visible()
 
 
 def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(

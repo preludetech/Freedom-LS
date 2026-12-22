@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from typing import cast
 
-from panel_framework.actions import FormPanelAction, PanelAction
+from panel_framework.actions import FormPanelAction, PanelAction, refusal_response
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.panels import FormPanel
 
 from django import forms
 from django.contrib import messages
-from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse
+from django.db.models import Model, QuerySet
+from django.http import Http404, HttpRequest, HttpResponse
 from django.template.loader import render_to_string
 
 from freedom_ls.accounts.models import User
@@ -20,7 +20,7 @@ from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_loader import get_messaging_policy
 from freedom_ls.educator_interface.contributions import (
     COHORT_REGISTRATION_ROW_ACTIONS,
-    LEARNER_REGISTRATION_ROW_ACTIONS,
+    LEARNER_COURSE_REGISTRATION_ACTIONS,
     contribute_panel,
 )
 from freedom_ls.educator_interface.events import COHORT_CHANGED, LEARNER_CHANGED
@@ -30,8 +30,16 @@ from freedom_ls.educator_interface.panels.cohort.actions import (
 from freedom_ls.educator_interface.panels.cohort.instance_view import (
     CohortSettingsStack,
 )
+from freedom_ls.educator_interface.panels.common.actions import (
+    inactive_learner_response,
+)
 from freedom_ls.educator_interface.panels.learner.actions import (
     RequiresActiveLearnerMixin,
+)
+from freedom_ls.educator_interface.panels.learner.course_registration_actions import (
+    page_record,
+    page_registration,
+    replaced_registration_refusal,
 )
 from freedom_ls.educator_interface.panels.learner.instance_view import (
     LearnerSettingsStack,
@@ -42,14 +50,12 @@ from freedom_ls.educator_interface.panels.organisation_settings.instance_view im
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
-    Learner,
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import (
     CHANGE_COHORT,
     CHANGE_LEARNER,
     CHANGE_ORGANISATION_SETTINGS,
-    NOT_SUPERSEDED,
 )
 from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.forms import (
@@ -296,14 +302,15 @@ class LearnerMessagingSettingsPanel(MessagingSettingsPanel):
 
 
 class RegistrationMessagingSettingsAction(FormPanelAction):
-    """The course-peer flag of one course registration, in a dialog opened from
-    the registration's row. The registration travels as a `registration`
-    parameter, narrowed by the subclass's `get_row_queryset`."""
+    """The course-peer flag of one course registration, in a dialog. On a row the
+    registration travels as a `registration` parameter, narrowed by the
+    subclass's `get_row_queryset`; a subclass for a page that shows one
+    registration overrides `get_row_object` instead."""
 
     label = "Messaging settings"
     action_name = "registration_messaging_settings"
     renders_in_footer = False
-    row_param = "registration"
+    row_param: str | None = "registration"
     template_name = "messaging_policy/modal/registration_messaging_settings.html"
     form_class = MessagingSettingsForm
     form_title = "Messaging settings"
@@ -384,28 +391,66 @@ class CohortRegistrationMessagingSettingsAction(
 class LearnerRegistrationMessagingSettingsAction(
     RequiresActiveLearnerMixin, RegistrationMessagingSettingsAction
 ):
+    """The flag of the individual registration behind a learner course page, whose
+    course progress record is `ctx.instance`."""
+
     # Not the registration's own change permission: cohort admins hold that and
     # may not edit messaging settings.
     capability = CHANGE_LEARNER
     blocked_phrase = (
         "change the messaging settings of one of their course registrations"
     )
+    renders_in_footer = True
+    row_param = None
 
-    def is_offered(self, ctx: PanelContext) -> bool:
-        return messaging_settings_apply() and RequiresActiveLearnerMixin.is_offered(
-            self, ctx
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return page_record(ctx).learner
+
+    def record_is_active(self, ctx: PanelContext) -> bool:
+        return page_record(ctx).learner.is_active
+
+    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
+        return inactive_learner_response(
+            ctx, page_record(ctx).learner, self.blocked_phrase
         )
 
-    def get_row_queryset(
-        self, ctx: PanelContext
-    ) -> QuerySet[LearnerCourseRegistration]:
-        return LearnerCourseRegistration.objects.filter(
-            NOT_SUPERSEDED, learner=cast(Learner, ctx.instance), is_active=True
-        ).select_related("learner__user", "learner__organisation", "course")
+    def get_row_object(self, ctx: PanelContext) -> Model:
+        registration = page_registration(ctx)
+        if registration is None:
+            raise Http404("This run is not an individual registration")
+        return registration
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        registration = page_registration(ctx)
+        return (
+            messaging_settings_apply()
+            and self.record_is_active(ctx)
+            and registration is not None
+            and registration.is_active
+            and registration.superseded_at is None
+        )
+
+    def _refusal(self, ctx: PanelContext) -> HttpResponse | None:
+        """The refusal for a dialog left open over a restart or a deactivation."""
+        registration = cast(LearnerCourseRegistration, self.get_row_object(ctx))
+        refusal = replaced_registration_refusal(ctx)
+        if refusal is None and not registration.is_active:
+            return refusal_response(
+                ctx,
+                title="Registration deactivated",
+                message="This registration is deactivated, so nothing was changed.",
+            )
+        return refusal
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        return self._refusal(ctx) or super().render_fragment(ctx)
+
+    def handle_active_submit(self, ctx: PanelContext) -> HttpResponse:
+        return self._refusal(ctx) or super().handle_active_submit(ctx)
 
 
 COHORT_REGISTRATION_ROW_ACTIONS.append(CohortRegistrationMessagingSettingsAction)
-LEARNER_REGISTRATION_ROW_ACTIONS.append(LearnerRegistrationMessagingSettingsAction)
+LEARNER_COURSE_REGISTRATION_ACTIONS.append(LearnerRegistrationMessagingSettingsAction)
 
 contribute_panel(
     OrganisationSettingsStack, "messaging", OrganisationMessagingSettingsPanel

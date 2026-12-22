@@ -69,7 +69,6 @@ from freedom_ls.educator_interface.panels.common.actions import (
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     LearnerRegistrationDeactivation,
     LearnerRegistrationReactivation,
-    LearnerRestart,
     registration_changed_response,
 )
 from freedom_ls.educator_interface.panels.common.request import (
@@ -121,7 +120,6 @@ __all__ = [
     "RemoveFromCohortAction",
     "RequiresActiveLearnerMixin",
     "ResendSetupEmailAction",
-    "RestartCourseAction",
     "_cohort_picker",
     "_joinable_cohorts",
     "_membership_changed_response",
@@ -349,8 +347,8 @@ class DeactivateRegistrationAction(
     EducatorReasonMixin, LearnerRegistrationDeactivation
 ):
     """Deactivates one of the learner's active individual registrations, from
-    a row of the Courses tab, where it renders per row and never as a footer
-    button."""
+    a row of the Courses tab that has no learner course page, where it renders
+    per row and never as a footer button."""
 
     def registration_scope(
         self, ctx: PanelContext
@@ -370,14 +368,6 @@ class ReactivateRegistrationAction(LearnerRegistrationReactivation):
         return LearnerCourseRegistration.objects.filter(
             learner=cast(Learner, ctx.instance)
         )
-
-
-class RestartCourseAction(EducatorReasonMixin, LearnerRestart):
-    """Restarts the learner's current run of a course, from the Courses tab,
-    where it renders per row and never as a footer button."""
-
-    def learner(self, ctx: PanelContext) -> Learner:
-        return cast(Learner, ctx.instance)
 
 
 def _membership_changed_response(

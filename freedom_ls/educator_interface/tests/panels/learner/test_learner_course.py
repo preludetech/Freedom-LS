@@ -79,9 +79,10 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
-# Includes the pause panel's policy resolution and pause count, which cost the same
+# Includes the pause panel's policy resolution and pause count, and the Registration
+# panel's look-up of the run the learner's work is recorded under, which cost the same
 # whatever the number of quizzes.
-PAGE_QUERY_BOUND = 65
+PAGE_QUERY_BOUND = 68
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 WAIT_MINUTES = 60
 
@@ -688,7 +689,8 @@ def test_the_quick_view_shows_the_course_the_learner_and_no_link_in_its_body(
     assert [
         _text(row) for row in body.cssselect("[data-testid='quick-view-quiz']")
     ] == ["Safety quiz Latest 100% Passed"]
-    assert body.cssselect("a") == []
+    # The action triggers are the body's only anchors: none opens the page.
+    assert body.cssselect("a:not([aria-haspopup='dialog'])") == []
 
 
 def test_a_record_of_a_learner_in_another_organisation_is_a_404(
@@ -1000,7 +1002,15 @@ def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
     assert [
         section.get("data-panel")
         for section in document.cssselect("main section[data-panel]")
-    ][:6] == ["figures", "pause", "deadlines", "extensions", "learning_time", "quizzes"]
+    ][:7] == [
+        "figures",
+        "registration",
+        "pause",
+        "deadlines",
+        "extensions",
+        "learning_time",
+        "quizzes",
+    ]
 
 
 def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(

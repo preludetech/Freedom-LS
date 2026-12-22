@@ -56,6 +56,7 @@ from freedom_ls.learner_management.queries import (
     COURSE_NOT_OPEN_MESSAGE,
     CourseNotOpenError,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 
@@ -98,6 +99,13 @@ def _register(
         CohortCourseRegistration,
         CohortCourseRegistrationFactory(cohort=cohort, course=course),
     )
+
+
+def _event_ids(learner_id: object) -> list[str]:
+    """What a registration change names: the learner, then their course
+    progress records."""
+    records = CourseProgress.objects.filter(learner_id=learner_id).order_by("pk")
+    return [str(learner_id), *(str(record.pk) for record in records)]
 
 
 @pytest.mark.django_db
@@ -753,8 +761,8 @@ def test_a_post_deactivates_the_direct_registration_and_fires_both_events(
     assert deactivate.call_args.args == (registration.learner, course)
     assert deactivate.call_args.kwargs["reason"] == "Left"
     trigger = json.loads(response["HX-Trigger"])
-    assert trigger[REGISTRATION_CHANGED] == {"ids": [str(registration.learner_id)]}
-    assert trigger[LEARNER_CHANGED] == {"ids": [str(registration.learner_id)]}
+    assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(registration.learner_id)}
+    assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(registration.learner_id)}
 
 
 @pytest.mark.django_db
@@ -779,8 +787,8 @@ def test_a_post_reactivates_the_direct_registration_and_fires_both_events(
     register.assert_called_once()
     assert register.call_args.args == (registration.learner, course)
     trigger = json.loads(response["HX-Trigger"])
-    assert trigger[REGISTRATION_CHANGED] == {"ids": [str(registration.learner_id)]}
-    assert trigger[LEARNER_CHANGED] == {"ids": [str(registration.learner_id)]}
+    assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(registration.learner_id)}
+    assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(registration.learner_id)}
 
 
 @pytest.mark.django_db
@@ -1144,8 +1152,8 @@ def test_registering_a_listed_learner_registers_them_and_fires_both_events(
     assert response.status_code == 204
     assert registration.is_active is True
     trigger = json.loads(response["HX-Trigger"])
-    assert trigger[REGISTRATION_CHANGED] == {"ids": [str(learner.pk)]}
-    assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
+    assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(learner.pk)}
+    assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(learner.pk)}
 
 
 @pytest.mark.django_db

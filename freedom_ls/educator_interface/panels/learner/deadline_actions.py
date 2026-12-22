@@ -13,10 +13,8 @@ from panel_framework.actions import ConfirmAction, changed_response, refusal_res
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
-from django.core.exceptions import ValidationError
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -61,20 +59,10 @@ from freedom_ls.educator_interface.panels.common.actions import (
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     registration_changed_response,
 )
-from freedom_ls.educator_interface.panels.common.request import (
-    OrganisationScopedRequest,
-)
 from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
-from freedom_ls.learner_management.models import (
-    CohortCourseRegistration,
-    Learner,
-    LearnerCourseRegistration,
-)
-from freedom_ls.learner_management.queries import NOT_SUPERSEDED, cohorts_visible_to
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
-    course_progress_for,
     is_earlier_run,
 )
 from freedom_ls.site_aware_models.time_zones import site_zone_text
@@ -88,10 +76,6 @@ __all__ = [
     "ExtendDeadline",
     "ExtendDeadlineForRow",
     "PauseCourse",
-    "RegistrationExtendDeadline",
-    "RegistrationPauseCourse",
-    "RegistrationResumeCourse",
-    "RegistrationRowDeadlineMixin",
     "ResumeCourse",
     "RevokeExtension",
     "SetDeadline",
@@ -747,104 +731,3 @@ class SetDeadline(DeadlineActionMixin):
         if not changed:
             return changed_response({})
         return registration_changed_response(record.learner)
-
-
-class RegistrationRowDeadlineMixin(DeadlineActionMixin):
-    """Points a deadline action at a row of the learner's Courses tab. The row is a
-    registration of the learner, individual or through a cohort, and the record acted on is
-    the learner's current run of that registration's course. A registration of anyone else,
-    or one with no current record, is a 404."""
-
-    row_param = "registration"
-    renders_in_header = False
-    renders_in_footer = False
-
-    def permission_object(self, ctx: PanelContext) -> Model | None:
-        # The panel asks before any row is named, so permission rests on the learner.
-        return ctx.instance
-
-    def is_offered(self, ctx: PanelContext) -> bool:
-        """Whether the action applies to the row the request names. The panel asks before
-        any row is named, and answers yes: the dialog and the submit ask again with the row."""
-        if not (
-            ctx.request.POST.get(self.row_param) or ctx.request.GET.get(self.row_param)
-        ):
-            return True
-        return super().is_offered(ctx)
-
-    def get_row_queryset(
-        self, ctx: PanelContext
-    ) -> QuerySet[LearnerCourseRegistration]:
-        return LearnerCourseRegistration.objects.filter(
-            NOT_SUPERSEDED, learner=ctx.instance
-        ).select_related("course")
-
-    def get_row_object(self, ctx: PanelContext) -> Model:
-        """The registration the row parameter names: an individual one, else one the
-        learner holds through a cohort."""
-        try:
-            return super().get_row_object(ctx)
-        except Http404:
-            value = ctx.request.POST.get(self.row_param, "") or ctx.request.GET.get(
-                self.row_param, ""
-            )
-            request = cast(OrganisationScopedRequest, ctx.request)
-            # Only the cohort rows the card lists: active cohorts the educator can see.
-            cohort_registrations = CohortCourseRegistration.objects.filter(
-                cohort__in=cohorts_visible_to(request.user, request.organisation),
-                cohort__is_active=True,
-                cohort__cohortmembership__learner=ctx.instance,
-            ).select_related("course")
-            try:
-                registration: Model = get_object_or_404(cohort_registrations, pk=value)
-            except (ValueError, ValidationError):
-                raise Http404 from None
-            return registration
-
-    def course_progress(self, ctx: PanelContext) -> CourseProgress:
-        registration = cast(
-            "LearnerCourseRegistration | CohortCourseRegistration",
-            self.get_row_object(ctx),
-        )
-        learner = cast(Learner, ctx.instance)
-
-        def load() -> CourseProgress:
-            record = course_progress_for(learner.user, registration.course)
-            if record is None or record.learner_id != learner.pk:
-                raise Http404("No such record")
-            return record
-
-        return cast(
-            CourseProgress, ctx.once(("registration_record", registration.pk), load)
-        )
-
-
-class RegistrationExtendDeadline(RegistrationRowDeadlineMixin, ExtendDeadline):
-    """Extend deadline from a row of the Courses tab: the whole course or the time limit,
-    by days."""
-
-    action_name = "registration_extend_deadline"
-
-    def target_choices(self, ctx: PanelContext) -> list[tuple[str, str]]:
-        return [
-            choice
-            for choice in super().target_choices(ctx)
-            if choice[0] in (ExtensionTarget.COURSE, ExtensionTarget.TIME_LIMIT)
-        ]
-
-    def get_reason_form(
-        self, ctx: PanelContext, data: Mapping[str, str] | None = None
-    ) -> ReasonForm:
-        form = super().get_reason_form(ctx, data)
-        del form.fields["requested_date"]
-        return form
-
-
-class RegistrationPauseCourse(RegistrationRowDeadlineMixin, PauseCourse):
-    action_name = "registration_pause_course"
-    renders_in_header = False
-
-
-class RegistrationResumeCourse(RegistrationRowDeadlineMixin, ResumeCourse):
-    action_name = "registration_resume_course"
-    renders_in_header = False

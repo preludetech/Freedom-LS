@@ -15,6 +15,7 @@ from typing import Literal, cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
+from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel, Panel, PanelStack
 from panel_framework.quick_view import QuickView
 from panel_framework.scoping import ScopeDenied
@@ -27,16 +28,28 @@ from django.http import HttpRequest
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.resolver import course_deadlines
-from freedom_ls.educator_interface.events import LEARNER_CHANGED
+from freedom_ls.educator_interface.contributions import (
+    LEARNER_COURSE_REGISTRATION_ACTIONS,
+)
+from freedom_ls.educator_interface.events import (
+    LEARNER_CHANGED,
+    REGISTRATION_CHANGED,
+)
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
     attempt_status_lines,
 )
+from freedom_ls.educator_interface.panels.common.badges import active_status_badge
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
 )
 from freedom_ls.educator_interface.panels.common.tables import _interface_link
+from freedom_ls.educator_interface.panels.learner.course_registration_actions import (
+    DeactivateCourseRegistration,
+    ReactivateCourseRegistration,
+    RestartCourseRun,
+)
 from freedom_ls.educator_interface.panels.learner.deadlines import (
     LearnerCourseDeadlinesPanel,
     LearnerCourseExtensionsPanel,
@@ -60,7 +73,10 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.models import FormProgress, FormStrategy
 from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import (
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempts import AttemptStanding
 from freedom_ls.learner_progress.learning_time import learning_duration_text
@@ -69,7 +85,10 @@ from freedom_ls.learner_progress.models import (
     CourseProgress,
     ExtraAttemptEntry,
 )
-from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
+from freedom_ls.learner_progress.queries import (
+    LearnerRegistrationProgress,
+    inactive_registrations_for_learner,
+)
 from freedom_ls.reports.gather import gather_learner_course_details
 from freedom_ls.reports.report_data import (
     CompletedItem,
@@ -94,6 +113,7 @@ __all__ = [
     "LearnerCourseQuickView",
     "LearnerCourseQuizResultsPanel",
     "LearnerCourseQuizTable",
+    "LearnerCourseRegistrationPanel",
     "LearnerCourseStack",
     "LearningTimeRow",
     "QuizResultRow",
@@ -125,7 +145,8 @@ def learner_course_facts(
 ) -> LearnerCourseFacts | None:
     """The page's facts, or None when this educator may not open the record:
     its learner is not one they see in this organisation, or its run is not
-    among those the learner's Courses tab shows them, current or earlier.
+    among those the learner's Courses tab shows them: current, under an
+    inactive individual registration, or earlier.
 
     Cached on the record, so the authorisation, header, panels and quick view
     of one request share a single lookup.
@@ -163,27 +184,35 @@ def _load_facts(
             detail=detail,
             shown=current,
         )
-    return _earlier_run_facts(record, learner, current, request)
+    inactive = next(
+        (
+            entry
+            for entry in inactive_registrations_for_learner(learner)
+            if entry.registration.pk == registration_id
+        ),
+        None,
+    )
+    return _past_run_facts(record, learner, current, inactive, request)
 
 
-def _earlier_run_facts(
+def _past_run_facts(
     record: CourseProgress,
     learner: Learner,
     current: Sequence[LearnerRegistrationProgress],
+    inactive: LearnerRegistrationProgress | None,
     request: OrganisationScopedRequest,
 ) -> LearnerCourseFacts | None:
-    """The facts of an earlier run the Courses tab lists, or None when it
-    lists no earlier run with this record.
+    """The facts of a run that is not current: one under an inactive individual
+    registration, or an earlier run the Courses tab lists. None when the record
+    is neither.
 
-    The course's current runs are gathered with its earlier ones so each run
-    is numbered as the Courses tab numbers it, and the detail is picked by
-    its record, since one course can have several earlier runs.
+    The course's current runs are gathered with its past ones so each run is
+    numbered as the Courses tab numbers it, and the detail is picked by its
+    record, since one course can have several earlier runs.
     """
     earlier = visible_earlier_runs(learner, request)
-    course_earlier = [
-        entry.registration for entry in earlier if entry.course.pk == record.course_id
-    ]
-    if not course_earlier:
+    course_earlier = [entry for entry in earlier if entry.course.pk == record.course_id]
+    if not course_earlier and inactive is None:
         return None
     course_current = [
         entry.registration for entry in current if entry.course.pk == record.course_id
@@ -192,7 +221,13 @@ def _earlier_run_facts(
         (
             detail
             for detail in gather_learner_course_details(
-                learner, course_current, learner.site_id, course_earlier
+                learner,
+                course_current,
+                learner.site_id,
+                [entry.registration for entry in course_earlier],
+                [cast(LearnerCourseRegistration, inactive.registration)]
+                if inactive
+                else [],
             )
             if detail.course_progress_id == record.pk and not detail.run.is_current
         ),
@@ -200,11 +235,14 @@ def _earlier_run_facts(
     )
     if detail is None:
         return None
+    course = inactive.course if inactive else course_earlier[0].course
     return LearnerCourseFacts(
         learner=learner,
-        course=course_earlier[0].course,
+        course=course,
         cohort_name=detail.cohort_name,
         detail=detail,
+        # Attempts open only from current and earlier runs, so an inactive
+        # registration is not counted as shown.
         shown=[*current, *earlier],
     )
 
@@ -390,6 +428,7 @@ class LearnerCourseFiguresPanel(Panel):
         return {
             **super().get_context_data(),
             "detail": detail,
+            "inactive_status_badge": active_status_badge(False),
             # The pause is told to those who may see deadlines, and only on a current run.
             # The deadlines are shared with the Deadlines panel, which reads them too.
             "paused": detail.run.is_current
@@ -398,6 +437,57 @@ class LearnerCourseFiguresPanel(Panel):
                 ("course_deadlines", record.pk), lambda: course_deadlines(record)
             ).pause
             is not None,
+        }
+
+
+def registration_actions() -> list[PanelAction]:
+    """The Registration panel's actions, in the order it offers them."""
+    return [
+        RestartCourseRun(),
+        *(action_class() for action_class in LEARNER_COURSE_REGISTRATION_ACTIONS),
+        DeactivateCourseRegistration(),
+        ReactivateCourseRegistration(),
+    ]
+
+
+class LearnerCourseRegistrationPanel(Panel):
+    """How the learner holds the course, with the actions on that registration in
+    the footer. Shown to anyone who may take one of them."""
+
+    model = CourseProgress
+    title = "Registration"
+    template_name = "educator_interface/panels/learner_course_registration.html"
+    refresh_events = (LEARNER_CHANGED, REGISTRATION_CHANGED)
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        if not super().has_permission(request):
+            return False
+        url = self.ctx.base_url
+        # An action URL always resolves, and the action itself answers: a dialog
+        # left open is refused rather than missing, and a viewer without the
+        # right is denied.
+        if request.path.startswith(f"{url}/__actions/"):
+            return True
+        # The panel's own URL answers whoever may take one of the actions, so a
+        # refresh after the last one has gone swaps the panel away.
+        if request.path == url:
+            return any(action.has_permission(self.ctx) for action in self.get_actions())
+        return bool(self.available_actions)
+
+    def get_actions(self) -> list[PanelAction]:
+        return registration_actions()
+
+    def get_context_data(self) -> dict[str, object]:
+        record = cast(CourseProgress, self.instance)
+        registration = record.learner_registration or record.cohort_registration
+        facts = _facts(record, self.request)
+        return {
+            **super().get_context_data(),
+            "cohort_name": facts.cohort_name,
+            "registered_at": facts.detail.run.started_at,
+            "status_badge": active_status_badge(
+                registration is not None and registration.is_active
+            ),
         }
 
 
@@ -952,6 +1042,7 @@ class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
         "figures": LearnerCourseFiguresPanel,
+        "registration": LearnerCourseRegistrationPanel,
         "pause": LearnerCoursePausePanel,
         "deadlines": LearnerCourseDeadlinesPanel,
         "extensions": LearnerCourseExtensionsPanel,
@@ -987,6 +1078,7 @@ class LearnerCourseQuickView(QuickView):
     header's "Open full page" icon is its one link to the page."""
 
     template_name = "educator_interface/quick_views/learner_course.html"
+    refresh_events = (LEARNER_CHANGED, REGISTRATION_CHANGED)
 
     def get_title(self) -> str:
         return _facts(self.instance, self.request).course.title
@@ -995,7 +1087,37 @@ class LearnerCourseQuickView(QuickView):
         return _registration_text(_facts(self.instance, self.request))
 
     def get_context_data(self) -> dict[str, object]:
-        return {"detail": _facts(self.instance, self.request).detail}
+        return {
+            "detail": _facts(self.instance, self.request).detail,
+            "inactive_status_badge": active_status_badge(False),
+            "actions": self._page_actions(),
+        }
+
+    def _page_actions(self) -> list[tuple[PanelAction, PanelContext]]:
+        """Every panel-level action the page offers on this record, each with the
+        context of the panel that offers it, read from the page's own panels so
+        the drawer never offers what the page does not."""
+        organisation = cast(OrganisationScopedRequest, self.request).organisation
+        url = interface_path(organisation, f"learner-courses/{self.instance.pk}")
+        stack = LearnerCourseStack(
+            PanelContext(
+                request=self.request,
+                instance=self.instance,
+                config=LearnerCourseConfig,
+                base_url=url,
+                name="",
+                page_url=url,
+            )
+        )
+        panels = {panel.ctx.name: panel for panel in stack.get_children()}
+        return [
+            (action, panels[name].ctx)
+            for name in ("deadlines", "pause", "registration")
+            if name in panels
+            for action in panels[name].available_actions
+            # Row actions belong to their table's rows, not to the whole record.
+            if action.renders_in_footer
+        ]
 
 
 class LearnerCourseConfig(OrganisationSectionConfig, ListViewConfig):
