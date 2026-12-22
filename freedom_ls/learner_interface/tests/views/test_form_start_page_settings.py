@@ -77,7 +77,7 @@ def _paragraphs(response: HttpResponse) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_a_plain_quiz_lists_questions_pages_and_pass_mark_only(
+def test_a_plain_quiz_lists_questions_and_pass_mark_only(
     mock_site_context: object, client: Client
 ) -> None:
     response, _ = _start(client, _quiz())
@@ -96,13 +96,26 @@ def test_a_plain_quiz_lists_questions_pages_and_pass_mark_only(
     }
     assert rows == {
         "questions": "1",
-        "pages": "1",
+        "pages": None,
         "pass-mark": "80%",
         "time-limit": None,
         "attempts": None,
         "auto-exit": None,
         "stay-active": None,
     }
+
+
+@pytest.mark.django_db
+def test_a_quiz_of_several_pages_lists_how_many(
+    mock_site_context: object, client: Client
+) -> None:
+    form = _quiz()
+    second_page = FormPageFactory(form=form, order=1)
+    FormQuestionFactory(form_page=second_page, type="multiple_choice", order=0)
+
+    response, _ = _start(client, form)
+
+    assert _row(response, "pages") == "2"
 
 
 @pytest.mark.django_db
