@@ -321,6 +321,21 @@ class ShowHidePasswordFormMixin(forms.Form):
                 )
 
 
+class NewPasswordBoundField(forms.BoundField):
+    """Describes the input by the page's list of password rules and, once the
+    password is rejected, by its error as well.
+
+    An aria-describedby set on the widget would make Django leave the error out.
+    """
+
+    @property
+    def aria_describedby(self) -> str:
+        ids = ["password-rules"] if password_rule_texts() else []
+        if self.errors:
+            ids.append(f"{self.auto_id}_error")
+        return " ".join(ids)
+
+
 def clear_new_password_help_text(form: forms.Form, field_name: str) -> None:
     """Drops the validators' rules from the field's help text.
 
@@ -329,8 +344,7 @@ def clear_new_password_help_text(form: forms.Form, field_name: str) -> None:
     """
     field = form.fields[field_name]
     field.help_text = ""
-    if password_rule_texts():
-        field.widget.attrs["aria-describedby"] = "password-rules"
+    field.bound_field_class = NewPasswordBoundField
 
 
 class AccountLoginForm(ShowHidePasswordFormMixin, LoginForm):
@@ -375,7 +389,9 @@ class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        clear_new_password_help_text(self, "password1")
+        # A passkey or passwordless signup has no password field.
+        if "password1" in self.fields:
+            clear_new_password_help_text(self, "password1")
 
         # Local imports to avoid circulars at module import time.
         from .utils import (

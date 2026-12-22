@@ -127,6 +127,8 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     # The hidden shortfall sentence no longer describes the enabled button: its
     # stale text used to stay as the button's accessible description.
     expect(next_button).not_to_have_attribute("aria-describedby", re.compile(r".*"))
+    # sr-only alone left the sentence readable after the wait it describes.
+    expect(page.get_by_test_id("learning-time-reason")).to_be_hidden()
 
     next_button.click()
     expect(page).to_have_url(_item_url(live_server, course, 2))

@@ -681,7 +681,11 @@ document.addEventListener("alpine:init", () => {
             this.open = true;
             clearInterval(this._interval);
             const button = document.getElementById(this._buttonId);
-            if (button) button.removeAttribute("disabled");
+            if (button) {
+                button.removeAttribute("disabled");
+                // The wait is over, so its sentence must stop describing the button.
+                button.removeAttribute("aria-describedby");
+            }
             this.announcement = "You can try again now.";
         },
         destroy() {

@@ -924,7 +924,7 @@ def test_new_password_fields_drop_help_text_and_point_at_the_rules(
     for form in forms_to_check:
         field = form.fields["password1"]
         assert field.help_text == ""
-        assert field.widget.attrs["aria-describedby"] == "password-rules"
+        assert 'aria-describedby="password-rules"' in str(form["password1"])
 
 
 @pytest.mark.django_db
@@ -932,9 +932,37 @@ def test_new_password_fields_drop_help_text_and_point_at_the_rules(
 def test_new_password_fields_have_no_description_without_validators(
     allauth_request_ctx, mock_site_context
 ):
-    field = SiteAwareSignupForm().fields["password1"]
-    assert field.help_text == ""
-    assert "aria-describedby" not in field.widget.attrs
+    form = SiteAwareSignupForm()
+    assert form.fields["password1"].help_text == ""
+    assert "aria-describedby" not in str(form["password1"])
+
+
+@pytest.mark.django_db
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_a_rejected_new_password_is_described_by_the_rules_and_its_error(
+    allauth_request_ctx, mock_site_context
+):
+    """The rules used to replace the error in the input's description, so a
+    screen reader never read why the password was refused."""
+    user = UserFactory()
+    data = {"password1": "", "password2": ""}
+    for form in (
+        AccountSetPasswordForm(data=data, user=user),
+        AccountResetPasswordKeyForm(data=data, user=user),
+        AccountChangePasswordForm(data=data, user=user),
+        SiteAwareSignupForm(data=data),
+    ):
+        assert 'aria-describedby="password-rules id_password1_error"' in str(
+            form["password1"]
+        )
+
+
+@pytest.mark.django_db
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
+def test_signup_without_a_password_field_builds(allauth_request_ctx, mock_site_context):
+    """A passkey signup has no password field, which used to raise KeyError."""
+    form = SiteAwareSignupForm(by_passkey=True)
+    assert "password1" not in form.fields
 
 
 @pytest.mark.django_db

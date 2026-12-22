@@ -488,13 +488,16 @@ document.addEventListener("alpine:init", () => {
     //   {detail: {message, severity, persistent, assertive}})).
     // The card is the server toast's own template; the text is set as text, never as
     // HTML; assertive sends it to the assertive region whatever its severity.
+    // The id is a count, because crypto.randomUUID is missing on plain http sites.
+    let raisedToasts = 0;
     Alpine.data("toastHost", () => ({
         raise(event) {
             const {message, severity = "info", persistent = false, assertive = false} = event.detail || {};
             const template = this.$root.querySelector(`template[data-toast-template="${severity}"]`);
             if (!template || !message) return;
             const card = template.content.firstElementChild.cloneNode(true);
-            card.id = `toast-${crypto.randomUUID()}`;
+            raisedToasts += 1;
+            card.id = `toast-raised-${raisedToasts}`;
             card.querySelector("[data-toast-text]").textContent = message;
             if (persistent) card.dataset.persistent = "";
             const region = assertive ? "assertive" : template.dataset.region;

@@ -1219,6 +1219,7 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     button = page.get_by_test_id("try-again-button")
     wait_status = page.get_by_test_id("attempt-wait-status")
     expect(button, "the button is disabled while the wait runs").to_be_disabled()
+    expect(button).to_have_attribute("aria-describedby", "attempt-wait-reason")
     expect(wait_status, "the status sits beside the button").to_contain_text(
         re.compile(r"^Opens in 0:\d\d$")
     )
@@ -1232,6 +1233,13 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
         timeout=15000
     )
     expect(button, "the button is enabled without a reload").to_be_enabled()
+    expect(
+        button, "the wait no longer describes the enabled button"
+    ).not_to_have_attribute("aria-describedby", re.compile(r".*"))
+    expect(
+        page.get_by_test_id("attempt-wait-reason"),
+        "the wait's sentence goes for screen readers too",
+    ).to_be_hidden()
     expect(
         page.get_by_test_id("attempt-open-status"),
         "the status line announces it",

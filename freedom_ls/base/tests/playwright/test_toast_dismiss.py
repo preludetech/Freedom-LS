@@ -293,3 +293,24 @@ def test_polite_and_assertive_toasts_are_spaced_like_neighbours_in_one_region(
     dismiss.click()
     expect(polite.get_by_text("Second")).to_have_count(0)
     assert _space_between_regions(page) == 0, "space added with only assertive toasts"
+
+
+@pytest.mark.playwright
+@pytest.mark.django_db(transaction=True)
+def test_a_browser_raised_toast_shows_where_random_uuid_is_missing(
+    logged_in_page: Page, live_server: LiveServer
+) -> None:
+    """Browsers offer crypto.randomUUID only on https and localhost, so on a site
+    served over plain http raising a toast used to fail.
+    """
+    page = logged_in_page
+    page.add_init_script("delete Crypto.prototype.randomUUID")
+    page.goto(reverse_url(live_server, "accounts:account_profile"))
+
+    _raise_toast(page, {"message": "First", "severity": "warning"})
+    _raise_toast(page, {"message": "Second", "severity": "warning"})
+
+    toasts = page.locator("#toast-region-polite [data-severity]")
+    expect(toasts).to_have_count(2)
+    ids = toasts.evaluate_all("(cards) => cards.map((card) => card.id)")
+    assert len(set(ids)) == 2, f"each toast has its own id: {ids}"
