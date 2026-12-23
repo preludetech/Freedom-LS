@@ -2224,6 +2224,7 @@ class TestChipStaysOnOneLine:
         assert "whitespace-nowrap" in rule.group(1)
 
 
+@requires_tailwind_bundle
 class TestDisturbanceInThePdfHtml:
     def test_the_attempts_table_prints_the_kind_after_the_reason(self) -> None:
         data = full_report_data()
