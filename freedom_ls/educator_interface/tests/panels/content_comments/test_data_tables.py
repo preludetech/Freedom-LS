@@ -171,6 +171,15 @@ def test_a_comments_tags_show_as_chips(content_maintainer: Client):
     assert ("Unclear" in row, "Urgent" in row) == (True, True)
 
 
+def test_a_comments_tag_list_has_no_bullets(content_maintainer: Client):
+    """The tag chips used to show a stray list bullet beside each one."""
+    ContentCommentFactory(tags=["unclear", "urgent"])
+
+    document = _document(content_maintainer)
+
+    assert document.cssselect('tbody ul.list-none[role="list"][aria-label="Tags"]')
+
+
 def test_a_changed_anchor_shows_content_changed(content_maintainer: Client):
     topic = TopicFactory()
     ContentCommentFactory(anchor=topic, content_hash="1" * 64)

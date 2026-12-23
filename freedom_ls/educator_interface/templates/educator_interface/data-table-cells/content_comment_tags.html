@@ -1,6 +1,6 @@
 {% comment %}A comment's tags as chips. `object` is the comment.{% endcomment %}
 {% if object.tag_labels %}
-    <ul class="flex flex-wrap gap-1">
+    <ul class="ms-0 flex list-none flex-wrap gap-1 space-y-0" role="list" aria-label="Tags">
         {% for label in object.tag_labels %}<li class="py-0"><c-chip size="xs">{{ label }}</c-chip></li>{% endfor %}
     </ul>
 {% endif %}
