@@ -20,7 +20,7 @@ The cohort report takes its palette from the built theme stylesheet, apart from 
 
 - Logos, favicon and display name: `SiteAwareModelsConfig.declared_settings` in `freedom_ls/site_aware_models/config.py`. `HEADER_TITLE` also names the installation in emails and reports, and `HEADER_LOGO_ON_DARK_STATIC_PATH` is the logo on the report's cover band.
 - Icons are referenced by semantic name. A host adds names, SVG files or whole Iconify sets through `freedom_ls/icons/config.py`. FLS ships the glyphs its own mappings use; other glyphs for courses or callouts need `SEMANTIC_ICONS_ICONIFY_DIR` pointed at the full Iconify data.
-- Admonition callout types: the default `ADMONITION_TYPES` in `config/settings_base.py`. A host adds or overrides types with no template or migration change. Its setting replaces the whole dictionary, so merge the default in (`{**ADMONITION_TYPES, ...}`, as `config/settings_dev.py` does). The `default` entry is required: an unknown type renders in it.
+- Admonition callout types: the default `ADMONITION_TYPES` in `config/settings_base.py`. A host adds or overrides types with no template or migration change. The setting is required and holds the whole dictionary: settings that import FLS's base merge into it, as `config/settings_dev.py` does, and other hosts copy it first. The `default` entry is required: an unknown type renders in it.
 
 ## Course access
 

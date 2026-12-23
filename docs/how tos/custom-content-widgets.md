@@ -77,4 +77,4 @@ The `fls-content` Claude plugin reads one declaration per widget from the conten
 
 ## Treat attributes as untrusted
 
-Authors write the values and nh3 passes an allowlisted attribute through unchanged. Autoescaping covers text, so never apply `|safe` or `{% autoescape off %}` to one. Pass any value that ends up in `href`, `src` or `cite` through the `safe_url` filter from `content_tags`, as `c-pull-quote` does. The filter only blocks dangerous schemes such as `javascript:`. It passes `http(s)` and scheme-relative `//host` URLs to any host, so a widget that must stay on the site needs its own check.
+Authors write the values and nh3 passes an allowlisted attribute through unchanged. Autoescaping covers text, so never apply `|safe` or `{% autoescape off %}` to one. Pass any value that ends up in `href`, `src` or `cite` through the `safe_url` filter from `content_tags`, as `c-pull-quote` does. The filter blanks every scheme except `http` and `https`, so `mailto:` and `tel:` links go too. It passes `http(s)` and scheme-relative `//host` URLs to any host, so a widget that must stay on the site needs its own check.
