@@ -5,22 +5,32 @@ Its title, header badge, tab set and where each action sits across the tabs.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
 
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.sites.models import Site
 from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
+from freedom_ls.educator_interface.panels.learner.instance_view import (
+    LearnerSettingsStack,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
+    _cohort_admin_on,
     _get_document,
     _header_of,
     _interface_url,
     _learner_page,
+    _organisation_admin_on,
+    _site_admin_client,
+    _title_edit_triggers,
 )
 from freedom_ls.learner_management.factories import (
     CohortFactory,
@@ -30,6 +40,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.tests.panel_triggers import trigger_url
 
 if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper
@@ -59,7 +70,7 @@ def test_learner_detail_page_is_titled_with_the_learners_name_not_the_user_str(
 
 
 @pytest.mark.django_db
-def test_an_active_learner_header_has_no_badge_and_no_buttons(staff_client: Client):
+def test_an_active_learner_header_has_no_badge_and_only_edit(staff_client: Client):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, user__first_name="Ada")
 
@@ -70,7 +81,89 @@ def test_an_active_learner_header_has_no_badge_and_no_buttons(staff_client: Clie
     )
 
     assert not header.cssselect(".chip")
+    (button,) = header.cssselect(".btn")
+    assert button.get("aria-label") == "Edit learner name"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("tab", ["", "/__tabs/courses", "/__tabs/settings"])
+@pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
+def test_the_header_offers_edit_beside_the_learner_name_on_every_tab(
+    mock_site_context: Site,
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    role: str,
+    tab: str,
+) -> None:
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    client = (
+        _site_admin_client(mock_site_context, logged_in_client)
+        if role == "site_admin"
+        else logged_in_client(_organisation_admin_on(organisation))
+    )
+    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
+
+    document = _get_document(client, f"{page_url}{tab}")
+
+    (trigger,) = _title_edit_triggers(_header_of(document))
+    assert trigger.text_content().strip() == "Edit"
+    assert trigger.get("aria-label") == "Edit learner name"
+    assert trigger_url(trigger) == f"{page_url}/__actions/edit_name"
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_gets_no_edit_for_an_account_used_elsewhere(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation, user__first_name="Ada")
+    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    header = _header_of(
+        _get_document(
+            client, _interface_url(organisation.slug, f"learners/{learner.pk}")
+        )
+    )
+
     assert not header.cssselect(".btn")
+
+
+@pytest.mark.django_db
+def test_the_header_offers_a_cohort_admin_no_edit(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = _add_member(cohort)
+    client = logged_in_client(_cohort_admin_on(organisation, cohort))
+
+    header = _header_of(
+        _get_document(
+            client, _interface_url(organisation.slug, f"learners/{learner.pk}")
+        )
+    )
+
+    assert not _title_edit_triggers(header)
+
+
+@pytest.mark.django_db
+def test_learner_settings_holds_the_account_panel_and_no_name_form(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
+
+    settings = _get_document(staff_client, f"{page_url}/__tabs/settings")
+
+    panels = [
+        section.get("data-panel")
+        for section in settings.cssselect("[data-tab-set] section[data-panel]")
+    ]
+    assert panels == list(LearnerSettingsStack.children)
+    assert panels[0] == "account"
+    assert not settings.cssselect("form[hx-post$='/__actions/edit_name']")
 
 
 @pytest.mark.django_db

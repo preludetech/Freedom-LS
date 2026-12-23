@@ -296,7 +296,7 @@ def test_a_cohort_viewers_pasted_deactivate_registration_url_answers_403(
 
 
 @pytest.mark.django_db
-def test_an_organisation_admins_pasted_edit_name_post_answers_403_and_keeps_the_name(
+def test_a_pasted_rename_of_an_account_used_elsewhere_answers_403_and_keeps_the_name(
     mock_site_context: Site, logged_in_client
 ) -> None:
     organisation = OrganisationFactory()
@@ -304,6 +304,7 @@ def test_an_organisation_admins_pasted_edit_name_post_answers_403_and_keeps_the_
         organisation=organisation,
         user=UserFactory(first_name="Ada", last_name="Lovelace"),
     )
+    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
     user = UserFactory(staff=True)
     assign_object_role(user, organisation, "organisation_admin")
     client = logged_in_client(user)

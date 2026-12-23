@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from typing import cast
 
 from panel_framework.actions import (
-    INLINE_FORM_TEMPLATE,
     REFRESH_SUBMIT_NAME,
     ConfirmAction,
     EditAction,
@@ -97,10 +96,13 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     ADD_COHORTMEMBERSHIP,
     ADD_LEARNER,
+    CHANGE_LEARNER,
     cohorts_visible_to,
     courses_gaining_access,
     courses_losing_access,
     learners_visible_to,
+    may_change_any_account,
+    may_edit_learner_name,
 )
 from freedom_ls.learner_progress.utils import move_progress_preview
 
@@ -111,6 +113,7 @@ __all__ = [
     "DeactivateRegistrationAction",
     "EditLearnerNameAction",
     "ImportLearnersAction",
+    "LearnerAccountRuleMixin",
     "LearnerStateAction",
     "MembershipAction",
     "MoveToCohortAction",
@@ -143,18 +146,59 @@ class RequiresActiveLearnerMixin(RequiresActiveRecordMixin):
         )
 
 
-class EditLearnerNameAction(EditAction):
-    """Edit the learner's first and last name, which live on their user, as
-    fields on the Settings tab's Name panel rather than a dialog. A 422
-    re-renders the form in place; a save answers 200 with a toast so the panel's own
-    learnerChanged refresh shows the new name."""
+class LearnerAccountRuleMixin(PanelAction):
+    """Guards an action that changes the learner's account, which may reach
+    beyond the organisation. Anyone who may change the learner, or accounts on
+    the site, is permitted; `may_change` then says whether this account is one
+    they may change. Where it is not, no trigger renders and a request is
+    answered with a 403 naming `who_to_ask`, in place of the usual denial,
+    whose organisation admin could not help. Declared on PanelAction so the
+    overrides type-check; list it before the action it guards in the bases."""
 
-    label = "Edit name"
+    capability = CHANGE_LEARNER
+
+    def may_change(self, ctx: PanelContext) -> bool:
+        raise NotImplementedError
+
+    def who_to_ask(self, ctx: PanelContext) -> str:
+        raise NotImplementedError
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return super().has_permission(ctx) or may_change_any_account(
+            ctx.request.user, cast(Learner, ctx.instance)
+        )
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return self.may_change(ctx)
+
+    def refuse_account(self, ctx: PanelContext) -> HttpResponse:
+        return render(
+            ctx.request,
+            "panel_framework/partials/action_denied.html",
+            {
+                "action_label": self.accessible_name or self.label,
+                "who_to_ask": self.who_to_ask(ctx),
+            },
+            status=403,
+        )
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if not self.may_change(ctx):
+            return self.refuse_account(ctx)
+        return super().render_fragment(ctx)
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        if not self.may_change(ctx):
+            return self.refuse_account(ctx)
+        return super().handle_submit(ctx)
+
+
+class EditLearnerNameAction(LearnerAccountRuleMixin, EditAction):
+    """Edit the learner's first and last name, which live on their user, in a
+    dialog opened from beside the page's title."""
+
     action_name = "edit_name"
-    renders_in_footer = False
-    template_name = INLINE_FORM_TEMPLATE
-    inline_form_id = "learner-name-form"
-    autofocus_first_field = False
+    accessible_name = "Edit learner name"
     success_message = "Name saved"
 
     def __init__(self, learner: Learner) -> None:
@@ -165,6 +209,12 @@ class EditLearnerNameAction(EditAction):
             success_events=(LEARNER_CHANGED,),
         )
         self._learner = learner
+
+    def may_change(self, ctx: PanelContext) -> bool:
+        return may_edit_learner_name(ctx.request.user, self._learner)
+
+    def who_to_ask(self, ctx: PanelContext) -> str:
+        return "Ask a site admin."
 
     def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
         # The page's instance is the learner; the form edits their user.

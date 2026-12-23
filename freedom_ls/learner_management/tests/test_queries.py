@@ -32,6 +32,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
+    StaffMemberFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
@@ -50,6 +51,9 @@ from freedom_ls.learner_management.queries import (
     CohortCounts,
     LearnerStatus,
     ResolvedRegistration,
+    account_has_system_access,
+    account_holds_staff_role,
+    account_used_elsewhere,
     active_organisation_admins,
     all_cohorts_visible_to,
     available_to_organisation_expression,
@@ -82,6 +86,8 @@ from freedom_ls.learner_management.queries import (
     learners_keeping_access_count,
     learners_permitted_for,
     learners_visible_to,
+    may_change_any_account,
+    may_edit_learner_name,
     members_keeping_access,
     open_to_organisation_expression,
     organisation_for_learner_course,
@@ -120,6 +126,11 @@ from freedom_ls.learner_management.utils import (
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.role_based_permissions.factories import (
+    ObjectRoleAssignmentFactory,
+    SiteRoleAssignmentFactory,
+    SystemRoleAssignmentFactory,
+)
 from freedom_ls.role_based_permissions.loader import clear_caches, get_role_config
 from freedom_ls.role_based_permissions.models import SiteRoleAssignment
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
@@ -3392,3 +3403,155 @@ def test_run_numbers_give_a_registration_nobody_restarted_run_one(
     registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
 
     assert run_numbers([registration]) == {registration.pk: 1}
+
+
+def _account_record(kind: str, learner: Learner, *, is_active: bool) -> None:
+    """Give the learner's account one record of `kind`."""
+    user = learner.user
+    own = learner.organisation
+    if kind == "other_organisation_learner":
+        LearnerFactory(user=user, is_active=is_active)
+    elif kind == "other_organisation_staff_member":
+        StaffMemberFactory(user=user, is_active=is_active)
+    elif kind == "own_organisation_staff_member":
+        StaffMemberFactory(user=user, organisation=own, is_active=is_active)
+    elif kind.endswith("_role_target"):
+        target = {
+            "other_organisation_role_target": lambda: OrganisationFactory(),
+            "other_cohort_role_target": lambda: CohortFactory(),
+            "own_organisation_role_target": lambda: own,
+            "own_cohort_role_target": lambda: CohortFactory(organisation=own),
+        }[kind]()
+        ObjectRoleAssignmentFactory(
+            user=user, target_object=target, is_active=is_active
+        )
+    elif kind == "site_role":
+        SiteRoleAssignmentFactory(user=user, is_active=is_active)
+    elif kind == "system_role":
+        SystemRoleAssignmentFactory(user=user, is_active=is_active)
+    elif kind in ("is_staff", "is_superuser"):
+        setattr(user, kind, True)
+        user.save()
+    elif kind != "none":
+        raise ValueError(kind)
+
+
+# (kind, used elsewhere, holds a staff role, has system access)
+ACCOUNT_RECORDS = [
+    ("none", False, False, False),
+    ("other_organisation_learner", True, False, False),
+    ("other_organisation_staff_member", True, True, False),
+    ("own_organisation_staff_member", False, True, False),
+    ("other_organisation_role_target", True, True, False),
+    ("other_cohort_role_target", True, True, False),
+    ("own_organisation_role_target", False, True, False),
+    ("own_cohort_role_target", False, True, False),
+    ("site_role", True, True, False),
+    ("system_role", True, True, True),
+    ("is_staff", True, True, True),
+    ("is_superuser", True, True, True),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("is_active", [True, False])
+@pytest.mark.parametrize(
+    ("kind", "used_elsewhere", "holds_staff_role", "system_access"), ACCOUNT_RECORDS
+)
+def test_account_rules_read_every_kind_of_record_active_or_not(
+    mock_site_context: Site,
+    kind: str,
+    used_elsewhere: bool,
+    holds_staff_role: bool,
+    system_access: bool,
+    is_active: bool,
+) -> None:
+    learner = cast(Learner, LearnerFactory())
+    _account_record(kind, learner, is_active=is_active)
+
+    answers = (
+        account_used_elsewhere(learner),
+        account_holds_staff_role(learner),
+        account_has_system_access(learner),
+    )
+
+    assert answers == (used_elsewhere, holds_staff_role, system_access)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "record", ["learner", "staff_member", "organisation_role", "site_role"]
+)
+def test_account_used_elsewhere_counts_a_record_on_another_site(
+    mock_site_context: Site, record: str
+) -> None:
+    """One account spans every site of the installation."""
+    learner = cast(Learner, LearnerFactory())
+    site = SiteFactory()
+    organisation = OrganisationFactory(site=site)
+    if record == "learner":
+        LearnerFactory(user=learner.user, organisation=organisation, site=site)
+    elif record == "staff_member":
+        StaffMemberFactory(user=learner.user, organisation=organisation, site=site)
+    elif record == "organisation_role":
+        ObjectRoleAssignmentFactory(
+            user=learner.user, target_object=organisation, site=site
+        )
+    else:
+        SiteRoleAssignmentFactory(user=learner.user, site=site)
+
+    assert account_used_elsewhere(learner)
+
+
+def _account_actor(kind: str, learner: Learner) -> User:
+    if kind == "superuser":
+        return cast(User, UserFactory(superuser=True))
+    actor = cast(User, UserFactory(staff=True))
+    if kind == "site_admin":
+        assign_site_role(actor, "site_admin", site=learner.organisation.site)
+    elif kind == "organisation_admin":
+        assign_object_role(actor, learner.organisation, "organisation_admin")
+    elif kind == "cohort_admin":
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        assign_object_role(actor, cohort, "cohort_admin")
+    return actor
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("actor_kind", "used_elsewhere", "allowed"),
+    [
+        ("superuser", True, True),
+        ("site_admin", True, True),
+        ("organisation_admin", False, True),
+        ("organisation_admin", True, False),
+        ("cohort_admin", False, False),
+        ("no_role", False, False),
+    ],
+)
+def test_who_may_edit_a_learner_name(
+    mock_site_context: Site, actor_kind: str, used_elsewhere: bool, allowed: bool
+) -> None:
+    learner = cast(Learner, LearnerFactory())
+    if used_elsewhere:
+        LearnerFactory(user=learner.user)
+    actor = _account_actor(actor_kind, learner)
+
+    assert may_edit_learner_name(actor, learner) is allowed
+
+
+@pytest.mark.django_db
+def test_an_organisation_grant_of_change_user_does_not_reach_the_account(
+    mock_site_context: Site, mocker: MockerFixture
+) -> None:
+    """The capability is asked of the site: an account spans organisations."""
+    learner = cast(Learner, LearnerFactory())
+    actor = _account_actor("organisation_admin", learner)
+    can = mocker.patch("freedom_ls.learner_management.queries.can", return_value=False)
+
+    may_change_any_account(actor, learner)
+
+    can.assert_called_once_with(
+        actor, "freedom_ls_accounts.change_user", learner.organisation.site
+    )

@@ -130,44 +130,138 @@ def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     alerts = document.cssselect("form [role=alert]:not([hidden])")
     assert response.status_code == 422
-    assert len(alerts) == 2
+    described = set()
     for field_name in ("first_name", "last_name"):
         (field,) = document.cssselect(f"form input[name={field_name}]")
         (error,) = [a for a in alerts if a.get("id") == field.get("aria-describedby")]
+        described.add(error.get("id"))
         assert field.get("aria-invalid") == "true"
         assert "Ensure this value has at most 200 characters" in error.text_content()
         assert "name" not in error.text_content().split("Ensure")[0].lower()
+    assert len(described) == 2
 
 
 # edit a learner's name
 
 
+def _used_elsewhere_learner(organisation: Organisation) -> Learner:
+    learner = _named_learner(organisation)
+    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
+    return learner
+
+
 @pytest.mark.django_db
-def test_a_site_admins_learner_settings_tab_offers_edit_name(
+def test_the_rename_dialog_holds_the_current_name_and_a_save_button(
     mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner = _named_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    document = _picker_dialog(client, _edit_name_url(organisation, learner))
+
+    assert _dialog_title(document) == "Edit Ada Lovelace"
+    (first,) = document.cssselect("input[name=first_name]")
+    (last,) = document.cssselect("input[name=last_name]")
+    assert (first.get("value"), last.get("value")) == ("Ada", "Lovelace")
+    (submit,) = document.cssselect("footer button[type=submit]")
+    assert " ".join(submit.text_content().split()).startswith("Save")
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_can_rename_a_learner(
+    mock_site_context: Site, logged_in_client
+):
+    organisation = OrganisationFactory()
+    learner = _named_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    response = _post(
+        client,
+        _edit_name_url(organisation, learner),
+        {"first_name": "Grace", "last_name": "Hopper"},
+    )
+
+    learner.user.refresh_from_db()
+    assert (response.status_code, learner.user.display_name) == (200, "Grace Hopper")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_renaming_an_account_used_elsewhere_is_refused_to_an_organisation_admin(
+    mock_site_context: Site, logged_in_client, method: str
+):
+    organisation = OrganisationFactory()
+    learner = _used_elsewhere_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    response = getattr(client, method)(
+        _edit_name_url(organisation, learner),
+        {"first_name": "Grace", "last_name": "Hopper"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    learner.user.refresh_from_db()
+    text = " ".join(
+        lxml.html.fromstring(response.content.decode()).text_content().split()
+    )
+    assert response.status_code == 403
+    assert "You can't use “Edit learner name” here any more" in text
+    assert "Ask a site admin." in text
+    assert learner.user.display_name == "Ada Lovelace"
+
+
+@pytest.mark.django_db
+def test_a_site_admin_can_rename_an_account_used_elsewhere(
+    mock_site_context: Site, logged_in_client
+):
+    organisation = OrganisationFactory()
+    learner = _used_elsewhere_learner(organisation)
     client = _site_admin_client(mock_site_context, logged_in_client)
 
-    triggers = _settings_triggers(client, organisation, learner)
+    _post(
+        client,
+        _edit_name_url(organisation, learner),
+        {"first_name": "Grace", "last_name": "Hopper"},
+    )
 
-    assert _edit_name_url(organisation, learner) in triggers
+    learner.user.refresh_from_db()
+    assert learner.user.display_name == "Grace Hopper"
 
 
 @pytest.mark.django_db
-def test_an_organisation_admins_learner_settings_tab_offers_no_edit_name(
+def test_a_cohort_admins_rename_denial_names_an_organisation_admin(
     mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
+    cohort = _cohort(organisation)
     learner = _named_learner(organisation)
-    user = UserFactory(staff=True)
-    assign_role(UserFactory(superuser=True), user, "organisation_admin", organisation)
-    client = logged_in_client(user)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    client = logged_in_client(_cohort_admin_on(organisation, cohort))
 
-    triggers = _settings_triggers(client, organisation, learner)
+    response = client.get(_edit_name_url(organisation, learner), HTTP_HX_REQUEST="true")
 
-    assert _edit_name_url(organisation, learner) not in triggers
+    assert response.status_code == 403
+    assert "Ask an organisation admin of" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_refused_rename_shows_the_dialog_again_with_what_was_typed(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = _named_learner(organisation)
+
+    response = _post(
+        staff_client,
+        _edit_name_url(organisation, learner),
+        {"first_name": "x" * 201, "last_name": "Hopper"},
+    )
+
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    assert response.status_code == 422
+    assert _dialog_title(document) == "Edit Ada Lovelace"
+    assert document.cssselect("input[name=last_name]")[0].get("value") == "Hopper"
 
 
 @pytest.mark.django_db
@@ -210,7 +304,7 @@ def test_edit_name_post_sends_the_new_display_name_as_the_page_title(
 
 
 @pytest.mark.django_db
-def test_edit_name_post_carries_a_toast_and_leaves_the_form_in_place(
+def test_edit_name_post_closes_the_dialog_and_carries_a_toast(
     mock_site_context: Site, logged_in_client
 ):
     """A save used to answer 204, which htmx drops with its body, so the
@@ -225,8 +319,11 @@ def test_edit_name_post_carries_a_toast_and_leaves_the_form_in_place(
         {"first_name": "Grace", "last_name": "Hopper"},
     )
 
+    content = response.content.decode()
     assert response["HX-Reswap"] == "none"
-    assert "toast-region-polite" in response.content.decode()
+    assert "closeModal" in json.loads(response["HX-Trigger"])
+    assert "toast-region-polite" in content
+    assert "Name saved" in content
 
 
 @pytest.mark.django_db

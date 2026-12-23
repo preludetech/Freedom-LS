@@ -59,7 +59,6 @@ from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_canvas_holds_only_boxes,
     assert_no_horizontal_overflow,
-    assert_no_space_below_field_row,
 )
 
 from .helpers import interface_url
@@ -569,8 +568,7 @@ def test_learner_settings_flow(
     reason sees the Inactive badge, the reason in the History row detail
     (wrapped inside the table) and in the audit log as a table row and as a
     card on a phone, with no overflow at any viewport. Reactivating clears the
-    badge and brings back the Deactivate button. For a superuser, the Settings
-    tab's name form has no space below its field row."""
+    badge and brings back the Deactivate button."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     learner = LearnerFactory(
@@ -646,11 +644,45 @@ def test_learner_settings_flow(
         main.get_by_role("link", name="Deactivate", exact=True).first
     ).to_be_visible()
 
-    # Editing the learner's name changes their user, which only a superuser may do.
-    educator_user.is_superuser = True
-    educator_user.save()
-    page.goto(settings_url)
-    assert_no_space_below_field_row(page.locator("#learner-name-form"))
+
+def test_renaming_a_learner_from_the_courses_tab(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """An organisation admin renames a learner from the button beside their
+    name, on a computer and on a phone: the heading and tab title change
+    without a reload, and focus stays on Edit."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Ada",
+        user__last_name="Lovelace",
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+        )
+    )
+    modal = page.locator("#app-modal")
+    edit = page.get_by_role("link", name="Edit learner name")
+    for viewport, first_name in (
+        ({"width": 1280, "height": 800}, "Grace"),
+        ({"width": 375, "height": 800}, "Augusta"),
+    ):
+        page.set_viewport_size(viewport)
+        edit.click()
+        modal.get_by_label("First name").fill(first_name)
+        modal.get_by_role("button", name="Save", exact=True).click()
+        expect(modal).to_be_hidden()
+        expect(page.locator("#instance-title")).to_have_text(f"{first_name} Lovelace")
+        expect(page).to_have_title(re.compile(rf"^{first_name} Lovelace — "))
+        expect(edit).to_be_focused()
+        assert_no_horizontal_overflow(page)
 
 
 @pytest.mark.browser_context_args(timezone_id="Pacific/Auckland", locale="en-NZ")

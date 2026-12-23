@@ -1,4 +1,4 @@
-"""The learner page's detail, name, account and courses panels."""
+"""The learner page's detail, account and courses panels."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
-from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
+from panel_framework.panels import InstanceDetailsPanel, Panel
 
 from django.http import HttpRequest
 from django.utils import timezone
@@ -31,7 +31,6 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.learner.actions import (
     DeactivateRegistrationAction,
-    EditLearnerNameAction,
     ReactivateRegistrationAction,
     RegisterLearnerForCourseAction,
     ResendSetupEmailAction,
@@ -68,7 +67,6 @@ __all__ = [
     "LearnerAccountPanel",
     "LearnerCoursesPanel",
     "LearnerDetailsPanel",
-    "LearnerNamePanel",
 ]
 
 
@@ -85,27 +83,6 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
             self.detail_row("Date added", learner.created_at, "date"),
             self.detail_row("Last active", last_active_text(learner.user), "text"),
         ]
-
-
-class LearnerNamePanel(FormPanel):
-    """The learner's first and last name as fields with Save, posted inline
-    to the edit action. Shown only to someone who may change the name."""
-
-    model = Learner
-    title = "Name"
-    template_name = "educator_interface/panels/learner_name.html"
-    refresh_events = (LEARNER_CHANGED,)
-
-    def has_permission(self, request: HttpRequest) -> bool:
-        return super().has_permission(request) and bool(self.available_actions)
-
-    def get_actions(self) -> list[PanelAction]:
-        return [EditLearnerNameAction(cast(Learner, self.instance))]
-
-    def get_context_data(self) -> dict[str, object]:
-        context = super().get_context_data()
-        context["email"] = cast(Learner, self.instance).user.email
-        return context
 
 
 class LearnerAccountPanel(Panel):

@@ -686,97 +686,13 @@ def test_the_learner_settings_tab_offers_every_learner_action_to_an_org_admin(
 
     document = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
-    (name,) = document.cssselect("section[data-panel='name']")
     (account,) = document.cssselect("section[data-panel='account']")
     labels = [
         button.text_content().strip() for button in account.cssselect("footer .btn")
     ]
-    # The name is a field with Save on its own panel. Resend setup email is
-    # offered only while the learner is pending. Add to cohort and Register
-    # for a course sit with the cohorts and the courses.
-    assert name.cssselect("form#learner-name-form")
+    # Resend setup email is offered only while the learner is pending. Add to
+    # cohort and Register for a course sit with the cohorts and the courses.
     assert labels == ["Deactivate"]
-
-
-@pytest.mark.django_db
-def test_the_settings_tab_name_section_shows_the_email_above_the_name_form(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, user__email="ada@example.com")
-    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
-
-    document = _get_document(staff_client, f"{page_url}/__tabs/settings")
-
-    (name,) = document.cssselect("section[data-panel='name']")
-    (row,) = name.cssselect("dl > div")
-    (label,) = row.cssselect("dt")
-    (value,) = row.cssselect("dd")
-    (form,) = name.cssselect("form#learner-name-form")
-    assert label.text_content().strip() == "Email"
-    assert value.text_content().strip() == "ada@example.com"
-    assert form not in row.iterancestors()
-    assert row not in form.iterancestors()
-    assert list(name.iter()).index(row) < list(name.iter()).index(form)
-
-
-@pytest.mark.django_db
-def test_the_name_panel_email_row_uses_the_full_width_and_sits_apart_from_the_form(
-    staff_client: Client,
-):
-    """The email row used to sit in a two-column stacked grid, so a long address got half
-    the panel, and the list touched the first name label below it."""
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, user__email="ada@example.com")
-    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
-
-    document = _get_document(staff_client, f"{page_url}/__tabs/settings")
-
-    (name,) = document.cssselect("section[data-panel='name']")
-    (definition_list,) = name.cssselect("dl")
-    classes = definition_list.get("class").split()
-    assert not any(c.startswith(("grid-cols-2", "md:grid-cols")) for c in classes)
-    # The panel body spaces the row from the form with its own gap.
-    assert "gap-3" in definition_list.getparent().get("class").split()
-
-
-@pytest.mark.django_db
-def test_a_refused_rename_swaps_only_the_form_and_the_panel_keeps_its_email(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, user__email="ada@example.com")
-    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
-
-    response = staff_client.post(
-        f"{page_url}/__actions/edit_name",
-        {"first_name": "x" * 201, "last_name": "Lovelace"},
-        HTTP_HX_REQUEST="true",
-    )
-
-    fragment = response.content.decode()
-    assert response.status_code == 422
-    assert "learner-name-form" in fragment
-    assert "ada@example.com" not in fragment
-    document = _get_document(staff_client, f"{page_url}/__tabs/settings")
-    (value,) = document.cssselect("section[data-panel='name'] dl dd")
-    assert value.text_content().strip() == "ada@example.com"
-
-
-@pytest.mark.django_db
-def test_a_viewer_who_may_not_rename_the_learner_sees_no_name_panel_or_email_row(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, user__email="ada@example.com")
-    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
-
-    document = _get_document(
-        role_holder_client(organisation), f"{page_url}/__tabs/settings"
-    )
-
-    assert not document.cssselect("section[data-panel='name']")
-    assert not document.xpath("//dd[contains(., 'ada@example.com')]")
 
 
 @pytest.mark.django_db

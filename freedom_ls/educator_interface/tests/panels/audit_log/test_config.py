@@ -329,7 +329,7 @@ TARGET_COLUMN = 5
 #: Queries of the organisation export of 3 entries, which 30 entries must not exceed.
 BUDGET = 11
 #: Queries of the learner History export of one entry.
-HISTORY_BUDGET = 14
+HISTORY_BUDGET = 15
 #: Ceiling for a cohort admin's learner History tab. A grants load per can()
 #: call, in place of one per read request, costs 54.
 COHORT_ADMIN_HISTORY_TAB_BUDGET = 43

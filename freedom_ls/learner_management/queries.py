@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db.models import (
     CharField,
@@ -18,6 +19,7 @@ from django.db.models import (
 from django.db.models.functions import Cast
 
 from freedom_ls.accounts.account_setup import is_pending, pending_user_q
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.learner_management.capabilities import (
     MODERATE_QUIZ_MARKS as MODERATE_QUIZ_MARKS,
@@ -51,6 +53,7 @@ from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
+    SystemRoleAssignment,
 )
 
 if TYPE_CHECKING:
@@ -59,8 +62,6 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
     from django.contrib.sites.models import Site
     from django.db.models import QuerySet
-
-    from freedom_ls.accounts.models import User
 
     type RequestUser = User | AnonymousUser | AbstractBaseUser
 
@@ -142,6 +143,7 @@ ADD_COHORTMEMBERSHIP = "freedom_ls_learner_management.add_cohortmembership"
 DELETE_COHORTMEMBERSHIP = "freedom_ls_learner_management.delete_cohortmembership"
 CHANGE_LEARNER = "freedom_ls_learner_management.change_learner"
 CHANGE_COHORT = "freedom_ls_learner_management.change_cohort"
+CHANGE_USER = "freedom_ls_accounts.change_user"
 ADD_COHORTCOURSEREGISTRATION = (
     "freedom_ls_learner_management.add_cohortcourseregistration"
 )
@@ -1689,3 +1691,109 @@ def pickable_staff(actor: User, organisation: Organisation) -> QuerySet[User]:
         learners = Learner.objects.filter(organisation=organisation, is_active=True)
         user_ids |= Q(pk__in=learners.values("user_id"))
     return _people(actor, organisation, user_ids)
+
+
+# The rules for who may change a learner's account. Each read goes through
+# _base_manager: one account spans every site of the installation, so a record
+# on any site counts. Each rule is one query on the user's row, so a check made
+# inside a transaction reads current data.
+
+
+def _system_access_q() -> Q:
+    return (
+        Q(is_staff=True)
+        | Q(is_superuser=True)
+        | Q(Exists(SystemRoleAssignment._base_manager.filter(user=OuterRef("pk"))))
+    )
+
+
+def _account_matches(learner: Learner, condition: Q) -> bool:
+    return User._base_manager.filter(condition, pk=learner.user_id).exists()
+
+
+def account_has_system_access(learner: Learner) -> bool:
+    """Whether the learner's account is staff, superuser or holds a system role.
+
+    Inactive roles count: reactivating a record restores its access.
+    """
+    return _account_matches(learner, _system_access_q())
+
+
+def account_used_elsewhere(learner: Learner) -> bool:
+    """Whether the learner's account reaches beyond the learner's organisation:
+    system access, a site role, a learner or staff record in another
+    organisation, or a role on anything but this organisation and its cohorts.
+
+    Inactive records count: reactivating one restores its access.
+    """
+    user = OuterRef("pk")
+    cohort_keys = (
+        Cohort._base_manager.filter(organisation_id=learner.organisation_id)
+        .annotate(key=Cast("pk", output_field=CharField()))
+        .values("key")
+    )
+    own_targets = Q(
+        content_type=ContentType.objects.get_for_model(Organisation),
+        object_id=str(learner.organisation_id),
+    ) | Q(
+        content_type=ContentType.objects.get_for_model(Cohort),
+        object_id__in=cohort_keys,
+    )
+    return _account_matches(
+        learner,
+        _system_access_q()
+        | Q(Exists(SiteRoleAssignment._base_manager.filter(user=user)))
+        | Q(
+            Exists(
+                Learner._base_manager.filter(user=user).exclude(
+                    organisation_id=learner.organisation_id
+                )
+            )
+        )
+        | Q(
+            Exists(
+                StaffMember._base_manager.filter(user=user).exclude(
+                    organisation_id=learner.organisation_id
+                )
+            )
+        )
+        | Q(
+            Exists(
+                ObjectRoleAssignment._base_manager.filter(user=user).exclude(
+                    own_targets
+                )
+            )
+        ),
+    )
+
+
+def account_holds_staff_role(learner: Learner) -> bool:
+    """Whether the learner's account is staff anywhere, in this organisation or
+    another: system access, a staff record or any role.
+
+    Inactive records count: reactivating one restores its access.
+    """
+    user = OuterRef("pk")
+    return _account_matches(
+        learner,
+        _system_access_q()
+        | Q(Exists(SiteRoleAssignment._base_manager.filter(user=user)))
+        | Q(Exists(StaffMember._base_manager.filter(user=user)))
+        | Q(Exists(ObjectRoleAssignment._base_manager.filter(user=user))),
+    )
+
+
+def may_change_any_account(actor: RequestUser, learner: Learner) -> bool:
+    """Whether `actor` may change accounts on the learner's site.
+
+    Asked of the site, not the learner: an account spans organisations, so a
+    grant on one organisation must not reach it.
+    """
+    return can(actor, CHANGE_USER, learner.organisation.site)
+
+
+def may_edit_learner_name(actor: RequestUser, learner: Learner) -> bool:
+    """Whether `actor` may change the name on the learner's account."""
+    return may_change_any_account(actor, learner) or (
+        can(actor, CHANGE_LEARNER, learner) and not account_used_elsewhere(learner)
+    )

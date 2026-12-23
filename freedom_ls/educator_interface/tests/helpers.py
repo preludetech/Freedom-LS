@@ -500,6 +500,13 @@ def _header_of(document: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
     return heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
 
 
+def _title_edit_triggers(
+    header: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
+    """The dialog triggers in a page header, such as Edit beside the name."""
+    return list(header.cssselect("a[aria-haspopup='dialog'][hx-get]"))
+
+
 def _add_member(cohort: Cohort) -> Learner:
     learner = cast(Learner, LearnerFactory(organisation=cohort.organisation))
     CohortMembershipFactory(cohort=cohort, learner=learner)

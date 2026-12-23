@@ -28,7 +28,6 @@ from freedom_ls.educator_interface.panels.learner.panels import (
     LearnerAccountPanel,
     LearnerCoursesPanel,
     LearnerDetailsPanel,
-    LearnerNamePanel,
 )
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import LearnerStatus, learner_status
@@ -68,25 +67,22 @@ class LearnerSettingsStack(PanelStack):
 
     model = Learner
     title = "Settings"
-    children = {"name": LearnerNamePanel, "account": LearnerAccountPanel}
+    children = {"account": LearnerAccountPanel}
 
 
-def settings_actions(learner: Learner) -> list[PanelAction]:
+def settings_actions() -> list[PanelAction]:
     """The Settings tab's actions on one learner, in the order it offers
     them: those with no home beside the thing they change."""
-    return [
-        EditLearnerNameAction(learner),
-        ResendSetupEmailAction(),
-        *learner_state_actions(),
-    ]
+    return [ResendSetupEmailAction(), *learner_state_actions()]
 
 
 def learner_actions(learner: Learner) -> list[PanelAction]:
     """Every action on one learner, so each keeps its instance-level URL.
-    The Settings tab, the Cohorts panel and the Courses tab draw the
-    triggers; the page header draws none."""
+    The page header draws Edit beside the name; the Settings tab, the Cohorts
+    panel and the Courses tab draw the other triggers."""
     return [
-        *settings_actions(learner),
+        EditLearnerNameAction(learner),
+        *settings_actions(),
         AddToCohortAction(),
         RegisterLearnerForCourseAction(),
     ]
@@ -118,9 +114,12 @@ class LearnerInstanceView(InstanceView):
         return cast(Learner, self.instance).user.email
 
     def get_actions(self) -> list[PanelAction]:
-        # The actions keep their instance-level URLs; the Settings tab
-        # draws their triggers, so the header draws none.
+        # The actions keep their instance-level URLs.
         return learner_actions(cast(Learner, self.instance))
 
+    def get_title_actions(self) -> list[PanelAction]:
+        return [EditLearnerNameAction(cast(Learner, self.instance))]
+
     def get_header_actions(self) -> list[PanelAction]:
+        # The tabs draw the other actions' triggers.
         return []

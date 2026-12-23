@@ -24,6 +24,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _organisation_admin_on,
     _site_admin_client,
+    _title_edit_triggers,
 )
 from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedPanel,
@@ -98,10 +99,6 @@ def test_the_learners_tab_count_excludes_a_removed_member(staff_client: Client) 
     assert nav.cssselect("a")[1].text_content().split() == ["Learners", "1"]
 
 
-def _edit_triggers(header: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
-    return list(header.cssselect("a[aria-haspopup='dialog'][hx-get]"))
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize("tab", ["", "/__tabs/settings"])
 @pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
@@ -122,7 +119,7 @@ def test_the_header_offers_edit_beside_the_cohort_name_on_every_tab(
 
     document = _get_document(client, f"{page_url}{tab}")
 
-    (trigger,) = _edit_triggers(_header_of(document))
+    (trigger,) = _title_edit_triggers(_header_of(document))
     assert trigger.text_content().strip() == "Edit"
     assert trigger.get("aria-label") == "Edit cohort name"
     assert trigger_url(trigger) == f"{page_url}/__actions/edit"
@@ -140,7 +137,7 @@ def test_the_header_offers_a_cohort_viewer_no_edit(
 
     document = _cohort_page(logged_in_client(educator), cohort)
 
-    assert _edit_triggers(_header_of(document)) == []
+    assert _title_edit_triggers(_header_of(document)) == []
 
 
 @pytest.mark.django_db
@@ -149,7 +146,7 @@ def test_an_inactive_cohorts_header_offers_no_edit(staff_client: Client) -> None
 
     document = _cohort_page(staff_client, cohort)
 
-    assert _edit_triggers(_header_of(document)) == []
+    assert _title_edit_triggers(_header_of(document)) == []
 
 
 @pytest.mark.django_db
