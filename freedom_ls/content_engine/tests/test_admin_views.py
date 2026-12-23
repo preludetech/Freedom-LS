@@ -8,7 +8,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -360,6 +360,58 @@ def test_each_status_has_its_own_status_line() -> None:
     assert text.endswith("1 created, 2 updated, 3 retired, 4 un-retired.")
     assert status_line(failed, now).startswith("Latest save failed: b, ")
     assert status_line(failed, now).endswith("The reason is in the list.")
+
+
+@pytest.mark.parametrize(
+    ("hour", "minute", "shown_time"),
+    [(14, 34, "2:34 p.m."), (12, 0, "noon.")],
+    ids=["time-ending-in-a-full-stop", "noon"],
+)
+@pytest.mark.parametrize(
+    ("status", "before_time", "after_time"),
+    [
+        (
+            ContentRepoSave.Status.SUCCEEDED,
+            "Latest save succeeded: b at abcdef0, Dec. 23, 2026, ",
+            " 0 created, 0 updated, 0 retired, 0 un-retired.",
+        ),
+        (
+            ContentRepoSave.Status.FAILED,
+            "Latest save failed: b, Dec. 23, 2026, ",
+            " The reason is in the list.",
+        ),
+    ],
+    ids=["succeeded", "failed"],
+)
+def test_a_finished_saves_status_line_has_one_full_stop_after_the_time(
+    status: ContentRepoSave.Status,
+    before_time: str,
+    after_time: str,
+    hour: int,
+    minute: int,
+    shown_time: str,
+) -> None:
+    """A time such as "2:34 p.m." used to be followed by a second full stop."""
+    # Arrange
+    finished = datetime(
+        2026, 12, 23, hour, minute, tzinfo=timezone.get_current_timezone()
+    )
+    save = ContentRepoSave(
+        branch="b",
+        status=status,
+        commit="abcdef0123",
+        requested_at=finished,
+        finished_at=finished,
+        created_count=0,
+        updated_count=0,
+        retired_count=0,
+        unretired_count=0,
+    )
+    # Act
+    with translation.override("en-us"):
+        text = status_line(save, finished)
+    # Assert
+    assert text == f"{before_time}{shown_time}{after_time}"
 
 
 def _unread_notification(save: ContentRepoSave, user: User) -> Notification:

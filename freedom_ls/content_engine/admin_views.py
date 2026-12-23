@@ -76,6 +76,11 @@ def _when(value: datetime | None) -> str:
     return date_format(timezone.localtime(value), "DATETIME_FORMAT") if value else ""
 
 
+def _when_ending_sentence(value: datetime | None) -> str:
+    # A time such as "2:34 p.m." already ends in a full stop; "noon" does not.
+    return f"{_when(value).removesuffix('.')}."
+
+
 def status_key(save: ContentRepoSave, now: datetime) -> str:
     """What the status line shows for the save: its status, or "stalled"."""
     return STALLED_KEY if is_stalled(save, now) else str(save.status)
@@ -98,13 +103,13 @@ def status_line(save: ContentRepoSave | None, now: datetime) -> str:
     if key == ContentRepoSave.Status.SUCCEEDED:
         return (
             f"Latest save succeeded: {save.branch} at {save.commit[:7]}, "
-            f"{_when(save.finished_at)}. {save.created_count} created, "
+            f"{_when_ending_sentence(save.finished_at)} {save.created_count} created, "
             f"{save.updated_count} updated, {save.retired_count} retired, "
             f"{save.unretired_count} un-retired."
         )
     return (
-        f"Latest save failed: {save.branch}, {_when(save.finished_at)}. "
-        "The reason is in the list."
+        f"Latest save failed: {save.branch}, "
+        f"{_when_ending_sentence(save.finished_at)} The reason is in the list."
     )
 
 
