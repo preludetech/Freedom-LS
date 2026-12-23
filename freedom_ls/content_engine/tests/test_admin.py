@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import cast
 
 import pytest
@@ -16,12 +17,14 @@ from django.utils import timezone
 from freedom_ls.content_engine.factories import (
     ContentOwnershipFactory,
     ContentRepoFactory,
+    ContentRepoSaveFactory,
     ContentSaveFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.models import (
     ContentOwnership,
     ContentRepo,
+    ContentRepoSave,
     ContentSave,
     Topic,
 )
@@ -272,3 +275,107 @@ def test_another_sites_repo_cannot_be_deleted(staff_client: Client) -> None:
 
     assert page.status_code == 302
     assert ContentRepo._base_manager.filter(pk=theirs.pk).exists()
+
+
+def _stall(save: ContentRepoSave) -> None:
+    ContentRepoSave._base_manager.filter(pk=save.pk).update(
+        requested_at=timezone.now() - timedelta(days=1)
+    )
+
+
+@pytest.mark.django_db
+def test_the_delete_page_refuses_a_repo_with_a_save_in_flight(
+    staff_client: Client,
+) -> None:
+    repo = ContentRepoFactory(name="Algebra")
+    ContentRepoSaveFactory(content_repo=repo)
+    url = reverse(DELETE_URL, args=[repo.pk])
+
+    page = staff_client.get(url)
+    staff_client.post(url, {"post": "yes"})
+
+    assert "Algebra repo: a save is running." in page.content.decode()
+    assert ContentRepo.objects.filter(pk=repo.pk).exists()
+
+
+@pytest.mark.django_db
+def test_the_bulk_action_refuses_a_repo_with_a_save_in_flight(
+    staff_client: Client,
+) -> None:
+    busy = cast(ContentRepo, ContentRepoFactory())
+    ContentRepoSaveFactory(content_repo=busy)
+    idle = cast(ContentRepo, ContentRepoFactory())
+
+    _bulk_delete(staff_client, [busy, idle])
+
+    assert ContentRepo.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_a_repo_with_a_stalled_save_can_be_deleted(staff_client: Client) -> None:
+    repo = ContentRepoFactory()
+    _stall(ContentRepoSaveFactory(content_repo=repo))
+
+    staff_client.post(reverse(DELETE_URL, args=[repo.pk]), {"post": "yes"})
+
+    assert not ContentRepo.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_host_change_with_a_blank_token_removes_the_token_and_says_so(
+    staff_client: Client,
+) -> None:
+    repo = ContentRepoFactory(token=STORED_TOKEN)
+
+    response = staff_client.post(
+        reverse(CHANGE_URL, args=[repo.pk]),
+        _form_data(clone_url="https://other.example.com/org/algebra.git"),
+        follow=True,
+    )
+
+    repo.refresh_from_db()
+    assert not repo.token
+    assert "the stored token was removed" in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "clone_url",
+    [
+        "https://GIT.example.com/org/algebra.git",
+        "https://git.example.com:443/org/algebra.git",
+        "https://git.example.com/org/other.git",
+    ],
+)
+def test_a_change_that_keeps_the_host_keeps_the_token(
+    staff_client: Client, clone_url: str
+) -> None:
+    repo = ContentRepoFactory(
+        clone_url="https://git.example.com/org/algebra.git", token=STORED_TOKEN
+    )
+
+    response = staff_client.post(
+        reverse(CHANGE_URL, args=[repo.pk]),
+        _form_data(clone_url=clone_url),
+        follow=True,
+    )
+
+    repo.refresh_from_db()
+    assert repo.token == STORED_TOKEN
+    assert "stored token was removed" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_new_token_with_a_new_host_is_stored(staff_client: Client) -> None:
+    repo = ContentRepoFactory(token=STORED_TOKEN)
+
+    staff_client.post(
+        reverse(CHANGE_URL, args=[repo.pk]),
+        _form_data(
+            clone_url="https://other.example.com/org/algebra.git",
+            token=REPLACEMENT_TOKEN,
+        ),
+    )
+
+    repo.refresh_from_db()
+    assert repo.token == REPLACEMENT_TOKEN

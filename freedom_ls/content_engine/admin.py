@@ -1,22 +1,29 @@
 from collections.abc import Sequence
 from functools import partial
+from urllib.parse import urlsplit
 
 from unfold.decorators import action as unfold_action
 from unfold.widgets import UnfoldAdminPasswordWidget
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.db.models import QuerySet
+from django.forms import ModelForm
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import URLPattern, path, reverse
+from django.utils import timezone
 
 from freedom_ls.content_engine.admin_views import (
     partial_saves_region,
     save_content_view,
     saves_context,
 )
-from freedom_ls.content_engine.models import ContentRepo
+from freedom_ls.content_engine.content_repo_saves import (
+    IN_FLIGHT_STATUSES,
+    is_stalled,
+)
+from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.retirable import RETIRABLE_MODELS
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
@@ -36,7 +43,30 @@ def _live_row_counts(content_repo: ContentRepo) -> list[str]:
     return lines
 
 
+def _running_save_lines(content_repo: ContentRepo) -> list[str]:
+    """A line when the repo has a save in flight that has not stalled."""
+    now = timezone.now()
+    saves = ContentRepoSave._base_manager.filter(
+        content_repo=content_repo, status__in=IN_FLIGHT_STATUSES
+    )
+    if any(not is_stalled(save, now) for save in saves):
+        return [
+            f"{content_repo.name} repo: a save is running. "
+            "Wait for it to finish, then delete the repo."
+        ]
+    return []
+
+
+def _host(url: str) -> tuple[str | None, int]:
+    parts = urlsplit(url)
+    # hostname is lowercased by urlsplit; the default port is spelled out so
+    # "host" and "host:443" compare equal.
+    return parts.hostname, parts.port or 443
+
+
 class ContentRepoForm(ConstraintValidationFormMixin):
+    token_removed: bool = False
+
     class Meta:
         model = ContentRepo
         fields = ["name", "clone_url", "default_branch", "content_path", "token"]
@@ -61,7 +91,16 @@ class ContentRepoForm(ConstraintValidationFormMixin):
         )
 
     def clean_token(self) -> str:
-        return self.cleaned_data["token"] or self.instance.token or ""
+        new: str = self.cleaned_data["token"]
+        if new:
+            return new
+        stored = self.instance.token or ""
+        clone_url = self.cleaned_data.get("clone_url")
+        if stored and clone_url and _host(clone_url) != _host(self.instance.clone_url):
+            # The stored token would otherwise be sent to whatever host the URL now names.
+            self.token_removed = True
+            return ""
+        return stored
 
 
 @admin.register(ContentRepo)
@@ -96,10 +135,30 @@ class ContentRepoAdmin(SiteAwareModelAdmin):
             "token" if can_edit else "token_status",
         ]
 
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: ContentRepo,
+        form: ModelForm,
+        change: bool,
+    ) -> None:
+        super().save_model(request, obj, form, change)
+        if isinstance(form, ContentRepoForm) and form.token_removed:
+            self.message_user(
+                request,
+                "The clone URL now points to a different host, so the stored token "
+                "was removed. Enter a token for the new host if it needs one.",
+                messages.WARNING,
+            )
+
     def get_deleted_objects(
         self, objs: Sequence[ContentRepo] | QuerySet[ContentRepo], request: HttpRequest
     ) -> tuple[list[str], dict[str, int], set[str], list[str]]:
-        protected = [line for repo in objs for line in _live_row_counts(repo)]
+        protected = [
+            line
+            for repo in objs
+            for line in _live_row_counts(repo) + _running_save_lines(repo)
+        ]
         if protected:
             return [], {}, set(), protected
         deleted: tuple[list[str], dict[str, int], set[str], list[str]] = (
