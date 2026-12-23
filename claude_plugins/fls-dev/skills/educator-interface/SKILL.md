@@ -316,6 +316,9 @@ scroll together: the content, then its comments on the right. The dialog fills t
 - Below 1024px the comments follow the content and the comment box is pinned to the dialog's bottom
   edge.
 - Reply opens a text box inside the comment, never a dialog.
+- A link from a comment to its content shows the comment in context: it goes to the course's Content
+  tab with the preview open, that comment active and in view beside its text, resolved ones included.
+  A viewer the preview would refuse gets no link.
 - A course part has no preview, so it takes no comments.
 - A withheld quiz has no preview, so its comments are out of reach; its count still
   shows, as an icon that is not a button.
@@ -391,6 +394,7 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   comments outside the border.
 - A preview shows comments on the right from 1024px up, each level with its highlighted text and none
   overlapping; below that they follow the content.
+- A link from a comment opens the preview on the course's Content tab with that comment in view.
 - The comment box holds one text box, four chips and two buttons. No reason, no quote field.
 - A comment is a white bordered card showing a picture or initials, a name (the email when none is
   saved) and a date, with no organisation.
