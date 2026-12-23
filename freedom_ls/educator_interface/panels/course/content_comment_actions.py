@@ -34,6 +34,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
+    audit_organisation,
     request_param,
     resolve_anchor,
 )
@@ -169,7 +170,7 @@ class AddContentCommentAction(_CommentsColumnAction):
             course=cast(Course, ctx.instance),
             anchor=anchor,
             author=cast(User, request.user),
-            organisation=request.organisation,
+            organisation=audit_organisation(request, cast(Course, ctx.instance)),
             **form.cleaned_data,
         )
         return self.saved_response(ctx, comment)
@@ -203,6 +204,6 @@ class ReplyToContentCommentAction(_CommentsColumnAction):
             comment=comment,
             text=form.cleaned_data["text"],
             author=cast(User, request.user),
-            organisation=request.organisation,
+            organisation=audit_organisation(request, cast(Course, ctx.instance)),
         )
         return self.saved_response(ctx, comment)

@@ -312,7 +312,7 @@ def record_question_view(
     actor: User,
     target: Model,
     target_label: str,
-    organisation: Organisation,
+    organisation: Organisation | None,
     subjects: Iterable[Model] = (),
     details: dict[str, JSONValue],
 ) -> None:

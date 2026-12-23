@@ -683,3 +683,26 @@ def test_a_preview_costs_the_same_queries_however_many_comments_and_replies(
 
     count_queries(1)
     assert count_queries(1) == count_queries(8)
+
+
+@pytest.mark.parametrize(("row", "available"), PREVIEW_AVAILABLE)
+def test_a_comment_and_a_reply_name_the_organisation_only_for_an_available_course(
+    content_maintainer: Client, row: str, available: bool
+) -> None:
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)[row]
+    comment = ContentCommentFactory(course=course)
+    add_url = _content_action_url(organisation, course, "add_content_comment")
+    reply_url = _content_action_url(organisation, course, "reply_to_content_comment")
+
+    content_maintainer.post(add_url, {"text": "Added."}, **HTMX)
+    content_maintainer.post(
+        reply_url, {"comment": str(comment.pk), "text": "Replied."}, **HTMX
+    )
+
+    entries = AuditLogEntry.unscoped.filter(
+        action__in=["content_comment.created", "content_comment.replied"]
+    )
+    assert [e.organisation for e in entries] == [
+        organisation if available else None
+    ] * 2

@@ -40,6 +40,9 @@ from freedom_ls.content_engine.models import (
     Topic,
 )
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
+from freedom_ls.educator_interface.panels.common.content_comment_access import (
+    may_triage_content_comments,
+)
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -54,6 +57,7 @@ from freedom_ls.educator_interface.panels.course.content_comment_actions import 
 from freedom_ls.educator_interface.panels.course.course_lists import (
     CourseList,
     all_collection_items,
+    audit_organisation,
     find_placement,
     is_quiz,
     may_view_questions,
@@ -401,9 +405,13 @@ def reference_rows(
 def _preview_available(request: HttpRequest, course: Course) -> bool:
     """Content previews are for courses available to the organisation in
     view; a course listed only because the organisation holds a
-    registration on it shows its details but not its content."""
+    registration on it shows its details but not its content. A viewer who
+    triages content comments previews any course on the site, since the
+    comments are written against the preview."""
     organisation = cast(OrganisationScopedRequest, request).organisation
-    return is_course_available_to_organisation(course, organisation)
+    return is_course_available_to_organisation(
+        course, organisation
+    ) or may_triage_content_comments(request)
 
 
 def _outline_content_count(rows: Sequence[OutlineRow]) -> int:
@@ -759,7 +767,7 @@ class PreviewContentAction(PanelAction):
             actor=cast(User, ctx.request.user),
             target=course,
             target_label=course.title,
-            organisation=cast(OrganisationScopedRequest, ctx.request).organisation,
+            organisation=audit_organisation(ctx.request, course),
             details={
                 "surface": "preview",
                 "forms": [{"id": str(form.pk), "title": form.title}],

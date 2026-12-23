@@ -552,3 +552,39 @@ def test_the_course_search_matches_part_of_a_title(
 
     assert "Forklift Safety" in content
     assert "Python Basics" not in content
+
+
+COHORT_FACT_HEADERS = {"Interest", "Active Learners", "Active Cohorts", "Cohorts"}
+
+
+def _course_list_headers(client: Client, organisation: Organisation) -> set[str]:
+    document = _get_document(client, _interface_url(organisation.slug, "courses"))
+    return {th.text_content().strip() for th in document.cssselect("thead th")}
+
+
+@pytest.mark.django_db
+def test_a_content_maintainers_course_list_has_no_cohort_or_learner_columns(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory(audience=CourseAudience.PUBLIC)
+    course.organisations.add(organisation)
+
+    headers = _course_list_headers(content_maintainer, organisation)
+
+    assert {"Title", "Status", "Visibility"} <= headers
+    assert not headers & COHORT_FACT_HEADERS
+
+
+@pytest.mark.django_db
+def test_an_organisation_admins_course_list_keeps_the_cohort_and_learner_columns(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory(audience=CourseAudience.PUBLIC)
+    course.organisations.add(organisation)
+    client = logged_in_client(organisation_admin_viewer(organisation))
+
+    headers = _course_list_headers(client, organisation)
+
+    assert headers >= COHORT_FACT_HEADERS

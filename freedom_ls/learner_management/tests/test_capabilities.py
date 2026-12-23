@@ -595,3 +595,19 @@ def test_a_request_that_is_not_an_http_request_loads_afresh(
     after = can(user, VIEW_ORGANISATION, organisation)
 
     assert (before, after) == (False, True)
+
+
+@pytest.mark.django_db
+def test_record_question_view_accepts_no_organisation(mock_site_context: Site) -> None:
+    actor = UserFactory()
+
+    record_question_view(
+        actor=actor,
+        target=OrganisationFactory(),
+        target_label="Course",
+        organisation=None,
+        details={"surface": "preview"},
+    )
+
+    (entry,) = AuditLogEntry.unscoped.filter(action="question.viewed")
+    assert entry.organisation is None

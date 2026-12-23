@@ -1165,17 +1165,19 @@ def test_a_topic_inside_a_part_nested_in_a_part_can_be_previewed(
 
 @pytest.mark.django_db
 def test_a_course_belonging_only_to_another_organisation_cannot_be_previewed(
-    staff_client: Client,
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
+    client = logged_in_client(organisation_admin_viewer(organisation))
     course, item = _course_with_topic()
     course.organisations.add(OrganisationFactory())
     action_url = _content_action_url(organisation, course, "preview_content")
 
-    page = staff_client.get(
+    page = client.get(
         _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
     )
-    action = staff_client.get(f"{action_url}?item={item.pk}", HTTP_HX_REQUEST="true")
+    action = client.get(f"{action_url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
     assert (page.status_code, action.status_code) == (404, 404)
 
@@ -1559,14 +1561,16 @@ def test_a_preview_of_a_form_on_another_site_is_a_404(staff_client: Client) -> N
 
 @pytest.mark.django_db
 def test_a_form_of_a_course_belonging_only_to_another_organisation_cannot_be_previewed(
-    staff_client: Client,
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
+    client = logged_in_client(organisation_admin_viewer(organisation))
     course, item = _course_with_form()
     course.organisations.add(OrganisationFactory())
     action_url = _content_action_url(organisation, course, "preview_content")
 
-    action = staff_client.get(f"{action_url}?item={item.pk}", HTTP_HX_REQUEST="true")
+    action = client.get(f"{action_url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
     assert action.status_code == 404
 
@@ -1748,13 +1752,15 @@ def test_the_course_details_preview_by_post_is_a_404(
 
 @pytest.mark.django_db
 def test_a_course_belonging_only_to_another_organisation_has_no_details_preview(
-    staff_client: Client,
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
+    client = logged_in_client(organisation_admin_viewer(organisation))
     course, _item = _course_with_topic()
     course.organisations.add(OrganisationFactory())
 
-    response = staff_client.get(
+    response = client.get(
         _course_details_preview_url(organisation, course), HTTP_HX_REQUEST="true"
     )
 
@@ -3347,3 +3353,72 @@ def test_the_course_details_preview_comments_on_the_course_itself(
     response = staff_client.get(url, HTTP_HX_REQUEST="true")
 
     assert _posted_with(_comment_box(response)) == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("row", ["shared", "held", "unreached"])
+def test_a_content_maintainer_previews_a_topic_and_a_quiz_page_of_any_course(
+    content_maintainer: Client, row: str
+) -> None:
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)[row]
+    topic_item = _place(course, TopicFactory(title="Intro"))
+    quiz = _quiz_form(pages=2)
+    quiz_item = _place(course, quiz, 1)
+    quiz_page = quiz.pages.first()
+
+    topic = _preview_get(
+        content_maintainer, organisation, course, f"item={topic_item.pk}"
+    )
+    quiz = _preview_get(
+        content_maintainer,
+        organisation,
+        course,
+        f"item={quiz_item.pk}&page={quiz_page.pk}",
+    )
+
+    assert (topic.status_code, quiz.status_code) == (200, 200)
+
+
+@pytest.mark.django_db
+def test_a_site_admin_who_is_not_a_content_maintainer_is_refused_a_quiz_preview(
+    site_admin_only: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = _available_course(organisation)
+    quiz_item = _place(course, _quiz_form())
+
+    response = _preview_get(
+        site_admin_only, organisation, course, f"item={quiz_item.pk}"
+    )
+
+    assert response.status_code == 403
+    assert _question_views() == []
+
+
+@pytest.mark.django_db
+def test_a_quiz_view_of_a_course_the_organisation_cannot_use_names_no_organisation(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)["unreached"]
+    quiz_item = _place(course, _quiz_form())
+
+    _preview_get(content_maintainer, organisation, course, f"item={quiz_item.pk}")
+
+    (entry,) = _question_views()
+    assert entry.organisation is None
+
+
+@pytest.mark.django_db
+def test_a_quiz_view_of_an_available_course_keeps_the_organisation(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = _available_course(organisation)
+    quiz_item = _place(course, _quiz_form())
+
+    _preview_get(content_maintainer, organisation, course, f"item={quiz_item.pk}")
+
+    (entry,) = _question_views()
+    assert entry.organisation == organisation

@@ -25,11 +25,14 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.form_engine.models import Form, FormPage, is_quiz
 from freedom_ls.learner_management.capabilities import can_view_course_questions
+from freedom_ls.learner_management.queries import is_course_available_to_organisation
+from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "CourseList",
     "all_collection_items",
     "anchor_withheld",
+    "audit_organisation",
     "course_list_items",
     "find_placement",
     "is_quiz",
@@ -80,6 +83,18 @@ def may_view_questions(request: HttpRequest) -> bool:
     """Whether the viewer may see question detail in the request's organisation."""
     return can_view_course_questions(
         cast(User, request.user), cast(OrganisationScopedRequest, request).organisation
+    )
+
+
+def audit_organisation(request: HttpRequest, course: Course) -> Organisation | None:
+    """The organisation an entry about `course` belongs to. A course the
+    organisation in view cannot use is someone else's, and naming the
+    organisation would show its title in that organisation's log."""
+    organisation = cast(OrganisationScopedRequest, request).organisation
+    return (
+        organisation
+        if is_course_available_to_organisation(course, organisation)
+        else None
     )
 
 

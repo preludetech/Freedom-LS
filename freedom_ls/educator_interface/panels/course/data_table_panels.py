@@ -21,6 +21,7 @@ from freedom_ls.educator_interface.panels.common.registration_actions import (
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
+    works_with_cohorts,
 )
 from freedom_ls.educator_interface.panels.course.actions import (
     DeactivateCourseCohortRegistrationAction,
@@ -46,6 +47,9 @@ class CourseCohortRegistrationsPanel(DataTablePanel):
     data_table = CourseCohortRegistrationDataTable
     table_key = "cohort_registrations"
     refresh_events = (REGISTRATION_CHANGED, COHORT_CHANGED)
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        return super().has_permission(request) and works_with_cohorts(request)
 
     def get_actions(self) -> list[PanelAction]:
         # Deactivate renders per row, not in the footer: the actions cell
@@ -80,6 +84,9 @@ class CourseLearnerRegistrationsPanel(DataTablePanel):
     data_table = CourseLearnerRegistrationDataTable
     table_key = "learner_registrations"
     refresh_events = (REGISTRATION_CHANGED, LEARNER_CHANGED)
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        return super().has_permission(request) and works_with_cohorts(request)
 
     def get_actions(self) -> list[PanelAction]:
         # Deactivate and Reactivate render per row, not in the footer: the

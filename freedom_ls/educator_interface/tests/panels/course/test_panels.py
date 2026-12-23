@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.test import Client
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseCategoryFactory,
@@ -19,6 +22,7 @@ from freedom_ls.educator_interface.panels.course.panels import CourseDetailsPane
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
+    organisation_admin_viewer,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 
@@ -129,3 +133,36 @@ def test_course_details_lesson_count_reads_the_number_of_topics(
         )
 
     assert "Lessons 3" in _course_details_text(staff_client, course)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("panel", ["cohorts", "learners"])
+def test_a_content_maintainers_overview_has_no_registration_panels(
+    content_maintainer: Client, panel: str
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    course.organisations.add(organisation)
+    base = _interface_url(organisation.slug, f"courses/{course.pk}")
+
+    overview = _get_document(content_maintainer, f"{base}/__tabs/overview")
+    response = content_maintainer.get(f"{base}/__tabs/overview/__panels/{panel}")
+
+    assert not overview.cssselect(f"section[data-panel='{panel}']")
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("panel", ["cohorts", "learners"])
+def test_an_organisation_admins_overview_keeps_the_registration_panels(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client], panel: str
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    course.organisations.add(organisation)
+    client = logged_in_client(organisation_admin_viewer(organisation))
+    base = _interface_url(organisation.slug, f"courses/{course.pk}")
+
+    overview = _get_document(client, f"{base}/__tabs/overview")
+
+    assert overview.cssselect(f"section[data-panel='{panel}']")

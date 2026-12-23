@@ -11,14 +11,18 @@ from django.test import Client
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.educator_interface.tests.helpers import (
+    _get_document,
     _get_quick_view,
     _interface_url,
     course_per_reach_row,
     organisation_admin_viewer,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.site_context import site_context
 
 LISTED_AND_DETAIL = [
     ("no_owner", True),
@@ -77,3 +81,77 @@ def test_a_course_quick_view_404s_since_courses_declare_none(role_holder_client)
     )
 
     assert response.status_code == 404
+
+
+def _nav_labels(client: Client, organisation: Organisation) -> list[str]:
+    page = _get_document(client, _interface_url(organisation.slug, "courses"))
+    (nav,) = page.cssselect("#sidebar-nav")
+    return [a.text_content().strip() for a in nav.cssselect("a")]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("row", ["owned", "shared", "held", "unreached"])
+def test_a_content_maintainer_opens_every_course_on_the_site(
+    content_maintainer: Client, row: str
+) -> None:
+    organisation = OrganisationFactory()
+    courses = course_per_reach_row(organisation)
+
+    response = content_maintainer.get(
+        _interface_url(organisation.slug, f"courses/{courses[row].pk}")
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_content_maintainer_opens_a_hidden_course(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory(visibility=CourseVisibility.HIDDEN)
+    course.organisations.add(OrganisationFactory())
+
+    response = content_maintainer.get(
+        _interface_url(organisation.slug, f"courses/{course.pk}")
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_content_maintainer_gets_a_404_for_a_course_on_another_site(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    with site_context(SiteFactory()):
+        foreign = CourseFactory()
+
+    response = content_maintainer.get(
+        _interface_url(organisation.slug, f"courses/{foreign.pk}")
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_the_courses_entry_shows_for_a_content_maintainer(
+    content_maintainer: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    assert "Courses" in _nav_labels(content_maintainer, organisation)
+
+
+@pytest.mark.django_db
+def test_a_site_admin_who_is_not_a_content_maintainer_opens_any_course_on_the_site(
+    site_admin_only: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    courses = course_per_reach_row(organisation)
+
+    response = site_admin_only.get(
+        _interface_url(organisation.slug, f"courses/{courses['unreached'].pk}")
+    )
+
+    assert response.status_code == 200

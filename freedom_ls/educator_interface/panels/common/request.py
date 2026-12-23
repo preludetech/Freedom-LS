@@ -25,6 +25,7 @@ from freedom_ls.organisations.models import Organisation
 __all__ = [
     "OrganisationScopedRequest",
     "OrganisationSectionConfig",
+    "works_with_cohorts",
 ]
 
 
@@ -56,6 +57,17 @@ class OrganisationScopedRequest(HttpRequest):
     works_with_cohorts: bool
     capability_answers: dict[tuple[str, type[Model], object], bool]
     _sees_site_level_entries: bool
+
+
+def works_with_cohorts(request: HttpRequest) -> bool:
+    """Whether the viewer holds view_cohort here, answered once per
+    request because every section without a capability asks."""
+    scoped = cast(OrganisationScopedRequest, request)
+    cached = getattr(scoped, "works_with_cohorts", None)
+    if cached is None:
+        cached = can_on_any(scoped.user, scoped.organisation, VIEW_COHORT)
+        scoped.works_with_cohorts = cached
+    return cached
 
 
 class OrganisationSectionConfig(SectionConfigBase):
@@ -90,19 +102,8 @@ class OrganisationSectionConfig(SectionConfigBase):
         # A section that names no capability is for people who work with the
         # organisation's cohorts; a role that only sees the staff list stops at Staff.
         if cls.view_capability is None:
-            return cls._works_with_cohorts(request)
+            return works_with_cohorts(request)
         return super().is_visible(request)
-
-    @staticmethod
-    def _works_with_cohorts(request: HttpRequest) -> bool:
-        """Whether the viewer holds view_cohort here, answered once per
-        request because every section without a capability asks."""
-        scoped = cast(OrganisationScopedRequest, request)
-        cached = getattr(scoped, "works_with_cohorts", None)
-        if cached is None:
-            cached = can_on_any(scoped.user, scoped.organisation, VIEW_COHORT)
-            scoped.works_with_cohorts = cached
-        return cached
 
     @classmethod
     def get_denied_context(

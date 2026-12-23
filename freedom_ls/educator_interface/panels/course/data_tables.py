@@ -22,6 +22,7 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.panels.common.badges import retired_badge
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
+    works_with_cohorts,
 )
 from freedom_ls.educator_interface.panels.common.tables import (
     _active_status_column,
@@ -139,6 +140,18 @@ class CourseDataTable(DataTable):
         page_obj = super().get_rows(request, queryset, query)
         cls._annotate_total_learner_count(page_obj)
         return page_obj
+
+    # Cohort and learner facts, hidden from a viewer who holds no view_cohort.
+    COHORT_COLUMN_HEADERS = frozenset(
+        {"Interest", "Active Learners", "Active Cohorts", "Cohorts"}
+    )
+
+    @classmethod
+    def get_request_columns(cls, request: HttpRequest) -> list[Column]:
+        columns = cls.get_columns()
+        if works_with_cohorts(request):
+            return columns
+        return [c for c in columns if c.header not in cls.COHORT_COLUMN_HEADERS]
 
     @staticmethod
     def get_columns() -> list[Column]:
