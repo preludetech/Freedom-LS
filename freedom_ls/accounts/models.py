@@ -13,7 +13,8 @@ from django.contrib.auth.models import (
 from django.contrib.sites.models import Site
 from django.core.files.storage import Storage
 from django.db import models
-from django.db.models.functions import Upper
+from django.db.models import Value
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim, Upper
 
 from freedom_ls.base.initials import two_or_one
 from freedom_ls.base.storage import storage_for_alias
@@ -76,6 +77,13 @@ def display_name_for(first_name: str, last_name: str, email: str) -> str:
     if first and last:
         return f"{first} {last}"
     return first or last or email
+
+
+def display_name_expression() -> Trim:
+    """`display_name_for` as a database expression, to order or filter users by
+    the name they show as."""
+    full_name = Trim(Concat(Trim("first_name"), Value(" "), Trim("last_name")))
+    return Trim(Coalesce(NullIf(full_name, Value("")), "email"))
 
 
 def get_profile_picture_storage() -> Storage:

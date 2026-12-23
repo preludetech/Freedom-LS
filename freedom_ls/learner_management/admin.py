@@ -17,11 +17,12 @@ from django.contrib import admin
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
 from django.db.models import Model, QuerySet
+from django.db.models.functions import Lower
 from django.forms import ModelForm
 from django.http import HttpRequest
 
 from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
-from freedom_ls.accounts.models import User
+from freedom_ls.accounts.models import User, display_name_expression
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.role_assignment import (
     assign_role,
@@ -155,7 +156,7 @@ class SiteRoleAssignmentAdmin(SiteAwareModelAdmin):
             user_field = copy.copy(bound.base_fields["user"])
             cast(forms.ModelChoiceField, user_field).queryset = User.objects.filter(
                 site=site, is_active=True
-            ).order_by("first_name", "last_name", "email")
+            ).order_by(Lower(display_name_expression()), Lower("email"))
             bound.base_fields = {**bound.base_fields, "user": user_field}
         return bound
 

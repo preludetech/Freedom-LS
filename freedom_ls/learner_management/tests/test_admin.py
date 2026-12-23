@@ -175,6 +175,27 @@ def test_the_user_field_lists_the_sites_active_users_by_name_and_no_others(
     assert not any("inactive@" in label or "elsewhere@" in label for label in labels)
 
 
+def test_the_user_field_is_alphabetical_by_label_when_a_user_has_no_name(
+    staff_client: Client,
+) -> None:
+    """A user with no name is labelled by email, yet was listed above every named
+    user because the empty first name sorted first. Letter case is ignored."""
+    UserFactory(first_name="zed", last_name="Last", email="order-1@example.com")
+    UserFactory(first_name="", last_name="", email="Mia@order.example.com")
+    UserFactory(first_name="", last_name="bell", email="order-2@example.com")
+    UserFactory(first_name="Abe", last_name="First", email="order-3@example.com")
+
+    form = staff_client.get(reverse(ADD)).context["adminform"].form
+    labels = [label for _, label in form.fields["user"].choices if "order" in label]
+
+    assert labels == [
+        "Abe First (order-3@example.com)",
+        "bell (order-2@example.com)",
+        "Mia@order.example.com (Mia@order.example.com)",
+        "zed Last (order-1@example.com)",
+    ]
+
+
 def test_a_posted_role_is_ignored_and_the_row_is_a_content_maintainer(
     staff_client: Client,
 ) -> None:
