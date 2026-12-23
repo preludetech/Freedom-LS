@@ -166,20 +166,26 @@ def test_educator_manages_cohorts_and_learners(
     assign_perm("freedom_ls_learner_management.change_cohort", educator_user, created)
     assign_perm("freedom_ls_learner_management.delete_cohort", educator_user, created)
 
-    # Rename it in the Settings tab's name field: no dialog opens, the
-    # heading and tab title update, and the refreshed field holds the name.
+    # Rename it from the button beside its name, on the Settings tab, on a
+    # computer and on a phone: the heading and tab title change without a
+    # reload, and focus stays on Edit.
     page.goto(
         interface_url(
             live_server, organisation_a.slug, f"cohorts/{created.pk}/__tabs/settings"
         )
     )
-    settings = page.locator("section[data-panel='name']")
-    settings.get_by_label("Name").fill("New Name")
-    settings.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#instance-title")).to_have_text("New Name")
-    expect(page).to_have_title(re.compile(r"^New Name — "))
-    expect(modal).to_be_hidden()
-    expect(settings.get_by_label("Name")).to_have_value("New Name")
+    edit = page.get_by_role("link", name="Edit cohort name")
+    for viewport, new_name in ((_DESKTOP, "Desk Name"), (_PHONE, "New Name")):
+        page.set_viewport_size(viewport)
+        edit.click()
+        modal.get_by_label("Name").fill(new_name)
+        modal.get_by_role("button", name="Save", exact=True).click()
+        expect(modal).to_be_hidden()
+        expect(page.locator("#instance-title")).to_have_text(new_name)
+        expect(page).to_have_title(re.compile(rf"^{new_name} — "))
+        expect(edit).to_be_focused()
+        assert_no_horizontal_overflow(page)
+    page.set_viewport_size(_DESKTOP)
 
     # Learner quick view.
     page.goto(interface_url(live_server, organisation_a.slug, "learners"))

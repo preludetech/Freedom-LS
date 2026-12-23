@@ -1,4 +1,4 @@
-"""The cohort's details, course completion, name, staff and status panels."""
+"""The cohort's details, course completion, staff and status panels."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
-from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
+from panel_framework.panels import InstanceDetailsPanel, Panel
 
 from django.db.models import Q
 from django.http import HttpRequest
@@ -18,10 +18,8 @@ from freedom_ls.educator_interface.events import (
     REGISTRATION_CHANGED,
     STAFF_CHANGED,
 )
-from freedom_ls.educator_interface.forms import CohortForm
 from freedom_ls.educator_interface.panels.cohort.actions import (
     DeleteEmptyCohortAction,
-    EditCohortAction,
     cohort_not_empty_sentence,
     cohort_state_actions,
 )
@@ -56,7 +54,6 @@ from freedom_ls.learner_progress.models import CourseProgress
 __all__ = [
     "CohortCourseCompletionPanel",
     "CohortDetailsPanel",
-    "CohortNamePanel",
     "CohortStaffPanel",
     "CohortStatusPanel",
     "CourseCompletion",
@@ -207,30 +204,6 @@ class CohortCourseCompletionPanel(Panel):
                 owner = registration_for_restart[restart_id]
             completed_by_registration[owner].append(completed_time is not None)
         return completed_by_registration
-
-
-class CohortNamePanel(FormPanel):
-    """The cohort's name as a field with Save, posted inline to the edit
-    action. Hidden when the edit action is not available, as on an inactive
-    cohort."""
-
-    title = "Name"
-    capability = CHANGE_COHORT
-    refresh_events = (COHORT_CHANGED,)
-
-    def get_actions(self) -> list[PanelAction]:
-        cohort = cast(Cohort, self.instance)
-        return [
-            EditCohortAction(
-                form_class=CohortForm,
-                form_title=f"Edit {cohort}",
-                instance=cohort,
-                success_events=(COHORT_CHANGED,),
-            )
-        ]
-
-    def is_shown(self) -> bool:
-        return super().is_shown() and bool(self.available_actions)
 
 
 class CohortStaffPanel(Panel):

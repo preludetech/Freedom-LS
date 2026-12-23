@@ -22,7 +22,6 @@ from freedom_ls.educator_interface.panels.cohort.data_table_panels import (
 from freedom_ls.educator_interface.panels.cohort.panels import (
     CohortCourseCompletionPanel,
     CohortDetailsPanel,
-    CohortNamePanel,
     CohortStaffPanel,
     CohortStatusPanel,
 )
@@ -42,13 +41,12 @@ __all__ = [
 
 
 class CohortSettingsStack(PanelStack):
-    """The cohort's Settings tab: one panel per job, so the name, the staff
-    and the cohort's status each have their own card."""
+    """The cohort's Settings tab: one panel per job, so the staff and the
+    cohort's status each have their own card."""
 
     title = "Settings"
     refresh_events = (COHORT_CHANGED,)
     children = {
-        "name": CohortNamePanel,
         "staff": CohortStaffPanel,
         "status": CohortStatusPanel,
     }
@@ -84,20 +82,23 @@ class CohortInstanceView(InstanceView):
         return inactive_badge(cast(Cohort, self.instance).is_active)
 
     def get_actions(self) -> list[PanelAction]:
-        # The actions keep their instance-level URLs; the Settings tab draws
-        # their triggers, so the header draws none. The instance already
-        # carries its own organisation, so the success URL needs nothing
-        # from the request.
-        cohort = cast(Cohort, self.instance)
-        return [
-            EditCohortAction(
-                form_class=CohortForm,
-                form_title=f"Edit {cohort}",
-                instance=cohort,
-                success_events=(COHORT_CHANGED,),
-            ),
-            *cohort_state_actions(),
-        ]
+        # The actions keep their instance-level URLs.
+        return [self._edit_action(), *cohort_state_actions()]
+
+    def get_title_actions(self) -> list[PanelAction]:
+        return [self._edit_action()]
 
     def get_header_actions(self) -> list[PanelAction]:
+        # The Settings tab draws the state actions' triggers.
         return []
+
+    def _edit_action(self) -> EditCohortAction:
+        # The instance already carries its own organisation, so the success
+        # URL needs nothing from the request.
+        cohort = cast(Cohort, self.instance)
+        return EditCohortAction(
+            form_class=CohortForm,
+            form_title=f"Edit {cohort}",
+            instance=cohort,
+            success_events=(COHORT_CHANGED,),
+        )

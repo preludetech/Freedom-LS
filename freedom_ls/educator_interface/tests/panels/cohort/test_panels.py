@@ -457,10 +457,8 @@ def test_a_cohort_admin_sees_the_staff_section_alone_on_the_settings_tab(
     assert f"{page}/__panels/staff/__actions/add_staff_member" in _staff_triggers(
         _staff_section(document)
     )
-    assert not document.cssselect("form[hx-post$='/__actions/edit']")
     assert "Deactivating stops" not in document.text_content()
     assert not document.cssselect("section[data-panel='status']")
-    assert not document.cssselect("section[data-panel='name']")
 
 
 @pytest.mark.django_db

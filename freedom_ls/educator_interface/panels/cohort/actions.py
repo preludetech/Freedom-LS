@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import cast
 
 from panel_framework.actions import (
-    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     DeleteAction,
     EditAction,
@@ -135,27 +134,12 @@ class RequiresActiveCohortMixin(RequiresActiveRecordMixin):
 
 
 class EditCohortAction(RequiresActiveCohortMixin, EditAction):
-    """The cohort's name, a field on the Settings tab's Name panel rather than a
-    dialog, offered only while the cohort is active. The panel includes the
-    form on first render; a 422 re-renders the form in place, and a save
-    answers 200 with a toast so the panel's own cohortChanged refresh shows
-    the new name.
-    """
+    """The cohort's name, edited in a dialog opened from beside the page's
+    title, and offered only while the cohort is active."""
 
+    accessible_name = "Edit cohort name"
     blocked_phrase = "change its name"
-    renders_in_footer = False
-    template_name = INLINE_FORM_TEMPLATE
-    inline_form_id = "cohort-name-form"
-    autofocus_first_field = False
     success_message = "Name saved"
-
-    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
-        # The form targets itself, so the inactive-cohort notice is
-        # retargeted at the dialog, where every other refusal shows.
-        response = super().refuse_inactive(ctx)
-        response["HX-Retarget"] = "#app-modal-body"
-        response["HX-Reswap"] = "innerHTML"
-        return response
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         old_name = str(form.initial["name"])

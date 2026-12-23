@@ -8,8 +8,8 @@ what only a browser shows:
 - deactivating then reactivating through the native #app-modal re-renders
   the page in full, header badge and state button included, with no failing
   request along the way;
-- saving a rename updates the title, leaves no modal open and keeps focus on
-  the name field.
+- saving a rename updates the title, leaves no modal open and returns focus
+  to Edit.
 """
 
 from __future__ import annotations
@@ -110,17 +110,13 @@ def test_cohort_settings_tab_flow(
     assert failed == []
 
     # Rename.
-    name_panel = page.locator("section[data-panel='name']")
-    name_panel.get_by_label("Name").fill("New Name")
-    name_panel.get_by_role("button", name="Save", exact=True).click()
+    edit = page.get_by_role("link", name="Edit cohort name")
+    edit.click()
+    modal.get_by_label("Name").fill("New Name")
+    modal.get_by_role("button", name="Save", exact=True).click()
 
     expect(page.locator("#instance-title")).to_have_text("New Name")
     expect(modal).to_be_hidden()
-    expect(name_panel.get_by_label("Name")).to_have_value("New Name")
-    expect(
-        name_panel.get_by_label("Name"), "focus left the name field after saving"
-    ).to_be_focused()
-    assert page.evaluate(
-        "document.activeElement !== null && document.activeElement !== document.body"
-    ), "focus dropped to <body> after saving the rename"
+    expect(edit, "focus not returned to Edit after saving").to_be_focused()
+    page.wait_for_load_state("networkidle")
     assert failed == [], "a request failed during the rename"

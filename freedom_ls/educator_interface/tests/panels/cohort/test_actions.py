@@ -660,38 +660,36 @@ def test_renaming_a_cohort_onto_a_sibling_name_answers_422_and_keeps_the_name(
     assert response.status_code == 422
     assert "Another cohort already has this name." in response.content.decode()
     assert cohort.name == "Year 11 Science"
-    # The 422 is the inline form itself, holding what was typed, not a dialog.
+    # The 422 is the dialog again, holding what was typed.
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (form,) = document.cssselect("form#cohort-name-form")
-    assert form.cssselect("input[name=name]")[0].get("value") == "Year 10 Science"
-    assert not document.cssselect("header")
+    assert _dialog_title(document) == "Edit Year 11 Science"
+    assert document.cssselect("input[name=name]")[0].get("value") == "Year 10 Science"
 
 
 @pytest.mark.django_db
-def test_the_rename_fragment_is_the_inline_form_holding_the_current_name(
+def test_the_rename_dialog_holds_the_current_name_and_a_save_button(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
 
-    response = staff_client.get(
-        _cohort_url(organisation, cohort, "/__actions/edit"), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _cohort_url(organisation, cohort, "/__actions/edit")
     )
 
-    assert response.status_code == 200
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (form,) = document.cssselect("form#cohort-name-form")
-    (name,) = form.cssselect("input[name=name]")
+    assert _dialog_title(document) == "Edit Year 11 Science"
+    (name,) = document.cssselect("input[name=name]")
     assert name.get("value") == "Year 11 Science"
-    assert name.get("autofocus") is None
+    (submit,) = document.cssselect("footer button[type=submit]")
+    assert " ".join(submit.text_content().split()).startswith("Save")
 
 
 @pytest.mark.django_db
 def test_an_empty_cohort_name_shows_the_bare_message_as_an_announced_field_error(
     staff_client: Client,
 ) -> None:
-    """A field error in the inline form used to repeat the field's label, carry
-    no role and leave the input unlinked from it."""
+    """A field error used to repeat the field's label, carry no role and leave
+    the input unlinked from it."""
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
 
@@ -702,36 +700,36 @@ def test_an_empty_cohort_name_shows_the_bare_message_as_an_announced_field_error
     )
 
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (name,) = document.cssselect("form#cohort-name-form input[name=name]")
-    (error,) = document.cssselect("form#cohort-name-form [role=alert]:not([hidden])")
+    (name,) = document.cssselect("input[name=name]")
     assert response.status_code == 422
+    (error,) = [
+        element
+        for element in document.cssselect("[role=alert]:not([hidden])")
+        if element.get("id") == name.get("aria-describedby")
+    ]
     assert error.text_content().strip() == "This field is required."
-    assert error.get("id")
-    assert name.get("aria-describedby") == error.get("id")
     assert name.get("aria-invalid") == "true"
-    assert not document.cssselect("[data-error-summary]")
 
 
 @pytest.mark.django_db
-def test_an_inline_form_field_without_an_error_is_neither_invalid_nor_described(
+def test_a_name_field_without_an_error_is_neither_invalid_nor_described(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
 
-    response = staff_client.get(
-        _cohort_url(organisation, cohort, "/__actions/edit"), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _cohort_url(organisation, cohort, "/__actions/edit")
     )
 
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (name,) = document.cssselect("form#cohort-name-form input[name=name]")
+    (name,) = document.cssselect("input[name=name]")
     assert name.get("aria-invalid") is None
     assert name.get("aria-describedby") is None
     assert not document.cssselect("[role=alert]:not([hidden])")
 
 
 @pytest.mark.django_db
-def test_a_rename_answers_200_with_the_new_title_for_the_page(
+def test_a_rename_closes_the_dialog_and_sends_the_new_title_for_the_page(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -746,13 +744,12 @@ def test_a_rename_answers_200_with_the_new_title_for_the_page(
     assert response.status_code == 200
     trigger = json.loads(response["HX-Trigger"])
     assert COHORT_CHANGED in trigger
+    assert "closeModal" in trigger
     assert trigger["instanceTitleChanged"]["title"] == "Year 12 Science"
 
 
 @pytest.mark.django_db
-def test_a_rename_carries_a_toast_and_leaves_the_form_in_place(
-    staff_client: Client,
-) -> None:
+def test_a_rename_carries_a_toast(staff_client: Client) -> None:
     """A rename used to answer 204, which htmx drops with its body, so the
     success toast never appeared."""
     organisation = OrganisationFactory()
@@ -765,7 +762,9 @@ def test_a_rename_carries_a_toast_and_leaves_the_form_in_place(
     )
 
     assert response["HX-Reswap"] == "none"
-    assert "toast-region-polite" in response.content.decode()
+    content = response.content.decode()
+    assert "toast-region-polite" in content
+    assert "Name saved" in content
 
 
 @pytest.mark.django_db
@@ -1034,19 +1033,6 @@ def test_not_empty_sentence_is_empty_for_an_empty_cohort(
 
 
 @pytest.mark.django_db
-def test_an_inactive_cohorts_settings_tab_renders_no_rename_form(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 0, is_active=False)
-
-    response = staff_client.get(_cohort_url(organisation, cohort, "/__tabs/settings"))
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert not document.cssselect("form#cohort-name-form")
-
-
-@pytest.mark.django_db
 def test_editing_an_inactive_cohort_answers_422_with_the_inactive_fragment(
     staff_client: Client,
 ) -> None:
@@ -1062,9 +1048,6 @@ def test_editing_an_inactive_cohort_answers_422_with_the_inactive_fragment(
     assert response.status_code == 422
     assert "to change its name." in " ".join(response.content.decode().split())
     assert "Old group is inactive" in response.content.decode()
-    # The form targets itself, so the notice is sent to the dialog instead.
-    assert response["HX-Retarget"] == "#app-modal-body"
-    assert response["HX-Reswap"] == "innerHTML"
 
 
 def _all_subclasses(cls: type) -> set[type]:

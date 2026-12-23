@@ -89,8 +89,7 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
 
 class LearnerNamePanel(FormPanel):
     """The learner's first and last name as fields with Save, posted inline
-    to the edit action, as the cohort's Name panel is. Shown only to someone
-    who may change the name."""
+    to the edit action. Shown only to someone who may change the name."""
 
     model = Learner
     title = "Name"

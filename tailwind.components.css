@@ -329,6 +329,11 @@
             height: 2.75rem;
             translate: 0 -50%;
         }
+        /* A link button has no fill and often a one-word label, such as
+         * "Edit", which alone is narrower than a finger. */
+        .btn-link {
+            min-width: 2.75rem;
+        }
     }
 
     /* A dialog footer's buttons are small below md like every other button,

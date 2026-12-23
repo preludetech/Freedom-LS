@@ -13,12 +13,17 @@ from django.contrib.sites.models import Site
 from django.test import Client
 
 from freedom_ls.educator_interface.events import COHORT_CHANGED
+from freedom_ls.educator_interface.panels.cohort.instance_view import (
+    CohortSettingsStack,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
     _cohort_page,
     _get_document,
     _header_of,
     _interface_url,
+    _organisation_admin_on,
+    _site_admin_client,
 )
 from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedPanel,
@@ -93,25 +98,90 @@ def test_the_learners_tab_count_excludes_a_removed_member(staff_client: Client) 
     assert nav.cssselect("a")[1].text_content().split() == ["Learners", "1"]
 
 
+def _edit_triggers(header: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return list(header.cssselect("a[aria-haspopup='dialog'][hx-get]"))
+
+
 @pytest.mark.django_db
-def test_cohort_page_actions_sit_in_the_page_header_not_the_details_card(
-    staff_client: Client,
+@pytest.mark.parametrize("tab", ["", "/__tabs/settings"])
+@pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
+def test_the_header_offers_edit_beside_the_cohort_name_on_every_tab(
+    mock_site_context: Site,
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    role: str,
+    tab: str,
 ) -> None:
     organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    client = (
+        _site_admin_client(mock_site_context, logged_in_client)
+        if role == "site_admin"
+        else logged_in_client(_organisation_admin_on(organisation))
+    )
     page_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
 
-    document = _get_document(staff_client, page_url)
+    document = _get_document(client, f"{page_url}{tab}")
 
-    (heading,) = document.cssselect("#instance-title")
-    header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
-    assert not header.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    (trigger,) = _edit_triggers(_header_of(document))
+    assert trigger.text_content().strip() == "Edit"
+    assert trigger.get("aria-label") == "Edit cohort name"
+    assert trigger_url(trigger) == f"{page_url}/__actions/edit"
+
+
+@pytest.mark.django_db
+def test_the_header_offers_a_cohort_viewer_no_edit(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    grantor = LearnerFactory(user__superuser=True).user
+    educator = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(grantor, educator, "cohort_viewer", cohort)
+
+    document = _cohort_page(logged_in_client(educator), cohort)
+
+    assert _edit_triggers(_header_of(document)) == []
+
+
+@pytest.mark.django_db
+def test_an_inactive_cohorts_header_offers_no_edit(staff_client: Client) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
+
+    document = _cohort_page(staff_client, cohort)
+
+    assert _edit_triggers(_header_of(document)) == []
+
+
+@pytest.mark.django_db
+def test_cohort_page_actions_stay_out_of_the_details_card(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+
+    document = _cohort_page(staff_client, cohort)
+
     (details_panel,) = document.cssselect("section[data-panel='details']")
     assert not details_panel.cssselect("footer")
     assert not details_panel.cssselect("a[aria-haspopup='dialog'][hx-get]")
 
+
+@pytest.mark.django_db
+def test_settings_keeps_staff_status_and_contributed_panels_and_has_no_name_form(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    page_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
+
     settings = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
+    panels = [
+        section.get("data-panel")
+        for section in settings.cssselect("[data-tab-set] section[data-panel]")
+    ]
+    assert panels[:2] == ["staff", "status"]
+    assert panels == list(CohortSettingsStack.children)
+    assert not settings.cssselect("form[hx-post$='/__actions/edit']")
     triggers = {
         trigger_url(button)
         for button in settings.cssselect("a[aria-haspopup='dialog'][hx-get]")
@@ -119,15 +189,6 @@ def test_cohort_page_actions_sit_in_the_page_header_not_the_details_card(
     assert (
         f"{page_url}/__tabs/settings/__panels/status/__actions/deactivate" in triggers
     )
-    assert f"{page_url}/__tabs/settings/__panels/name/__actions/edit" not in triggers
-    (form,) = settings.cssselect("form#cohort-name-form")
-    assert (
-        form.get("hx-post")
-        == f"{page_url}/__tabs/settings/__panels/name/__actions/edit"
-    )
-    (name,) = form.cssselect("input[name=name]")
-    assert name.get("value") == "Evening group"
-    assert name.get("autofocus") is None
     assert all(
         "btn-sm" in button.get("class").split()
         for button in settings.cssselect("section[data-panel='status'] footer .btn")
@@ -171,11 +232,12 @@ def test_settings_tab_answers_404_for_a_cohort_viewer(
 
 
 @pytest.mark.django_db
-def test_an_active_cohort_header_has_no_badge_no_stats_and_no_buttons(
+def test_an_active_cohort_header_has_no_badge_no_stats_and_only_edit(
     staff_client: Client,
 ) -> None:
     """Active is the default, the tabs already count learners and courses, and
-    the actions live in Settings, so the header is the name and the tabs."""
+    the state actions live in Settings, so the header is the name, Edit and
+    the tabs."""
     cohort = CohortFactory(organisation=OrganisationFactory())
     _add_member(cohort)
 
@@ -183,7 +245,8 @@ def test_an_active_cohort_header_has_no_badge_no_stats_and_no_buttons(
 
     assert "Active" not in header.text_content()
     assert "Learners" not in header.text_content()
-    assert not header.cssselect(".btn")
+    (button,) = header.cssselect(".btn")
+    assert button.get("aria-label") == "Edit cohort name"
 
 
 @pytest.mark.django_db
