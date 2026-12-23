@@ -6,9 +6,12 @@ markdown. A quiz comment the viewer may not read shows a notice in place of the
 quote, text and replies, and has no box. The body's global hx-headers carries
 the CSRF token. With status_oob set, as in an action's answer, it also sends the
 status in the facts above, swapped out of band.
+The quick view knows a box that swaps itself by the id quick-view-message-box
+and its text by the name body: with other names it asks about discarding text
+that was already sent.
 {% endcomment %}
 {% if status_oob %}{% include "educator_interface/partials/content_comment_status.html" with comment=comment oob=True only %}{% endif %}
-<div id="content-comment-thread" class="flex flex-col gap-4" data-testid="content-comment-thread">
+<div id="quick-view-message-box" class="flex flex-col gap-4" data-testid="content-comment-thread">
     <article class="flex flex-col gap-2">
         {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}
         {% if withheld %}
@@ -40,16 +43,16 @@ status in the facts above, swapped out of band.
     {% endif %}
     {% if not withheld %}
         <form x-data="unsentText"
-              hx-target="#content-comment-thread"
+              hx-target="#quick-view-message-box"
               hx-swap="outerHTML"
               aria-label="Reply or resolve"
               class="flex flex-col gap-2">
             <input type="hidden" name="comment" value="{{ comment.pk }}">
             {% if conflict %}<c-panel-callout tone="warning">{{ conflict }}</c-panel-callout>{% endif %}
             {% include "panel_framework/partials/request_error.html" only %}
-            <label for="{{ box.text.id_for_label }}" class="sr-only">{{ box_label }}</label>
-            {{ box.text }}
-            {% include "panel_framework/partials/field_error.html" with field=box.text extra_class="text-sm" only %}
+            <label for="{{ box.body.id_for_label }}" class="sr-only">{{ box_label }}</label>
+            {{ box.body }}
+            {% include "panel_framework/partials/field_error.html" with field=box.body extra_class="text-sm" only %}
             <p class="text-sm text-muted">Everyone who can comment on this course can read what you write.</p>
             <div class="flex justify-end gap-2">
                 {% if comment.status == "resolved" %}

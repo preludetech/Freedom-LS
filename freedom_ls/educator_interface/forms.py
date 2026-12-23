@@ -128,7 +128,7 @@ class TriageBoxForm(forms.Form):
 
     use_required_attribute = False
 
-    text = forms.CharField(
+    body = forms.CharField(
         required=False,
         max_length=TEXT_LENGTH,
         widget=LineBreakNormalisingTextarea(attrs={"rows": 3}),

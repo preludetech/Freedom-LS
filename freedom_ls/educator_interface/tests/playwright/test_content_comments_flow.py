@@ -23,7 +23,7 @@ from freedom_ls.content_comments.factories import (
     ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.models import ContentComment
-from freedom_ls.content_comments.services import resolve_comment
+from freedom_ls.content_comments.services import reopen_comment, resolve_comment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -861,3 +861,41 @@ def test_leaving_a_quick_view_with_an_unsent_note_asks_first(
     expect(drawer.get_by_role("textbox")).to_have_value("Half a note")
     assert asked == ["beforeunload"]
     expect(page).to_have_url(list_url)
+
+
+def test_closing_a_quick_view_asks_only_while_a_note_is_unsent(
+    live_server: LiveServer,
+    open_preview: Callable[[], Page],
+    course: Course,
+    educator_user: AbstractBaseUser,
+) -> None:
+    assign_site_role(cast(User, educator_user), "content_maintainer")
+    comment = ContentCommentFactory(
+        course=course, anchor=Topic.objects.get(title="Letters")
+    )
+    page = open_preview()
+    list_url = interface_url(live_server, "org-a", "content-comments")
+    page.goto(list_url)
+    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    drawer = page.locator("#quick-view")
+    prompt = drawer.locator("[data-discard-prompt]")
+    box = drawer.get_by_role("textbox")
+
+    box.click()
+    page.keyboard.type("Fixed in the new draft.")
+    drawer.get_by_role("button", name="Resolve").click()
+    expect(drawer.get_by_role("button", name="Reopen")).to_be_visible()
+    expect(box).to_have_value("")
+    page.keyboard.press("Escape")
+    expect(prompt).to_be_hidden()
+    expect(drawer).to_be_hidden()
+
+    page.goto(f"{list_url}?content_comments-status=resolved")
+    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    box.click()
+    page.keyboard.type("Not quite right.")
+    reopen_comment(comment=comment, changed_by=cast(User, educator_user), note="")
+    drawer.get_by_role("button", name="Reopen").click()
+    expect(drawer).to_contain_text("Someone else has already reopened this comment.")
+    page.keyboard.press("Escape")
+    expect(prompt).to_be_visible()

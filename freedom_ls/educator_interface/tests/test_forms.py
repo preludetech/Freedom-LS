@@ -486,10 +486,10 @@ def test_a_reply_longer_than_the_limit_is_refused() -> None:
 
 
 def test_a_triage_box_longer_than_the_limit_is_refused() -> None:
-    form = TriageBoxForm(data={"text": "x" * 4001})
+    form = TriageBoxForm(data={"body": "x" * 4001})
 
-    assert "text" in form.errors
+    assert "body" in form.errors
 
 
 def test_an_empty_triage_box_is_valid() -> None:
-    assert TriageBoxForm(data={"text": ""}).is_valid()
+    assert TriageBoxForm(data={"body": ""}).is_valid()

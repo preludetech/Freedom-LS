@@ -64,7 +64,7 @@ def comment_thread_context(
     withheld = is_withheld(request, comment)
     box = form or TriageBoxForm()
     resolved = comment.status == ContentComment.Status.RESOLVED
-    box.fields["text"].widget.attrs["placeholder"] = (
+    box.fields["body"].widget.attrs["placeholder"] = (
         "Write a note to reopen with (optional)"
         if resolved
         else "Write a reply, or a note to resolve with"

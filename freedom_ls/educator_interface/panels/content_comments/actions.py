@@ -155,7 +155,7 @@ class _CommentThreadAction(PanelAction):
         except CommentStatusConflict:
             return self.conflict_response(ctx, comment, form)
         except ValidationError as error:
-            form.add_error("text", error.messages)
+            form.add_error("body", error.messages)
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.thread_response(ctx, comment)
 
@@ -170,9 +170,9 @@ class ReplyToCommentFromListAction(_CommentThreadAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         comment = self.get_row_object(ctx)
         form = TriageBoxForm(ctx.request.POST)
-        text = form.cleaned_data["text"] if form.is_valid() else ""
+        text = form.cleaned_data["body"] if form.is_valid() else ""
         if form.is_valid() and not text:
-            form.add_error("text", form.fields["text"].error_messages["required"])
+            form.add_error("body", form.fields["body"].error_messages["required"])
         if form.errors:
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.change_status(
@@ -197,9 +197,9 @@ class ResolveCommentAction(_CommentThreadAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         comment = self.get_row_object(ctx)
         form = TriageBoxForm(ctx.request.POST)
-        note = form.cleaned_data["text"] if form.is_valid() else ""
+        note = form.cleaned_data["body"] if form.is_valid() else ""
         if form.is_valid() and not note:
-            form.add_error("text", "Write a note to resolve this comment.")
+            form.add_error("body", "Write a note to resolve this comment.")
         if form.errors:
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.change_status(
@@ -232,6 +232,6 @@ class ReopenCommentAction(_CommentThreadAction):
             lambda: reopen_comment(
                 comment=comment,
                 changed_by=cast(User, ctx.request.user),
-                note=form.cleaned_data["text"],
+                note=form.cleaned_data["body"],
             ),
         )

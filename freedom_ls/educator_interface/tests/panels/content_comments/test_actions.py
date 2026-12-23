@@ -77,7 +77,7 @@ def _reply(
     )
     return cast(
         HttpResponse,
-        client.post(url, {"comment": str(comment.pk), "text": text}, **headers),
+        client.post(url, {"comment": str(comment.pk), "body": text}, **headers),
     )
 
 
@@ -107,7 +107,7 @@ def test_the_answer_is_the_thread_with_the_new_reply(
         content_maintainer, organisation, comment, "Fixed.", **HTMX
     ).content.decode()
 
-    assert ['id="content-comment-thread"' in content, "Fixed." in content] == [
+    assert ['id="quick-view-message-box"' in content, "Fixed." in content] == [
         True,
         True,
     ]
@@ -203,7 +203,7 @@ def _act(
     url = _interface_url(organisation.slug, f"content-comments/__actions/{action}")
     return cast(
         HttpResponse,
-        client.post(url, {"comment": str(comment.pk), "text": text}, **headers),
+        client.post(url, {"comment": str(comment.pk), "body": text}, **headers),
     )
 
 
