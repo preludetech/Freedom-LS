@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 4a6d767e7
+captured: 817cabc62
 ---
 
 # How to set a minimum learning time
@@ -115,7 +115,7 @@ passed. Learning time is only recorded on a course that sets a minimum somewhere
 On a topic with a minimum, **Next** is pale and off. **Time left** beside it counts down as the
 learner works.
 
-![The topic Assessing a Load. At the bottom, Time left 0:21 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
+![The topic Assessing a Load. At the bottom, Time left 0:22 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
 
 *As Mina Park (learner): a topic with a 1-minute minimum.*
 

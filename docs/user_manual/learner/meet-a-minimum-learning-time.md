@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
   - freedom_ls/learner_interface/presence.py
-captured: 4a6d767e7
+captured: 817cabc62
 ---
 
 # How to meet a minimum learning time
@@ -37,7 +37,7 @@ have spent it:
 - a quiz's **Start Form** stays pale and off
 
 The time you still need shows beside the button. On a page, it counts down as you work, such as
-**Time left 0:21**. The button opens when the countdown ends. A quiz shows the time left in whole
+**Time left 0:22**. The button opens when the countdown ends. A quiz shows the time left in whole
 minutes.
 
 A quiz that ends a part of the course can wait on two minimums: the part's and the whole
@@ -64,7 +64,7 @@ back until it is met.
    on this page. **Next** is pale and off until then. Your organisation's logo and name
    appear above the **Course outline**.
 
-   ![The topic Assessing a Load. At the bottom, Time left 0:21 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
+   ![The topic Assessing a Load. At the bottom, Time left 0:22 and a pale Next button are outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
 
    *As Mina Park: the page counts down the time left.*
 
