@@ -29,6 +29,7 @@ from django.db import DatabaseError
 from django.db.models import Model, Q, QuerySet
 from django.utils import timezone
 
+from freedom_ls.content_engine.content_repo_saves import close_stalled_saves
 from freedom_ls.deadlines.sweeps import send_deadline_reminders
 from freedom_ls.deployment.config import config
 from freedom_ls.form_engine.sweeps import complete_expired_sittings
@@ -293,9 +294,9 @@ SWEEP_FAILURES = (CommandError, DatabaseError)
 
 
 def run_housekeeping_sweeps() -> HousekeepingOutcome:
-    """Run both sweeps, the late-task check, the orphan reap, the mail sweeps and
-    the referral tracking prunes, the expired sitting sweep, the away sitting
-    sweep and the deadline reminder sweep.
+    """Run both sweeps, the late-task check, the orphan reap, the stalled content
+    repo save sweep, the mail sweeps and the referral tracking prunes, the expired
+    sitting sweep, the away sitting sweep and the deadline reminder sweep.
 
     The mail sweeps enqueue outgoing email that is past due and re-drive email a
     dead worker left in sending. The prune deletes old
@@ -391,6 +392,30 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
                 f"{reaped_reports.left_running} orphaned cohort report(s) could not "
                 f"be closed and are still RUNNING."
             )
+
+    # A stalled save is the one save its site is allowed to have in flight, so
+    # it blocks every other until it is closed.
+    try:
+        closed_saves = close_stalled_saves(timezone.now())
+    except DatabaseError as exc:
+        sentry_sdk.capture_exception(exc)
+        sweep_failures.append(f"stalled content repo save sweep failed: {exc}")
+    else:
+        for save in closed_saves:
+            # A constant message, so every stalled save groups into one recurring
+            # Sentry issue. What varies per row rides on the scope.
+            with sentry_sdk.new_scope() as scope:
+                scope.set_extra("save_id", str(save.pk))
+                scope.set_extra("content_repo_id", str(save.content_repo_id))
+                scope.set_extra("site_id", str(save.site_id))
+                # The returned rows are as they were read, before the close.
+                scope.set_extra("closed_from_status", save.status)
+                sentry_sdk.capture_message(
+                    "A content repo save stalled and has been marked failed. "
+                    "It was not retried."
+                )
+        if closed_saves:
+            notes.append(f"Closed {len(closed_saves)} stalled content repo save(s).")
 
     try:
         previews_deleted = delete_stale_previews()

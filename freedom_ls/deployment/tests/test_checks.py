@@ -692,6 +692,7 @@ HOUSEKEEPING_WINDOWS = (
     "HOUSEKEEPING_STUCK_EMAIL_MAX_AGE_SECONDS",
     "HOUSEKEEPING_ORPHANED_TASK_MAX_AGE_SECONDS",
     "HOUSEKEEPING_ORPHANED_REPORT_MAX_AGE_SECONDS",
+    "HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS",
 )
 TASK_CEILING_2130 = {
     "WORKER_MAX_TASK_SECONDS": 1800,
@@ -721,6 +722,15 @@ def test_housekeeping_windows_above_the_task_ceiling_return_no_errors() -> None:
     assert errors == []
 
 
+def test_housekeeping_windows_at_the_task_ceiling_return_no_errors() -> None:
+    with override_settings(**TASK_CEILING_2130):
+        ceiling = task_ceiling_seconds()
+        with override_settings(**dict.fromkeys(HOUSEKEEPING_WINDOWS, ceiling)):
+            errors = check_housekeeping_windows_cover_task_ceiling()
+
+    assert errors == []
+
+
 @pytest.mark.parametrize("window", HOUSEKEEPING_WINDOWS)
 def test_one_housekeeping_window_below_the_task_ceiling_returns_one_e008_naming_it(
     window: str,
@@ -740,4 +750,4 @@ def test_raising_the_task_ceiling_past_every_window_returns_an_e008_for_each() -
     ):
         errors = check_housekeeping_windows_cover_task_ceiling()
 
-    assert [error.id for error in errors] == ["freedom_ls_deployment.E008"] * 3
+    assert [error.id for error in errors] == ["freedom_ls_deployment.E008"] * 4

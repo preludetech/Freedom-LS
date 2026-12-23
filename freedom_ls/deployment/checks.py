@@ -33,10 +33,11 @@ E007 — Retired. It moved to the mail app as freedom_ls_mail.E001 along with th
        queueing email backend. Do not reuse the number: a downstream silencing
        freedom_ls_deployment.E007 would end up silencing something else.
 E008 — A housekeeping window (HOUSEKEEPING_STUCK_EMAIL_MAX_AGE_SECONDS,
-       HOUSEKEEPING_ORPHANED_TASK_MAX_AGE_SECONDS or
-       HOUSEKEEPING_ORPHANED_REPORT_MAX_AGE_SECONDS) is below the longest a worker
-       can hold a task, so housekeeping would act on work a live worker is still
-       doing. One error per window. Runs only under ``manage.py check --deploy``.
+       HOUSEKEEPING_ORPHANED_TASK_MAX_AGE_SECONDS,
+       HOUSEKEEPING_ORPHANED_REPORT_MAX_AGE_SECONDS or
+       HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS) is below the longest
+       a worker can hold a task, so housekeeping would act on work a live worker is
+       still doing. One error per window. Runs only under ``manage.py check --deploy``.
 W001 — SENTRY_DSN is set but SENTRY_RELEASE is blank, so Sentry events would
        ship untagged.
 W002 — Retired. It moved to the google_tag app as freedom_ls_google_tag.W001
@@ -465,6 +466,10 @@ _HOUSEKEEPING_WINDOW_CONSEQUENCES = {
         "housekeeping would mark a cohort report failed while its worker is still "
         "rendering it"
     ),
+    "HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS": (
+        "housekeeping would mark a content repo save failed while its worker is "
+        "still saving it"
+    ),
 }
 
 
@@ -478,6 +483,7 @@ def check_housekeeping_windows_cover_task_ceiling(
     as abandoned. Below the task ceiling, it acts on work a live worker is
     still doing.
     """
+    from freedom_ls.content_engine.config import config as content_engine_config
     from freedom_ls.deployment.config import config
     from freedom_ls.deployment.worker import task_ceiling_seconds
     from freedom_ls.mail.config import config as mail_config
@@ -492,6 +498,9 @@ def check_housekeeping_windows_cover_task_ceiling(
         ),
         "HOUSEKEEPING_ORPHANED_REPORT_MAX_AGE_SECONDS": (
             config.HOUSEKEEPING_ORPHANED_REPORT_MAX_AGE_SECONDS
+        ),
+        "HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS": (
+            content_engine_config.HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS
         ),
     }
     errors: list[CheckMessage] = []

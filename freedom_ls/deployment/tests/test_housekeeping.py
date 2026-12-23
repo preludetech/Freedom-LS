@@ -36,6 +36,8 @@ from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_engine.factories import ContentRepoSaveFactory
+from freedom_ls.content_engine.models import ContentRepoSave
 from freedom_ls.deadlines.sweeps import DeadlineReminderSweep
 from freedom_ls.deployment.housekeeping import (
     ORPHANED_OPERATOR_MESSAGE,
@@ -856,6 +858,112 @@ class TestOrphanedReportReporting:
         # Assert
         report.refresh_from_db()
         assert report.status == GeneratedReport.STATUS_FAILED
+
+
+def _create_content_repo_save(
+    *,
+    status: ContentRepoSave.Status,
+    hours_ago: float,
+    **kwargs: object,
+) -> ContentRepoSave:
+    """An in-flight save that was requested, and if running claimed, hours ago."""
+    # cast because factory_boy's generated __call__ is untyped.
+    save = cast(ContentRepoSave, ContentRepoSaveFactory(status=status, **kwargs))
+    since = timezone.now() - timedelta(hours=hours_ago)
+    # requested_at is auto_now_add, so only an update can age it.
+    ContentRepoSave._base_manager.filter(pk=save.pk).update(
+        requested_at=since,
+        started_at=since if status == ContentRepoSave.Status.RUNNING else None,
+    )
+    return save
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("database_task_backend")
+class TestStalledContentRepoSaveSweep:
+    def test_stalled_saves_on_every_site_are_closed_and_fresh_ones_left(
+        self, mocker: MockerFixture, mock_site_context: None
+    ) -> None:
+        # Arrange
+        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
+        finished = mocker.patch(
+            "freedom_ls.content_engine.content_repo_saves.on_save_finished"
+        )
+        Status = ContentRepoSave.Status
+        running = _create_content_repo_save(status=Status.RUNNING, hours_ago=2)
+        pending = _create_content_repo_save(
+            status=Status.PENDING, hours_ago=2, site=SiteFactory()
+        )
+        fresh_running = _create_content_repo_save(
+            status=Status.RUNNING, hours_ago=0.1, site=SiteFactory()
+        )
+        fresh_pending = _create_content_repo_save(
+            status=Status.PENDING, hours_ago=0.1, site=SiteFactory()
+        )
+
+        # Act
+        outcome = run_housekeeping_sweeps()
+
+        # Assert
+        statuses = dict(ContentRepoSave._base_manager.values_list("pk", "status"))
+        assert statuses == {
+            running.pk: Status.FAILED,
+            pending.pk: Status.FAILED,
+            fresh_running.pk: Status.RUNNING,
+            fresh_pending.pk: Status.PENDING,
+        }
+        assert sorted(call.args[0].pk for call in finished.call_args_list) == sorted(
+            [running.pk, pending.pk]
+        )
+        assert outcome.sweep_failures == []
+        assert outcome.findings == []
+        assert "Closed 2 stalled content repo save(s)." in outcome.notes
+
+    def test_each_closed_save_is_reported_to_sentry_with_one_constant_message(
+        self, mocker: MockerFixture, mock_site_context: None
+    ) -> None:
+        # Arrange
+        sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
+        save = _create_content_repo_save(
+            status=ContentRepoSave.Status.RUNNING, hours_ago=2
+        )
+
+        # Act
+        run_housekeeping_sweeps()
+
+        # Assert
+        sentry.capture_message.assert_called_once_with(
+            "A content repo save stalled and has been marked failed. "
+            "It was not retried."
+        )
+        scope = sentry.new_scope.return_value.__enter__.return_value
+        extras = dict(call.args for call in scope.set_extra.call_args_list)
+        assert extras == {
+            "save_id": str(save.pk),
+            "content_repo_id": str(save.content_repo_id),
+            "site_id": str(save.site_id),
+            "closed_from_status": ContentRepoSave.Status.RUNNING,
+        }
+
+    def test_save_sweep_database_error_is_a_sweep_failure(
+        self, mocker: MockerFixture
+    ) -> None:
+        # Arrange
+        sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.close_stalled_saves",
+            side_effect=DatabaseError("the saves table is gone"),
+        )
+
+        # Act
+        outcome = run_housekeeping_sweeps()
+
+        # Assert
+        assert any(
+            "stalled content repo save sweep failed" in failure
+            for failure in outcome.sweep_failures
+        )
+        sentry.capture_exception.assert_called_once()
 
 
 BULK_MODELS = [BulkActionRun, LearnerImport]
