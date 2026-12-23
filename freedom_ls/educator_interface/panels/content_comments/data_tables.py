@@ -238,23 +238,17 @@ class ContentCommentTable(DataTable):
                 template_name="educator_interface/data-table-cells/content_comment_content.html",
                 card="primary",
             ),
-            Column(
-                header="Tags",
-                template_name="educator_interface/data-table-cells/content_comment_tags.html",
-                card="md_only",
-            ),
-            Column(
-                header="Source file",
-                template_name="cotton/data-table-cells/text.html",
-                attr="source_file",
-                card="md_only",
-            ),
             replace(
                 _course_title_column(
                     "Course", "course.title", "courses/{course.pk}", attr="course"
                 ),
                 sortable=True,
                 sort_field="course__title",
+            ),
+            Column(
+                header="Tags",
+                template_name="educator_interface/data-table-cells/content_comment_tags.html",
+                card="md_only",
             ),
             Column(
                 header="Status",
@@ -268,5 +262,11 @@ class ContentCommentTable(DataTable):
                 template_name="cotton/data-table-cells/time_since.html",
                 attr="created_at",
                 sortable=True,
+            ),
+            Column(
+                header="Source file",
+                template_name="cotton/data-table-cells/text.html",
+                attr="source_file",
+                card="md_only",
             ),
         ]

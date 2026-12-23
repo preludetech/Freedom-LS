@@ -66,6 +66,22 @@ def _rows(document: lxml.html.HtmlElement) -> list[str]:
     return [_visible_text(row) for row in document.cssselect("tbody tr")]
 
 
+def test_the_columns_are_in_reading_order(content_maintainer: Client):
+    """Tags and Source file used to sit between the content and its course."""
+    ContentCommentFactory()
+
+    document = _document(content_maintainer)
+
+    assert [_visible_text(cell) for cell in document.cssselect("thead th")] == [
+        "Content",
+        "Course",
+        "Tags",
+        "Status",
+        "Age",
+        "Source file",
+    ]
+
+
 def test_the_newest_comment_is_listed_first(content_maintainer: Client):
     older = ContentCommentFactory(text="Older remark")
     newer = ContentCommentFactory(text="Newer remark")
