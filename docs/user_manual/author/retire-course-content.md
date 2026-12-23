@@ -14,7 +14,7 @@ source_files:
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml
-captured: 5790fa55c
+captured: f74bbfe20
 ---
 
 # How to retire course content
@@ -78,7 +78,7 @@ learner's page.
 A retired whole course keeps its section in the cohort report, with a **Retired** badge. Its
 figures stay as they were on the day it was retired, and the report says that date.
 
-![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 19 Dec 2026.](../images/educator-spot-retired-content-03.png)
+![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 23 Dec 2026.](../images/educator-spot-retired-content-03.png)
 
 *As Amara Okafor, an educator: each learner's progress on the retired course, as it stood when it was retired.*
 

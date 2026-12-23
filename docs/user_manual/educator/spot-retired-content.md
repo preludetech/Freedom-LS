@@ -41,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 28c5997f9
+captured: f74bbfe20
 ---
 
 # How to spot retired content
@@ -127,7 +127,7 @@ What retiring changes in the numbers:
    reads **Progress as of**, then the day the course was retired. Every figure in the table is
    as it stood that day.
 
-   ![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 19 Dec 2026.](../images/educator-spot-retired-content-03.png)
+   ![The Cold Store Procedures summary table. Its heading, with a Retired badge, is outlined above the line Progress as of 23 Dec 2026.](../images/educator-spot-retired-content-03.png)
 
    *As Amara Okafor: Yusuf Karim had finished 2 of the course's 7 items when it was retired.*
 
