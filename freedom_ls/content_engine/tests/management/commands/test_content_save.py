@@ -24,6 +24,7 @@ from PIL import Image
 from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Model
@@ -40,6 +41,9 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.image_cache import CACHE_DIR_NAME, ImageCache
 from freedom_ls.content_engine.images import ImageEncodeDecision, ImageEncodeStatus
+from freedom_ls.content_engine.management.commands import (
+    content_save as content_save_module,
+)
 from freedom_ls.content_engine.management.commands.content_save import (
     PreservingDumper,
     SaveCounts,
@@ -8596,3 +8600,37 @@ def test_a_save_waits_while_another_save_on_the_site_holds_the_lock(
     # Assert
     assert not finished_while_held
     assert finished.is_set()
+
+
+@pytest.mark.django_db
+def test_a_save_that_fails_after_writing_a_changed_image_leaves_the_old_bytes_and_no_new_object(
+    site: Site,
+    mock_site_context: object,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = FileSystemStorage(location=str(tmp_path / "media"))
+    monkeypatch.setattr(File._meta.get_field("file"), "storage", storage)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "pic.png").write_bytes(png_bytes(20, 20))
+    save_content_to_db(source, site.name)
+    recorded = File.objects.get(file_path="pic.png").file.name
+    with storage.open(recorded) as stored:
+        old_bytes = stored.read()
+    objects_before = sorted(storage.listdir("content_engine")[1])
+
+    (source / "pic.png").write_bytes(png_bytes(30, 30))
+    real_write_source = content_save_module._write_source
+
+    def write_then_fail(*args: object, **kwargs: object) -> object:
+        real_write_source(*args, **kwargs)
+        raise RuntimeError("storage fell over")
+
+    monkeypatch.setattr(content_save_module, "_write_source", write_then_fail)
+    with pytest.raises(RuntimeError, match="storage fell over"):
+        save_content_to_db(source, site.name)
+
+    assert sorted(storage.listdir("content_engine")[1]) == objects_before
+    with storage.open(recorded) as stored:
+        assert stored.read() == old_bytes

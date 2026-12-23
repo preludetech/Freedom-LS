@@ -7,6 +7,7 @@ uncommitted, staged, deleted and untracked files so a save always matches
 a commit.
 """
 
+import hashlib
 import logging
 import mimetypes
 import re
@@ -31,11 +32,11 @@ import djclick as click
 import frontmatter
 import mutagen
 import yaml
+from botocore.exceptions import ClientError
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
-from django.core.files import File as DjangoFile
 from django.core.files.base import ContentFile
 from django.core.management.base import CommandError
 from django.db import models, transaction
@@ -88,6 +89,7 @@ from freedom_ls.content_engine.models import (
     FormQuestionTopic,
     Topic,
 )
+from freedom_ls.content_engine.models.files import content_media_key
 from freedom_ls.content_engine.moved_children import (
     carry_placement_due_dates,
     moved_children,
@@ -1451,9 +1453,18 @@ def read_audio_duration(file_path: Path) -> float | None:
 
 
 def save_file_to_db(
-    file_path: Path, site: Site, base_path: Path, cache: ImageCache
+    file_path: Path,
+    site: Site,
+    base_path: Path,
+    cache: ImageCache,
+    written_keys: list[str] | None = None,
 ) -> ImageEncodeDecision | None:
-    """Save a single file to the database, optimising it first if it is an image."""
+    """Save a single file to the database, optimising it first if it is an image.
+
+    Only a changed file is written to storage. Each key written is appended to
+    `written_keys` so the caller can delete it if the save rolls back; the object a
+    changed file supersedes is deleted only once the save commits.
+    """
     relative_path = str(file_path.relative_to(base_path))
     file_type = get_file_type_from_extension(file_path)
     mime_type, _ = mimetypes.guess_type(str(file_path))
@@ -1504,31 +1515,31 @@ def save_file_to_db(
         stored_name = file_path.name
         encoded = None
 
-    # course_media never overwrites an existing key, so a superseded object
-    # has to be dealt with explicitly, and when depends on whether the key
-    # changes. file_upload_handler keys on the extension: a re-run at the
-    # same extension writes back to the same key, which has to be cleared
-    # first or the write is renamed and the key stops being stable across
-    # runs. An extension change writes to a different key, where deleting the
-    # old object inline would strand every File row still naming it if a
-    # later step rolled this atomic run back, so that delete waits for the
-    # commit instead.
-    superseded_name = file_obj.file.name
-    if superseded_name:
-        storage = file_obj.file.storage
-        if (
-            file_obj.file.field.generate_filename(file_obj, stored_name)
-            == superseded_name
-        ):
-            file_obj.file.delete(save=False)
-        else:
-            transaction.on_commit(partial(storage.delete, superseded_name))
-
-    if encoded is not None:
-        file_obj.file.save(stored_name, encoded, save=True)
-    else:
-        with open(file_path, "rb") as f:
-            file_obj.file.save(stored_name, DjangoFile(f), save=True)
+    data = encoded.read() if encoded is not None else file_path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()[:16]
+    key = content_media_key(file_obj.pk, stored_name, digest)
+    storage = file_obj.file.storage
+    previous = file_obj.file.name
+    exists = storage.exists(key)
+    if previous != key or not exists:
+        # course_media never overwrites, so a key that is taken would be renamed.
+        # An object of the same size at this key was left by a killed save: reuse it.
+        if not (exists and storage.size(key) == len(data)):
+            if exists:
+                storage.delete(key)
+            written = storage.save(key, ContentFile(data))
+            if written != key:
+                storage.delete(written)
+                raise OSError(f"Storage renamed {key} to {written}")
+            if written_keys is not None:
+                written_keys.append(key)
+        file_obj.file.name = key
+        if previous and previous != key:
+            # The old object has to outlive a rollback, which leaves the row naming it.
+            # Robust, so a failed delete cannot fail a save that already committed.
+            # A plain function, not a partial: Django's failure log reads `__qualname__`.
+            transaction.on_commit(lambda: storage.delete(previous), robust=True)
+    file_obj.save()
 
     action = "Created" if created else "Updated"
     lines = [f"{action} {file_type} file: {relative_path}"]
@@ -1805,6 +1816,7 @@ def _write_source(
     *,
     generate_uuids: bool,
     reserved_course_slugs: Collection[str],
+    written_keys: list[str],
 ) -> tuple[list[ImageEncodeStatus], list[str]]:
     """Write a `_ParsedSource`'s files and content rows. Returns its image statuses and
     the lines that report the part placements it removed."""
@@ -1818,7 +1830,9 @@ def _write_source(
     for file_path in source.all_files:
         if file_path not in source.content_files:
             ledger.seen[File].add(_relative_to_source(source.path, file_path))
-            decision = save_file_to_db(file_path, site, source.path, cache)
+            decision = save_file_to_db(
+                file_path, site, source.path, cache, written_keys
+            )
             if decision is not None:
                 image_statuses.append(decision.status)
 
@@ -2234,16 +2248,23 @@ def save_content_to_db(
     """
     # Printed only once the load's transaction is over, so a load that rolls back,
     # at its commit included, has reported no removal and no success.
-    with _admin_wording(display_root):
-        result = _write_sources(
-            paths,
-            site,
-            generate_uuids=generate_uuids,
-            source_commits=source_commits,
-            retire_missing=retire_missing,
-            allow_course_retire=allow_course_retire,
-            content_repo=content_repo,
-        )
+    # Outside the transaction so the keys survive its rollback.
+    written_keys: list[str] = []
+    try:
+        with _admin_wording(display_root):
+            result = _write_sources(
+                paths,
+                site,
+                generate_uuids=generate_uuids,
+                source_commits=source_commits,
+                retire_missing=retire_missing,
+                allow_course_retire=allow_course_retire,
+                content_repo=content_repo,
+                written_keys=written_keys,
+            )
+    except Exception:
+        _delete_written_media(written_keys)
+        raise
     for line in result.removal_lines:
         click.echo(line)
     if retire_missing:
@@ -2261,6 +2282,17 @@ def save_content_to_db(
     summary = f"Images: {len(image_statuses)} seen"
     click.echo(f"{summary} ({per_status})." if per_status else f"{summary}.")
     return _save_counts(result.ledger)
+
+
+def _delete_written_media(keys: Sequence[str]) -> None:
+    """Delete the objects a rolled-back save wrote. A failed delete is skipped so the
+    error that rolled the save back is the one that propagates."""
+    storage = File._meta.get_field("file").storage
+    for key in keys:
+        try:
+            storage.delete(key)
+        except (OSError, ClientError):
+            continue
 
 
 def _claim_rows(site: Site, content_repo: ContentRepo, ledger: _RunLedger) -> None:
@@ -2321,6 +2353,7 @@ def _write_sources(
     retire_missing: bool,
     allow_course_retire: bool = False,
     content_repo: ContentRepo | None = None,
+    written_keys: list[str],
 ) -> _SaveResult:
     """Write every source path in one transaction. Returns the image statuses, the
     lines that report what was removed and the ledger of what was retired."""
@@ -2417,6 +2450,7 @@ def _write_sources(
             commits.get(source.path, ""),
             generate_uuids=generate_uuids,
             reserved_course_slugs=reserved_course_slugs,
+            written_keys=written_keys,
         )
         image_statuses.extend(source_statuses)
         removal_lines.extend(source_removals)

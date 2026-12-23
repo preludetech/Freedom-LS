@@ -1,3 +1,4 @@
+import uuid
 from pathlib import Path
 
 from django.core.files.storage import Storage
@@ -10,11 +11,21 @@ from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
 
 from ..config import config
 
+MEDIA_STEM_MAX = 100
+
+
+def content_media_key(pk: uuid.UUID, stored_name: str, digest: str) -> str:
+    """content_engine/<stem><pk>-<digest><ext>. The digest is of the stored bytes, so
+    different bytes never share a key; the stem is capped so the storage never has to
+    shorten a key."""
+    path = Path(stored_name)
+    return f"content_engine/{path.stem[:MEDIA_STEM_MAX]}{pk}-{digest}{path.suffix}"
+
 
 def file_upload_handler(instance, filepath):
     filepath = Path(filepath)
     ext = filepath.suffix
-    stem = filepath.stem
+    stem = filepath.stem[:MEDIA_STEM_MAX]
     pk = instance.pk
     if not pk:
         raise ValueError("Instance must be saved before uploading files")
@@ -38,8 +49,12 @@ class File(SiteAwareModel, TimestampedModel):
         AUDIO = "AUDIO", _("Audio")
         OTHER = "OTHER", _("Other")
 
+    # A key is 15 ("content_engine/") + a stem of at most MEDIA_STEM_MAX + 36 (pk) +
+    # 1 + 16 (digest) = 168 characters before the extension; 255 leaves 87 for it.
     file = models.FileField(
-        upload_to=file_upload_handler, storage=get_content_media_storage
+        upload_to=file_upload_handler,
+        storage=get_content_media_storage,
+        max_length=255,
     )
     file_type = models.CharField(
         max_length=20, choices=FileType.choices, default=FileType.OTHER
