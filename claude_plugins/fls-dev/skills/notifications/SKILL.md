@@ -26,12 +26,13 @@ And all of these must also hold:
 
 - **The user is not the actor.** Never notify someone about an action they just took. They know;
   they pushed the button. Jira and Confluence exclude your own actions from your notifications by
-  default for the same reason.
+  default for the same reason. The one exception is background work they started that can outlast
+  their visit: notify when it finishes, and mark it read when they see the outcome.
 - **The user can't already see it.** If the page they land on shows the result (the completion
   page, the course at the top of their dashboard), the page is the feedback. Material Design:
   don't notify about information already on screen.
-- **It needs the user or matters to them.** Not background work, recoverable errors, or "come back,
-  we miss you" nudges.
+- **It needs the user or matters to them.** Not background work nobody is waiting on,
+  recoverable errors, or "come back, we miss you" nudges.
 - **They'd thank us for it.** If a reasonable learner would find it pointless, don't send it.
 
 ## Feedback for the user's own action
@@ -41,7 +42,8 @@ When the user's action worked and they need to know, show it where they are:
 - The result appearing is usually enough. Primer: a direct action that plainly succeeds needs no
   extra reinforcement.
 - Otherwise, inline feedback or a Django `messages` flash on the next page.
-- Never a notification. A notification is for when the user wasn't there to see it happen.
+- Never a notification, except for background work (see the actor rule above). A notification is for
+  when the user wasn't there to see it happen.
 
 ## Examples in FLS
 
@@ -56,13 +58,15 @@ When the user's action worked and they need to know, show it where they are:
 | Coming-soon course the learner expressed interest in launches | Yes, if built | The system did something they asked to hear about. |
 | A mark moderator flips a verdict (`mark.moderated`) | Yes (`mark.moderated`) | Someone else acted and the learner's pass or fail changed, which they would not otherwise see. A moderation that leaves the verdict unchanged raises nothing. |
 | Progress recalculated, record minted, sync finished | No | Background work that needs nothing from anyone. |
+| Background work the recipient started finishes (`bulk_action.finished`, `content_repo_save.finished`) | Yes | It can outlast their visit. Marked read when they see the outcome. |
 
 ## How to apply it in code
 
 - **Decide at the source who the actor is.** A receiver that fires for every save (like the
   `LearnerCourseRegistration` `post_save` receiver in `learner_progress/signals.py`) can't tell who
   acted unless the data says so. Record it on the model (`LearnerCourseRegistration.self_registered`)
-  and skip the notification when the recipient is the actor.
+  and skip the notification when the recipient is the actor,
+  unless the actor rule's exception applies.
 - **A notification and a webhook are different things.** Integrators want every event, including
   ones the user caused. Keep firing the webhook; drop only the notification.
 - **Write the message for someone who wasn't there.** "You've been registered for X", not "You're
@@ -85,7 +89,8 @@ When the user's action worked and they need to know, show it where they are:
 
 Put this in the spec, one line per question:
 
-1. Who is the actor, and can the recipient ever be the actor? If so, how is that case excluded?
+1. Who is the actor, and can the recipient ever be the actor? If so, how is that case excluded, or
+   does the actor rule's exception apply?
 2. What would the recipient see without the notification, and when?
 3. What will they do with it? (Link it to that.)
 4. How often can it fire for one user? Would a busy week make the bell unreadable?
