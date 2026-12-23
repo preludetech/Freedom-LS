@@ -49,6 +49,7 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_deadlines.view_deadlines",
                     "freedom_ls_deadlines.change_deadlines",
                     "freedom_ls_role_based_permissions.assign_site_admin",
+                    "freedom_ls_role_based_permissions.assign_content_maintainer",
                     "freedom_ls_role_based_permissions.assign_organisation_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_viewer",

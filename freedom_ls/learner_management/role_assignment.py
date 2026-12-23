@@ -140,20 +140,37 @@ def _target_suits_role(role: str, target: Site | Organisation | Cohort) -> bool:
     return role in STAFF_ROLES and role not in ORGANISATION_ROLES
 
 
-def assign_role(
-    grantor: User, user: User, role: str, target: Site | Organisation | Cohort
+def refuse_role_change(
+    grantor: User,
+    user: User,
+    role: str,
+    target: Site | Organisation | Cohort,
+    *,
+    assigning: bool,
 ) -> None:
-    """Grant `role` to `user` on `target`, on the grantor's behalf."""
-    if not _target_suits_role(role, target):
+    """Raise RoleChangeRefused unless `grantor` may assign (or, with
+    `assigning` false, deactivate) `role` for `user` on `target`. Runs the
+    checks assign_role and deactivate_role run before they write, so a form
+    can report a refusal as a validation error without writing anything.
+    Removing a role does not check the target suits the role: only a grant
+    can put a role on the wrong kind of target."""
+    if assigning and not _target_suits_role(role, target):
         raise RoleChangeRefused(RefusalReason.NOT_PERMITTED)
     _refuse_unless(
         grantor,
         user,
         ASSIGN.format(role=role),
         target,
-        assigning=True,
+        assigning=assigning,
         may_act_on_self=_may_act_on_self(target),
     )
+
+
+def assign_role(
+    grantor: User, user: User, role: str, target: Site | Organisation | Cohort
+) -> None:
+    """Grant `role` to `user` on `target`, on the grantor's behalf."""
+    refuse_role_change(grantor, user, role, target, assigning=True)
     if isinstance(target, Site):
         assign_site_role(user, role, site=target, assigned_by=grantor)
     else:
@@ -175,14 +192,7 @@ def deactivate_role(
     organisation_admin an organisation depends on runs its own lock here,
     since that check has nowhere else to live.
     """
-    _refuse_unless(
-        grantor,
-        user,
-        ASSIGN.format(role=role),
-        target,
-        assigning=False,
-        may_act_on_self=_may_act_on_self(target),
-    )
+    refuse_role_change(grantor, user, role, target, assigning=False)
     if isinstance(target, Site):
         deactivate_site_role(
             user, role, site=target, deactivated_by=grantor, reason=reason

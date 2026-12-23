@@ -85,6 +85,7 @@ PERMISSIONS: dict[str, str] = {
     # --- role_based_permissions app (label: freedom_ls_role_based_permissions) ---
     # ACTIVE — used in the checked assignment utilities
     "freedom_ls_role_based_permissions.assign_site_admin": "Can grant or remove the site_admin role",
+    "freedom_ls_role_based_permissions.assign_content_maintainer": "Can grant or remove the content_maintainer role",
     "freedom_ls_role_based_permissions.assign_organisation_admin": "Can grant or remove the organisation_admin role",
     "freedom_ls_role_based_permissions.assign_cohort_admin": "Can grant or remove the cohort_admin role",
     "freedom_ls_role_based_permissions.assign_cohort_viewer": "Can grant or remove the cohort_viewer role",

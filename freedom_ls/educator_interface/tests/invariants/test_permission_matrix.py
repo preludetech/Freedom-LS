@@ -168,6 +168,9 @@ ASSIGN_ORGANISATION_ADMIN = (
     "freedom_ls_role_based_permissions.assign_organisation_admin"
 )
 ASSIGN_SITE_ADMIN = "freedom_ls_role_based_permissions.assign_site_admin"
+ASSIGN_CONTENT_MAINTAINER = (
+    "freedom_ls_role_based_permissions.assign_content_maintainer"
+)
 DOWNLOAD_COHORT_REPORT = "freedom_ls_learner_management.download_cohort_report"
 VIEW_ORGANISATION_STAFF = "freedom_ls_learner_management.view_organisation_staff"
 VIEW_ORGANISATION_STAFF_ROLES = (
@@ -558,6 +561,17 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
+    ASSIGN_CONTENT_MAINTAINER: {
+        "site_admin": {("site", OWN)},
+        "organisation_admin": set(),
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "content_maintainer": set(),
+        "cohort_admin": set(),
+        "cohort_viewer": set(),
+    },
     DOWNLOAD_COHORT_REPORT: {
         "site_admin": {
             ("cohort", OWN),
@@ -757,6 +771,7 @@ CAPABILITY_SCOPE_KINDS: dict[str, tuple[str, ...]] = {
     CHANGE_STAFFMEMBER: ("organisation",),
     ASSIGN_ORGANISATION_ADMIN: ("organisation",),
     ASSIGN_SITE_ADMIN: ("site",),
+    ASSIGN_CONTENT_MAINTAINER: ("site",),
     DOWNLOAD_COHORT_REPORT: ("cohort", "organisation"),
     VIEW_DEADLINES: ("cohort", "learner"),
     CHANGE_DEADLINES: ("cohort", "learner"),

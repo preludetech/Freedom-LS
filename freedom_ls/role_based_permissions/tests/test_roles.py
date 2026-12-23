@@ -305,3 +305,14 @@ def test_the_site_admin_role_holds_the_triage_content_comments_permission() -> N
         "freedom_ls_content_comments.triage_content_comments"
         in BASE_ROLES["site_admin"].permissions
     )
+
+
+def test_only_the_site_admin_holds_the_permission_to_assign_content_maintainers() -> (
+    None
+):
+    permission = "freedom_ls_role_based_permissions.assign_content_maintainer"
+
+    assert permission in PERMISSIONS
+    assert {
+        key for key, role in BASE_ROLES.items() if permission in role.permissions
+    } == {"site_admin"}

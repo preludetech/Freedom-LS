@@ -30,6 +30,15 @@ AUDITED_BASES = (
 )
 HOOKS = ("save_model", "log_addition", "log_change", "log_deletions")
 
+#: Admins whose hook override writes its own audit entry and so skips the mixin,
+#: as `(admin class qualname, hook)`. Keyed by name so this test imports no app.
+HOOK_OVERRIDES_WITHOUT_SUPER = {
+    ("SiteRoleAssignmentAdmin", "save_model"): (
+        "it writes through assign_role and deactivate_role, which write the "
+        "role.* entry"
+    ),
+}
+
 
 def _registered_admins() -> list[ModelAdmin]:
     return sorted(
@@ -85,6 +94,8 @@ def test_the_mixin_sits_ahead_of_the_admin_base(
 def test_an_override_of_a_hook_calls_super_so_the_mixin_runs(
     mock_site_context: object, model_admin: ModelAdmin, hook: str
 ) -> None:
+    if (type(model_admin).__qualname__, hook) in HOOK_OVERRIDES_WITHOUT_SUPER:
+        return
     for cls in type(model_admin).__mro__:
         if cls is AuditedAdminMixin:
             return

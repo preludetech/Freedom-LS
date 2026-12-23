@@ -32,6 +32,7 @@ from freedom_ls.learner_management.role_assignment import (
     grantable_roles,
     is_last_organisation_admin,
     is_site_level_admin,
+    refuse_role_change,
     set_staff_member_active,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -910,3 +911,75 @@ class TestAddStaffMember:
 
         assert exc_info.value.reason == RefusalReason.NOT_PERMITTED
         assert not StaffMember._base_manager.filter(user=away).exists()
+
+
+@pytest.mark.django_db
+def test_refuse_role_change_refuses_a_site_role_held_by_the_grantor(
+    mock_site_context: Site,
+) -> None:
+    grantor = UserFactory(superuser=True)
+
+    with pytest.raises(RoleChangeRefused) as exc_info:
+        refuse_role_change(
+            grantor, grantor, "content_maintainer", mock_site_context, assigning=True
+        )
+
+    assert exc_info.value.reason == RefusalReason.SELF
+
+
+@pytest.mark.django_db
+def test_refuse_role_change_refuses_an_inactive_user_when_assigning_only(
+    mock_site_context: Site,
+) -> None:
+    grantor = UserFactory(superuser=True)
+    inactive_user = UserFactory(is_active=False)
+
+    with pytest.raises(RoleChangeRefused) as exc_info:
+        refuse_role_change(
+            grantor,
+            inactive_user,
+            "content_maintainer",
+            mock_site_context,
+            assigning=True,
+        )
+    refuse_role_change(
+        grantor,
+        inactive_user,
+        "content_maintainer",
+        mock_site_context,
+        assigning=False,
+    )
+
+    assert exc_info.value.reason == RefusalReason.INACTIVE_USER
+
+
+@pytest.mark.django_db
+def test_refuse_role_change_refuses_a_grantor_without_the_capability(
+    mock_site_context: Site,
+) -> None:
+    with pytest.raises(RoleChangeRefused) as exc_info:
+        refuse_role_change(
+            UserFactory(),
+            UserFactory(),
+            "content_maintainer",
+            mock_site_context,
+            assigning=True,
+        )
+
+    assert exc_info.value.reason == RefusalReason.NOT_PERMITTED
+
+
+@pytest.mark.django_db
+def test_refuse_role_change_refuses_a_role_on_the_wrong_kind_of_target(
+    mock_site_context: Site,
+) -> None:
+    with pytest.raises(RoleChangeRefused) as exc_info:
+        refuse_role_change(
+            UserFactory(superuser=True),
+            UserFactory(),
+            "content_maintainer",
+            OrganisationFactory(),
+            assigning=True,
+        )
+
+    assert exc_info.value.reason == RefusalReason.NOT_PERMITTED

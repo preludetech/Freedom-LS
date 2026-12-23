@@ -74,7 +74,13 @@ class SiteRoleAssignment(SiteAwareModel):
             models.Index(fields=["user", "is_active"]),
             models.Index(fields=["site", "role"]),
         ]
-        permissions = [("assign_site_admin", "Can grant or remove the site_admin role")]
+        permissions = [
+            ("assign_site_admin", "Can grant or remove the site_admin role"),
+            (
+                "assign_content_maintainer",
+                "Can grant or remove the content_maintainer role",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.user} - {self.role}"
