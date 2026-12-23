@@ -223,7 +223,7 @@ Three layers refuse changes to existing rows, all raising `AppendOnlyError`:
 
 This holds against application code only. Nothing stops direct database access, and deleting a user
 leaves their name (or email address, where they had no name) in the entries they appear in. The
-security doc under `docs/product/` says so.
+"Audit log" heading of `docs/product/security-and-data-handling.md` says so.
 
 `AuditLogEntry.objects` is the site-aware manager; `AuditLogEntry.unscoped` reads and writes outside
 a request and is the model's `base_manager`, so Django's own internals carry the same guards.
