@@ -38,7 +38,10 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_site_role
-from freedom_ls.tests.playwright_helpers import assert_canvas_holds_only_boxes
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_canvas_holds_only_boxes,
+)
 
 from .helpers import interface_url, no_console_errors
 
@@ -86,6 +89,16 @@ OFFSET_FROM_HIGHLIGHT = """(card) => {
         ...(CSS.highlights.get("content-comment") || []),
     ];
     return Math.abs(card.getBoundingClientRect().top - range.getBoundingClientRect().top);
+}"""
+
+#: The space between the "Show resolved" row and the highest card under it.
+GAP_BELOW_SHOW_RESOLVED = """() => {
+    const row = document.querySelector("[data-show-resolved-box]");
+    const tops = Array.from(
+        document.querySelectorAll("[data-comment-list] > [data-comment]:not([hidden])"),
+        (card) => card.getBoundingClientRect().top,
+    );
+    return Math.min(...tops) - row.getBoundingClientRect().bottom;
 }"""
 
 
@@ -753,3 +766,11 @@ def test_show_resolved_stays_ticked_after_saving_a_comment(
         expect(page.get_by_text("A new thought.").first).to_be_visible()
         expect(tick).to_be_checked()
         expect(page.get_by_text("Already handled.")).to_be_visible()
+
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            expect(page.get_by_text("Already handled.")).to_be_visible()
+            gap = page.evaluate(GAP_BELOW_SHOW_RESOLVED)
+            assert round(gap) == 12, (
+                f"gap below Show resolved at {viewport['width']}px: {gap}"
+            )
