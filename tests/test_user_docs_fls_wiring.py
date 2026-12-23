@@ -141,6 +141,7 @@ EXPECTED_FLOWS = {
     "read-a-course-details-page": ["learner/read-a-course-details-page.md"],
     "view-course-content": ["educator/view-course-content.md"],
     "comment-on-course-content": ["educator/comment-on-course-content.md"],
+    "triage-content-comments": ["educator/triage-content-comments.md"],
     "add-media-to-a-topic": ["author/add-media-to-a-topic.md"],
     "minimum-learning-time": [
         "author/set-a-minimum-learning-time.md",

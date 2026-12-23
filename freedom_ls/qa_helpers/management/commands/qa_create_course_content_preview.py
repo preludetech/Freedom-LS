@@ -25,6 +25,7 @@ organisation, with Northwind Logistics as the second organisation:
   the retired "Writing a formal letter"; and one on Welcome by Northwind's educator, written
   after that educator exists. Reading, Welcome and Module quiz each hold a resolved comment too,
   Welcome one reopened after being resolved, and the course one each aged 8, 40 and 120 days.
+  Each comment is dated a different number of days back, so the list reads as one in use.
   The content maintainer and the site admin below did the resolving and reopening.
 - Content maintainer nomvula.dube@yourbrand.test and site admin pieter.botha@yourbrand.test,
   both with testpass123, holding those site roles.
@@ -678,10 +679,11 @@ def _comment(
     *,
     selected: tuple[str, str, str] = ("", "", ""),
     tags: Sequence[str] = (),
+    days_ago: int,
 ) -> ContentComment:
     """`selected` is the text before the quote, the quote and the text after it."""
     prefix, quote, suffix = selected
-    return add_comment(
+    comment = add_comment(
         course=course,
         anchor=anchor,
         text=text,
@@ -692,6 +694,10 @@ def _comment(
         quote_prefix=prefix,
         quote_suffix=suffix,
     )
+    ContentComment._base_manager.filter(pk=comment.pk).update(
+        created_at=timezone.now() - timedelta(days=days_ago)
+    )
+    return comment
 
 
 def _give_picture(user: User) -> None:
@@ -726,7 +732,12 @@ def _seed_comments(
     reading = cast(Topic, built.items["Reading"].child)
 
     on_course = _comment(
-        course, None, "The price needs to match the new brochure.", megan, org
+        course,
+        None,
+        "The price needs to match the new brochure.",
+        megan,
+        org,
+        days_ago=25,
     )
     _comment(
         course,
@@ -735,6 +746,7 @@ def _seed_comments(
         sipho,
         org,
         selected=("", "Give feedback that a colleague can act on", ""),
+        days_ago=19,
     )
     _comment(
         course,
@@ -747,6 +759,7 @@ def _seed_comments(
             "Welcome to the Professional Communication course.",
             " This topic",
         ),
+        days_ago=23,
     )
     _comment(
         course,
@@ -756,6 +769,7 @@ def _seed_comments(
         org,
         selected=("This topic shows the ", "widgets", " you will meet in the lessons."),
         tags=[tag.UNCLEAR, tag.URGENT],
+        days_ago=3,
     )
     _comment(
         course,
@@ -768,6 +782,7 @@ def _seed_comments(
             "the main point first",
             " and add the detail after it.",
         ),
+        days_ago=12,
     )
     _comment(
         course,
@@ -777,11 +792,17 @@ def _seed_comments(
         org,
         selected=("", "Some reading for the course.", " Put the main point first."),
         tags=[tag.UNCLEAR],
+        days_ago=5,
     )
     asked = _comment(
-        course, reading, "Say how to ask a customer for something.", sipho, org
+        course,
+        reading,
+        "Say how to ask a customer for something.",
+        sipho,
+        org,
+        days_ago=17,
     )
-    _comment(course, survey, "Shorten the survey.", megan, org)
+    _comment(course, survey, "Shorten the survey.", megan, org, days_ago=15)
     _comment(
         course,
         survey_page,
@@ -789,6 +810,7 @@ def _seed_comments(
         sipho,
         org,
         selected=("", "When did you finish?", ""),
+        days_ago=10,
     )
     _comment(
         course,
@@ -798,6 +820,7 @@ def _seed_comments(
         org,
         selected=("", "Which of these make feedback easier to act on?", ""),
         tags=[tag.ERROR],
+        days_ago=6,
     )
     _comment(
         course,
@@ -807,6 +830,7 @@ def _seed_comments(
         org,
         selected=("", "Open a formal letter with the full postal address.", ""),
         tags=[tag.OUTDATED],
+        days_ago=33,
     )
 
     for author, text in (
@@ -831,11 +855,15 @@ def _seed_comments(
         note="Added the line on what you need and by when.",
         changed_by=maintainer,
     )
-    resolved = _comment(course, welcome, "The intro repeats itself.", sipho, org)
+    resolved = _comment(
+        course, welcome, "The intro repeats itself.", sipho, org, days_ago=21
+    )
     resolve_comment(
         comment=resolved, note="Cut the second paragraph.", changed_by=maintainer
     )
-    reopened = _comment(course, welcome, "Link to the style guide.", megan, org)
+    reopened = _comment(
+        course, welcome, "Link to the style guide.", megan, org, days_ago=9
+    )
     resolve_comment(comment=reopened, note="Linked.", changed_by=maintainer)
     reopen_comment(comment=reopened, changed_by=site_admin, note="The link is broken.")
     quiz_comment = _comment(
@@ -844,13 +872,11 @@ def _seed_comments(
         "Question two has two correct answers.",
         sipho,
         org,
+        days_ago=14,
     )
     resolve_comment(comment=quiz_comment, note="Marking fixed.", changed_by=site_admin)
     for days, text in AGED_COMMENTS.items():
-        aged = _comment(course, None, text, megan, org)
-        ContentComment._base_manager.filter(pk=aged.pk).update(
-            created_at=timezone.now() - timedelta(days=days)
-        )
+        _comment(course, None, text, megan, org, days_ago=days)
     return [
         f"On the course: one with no selection ({on_course.pk}, two replies), one on a "
         "learning outcome",
@@ -1007,6 +1033,7 @@ def command(site_name: str) -> None:
         "Add a short summary for Northwind drivers.",
         other_educator,
         other_org,
+        days_ago=2,
     )
     comment_lines.append(
         f"Comment on Welcome by {OTHER_EDUCATOR_EMAIL} (Northwind): {northwind_comment.pk}"

@@ -9,6 +9,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to see a learner's learning time](see-a-learners-learning-time.md): Check how much learning time a learner has spent on a course, topic by topic, against the course's minimums.
 - [How to view course content](view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to comment on course content](comment-on-course-content.md): Leave a comment for other educators on a topic or form, on the words you select or on the whole page, and reply to theirs.
+- [How to work through content comments](triage-content-comments.md): Filter the comments on every course, reply, resolve and reopen them, and download the list.
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.

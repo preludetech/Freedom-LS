@@ -124,6 +124,19 @@
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
 
+## triage-content-comments
+
+- Topic: Courses and content
+- Focus: Work through the Content comments page as a content maintainer: filter the list, reply to a comment, resolve it, reopen one and download the list as CSV; not giving the role, commenting in a preview or reading the Audit log.
+- Seed: uv run python manage.py qa_create_course_content_preview
+- Start: /educator/organisations/your-brand/content-comments
+- Personas:
+  - nomvula | educator | nomvula.dube@yourbrand.test | manual-pass-2026 | Nomvula Dube  # pragma: allowlist secret
+- Actors:
+  1. nomvula -> educator/triage-content-comments.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+
 ## add-media-to-a-topic
 
 - Topic: Courses and content

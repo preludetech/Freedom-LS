@@ -339,6 +339,13 @@ def test_a_quiz_comment_is_resolved(seeded_site: Site) -> None:
     assert [c.is_quiz_comment for c in resolved] == [True]
 
 
+def test_the_comments_were_written_over_many_days(seeded_site: Site) -> None:
+    written = [comment.created_at for comment in ContentComment.objects.all()]
+
+    assert len({moment.date() for moment in written}) == len(written)
+    assert max(written) <= timezone.now() - timedelta(days=1)
+
+
 @pytest.mark.parametrize("days", seed.AGED_COMMENTS)
 def test_a_comment_exists_in_each_age_band(seeded_site: Site, days: int) -> None:
     aged = ContentComment.objects.get(text=seed.AGED_COMMENTS[days])

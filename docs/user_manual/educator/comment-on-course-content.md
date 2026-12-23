@@ -211,7 +211,8 @@ Use this when your comment is about the topic or form as a whole and not about c
 A content maintainer or a site admin resolves a comment when it has been dealt with, and writes a
 note that says how. A resolved comment leaves the column, and you can't reply to it. If the problem
 is still there, add a new comment. They can also reopen a comment, which puts it back in the column
-with its earlier notes.
+with its earlier notes. [How to work through content comments](triage-content-comments.md) shows
+how they do it.
 
 14. Open the item's preview again. Under **Comments**, tick **Show resolved**. The number in brackets counts the item's resolved comments. The tick box shows only when there are some.
 
@@ -248,6 +249,7 @@ educators to read and answer. When someone resolves one, their note tells you wh
 
 - [How to view course content](view-course-content.md)
 - [How to view quiz questions](view-quiz-questions.md)
+- [How to work through content comments](triage-content-comments.md)
 - [How to give a staff role](give-a-staff-role.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [About audit log entries](../reference/about-audit-log-entries.md)

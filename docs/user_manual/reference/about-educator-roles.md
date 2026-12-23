@@ -194,4 +194,5 @@ walks through each one.
 - [How to view quiz questions](../educator/view-quiz-questions.md)
 - [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
 - [How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md)
+- [How to work through content comments](../educator/triage-content-comments.md)
 - [Reference](index.md)
