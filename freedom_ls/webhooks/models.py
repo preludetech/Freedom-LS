@@ -1,4 +1,3 @@
-import ipaddress
 import json
 import secrets
 import socket
@@ -15,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 
+from freedom_ls.base.private_hosts import PrivateHostError, public_addresses
 from freedom_ls.base.webhook_event_types import WEBHOOK_EVENT_TYPE_SAMPLES
 from freedom_ls.site_aware_models.models import SiteAwareModel
 from freedom_ls.webhooks.registry import validate_event_type
@@ -150,29 +150,21 @@ class WebhookEndpoint(SiteAwareModel):
         if not hostname:
             raise ValidationError({"url": "Invalid URL: no hostname."})
 
-        # Resolve hostname and check all resolved addresses
         try:
-            addr_infos = socket.getaddrinfo(hostname, parsed.port or 443)
+            public_addresses(hostname, parsed.port or 443)
         except socket.gaierror as e:
             raise ValidationError(
                 {"url": f"Could not resolve hostname: {hostname}"}
             ) from e
-
-        for addr_info in addr_infos:
-            ip_str = addr_info[4][0]
-            try:
-                addr = ipaddress.ip_address(ip_str)
-            except ValueError:
-                continue
-            if addr.is_private or addr.is_loopback or addr.is_link_local:
-                raise ValidationError(
-                    {
-                        "url": (
-                            "Webhook URLs must not point to private or loopback addresses. "
-                            f"Resolved {hostname} to {ip_str}."
-                        )
-                    }
-                )
+        except PrivateHostError as e:
+            raise ValidationError(
+                {
+                    "url": (
+                        "Webhook URLs must not point to private or loopback addresses. "
+                        f"Resolved {hostname} to {e.address}."
+                    )
+                }
+            ) from e
 
     def _validate_transformation_fields(self) -> None:
         """Validate Jinja2 templates and transformation field consistency."""

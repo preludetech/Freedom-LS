@@ -320,7 +320,7 @@ class TestWebhookEndpointFormTransformation:
         """Resolve every hostname to a public address, so URL validation runs
         its SSRF check without a real DNS lookup."""
         with patch(
-            "freedom_ls.webhooks.models.socket.getaddrinfo",
+            "freedom_ls.base.private_hosts.socket.getaddrinfo",
             return_value=[
                 (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 443))
             ],

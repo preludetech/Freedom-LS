@@ -1,15 +1,12 @@
 import re
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from unittest import mock
 
 import pytest
 import sentry_sdk
 from dulwich.client import HTTPUnauthorized
-from sentry_sdk.envelope import Envelope
-from sentry_sdk.transport import Transport
 
 from django.contrib.sites.models import Site
 from django.db import transaction
@@ -36,6 +33,7 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.content_engine.repo_clone import UnexpectedCloneError
 from freedom_ls.content_engine.tasks import UNEXPECTED_MESSAGE, save_content_repo
 from freedom_ls.tests.git_repos import TOPIC_UUID, commit_all
+from freedom_ls.tests.sentry_events import sentry_events
 from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -237,33 +235,6 @@ def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_noth
     assert _owned_topics(content_repo) == before
 
 
-class _ListTransport(Transport):
-    def __init__(self, events: list[dict[str, object]]) -> None:
-        super().__init__()
-        self.events = events
-
-    def capture_envelope(self, envelope: Envelope) -> None:
-        for item in envelope.items:
-            if item.type == "event":
-                self.events.append(item.payload.json)
-
-
-@contextmanager
-def _sentry_events() -> Iterator[list[dict[str, object]]]:
-    events: list[dict[str, object]] = []
-    sentry_sdk.init(
-        dsn="https://key@example.com/1",
-        transport=_ListTransport(events),
-        send_default_pii=True,
-        include_local_variables=True,
-    )
-    try:
-        yield events
-    finally:
-        sentry_sdk.get_client().close()
-        sentry_sdk.init()
-
-
 def _raise_keyerror(*args: object, **kwargs: object) -> None:
     password = kwargs.get("password")
     raise KeyError(password)
@@ -283,7 +254,7 @@ def test_the_token_never_reaches_the_message_the_log_or_error_reporting(
     save = _start(content_repo)
     # Act
     with (
-        _sentry_events() as events,
+        sentry_events() as events,
         mock.patch(
             "freedom_ls.content_engine.repo_clone.porcelain.clone",
             side_effect=side_effect,

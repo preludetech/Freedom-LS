@@ -1283,7 +1283,7 @@ requires-dist = [
     { name = "djangorestframework", specifier = ">=3.18.3" },
     { name = "djlint", marker = "extra == 'dev'", specifier = ">=1.36.4" },
     { name = "drf-spectacular", specifier = ">=0.30.0" },
-    { name = "dulwich", specifier = ">=0.24.0" },
+    { name = "dulwich", specifier = ">=1.2.21" },
     { name = "factory-boy", marker = "extra == 'dev'", specifier = ">=3.3.3" },
     { name = "fsrs", specifier = ">=6.3.3" },
     { name = "httpx", specifier = ">=0.28.1" },

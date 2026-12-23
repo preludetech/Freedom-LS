@@ -209,13 +209,13 @@ class TestWebhookEndpoint:
             addr = ipaddress.ip_address(hostname)
             family = socket.AF_INET6 if addr.version == 6 else socket.AF_INET
             mocker.patch(
-                "freedom_ls.webhooks.models.socket.getaddrinfo",
+                "freedom_ls.base.private_hosts.socket.getaddrinfo",
                 return_value=[(family, socket.SOCK_STREAM, 0, "", (str(addr), 80))],
             )
         except ValueError:
             # hostname like "localhost"
             mocker.patch(
-                "freedom_ls.webhooks.models.socket.getaddrinfo",
+                "freedom_ls.base.private_hosts.socket.getaddrinfo",
                 return_value=[
                     (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 80))
                 ],
@@ -232,7 +232,7 @@ class TestWebhookEndpoint:
         import socket
 
         mocker.patch(
-            "freedom_ls.webhooks.models.socket.getaddrinfo",
+            "freedom_ls.base.private_hosts.socket.getaddrinfo",
             return_value=[
                 (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 443))
             ],
