@@ -1,4 +1,3 @@
-import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime, timedelta
@@ -6,18 +5,13 @@ from unittest.mock import patch
 
 import pytest
 
-from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.content_repo_saves import (
     STALLED_MESSAGE,
     close_stalled_saves,
     in_flight_save,
     is_stalled,
-    on_save_finished,
     start_content_repo_save,
 )
 from freedom_ls.content_engine.factories import (
@@ -213,54 +207,18 @@ def test_close_stalled_saves_can_cover_every_site(mock_site_context) -> None:
     assert [save.pk for save in closed_all] == [stalled.pk]
 
 
-def test_a_stalled_save_closed_by_a_new_start_is_audited_and_notifies_its_requester(
-    mock_site_context, django_capture_on_commit_callbacks
+def test_each_save_closed_as_stalled_is_announced_once_with_its_outcome(
+    mock_site_context, finished_saves: list[ContentRepoSave]
 ) -> None:
     # Arrange
-    user = UserFactory()
-    content_repo = ContentRepoFactory()
     stalled = ContentRepoSaveFactory(
-        content_repo=content_repo,
         status=ContentRepoSave.Status.RUNNING,
-        requested_by=user,
+        started_at=timezone.now() - timedelta(hours=2),
     )
-    _age(stalled, started_at=timezone.now() - timedelta(hours=2))
     # Act
-    with django_capture_on_commit_callbacks(execute=True):
-        close_stalled_saves(timezone.now())
+    close_stalled_saves(timezone.now())
+    close_stalled_saves(timezone.now())
     # Assert
-    entry = AuditLogEntry.unscoped.get(action="content_repo_save.completed")
-    assert entry.actor == user
-    assert entry.details["outcome"] == "failed"
-    assert STALLED_MESSAGE not in json.dumps(entry.details)
-    notification = Notification._base_manager.get(user=user)
-    assert notification.category == "content_repo_save.finished"
-    assert notification.url == reverse(
-        "admin:freedom_ls_content_engine_contentrepo_change", args=[content_repo.pk]
-    )
-    assert STALLED_MESSAGE not in notification.data["summary"]
-
-
-def test_describing_a_completed_save_reads_the_outcome(mock_site_context) -> None:
-    # Arrange
-    save = ContentRepoSaveFactory(
-        status=ContentRepoSave.Status.SUCCEEDED,
-        commit="4f2a9c1" + "0" * 33,
-        created_count=2,
-        updated_count=37,
-        retired_count=1,
-        unretired_count=0,
-    )
-    failed = ContentRepoSaveFactory(status=ContentRepoSave.Status.FAILED)
-    # Act
-    on_save_finished(save)
-    on_save_finished(failed)
-    # Assert
-    entries = {
-        e.details["save_id"]: e.description
-        for e in AuditLogEntry.unscoped.filter(action="content_repo_save.completed")
-    }
-    assert entries[str(save.pk)] == (
-        "Succeeded: main at 4f2a9c1. 2 created, 37 updated, 1 retired, 0 un-retired."
-    )
-    assert entries[str(failed.pk)] == "Failed: main."
+    assert [(save.pk, save.status) for save in finished_saves] == [
+        (stalled.pk, ContentRepoSave.Status.FAILED)
+    ]

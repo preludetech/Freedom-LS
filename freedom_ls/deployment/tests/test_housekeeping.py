@@ -887,7 +887,7 @@ class TestStalledContentRepoSaveSweep:
         # Arrange
         mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         finished = mocker.patch(
-            "freedom_ls.content_engine.content_repo_saves.on_save_finished"
+            "freedom_ls.content_engine.content_repo_saves.content_repo_save_finished"
         )
         Status = ContentRepoSave.Status
         running = _create_content_repo_save(status=Status.RUNNING, hours_ago=2)
@@ -912,9 +912,8 @@ class TestStalledContentRepoSaveSweep:
             fresh_running.pk: Status.RUNNING,
             fresh_pending.pk: Status.PENDING,
         }
-        assert sorted(call.args[0].pk for call in finished.call_args_list) == sorted(
-            [running.pk, pending.pk]
-        )
+        announced = [call.kwargs["save"].pk for call in finished.send.call_args_list]
+        assert sorted(announced) == sorted([running.pk, pending.pk])
         assert outcome.sweep_failures == []
         assert outcome.findings == []
         assert "Closed 2 stalled content repo save(s)." in outcome.notes

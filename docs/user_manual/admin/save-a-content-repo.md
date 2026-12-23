@@ -12,6 +12,7 @@ source_files:
   - freedom_ls/content_engine/admin_views.py
   - freedom_ls/content_engine/content_repo_saves.py
   - freedom_ls/content_engine/tasks.py
+  - freedom_ls/content_engine_integration/receivers.py
   - freedom_ls/content_engine/repo_clone.py
   - freedom_ls/content_engine/config.py
   - freedom_ls/content_engine/models/content_repos.py

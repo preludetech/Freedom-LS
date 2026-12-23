@@ -147,6 +147,6 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Content repo save"),
         icon="check_all",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.content_engine.notification_urls.content_repo_page_url",
+        url_builder="freedom_ls.content_engine_integration.notification_urls.content_repo_page_url",
     ),
 ]

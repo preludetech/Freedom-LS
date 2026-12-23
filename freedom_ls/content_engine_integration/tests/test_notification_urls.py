@@ -3,7 +3,9 @@ import pytest
 from django.urls import reverse
 
 from freedom_ls.content_engine.factories import ContentRepoSaveFactory
-from freedom_ls.content_engine.notification_urls import content_repo_page_url
+from freedom_ls.content_engine_integration.notification_urls import (
+    content_repo_page_url,
+)
 
 pytestmark = pytest.mark.django_db
 

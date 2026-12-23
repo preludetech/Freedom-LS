@@ -30,6 +30,7 @@ from freedom_ls.content_engine.repo_clone import (
     SecretToken,
     clone_branch,
 )
+from freedom_ls.content_engine.signals import content_repo_save_finished
 from freedom_ls.content_engine.validate import without_terminal_decoration
 
 Status = ContentRepoSave.Status
@@ -113,7 +114,7 @@ def save_content_repo(save_id: str, site_id: int) -> None:
                 finished_at=timezone.now(),
             )
         # Nothing was written when the save was closed as stalled meanwhile, and
-        # that close already audited and notified.
+        # that close already announced it.
         if written:
             _announce_finished(save_id, site_id)
 
@@ -128,13 +129,11 @@ def _admin_message(error: Exception, root: Path | None) -> str:
 
 
 def _announce_finished(save_id: str, site_id: int) -> None:
-    # Imported here because content_repo_saves imports this module for the task.
-    from freedom_ls.content_engine.content_repo_saves import on_save_finished
-
-    on_save_finished(
-        ContentRepoSave._base_manager.select_related(
+    content_repo_save_finished.send(
+        sender=ContentRepoSave,
+        save=ContentRepoSave._base_manager.select_related(
             "content_repo", "requested_by"
-        ).get(pk=save_id, site_id=site_id)
+        ).get(pk=save_id, site_id=site_id),
     )
 
 

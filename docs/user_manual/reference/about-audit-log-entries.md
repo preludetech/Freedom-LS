@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/audit_log/admin_hooks.py
-  - freedom_ls/content_engine/content_repo_saves.py
+  - freedom_ls/content_engine_integration/receivers.py
   - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/registration_rules/evaluation.py

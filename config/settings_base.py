@@ -163,6 +163,7 @@ INSTALLED_APPS = [
     "django_ace",
     "freedom_ls.webhooks",
     "freedom_ls.comms",
+    "freedom_ls.content_engine_integration",
     "freedom_ls.messaging_policy",
     "allauth",
     "freedom_ls.accounts.allauth_config.AllauthAccountConfig",

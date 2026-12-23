@@ -79,6 +79,7 @@ If you are told not to implement a feature immediately then that does not mean t
 - `base` — Base app configuration
 - `content_base` — Abstract content model bases, pydantic schema bases and the content-type registry
 - `content_engine` — Course content models (topics, activities) with markdown rendering
+- `content_engine_integration` — Receives `content_engine`'s signals to write audit log entries and raise notifications, so `content_engine` imports neither `audit_log` nor `comms`
 - `educator_interface` — Educator views for managing cohorts and viewing learner progress
 - `form_engine` — Form definition, attempt and marking models with scoring strategies
 - `site_aware_models` — Base models and manager for multi-site support with automatic site filtering

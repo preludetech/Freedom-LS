@@ -18,7 +18,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from freedom_ls.comms.notify import mark_notifications_read
 from freedom_ls.content_engine.content_repo_saves import (
     IN_FLIGHT_STATUSES,
     in_flight_save,
@@ -26,6 +25,7 @@ from freedom_ls.content_engine.content_repo_saves import (
     start_content_repo_save,
 )
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
+from freedom_ls.content_engine.signals import content_repo_save_outcome_seen
 from freedom_ls.site_aware_models.admin import admin_page_context
 
 if TYPE_CHECKING:
@@ -113,18 +113,12 @@ def status_line(save: ContentRepoSave | None, now: datetime) -> str:
     )
 
 
-def _mark_own_finished_saves_read(
-    request: HttpRequest, saves: list[ContentRepoSave]
-) -> None:
-    """Seeing a save's outcome is what the notification about it was for."""
+def _announce_outcomes_seen(request: HttpRequest, saves: list[ContentRepoSave]) -> None:
     for save in saves:
-        starter = save.requested_by
-        if (
-            starter is not None
-            and starter.pk == request.user.pk
-            and save.status not in IN_FLIGHT_STATUSES
-        ):
-            mark_notifications_read(user=starter, target=save, site_id=save.site_id)
+        if save.status not in IN_FLIGHT_STATUSES:
+            content_repo_save_outcome_seen.send(
+                sender=ContentRepoSave, save=save, user=request.user
+            )
 
 
 def saves_context(request: HttpRequest, repo: ContentRepo) -> dict[str, object]:
@@ -139,7 +133,7 @@ def saves_context(request: HttpRequest, repo: ContentRepo) -> dict[str, object]:
             "-requested_at"
         )[:SAVES_SHOWN]
     )
-    _mark_own_finished_saves_read(request, saves)
+    _announce_outcomes_seen(request, saves)
     stalled_ids = {save.pk for save in saves if is_stalled(save, now)}
     latest = saves[0] if saves else None
     key = status_key(latest, now) if latest else ""

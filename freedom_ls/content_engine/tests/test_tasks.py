@@ -1,4 +1,3 @@
-import json
 import re
 import tempfile
 from collections.abc import Callable, Sequence
@@ -11,11 +10,7 @@ from dulwich.client import HTTPUnauthorized
 
 from django.contrib.sites.models import Site
 from django.db import transaction
-from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.comms.models import Notification
 from freedom_ls.content_base.schema import BaseBaseContentModel
 from freedom_ls.content_engine.factories import (
     ContentOwnershipFactory,
@@ -444,76 +439,34 @@ def test_the_clone_directory_is_gone_however_the_save_ends(
     assert not seen[0].exists()
 
 
-def _entries_and_notifications(
-    save: ContentRepoSave,
-) -> tuple[list[AuditLogEntry], list[Notification]]:
-    entries = list(AuditLogEntry.unscoped.filter(action="content_repo_save.completed"))
-    notifications = list(Notification._base_manager.filter(user=save.requested_by))
-    return entries, notifications
-
-
-def test_a_succeeded_save_is_audited_and_notifies_the_person_who_started_it(
-    local_content_repo: tuple[ContentRepo, Path],
+def test_a_succeeded_save_is_announced_once_with_its_outcome(
+    local_content_repo: tuple[ContentRepo, Path], finished_saves: list[ContentRepoSave]
 ) -> None:
     # Arrange
     content_repo, _ = local_content_repo
-    user = UserFactory()
-    save = _start(content_repo, requested_by=user)
+    save = _start(content_repo)
     # Act
     save_content_repo(str(save.pk), content_repo.site_id)
     # Assert
-    save.refresh_from_db()
-    entries, notifications = _entries_and_notifications(save)
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry.actor == user
-    assert entry.target_object_id == str(content_repo.pk)
-    assert entry.details["outcome"] == "succeeded"
-    assert entry.details["branch"] == save.branch
-    assert entry.details["commit"] == save.commit
-    assert entry.details["created_count"] == save.created_count
-    assert len(notifications) == 1
-    assert notifications[0].category == "content_repo_save.finished"
-    assert notifications[0].url == reverse(
-        "admin:freedom_ls_content_engine_contentrepo_change", args=[content_repo.pk]
-    )
-    assert "was saved" in notifications[0].data["summary"]
+    [finished] = finished_saves
+    assert finished.pk == save.pk
+    assert finished.status == ContentRepoSave.Status.SUCCEEDED
+    assert len(finished.commit) == 40
+    assert finished.created_count == 1
 
 
-def test_a_failed_save_is_audited_and_notifies_without_the_error_text(
-    local_content_repo: tuple[ContentRepo, Path],
+def test_a_failed_save_is_announced_once_with_its_outcome(
+    local_content_repo: tuple[ContentRepo, Path], finished_saves: list[ContentRepoSave]
 ) -> None:
     # Arrange
     content_repo, _ = local_content_repo
-    user = UserFactory()
     content_repo.default_branch = "no-such-branch"
     content_repo.save()
-    save = _start(content_repo, requested_by=user)
+    save = _start(content_repo)
     # Act
     save_content_repo(str(save.pk), content_repo.site_id)
     # Assert
-    save.refresh_from_db()
-    assert save.status == ContentRepoSave.Status.FAILED
-    assert save.error_message
-    entries, notifications = _entries_and_notifications(save)
-    assert len(entries) == 1
-    assert entries[0].details["outcome"] == "failed"
-    assert save.error_message not in json.dumps(entries[0].details)
-    assert len(notifications) == 1
-    assert "failed" in notifications[0].data["summary"]
-    assert save.error_message not in notifications[0].data["summary"]
-
-
-def test_a_save_with_no_requester_is_audited_and_raises_no_notification(
-    local_content_repo: tuple[ContentRepo, Path],
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    save = _start(content_repo, requested_by=None)
-    # Act
-    save_content_repo(str(save.pk), content_repo.site_id)
-    # Assert
-    assert (
-        AuditLogEntry.unscoped.filter(action="content_repo_save.completed").count() == 1
-    )
-    assert Notification._base_manager.count() == 0
+    [finished] = finished_saves
+    assert finished.pk == save.pk
+    assert finished.status == ContentRepoSave.Status.FAILED
+    assert finished.error_message

@@ -6,7 +6,8 @@ import pytest
 from dulwich.repo import Repo
 
 from freedom_ls.content_engine.factories import ContentRepoFactory
-from freedom_ls.content_engine.models import ContentRepo
+from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
+from freedom_ls.content_engine.signals import content_repo_save_finished
 from freedom_ls.tests.git_repos import committed_content_repo
 
 __all__ = ["committed_content_repo", "local_content_repo"]
@@ -31,3 +32,16 @@ def local_content_repo(
         return_value=None,
     ):
         yield content_repo, committed_content_repo
+
+
+@pytest.fixture
+def finished_saves() -> Iterator[list[ContentRepoSave]]:
+    """The save each `content_repo_save_finished` signal carried, in order."""
+    saves: list[ContentRepoSave] = []
+
+    def record(sender: object, save: ContentRepoSave, **kwargs: object) -> None:
+        saves.append(save)
+
+    content_repo_save_finished.connect(record)
+    yield saves
+    content_repo_save_finished.disconnect(record)

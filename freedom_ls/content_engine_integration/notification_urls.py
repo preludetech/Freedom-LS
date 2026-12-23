@@ -1,4 +1,4 @@
-"""Where a content engine notification opens."""
+"""Where a notification about a content repo save opens."""
 
 from __future__ import annotations
 

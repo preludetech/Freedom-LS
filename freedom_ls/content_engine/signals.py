@@ -24,3 +24,14 @@ part_placement_removed = Signal()
 # child or part retired or un-retired by the load, with `site` and `course`.
 # A receiver that raises rolls the load back.
 course_retirement_changed = Signal()
+
+# Sent once per content repo save, after its outcome is written: when the task ends,
+# succeeded or failed, and when a stalled save is closed as failed. Sent with `save`,
+# read back from the database with its content repo and requester. The content itself
+# is already committed or rolled back, so a receiver that raises undoes neither.
+content_repo_save_finished = Signal()
+
+# Sent with `save` and `user` each time the admin shows a signed-in user a content repo
+# save that has finished, so it repeats for as long as the save is listed. The user need
+# not be the one who started it.
+content_repo_save_outcome_seen = Signal()
