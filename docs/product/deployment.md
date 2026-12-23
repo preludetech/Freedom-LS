@@ -43,7 +43,7 @@ Static files are served compressed and cache-busted by the application, so no st
 - **Required secrets.** Secrets come from environment variables, and a missing `SECRET_KEY` or `WEBHOOK_ENCRYPTION_SALT` stops the application at startup.
 - **PostgreSQL.** `DB_SSLMODE` defaults to `prefer`, which suits a database on the same host; use a stricter mode for an external one. Persistent connections are health-checked, so a database restart does not fail the next request.
 - **Logs.** Production logs to stdout only. The container log driver caps and rotates them.
-- **Health probes.** Gate traffic on `/health/readiness/`, which checks the database (add checks with `HEALTH_READINESS_CHECKS`). It leaves out applied migrations, which belong in a deploy smoke test. `/health/liveness/` checks no dependency, so a database blip cannot cause a restart loop. Both are exempt from the HTTPS redirect.
+- **Health probes.** Gate traffic on `/health/readiness/`, which checks the database. `HEALTH_READINESS_CHECKS` replaces the list of checks, so keep `health_check.checks.Database` in it when adding one. The probe leaves out applied migrations, which belong in a deploy smoke test. `/health/liveness/` checks no dependency, so a database blip cannot cause a restart loop. Both are exempt from the HTTPS redirect.
 - **Maintenance page.** `freedom_ls/base/templates/503.html` depends on nothing else running. FLS never serves it and has no maintenance mode: point the proxy at it.
 
 Optional services are off while their ID or token is unset:

@@ -4,7 +4,7 @@ FLS sends outbound webhooks to endpoints configured per site in the Django admin
 
 ## Events
 
-The shipped types and sample payloads are `FLS_WEBHOOK_EVENT_TYPES` and `WEBHOOK_EVENT_TYPE_SAMPLES` in `freedom_ls/base/webhook_event_types.py`. A deployment extends the list with the `WEBHOOK_EVENT_TYPES` setting (`freedom_ls/webhooks/config.py`); the admin's test send offers only the shipped types. A code that is also an audit action uses the same code and label in both.
+The shipped types and sample payloads are `FLS_WEBHOOK_EVENT_TYPES` and `WEBHOOK_EVENT_TYPE_SAMPLES` in `freedom_ls/base/webhook_event_types.py`. A deployment adds its own types with the `WEBHOOK_EVENT_TYPES` setting (`freedom_ls/webhooks/config.py`). The setting replaces the list, so set it to `FLS_WEBHOOK_EVENT_TYPES + [...]`: firing a type that is not in it raises `ValueError`. The admin's test send offers only the shipped types. A code that is also an audit action uses the same code and label in both.
 
 Raise events with `fire_webhook_event` or `fire_webhook_event_for_site` (`freedom_ls/webhooks/events.py`). The first **silently drops** the event when it has neither a request nor a `site` argument.
 

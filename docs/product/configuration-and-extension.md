@@ -20,7 +20,7 @@ The cohort report takes its palette from the built theme stylesheet, apart from 
 
 - Logos, favicon and display name: `SiteAwareModelsConfig.declared_settings` in `freedom_ls/site_aware_models/config.py`. `HEADER_TITLE` also names the installation in emails and reports, and `HEADER_LOGO_ON_DARK_STATIC_PATH` is the logo on the report's cover band.
 - Icons are referenced by semantic name. A host adds names, SVG files or whole Iconify sets through `freedom_ls/icons/config.py`. FLS ships the glyphs its own mappings use; other glyphs for courses or callouts need `SEMANTIC_ICONS_ICONIFY_DIR` pointed at the full Iconify data.
-- Admonition callout types: the default `ADMONITION_TYPES` in `config/settings_base.py`. A host adds or overrides types with no template or migration change, and an unknown type renders in a fallback style.
+- Admonition callout types: the default `ADMONITION_TYPES` in `config/settings_base.py`. A host adds or overrides types with no template or migration change. Its setting replaces the whole dictionary, so merge the default in (`{**ADMONITION_TYPES, ...}`, as `config/settings_dev.py` does). The `default` entry is required: an unknown type renders in it.
 
 ## Course access
 
@@ -40,7 +40,7 @@ Two dev and staging switches, `OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE` and `OVERR
 
 ## Overriding FLS from a host project
 
-- Apps listed after FLS's in `INSTALLED_APPS` override them by Django's usual rules, and the host's template directories are searched first.
+- List a host app **before** the `freedom_ls.*` entries in `INSTALLED_APPS` for its templates, static files and management commands to override FLS's: Django takes the first match. The host's template directories are searched before any app's.
 - The educator interface and account pages are built on [`django-panel-framework`](https://github.com/preludetech/django-panel-framework), a separate dependency. Its templates are overridden by path too.
 - A host adds content widgets through the markdown tag allowlist: see [custom content widgets](../how%20tos/custom-content-widgets.md).
 - The `blog` app is optional. Without it, article links render as plain text and article cards render nothing.
