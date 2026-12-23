@@ -36,11 +36,16 @@
 
 - Python with packages: uv run --with {packages} python
 
+## Spec Review Hooks
+
+- UX practice: /home/sheena/workspace/control_plane_plugins/plugins/ux-practice/skills/ux-practice/SKILL.md
+
 ## Plan Review Hooks
 
 - Structure: claude_plugins/fls-dev/resources/plan_review_structure.md
 - FLS threats: claude_plugins/fls-dev/resources/plan_review_fls_threats.md
 - Plugin portability: claude_plugins/fls-dev/resources/plan_review_plugin_portability.md
+- UX practice: /home/sheena/workspace/control_plane_plugins/plugins/ux-practice/skills/ux-practice/SKILL.md
 
 ## Review Hooks
 
@@ -112,6 +117,7 @@ so a fresh or reset dev database logs in first time. Don't override this section
 - Panel-framework pages, FLS specifics: claude_plugins/fls-dev/skills/panel-framework/SKILL.md
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md
 - Educator interface pages: claude_plugins/fls-dev/skills/educator-interface/SKILL.md
+- UX practice, every page: /home/sheena/workspace/control_plane_plugins/plugins/ux-practice/skills/ux-practice/SKILL.md
 - Learner interface pages: claude_plugins/fls-dev/skills/learner-interface/SKILL.md
 - User manual pages: /home/sheena/workspace/control_plane_plugins/plugins/user-docs/resources/page_standard.md
 - Mockups (drawio page sketches for ideas and specs): /home/sheena/workspace/control_plane_plugins/plugins/sdd/skills/mockups/SKILL.md

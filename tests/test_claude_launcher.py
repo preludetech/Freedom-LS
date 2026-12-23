@@ -23,6 +23,7 @@ CONTROL_PLANE_PLUGIN_NAMES = [
     "sdd",
     "plugin-base",
     "user-docs",
+    "ux-practice",
 ]
 
 

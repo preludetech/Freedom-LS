@@ -182,9 +182,6 @@ What QA checks in a screenshot of any FLS page.
 - A person is linked with the avatar-and-name person link, never a bare name.
 - A person without a picture shows initials in a coloured circle, and one without a name shows their email. Only a deleted user shows the person icon.
 - Only a link in the middle of a sentence is underlined. A link in a table cell, a definition list, a card, a list or on a line of its own has no underline.
-- A control that changes a thing sits beside the thing it changes; a Settings tab holds only the
-  actions with no home of their own.
-- An action on something a person reads is in the view where they read it, with the thing still visible.
 - A form has no field whose answer is already on the screen, and no required choice the job works without.
 - Status badges carry one of the five status tones; a label that is not a status is a chip.
 - Every button label sits on one line at 375px, 768px and 1280px.
