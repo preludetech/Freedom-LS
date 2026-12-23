@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
-captured: 4a6d767e7
+captured: 323a28e7a
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -105,7 +105,7 @@ A quiz placed straight under a course, with no course part, needs its own inacti
 The quiz's start page lists **Auto exit**, the time the learner may be away, and says what happens
 if they sign out or leave for longer.
 
-![The Fire Safety Assessment start page. Outlined: Auto exit after 2 minutes 30 seconds away, and the attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
+![The Fire Safety Assessment start page. Outlined: Auto exit after 2 minutes 30 seconds away. Signing out or leaving for longer ends the attempt, failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
 
 *As David Botha: an `auto_fail` quiz says the attempt is failed.*
 
