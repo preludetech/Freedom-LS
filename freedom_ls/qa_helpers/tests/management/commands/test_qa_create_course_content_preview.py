@@ -230,7 +230,7 @@ def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
     }
 
     assert anchor_kinds == {None, "topic", "form", "formpage"}
-    assert comments.count() == 17
+    assert comments.count() == 18
     assert ContentComment.objects.filter(course__slug=seed.DRAFT_SLUG).count() == 0
     assert comments.filter(organisation__slug="northwind-logistics").count() == 1
     assert max(c.replies.count() for c in comments) == 2
@@ -339,8 +339,8 @@ def test_a_quiz_comment_is_resolved(seeded_site: Site) -> None:
     assert [c.is_quiz_comment for c in resolved] == [True]
 
 
-@pytest.mark.parametrize("days", seed.COMMENT_AGES_IN_DAYS)
+@pytest.mark.parametrize("days", seed.AGED_COMMENTS)
 def test_a_comment_exists_in_each_age_band(seeded_site: Site, days: int) -> None:
-    aged = ContentComment.objects.get(text=f"Check this again ({days} days old).")
+    aged = ContentComment.objects.get(text=seed.AGED_COMMENTS[days])
 
     assert aged.created_at.date() == (timezone.now() - timedelta(days=days)).date()

@@ -23,9 +23,9 @@ organisation, with Northwind Logistics as the second organisation:
   second use of a repeated phrase and one whose text the command then edits
   away; one each on Feedback survey, its page "Your feedback", Module quiz and
   the retired "Writing a formal letter"; and one on Welcome by Northwind's educator, written
-  after that educator exists. Others are resolved, reopened after being resolved, a resolved
-  quiz comment, and one each aged 8, 40 and 120 days. The resolving and reopening is by the
-  content maintainer and the site admin below.
+  after that educator exists. Reading, Welcome and Module quiz each hold a resolved comment too,
+  Welcome one reopened after being resolved, and the course one each aged 8, 40 and 120 days.
+  The content maintainer and the site admin below did the resolving and reopening.
 - Content maintainer nomvula.dube@yourbrand.test and site admin pieter.botha@yourbrand.test,
   both with testpass123, holding those site roles.
 - "Customer Service Essentials" (published, no items).
@@ -159,7 +159,12 @@ PICTURE_AUTHOR_EMAIL = "megan.fourie@yourbrand.test"
 INITIALS_AUTHOR_EMAIL = "sipho.khumalo@yourbrand.test"
 MAINTAINER_EMAIL = "nomvula.dube@yourbrand.test"
 SITE_ADMIN_EMAIL = "pieter.botha@yourbrand.test"
-COMMENT_AGES_IN_DAYS = (8, 40, 120)
+#: Comments on the course itself, by how many days ago each was written.
+AGED_COMMENTS = {
+    8: "Say in the description that learners need a headset.",
+    40: "Ninety minutes looks short. My last group needed over two hours.",
+    120: "The description still names the old customer service team.",
+}
 
 CODE_LINE = (
     "2026-11-10T09:15:42Z INFO request_id=7f3a9c21 path=/educator/organisations/"
@@ -773,6 +778,9 @@ def _seed_comments(
         selected=("", "Some reading for the course.", " Put the main point first."),
         tags=[tag.UNCLEAR],
     )
+    asked = _comment(
+        course, reading, "Say how to ask a customer for something.", sipho, org
+    )
     _comment(course, survey, "Shorten the survey.", megan, org)
     _comment(
         course,
@@ -818,6 +826,11 @@ def _seed_comments(
     site_admin = _ensure_user(site, SITE_ADMIN_EMAIL, "Pieter", "Botha")
     assign_site_role(site_admin, "site_admin", site=site)
 
+    resolve_comment(
+        comment=asked,
+        note="Added the line on what you need and by when.",
+        changed_by=maintainer,
+    )
     resolved = _comment(course, welcome, "The intro repeats itself.", sipho, org)
     resolve_comment(
         comment=resolved, note="Cut the second paragraph.", changed_by=maintainer
@@ -833,10 +846,8 @@ def _seed_comments(
         org,
     )
     resolve_comment(comment=quiz_comment, note="Marking fixed.", changed_by=site_admin)
-    for days in COMMENT_AGES_IN_DAYS:
-        aged = _comment(
-            course, None, f"Check this again ({days} days old).", megan, org
-        )
+    for days, text in AGED_COMMENTS.items():
+        aged = _comment(course, None, text, megan, org)
         ContentComment._base_manager.filter(pk=aged.pk).update(
             created_at=timezone.now() - timedelta(days=days)
         )
@@ -847,8 +858,8 @@ def _seed_comments(
         "On Reading: one on a repeated phrase, one whose text was edited away",
         "One each on the survey, its first page, the quiz and 'Writing a formal letter' (retired)",
         f"By {PICTURE_AUTHOR_EMAIL} (picture) and {INITIALS_AUTHOR_EMAIL} (initials)",
-        "One resolved, one reopened after being resolved, one resolved quiz comment, "
-        f"and comments aged {', '.join(map(str, COMMENT_AGES_IN_DAYS))} days",
+        "One resolved on Reading, on Welcome and on the quiz, one reopened on Welcome, "
+        f"and comments on the course aged {', '.join(map(str, AGED_COMMENTS))} days",
         f"Content maintainer {MAINTAINER_EMAIL}, site admin {SITE_ADMIN_EMAIL}",
     ]
 
