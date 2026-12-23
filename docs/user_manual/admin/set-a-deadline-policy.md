@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/deadlines/consequences.py
   - freedom_ls/deadlines/self_pause.py
   - freedom_ls/learner_progress/admin.py
-captured: 9d59afb58
+captured: 450457ae8
 ---
 
 # How to set a deadline policy
