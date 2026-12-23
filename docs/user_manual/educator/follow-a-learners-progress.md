@@ -27,15 +27,15 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 45d2fd8e1
 ends_on: learner's course page
 ---
 
 # How to follow a learner's progress
 
 See how far a learner is through each course, which topics and quizzes they have completed and
-when, and any at-risk flags they carry. This example signs in as Amara Okafor and follows Haruki
-Nakamura, a Your Brand learner in Intake October 2027 who failed his latest quiz.
+when, and any at-risk flags they carry. This example signs in as Amara Okafor and follows Rowan
+Wainwright, a Your Brand learner in Intake October 2027 who failed their latest quiz.
 
 ## Who this is for
 
@@ -109,25 +109,25 @@ explains how each figure and each flag is worked out.
    *As Amara Okafor, on a phone: the navigation panel holds the same sections as the sidebar.*
 
 4. On the **Learners** page, select the learner's name. To find them in a long list, type their
-   name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
+   name in **Search** first, or use the page numbers under the list. The eye icon beside the name opens the learner's quick view instead.
    The **Learners** page shows each learner's courses, a progress bar for each course and any
    at-risk flag above the bar.
 
-   ![The Learners page. Each learner's Courses column shows progress bars and flags such as Failed most recent quiz. Haruki Nakamura's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
+   ![The Learners page. Each learner's Courses column shows progress bars and flags such as Failed most recent quiz. Rowan Wainwright's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
 
    *As Amara Okafor: each course shows its progress bar, with any at-risk flag above it.*
 
    On a phone: each learner is a card instead of a table row. Select the learner's name at the top of
    their card.
 
-   ![The Learners list on a phone, shown as cards. The name Haruki Nakamura on his card is outlined.](../images/educator-follow-a-learners-progress-04-phone.png)
+   ![The Learners list on a phone, shown as cards. The name Rowan Wainwright on their card is outlined.](../images/educator-follow-a-learners-progress-04-phone.png)
 
    *As Amara Okafor, on a phone: each card shows the learner's status, cohorts and courses.*
 
 5. On the learner's page, select the **Courses** tab. The learner's page opens on its **Overview**
    tab, with the tabs under their name.
 
-   ![Haruki Nakamura's page on the Overview tab. The Courses tab is outlined.](../images/educator-follow-a-learners-progress-05.png)
+   ![Rowan Wainwright's page on the Overview tab. The Courses tab is outlined.](../images/educator-follow-a-learners-progress-05.png)
 
    *As Amara Okafor: the tabs sit under the learner's name.*
 
@@ -135,7 +135,7 @@ explains how each figure and each flag is worked out.
    instead. The **Courses** tab lists each course with its status, at-risk flags, next deadline,
    progress, items completed and the last item completed.
 
-   ![The Courses tab for Warehouse Induction: In progress, Failed most recent quiz, 57%, next deadline 12 Jan 2027, 4 of 7 items. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
+   ![The Courses tab for Warehouse Induction: In progress, Failed most recent quiz, 57%, next deadline 13 Jan 2027, 4 of 7 items. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
 
    *As Amara Okafor: the course shows its status, flags, progress and items.*
 
@@ -145,9 +145,9 @@ explains how each figure and each flag is worked out.
    that. The page then shows whether the course is paused, and the learner's deadlines and
    extensions. **Quiz results**, further down, lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 20 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 21 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
-   *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
+   *As Amara Okafor: Rowan scored 67% on Knowledge Check against a pass mark of 80%.*
 
    On a phone: the **Progress** card keeps one figure to a line, and each quiz in **Quiz
    results** is a card listing its attempts, best and latest score, pass mark and result.
@@ -159,7 +159,7 @@ explains how each figure and each flag is worked out.
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 20 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 21 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 
