@@ -28,3 +28,7 @@ def test_article_byline_settings_read_project_override() -> None:
     with override_settings(ARTICLE_SHOW_DATE=False, ARTICLE_SHOW_AUTHOR=False):
         assert config.ARTICLE_SHOW_DATE is False
         assert config.ARTICLE_SHOW_AUTHOR is False
+
+
+def test_orphaned_save_max_age_defaults_to_an_hour() -> None:
+    assert config.HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS == 3600

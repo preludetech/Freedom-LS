@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, cast
 
 from unfold.widgets import UnfoldAdminTextInputWidget, UnfoldBooleanWidget
@@ -14,9 +15,13 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 
 from freedom_ls.content_engine.content_repo_saves import (
+    IN_FLIGHT_STATUSES,
     in_flight_save,
+    is_stalled,
     start_content_repo_save,
 )
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
@@ -63,18 +68,72 @@ def _change_url(repo: ContentRepo) -> str:
     return reverse("admin:freedom_ls_content_engine_contentrepo_change", args=[repo.pk])
 
 
+STALLED_KEY = "stalled"
+
+
+def _when(value: datetime | None) -> str:
+    return date_format(timezone.localtime(value), "DATETIME_FORMAT") if value else ""
+
+
+def status_key(save: ContentRepoSave, now: datetime) -> str:
+    """What the status line shows for the save: its status, or "stalled"."""
+    return STALLED_KEY if is_stalled(save, now) else str(save.status)
+
+
+def status_line(save: ContentRepoSave | None, now: datetime) -> str:
+    """The sentence read out to assistive technology about the latest save."""
+    if save is None:
+        return ""
+    key = status_key(save, now)
+    if key == STALLED_KEY:
+        return f"Saving {save.branch} is taking longer than expected."
+    if key == ContentRepoSave.Status.PENDING:
+        return f"Save of {save.branch} is waiting to start."
+    if key == ContentRepoSave.Status.RUNNING:
+        return (
+            f"Saving {save.branch} (started {_when(save.started_at)}). "
+            "This list updates by itself."
+        )
+    if key == ContentRepoSave.Status.SUCCEEDED:
+        return (
+            f"Latest save succeeded: {save.branch} at {save.commit[:7]}, "
+            f"{_when(save.finished_at)}. {save.created_count} created, "
+            f"{save.updated_count} updated, {save.retired_count} retired, "
+            f"{save.unretired_count} un-retired."
+        )
+    return (
+        f"Latest save failed: {save.branch}, {_when(save.finished_at)}. "
+        "The reason is in the list."
+    )
+
+
 def saves_context(request: HttpRequest, repo: ContentRepo) -> dict[str, object]:
-    """The repo's newest saves and the URL that renders just their list."""
+    """The repo's newest saves, the URL that renders just their list and the polling state.
+
+    The region polls while a listed save is in flight and not stalled, so the
+    response that shows the outcome carries no polling attributes.
+    """
+    now = timezone.now()
     saves: list[ContentRepoSave] = list(
         repo.content_repo_saves.select_related("requested_by").order_by(
             "-requested_at"
         )[:SAVES_SHOWN]
     )
+    stalled_ids = {save.pk for save in saves if is_stalled(save, now)}
+    latest = saves[0] if saves else None
+    key = status_key(latest, now) if latest else ""
     return {
         "saves": saves,
         "region_url": reverse(
             "admin:freedom_ls_content_engine_contentrepo_saves", args=[repo.pk]
         ),
+        "stalled_ids": stalled_ids,
+        "polling": any(
+            save.status in IN_FLIGHT_STATUSES and save.pk not in stalled_ids
+            for save in saves
+        ),
+        "status_key": key,
+        "status_text": status_line(latest, now),
     }
 
 
@@ -147,8 +206,14 @@ def partial_saves_region(
     repo = _repo_or_404(request, object_id, model_admin)
     if not model_admin.has_view_permission(request, repo):
         raise PermissionDenied
+    context = saves_context(request, repo)
+    # The status line sits outside the region; it is rewritten out of band only
+    # when it says something new, so assistive technology is not interrupted.
+    context["send_status_line"] = (
+        request.GET.get("shown_status") != context["status_key"]
+    )
     return TemplateResponse(
         request,
         "admin/content_engine/contentrepo/saves_region.html",
-        saves_context(request, repo),
+        context,
     )

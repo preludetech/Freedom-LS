@@ -1,11 +1,17 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 
+from django.utils import timezone
+
 from freedom_ls.content_engine.content_repo_saves import (
+    STALLED_MESSAGE,
+    close_stalled_saves,
     in_flight_save,
+    is_stalled,
     start_content_repo_save,
 )
 from freedom_ls.content_engine.factories import (
@@ -120,3 +126,82 @@ def test_in_flight_save_names_the_running_save_and_ignores_finished_ones(
     running.status = ContentRepoSave.Status.FAILED
     running.save()
     assert in_flight_save(finished.site) is None
+
+
+def _age(save: ContentRepoSave, **fields: datetime) -> None:
+    ContentRepoSave._base_manager.filter(pk=save.pk).update(**fields)
+
+
+@pytest.mark.parametrize(
+    ("status", "field"),
+    [
+        (ContentRepoSave.Status.RUNNING, "started_at"),
+        (ContentRepoSave.Status.PENDING, "requested_at"),
+    ],
+)
+def test_a_stalled_save_does_not_block_a_new_one_and_is_closed(
+    mock_site_context, status: ContentRepoSave.Status, field: str
+) -> None:
+    # Arrange
+    content_repo = ContentRepoFactory()
+    stalled = ContentRepoSaveFactory(content_repo=content_repo, status=status)
+    _age(stalled, **{field: timezone.now() - timedelta(hours=2)})
+    # Act
+    save = start_content_repo_save(
+        content_repo, "main", allow_course_retire=False, requested_by=None
+    )
+    # Assert
+    assert save is not None
+    stalled.refresh_from_db()
+    assert stalled.status == ContentRepoSave.Status.FAILED
+    assert stalled.error_message == STALLED_MESSAGE
+    assert stalled.finished_at is not None
+
+
+def test_a_fresh_in_flight_save_still_blocks_a_new_one(mock_site_context) -> None:
+    # Arrange
+    content_repo = ContentRepoFactory()
+    fresh = ContentRepoSaveFactory(
+        content_repo=content_repo,
+        status=ContentRepoSave.Status.RUNNING,
+        started_at=timezone.now(),
+    )
+    # Act
+    save = start_content_repo_save(
+        content_repo, "main", allow_course_retire=False, requested_by=None
+    )
+    # Assert
+    assert save is None
+    fresh.refresh_from_db()
+    assert fresh.status == ContentRepoSave.Status.RUNNING
+
+
+def test_is_stalled_follows_the_age_of_the_in_flight_save() -> None:
+    # Arrange
+    now = timezone.now()
+    old = now - timedelta(hours=2)
+    Status = ContentRepoSave.Status
+    running_old = ContentRepoSave(status=Status.RUNNING, started_at=old)
+    running_new = ContentRepoSave(status=Status.RUNNING, started_at=now)
+    pending_old = ContentRepoSave(status=Status.PENDING, requested_at=old)
+    failed_old = ContentRepoSave(status=Status.FAILED, requested_at=old)
+    # Act / Assert
+    assert is_stalled(running_old, now)
+    assert not is_stalled(running_new, now)
+    assert is_stalled(pending_old, now)
+    assert not is_stalled(failed_old, now)
+
+
+def test_close_stalled_saves_can_cover_every_site(mock_site_context) -> None:
+    # Arrange
+    other_site = SiteFactory()
+    stalled = ContentRepoSaveFactory(
+        status=ContentRepoSave.Status.RUNNING,
+        started_at=timezone.now() - timedelta(hours=2),
+    )
+    # Act
+    closed_here = close_stalled_saves(timezone.now(), site=other_site)
+    closed_all = close_stalled_saves(timezone.now())
+    # Assert
+    assert closed_here == []
+    assert [save.pk for save in closed_all] == [stalled.pk]

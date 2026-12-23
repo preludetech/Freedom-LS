@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -6,8 +7,10 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_engine.admin_views import status_line
 from freedom_ls.content_engine.factories import (
     ContentRepoFactory,
     ContentRepoSaveFactory,
@@ -218,3 +221,129 @@ def test_a_post_while_another_repos_save_runs_starts_nothing_and_names_it(
     body = followed.content.decode()
     assert "Nothing was started." in body
     assert "\u201cRunning repo\u201d" in body
+
+
+def _age(save: ContentRepoSave, **fields: datetime) -> None:
+    ContentRepoSave._base_manager.filter(pk=save.pk).update(**fields)
+
+
+@pytest.mark.parametrize(
+    "status", [ContentRepoSave.Status.PENDING, ContentRepoSave.Status.RUNNING]
+)
+def test_the_region_polls_while_a_save_is_in_flight(
+    staff_client: Client, status: ContentRepoSave.Status
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(content_repo=repo, status=status)
+    # Act
+    body = staff_client.get(_region_url(repo)).content.decode()
+    # Assert
+    assert 'hx-trigger="every 3s"' in body
+    assert f'hx-get="{_region_url(repo)}"' in body
+    assert 'hx-target="#content-repo-saves"' in body
+    assert 'hx-swap="outerHTML"' in body
+    assert f'"shown_status": "{status}"' in body
+
+
+@pytest.mark.parametrize(
+    "status", [ContentRepoSave.Status.SUCCEEDED, ContentRepoSave.Status.FAILED]
+)
+def test_the_region_stops_polling_once_the_save_has_finished(
+    staff_client: Client, status: ContentRepoSave.Status
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(content_repo=repo, status=status, commit="abc1234")
+    # Act
+    body = staff_client.get(_region_url(repo)).content.decode()
+    # Assert
+    assert "every 3s" not in body
+
+
+def test_a_stalled_save_offers_check_again_and_does_not_poll(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    save = ContentRepoSaveFactory(
+        content_repo=repo, status=ContentRepoSave.Status.RUNNING
+    )
+    _age(save, started_at=timezone.now() - timedelta(hours=2))
+    # Act
+    body = staff_client.get(_region_url(repo)).content.decode()
+    # Assert
+    assert "every 3s" not in body
+    assert "Taking longer than expected" in body
+    assert "Check again" in body
+
+
+def test_the_status_line_is_sent_out_of_band_only_when_the_status_changed(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(content_repo=repo, status=ContentRepoSave.Status.PENDING)
+    # Act
+    changed = staff_client.get(_region_url(repo), {"shown_status": "running"})
+    same = staff_client.get(_region_url(repo), {"shown_status": "pending"})
+    # Assert
+    assert 'id="content-repo-save-status"' in changed.content.decode()
+    assert 'hx-swap-oob="true"' in changed.content.decode()
+    assert "content-repo-save-status" not in same.content.decode()
+
+
+def test_the_repo_page_renders_the_status_line_once_outside_the_region(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(content_repo=repo, branch="release")
+    # Act
+    body = staff_client.get(_change_url(repo)).content.decode()
+    # Assert
+    assert body.count('id="content-repo-save-status"') == 1
+    assert "hx-swap-oob" not in body
+    assert "Save of release is waiting to start." in body
+
+
+def test_each_status_has_its_own_status_line() -> None:
+    # Arrange
+    now = timezone.now()
+    started = now - timedelta(minutes=1)
+    Status = ContentRepoSave.Status
+    pending = ContentRepoSave(branch="b", status=Status.PENDING, requested_at=now)
+    running = ContentRepoSave(
+        branch="b", status=Status.RUNNING, requested_at=now, started_at=started
+    )
+    stalled = ContentRepoSave(
+        branch="b",
+        status=Status.RUNNING,
+        requested_at=now,
+        started_at=now - timedelta(hours=2),
+    )
+    succeeded = ContentRepoSave(
+        branch="b",
+        status=Status.SUCCEEDED,
+        requested_at=now,
+        commit="abcdef0123",
+        finished_at=now,
+        created_count=1,
+        updated_count=2,
+        retired_count=3,
+        unretired_count=4,
+    )
+    failed = ContentRepoSave(
+        branch="b", status=Status.FAILED, requested_at=now, finished_at=now
+    )
+    # Act / Assert
+    assert status_line(None, now) == ""
+    assert status_line(pending, now) == "Save of b is waiting to start."
+    assert status_line(running, now).startswith("Saving b (started ")
+    assert status_line(running, now).endswith("This list updates by itself.")
+    assert status_line(stalled, now) == "Saving b is taking longer than expected."
+    text = status_line(succeeded, now)
+    assert text.startswith("Latest save succeeded: b at abcdef0, ")
+    assert text.endswith("1 created, 2 updated, 3 retired, 4 un-retired.")
+    assert status_line(failed, now).startswith("Latest save failed: b, ")
+    assert status_line(failed, now).endswith("The reason is in the list.")

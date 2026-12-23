@@ -12,6 +12,7 @@ class ContentEngineConfig(AppSettings):
     PRICE_LOCALE: str | None
     ARTICLE_SHOW_DATE: bool
     ARTICLE_SHOW_AUTHOR: bool
+    HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS: int
 
     declared_settings = {
         "COURSE_ACCESS_CONFIG_VALIDATOR": Setting(default=None),
@@ -26,6 +27,9 @@ class ContentEngineConfig(AppSettings):
         "PRICE_LOCALE": Setting(default=None),
         "ARTICLE_SHOW_DATE": Setting(default=True),
         "ARTICLE_SHOW_AUTHOR": Setting(default=True),
+        "HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS": Setting(
+            default=3600
+        ),
     }
 
 

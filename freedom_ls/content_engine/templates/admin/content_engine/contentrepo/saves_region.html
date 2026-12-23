@@ -1,4 +1,4 @@
-<div id="content-repo-saves">
+<div id="content-repo-saves"{% if polling %} hx-get="{{ region_url }}" hx-trigger="every 3s" hx-target="#content-repo-saves" hx-swap="outerHTML" hx-vals='{"shown_status": "{{ status_key }}"}'{% endif %}>
     {% if saves %}
         <div class="overflow-x-auto bg-white border border-base-200 rounded-default shadow-xs dark:border-base-800 dark:bg-base-900">
             <table class="w-full text-left">
@@ -27,6 +27,9 @@
                                     {% include "unfold/helpers/label.html" with type="success" text=save.get_status_display %}
                                 {% elif save.status == "failed" %}
                                     {% include "unfold/helpers/label.html" with type="danger" text=save.get_status_display %}
+                                {% elif save.pk in stalled_ids %}
+                                    {% include "unfold/helpers/label.html" with type="warning" text="Taking longer than expected" %}
+                                    <button type="button" class="mt-1 block font-semibold text-primary-600 dark:text-primary-500" hx-get="{{ region_url }}" hx-vals='{"shown_status": "{{ status_key }}"}' hx-target="#content-repo-saves" hx-swap="outerHTML">Check again</button>
                                 {% elif save.status == "running" %}
                                     {% include "unfold/helpers/label.html" with type="info" text=save.get_status_display %}
                                 {% else %}
@@ -59,3 +62,6 @@
         <p>This repo has not been saved yet.</p>
     {% endif %}
 </div>
+{% if send_status_line %}
+    {% include "admin/content_engine/contentrepo/save_status.html" with oob=True %}
+{% endif %}

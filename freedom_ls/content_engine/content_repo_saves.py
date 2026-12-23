@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from django.contrib.sites.models import Site
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.tasks import default_task_backend
+from django.utils import timezone
 
+from freedom_ls.content_engine.config import config
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.tasks import _save_content_repo_task
 
@@ -15,6 +19,60 @@ if TYPE_CHECKING:
     from freedom_ls.accounts.models import User
 
 IN_FLIGHT_STATUSES = (ContentRepoSave.Status.PENDING, ContentRepoSave.Status.RUNNING)
+
+STALLED_MESSAGE = (
+    "This save did not finish. Its content may or may not have been saved. Save again."
+)
+
+
+def _stall_cutoff(now: datetime) -> datetime:
+    return now - timedelta(
+        seconds=config.HOUSEKEEPING_ORPHANED_CONTENT_REPO_SAVE_MAX_AGE_SECONDS
+    )
+
+
+def _stalled_filter(now: datetime) -> Q:
+    cutoff = _stall_cutoff(now)
+    return Q(status=ContentRepoSave.Status.RUNNING, started_at__lt=cutoff) | Q(
+        status=ContentRepoSave.Status.PENDING, requested_at__lt=cutoff
+    )
+
+
+def is_stalled(save: ContentRepoSave, now: datetime) -> bool:
+    """Whether the save has been in flight longer than the stall limit."""
+    cutoff = _stall_cutoff(now)
+    if save.status == ContentRepoSave.Status.RUNNING:
+        return save.started_at is not None and save.started_at < cutoff
+    if save.status == ContentRepoSave.Status.PENDING:
+        return save.requested_at < cutoff
+    return False
+
+
+def close_stalled_saves(
+    now: datetime, site: Site | None = None
+) -> list[ContentRepoSave]:
+    """Close stalled saves as failed, on one site or every site.
+
+    The task's own finally cannot run when the worker is killed, and a pending
+    row whose task was lost is never claimed; either would block every save on
+    the site through the in-flight constraint.
+    """
+    candidates = ContentRepoSave._base_manager.filter(_stalled_filter(now))
+    if site is not None:
+        candidates = candidates.filter(site=site)
+    closed: list[ContentRepoSave] = []
+    for save in candidates.select_related("content_repo", "requested_by"):
+        # Re-checked in the update, so a save that finished meanwhile is left alone.
+        updated = ContentRepoSave._base_manager.filter(
+            _stalled_filter(now), pk=save.pk
+        ).update(
+            status=ContentRepoSave.Status.FAILED,
+            error_message=STALLED_MESSAGE,
+            finished_at=now,
+        )
+        if updated:
+            closed.append(save)
+    return closed
 
 
 def start_content_repo_save(
@@ -28,6 +86,7 @@ def start_content_repo_save(
 
     Returns None, creating nothing, while another save is in flight on the site.
     """
+    close_stalled_saves(timezone.now(), site=content_repo.site)
     try:
         with transaction.atomic():
             return _create_and_enqueue(
