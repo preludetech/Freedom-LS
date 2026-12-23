@@ -22,6 +22,9 @@ from freedom_ls.content_engine.models import (
     CourseReferencePart,
     Topic,
 )
+from freedom_ls.educator_interface.panels.common.content_comment_access import (
+    may_view_quiz_comments,
+)
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -94,11 +97,14 @@ def course_list_items(
     ]
 
 
-def may_view_questions(request: HttpRequest) -> bool:
-    """Whether the viewer may see question detail in the request's organisation."""
-    return can_view_course_questions(
-        cast(User, request.user), cast(OrganisationScopedRequest, request).organisation
-    )
+def may_view_questions(request: HttpRequest, course: Course) -> bool:
+    """Whether the viewer may see the question detail of `course`. A course
+    the organisation in view cannot use opens only through triage, so a grant
+    held in that organisation opens nothing there: the site is asked."""
+    organisation = cast(OrganisationScopedRequest, request).organisation
+    if is_course_available_to_organisation(course, organisation):
+        return can_view_course_questions(cast(User, request.user), organisation)
+    return may_view_quiz_comments(request)
 
 
 def audit_organisation(request: HttpRequest, course: Course) -> Organisation | None:
@@ -134,11 +140,14 @@ def request_param(request: HttpRequest, name: str) -> str | None:
     return request.GET.get(name)
 
 
-def anchor_withheld(request: HttpRequest, anchor: Anchor | None) -> bool:
-    """Whether `anchor` belongs to a quiz the viewer may not see the questions
-    of. Its comments may quote question detail, so they stay out of reach."""
+def anchor_withheld(
+    request: HttpRequest, course: Course, anchor: Anchor | None
+) -> bool:
+    """Whether `anchor` belongs to a quiz of `course` the viewer may not see
+    the questions of. Its comments may quote question detail, so they stay
+    out of reach."""
     form = anchor.form if isinstance(anchor, FormPage) else anchor
-    return is_quiz(form) and not may_view_questions(request)
+    return is_quiz(form) and not may_view_questions(request, course)
 
 
 def _find_anchor(
@@ -179,7 +188,7 @@ def resolve_anchor(ctx: PanelContext, course_list: CourseList) -> Anchor | None:
 
     def load() -> Anchor | None:
         anchor = _find_anchor(course, course_list, item, page)
-        if anchor_withheld(ctx.request, anchor):
+        if anchor_withheld(ctx.request, course, anchor):
             raise Http404
         return anchor
 

@@ -521,7 +521,7 @@ class CourseContentPanel(DataTablePanel):
     def build_rows(self, course: Course) -> list[OutlineRow]:
         return outline_rows(
             course,
-            may_view_questions=may_view_questions(self.request),
+            may_view_questions=may_view_questions(self.request, course),
             open_counts=self.open_counts(course),
         )
 
@@ -576,7 +576,9 @@ class CourseContentPanel(DataTablePanel):
         if comment is None:
             return ""
         attach_anchor_facts([comment])
-        if comment.is_quiz_comment and not may_view_questions(self.request):
+        if comment.is_quiz_comment and not may_view_questions(
+            self.request, cast(Course, self.instance)
+        ):
             return ""
         return content_preview_url(organisation, comment)
 
@@ -603,7 +605,7 @@ class CourseReferencePanel(CourseContentPanel):
     def build_rows(self, course: Course) -> list[OutlineRow]:
         return reference_rows(
             course,
-            may_view_questions=may_view_questions(self.request),
+            may_view_questions=may_view_questions(self.request, course),
             open_counts=self.open_counts(course),
         )
 
@@ -744,7 +746,7 @@ class PreviewContentAction(PanelAction):
         if isinstance(collection_item.child, CoursePart):
             raise Http404
         quiz = is_quiz(collection_item.child)
-        may_view = may_view_questions(ctx.request)
+        may_view = may_view_questions(ctx.request, course)
         if quiz and not may_view:
             # Refused from the target itself, so a hand-built URL fares no
             # better than the disabled button.
@@ -834,7 +836,8 @@ class PreviewCourseDetailsAction(PanelAction):
                 ctx,
                 preview_sequence(
                     outline_rows(
-                        course, may_view_questions=may_view_questions(ctx.request)
+                        course,
+                        may_view_questions=may_view_questions(ctx.request, course),
                     )
                 ),
                 0,

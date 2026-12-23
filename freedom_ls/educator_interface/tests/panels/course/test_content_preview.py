@@ -66,6 +66,7 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.utils import assign_site_role
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retired
@@ -3395,6 +3396,35 @@ def test_a_site_admin_who_is_not_a_content_maintainer_is_refused_a_quiz_preview(
 
     assert response.status_code == 403
     assert _question_views() == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("row", "expected_status"), [("owned", 200), ("unreached", 403)]
+)
+def test_an_organisation_grant_of_quiz_questions_opens_only_that_organisations_quizzes(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    row: str,
+    expected_status: int,
+) -> None:
+    organisation = OrganisationFactory()
+    user = cast(User, UserFactory(staff=True))
+    assign_site_role(user, "site_admin")
+    assign_role(
+        cast(User, UserFactory(superuser=True)),
+        user,
+        "question_bank_viewer",
+        organisation,
+    )
+    course = course_per_reach_row(organisation)[row]
+    quiz_item = _place(course, _quiz_form())
+
+    response = _preview_get(
+        logged_in_client(user), organisation, course, f"item={quiz_item.pk}"
+    )
+
+    assert response.status_code == expected_status
 
 
 @pytest.mark.django_db
