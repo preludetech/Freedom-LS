@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import re
 from collections.abc import Callable
 from datetime import timedelta
@@ -9,6 +11,7 @@ from typing import cast
 
 import lxml.html
 import pytest
+from panel_framework.errors import PanelBodyTooLargeError
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.auth.models import AbstractBaseUser
@@ -31,6 +34,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     cohort_with_idle_and_failed_learners,
 )
 from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_management import capabilities
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -42,6 +46,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.report_data import ATTENTION_LIST_MAX
 from freedom_ls.reports.tests.helpers import topic_progress
+from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.factories import SiteFactory
 
@@ -494,7 +499,7 @@ def test_the_no_cohorts_message_sits_inside_a_card(
 
     document = lxml.html.fromstring(response.content.decode())
     (message,) = document.xpath(
-        "//*[normalize-space(text())='You have no cohorts yet.']"
+        "//*[normalize-space(text())='You have no active cohorts.']"
     )
     assert message.xpath("ancestor::*[@data-panel-box]")
 
@@ -540,18 +545,39 @@ def test_a_warm_load_costs_the_same_queries_however_many_cohorts_there_are(
     assert _loaded_query_count(client, organisation) == with_one
 
 
+def _create_cohort_url(organisation: Organisation) -> str:
+    return f"{_dashboard_url(organisation)}/__actions/create_cohort"
+
+
+def _create_cohort_triggers(
+    response: HttpResponse,
+) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(response.content.decode())
+    return cast(
+        "list[lxml.html.HtmlElement]",
+        document.xpath("//*[@data-panel-box]//a[normalize-space()='Create cohort']"),
+    )
+
+
 @pytest.mark.django_db
-def test_an_organisation_admin_with_no_cohorts_is_invited_to_make_one(
+@pytest.mark.parametrize("inactive_cohorts", [0, 2])
+def test_an_organisation_admin_with_no_active_cohort_is_offered_create_cohort(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
+    inactive_cohorts: int,
 ) -> None:
     organisation, user = educator
+    CohortFactory.create_batch(
+        inactive_cohorts, organisation=organisation, is_active=False
+    )
 
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
     content = response.content.decode()
-    assert "You have no cohorts yet" in content
+    assert "You have no active cohorts." in content
     assert "Learners needing attention" not in content
+    (trigger,) = _create_cohort_triggers(response)
+    assert trigger.get("hx-get").split("?")[0] == _create_cohort_url(organisation)
 
 
 @pytest.mark.django_db
@@ -566,6 +592,158 @@ def test_a_cohort_role_with_no_active_cohort_is_told_none_are_assigned(
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
     assert "No cohorts are assigned to you" in response.content.decode()
+    assert _create_cohort_triggers(response) == []
+
+
+@pytest.mark.django_db
+def test_a_role_that_may_change_but_not_add_cohorts_is_offered_no_button(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    organisation, user = educator
+    roles = dict(get_role_config(organisation.site.name))
+    roles["organisation_admin"] = dataclasses.replace(
+        roles["organisation_admin"],
+        permissions=roles["organisation_admin"].permissions
+        - {"freedom_ls_learner_management.add_cohort"},
+    )
+    monkeypatch.setattr(capabilities, "get_role_config", lambda site_name: roles)
+
+    response = logged_in_client(user).get(_dashboard_url(organisation))
+
+    assert "You have no active cohorts." in response.content.decode()
+    assert _create_cohort_triggers(response) == []
+
+
+@pytest.mark.django_db
+def test_a_dashboard_with_an_active_cohort_offers_no_create_cohort_button(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+    CohortFactory(organisation=organisation)
+    client = logged_in_client(user)
+
+    inline = client.get(_dashboard_url(organisation))
+    loaded = _load_region(client, organisation)
+
+    assert "Create cohort" not in inline.content.decode()
+    assert "Create cohort" not in loaded.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_dashboard_create_cohort_dialog_offers_add_alone(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+
+    response = logged_in_client(user).get(
+        _create_cohort_url(organisation), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    # The close button has an icon and no text; a submit's text ends with its
+    # loading label.
+    submits = [
+        text
+        for button in document.cssselect("button[type='submit']")
+        if (text := " ".join(button.text_content().split()))
+    ]
+    assert submits == ["Add Adding…"]
+
+
+@pytest.mark.django_db
+def test_creating_a_cohort_from_the_dashboard_navigates_to_it(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+
+    response = logged_in_client(user).post(
+        _create_cohort_url(organisation),
+        {"name": "First intake"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    cohort = Cohort.objects.get(organisation=organisation, name="First intake")
+    assert json.loads(response["HX-Location"])["path"] == _interface_path(
+        organisation, f"cohorts/{cohort.pk}"
+    )
+
+
+def _attention_tile_links(response: HttpResponse) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(response.content.decode())
+    return cast(
+        "list[lxml.html.HtmlElement]",
+        document.xpath("//a[.//dl[dt='Learners needing attention']]"),
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("last_names", "accessible_name"),
+    [
+        ([], "0 learners needing attention"),
+        (["Alpha"], "1 learner needing attention"),
+        (["Alpha", "Bravo", "Charlie"], "3 learners needing attention"),
+    ],
+)
+def test_the_loaded_attention_tile_links_to_the_needs_attention_heading(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    last_names: list[str],
+    accessible_name: str,
+) -> None:
+    organisation, user = educator
+    _members(_registered_cohort(organisation), last_names)
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    (link,) = _attention_tile_links(response)
+    assert link.get("href") == "#needs-attention-title"
+    assert link.get("aria-label") == accessible_name
+    document = lxml.html.fromstring(response.content.decode())
+    assert len(document.cssselect("#needs-attention-title")) == 1
+
+
+@pytest.mark.django_db
+def test_the_attention_tile_is_not_a_link_while_the_figures_load(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+    _members(_registered_cohort(organisation), ["Alpha"])
+
+    response = logged_in_client(user).get(_dashboard_url(organisation))
+
+    assert "Learners needing attention" in _tiles(response)
+    assert _attention_tile_links(response) == []
+
+
+@pytest.mark.django_db
+def test_the_attention_tile_is_not_a_link_when_the_figures_are_too_large_to_show(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    organisation, user = educator
+    _members(_registered_cohort(organisation), ["Alpha"])
+
+    def refuse(cohorts: list[Cohort], attention_page: str | None = None) -> None:
+        raise PanelBodyTooLargeError("Too many learners to show.")
+
+    monkeypatch.setattr(
+        "freedom_ls.educator_interface.panels.dashboard.panels.gathered_figures",
+        refuse,
+    )
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    assert "Too many learners to show." in response.content.decode()
+    assert "Learners needing attention" in _tiles(response)
+    assert _attention_tile_links(response) == []
 
 
 @pytest.mark.django_db

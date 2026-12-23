@@ -10,6 +10,7 @@ from functools import cached_property
 from typing import cast
 from uuid import UUID
 
+from panel_framework.actions import PanelAction
 from panel_framework.lazy_panels import LazyBodyPanel
 from panel_framework.panels import entry_count_text
 from panel_framework.tables import list_page_links
@@ -19,6 +20,7 @@ from django.core.paginator import Page, Paginator
 from django.db.models import Count, Prefetch, QuerySet
 
 from freedom_ls.educator_interface.avatars import learner_avatars
+from freedom_ls.educator_interface.panels.cohort.config import CreateCohortAction
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
@@ -290,6 +292,13 @@ def gathered_figures(
     )
 
 
+class DashboardCreateCohortAction(CreateCohortAction):
+    """Create cohort, without "Add and add another": adding another would
+    leave "no cohorts" showing behind the dialog."""
+
+    submit_buttons = [{"label": "Add", "variant": "primary", "loading_text": "Adding…"}]
+
+
 class DashboardPanel(LazyBodyPanel):
     """The organisation dashboard: the inline tiles at once, the gathered figures lazily."""
 
@@ -307,6 +316,9 @@ class DashboardPanel(LazyBodyPanel):
             visible_active_cohorts(cast("OrganisationScopedRequest", self.request))
         )
 
+    def get_actions(self) -> list[PanelAction]:
+        return [DashboardCreateCohortAction()]
+
     def get_context_data(self) -> dict[str, object]:
         request = cast("OrganisationScopedRequest", self.request)
         cohorts = self.visible_cohorts
@@ -314,7 +326,8 @@ class DashboardPanel(LazyBodyPanel):
         context.update(
             cohorts=cohorts,
             inline=inline_figures(cohorts),
-            # An organisation admin can create cohorts; a cohort-scoped role cannot.
+            # Chooses the empty state's message. Whether Create cohort shows
+            # is the action's own permission check.
             is_organisation_admin=can(
                 request.user,
                 "freedom_ls_learner_management.change_cohort",

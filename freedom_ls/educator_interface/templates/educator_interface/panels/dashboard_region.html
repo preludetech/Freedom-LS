@@ -4,8 +4,12 @@
 {% comment %}
 The tiles that need no gather sit in region_content, outside the loaded and
 skeleton states, so the skeleton state shows them too. Required context:
-cohorts, inline, is_organisation_admin; when loaded, figures and avatars
-(each flagged learner's avatar by learner id).
+cohorts, inline, is_organisation_admin, panel, panel_header_actions; when
+loaded, figures and avatars (each flagged learner's avatar by learner id).
+figures is absent from a loaded region whose body is too large to show.
+
+The dashboard has no header for its add action, so the no-cohorts empty state
+is where it renders.
 
 The region has no card of its own, so everything it draws sits inside a tile
 or a card: the date the figures are from is each card's description. A cohort
@@ -17,11 +21,9 @@ is paged; a page link refetches this region with its page number.
 {% block region_content %}
     {% if not cohorts %}
         <c-panel-card>
-            {% if is_organisation_admin %}
-                <c-panel-empty-state message="You have no cohorts yet." />
-            {% else %}
-                <c-panel-empty-state message="No cohorts are assigned to you." />
-            {% endif %}
+            <c-panel-empty-state message="{% if is_organisation_admin %}You have no active cohorts.{% else %}No cohorts are assigned to you.{% endif %}">
+                {% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}
+            </c-panel-empty-state>
         </c-panel-card>
     {% else %}
         <div class="space-y-6">
@@ -34,7 +36,11 @@ is paged; a page link refetches this region with its page number.
                             <c-panel-progress-bar :percentage="figures.average_progress" label="Average progress" />
                         {% endif %}
                     </c-panel-stat-tile>
-                    <c-panel-stat-tile label="Learners needing attention" :value="figures.attention_count" />
+                    {% if figures %}
+                        <c-panel-stat-tile label="Learners needing attention" :value="figures.attention_count" href="#needs-attention-title" aria-label="{{ figures.attention_count }} learner{{ figures.attention_count|pluralize }} needing attention" />
+                    {% else %}
+                        <c-panel-stat-tile label="Learners needing attention" :value="figures.attention_count" />
+                    {% endif %}
                 {% else %}
                     <c-panel-stat-tile label="Average progress">
                         <c-slot name="value_content"><c-panel-skeleton shape="tile" /></c-slot>

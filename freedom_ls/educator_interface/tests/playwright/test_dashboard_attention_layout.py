@@ -14,6 +14,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
 )
+from freedom_ls.learner_management.models import Cohort
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.playwright_helpers import (
@@ -115,8 +116,63 @@ def test_a_dashboard_with_no_cohorts_holds_only_boxes(
 
     page.goto(interface_url(live_server, organisation.slug, "dashboard"))
 
-    expect(page.get_by_text("You have no cohorts yet.")).to_be_visible()
+    expect(page.get_by_text("You have no active cohorts.")).to_be_visible()
     assert_canvas_holds_only_boxes(page)
+
+
+def test_the_first_cohort_is_created_from_the_dashboard(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Empty Org")
+    assign_object_role(educator_user, organisation, "organisation_admin")
+    page.goto(interface_url(live_server, organisation.slug, "dashboard"))
+
+    page.get_by_role("link", name="Create cohort").click()
+    dialog = page.locator("#app-modal")
+    dialog.get_by_label("Name").fill("First intake")
+    dialog.get_by_role("button", name="Add", exact=True).click()
+
+    expect(page.get_by_role("heading", level=1, name="First intake")).to_be_visible()
+    cohort = Cohort.objects.get(organisation=organisation, name="First intake")
+    expect(page).to_have_url(
+        interface_url(live_server, organisation.slug, f"cohorts/{cohort.pk}")
+    )
+
+
+def test_the_attention_tile_leads_to_the_needs_attention_list(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Dashboard Org")
+    cohort = CohortFactory(organisation=organisation, name="Flagged Cohort")
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    CohortMembershipFactory.create_batch(8, cohort=cohort)
+    assign_object_role(educator_user, organisation, "organisation_admin")
+    dashboard_url = interface_url(live_server, organisation.slug, "dashboard")
+
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(dashboard_url)
+        page.get_by_role("link", name="8 learners needing attention").click()
+        heading = page.get_by_role("heading", name="Needs attention")
+        expect(heading).to_be_in_viewport(ratio=1)
+        assert heading.evaluate(_IS_UNCOVERED), viewport
+
+
+#: Whether the element is what a pointer lands on at its own centre, so nothing
+#: sticky is drawn over it.
+_IS_UNCOVERED = """(el) => {
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 2);
+    return el === hit || el.contains(hit);
+}"""
 
 
 _HIT_AREA = """(link) => {
