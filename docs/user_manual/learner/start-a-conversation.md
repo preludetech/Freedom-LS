@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/base/templates/cotton/page.html
   - freedom_ls/base/templates/cotton/button.html
   - freedom_ls/base/templates/_base.html
-captured: 5e87c456f
+captured: f7ea2a488
 ---
 
 # How to start a conversation
