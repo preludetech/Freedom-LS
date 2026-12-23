@@ -2,15 +2,16 @@
 
 ## Educator interface authorisation
 
-[Role assignments](../user_manual/reference/about-educator-roles.md) alone decide access, on a whole organisation or a single cohort.
+[Role assignments](../user_manual/reference/about-educator-roles.md) alone decide access, on the whole site, a whole organisation or a single cohort.
 
 - Organisation and cohort roles count only while the person is an active staff member of that organisation (`freedom_ls/learner_management/capabilities.py`). Deactivating the staff member switches all of them off at once without deleting the roles. A superuser passes every capability check.
 - Anything a role does not cover returns the same not-found response as a record that does not exist, so identifiers cannot be enumerated by guessing URLs. The one exception: someone whose role is switched off for want of a staff member record gets a 403 that says so (`refuse_role_without_staff_member` in `freedom_ls/educator_interface/scoping.py`).
 - Every write action is checked against the role too.
 - A new panel fails closed: `SectionConfigBase.authorise_instance` raises not-found and `has_capability` returns False until a config overrides them (`panel_framework/views.py`).
+- The Content comments section lists and exports the comments on every course on the site, with their authors' names, so it opens only for content maintainers, site admins and superusers (`freedom_ls/educator_interface/panels/common/content_comment_access.py`).
 - Which courses a viewer sees is under [organisations](./multi-tenancy-and-isolation.md#organisations).
 
-Role changes are guarded. A person changes their own organisation or cohort role only where they could give that role to someone else, nobody changes their own site role, no role goes to an inactive user, an organisation admin assigns only within their own organisation, and the last organisation admin or site admin cannot be deactivated (`RefusalReason` in `freedom_ls/role_based_permissions/exceptions.py`). The Staff section applies these rules. It opens for organisation admins and site admins, read-only for the two staff viewer roles, and confirms any change that widens or removes access. Site admin is not assigned or deactivated there.
+Role changes are guarded. A person changes their own organisation or cohort role only where they could give that role to someone else, nobody changes their own site role, no role goes to an inactive user, an organisation admin assigns only within their own organisation, and the last organisation admin or site admin cannot be deactivated (`RefusalReason` in `freedom_ls/role_based_permissions/exceptions.py`). The Staff section applies these rules. It opens for organisation admins and site admins, read-only for the two staff viewer roles, and confirms any change that widens or removes access. Neither site admin nor the site-wide content maintainer role is assigned or deactivated there. Site admins and superusers grant and remove content maintainer in the Django admin (`freedom_ls/learner_management/admin.py`), which a site admin opens only with `is_staff`, set separately.
 
 ## Request and content protections
 
@@ -68,11 +69,12 @@ A [cohort progress report](../user_manual/educator/open-a-cohort-report.md) is a
 
 ## Quiz question detail
 
-Questions, options and correct answers are what make an assessment valid. Only holders of the [Question bank viewer or Mark moderator](../user_manual/reference/about-educator-roles.md) role in the organisation see them; organisation admin, site admin and cohort educator do not open them. A superuser sees them and is logged like anyone else. Organisation admins and site admins grant and remove both roles, and each change is audited.
+Questions, options and correct answers are what make an assessment valid. Only holders of the [Question bank viewer or Mark moderator](../user_manual/reference/about-educator-roles.md) role in the organisation, or of the content maintainer role on the whole site, see them; organisation admin, site admin and cohort educator do not open them. A superuser sees them and is logged like anyone else. Organisation admins and site admins grant and remove the first two, and [site admins the third](#educator-interface-authorisation); each change is audited.
 
-- Every view writes an audit entry in the viewer's organisation: course quiz preview, quiz confusions on a cohort's Report tab, attempt review. Call `record_question_view` in `freedom_ls/learner_management/capabilities.py` from any new surface.
+- A view in a course quiz preview, the quiz confusions on a cohort's Report tab or an attempt review writes an audit entry in the viewer's organisation, or one with no organisation when the previewed course is not available to it. Call `record_question_view` in `freedom_ls/learner_management/capabilities.py` from any new surface.
+- A comment on a quiz may quote question detail, so its text is withheld from a site admin who is not also a content maintainer. Reading it in the Content comments section or its CSV export is **not** recorded as a view of question detail.
 - The Django admin shows no quiz answers to anyone, and cohort report PDFs carry no question detail, so neither is a way round the roles.
-- Answers to surveys and other non-quiz forms need one of the same two roles in the educator interface, and each view is audited. Files uploaded with them download through a view that checks the learner permission and the role on every request and records each download. **The Django admin does show these answers and files** to staff with the view permissions, and records nothing.
+- Answers to surveys and other non-quiz forms need one of the same three roles in the educator interface, and each view is audited. Files uploaded with them download through a view that checks the learner permission and the role on every request and records each download. **The Django admin does show these answers and files** to staff with the view permissions, and records nothing.
 - The trail covers the educator interface only, not shell, API or database access. Cohort report PDFs generated before question detail was restricted may still hold it, and reading them is not logged.
 
 ## Applicant uploads
@@ -125,6 +127,7 @@ The database holds:
 - audit entries, holding people's names (email where there is no name), both names on a rename;
 - webhook delivery logs, whose payloads may contain user data;
 - in-app notifications, visible only to their user and recorded even while the bell is off;
+- course content comments, replies, and the notes written on resolving or reopening one, each with its author and date;
 - direct messages and queued email (below);
 - with the optional HR attributes app: job title, department, location and up to four related dates, entered by staff in the admin, neither collected from the learner nor synced from an HR system.
 
@@ -170,9 +173,10 @@ Each acceptance of a legal document is one `LegalConsent` row (`freedom_ls/accou
 
 ## Audit log
 
-Administrative changes are recorded; the actions are in `freedom_ls/audit_log/actions.py` and the behaviour in `freedom_ls/audit_log/README.md`. Admins read it in the [educator interface](../user_manual/reference/about-audit-log-entries.md), not the Django admin. Entries with no organisation (system and site roles, API keys, site-wide admin edits) show only to site admins.
+Administrative changes are recorded; the actions are in `freedom_ls/audit_log/actions.py` and the behaviour in `freedom_ls/audit_log/README.md`. Admins read it in the [educator interface](../user_manual/reference/about-audit-log-entries.md), not the Django admin. Entries with no organisation (system and site roles, API keys, site-wide admin edits, comment resolves, reopens and exports, replies written from the Content comments section, and comments and replies on a course not available to the organisation in view) show only to site admins.
 
 - A Django admin change records the field names, with values only for fields the admin allows, so personal and secret values stay out of the log.
+- The text of a content comment or reply is never copied into the log. A resolve or reopen note is, except for a comment on a quiz.
 - **Not recorded**: logins, changes in admins not built on FLS's site-aware bases, shell or code changes that bypass both the admin and FLS's actions, and anything before the first entry. There is no backfill.
 - **Append-only against application code, not the database.**
 - Deleted people stay named: entries are never rewritten, erasure included. The actor shows by current name while the account exists, then by the stored name (their email if they had none). An operator handles an erasure request covering the log by hand.
@@ -188,11 +192,11 @@ Messages are kept indefinitely. Force deleting a user leaves their sent messages
 
 Users and learners are never deleted by ordinary admin or educator actions. They are deactivated, which stops access and keeps progress, answers and audit entries, so an operator can meet record-keeping duties such as SACAA's five-year retention of training records. FLS does not itself enforce or time a retention period.
 
-Erasure is a superuser-only force delete in the Django admin (no permission grants it), needs a reason, is audited and cannot be undone. The superuser first sees what will go, including progress, answers, files and unclaimed anonymous applications under the same email on that site. Force deleting a **user** also removes consent records, signup attribution, touches, conversions, notifications, HR attributes and profile picture. Force deleting a **learner** erases their records in that one organisation and keeps the user account. An unclaimed applicant is erased by deleting the anonymous applicant in the admin (application, answers and files go); a claimed one by force deleting the user.
+Erasure is a superuser-only force delete in the Django admin (no permission grants it), needs a reason, is audited and cannot be undone. The superuser first sees what will go, including progress, answers, files and unclaimed anonymous applications under the same email on that site. Force deleting a **user** also removes consent records, signup attribution, touches, conversions, notifications, HR attributes and profile picture. Course content comments, replies and notes stay without their author's name; an operator removes the text by hand if an erasure request covers it. Force deleting a **learner** erases their records in that one organisation and keeps the user account. An unclaimed applicant is erased by deleting the anonymous applicant in the admin (application, answers and files go); a claimed one by force deleting the user.
 
 Housekeeping deletes the referral visit log, attribution touches that no conversion names (periods in `freedom_ls/referral_tracking/config.py`) and finished [email records](#queued-email).
 
-**Never aged out**: cohort report files, application answers and uploads, unclaimed applicants, notifications, direct messages, conversions and audit entries. Accounts and training records have no automatic expiry. There is no self-service account deletion, no force delete from the educator interface, and no subject-access or portability export.
+**Never aged out**: cohort report files, application answers and uploads, unclaimed applicants, notifications, direct messages, course content comments, conversions and audit entries. Accounts and training records have no automatic expiry. There is no self-service account deletion, no force delete from the educator interface, and no subject-access or portability export.
 
 ## Shared responsibility
 
