@@ -114,7 +114,7 @@ What runs where:
   - Each group takes its share of the tests with `pytest-split`, from `.test_durations`, and a random seed set from the run ID.
   - `standalone-icons` runs the standalone command below, with its own `standalone_pytest.ini`.
   - `coverage` combines the unit groups' coverage data and fails under 92%.
-  - Each test job runs plain `uv run pytest`, loading `scripts/run_record.py` with `-p run_record` to write and upload its group report; `remote_full_run.py` reads the reports.
+  - Each test job runs plain `uv run pytest`, loading `scripts/run_record.py` with `-p run_record` to write and upload its group report; `ds`'s `remote_full_run.py` reads the reports.
   - `test-verdict` fails unless every test job and `coverage` succeeded. It does not check the partition.
   - `claude_plugins/fls-dev/scripts/check_test_partition.py` is an on-demand tool: run it to check that the groups' reports together hold each collected test exactly once.
 - The panel framework's own tests live in the package repo (`github.com/preludetech/django-panel-framework`) and run there with `uv run pytest`. FLS's tests of its panels run in the normal tiers. For how to test a panel, see `Skill(panel-framework:testing-panels)`.
@@ -149,7 +149,7 @@ Nothing fails on slowness: no test or hook has a time limit. A run with failing 
 
 ## Remote full run
 
-The `full` tier runs on GitHub Actions. `[tool.test_tiers.remote]` in `pyproject.toml` sets the command, `uv run python claude_plugins/fls-dev/scripts/remote_full_run.py`. It pushes the branch if needed, dispatches the `Tests` workflow, waits for it and prints the runner's `run:` lines, ending in `run: RESULT PASS`, `FAIL` or `UNAVAILABLE <reason>`. Run it as any full tier, through the test runner in the background (`Skill(sdd:protected:run_tests)`).
+The `full` tier runs on GitHub Actions. `[tool.test_tiers.remote]` in `pyproject.toml` sets the command, `.claude/ds/scripts/remote_full_run.sh`, a wrapper for the `ds` plugin's runner. It pushes the branch if needed, dispatches the `Tests` workflow, waits for it and prints the runner's `run:` lines, ending in `run: RESULT PASS`, `FAIL` or `UNAVAILABLE <reason>`. Run it as any full tier, through the test runner in the background (`Skill(sdd:protected:run_tests)`).
 
 - `RESULT UNAVAILABLE`: GitHub gave no verdict. Quote the reason and run the `fallback:` line, the local full command.
 - `- Remote full run: off` under `## Test Tiers` in `.claude/ds/config.md` turns the remote run off for everyone, for a GitHub outage or a move off GitHub; in `.claude/ds/config.local.md` it turns it off for one machine. The full tier then runs locally and never calls `gh`. `DS_TEST_REMOTE=on|off` overrides both for one run.
@@ -158,7 +158,7 @@ Reading a remote failure:
 
 - Each `run: failed <node id>` line is a failed test. Re-run those locally, as for a local failure.
 - A `remote: standalone-<app> failures re-run with: <command>` line marks failures from a standalone job. Re-run those IDs with that command, which uses the app's `standalone_pytest.ini`. The tier's own command runs them with FLS around them, where a standalone-only failure passes.
-- `.sdd-work/remote_full_run_<branch>.txt` (the `run: log` line, `/` in the branch name written as `-`) holds each failed node ID and its failure text. Read it before re-running.
+- `.ds-work/remote_full_run_<branch>.txt` (the `run: log` line, `/` in the branch name written as `-`) holds each failed node ID and its failure text. Read it before re-running.
 - A `RESULT FAIL` with no `run: failed` line is not a test failure. `run: coverage <n>% below <m>%` means the coverage gate failed. Otherwise open the `run: url` page and read the failing job.
 
 Refreshing `.test_durations`, which splits the groups evenly: run both pools in the background through the test runner, then commit the file. The second run merges into the first's output.

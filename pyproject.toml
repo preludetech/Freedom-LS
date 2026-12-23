@@ -141,7 +141,10 @@ per_worker_mb = 768
 
 # The full tier runs on GitHub Actions; DS_TEST_REMOTE=off runs it locally.
 [tool.test_tiers.remote]
-command = "uv run python claude_plugins/fls-dev/scripts/remote_full_run.py"
+command = ".claude/ds/scripts/remote_full_run.sh"
+# CI's standalone-<app> jobs run one app under its own pytest config.
+standalone_node_prefix = "freedom_ls/{app}/tests/"
+standalone_config = "freedom_ls/{app}/tests/standalone_pytest.ini"
 start_timeout_s = 900
 run_timeout_s = 1800
 

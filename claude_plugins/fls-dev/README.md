@@ -19,7 +19,7 @@ the first two values.
 | Key | What reads it |
 |---|---|
 | `sdd directory` | The commands, for `sdd`'s helpers, resources and scripts. |
-| `ds directory` | `install_dev.sh` (the pre-commit hook installer), `ds_runner.py` (the test runner) and the files that cite a `ds` resource. |
+| `ds directory` | `install_dev.sh` (the pre-commit hook installer), `ds_runner.py` (loads the test runner for `check_test_partition.py`) and the files that cite a `ds` resource. |
 | `xpkg directory` | `rebuild_after_rebase.sh` (links paired package worktrees) and `prepare_landing.sh` (the landing pin check). Blank skips both. |
 
 ## What's inside (counted from disk)
