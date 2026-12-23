@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
+    ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import CoursePartFactory, TopicFactory
@@ -153,3 +154,31 @@ def test_reply_plural_label_is_spelled_replies():
     from freedom_ls.content_comments.models import ContentCommentReply
 
     assert ContentCommentReply._meta.verbose_name_plural == "content comment replies"
+
+
+def test_a_resolve_with_an_empty_note_is_refused(mock_site_context):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ContentCommentStatusChangeFactory(
+            status=ContentComment.Status.RESOLVED, note=""
+        )
+
+
+def test_a_reopen_with_an_empty_note_is_allowed(mock_site_context):
+    change = ContentCommentStatusChangeFactory(
+        status=ContentComment.Status.OPEN, note=""
+    )
+
+    change.full_clean()
+
+
+def test_a_status_change_with_a_user_and_an_api_key_name_is_refused(mock_site_context):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ContentCommentStatusChangeFactory(api_key_name=INTEGRATION)
+
+
+def test_a_status_change_by_an_api_key_has_no_user(mock_site_context):
+    change = ContentCommentStatusChangeFactory(
+        changed_by=None, api_key_name=INTEGRATION
+    )
+
+    change.full_clean()

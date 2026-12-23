@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 
 from panel_framework.actions import PanelAction
@@ -9,6 +10,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
@@ -16,7 +18,12 @@ from django.shortcuts import render
 from freedom_ls.accounts.models import User
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import attach_anchor_facts, comments_on_site
-from freedom_ls.content_comments.services import add_reply
+from freedom_ls.content_comments.services import (
+    CommentStatusConflict,
+    add_reply,
+    reopen_comment,
+    resolve_comment,
+)
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.forms import TriageBoxForm
 from freedom_ls.educator_interface.panels.common.content_comment_access import (
@@ -32,7 +39,11 @@ from freedom_ls.educator_interface.panels.content_comments.quick_view import (
 )
 from freedom_ls.educator_interface.paths import interface_path
 
-__all__ = ["ReplyToCommentFromListAction"]
+__all__ = [
+    "ReopenCommentAction",
+    "ReplyToCommentFromListAction",
+    "ResolveCommentAction",
+]
 
 THREAD_TEMPLATE = "educator_interface/partials/content_comment_thread.html"
 
@@ -106,6 +117,43 @@ class _CommentThreadAction(PanelAction):
             interface_path(organisation, "content-comments"), status=303
         )
 
+    def conflict_response(
+        self, ctx: PanelContext, comment: ContentComment, form: TriageBoxForm
+    ) -> HttpResponse:
+        """The answer when someone else moved the comment first: the thread as
+        it now stands with what they did named above the box, and the typed
+        text kept. `comment.status` is the status the service found."""
+        what = (
+            "resolved"
+            if comment.status == ContentComment.Status.RESOLVED
+            else "reopened"
+        )
+        return self.thread_response(
+            ctx,
+            comment,
+            form=form,
+            conflict=f"Someone else has already {what} this comment.",
+            status=422,
+        )
+
+    def change_status(
+        self,
+        ctx: PanelContext,
+        comment: ContentComment,
+        form: TriageBoxForm,
+        change: Callable[[], object],
+    ) -> HttpResponse:
+        """Runs `change`, answering with the thread. A refused note or a
+        status someone else already set is a 422 that keeps the typed text."""
+        try:
+            change()
+        except CommentStatusConflict:
+            return self.conflict_response(ctx, comment, form)
+        except ValidationError as error:
+            form.add_error("text", error.messages)
+            return self.thread_response(ctx, comment, form=form, status=422)
+        return self.thread_response(ctx, comment)
+
 
 class ReplyToCommentFromListAction(_CommentThreadAction):
     """Replies to a comment from the quick view. The reply is a site-level
@@ -122,10 +170,63 @@ class ReplyToCommentFromListAction(_CommentThreadAction):
             form.add_error("text", form.fields["text"].error_messages["required"])
         if form.errors:
             return self.thread_response(ctx, comment, form=form, status=422)
-        add_reply(
-            comment=comment,
-            text=text,
-            author=cast(User, ctx.request.user),
-            organisation=None,
+        return self.change_status(
+            ctx,
+            comment,
+            form,
+            lambda: add_reply(
+                comment=comment,
+                text=text,
+                author=cast(User, ctx.request.user),
+                organisation=None,
+            ),
         )
-        return self.thread_response(ctx, comment)
+
+
+class ResolveCommentAction(_CommentThreadAction):
+    """Resolves a comment with the note in the box, which a resolve requires."""
+
+    action_name = "resolve_content_comment"
+    label = "Resolve"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        comment = self.get_row_object(ctx)
+        form = TriageBoxForm(ctx.request.POST)
+        note = form.cleaned_data["text"] if form.is_valid() else ""
+        if form.is_valid() and not note:
+            form.add_error("text", "Write a note to resolve this comment.")
+        if form.errors:
+            return self.thread_response(ctx, comment, form=form, status=422)
+        return self.change_status(
+            ctx,
+            comment,
+            form,
+            lambda: resolve_comment(
+                comment=comment,
+                note=note,
+                changed_by=cast(User, ctx.request.user),
+            ),
+        )
+
+
+class ReopenCommentAction(_CommentThreadAction):
+    """Reopens a resolved comment, with the box's text as an optional note."""
+
+    action_name = "reopen_content_comment"
+    label = "Reopen"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        comment = self.get_row_object(ctx)
+        form = TriageBoxForm(ctx.request.POST)
+        if not form.is_valid():
+            return self.thread_response(ctx, comment, form=form, status=422)
+        return self.change_status(
+            ctx,
+            comment,
+            form,
+            lambda: reopen_comment(
+                comment=comment,
+                changed_by=cast(User, ctx.request.user),
+                note=form.cleaned_data["text"],
+            ),
+        )

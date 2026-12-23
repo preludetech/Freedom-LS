@@ -10,15 +10,18 @@ from django.utils import timezone
 from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
+    ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import (
     anchor_key,
     attach_anchor_facts,
+    comment_thread,
     comments_on,
     comments_on_site,
     open_comment_counts,
+    with_thread,
 )
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Topic
@@ -111,9 +114,9 @@ def test_listing_comments_costs_a_fixed_number_of_queries(
         ContentCommentReplyFactory.create_batch(2, comment=comment)
     anchor_key(topic)
 
-    # One query for the comments, one for all their replies, one to read the
-    # anchor again and one for its children... a topic has none to prefetch.
-    with django_assert_num_queries(3):
+    # One query for the comments, one each for all their replies and status
+    # changes, and one to read the anchor again.
+    with django_assert_num_queries(4):
         comments = list(comments_on(course, topic))
         assert len(comments) == 4
         assert all(c.author and c.author.display_name for c in comments)
@@ -402,3 +405,16 @@ def test_attach_anchor_facts_costs_the_same_queries_as_comments_are_added(
     # One read per anchor model, plus the queries hashing a form and its page read.
     with django_assert_max_num_queries(9):
         attach_anchor_facts(comments)
+
+
+def test_the_thread_merges_replies_and_status_changes_in_date_order(
+    mock_site_context,
+):
+    comment = ContentCommentFactory()
+    first = ContentCommentReplyFactory(comment=comment)
+    resolved = ContentCommentStatusChangeFactory(comment=comment)
+    last = ContentCommentReplyFactory(comment=comment)
+
+    (found,) = with_thread(ContentComment.objects.filter(pk=comment.pk))
+
+    assert comment_thread(found) == [first, resolved, last]

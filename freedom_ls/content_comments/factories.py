@@ -5,7 +5,11 @@ from __future__ import annotations
 import factory
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_comments.models import ContentComment, ContentCommentReply
+from freedom_ls.content_comments.models import (
+    ContentComment,
+    ContentCommentReply,
+    ContentCommentStatusChange,
+)
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
 
@@ -32,3 +36,15 @@ class ContentCommentReplyFactory(SiteAwareFactory):
     comment = factory.SubFactory(ContentCommentFactory)
     author = factory.SubFactory(UserFactory)
     text = factory.Faker("sentence")
+
+
+class ContentCommentStatusChangeFactory(SiteAwareFactory):
+    """A resolve, with a note, of a new course-wide comment by a new user."""
+
+    class Meta:
+        model = ContentCommentStatusChange
+
+    comment = factory.SubFactory(ContentCommentFactory)
+    status = ContentComment.Status.RESOLVED
+    note = factory.Faker("sentence")
+    changed_by = factory.SubFactory(UserFactory)

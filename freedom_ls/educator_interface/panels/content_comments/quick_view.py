@@ -9,11 +9,19 @@ from uuid import UUID
 from panel_framework.quick_view import QuickView
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Model, Prefetch
+from django.db.models import Model
 from django.http import HttpRequest
 
-from freedom_ls.content_comments.models import ContentComment, ContentCommentReply
-from freedom_ls.content_comments.queries import attach_anchor_facts, comments_on_site
+from freedom_ls.content_comments.models import (
+    ContentComment,
+    ContentCommentStatusChange,
+)
+from freedom_ls.content_comments.queries import (
+    attach_anchor_facts,
+    comment_thread,
+    comments_on_site,
+    with_thread,
+)
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.forms import TriageBoxForm
@@ -44,17 +52,10 @@ _COURSE_LISTS: tuple[CourseList, ...] = ("learning_path", "reference")
 
 
 def read_comment_thread(request: HttpRequest, pk: UUID) -> ContentComment:
-    """The comment `pk` on the request's site with its replies, oldest first,
-    and the facts `attach_anchor_facts` sets."""
+    """The comment `pk` on the request's site with its replies and status
+    changes, oldest first, and the facts `attach_anchor_facts` sets."""
     organisation = cast(OrganisationScopedRequest, request).organisation
-    replies = ContentCommentReply.objects.select_related("author").order_by(
-        "created_at"
-    )
-    comment = (
-        comments_on_site(organisation.site)
-        .prefetch_related(Prefetch("replies", queryset=replies))
-        .get(pk=pk)
-    )
+    comment = with_thread(comments_on_site(organisation.site)).get(pk=pk)
     attach_anchor_facts([comment])
     return comment
 
@@ -113,20 +114,44 @@ def comment_thread_context(
     """What `partials/content_comment_thread.html` reads. `comment` comes from
     `read_comment_thread`, read after any write so the thread includes it;
     `form` is a bound box coming back with its errors, and `conflict` the
-    message shown above the box when someone else changed the comment first."""
+    message shown above the box when someone else changed the comment first.
+
+    `thread` is the replies and status changes in date order. A comment the
+    viewer may not read keeps its status changes, whose notes the template
+    withholds, and drops its replies."""
     organisation = cast(OrganisationScopedRequest, request).organisation
-    fresh = comment
+    withheld = is_withheld(request, comment)
+    thread = comment_thread(comment)
+    if withheld:
+        thread = [
+            item for item in thread if isinstance(item, ContentCommentStatusChange)
+        ]
+    box = form or TriageBoxForm()
+    resolved = comment.status == ContentComment.Status.RESOLVED
+    box.fields["text"].widget.attrs["placeholder"] = (
+        "Write a note to reopen with (optional)"
+        if resolved
+        else "Write a reply, or a note to resolve with"
+    )
     actions_path = "content-comments/__actions"
     return {
-        "comment": fresh,
-        "withheld": is_withheld(request, fresh),
-        "preview_url": content_preview_url(organisation, fresh),
+        "comment": comment,
+        "thread": thread,
+        "withheld": withheld,
+        "preview_url": content_preview_url(organisation, comment),
         "reply_url": interface_path(
             organisation, f"{actions_path}/reply_to_content_comment"
         ),
-        "course_url": interface_path(organisation, f"courses/{fresh.course_id}"),
-        "source_file": fresh.anchor_row.file_path if fresh.anchor_row else "",
-        "box": form or TriageBoxForm(),
+        "resolve_url": interface_path(
+            organisation, f"{actions_path}/resolve_content_comment"
+        ),
+        "reopen_url": interface_path(
+            organisation, f"{actions_path}/reopen_content_comment"
+        ),
+        "course_url": interface_path(organisation, f"courses/{comment.course_id}"),
+        "source_file": comment.anchor_row.file_path if comment.anchor_row else "",
+        "box": box,
+        "box_label": "Note" if resolved else "Reply or note",
         "conflict": conflict,
     }
 

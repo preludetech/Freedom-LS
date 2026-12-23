@@ -792,3 +792,22 @@ def test_content_comment_replied_is_registered_under_content_comments() -> None:
         "Content comment replied to",
         "Content comments",
     )
+
+
+@pytest.mark.parametrize(
+    ("code", "label"),
+    [
+        ("content_comment.resolved", "Content comment resolved"),
+        ("content_comment.reopened", "Content comment reopened"),
+    ],
+)
+def test_content_comment_status_changes_are_registered_under_content_comments(
+    code: str, label: str
+) -> None:
+    action = get_audit_action(code)
+
+    assert (action.label, action.group, action.describe is not None) == (
+        label,
+        "Content comments",
+        True,
+    )

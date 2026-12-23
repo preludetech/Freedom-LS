@@ -31,6 +31,7 @@ TIMESTAMPED_MODELS = frozenset(
         "freedom_ls_api.ApiKey",
         "freedom_ls_content_comments.ContentComment",
         "freedom_ls_content_comments.ContentCommentReply",
+        "freedom_ls_content_comments.ContentCommentStatusChange",
         "freedom_ls_content_engine.Activity",
         "freedom_ls_content_engine.Article",
         "freedom_ls_content_engine.ContentCollectionItem",

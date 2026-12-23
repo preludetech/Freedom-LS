@@ -1,5 +1,5 @@
 {% comment %}
-One comment, its replies and the box to answer it. Swapped whole after each
+One comment, its replies and status changes and the box to answer it. Swapped whole after each
 save or refusal. Context: what comment_thread_context gives. The text and the
 quote print as escaped plain text with their line breaks kept, never as
 markdown. A quiz comment the viewer may not read shows a notice in place of the
@@ -18,32 +18,40 @@ the CSRF token.
             <p class="wrap-anywhere">{{ comment.text|linebreaksbr }}</p>
         {% endif %}
     </article>
-    {% if not withheld and comment.replies.all %}
-        <ul class="ms-4 flex list-none flex-col gap-3 space-y-0" role="list" aria-label="Replies">
-            {% for reply in comment.replies.all %}
-                <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
-                    {% include "educator_interface/partials/content_comment_author.html" with author=reply.author written_at=reply.created_at only %}
-                    <p class="wrap-anywhere">{{ reply.text|linebreaksbr }}</p>
-                </li>
+    {% if thread %}
+        <ul class="ms-4 flex list-none flex-col gap-3 space-y-0" role="list" aria-label="Replies and status changes">
+            {% for item in thread %}
+                {% if item.status %}
+                    {% include "educator_interface/partials/content_comment_status_change.html" with change=item withheld=withheld only %}
+                {% else %}
+                    <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
+                        {% include "educator_interface/partials/content_comment_author.html" with author=item.author written_at=item.created_at only %}
+                        <p class="wrap-anywhere">{{ item.text|linebreaksbr }}</p>
+                    </li>
+                {% endif %}
             {% endfor %}
         </ul>
     {% endif %}
     {% if not withheld %}
-        <form hx-post="{{ reply_url }}"
-              hx-target="#content-comment-thread"
+        <form hx-target="#content-comment-thread"
               hx-swap="outerHTML"
               hx-disabled-elt="find button[type='submit']"
-              aria-label="Reply"
+              aria-label="Reply or resolve"
               class="flex flex-col gap-2">
             <input type="hidden" name="comment" value="{{ comment.pk }}">
             {% if conflict %}<c-panel-callout tone="warning">{{ conflict }}</c-panel-callout>{% endif %}
             {% include "panel_framework/partials/request_error.html" only %}
-            <label for="{{ box.text.id_for_label }}" class="sr-only">Reply</label>
+            <label for="{{ box.text.id_for_label }}" class="sr-only">{{ box_label }}</label>
             {{ box.text }}
             {% include "panel_framework/partials/field_error.html" with field=box.text extra_class="text-sm" only %}
             <p class="text-sm text-muted">Everyone who can comment on this course can read what you write.</p>
             <div class="flex justify-end gap-2">
-                <c-panel-button-table-cell type="submit" loading="true" loading_text="Saving…" variant="primary">Reply</c-panel-button-table-cell>
+                {% if comment.status == "resolved" %}
+                    <c-panel-button-table-cell type="submit" hx-post="{{ reopen_url }}" loading="true" loading_text="Saving…" variant="primary">Reopen</c-panel-button-table-cell>
+                {% else %}
+                    <c-panel-button-table-cell type="submit" hx-post="{{ reply_url }}" loading="true" loading_text="Saving…">Reply</c-panel-button-table-cell>
+                    <c-panel-button-table-cell type="submit" hx-post="{{ resolve_url }}" loading="true" loading_text="Saving…" variant="primary">Resolve</c-panel-button-table-cell>
+                {% endif %}
             </div>
         </form>
     {% endif %}

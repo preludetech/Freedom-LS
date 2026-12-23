@@ -10,6 +10,7 @@ from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 
+from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import Form, FormPage
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
@@ -174,3 +175,44 @@ class ContentCommentReply(SiteAwareModel, TimestampedModel):
 
     def __str__(self) -> str:
         return f"ContentCommentReply({self.pk}, comment {self.comment_id})"
+
+
+class ContentCommentStatusChange(SiteAwareModel, TimestampedModel):
+    """One resolve or reopen of a ContentComment, kept so every note stays
+    readable after the comment moves again. The audit log cannot hold this:
+    its entries are pruned.
+
+    `changed_by` is cleared when the user is force deleted. `api_key_name`
+    names the integration that made a change without a user, so a change
+    never has both.
+    """
+
+    comment = models.ForeignKey(
+        ContentComment, on_delete=models.CASCADE, related_name="status_changes"
+    )
+    status = models.CharField(max_length=10, choices=ContentComment.Status.choices)
+    note = models.TextField(blank=True, validators=[MaxLengthValidator(REASON_LENGTH)])
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    api_key_name = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(changed_by__isnull=True) | Q(api_key_name=""),
+                name="content_comment_status_change_author_or_api_key",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=ContentComment.Status.RESOLVED) | ~Q(note=""),
+                name="content_comment_status_change_resolve_note",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ContentCommentStatusChange({self.pk}, comment {self.comment_id})"

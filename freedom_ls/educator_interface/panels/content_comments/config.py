@@ -22,7 +22,9 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationSectionConfig,
 )
 from freedom_ls.educator_interface.panels.content_comments.actions import (
+    ReopenCommentAction,
     ReplyToCommentFromListAction,
+    ResolveCommentAction,
 )
 from freedom_ls.educator_interface.panels.content_comments.data_tables import (
     ContentCommentTable,
@@ -49,7 +51,11 @@ class ContentCommentConfig(OrganisationSectionConfig, ListViewConfig):
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
-        return [ReplyToCommentFromListAction()]
+        return [
+            ReplyToCommentFromListAction(),
+            ResolveCommentAction(),
+            ReopenCommentAction(),
+        ]
 
     @classmethod
     def get_cell_context(cls, request: HttpRequest) -> dict[str, object]:

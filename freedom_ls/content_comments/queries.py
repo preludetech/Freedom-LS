@@ -16,6 +16,7 @@ from freedom_ls.content_comments.models import (
     Anchor,
     ContentComment,
     ContentCommentReply,
+    ContentCommentStatusChange,
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.models import Form, FormPage, is_quiz
@@ -132,19 +133,46 @@ def comments_about(course: Course, anchor: Anchor | None) -> QuerySet[ContentCom
     )
 
 
+def with_thread(comments: QuerySet[ContentComment]) -> QuerySet[ContentComment]:
+    """`comments` with each one's replies and status changes read, oldest
+    first, so `comment_thread` reads no more rows."""
+    return comments.prefetch_related(
+        Prefetch(
+            "replies",
+            queryset=ContentCommentReply.objects.select_related("author").order_by(
+                "created_at"
+            ),
+        ),
+        Prefetch(
+            "status_changes",
+            queryset=ContentCommentStatusChange.objects.select_related(
+                "changed_by"
+            ).order_by("created_at"),
+        ),
+    )
+
+
+def comment_thread(
+    comment: ContentComment,
+) -> list[ContentCommentReply | ContentCommentStatusChange]:
+    """The replies and status changes of `comment` in the order they happened,
+    from the rows `with_thread` read."""
+    return sorted(
+        [*comment.replies.all(), *comment.status_changes.all()],
+        key=lambda item: item.created_at,
+    )
+
+
 def comments_on(course: Course, anchor: Anchor | None) -> list[ContentComment]:
-    """The comments on one anchor of `course`, newest first, each with its replies oldest
-    first, as `comments_about` narrows them.
+    """The comments on one anchor of `course`, newest first, each with its replies and status
+    changes oldest first, as `comments_about` narrows them.
 
     Each comment's `content_changed` says the anchor's content no longer hashes to what it did
     when the comment was written, and `content_retired` says the anchor was retired or is gone,
     both as `attach_anchor_facts` sets them.
     """
-    replies = ContentCommentReply.objects.select_related("author")
     comments = list(
-        comments_about(course, anchor)
-        .select_related("author")
-        .prefetch_related(Prefetch("replies", queryset=replies))
+        with_thread(comments_about(course, anchor).select_related("author"))
     )
     attach_anchor_facts(comments)
     return comments
