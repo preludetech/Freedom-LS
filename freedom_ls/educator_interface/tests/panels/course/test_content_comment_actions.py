@@ -22,10 +22,12 @@ from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentReplyFactory,
+    ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import ContentComment
-from freedom_ls.content_comments.queries import open_comment_counts
+from freedom_ls.content_comments.queries import anchor_key, open_comment_counts
+from freedom_ls.content_comments.services import reopen_comment, resolve_comment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -706,3 +708,178 @@ def test_a_comment_and_a_reply_name_the_organisation_only_for_an_available_cours
     assert [e.organisation for e in entries] == [
         organisation if available else None
     ] * 2
+
+
+# ── Resolved comments ────────────────────────────────────────────────────
+
+
+def _resolved_comment(
+    course: Course, topic: Topic, note: str = "Fixed in the new draft."
+) -> ContentComment:
+    comment = cast(
+        ContentComment,
+        ContentCommentFactory(
+            course=course, anchor=topic, status=ContentComment.Status.RESOLVED
+        ),
+    )
+    ContentCommentStatusChangeFactory(comment=comment, note=note)
+    return comment
+
+
+def test_an_educator_of_another_organisation_sees_a_resolved_comment_and_its_note(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    course = course_per_reach_row(organisation)["owned"]
+    topic = TopicFactory()
+    item = ContentCollectionItemFactory(
+        collection_object=course, child_object=topic, order=0
+    )
+    _resolved_comment(course, topic)
+    viewer = logged_in_client(organisation_admin_viewer(organisation))
+
+    url = _content_action_url(organisation, course, "preview_content")
+    response = viewer.get(f"{url}?item={item.pk}", **HTMX)
+
+    assert response.status_code == 200
+    (entry,) = _entries(response)
+    assert entry.get("data-comment-resolved") is not None
+    assert "Resolved" in entry.text_content()
+    assert "Fixed in the new draft." in entry.text_content()
+
+
+def test_the_column_counts_its_resolved_comments(staff_client: Client) -> None:
+    course, topic, item = _course_with_topic()
+    _resolved_comment(course, topic)
+    _resolved_comment(course, topic)
+    ContentCommentFactory(course=course, anchor=topic)
+
+    document = _document(_preview(staff_client, course, item))
+
+    (box,) = document.cssselect("[data-show-resolved-box]")
+    assert "Show resolved (2)" in " ".join(box.text_content().split())
+    assert box.get("hidden") is not None
+    assert document.cssselect("[data-no-open-comments]") == []
+
+
+def test_a_column_of_only_resolved_comments_says_no_open_comments(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    _resolved_comment(course, topic)
+
+    document = _document(_preview(staff_client, course, item))
+
+    (message,) = document.cssselect("[data-no-open-comments]")
+    assert message.text_content().strip() == "No open comments."
+    assert "No one has commented yet." not in document.text_content()
+
+
+def test_a_column_without_resolved_comments_has_no_tick_box(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    ContentCommentFactory(course=course, anchor=topic)
+
+    document = _document(_preview(staff_client, course, item))
+
+    assert document.cssselect("[data-show-resolved-box]") == []
+
+
+def test_a_resolved_comment_has_no_reply_form(staff_client: Client) -> None:
+    course, topic, item = _course_with_topic()
+    _resolved_comment(course, topic)
+
+    (entry,) = _entries(_preview(staff_client, course, item))
+
+    assert entry.cssselect("[data-reply-box]") == []
+
+
+def test_a_reopened_comment_shows_its_earlier_resolve_note_and_keeps_its_reply_form(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    comment = _resolved_comment(course, topic, note="Fixed it.")
+    ContentCommentStatusChangeFactory(
+        comment=comment, status=ContentComment.Status.OPEN, note=""
+    )
+    comment.status = ContentComment.Status.OPEN
+    comment.save()
+
+    (entry,) = _entries(_preview(staff_client, course, item))
+
+    assert entry.get("data-comment-resolved") is None
+    assert "Fixed it." in entry.text_content()
+    assert len(entry.cssselect("[data-testid=content-comment-status-change]")) == 2
+    assert len(entry.cssselect("[data-reply-box]")) == 1
+
+
+def test_the_thread_lists_replies_and_status_changes_in_date_order(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+    ContentCommentReplyFactory(comment=comment, text="First reply.")
+    ContentCommentStatusChangeFactory(comment=comment, note="Middle note.")
+    ContentCommentReplyFactory(comment=comment, text="Last reply.")
+
+    (entry,) = _entries(_preview(staff_client, course, item))
+
+    text = entry.text_content()
+    assert (
+        text.index("First reply.")
+        < text.index("Middle note.")
+        < text.index("Last reply.")
+    )
+
+
+def test_resolving_lowers_the_open_count_for_its_content_and_reopening_raises_it(
+    staff_client: Client,
+) -> None:
+    course, topic, _item = _course_with_topic()
+    comment = ContentCommentFactory(course=course, anchor=topic)
+    ContentCommentFactory(course=course, anchor=topic)
+    key = anchor_key(topic)
+
+    resolve_comment(comment=comment, note="Done.", changed_by=None)
+    assert open_comment_counts(course)[key] == 1
+
+    reopen_comment(comment=comment, changed_by=None)
+    assert open_comment_counts(course)[key] == 2
+
+
+def test_a_reply_to_a_comment_resolved_since_the_preview_opened_answers_422_with_the_text(
+    staff_client: Client,
+) -> None:
+    course, topic, item = _course_with_topic()
+    comment = _resolved_comment(course, topic)
+
+    response = staff_client.post(
+        _reply_url(course),
+        {"item": str(item), "comment": str(comment.pk), "text": "Late thought."},
+        **HTMX,
+    )
+
+    assert response.status_code == 422
+    assert comment.replies.count() == 0
+    (box,) = _document(response).cssselect("[data-reply-box]")
+    assert "Late thought." in box.cssselect("textarea")[0].text_content()
+    assert "resolved" in box.text_content()
+
+
+@pytest.mark.parametrize("posted", ["1", ""])
+def test_the_column_echoes_show_resolved_back_after_a_save(
+    staff_client: Client, posted: str
+) -> None:
+    course, topic, item = _course_with_topic()
+    _resolved_comment(course, topic)
+
+    response = staff_client.post(
+        _url(course), _valid(item, show_resolved=posted), **HTMX
+    )
+
+    document = _document(response)
+    (toggle,) = document.cssselect("[data-show-resolved-toggle]")
+    assert (toggle.get("checked") is not None) == bool(posted)
+    values = {i.get("value") for i in document.cssselect("[data-show-resolved-input]")}
+    assert values == {posted}

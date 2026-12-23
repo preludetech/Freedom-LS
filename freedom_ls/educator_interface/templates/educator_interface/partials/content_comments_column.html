@@ -1,6 +1,9 @@
 {% comment %}
 The comments on what a preview shows, and the box to add one. Context: what
 comments_column_context gives. It is swapped whole after each save or refusal.
+resolved_count and show_resolved drive the "Show resolved" tick box, hidden until
+the script reveals it so that without JavaScript resolved comments show. The
+tick box's state rides on every post as show_resolved so the swap keeps it.
 With boxes_closed the comment box and every reply box start hidden, for the
 script to open; without JavaScript they all show.
 {% endcomment %}
@@ -16,7 +19,14 @@ script to open; without JavaScript they all show.
     </button>
 </div>
 
-<div data-comment-list class="relative flex flex-col gap-3">
+{% if resolved_count %}
+    <label data-show-resolved-box hidden class="mt-2 mb-0 flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" data-show-resolved-toggle{% if show_resolved %} checked{% endif %}>
+        Show resolved ({{ resolved_count }})
+    </label>
+{% endif %}
+
+<div data-comment-list data-show-resolved="{% if show_resolved %}1{% endif %}" class="relative flex flex-col gap-3">
     <form method="post"
           action="{{ comment_url }}"
           hx-post="{{ comment_url }}"
@@ -28,6 +38,7 @@ script to open; without JavaScript they all show.
           {% if boxes_closed and not comment_form.is_bound %}hidden{% endif %}
           class="content-comment-item content-comment-box flex flex-col gap-3 rounded-md border border-primary bg-surface p-3 shadow-md">
         {% csrf_token %}
+        <input type="hidden" name="show_resolved" data-show-resolved-input value="{% if show_resolved %}1{% endif %}">
         {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
         {% for name, value in anchor_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         {{ comment_form.quote }}{{ comment_form.quote_prefix }}{{ comment_form.quote_suffix }}
@@ -60,6 +71,9 @@ script to open; without JavaScript they all show.
     {% empty %}
         <p data-comments-empty class="text-muted">No one has commented yet.{% if boxes_closed %} Select some text to comment on it.{% endif %}</p>
     {% endfor %}
+    {% if comments and resolved_count == comments|length %}
+        <p data-no-open-comments hidden class="text-muted">No open comments.</p>
+    {% endif %}
 </div>
 
 <div hidden

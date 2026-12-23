@@ -17,7 +17,11 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
-from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.factories import (
+    ContentCommentFactory,
+    ContentCommentStatusChangeFactory,
+)
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -32,6 +36,8 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.role_based_permissions.utils import assign_site_role
+from freedom_ls.tests.playwright_helpers import assert_canvas_holds_only_boxes
 
 from .helpers import interface_url, no_console_errors
 
@@ -639,3 +645,89 @@ def test_on_a_phone_the_box_is_pinned_below_the_text_and_the_list_follows_it(
     assert page.evaluate(
         "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
     )
+
+
+def test_a_resolved_comment_leaves_the_list_and_the_badge_and_shows_in_the_preview(
+    live_server: LiveServer,
+    open_preview: Callable[[], Page],
+    course: Course,
+    educator_user: AbstractBaseUser,
+) -> None:
+    assign_site_role(cast(User, educator_user), "content_maintainer")
+    letters = Topic.objects.get(title="Letters")
+    ContentCommentFactory(course=course, anchor=letters, text="Needs a clearer title.")
+    ContentCommentFactory(course=course, anchor=letters, text="Second thoughts.")
+    page = open_preview()
+    page.set_viewport_size({"width": 1400, "height": 900})
+    list_url = interface_url(live_server, "org-a", "content-comments")
+    content_url = interface_url(
+        live_server, "org-a", f"courses/{course.pk}/__tabs/content"
+    )
+    badge = _visible(page.get_by_test_id("open-comments"))
+
+    with no_console_errors(page):
+        page.goto(list_url)
+        assert_canvas_holds_only_boxes(page)
+        row = page.locator("tr", has_text="Needs a clearer title.")
+        row.get_by_text("Letters", exact=True).click()
+        drawer = page.locator("#quick-view")
+        drawer.get_by_role("textbox").fill("Retitled in the new draft.")
+        drawer.get_by_role("button", name="Resolve").click()
+        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
+        expect(page.locator("tr", has_text="Second thoughts.")).to_have_count(1)
+
+        page.goto(content_url)
+        _visible(
+            page.get_by_role("button", name="Chapter One", exact=True)
+        ).first.click()
+        expect(badge).to_have_attribute("title", "1 open comment")
+
+        _visible(page.get_by_role("link", name="Preview Letters")).click()
+        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+        expect(page.get_by_text("Needs a clearer title.")).to_be_hidden()
+        page.get_by_role("checkbox", name="Show resolved (1)").check()
+        resolved = page.locator("[data-comment-resolved]")
+        expect(resolved).to_contain_text("Needs a clearer title.")
+        expect(resolved).to_contain_text("Retitled in the new draft.")
+        expect(resolved.locator("[data-reply-box]")).to_have_count(0)
+
+        page.goto(f"{list_url}?content_comments-status=resolved")
+        page.locator("tr", has_text="Needs a clearer title.").get_by_text(
+            "Letters", exact=True
+        ).click()
+        drawer.get_by_role("button", name="Reopen").click()
+        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
+
+        page.goto(list_url)
+        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(1)
+        page.goto(content_url)
+        _visible(
+            page.get_by_role("button", name="Chapter One", exact=True)
+        ).first.click()
+        expect(badge).to_have_attribute("title", "2 open comments")
+
+
+def test_show_resolved_stays_ticked_after_saving_a_comment(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    letters = Topic.objects.get(title="Letters")
+    resolved = ContentCommentFactory(
+        course=course,
+        anchor=letters,
+        text="Already handled.",
+        status=ContentComment.Status.RESOLVED,
+    )
+    ContentCommentStatusChangeFactory(comment=resolved, note="Handled.")
+    page = open_preview()
+
+    with no_console_errors(page):
+        tick = page.get_by_role("checkbox", name="Show resolved (1)")
+        tick.check()
+        expect(page.get_by_text("Already handled.")).to_be_visible()
+        _start_comment(page, "Say the main point first.")
+        page.keyboard.type("A new thought.")
+        _submit(page)
+
+        expect(page.get_by_text("A new thought.").first).to_be_visible()
+        expect(tick).to_be_checked()
+        expect(page.get_by_text("Already handled.")).to_be_visible()

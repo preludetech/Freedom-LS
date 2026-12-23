@@ -13,6 +13,12 @@ from panel_framework.views import StatusBadge
 from django import template
 
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_comments.models import (
+    ContentComment,
+    ContentCommentReply,
+    ContentCommentStatusChange,
+)
+from freedom_ls.content_comments.queries import comment_thread
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.avatars import PersonAvatar
 from freedom_ls.educator_interface.panels.audit_log.targets import (
@@ -145,3 +151,12 @@ def learner_avatar_tag(avatars: object, learner_id: UUID) -> RowAvatar:
 def audit_target_parts(entry: AuditLogEntry) -> TargetParts:
     """The words of an entry's Target: its label and the people it names."""
     return target_parts(entry)
+
+
+@register.filter(name="comment_thread")
+def comment_thread_filter(
+    comment: ContentComment,
+) -> list[ContentCommentReply | ContentCommentStatusChange]:
+    """A comment's replies and status changes in date order, from the rows
+    `with_thread` read."""
+    return comment_thread(comment)

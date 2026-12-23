@@ -396,6 +396,7 @@ document.addEventListener("alpine:init", () => {
         _listeners: null,
         _selectionTimer: null,
         _frame: null,
+        showResolved: false,
 
         init() {
             this._root = this.$el;
@@ -420,6 +421,11 @@ document.addEventListener("alpine:init", () => {
                 if (event.target.closest("[data-comment-page]")) event.preventDefault();
             });
             listen(this._column, "click", (event) => this._onColumnClick(event));
+            listen(this._column, "change", (event) => {
+                if (event.target.matches("[data-show-resolved-toggle]")) {
+                    this.toggleResolved(event.target.checked);
+                }
+            });
             listen(this._column, "focusin", (event) => {
                 // A press focuses before it clicks, and activating moves the comment:
                 // the click would miss. `_onColumnClick` activates for the mouse.
@@ -459,12 +465,48 @@ document.addEventListener("alpine:init", () => {
             return this._column.querySelector("[data-comment-box]");
         },
 
+        // Shows or hides the resolved comments for the tick box's state, which the
+        // server renders into the column and which every post carries back. A
+        // refused reply to a resolved comment stays shown, so its error can be
+        // read. Without JavaScript nothing is hidden and the tick box stays hidden.
+        _applyResolved() {
+            const list = this._list();
+            this.showResolved = list.dataset.showResolved === "1";
+            const box = this._column.querySelector("[data-show-resolved-box]");
+            if (box) {
+                box.hidden = false;
+                box.querySelector("[data-show-resolved-toggle]").checked = this.showResolved;
+            }
+            this._column.querySelectorAll("[data-show-resolved-input]").forEach((input) => {
+                input.value = this.showResolved ? "1" : "";
+            });
+            let shown = 0;
+            list.querySelectorAll("[data-comment]").forEach((element) => {
+                const keep =
+                    this.showResolved ||
+                    !element.hasAttribute("data-comment-resolved") ||
+                    Boolean(element.querySelector("[aria-invalid='true']"));
+                element.hidden = !keep;
+                if (keep) shown += 1;
+            });
+            const none = list.querySelector("[data-no-open-comments]");
+            if (none) none.hidden = shown > 0;
+        },
+
+        toggleResolved(shown) {
+            this.showResolved = shown;
+            this._list().dataset.showResolved = shown ? "1" : "";
+            this._readColumn();
+        },
+
         // Finds every comment's text again and orders the comments by it, with
         // those that have no place in the text first.
         _readColumn() {
+            this._applyResolved();
             const index = indexText(this._content);
             const list = this._list();
-            this._items = Array.from(list.querySelectorAll("[data-comment]"), (element) => ({
+            const shownComments = list.querySelectorAll("[data-comment]:not([hidden])");
+            this._items = Array.from(shownComments, (element) => ({
                 element,
                 range: findQuote(index, {
                     quote: element.dataset.quote,

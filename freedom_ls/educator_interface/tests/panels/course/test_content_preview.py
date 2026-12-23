@@ -3304,6 +3304,7 @@ def test_the_comment_box_asks_for_the_text_and_offers_four_optional_tags(
         "quote",
         "quote_prefix",
         "quote_suffix",
+        "show_resolved",
     }
 
 

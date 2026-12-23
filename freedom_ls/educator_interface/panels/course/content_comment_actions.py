@@ -21,8 +21,16 @@ from freedom_ls.content_comments.models import (
     Anchor,
     ContentComment,
 )
-from freedom_ls.content_comments.queries import comments_about, comments_on
-from freedom_ls.content_comments.services import add_comment, add_reply
+from freedom_ls.content_comments.queries import (
+    comments_about,
+    comments_on,
+    with_thread,
+)
+from freedom_ls.content_comments.services import (
+    CommentStatusConflict,
+    add_comment,
+    add_reply,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.forms import (
@@ -79,11 +87,16 @@ def comments_column_context(
     """What `partials/content_comments_column.html` reads, for the content the
     request names. A bound form comes back with its text and errors, open;
     `reply_to` is the comment a bound `reply_form` answers. `added` is the
-    comment just written or just replied to."""
+    comment just written or just replied to. `show_resolved` is the state of
+    the "Show resolved" tick box, which rides on every post so a swap of the
+    column keeps it."""
+    comments = comments_on(cast(Course, ctx.instance), resolve_anchor(ctx, course_list))
     return {
-        "comments": comments_on(
-            cast(Course, ctx.instance), resolve_anchor(ctx, course_list)
+        "comments": comments,
+        "resolved_count": sum(
+            comment.status == ContentComment.Status.RESOLVED for comment in comments
         ),
+        "show_resolved": request_param(ctx.request, "show_resolved") == "1",
         "comment_form": comment_form or ContentCommentForm(),
         "reply_form": reply_form,
         "reply_to": reply_to,
@@ -185,8 +198,10 @@ class ReplyToContentCommentAction(_CommentsColumnAction):
     row_param = "comment"
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentComment]:
-        return comments_about(
-            cast(Course, ctx.instance), resolve_anchor(ctx, self.course_list)
+        return with_thread(
+            comments_about(
+                cast(Course, ctx.instance), resolve_anchor(ctx, self.course_list)
+            )
         )
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
@@ -200,10 +215,21 @@ class ReplyToContentCommentAction(_CommentsColumnAction):
                 ),
             )
         request = cast(OrganisationScopedRequest, ctx.request)
-        add_reply(
-            comment=comment,
-            text=form.cleaned_data["text"],
-            author=cast(User, request.user),
-            organisation=audit_organisation(request, cast(Course, ctx.instance)),
-        )
+        try:
+            add_reply(
+                comment=comment,
+                text=form.cleaned_data["text"],
+                author=cast(User, request.user),
+                organisation=audit_organisation(request, cast(Course, ctx.instance)),
+            )
+        except CommentStatusConflict:
+            form.add_error(
+                "text", "This comment was resolved since you opened the preview."
+            )
+            return self.refused_response(
+                ctx,
+                comments_column_context(
+                    ctx, self.course_list, reply_form=form, reply_to=comment
+                ),
+            )
         return self.saved_response(ctx, comment)
