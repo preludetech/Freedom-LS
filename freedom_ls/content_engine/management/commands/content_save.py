@@ -12,7 +12,15 @@ import mimetypes
 import re
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Callable, Collection, Hashable, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Hashable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
@@ -1600,16 +1608,66 @@ def _refuse_relative_path_collisions(sources: Sequence[_ParsedSource]) -> None:
     )
 
 
-def _course_retire_refusal(course_pks: Collection[uuid.UUID]) -> str:
+class SaveRefusal(CommandError):  # noqa: N818
+    """A refusal with a second wording for readers who did not run the command."""
+
+    def __init__(self, message: str, *, admin_message: str) -> None:
+        super().__init__(message)
+        self.admin_message = admin_message
+
+
+def relativize_paths(text: str, root: Path) -> str:
+    """`text` with every path under `root` written relative to it, so a temporary
+    directory never reaches a reader."""
+    for form in {str(root), str(root.resolve())}:
+        text = text.replace(f"{form}/", "").replace(form, ".")
+    return text
+
+
+@contextmanager
+def _admin_wording(display_root: Path | None) -> Iterator[None]:
+    """Give every refusal an admin wording and name files relative to `display_root`."""
+    if display_root is None:
+        yield
+        return
+    try:
+        yield
+    except SaveRefusal as refusal:
+        refusal.admin_message = relativize_paths(refusal.admin_message, display_root)
+        raise
+    except CommandError as error:
+        text = str(error)
+        raise SaveRefusal(
+            text, admin_message=relativize_paths(text, display_root)
+        ) from error
+    except ValueError as error:
+        raise ValueError(relativize_paths(str(error), display_root)) from error
+
+
+def _course_retire_refusal(course_pks: Collection[uuid.UUID]) -> SaveRefusal:
     """The refusal for a run that would retire the given courses."""
     rows = list(Course._base_manager.filter(pk__in=course_pks).order_by("title"))
     several = len(rows) != 1
-    return _refusal(
-        f"content_save would retire {len(rows)} "
-        f"course{'s' if several else ''}, which closes "
-        f"{'them' if several else 'it'} to every learner.",
-        [("Courses no source path names:", [f"{c.title} ({c.pk})" for c in rows])],
-        "Restore the course files, or run again with --allow-course-retire.",
+    lines = [f"{c.title} ({c.pk})" for c in rows]
+    return SaveRefusal(
+        _refusal(
+            f"content_save would retire {len(rows)} "
+            f"course{'s' if several else ''}, which closes "
+            f"{'them' if several else 'it'} to every learner.",
+            [("Courses no source path names:", lines)],
+            "Restore the course files, or run again with --allow-course-retire.",
+        ),
+        admin_message="\n\n".join(
+            [
+                f"Saving this branch would retire {len(rows)} "
+                f"course{'s' if several else ''} that "
+                f"{'are' if several else 'is'} not on it:",
+                "\n".join(f"  {line}" for line in lines),
+                "Retiring a course closes it to every learner. To retire it, save "
+                "again and tick “Allow retiring courses”. To keep it, add it back "
+                "to the branch, commit and push.",
+            ]
+        ),
     )
 
 
@@ -1633,7 +1691,7 @@ def _refuse_course_retire(
     )
     missing = live_courses.exclude(pk__in=source_uuids).values_list("pk", flat=True)
     if missing:
-        raise CommandError(_course_retire_refusal(list(missing)))
+        raise _course_retire_refusal(list(missing))
 
 
 # The model each uuid-bearing document writes. COURSE_CATEGORIES is absent: that document
@@ -2155,6 +2213,7 @@ def save_content_to_db(
     retire_missing: bool = False,
     allow_course_retire: bool = False,
     content_repo: ContentRepo | None = None,
+    display_root: Path | None = None,
 ) -> SaveCounts:
     """Scan through all validated files of every source path and save them as one.
 
@@ -2169,19 +2228,21 @@ def save_content_to_db(
     because retiring a course closes it to every learner. A save with a
     `content_repo` owns every row it writes and retires only that repo's missing
     rows, leaving the site's other content alone. Returns what the save created,
-    rewrote, retired and un-retired.
+    rewrote, retired and un-retired. With a `display_root`, a refusal carries an
+    admin wording that names files relative to it.
     """
     # Printed only once the load's transaction is over, so a load that rolls back,
     # at its commit included, has reported no removal and no success.
-    result = _write_sources(
-        paths,
-        site,
-        generate_uuids=generate_uuids,
-        source_commits=source_commits,
-        retire_missing=retire_missing,
-        allow_course_retire=allow_course_retire,
-        content_repo=content_repo,
-    )
+    with _admin_wording(display_root):
+        result = _write_sources(
+            paths,
+            site,
+            generate_uuids=generate_uuids,
+            source_commits=source_commits,
+            retire_missing=retire_missing,
+            allow_course_retire=allow_course_retire,
+            content_repo=content_repo,
+        )
     for line in result.removal_lines:
         click.echo(line)
     if retire_missing:
@@ -2362,7 +2423,7 @@ def _write_sources(
         # The guard compares parsed uuids; this reads what the sweep did, so it also
         # catches a course whose file parsed but was never written.
         if refuse_course_retire and ledger.retired[Course]:
-            raise CommandError(_course_retire_refusal(ledger.retired[Course]))
+            raise _course_retire_refusal(ledger.retired[Course])
         for course in Course._base_manager.filter(
             site=site, pk__in=_courses_with_retirement_changes(site, ledger)
         ):
@@ -2454,12 +2515,13 @@ def missing_uuids(
 
 
 def _refuse_missing_uuids(sources: Sequence[_ParsedSource]) -> None:
-    """Raise CommandError listing every uuid the save would have to generate.
+    """Raise a refusal listing every uuid the save would have to generate.
 
     With several source paths each file is headed by its source path, so two
     paths that both hold `topic.md` stay distinguishable.
     """
     by_file: dict[str, list[str]] = {}
+    admin_by_file: dict[str, list[str]] = {}
     count = 0
     for source in sources:
         for file_path, description in missing_uuids(source.all_parsed):
@@ -2467,15 +2529,28 @@ def _refuse_missing_uuids(sources: Sequence[_ParsedSource]) -> None:
             if len(sources) > 1:
                 heading = f"{source.path}: {heading}"
             by_file.setdefault(heading, []).append(description)
+            admin_by_file.setdefault(str(file_path), []).append(description)
             count += 1
     if not count:
         return
-    raise CommandError(
+    admin_blocks = [
+        "\n".join([f"{heading}", *(f"  {line}" for line in lines)])
+        for heading, lines in admin_by_file.items()
+    ]
+    raise SaveRefusal(
         _refusal(
             f"content_save found {count} missing uuid{'s' if count != 1 else ''}.",
             list(by_file.items()),
             "Run again with --generate-uuids, then commit the changed files.",
-        )
+        ),
+        admin_message="\n\n".join(
+            [
+                f"{len(admin_by_file)} file{'s have' if len(admin_by_file) != 1 else ' has'}"
+                " no uuid:",
+                *admin_blocks,
+                "Add a uuid to each file, commit and push, then save again.",
+            ]
+        ),
     )
 
 
@@ -2748,32 +2823,39 @@ def save_committed_content(
     generate_uuids: bool,
     allow_course_retire: bool,
     content_repo: ContentRepo | None,
+    display_root: Path | None = None,
 ) -> SaveCounts:
-    """Check committed source paths and save them as one save that retires what is missing."""
-    ignores = check_source_paths(paths)
-    source_commits = check_committed(paths, ignores)
-    check_has_content(paths, ignores)
-    logger.info("Validating content...")
-    reports: list[str] = []
-    for path, ignore in zip(paths, ignores, strict=True):
-        try:
-            validate(path, ignore=ignore)
-        except ValueError as error:
-            reports.append(f"Source path: {path}\n{error}")
-    if reports:
-        raise ValueError("\n\n".join(reports))
-    logger.info("Validation complete!")
+    """Check committed source paths and save them as one save that retires what is missing.
 
-    logger.info("Saving to database...")
-    return save_content_to_db(
-        paths,
-        site,
-        generate_uuids=generate_uuids,
-        source_commits=source_commits,
-        retire_missing=True,
-        allow_course_retire=allow_course_retire,
-        content_repo=content_repo,
-    )
+    With a `display_root`, every refusal and validation error names files relative
+    to it.
+    """
+    with _admin_wording(display_root):
+        ignores = check_source_paths(paths)
+        source_commits = check_committed(paths, ignores)
+        check_has_content(paths, ignores)
+        logger.info("Validating content...")
+        reports: list[str] = []
+        for path, ignore in zip(paths, ignores, strict=True):
+            try:
+                validate(path, ignore=ignore)
+            except ValueError as error:
+                reports.append(f"Source path: {path}\n{error}")
+        if reports:
+            raise ValueError("\n\n".join(reports))
+        logger.info("Validation complete!")
+
+        logger.info("Saving to database...")
+        return save_content_to_db(
+            paths,
+            site,
+            generate_uuids=generate_uuids,
+            source_commits=source_commits,
+            retire_missing=True,
+            allow_course_retire=allow_course_retire,
+            content_repo=content_repo,
+            display_root=display_root,
+        )
 
 
 @click.command()

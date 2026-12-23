@@ -1,19 +1,44 @@
+import re
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
+from unittest import mock
 
 import pytest
+import sentry_sdk
+from dulwich.client import HTTPUnauthorized
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
 
-from freedom_ls.content_engine.factories import ContentRepoSaveFactory
+from django.contrib.sites.models import Site
+from django.db import transaction
+
+from freedom_ls.content_base.schema import BaseBaseContentModel
+from freedom_ls.content_engine.factories import (
+    ContentOwnershipFactory,
+    ContentRepoFactory,
+    ContentRepoSaveFactory,
+    CourseFactory,
+    TopicFactory,
+)
+from freedom_ls.content_engine.management.commands.content_save import (
+    SaveCounts,
+    save_committed_content,
+    save_topic,
+)
 from freedom_ls.content_engine.models import (
     ContentOwnership,
     ContentRepo,
     ContentRepoSave,
     Topic,
 )
-from freedom_ls.content_engine.tasks import save_content_repo
-from freedom_ls.tests.git_repos import TOPIC_UUID
+from freedom_ls.content_engine.repo_clone import UnexpectedCloneError
+from freedom_ls.content_engine.tasks import UNEXPECTED_MESSAGE, save_content_repo
+from freedom_ls.tests.git_repos import TOPIC_UUID, commit_all
 from freedom_ls.tests.site_context import drop_ambient_request
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def _start(content_repo: ContentRepo, **fields: object) -> ContentRepoSave:
@@ -95,3 +120,332 @@ def test_save_content_repo_records_what_the_save_changed(
         save.retired_count,
         save.unretired_count,
     ) == (1, 0, 0, 0)
+
+
+TOKEN = "ghp_secret-token-value"  # noqa: S105
+OTHER_UUID = "10000000-0000-0000-0000-000000000002"
+
+
+def _with_token(content_repo: ContentRepo) -> None:
+    content_repo.token = TOKEN
+    content_repo.save()
+
+
+def _refuse_access(*args: object, **kwargs: object) -> None:
+    password = kwargs.get("password")
+    raise HTTPUnauthorized("Basic", f"https://x-access-token:{password}@host/repo.git")
+
+
+def _commit_file(source: Path, name: str, text: str) -> None:
+    (source / name).write_text(text)
+    commit_all(source, f"add {name}")
+
+
+def _failed_save(content_repo: ContentRepo) -> ContentRepoSave:
+    save = _start(content_repo)
+    save_content_repo(str(save.pk), content_repo.site_id)
+    save.refresh_from_db()
+    assert save.status == ContentRepoSave.Status.FAILED
+    return save
+
+
+def _assert_clean_message(message: str) -> None:
+    assert tempfile.gettempdir() not in message
+    assert "fls-content-repo-save-" not in message
+    assert re.search(r"(^|\s)--[a-z]", message) is None
+    assert TOKEN not in message
+
+
+def _break_access(content_repo: ContentRepo, source: Path) -> str:
+    _with_token(content_repo)
+    patcher = mock.patch(
+        "freedom_ls.content_engine.repo_clone.porcelain.clone",
+        side_effect=_refuse_access,
+    )
+    patcher.start()
+    return "The git host refused access or has no such repo."
+
+
+def _break_content_path(content_repo: ContentRepo, source: Path) -> str:
+    content_repo.content_path = "missing"
+    content_repo.save()
+    return "has no folder “missing”."
+
+
+def _break_missing_uuid(content_repo: ContentRepo, source: Path) -> str:
+    _commit_file(
+        source, "loose.md", "---\ncontent_type: TOPIC\ntitle: Loose\n---\n\nB\n"
+    )
+    return "1 file has no uuid:"
+
+
+def _break_course_retire(content_repo: ContentRepo, source: Path) -> str:
+    course = CourseFactory(title="Old course")
+    ContentOwnershipFactory(content_object=course, content_repo=content_repo)
+    return "would retire 1 course that is not on it:"
+
+
+def _break_foreign_row(content_repo: ContentRepo, source: Path) -> str:
+    topic = TopicFactory(id=TOPIC_UUID)
+    ContentOwnershipFactory(content_object=topic, content_repo=ContentRepoFactory())
+    return "owned by"
+
+
+def _break_invalid_content(content_repo: ContentRepo, source: Path) -> str:
+    _commit_file(
+        source,
+        "bad.md",
+        f"---\ncontent_type: TOPIC\nuuid: {OTHER_UUID}\n---\n\nNo title\n",
+    )
+    return "bad.md"
+
+
+def _break_malformed_yaml(content_repo: ContentRepo, source: Path) -> str:
+    _commit_file(source, "broken.md", "---\ntitle: [unclosed\n---\n\nB\n")
+    return ""
+
+
+FAILURES: dict[str, Callable[[ContentRepo, Path], str]] = {
+    "refused access": _break_access,
+    "missing content path": _break_content_path,
+    "missing uuid": _break_missing_uuid,
+    "course retire": _break_course_retire,
+    "foreign row": _break_foreign_row,
+    "invalid content": _break_invalid_content,
+    "malformed yaml": _break_malformed_yaml,
+}
+
+
+@pytest.mark.parametrize("break_save", FAILURES.values(), ids=FAILURES.keys())
+def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_nothing(
+    local_content_repo: tuple[ContentRepo, Path],
+    break_save: Callable[[ContentRepo, Path], str],
+) -> None:
+    # Arrange
+    content_repo, source = local_content_repo
+    expected = break_save(content_repo, source)
+    before = _owned_topics(content_repo)
+    # Act
+    try:
+        save = _failed_save(content_repo)
+    finally:
+        mock.patch.stopall()
+    # Assert
+    assert expected in save.error_message
+    assert save.error_message != ""
+    _assert_clean_message(save.error_message)
+    assert _owned_topics(content_repo) == before
+
+
+class _ListTransport(Transport):
+    def __init__(self, events: list[dict[str, object]]) -> None:
+        super().__init__()
+        self.events = events
+
+    def capture_envelope(self, envelope: Envelope) -> None:
+        for item in envelope.items:
+            if item.type == "event":
+                self.events.append(item.payload.json)
+
+
+@contextmanager
+def _sentry_events() -> Iterator[list[dict[str, object]]]:
+    events: list[dict[str, object]] = []
+    sentry_sdk.init(
+        dsn="https://key@example.com/1",
+        transport=_ListTransport(events),
+        send_default_pii=True,
+        include_local_variables=True,
+    )
+    try:
+        yield events
+    finally:
+        sentry_sdk.get_client().close()
+        sentry_sdk.init()
+
+
+def _raise_keyerror(*args: object, **kwargs: object) -> None:
+    password = kwargs.get("password")
+    raise KeyError(password)
+
+
+@pytest.mark.parametrize(
+    "side_effect", [_refuse_access, _raise_keyerror], ids=["expected", "unexpected"]
+)
+def test_the_token_never_reaches_the_message_the_log_or_error_reporting(
+    local_content_repo: tuple[ContentRepo, Path],
+    caplog: pytest.LogCaptureFixture,
+    side_effect: Callable[..., None],
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    _with_token(content_repo)
+    save = _start(content_repo)
+    # Act
+    with (
+        _sentry_events() as events,
+        mock.patch(
+            "freedom_ls.content_engine.repo_clone.porcelain.clone",
+            side_effect=side_effect,
+        ),
+    ):
+        try:
+            save_content_repo(str(save.pk), content_repo.site_id)
+        except Exception as error:
+            sentry_sdk.capture_exception(error)
+    # Assert
+    save.refresh_from_db()
+    assert save.status == ContentRepoSave.Status.FAILED
+    assert TOKEN not in save.error_message
+    assert TOKEN not in caplog.text
+    assert TOKEN not in repr(events)
+
+
+def test_an_unexpected_clone_error_closes_the_save_generically_and_propagates(
+    local_content_repo: tuple[ContentRepo, Path],
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    save = _start(content_repo)
+    # Act
+    with (
+        mock.patch(
+            "freedom_ls.content_engine.repo_clone.porcelain.clone",
+            side_effect=_raise_keyerror,
+        ),
+        pytest.raises(UnexpectedCloneError),
+    ):
+        save_content_repo(str(save.pk), content_repo.site_id)
+    # Assert
+    save.refresh_from_db()
+    assert save.status == ContentRepoSave.Status.FAILED
+    assert save.error_message == UNEXPECTED_MESSAGE
+
+
+def test_an_unexpected_error_after_rows_are_written_rolls_everything_back(
+    local_content_repo: tuple[ContentRepo, Path],
+) -> None:
+    # Arrange
+    content_repo, source = local_content_repo
+    _commit_file(
+        source,
+        "second.md",
+        f"---\ncontent_type: TOPIC\ntitle: Second\nuuid: {OTHER_UUID}\n---\n\nB\n",
+    )
+    save = _start(content_repo)
+    real = save_topic
+    calls = {"count": 0}
+
+    def explode_on_a_later_call(
+        item: BaseBaseContentModel, site: Site, base_path: Path
+    ) -> Topic:
+        calls["count"] += 1
+        if calls["count"] > 1:
+            raise RuntimeError("boom")
+        topic: Topic = real(item, site, base_path)
+        return topic
+
+    # Act
+    with (
+        mock.patch(
+            "freedom_ls.content_engine.management.commands.content_save.save_topic",
+            side_effect=explode_on_a_later_call,
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        save_content_repo(str(save.pk), content_repo.site_id)
+    # Assert
+    save.refresh_from_db()
+    assert save.status == ContentRepoSave.Status.FAILED
+    assert save.error_message == UNEXPECTED_MESSAGE
+    assert _owned_topics(content_repo) == []
+    assert Topic.objects.count() == 0
+
+
+def test_an_error_after_the_content_committed_leaves_the_save_succeeded(
+    local_content_repo: tuple[ContentRepo, Path],
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    save = _start(content_repo)
+
+    def failing_callback() -> None:
+        raise RuntimeError("callback failed")
+
+    def save_then_register_a_failing_callback(
+        paths: Sequence[str],
+        site: Site,
+        *,
+        generate_uuids: bool,
+        allow_course_retire: bool,
+        content_repo: ContentRepo | None,
+        display_root: Path | None,
+    ) -> SaveCounts:
+        counts = save_committed_content(
+            paths,
+            site,
+            generate_uuids=generate_uuids,
+            allow_course_retire=allow_course_retire,
+            content_repo=content_repo,
+            display_root=display_root,
+        )
+        transaction.on_commit(failing_callback)
+        return counts
+
+    # Act
+    with (
+        mock.patch(
+            "freedom_ls.content_engine.tasks.save_committed_content",
+            save_then_register_a_failing_callback,
+        ),
+        pytest.raises(RuntimeError, match="callback failed"),
+    ):
+        save_content_repo(str(save.pk), content_repo.site_id)
+    # Assert
+    save.refresh_from_db()
+    assert save.status == ContentRepoSave.Status.SUCCEEDED
+    assert save.created_count == 1
+    assert _owned_topics(content_repo) == [TOPIC_UUID]
+
+
+@pytest.mark.parametrize("outcome", ["success", "expected", "unexpected"])
+def test_the_clone_directory_is_gone_however_the_save_ends(
+    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path, outcome: str
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    if outcome == "expected":
+        content_repo.content_path = "missing"
+        content_repo.save()
+    seen: list[Path] = []
+    real_directory = tempfile.TemporaryDirectory
+
+    def recording_directory(*, prefix: str) -> tempfile.TemporaryDirectory[str]:
+        directory = real_directory(prefix=prefix)
+        seen.append(Path(directory.name))
+        return directory
+
+    save = _start(content_repo)
+    patches = [
+        mock.patch(
+            "freedom_ls.content_engine.tasks.tempfile.TemporaryDirectory",
+            recording_directory,
+        )
+    ]
+    if outcome == "unexpected":
+        patches.append(
+            mock.patch(
+                "freedom_ls.content_engine.tasks.save_committed_content",
+                side_effect=RuntimeError("boom"),
+            )
+        )
+    # Act
+    with patches[0]:
+        if outcome == "unexpected":
+            with patches[1], pytest.raises(RuntimeError):
+                save_content_repo(str(save.pk), content_repo.site_id)
+        else:
+            save_content_repo(str(save.pk), content_repo.site_id)
+    # Assert
+    assert len(seen) == 1
+    assert not seen[0].exists()

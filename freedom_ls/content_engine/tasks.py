@@ -10,16 +10,40 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import yaml
+
+from django.core.exceptions import ValidationError
+from django.core.management.base import CommandError
+from django.db import transaction
 from django.tasks import task
 from django.utils import timezone
 
 from freedom_ls.content_engine.management.commands.content_save import (
+    SaveCounts,
+    SaveRefusal,
+    relativize_paths,
     save_committed_content,
 )
 from freedom_ls.content_engine.models import ContentRepoSave
-from freedom_ls.content_engine.repo_clone import SecretToken, clone_branch
+from freedom_ls.content_engine.repo_clone import (
+    CloneError,
+    SecretToken,
+    clone_branch,
+)
 
 Status = ContentRepoSave.Status
+
+EXPECTED_FAILURES = (
+    CloneError,
+    CommandError,
+    ValueError,
+    ValidationError,
+    yaml.YAMLError,
+)
+UNEXPECTED_MESSAGE = (
+    "The save stopped because of an unexpected error, so nothing was saved. "
+    "Save again, and tell your developer if it happens again."
+)
 
 
 @task()
@@ -40,17 +64,65 @@ def save_content_repo(save_id: str, site_id: int) -> None:
         "content_repo", "content_repo__site"
     ).get(pk=save_id, site_id=site_id)
     repo = save.content_repo
-    with tempfile.TemporaryDirectory(prefix="fls-content-repo-save-") as tmp:
-        token = SecretToken(repo.token) if repo.token else None
-        clone = clone_branch(repo.clone_url, save.branch, token, Path(tmp) / "repo")
-        _update_running(save_id, site_id, commit=clone.commit)
-        counts = save_committed_content(
-            [str(clone.path / repo.content_path)],
-            repo.site,
-            generate_uuids=False,
-            allow_course_retire=save.allow_course_retire,
-            content_repo=repo,
-        )
+    committed = False
+    counts: SaveCounts | None = None
+    failure_message = UNEXPECTED_MESSAGE
+    root: Path | None = None
+
+    def _mark_committed() -> None:
+        nonlocal committed
+        committed = True
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="fls-content-repo-save-") as tmp:
+            token = SecretToken(repo.token) if repo.token else None
+            root = Path(tmp) / "repo"
+            clone = clone_branch(
+                repo.clone_url, save.branch, token, root, repo.content_path
+            )
+            _update_running(save_id, site_id, commit=clone.commit)
+            with transaction.atomic():
+                # Registered first, so it runs before any callback the save
+                # registers can raise.
+                transaction.on_commit(_mark_committed)
+                counts = save_committed_content(
+                    [str(clone.path / repo.content_path)],
+                    repo.site,
+                    generate_uuids=False,
+                    allow_course_retire=save.allow_course_retire,
+                    content_repo=repo,
+                    display_root=clone.path,
+                )
+    except EXPECTED_FAILURES as error:
+        if committed:
+            raise  # the content is saved; the finally block records the success
+        failure_message = _admin_message(error, root)
+    finally:
+        # The except above is deliberately narrow: anything else reaches here with
+        # the generic message and propagates to the worker's error reporting
+        # after this write.
+        if committed and counts is not None:
+            _record_succeeded(save_id, site_id, counts)
+        else:
+            _update_running(
+                save_id,
+                site_id,
+                status=Status.FAILED,
+                error_message=failure_message,
+                finished_at=timezone.now(),
+            )
+
+
+def _admin_message(error: Exception, root: Path | None) -> str:
+    """The text staff read for an expected failure, with no temporary path in it."""
+    if isinstance(error, SaveRefusal):
+        return error.admin_message
+    if isinstance(error, CloneError) or root is None:
+        return str(error)
+    return relativize_paths(str(error), root)
+
+
+def _record_succeeded(save_id: str, site_id: int, counts: SaveCounts) -> None:
     _update_running(
         save_id,
         site_id,

@@ -181,3 +181,19 @@ def test_the_list_shows_the_counts_of_a_succeeded_save_and_dashes_for_others(
     # save's "By" cell is the only other dash.
     assert body.count(">—</td>") == 4 + 1
     assert "“Updated” counts everything already on the site" in body
+
+
+def test_the_list_shows_a_failed_saves_error_with_its_line_breaks(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(
+        content_repo=repo,
+        status=ContentRepoSave.Status.FAILED,
+        error_message="First problem\nSecond problem",
+    )
+    # Act
+    response = staff_client.get(_region_url(repo))
+    # Assert
+    assert "First problem<br>Second problem" in response.content.decode()
