@@ -1,4 +1,4 @@
-"""Who sees the Content comments section."""
+"""Who sees the Content comments section, and what its CSV export holds."""
 
 from __future__ import annotations
 
@@ -9,15 +9,22 @@ from panel_framework.scoping import ScopeDenied
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.test import Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_comments.factories import (
+    ContentCommentFactory,
+    ContentCommentStatusChangeFactory,
+)
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.panels.content_comments.config import (
     ContentCommentConfig,
 )
 from freedom_ls.educator_interface.tests.helpers import (
+    _export_content_comments,
     _get_document,
     _interface_url,
 )
@@ -134,3 +141,69 @@ def test_a_comment_on_another_organisations_course_is_authorised(mock_site_conte
     request.organisation = organisation
 
     ContentCommentConfig.authorise_instance(request, comment)
+
+
+def test_the_export_follows_the_status_filter(content_maintainer: Client):
+    ContentCommentFactory(text="Still open")
+    resolved = ContentCommentFactory(text="Settled", status="resolved")
+    ContentCommentStatusChangeFactory(comment=resolved)
+
+    _header, rows, _disposition = _export_content_comments(
+        content_maintainer, {"content_comments-status": "resolved"}
+    )
+
+    assert [row["Text"] for row in rows] == ["Settled"]
+
+
+def test_the_export_follows_the_tag_filter(content_maintainer: Client):
+    ContentCommentFactory(text="Wrong", tags=["error"])
+    ContentCommentFactory(text="Fine", tags=["unclear"])
+
+    _header, rows, _disposition = _export_content_comments(
+        content_maintainer, {"content_comments-tag": "error"}
+    )
+
+    assert [row["Text"] for row in rows] == ["Wrong"]
+
+
+def test_the_export_is_named_for_the_site(content_maintainer: Client):
+    _header, _rows, disposition = _export_content_comments(content_maintainer)
+
+    assert disposition.startswith('attachment; filename="content_comments-')
+
+
+def test_the_export_holds_this_sites_rows_only(content_maintainer: Client):
+    ContentCommentFactory(text="Mine")
+    with site_context(SiteFactory()):
+        ContentCommentFactory(text="Theirs")
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert [row["Text"] for row in rows] == ["Mine"]
+
+
+def test_an_export_writes_one_entry_with_the_count_and_filters(
+    content_maintainer: Client,
+):
+    ContentCommentFactory(tags=["error"])
+    ContentCommentFactory(tags=["error"])
+    ContentCommentFactory(tags=["unclear"])
+
+    _export_content_comments(content_maintainer, {"content_comments-tag": "error"})
+
+    entry = AuditLogEntry.objects.get(action="content_comment.exported")
+    assert (entry.details["count"], "Error" in entry.details["filters"]) == (2, True)
+
+
+def test_the_export_query_count_does_not_grow_with_the_rows(
+    content_maintainer: Client,
+):
+    ContentCommentFactory.create_batch(2)
+    with CaptureQueriesContext(connection) as few:
+        _export_content_comments(content_maintainer)
+
+    ContentCommentFactory.create_batch(8)
+    with CaptureQueriesContext(connection) as many:
+        _export_content_comments(content_maintainer)
+
+    assert len(many) <= len(few) + 1

@@ -1,12 +1,13 @@
-"""The Content comments list: what its rows show and how they sort."""
+"""The Content comments list: what its rows show, how they sort and what its CSV export holds."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import lxml.html
 import pytest
+import time_machine
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
@@ -14,11 +15,15 @@ from django.test import Client
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.factories import (
+    ContentCommentFactory,
+    ContentCommentStatusChangeFactory,
+)
 from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Topic
 from freedom_ls.educator_interface.tests.helpers import (
+    _export_content_comments,
     _get_document,
     _interface_url,
     _visible_text,
@@ -232,3 +237,119 @@ def test_the_pages_query_count_stays_bounded_as_rows_grow(
 
     with django_assert_max_num_queries(45):
         _document(content_maintainer)
+
+
+def test_the_export_has_the_documented_columns(content_maintainer: Client):
+    header, _rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert header == [
+        "Content title",
+        "Content type",
+        "Course",
+        "Source file",
+        "Tags",
+        "Status",
+        "Date",
+        "Author",
+        "Text",
+        "Quote",
+        "Content changed",
+        "Content retired",
+        "Latest resolve note",
+        "Latest resolve person",
+        "Latest resolve date",
+    ]
+
+
+def test_a_topic_comments_source_file_is_the_topics(content_maintainer: Client):
+    ContentCommentFactory(anchor=TopicFactory(file_path="maths/topic.md"))
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert rows[0]["Source file"] == "maths/topic.md"
+
+
+def test_a_course_wide_comments_source_file_is_the_courses(content_maintainer: Client):
+    ContentCommentFactory(course=CourseFactory(file_path="maths/course.md"))
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert rows[0]["Source file"] == "maths/course.md"
+
+
+def test_a_deleted_anchors_source_file_is_empty(content_maintainer: Client):
+    topic = TopicFactory(file_path="gone/topic.md")
+    ContentCommentFactory(anchor=topic)
+    Topic._base_manager.filter(pk=topic.pk).delete()
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert (rows[0]["Source file"], rows[0]["Content retired"]) == ("", "Yes")
+
+
+def _resolved_quiz_comment() -> None:
+    quiz = FormFactory(strategy=FormStrategy.QUIZ)
+    comment = ContentCommentFactory(
+        anchor=quiz,
+        text="The answer is B",
+        quote="Question three",
+        content_hash=content_hash(quiz),
+    )
+    ContentCommentStatusChangeFactory(comment=comment, note="Checked answer B")
+
+
+def test_a_site_admin_gets_the_notice_for_a_quiz_comment(site_admin: Client):
+    _resolved_quiz_comment()
+
+    _header, rows, _disposition = _export_content_comments(site_admin)
+
+    assert (
+        rows[0]["Text"],
+        rows[0]["Quote"],
+        rows[0]["Latest resolve note"],
+    ) == (QUIZ_NOTICE, QUIZ_NOTICE, QUIZ_NOTICE)
+
+
+def test_a_content_maintainer_gets_a_quiz_comments_text(content_maintainer: Client):
+    _resolved_quiz_comment()
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert (
+        rows[0]["Text"],
+        rows[0]["Quote"],
+        rows[0]["Latest resolve note"],
+    ) == ("The answer is B", "Question three", "Checked answer B")
+
+
+@time_machine.travel(datetime(2026, 3, 4, 10, 0, tzinfo=UTC), tick=False)
+def test_the_latest_resolve_gives_its_note_person_and_date(content_maintainer: Client):
+    comment = ContentCommentFactory()
+    ContentCommentStatusChangeFactory(comment=comment, note="First note")
+    ContentCommentStatusChangeFactory(comment=comment, status="open", note="")
+    later = ContentCommentStatusChangeFactory(
+        comment=comment,
+        note="Second note",
+        changed_by__first_name="Rae",
+        changed_by__last_name="Resolver",
+    )
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert (
+        rows[0]["Latest resolve note"],
+        rows[0]["Latest resolve person"],
+        rows[0]["Latest resolve date"],
+    ) == ("Second note", later.changed_by.display_name, "2026-03-04T10:00:00+00:00")
+
+
+def test_a_comment_never_resolved_has_no_resolve_columns(content_maintainer: Client):
+    ContentCommentFactory()
+
+    _header, rows, _disposition = _export_content_comments(content_maintainer)
+
+    assert (
+        rows[0]["Latest resolve note"],
+        rows[0]["Latest resolve person"],
+        rows[0]["Latest resolve date"],
+    ) == ("", "", "")

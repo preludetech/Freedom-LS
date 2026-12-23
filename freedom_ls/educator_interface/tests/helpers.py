@@ -1162,3 +1162,21 @@ def course_page_url(
     return _interface_url(
         learner.organisation.slug, f"learner-courses/{record.pk}/{path}"
     )
+
+
+def _export_content_comments(
+    client: Client, filters: dict[str, str] | None = None
+) -> tuple[list[str], list[dict[str, str]], str]:
+    organisation = OrganisationFactory()
+    response = client.get(
+        _interface_url(organisation.slug, "content-comments"),
+        {"content_comments-export": "csv", **(filters or {})},
+    )
+    assert response.status_code == 200
+    body = streamed_without_ambient_request(response)
+    header, *rows = list(csv.reader(io.StringIO(body, newline="")))
+    return (
+        header,
+        [dict(zip(header, row, strict=True)) for row in rows],
+        response["Content-Disposition"],
+    )
