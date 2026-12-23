@@ -8,14 +8,17 @@ from panel_framework.actions import PanelAction
 from panel_framework.scoping import ScopeDenied
 from panel_framework.views import ListViewConfig
 
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest
 
+from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.audit import record_comments_exported
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import comments_on_site
 from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
 from freedom_ls.educator_interface.panels.common.content_comment_access import (
     TRIAGE_CONTENT_COMMENTS,
+    may_view_quiz_comments,
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -28,6 +31,7 @@ from freedom_ls.educator_interface.panels.content_comments.actions import (
 )
 from freedom_ls.educator_interface.panels.content_comments.data_tables import (
     ContentCommentTable,
+    ExportRequest,
 )
 from freedom_ls.educator_interface.panels.content_comments.quick_view import (
     ContentCommentQuickView,
@@ -67,3 +71,29 @@ class ContentCommentConfig(OrganisationSectionConfig, ListViewConfig):
         organisation = cast(OrganisationScopedRequest, request).organisation
         if not comments_on_site(organisation.site).filter(pk=instance.pk).exists():
             raise ScopeDenied
+
+    @classmethod
+    def get_export_queryset(cls, request: HttpRequest) -> QuerySet:
+        # The columns read the course, author and content type, which the
+        # table queryset already selects; its course organisations prefetch is
+        # only for the screen.
+        return ContentCommentTable.get_queryset(request).prefetch_related(None)
+
+    @classmethod
+    def get_export_scope_slug(cls, request: HttpRequest) -> str:
+        return cast(OrganisationScopedRequest, request).organisation.site.domain
+
+    @classmethod
+    def before_export(cls, request: HttpRequest, rows: QuerySet) -> QuerySet:
+        organisation = cast(OrganisationScopedRequest, request).organisation
+        cast(ExportRequest, request).may_view_quiz_comments = may_view_quiz_comments(
+            request
+        )
+        query = ContentCommentTable.parse_query(request, cls.table_key)
+        record_comments_exported(
+            actor=cast(User, request.user),
+            site=organisation.site,
+            count=rows.count(),
+            filters=", ".join(ContentCommentTable.applied_filter_text(request, query)),
+        )
+        return rows

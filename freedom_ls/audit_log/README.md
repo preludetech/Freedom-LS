@@ -119,6 +119,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `content_comment.replied` | Content comment replied to | Content comments | the course | | as `content_comment.created`, with `reply` (pk); the reply's text is not copied |
 | `content_comment.resolved` | Content comment resolved | Content comments | the course | | as `content_comment.created`, with `status_change` (pk); the reason is the note, empty on a quiz comment |
 | `content_comment.reopened` | Content comment reopened | Content comments | the course | | as `content_comment.resolved`; the reason is the optional note |
+| `content_comment.exported` | Content comments exported | Content comments | the site | | `count`, `filters`; the organisation is empty because the list spans organisations |
 | `bulk_action.completed` | Bulk action completed | Other | organisation | | `counts`, `rows`, `truncated`, `bulk_action` |
 | `import.committed` | Import committed | Other | organisation | | `counts`, `rows`, `truncated` |
 | `conversation.viewed` | Conversation viewed | Other | the conversation | the learner | |

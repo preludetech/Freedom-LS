@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import pytest
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_comments.audit import (
     record_comment_created,
     record_comment_status_changed,
+    record_comments_exported,
 )
 from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
@@ -143,3 +145,42 @@ def test_the_entry_for_a_comment_on_a_deleted_form_leaves_the_reason_empty(
     record_comment_status_changed(change)
 
     assert AuditLogEntry.objects.get(action="content_comment.resolved").reason == ""
+
+
+def test_the_export_entry_targets_the_site_and_names_no_organisation(
+    mock_site_context,
+):
+    actor = UserFactory()
+
+    record_comments_exported(
+        actor=actor, site=mock_site_context, count=3, filters="Status: Open"
+    )
+
+    entry = AuditLogEntry.objects.get(action="content_comment.exported")
+    assert (
+        entry.target_object_id,
+        entry.target_label,
+        entry.organisation,
+        entry.actor,
+        entry.details,
+    ) == (
+        str(mock_site_context.pk),
+        mock_site_context.name,
+        None,
+        actor,
+        {"count": 3, "filters": "Status: Open"},
+    )
+
+
+def test_the_export_entry_reads_as_a_count_and_the_filters(mock_site_context):
+    from freedom_ls.audit_log.actions import audit_actions
+
+    record_comments_exported(
+        actor=UserFactory(), site=mock_site_context, count=1, filters="Status: Open"
+    )
+
+    entry = AuditLogEntry.objects.get(action="content_comment.exported")
+    assert (
+        audit_actions()["content_comment.exported"].describe(entry)
+        == "1 comment, filtered by Status: Open"
+    )

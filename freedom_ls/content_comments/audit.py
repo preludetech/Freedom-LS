@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from django.contrib.sites.models import Site
+
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.content_comments.models import (
@@ -79,4 +82,20 @@ def record_comment_status_changed(change: ContentCommentStatusChange) -> None:
             **_comment_details(comment, anchor),
             "status_change": str(change.pk),
         },
+    )
+
+
+def record_comments_exported(
+    *, actor: User, site: Site, count: int, filters: str
+) -> None:
+    """Write the entry for one CSV export of the site's comments, targeting
+    the site and naming no organisation, because the list spans them all.
+    `count` is the rows the person asked for, taken when they asked."""
+    record_entry(
+        action="content_comment.exported",
+        actor=actor,
+        target=site,
+        target_label=site.name,
+        organisation=None,
+        details={"count": count, "filters": filters},
     )

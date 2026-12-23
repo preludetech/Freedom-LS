@@ -44,6 +44,15 @@ def _describe_content_comment(entry: AuditLogEntry) -> str:
     return ""
 
 
+def _describe_comment_export(entry: AuditLogEntry) -> str:
+    """The comment count and the filters that narrowed it."""
+    count = int(entry.details.get("count", 0))
+    parts = [f"{count} {'comment' if count == 1 else 'comments'}"]
+    if filters := entry.details.get("filters"):
+        parts.append(f"filtered by {filters}")
+    return ", ".join(parts)
+
+
 @dataclass(frozen=True)
 class AuditAction:
     """One kind of audited change.
@@ -646,6 +655,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "content_comment.reopened",
         "Content comment reopened",
         _describe_content_comment,
+        group="Content comments",
+    ),
+    AuditAction(
+        "content_comment.exported",
+        "Content comments exported",
+        _describe_comment_export,
         group="Content comments",
     ),
     AuditAction("api_key.issued", "API key issued"),
