@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: ddc81cb3c
 ---
 
 # How to set deadlines for a cohort
@@ -111,17 +111,18 @@ dialog counts who will be skipped, and why, before you confirm.
 
    *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
-3. Select the cohort's name. The eye icon beside it opens a quick view instead.
+3. Select the cohort's name. To find it in a long list, type its name in **Search** first, or use
+   the page numbers under the list. The eye icon beside the name opens a quick view instead.
 
-   ![The Cohorts page. The name Route Drivers Intake is outlined.](../images/educator-set-deadlines-for-a-cohort-03.png)
+   ![The Cohorts page searched for Route Drivers, with one row. The name Route Drivers Intake is outlined.](../images/educator-set-deadlines-for-a-cohort-03.png)
 
    *As Amara Okafor: Route Drivers Intake has 6 learners.*
 
    On a phone: each cohort is a card. Select the name at the top of the card.
 
-   ![The Cohorts list on a phone, shown as cards. The name Route Drivers Intake is outlined.](../images/educator-set-deadlines-for-a-cohort-03-phone.png)
+   ![The Cohorts list on a phone, searched for Route Drivers. The name at the top of the Route Drivers Intake card is outlined.](../images/educator-set-deadlines-for-a-cohort-03-phone.png)
 
-   *As Amara Okafor, on a phone: each card shows the cohort's status, learners and courses.*
+   *As Amara Okafor, on a phone: the card shows the cohort's status, learners and courses.*
 
 4. On the cohort's page, select the **Courses** tab, then select **Edit deadlines** beside the
    course. The **Courses** tab lists each course the cohort is registered for. **Course default**
@@ -198,7 +199,7 @@ Learners aren't told about the new dates, so message them if they need to know.
 10. Read the result, then select **Close**. For a very large cohort the work carries on in the
     background, and you get a notification when it finishes.
 
-    ![The result: 5 learners changed, and 1 was skipped because the course is complete.](../images/educator-set-deadlines-for-a-cohort-10.png)
+    ![The result: 5 learners changed, and 1 was skipped because the course is complete. Close is outlined.](../images/educator-set-deadlines-for-a-cohort-10.png)
 
     *As Amara Okafor: five learners have seven more days on every deadline they haven't met.*
 
