@@ -19,7 +19,6 @@ pytestmark = pytest.mark.django_db
 def _start(content_repo: ContentRepo, **fields: object) -> ContentRepoSave:
     save: ContentRepoSave = ContentRepoSaveFactory(
         content_repo=content_repo,
-        site=content_repo.site,
         branch=content_repo.default_branch,
         **fields,
     )

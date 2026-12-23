@@ -93,9 +93,7 @@ def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
 def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
     # Arrange
     repo = ContentRepoFactory()
-    ContentRepoSaveFactory(
-        content_repo=repo, site=repo.site, branch="release", commit="abc1234"
-    )
+    ContentRepoSaveFactory(content_repo=repo, branch="release", commit="abc1234")
     # Act
     response = staff_client.get(_change_url(repo))
     # Assert
@@ -120,7 +118,7 @@ def test_a_view_only_user_sees_the_list_but_no_button(
 ) -> None:
     # Arrange
     repo = ContentRepoFactory()
-    ContentRepoSaveFactory(content_repo=repo, site=repo.site, branch="release")
+    ContentRepoSaveFactory(content_repo=repo, branch="release")
     # Act
     response = view_only_client.get(_change_url(repo))
     # Assert
