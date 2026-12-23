@@ -1,9 +1,10 @@
 """E2E Playwright journeys for registering and deactivating from a course's
-Overview tab.
+Overview tab, and registering a cohort's first course from the cohort's.
 
 Which registrations change, and the headers and audit entries that follow,
-are covered by tests/panels/course/test_actions.py. What only a browser shows
-is the panel refreshing in place, with no page navigation.
+are covered by tests/panels/course/test_actions.py and
+tests/panels/cohort/test_panels.py. What only a browser shows is the page
+updating in place, with no full reload.
 """
 
 from __future__ import annotations
@@ -161,4 +162,30 @@ def test_registering_a_learner_from_the_course_overview(
     expect(
         row.get_by_role("link", name=f"Deactivate {learner.user.display_name}")
     ).to_be_visible()
+    assert page.evaluate("window.__noReload") is True
+
+
+def test_registering_a_cohorts_first_course_from_its_overview(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    CourseFactory(title="Algebra")
+    cohort = CohortFactory(organisation=organisation, name="Cohort A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(interface_url(live_server, organisation.slug, f"cohorts/{cohort.pk}"))
+    modal = page.locator("#app-modal")
+    panel = page.locator("section[data-panel='completion']")
+    page.evaluate("window.__noReload = true")
+
+    panel.get_by_role("link", name="Register for a course").click()
+    modal.get_by_label("Course").select_option(label="Algebra")
+    modal.get_by_role("button", name="Register", exact=True).click()
+
+    expect(modal).to_be_hidden()
+    expect(panel.get_by_text("Algebra", exact=True)).to_be_visible()
+    expect(panel.get_by_role("link", name="Register for a course")).to_have_count(0)
     assert page.evaluate("window.__noReload") is True

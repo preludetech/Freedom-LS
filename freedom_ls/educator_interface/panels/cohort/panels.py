@@ -20,6 +20,7 @@ from freedom_ls.educator_interface.events import (
 )
 from freedom_ls.educator_interface.panels.cohort.actions import (
     DeleteEmptyCohortAction,
+    RegisterCohortForCourseAction,
     cohort_not_empty_sentence,
     cohort_state_actions,
 )
@@ -96,6 +97,9 @@ class CohortCourseCompletionPanel(Panel):
     title = "Course completion"
     template_name = "educator_interface/panels/cohort_course_completion.html"
     refresh_events = (COHORT_CHANGED, REGISTRATION_CHANGED)
+
+    def get_actions(self) -> list[PanelAction]:
+        return [RegisterCohortForCourseAction()]
 
     def get_context_data(self) -> dict[str, object]:
         cohort = cast(Cohort, self.instance)

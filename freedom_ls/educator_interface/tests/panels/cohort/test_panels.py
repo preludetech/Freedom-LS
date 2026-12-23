@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import cast
 
@@ -23,9 +24,12 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
+    _cohort_admin_on,
     _cohort_page,
+    _cohort_url,
     _get_document,
     _interface_url,
+    _post,
     _shared_and_own_course_world,
     organisation_admin_viewer,
 )
@@ -47,6 +51,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retire
 
@@ -269,6 +274,133 @@ def test_course_completion_leaves_out_an_inactive_registration(
 
     assert "Retired" not in card.text_content()
     assert "No courses registered." in card.text_content()
+
+
+def _overview_register_url(organisation: Organisation, cohort: Cohort) -> str:
+    return _cohort_url(
+        organisation,
+        cohort,
+        "/__tabs/overview/__panels/completion/__actions/register",
+    )
+
+
+def _cohort_viewer_on(cohort: Cohort) -> User:
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, cohort, "cohort_viewer")
+    return viewer
+
+
+def _organisation_admin_on(cohort: Cohort) -> User:
+    return organisation_admin_viewer(cohort.organisation)
+
+
+def _cohort_admin_of(cohort: Cohort) -> User:
+    return _cohort_admin_on(cohort.organisation, cohort)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("viewer_of", [_organisation_admin_on, _cohort_admin_of])
+def test_an_empty_course_completion_card_offers_register_for_a_course(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    viewer_of: Callable[[Cohort], User],
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    CohortCourseRegistrationFactory(cohort=cohort, is_active=False)
+
+    card = _completion_card(_cohort_page(logged_in_client(viewer_of(cohort)), cohort))
+
+    (trigger,) = card.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert trigger.text_content().strip() == "Register for a course"
+    assert trigger_url(trigger) == _overview_register_url(organisation, cohort)
+    assert "No courses registered." in trigger.getparent().text_content()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("viewer_of", "is_active"),
+    [
+        (_cohort_viewer_on, True),
+        (_organisation_admin_on, False),
+        (_cohort_admin_of, False),
+    ],
+)
+def test_an_empty_course_completion_card_is_the_message_alone_when_registering_is_refused(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    viewer_of: Callable[[Cohort], User],
+    is_active: bool,
+) -> None:
+    cohort = cast(
+        Cohort,
+        CohortFactory(organisation=OrganisationFactory(), is_active=is_active),
+    )
+
+    card = _completion_card(_cohort_page(logged_in_client(viewer_of(cohort)), cohort))
+
+    assert "No courses registered." in card.text_content()
+    assert card.cssselect("a, button") == []
+
+
+@pytest.mark.django_db
+def test_a_course_completion_card_with_a_course_offers_no_register_button(
+    staff_client: Client,
+    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
+) -> None:
+    cohort, _, _ = completion_scenario
+
+    card = _completion_card(_cohort_page(staff_client, cohort))
+
+    assert card.cssselect("a, button") == []
+
+
+@pytest.mark.django_db
+def test_registering_from_the_overview_navigates_to_the_overview(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    course = CourseFactory()
+    client = logged_in_client(organisation_admin_viewer(organisation))
+
+    response = _post(
+        client,
+        _overview_register_url(organisation, cohort),
+        {"course": str(course.pk)},
+    )
+
+    assert response.status_code == 204
+    assert json.loads(response["HX-Location"])["path"] == _cohort_url(
+        organisation, cohort, "/__tabs/overview"
+    )
+    assert cohort.course_registrations.filter(course=course, is_active=True).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("viewer_of", "is_active", "status"),
+    [(_cohort_viewer_on, True, 403), (_organisation_admin_on, False, 422)],
+)
+def test_a_direct_register_post_from_the_overview_is_refused(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    viewer_of: Callable[[Cohort], User],
+    is_active: bool,
+    status: int,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation, is_active=is_active))
+    course = CourseFactory()
+
+    response = _post(
+        logged_in_client(viewer_of(cohort)),
+        _overview_register_url(organisation, cohort),
+        {"course": str(course.pk)},
+    )
+
+    assert response.status_code == status
+    assert not cohort.course_registrations.exists()
 
 
 def _settings_url(organisation: Organisation, cohort: Cohort) -> str:

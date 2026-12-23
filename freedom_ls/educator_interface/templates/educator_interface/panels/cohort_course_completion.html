@@ -1,5 +1,11 @@
 {% extends "panel_framework/panels/panel.html" %}
-{% load educator_tags %}
+{% load educator_tags panel_tags %}
+
+{% comment %}
+The header block is empty because Register for a course belongs to the empty
+state only: the Courses tab holds the permanent button.
+{% endcomment %}
+{% block panel_header_action %}{% endblock panel_header_action %}
 
 {% block panel_body %}
     {% if completions %}
@@ -12,6 +18,8 @@
             {% endfor %}
         </c-panel-list>
     {% else %}
-        <c-panel-empty-state message="No courses registered." />
+        <c-panel-empty-state message="No courses registered.">
+            {% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}
+        </c-panel-empty-state>
     {% endif %}
 {% endblock panel_body %}
