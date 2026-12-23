@@ -584,7 +584,7 @@ def test_learner_detail_page_renders_details_and_cohorts_cards_with_definition_l
     labels = [dt.text_content().strip() for dt in document.cssselect("dl dt")]
     assert "Details" in headings
     assert "Cohorts" in headings
-    assert labels[:4] == ["Name", "Email", "Status", "Date added"]
+    assert labels[:3] == ["Status", "Date added", "Last active"]
 
 
 @pytest.mark.django_db

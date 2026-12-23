@@ -123,8 +123,6 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
     def get_rows(self) -> list[dict[str, object]]:
         learner = cast(Learner, self.instance)
         return [
-            self.detail_row("Name", learner.user.display_name),
-            self.detail_row("Email", learner.user.email),
             self.detail_row("Status", learner_status_badge(learner), "badge"),
             self.detail_row("Date added", learner.created_at, "date"),
             self.detail_row("Last active", last_active_text(learner.user), "text"),

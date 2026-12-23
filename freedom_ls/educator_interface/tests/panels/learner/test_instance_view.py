@@ -346,7 +346,7 @@ def test_the_learner_header_carries_the_email_subtitle_and_no_active_badge(
 
 
 @pytest.mark.django_db
-def test_the_learner_overview_details_card_lists_name_email_status_date_added_and_last_active(
+def test_the_learner_overview_details_card_lists_status_date_added_and_last_active(
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -354,7 +354,7 @@ def test_the_learner_overview_details_card_lists_name_email_status_date_added_an
     document = _learner_page(staff_client, learner, "overview")
 
     labels = [dt.text_content().strip() for dt in document.cssselect("dl dt")]
-    assert labels == ["Name", "Email", "Status", "Date added", "Last active"]
+    assert labels == ["Status", "Date added", "Last active"]
 
 
 @pytest.mark.django_db

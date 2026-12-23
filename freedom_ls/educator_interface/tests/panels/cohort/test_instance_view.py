@@ -150,6 +150,21 @@ def test_an_inactive_cohorts_header_offers_no_edit(staff_client: Client) -> None
 
 
 @pytest.mark.django_db
+def test_the_cohort_details_card_lists_status_and_created(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+
+    document = _cohort_page(staff_client, cohort)
+
+    labels = [
+        dt.text_content().strip()
+        for dt in document.cssselect("section[data-panel='details'] dl dt")
+    ]
+    assert labels == ["Status", "Created"]
+
+
+@pytest.mark.django_db
 def test_cohort_page_actions_stay_out_of_the_details_card(
     staff_client: Client,
 ) -> None:

@@ -45,7 +45,6 @@ from freedom_ls.learner_management.queries import (
     ASSIGN_COHORT_VIEWER,
     CHANGE_COHORT,
     NOT_SUPERSEDED,
-    cohort_counts,
     cohort_educators,
     replaced_cohort_registration_pairs,
 )
@@ -66,13 +65,9 @@ class CohortDetailsPanel(InstanceDetailsPanel):
 
     def get_rows(self) -> list[dict[str, object]]:
         cohort = cast(Cohort, self.instance)
-        counts = cohort_counts(cohort)
         return [
-            self.detail_row("Name", cohort.name),
             self.detail_row("Status", active_status_badge(cohort.is_active), "badge"),
             self.detail_row("Created", cohort.created_at, "date"),
-            self.detail_row("Learners", counts.learners),
-            self.detail_row("Courses", counts.courses),
         ]
 
 
