@@ -259,7 +259,7 @@ class ContentCommentTable(DataTable):
             ),
             Column(
                 header="Age",
-                template_name="cotton/data-table-cells/time_since.html",
+                template_name="educator_interface/data-table-cells/age.html",
                 attr="created_at",
                 sortable=True,
             ),

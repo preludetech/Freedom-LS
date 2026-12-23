@@ -137,6 +137,19 @@ def test_the_age_column_sorts_oldest_first_when_ascending(content_maintainer: Cl
     assert "Ancient remark" in ascending[0]
 
 
+def test_the_age_gives_the_date_the_comment_was_made_as_help_text(
+    content_maintainer: Client,
+):
+    """The elapsed time was shown with nothing to say which day it counted from."""
+    comment = ContentCommentFactory()
+    comment.created_at = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
+    comment.save(update_fields=["created_at"])
+
+    document = _document(content_maintainer)
+
+    assert document.xpath("//tbody//td//*[@title][.//time]/@title") == ["3 Nov 2026"]
+
+
 QUIZ_NOTICE = "Needs permission to view quiz questions"
 
 

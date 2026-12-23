@@ -1,0 +1,7 @@
+{% load data_table_tags fls_base_filters %}
+{% comment %}
+An age column: the time since the moment in the row's `column.attr`, with that
+day's date as help text. The server writes the date, so the view must run in the
+viewer's time zone.
+{% endcomment %}
+{% with value=object|getattr_str:column.attr %}<span title="{{ value|display_date }}"><c-panel-time-since :value="value" /></span>{% endwith %}
