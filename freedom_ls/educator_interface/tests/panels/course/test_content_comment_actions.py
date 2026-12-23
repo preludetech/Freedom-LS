@@ -710,9 +710,6 @@ def test_a_comment_and_a_reply_name_the_organisation_only_for_an_available_cours
     ] * 2
 
 
-# ── Resolved comments ────────────────────────────────────────────────────
-
-
 def _resolved_comment(
     course: Course, topic: Topic, note: str = "Fixed in the new draft."
 ) -> ContentComment:
