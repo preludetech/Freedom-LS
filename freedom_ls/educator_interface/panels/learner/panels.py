@@ -30,6 +30,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.learner.actions import (
+    ChangeLearnerEmailAction,
     DeactivateRegistrationAction,
     ReactivateRegistrationAction,
     RegisterLearnerForCourseAction,
@@ -87,8 +88,8 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
 
 class LearnerAccountPanel(Panel):
     """The learner's account: whether it is set up and active, with Resend
-    setup email and Deactivate or Reactivate in the footer. Shown to anyone
-    who may take one of those actions."""
+    setup email, Change email and Deactivate or Reactivate in the footer.
+    Shown to anyone who may take one of those actions."""
 
     model = Learner
     title = "Account"
@@ -99,7 +100,11 @@ class LearnerAccountPanel(Panel):
         return super().has_permission(request) and bool(self.available_actions)
 
     def get_actions(self) -> list[PanelAction]:
-        return [ResendSetupEmailAction(), *learner_state_actions()]
+        return [
+            ResendSetupEmailAction(),
+            ChangeLearnerEmailAction(),
+            *learner_state_actions(),
+        ]
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)

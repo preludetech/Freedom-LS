@@ -777,6 +777,12 @@ def _resend_url(organisation: Organisation, learner: Learner) -> str:
     )
 
 
+def _change_email_url(organisation: Organisation, learner: Learner) -> str:
+    return _interface_url(
+        organisation.slug, f"learners/{learner.pk}/__actions/change_email"
+    )
+
+
 def _pending_learner(organisation: Organisation) -> Learner:
     user = UserFactory(email="pending@example.com", last_login=None)
     user.set_unusable_password()

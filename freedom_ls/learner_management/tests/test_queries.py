@@ -87,6 +87,7 @@ from freedom_ls.learner_management.queries import (
     learners_permitted_for,
     learners_visible_to,
     may_change_any_account,
+    may_change_learner_email,
     may_edit_learner_name,
     members_keeping_access,
     open_to_organisation_expression,
@@ -3555,3 +3556,36 @@ def test_an_organisation_grant_of_change_user_does_not_reach_the_account(
     can.assert_called_once_with(
         actor, "freedom_ls_accounts.change_user", learner.organisation.site
     )
+
+
+SYSTEM_ACCESS_KINDS = {"system_role", "is_staff", "is_superuser"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("is_active", [True, False])
+@pytest.mark.parametrize("kind", [record[0] for record in ACCOUNT_RECORDS])
+@pytest.mark.parametrize(
+    ("actor_kind", "allowed_kinds"),
+    [
+        ("superuser", {record[0] for record in ACCOUNT_RECORDS}),
+        (
+            "site_admin",
+            {record[0] for record in ACCOUNT_RECORDS} - SYSTEM_ACCESS_KINDS,
+        ),
+        ("organisation_admin", {"none"}),
+        ("cohort_admin", set()),
+        ("no_role", set()),
+    ],
+)
+def test_who_may_change_a_learner_email(
+    mock_site_context: Site,
+    actor_kind: str,
+    allowed_kinds: set[str],
+    kind: str,
+    is_active: bool,
+) -> None:
+    learner = cast(Learner, LearnerFactory())
+    actor = _account_actor(actor_kind, learner)
+    _account_record(kind, learner, is_active=is_active)
+
+    assert may_change_learner_email(actor, learner) is (kind in allowed_kinds)

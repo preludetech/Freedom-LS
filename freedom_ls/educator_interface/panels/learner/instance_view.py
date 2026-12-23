@@ -12,6 +12,7 @@ from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.common.badges import learner_status_badge
 from freedom_ls.educator_interface.panels.learner.actions import (
     AddToCohortAction,
+    ChangeLearnerEmailAction,
     EditLearnerNameAction,
     RegisterLearnerForCourseAction,
     ResendSetupEmailAction,
@@ -73,7 +74,11 @@ class LearnerSettingsStack(PanelStack):
 def settings_actions() -> list[PanelAction]:
     """The Settings tab's actions on one learner, in the order it offers
     them: those with no home beside the thing they change."""
-    return [ResendSetupEmailAction(), *learner_state_actions()]
+    return [
+        ResendSetupEmailAction(),
+        ChangeLearnerEmailAction(),
+        *learner_state_actions(),
+    ]
 
 
 def learner_actions(learner: Learner) -> list[PanelAction]:

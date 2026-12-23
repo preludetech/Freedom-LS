@@ -23,6 +23,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 
 from django import forms
+from django.contrib import messages
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import (
@@ -36,6 +37,7 @@ from django.utils.http import urlencode
 
 from freedom_ls.accounts.account_setup import (
     AccountAlreadySetUp,
+    EmailAddressTaken,
     SetupEmailRecentlySent,
     is_pending,
     resend_account_setup_email,
@@ -48,6 +50,7 @@ from freedom_ls.educator_interface.events import (
 )
 from freedom_ls.educator_interface.forms import (
     AddLearnerForm,
+    ChangeLearnerEmailForm,
     CohortPickerForm,
     LearnerCourseRegistrationForm,
     LearnerNameForm,
@@ -75,11 +78,13 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.learner_actions import (
+    AccountChangeNotPermitted,
     AddLearnerResult,
     AddOutcome,
     CohortUnavailableError,
     add_learner,
     add_to_cohort,
+    change_learner_email,
     deactivate_learner,
     move_between_cohorts,
     reactivate_learner,
@@ -97,11 +102,13 @@ from freedom_ls.learner_management.queries import (
     ADD_COHORTMEMBERSHIP,
     ADD_LEARNER,
     CHANGE_LEARNER,
+    account_has_system_access,
     cohorts_visible_to,
     courses_gaining_access,
     courses_losing_access,
     learners_visible_to,
     may_change_any_account,
+    may_change_learner_email,
     may_edit_learner_name,
 )
 from freedom_ls.learner_progress.utils import move_progress_preview
@@ -109,6 +116,7 @@ from freedom_ls.learner_progress.utils import move_progress_preview
 __all__ = [
     "AddLearnerAction",
     "AddToCohortAction",
+    "ChangeLearnerEmailAction",
     "DeactivateLearnerAction",
     "DeactivateRegistrationAction",
     "EditLearnerNameAction",
@@ -182,15 +190,19 @@ class LearnerAccountRuleMixin(PanelAction):
             status=403,
         )
 
-    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+    def refusal(self, ctx: PanelContext) -> HttpResponse | None:
+        """The answer to a request this account cannot take, or None."""
         if not self.may_change(ctx):
             return self.refuse_account(ctx)
-        return super().render_fragment(ctx)
+        return None
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        refused = self.refusal(ctx)
+        return super().render_fragment(ctx) if refused is None else refused
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        if not self.may_change(ctx):
-            return self.refuse_account(ctx)
-        return super().handle_submit(ctx)
+        refused = self.refusal(ctx)
+        return super().handle_submit(ctx) if refused is None else refused
 
 
 class EditLearnerNameAction(LearnerAccountRuleMixin, EditAction):
@@ -352,6 +364,84 @@ class ResendSetupEmailAction(ConfirmAction):
                 title=f"{name} has already set up their account",
             )
         return changed_response({LEARNER_CHANGED: [str(learner.pk)]})
+
+
+class ChangeLearnerEmailAction(LearnerAccountRuleMixin, FormPanelAction):
+    """Corrects a pending learner's email address and sends the setup email
+    to it. The address of an account that is set up cannot be changed here."""
+
+    label = "Change email"
+    action_name = "change_email"
+    variant = "secondary"
+    form_class = ChangeLearnerEmailForm
+    submit_buttons = [
+        {"label": "Change email", "variant": "primary", "loading_text": "Changing…"}
+    ]
+
+    def may_change(self, ctx: PanelContext) -> bool:
+        return may_change_learner_email(ctx.request.user, cast(Learner, ctx.instance))
+
+    def who_to_ask(self, ctx: PanelContext) -> str:
+        if account_has_system_access(cast(Learner, ctx.instance)):
+            return "Ask a superuser."
+        return "Ask a site admin."
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return is_pending(cast(Learner, ctx.instance).user) and super().is_offered(ctx)
+
+    def refusal(self, ctx: PanelContext) -> HttpResponse | None:
+        # Permission first: who may not change the account learns nothing of
+        # its state.
+        refused = super().refusal(ctx)
+        if refused is None and not is_pending(cast(Learner, ctx.instance).user):
+            return self.refuse_set_up(ctx)
+        return refused
+
+    def refuse_set_up(self, ctx: PanelContext) -> HttpResponse:
+        name = cast(Learner, ctx.instance).user.display_name
+        return refusal_response(
+            ctx,
+            title=f"{name} has already set up their account",
+            message=("Nothing was changed. Their email can no longer be changed here."),
+        )
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        return {
+            **super().get_form_kwargs(ctx),
+            "current_email": cast(Learner, ctx.instance).user.email,
+        }
+
+    def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
+        return f"Change {cast(Learner, ctx.instance).user.display_name}'s email"
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        learner = cast(Learner, ctx.instance)
+        try:
+            change_learner_email(
+                learner,
+                form.cleaned_data["email"],
+                actor=cast("User", ctx.request.user),
+            )
+        except EmailAddressTaken:
+            form.add_error(
+                "email",
+                "Another account already uses this address. Enter a different one.",
+            )
+            return self.form_invalid(ctx, form)
+        except AccountAlreadySetUp:
+            return self.refuse_set_up(ctx)
+        except AccountChangeNotPermitted:
+            return self.refuse_account(ctx)
+        messages.success(ctx.request, "Email changed and setup email sent")
+        # A 200, not a 204, whose body htmx drops along with the toast in it.
+        response = HttpResponse()
+        response["HX-Reswap"] = "none"
+        response["HX-Trigger"] = build_hx_trigger(
+            {LEARNER_CHANGED: [str(learner.pk)]},
+            close_modal=True,
+            title=ctx.config.get_instance_label(learner),
+        )
+        return response
 
 
 class RegisterLearnerForCourseAction(FormPanelAction):

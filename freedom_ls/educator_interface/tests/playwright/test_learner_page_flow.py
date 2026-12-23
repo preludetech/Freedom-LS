@@ -685,6 +685,46 @@ def test_renaming_a_learner_from_the_courses_tab(
         assert_no_horizontal_overflow(page)
 
 
+def test_changing_a_pending_learners_email(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The header shows the new address without a reload."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Ada",
+        user__last_name="Lovelace",
+        user__email="typo@example.com",
+        user__last_login=None,
+    )
+    learner.user.set_unusable_password()
+    learner.user.save(update_fields=["password"])
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/settings"
+        )
+    )
+    modal = page.locator("#app-modal")
+    header = page.locator("#instance-header")
+    expect(header.get_by_text("typo@example.com")).to_be_visible()
+    page.evaluate("window.notReloaded = true")
+
+    page.get_by_role("link", name="Change email", exact=True).click()
+    modal.get_by_label("Email").fill("right@example.com")
+    modal.get_by_role("button", name="Change email", exact=True).click()
+
+    expect(modal).to_be_hidden()
+    expect(header.get_by_text("right@example.com")).to_be_visible()
+    expect(page.get_by_text("Email changed and setup email sent")).to_be_visible()
+    assert page.evaluate("window.notReloaded")
+
+
 @pytest.mark.browser_context_args(timezone_id="Pacific/Auckland", locale="en-NZ")
 def test_a_disturbance_time_reads_the_same_on_the_results_page_and_the_attempt_review(
     live_server: LiveServer,

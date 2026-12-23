@@ -442,6 +442,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction(
         "learner.renamed", "Learner renamed", _describe_rename, group="Learners"
     ),
+    AuditAction(
+        "learner.email_changed",
+        "Learner email changed",
+        _describe_rename,
+        group="Learners",
+    ),
     AuditAction("learner.deactivated", "Learner deactivated", group="Learners"),
     AuditAction(
         "learner.removed",

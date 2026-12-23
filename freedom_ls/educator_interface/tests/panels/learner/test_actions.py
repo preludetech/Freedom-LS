@@ -12,12 +12,15 @@ import lxml.html
 import pytest
 from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
+from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
 from django.core import mail
+from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
+from freedom_ls.accounts.account_setup import AccountAlreadySetUp
 from freedom_ls.accounts.config import config
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -43,6 +46,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     REGISTERABLE_ROWS,
     _add_learners_list_url,
     _add_to_cohort_url,
+    _change_email_url,
     _cohort,
     _cohort_admin_on,
     _cohort_history_tab,
@@ -80,8 +84,10 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
+    StaffMemberFactory,
 )
 from freedom_ls.learner_management.learner_actions import (
+    AccountChangeNotPermitted,
     move_between_cohorts,
     restart_course,
 )
@@ -342,6 +348,249 @@ def test_edit_name_post_fires_the_learner_changed_event_for_the_learner(
 
     trigger = json.loads(response["HX-Trigger"])
     assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
+
+
+# change a pending learner's email
+
+
+def _email_dialog_text(response: HttpResponse) -> str:
+    return " ".join(
+        lxml.html.fromstring(response.content.decode()).text_content().split()
+    )
+
+
+def _staff_pending_learner(organisation: Organisation) -> Learner:
+    learner = _pending_learner(organisation)
+    StaffMemberFactory(user=learner.user, organisation=organisation)
+    return learner
+
+
+def _system_pending_learner(organisation: Organisation) -> Learner:
+    learner = _pending_learner(organisation)
+    learner.user.is_staff = True
+    learner.user.save(update_fields=["is_staff"])
+    return learner
+
+
+def _viewer(
+    kind: str,
+    site: Site,
+    organisation: Organisation,
+    learner: Learner,
+    logged_in_client: Callable[[User], Client],
+) -> Client:
+    if kind == "superuser":
+        return logged_in_client(UserFactory(superuser=True))
+    if kind == "site_admin":
+        return _site_admin_client(site, logged_in_client)
+    if kind == "organisation_admin":
+        return logged_in_client(_organisation_admin_on(organisation))
+    cohort = _cohort(organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    return logged_in_client(_cohort_admin_on(organisation, cohort))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_learner", "viewer", "offered"),
+    [
+        (_pending_learner, "superuser", True),
+        (_pending_learner, "site_admin", True),
+        (_pending_learner, "organisation_admin", True),
+        (_pending_learner, "cohort_admin", False),
+        (_staff_pending_learner, "site_admin", True),
+        (_staff_pending_learner, "organisation_admin", False),
+        (_system_pending_learner, "superuser", True),
+        (_system_pending_learner, "site_admin", False),
+        (_system_pending_learner, "organisation_admin", False),
+        (_named_learner, "superuser", False),
+        (_named_learner, "organisation_admin", False),
+    ],
+)
+def test_who_is_offered_change_email(
+    mock_site_context: Site, logged_in_client, make_learner, viewer: str, offered: bool
+):
+    organisation = OrganisationFactory()
+    learner = make_learner(organisation)
+    client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
+
+    triggers = _settings_triggers(client, organisation, learner)
+
+    assert (_change_email_url(organisation, learner) in triggers) is offered
+
+
+@pytest.mark.django_db
+def test_the_change_email_dialog_holds_the_current_address(
+    mock_site_context: Site, logged_in_client
+):
+    organisation = OrganisationFactory()
+    learner = _pending_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    document = _picker_dialog(client, _change_email_url(organisation, learner))
+
+    (field,) = document.cssselect("input[name=email]")
+    (submit,) = document.cssselect("footer button[type=submit]")
+    assert _dialog_title(document) == f"Change {learner.user.display_name}'s email"
+    assert field.get("value") == "pending@example.com"
+    assert " ".join(submit.text_content().split()).startswith("Change email")
+    assert "Any earlier setup link stops working." in " ".join(
+        document.text_content().split()
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "post"])
+@pytest.mark.parametrize(
+    ("make_learner", "viewer", "who_to_ask"),
+    [
+        (_staff_pending_learner, "organisation_admin", "Ask a site admin."),
+        (_system_pending_learner, "organisation_admin", "Ask a superuser."),
+        (_system_pending_learner, "site_admin", "Ask a superuser."),
+    ],
+)
+def test_changing_an_email_is_refused_to_an_excluded_viewer(
+    mock_site_context: Site,
+    logged_in_client,
+    make_learner,
+    viewer: str,
+    who_to_ask: str,
+    method: str,
+):
+    organisation = OrganisationFactory()
+    learner = make_learner(organisation)
+    client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
+
+    response = getattr(client, method)(
+        _change_email_url(organisation, learner),
+        {"email": "right@example.com"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    learner.user.refresh_from_db()
+    text = _email_dialog_text(response)
+    assert response.status_code == 403
+    assert "You can't use “Change email” here any more" in text
+    assert who_to_ask in text
+    assert learner.user.email == "pending@example.com"
+    assert not AuditLogEntry.unscoped.filter(action="learner.email_changed").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_an_account_set_up_since_the_page_loaded_is_refused(
+    mock_site_context: Site, logged_in_client, method: str
+):
+    organisation = OrganisationFactory()
+    learner = _pending_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+    learner.user.set_password("a-long-fresh-passphrase-9")
+    learner.user.save(update_fields=["password"])
+
+    response = getattr(client, method)(
+        _change_email_url(organisation, learner),
+        {"email": "right@example.com"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    learner.user.refresh_from_db()
+    text = _email_dialog_text(response)
+    assert response.status_code == 422
+    assert f"{learner.user.display_name} has already set up their account" in text
+    assert "Nothing was changed. Their email can no longer be changed here." in text
+    assert learner.user.email == "pending@example.com"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("error", "status", "words"),
+    [
+        (AccountAlreadySetUp, 422, "has already set up their account"),
+        (AccountChangeNotPermitted, 403, "You can't use “Change email”"),
+    ],
+)
+def test_an_account_that_changes_during_the_save_is_refused(
+    mock_site_context: Site,
+    logged_in_client,
+    mocker: MockerFixture,
+    error: type[Exception],
+    status: int,
+    words: str,
+):
+    """The service checks again under its lock, after the action's own check."""
+    organisation = OrganisationFactory()
+    learner = _pending_learner(organisation)
+    client = logged_in_client(_organisation_admin_on(organisation))
+    mocker.patch(
+        "freedom_ls.educator_interface.panels.learner.actions.change_learner_email",
+        side_effect=error,
+    )
+
+    response = _post(
+        client,
+        _change_email_url(organisation, learner),
+        {"email": "right@example.com"},
+    )
+
+    assert response.status_code == status
+    assert words in _email_dialog_text(response)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("typed", "error"),
+    [
+        ("PENDING@example.com", "This is already their email address."),
+        (
+            "taken@example.com",
+            "Another account already uses this address. Enter a different one.",
+        ),
+        ("not-an-address", "Enter a valid email address."),
+    ],
+)
+def test_a_refused_address_keeps_what_was_typed(
+    mock_site_context: Site, logged_in_client, typed: str, error: str
+):
+    organisation = OrganisationFactory()
+    learner = _pending_learner(organisation)
+    UserFactory(email="taken@example.com")
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    response = _post(client, _change_email_url(organisation, learner), {"email": typed})
+
+    learner.user.refresh_from_db()
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    (field,) = document.cssselect("input[name=email]")
+    assert response.status_code == 422
+    assert field.get("value") == typed
+    assert error in " ".join(document.text_content().split())
+    assert learner.user.email == "pending@example.com"
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_clear_resend_guard")
+def test_changing_an_email_answers_with_a_toast_an_event_and_the_title(
+    mock_site_context: Site, logged_in_client
+):
+    """A learner with no name is titled by their address."""
+    organisation = OrganisationFactory()
+    learner = _pending_learner(organisation)
+    learner.user.first_name = learner.user.last_name = ""
+    learner.user.save(update_fields=["first_name", "last_name"])
+    client = logged_in_client(_organisation_admin_on(organisation))
+
+    response = _post(
+        client,
+        _change_email_url(organisation, learner),
+        {"email": "right@example.com"},
+    )
+
+    trigger = json.loads(response["HX-Trigger"])
+    assert (response.status_code, response["HX-Reswap"]) == (200, "none")
+    assert "closeModal" in trigger
+    assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
+    assert trigger["instanceTitleChanged"]["title"] == "right@example.com"
+    assert "Email changed and setup email sent" in response.content.decode()
 
 
 # deactivate and reactivate a learner

@@ -310,13 +310,14 @@ class TestCrossOrganisationIsolation:
 
         assert response.status_code == 404
 
-    def test_edit_name_action_404s_for_a_learner_outside_organisation_a(
-        self, isolation
+    @pytest.mark.parametrize("action_name", ["edit_name", "change_email"])
+    def test_account_actions_404_for_a_learner_outside_organisation_a(
+        self, isolation, action_name
     ):
         response = isolation.client.get(
             _interface_url(
                 isolation.organisation_a.slug,
-                f"learners/{isolation.learner_b.pk}/__actions/edit_name",
+                f"learners/{isolation.learner_b.pk}/__actions/{action_name}",
             ),
             HTTP_HX_REQUEST="true",
         )

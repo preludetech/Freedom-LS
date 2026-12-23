@@ -1,15 +1,27 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import cast
 from uuid import uuid4
 
 import pytest
 import time_machine
+from allauth.account.models import EmailAddress
+from pytest_django import DjangoCaptureOnCommitCallbacks
+from pytest_mock import MockerFixture
 
+from django.contrib.sites.models import Site
+from django.core import mail
+from django.core.cache import cache
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from freedom_ls.accounts.account_setup import (
+    AccountAlreadySetUp,
+    match_or_create_user,
+    resend_account_setup_email,
+)
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -24,6 +36,7 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import (
+    AccountChangeNotPermitted,
     AddLearnerResult,
     AddOutcome,
     CohortOutcome,
@@ -33,6 +46,7 @@ from freedom_ls.learner_management.learner_actions import (
     add_learner,
     add_learners,
     add_to_cohort,
+    change_learner_email,
     check_cohort_for,
     classify_learner_entry,
     deactivate_cohort,
@@ -1592,3 +1606,125 @@ class TestRegistrationUpdatedAt:
 
         registration.refresh_from_db()
         assert registration.updated_at > before
+
+
+def _pending_email_learner(site: Site) -> Learner:
+    user, _ = match_or_create_user(site, "typo@example.com", "Ada", "Lovelace")
+    return cast(Learner, LearnerFactory(user=user))
+
+
+@pytest.fixture
+def _no_setup_email_sent_yet() -> Iterator[None]:
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_no_setup_email_sent_yet")
+def test_changing_a_learner_email_records_both_addresses(
+    mock_site_context: Site,
+) -> None:
+    learner = _pending_email_learner(mock_site_context)
+    actor = cast(User, UserFactory(superuser=True))
+
+    change_learner_email(learner, "right@example.com", actor=actor)
+
+    assert learner.user.email == "right@example.com"
+    assert_entry(
+        action="learner.email_changed",
+        actor=actor,
+        target=learner,
+        target_label="Ada Lovelace",
+        organisation=learner.organisation,
+        details={"old": "typo@example.com", "new": "right@example.com"},
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_no_setup_email_sent_yet")
+def test_changing_a_learner_email_sends_the_setup_email_to_the_new_address_only(
+    mock_site_context: Site,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+) -> None:
+    learner = _pending_email_learner(mock_site_context)
+    with django_capture_on_commit_callbacks(execute=True):
+        resend_account_setup_email(learner.user, learner.organisation.name)
+    mail.outbox.clear()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        change_learner_email(
+            learner, "right@example.com", actor=UserFactory(superuser=True)
+        )
+
+    assert [message.to for message in mail.outbox] == [["right@example.com"]]
+    assert learner.organisation.name in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+def test_changing_a_learner_email_is_refused_to_an_actor_who_may_not(
+    mock_site_context: Site,
+) -> None:
+    learner = _pending_email_learner(mock_site_context)
+
+    with pytest.raises(AccountChangeNotPermitted):
+        change_learner_email(learner, "right@example.com", actor=UserFactory())
+
+    assert User.objects.get(pk=learner.user_id).email == "typo@example.com"
+    assert not AuditLogEntry.unscoped.exists()
+
+
+@pytest.mark.django_db
+def test_changing_a_learner_email_is_refused_once_the_account_is_set_up(
+    mock_site_context: Site,
+) -> None:
+    learner = cast(Learner, LearnerFactory(user__email="done@example.com"))
+
+    with pytest.raises(AccountAlreadySetUp):
+        change_learner_email(
+            learner, "right@example.com", actor=UserFactory(superuser=True)
+        )
+
+    assert User.objects.get(pk=learner.user_id).email == "done@example.com"
+    assert not AuditLogEntry.unscoped.exists()
+
+
+class _StepFailedError(Exception):
+    pass
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "failing_step",
+    [
+        "freedom_ls.accounts.account_setup.EmailAddress.objects.create",
+        "freedom_ls.learner_management.learner_actions.record_learner_entry",
+        "freedom_ls.learner_management.learner_actions.send_account_setup_email",
+    ],
+)
+def test_a_failed_email_change_leaves_nothing_behind(
+    mock_site_context: Site,
+    mocker: MockerFixture,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    failing_step: str,
+) -> None:
+    learner = _pending_email_learner(mock_site_context)
+    actor = UserFactory(superuser=True)
+    mocker.patch(failing_step, side_effect=_StepFailedError)
+
+    with (
+        pytest.raises(_StepFailedError),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        change_learner_email(learner, "right@example.com", actor=actor)
+
+    addresses = list(
+        EmailAddress.objects.filter(user=learner.user).values_list("email", flat=True)
+    )
+    assert (learner.user.email, User.objects.get(pk=learner.user_id).email) == (
+        "typo@example.com",
+        "typo@example.com",
+    )
+    assert addresses == ["typo@example.com"]
+    assert not AuditLogEntry.unscoped.exists()
+    assert mail.outbox == []

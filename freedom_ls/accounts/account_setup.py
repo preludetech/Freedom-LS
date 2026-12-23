@@ -12,7 +12,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.sites.models import Site
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 
@@ -32,6 +32,10 @@ class SetupEmailRecentlySent(Exception):  # noqa: N818
     """A setup email went out inside the resend window."""
 
 
+class EmailAddressTaken(Exception):  # noqa: N818
+    """Another account already holds the address."""
+
+
 def pending_user_q(prefix: str = "") -> Q:
     """Q matching users who have never logged in and cannot: staff-created
     accounts whose setup link is still the only way in."""
@@ -47,6 +51,11 @@ def is_pending(user: User) -> bool:
     return user.last_login is None and not user.has_usable_password()
 
 
+def normalise_address(email: str) -> str:
+    """The form an address is stored and looked up in."""
+    return UserManager.normalize_email(email.strip())
+
+
 def lookup_user(site: Site, email: str) -> User | None:
     """The user for an address, or None.
 
@@ -54,7 +63,7 @@ def lookup_user(site: Site, email: str) -> User | None:
     installation, so a match on another site is refused rather than treated
     as free. The exception carries only the address, never the other account.
     """
-    address = UserManager.normalize_email(email.strip())
+    address = normalise_address(email)
     existing = User._base_manager.filter(email__iexact=address).first()
     if existing is not None and existing.site_id != site.pk:
         raise EmailInUseOnAnotherSite(address)
@@ -71,12 +80,58 @@ def match_or_create_user(
     existing = lookup_user(site, email)
     if existing is not None:
         return existing, False
-    address = UserManager.normalize_email(email.strip())
+    address = normalise_address(email)
     user = User(site=site, email=address, first_name=first_name, last_name=last_name)
     user.set_unusable_password()
     user.save()
     EmailAddress.objects.create(user=user, email=address, verified=True, primary=True)
     return user, True
+
+
+def lock_pending_user(user: User) -> User:
+    """The user's row, locked until the transaction ends; raises
+    AccountAlreadySetUp. A new staff record or role takes a key-share lock on
+    the user, so it waits for this transaction."""
+    # _base_manager: an account is not limited to the request's site.
+    locked = User._base_manager.select_for_update().get(pk=user.pk)
+    if not is_pending(locked):
+        raise AccountAlreadySetUp(locked.email)
+    return locked
+
+
+def change_pending_email(user: User, new_email: str) -> User:
+    """Move a pending account to `new_email`, leaving it as the account's only
+    address. Returns the freshly read user; `user` is left as it was.
+
+    Raises AccountAlreadySetUp, or EmailAddressTaken when another account on
+    any site holds the address.
+    """
+    with transaction.atomic():
+        locked = lock_pending_user(user)
+        address = normalise_address(new_email)
+        if (
+            User._base_manager.filter(email__iexact=address)
+            .exclude(pk=locked.pk)
+            .exists()
+            or EmailAddress.objects.filter(email__iexact=address)
+            .exclude(user=locked)
+            .exists()
+        ):
+            raise EmailAddressTaken(address)
+        try:
+            # A savepoint, so a clash that only the database catches leaves
+            # the caller's transaction usable.
+            with transaction.atomic():
+                locked.email = address
+                locked.save(update_fields=["email", "updated_at"])
+                # The old address must neither sign in nor reset the password.
+                EmailAddress.objects.filter(user=locked).delete()
+                EmailAddress.objects.create(
+                    user=locked, email=address, verified=True, primary=True
+                )
+        except IntegrityError as error:
+            raise EmailAddressTaken(address) from error
+    return locked
 
 
 def _guard_key(user: User) -> str:

@@ -16,6 +16,8 @@ from django.utils import timezone
 
 from freedom_ls.accounts.account_setup import (
     EmailInUseOnAnotherSite,
+    change_pending_email,
+    lock_pending_user,
     lookup_user,
     match_or_create_user,
     send_account_setup_email,
@@ -36,6 +38,7 @@ from freedom_ls.learner_management.queries import (
     NOT_SUPERSEDED,
     LearnerDeactivatedError,
     learner_for_course,
+    may_change_learner_email,
     require_course_open_to,
 )
 from freedom_ls.learner_management.signals import (
@@ -96,6 +99,41 @@ def record_learner_entry(
         details=details,
         run_id=run_id,
     )
+
+
+class AccountChangeNotPermitted(Exception):  # noqa: N818
+    """The actor may not change this account."""
+
+
+def change_learner_email(learner: Learner, new_email: str, *, actor: User) -> None:
+    """Move the learner's pending account to `new_email`, record it and send
+    the setup email there, all or nothing. `learner.user` is replaced once the
+    change is made.
+
+    Raises AccountAlreadySetUp, AccountChangeNotPermitted or
+    EmailAddressTaken.
+    """
+    with transaction.atomic():
+        # The lock comes before the permission check, so the account cannot
+        # gain a staff record or role between the check and the change.
+        old_email = lock_pending_user(learner.user).email
+        if not may_change_learner_email(actor, learner):
+            raise AccountChangeNotPermitted(learner.pk)
+        user = change_pending_email(learner.user, new_email)
+        # Read afresh, so the entry is labelled from the stored user and the
+        # caller's object is untouched if a later step fails.
+        stored = Learner._base_manager.select_related("user", "organisation").get(
+            pk=learner.pk
+        )
+        record_learner_entry(
+            stored,
+            "learner.email_changed",
+            actor,
+            details={"old": old_email, "new": user.email},
+        )
+        # After the address rows, which the setup link's token covers.
+        send_account_setup_email(user, stored.organisation.name)
+    learner.user = user
 
 
 def _change_learner_state(

@@ -1797,3 +1797,20 @@ def may_edit_learner_name(actor: RequestUser, learner: Learner) -> bool:
     return may_change_any_account(actor, learner) or (
         can(actor, CHANGE_LEARNER, learner) and not account_used_elsewhere(learner)
     )
+
+
+def may_change_learner_email(actor: RequestUser, learner: Learner) -> bool:
+    """Whether `actor` may change the email on the learner's account.
+
+    Says nothing about whether the account is still pending, the only state in
+    which its email can change: callers check that.
+    """
+    if may_change_any_account(actor, learner):
+        return cast("User", actor).is_superuser or not account_has_system_access(
+            learner
+        )
+    return (
+        can(actor, CHANGE_LEARNER, learner)
+        and not account_used_elsewhere(learner)
+        and not account_holds_staff_role(learner)
+    )

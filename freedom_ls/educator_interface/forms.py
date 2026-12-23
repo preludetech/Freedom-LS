@@ -394,6 +394,38 @@ class LearnerNameForm(forms.ModelForm):
         fields = ["first_name", "last_name"]
 
 
+class ChangeLearnerEmailForm(forms.Form):
+    """A new address for a learner's pending account."""
+
+    # See CohortForm: the server's 422 path must see an empty submit.
+    use_required_attribute = False
+
+    email = forms.EmailField(
+        label="Email",
+        max_length=User._meta.get_field("email").max_length,
+        help_text=(
+            "We send a new setup email to this address. Any earlier setup link "
+            "stops working."
+        ),
+    )
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+        *,
+        current_email: str,
+    ) -> None:
+        super().__init__(data, files, initial={"email": current_email})
+        self._current_email = current_email
+
+    def clean_email(self) -> str:
+        email: str = self.cleaned_data["email"]
+        if email.lower() == self._current_email.lower():
+            raise forms.ValidationError("This is already their email address.")
+        return email
+
+
 class CohortCourseRegistrationForm(forms.Form):
     """The course picker for registering a cohort. The chosen course goes to
     register_cohort_for_course, which owns the reuse of an inactive row."""

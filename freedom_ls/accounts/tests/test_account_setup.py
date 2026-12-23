@@ -10,20 +10,24 @@ from urllib.parse import urlparse
 import pytest
 import time_machine
 from allauth.account.models import EmailAddress
+from allauth.account.utils import filter_users_by_email
+from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.account_setup import (
     AccountAlreadySetUp,
+    EmailAddressTaken,
     EmailInUseOnAnotherSite,
     SetupEmailRecentlySent,
+    change_pending_email,
     is_pending,
     lookup_user,
     match_or_create_user,
@@ -424,3 +428,123 @@ def test_forgot_password_form_sends_a_reset_link_to_a_pending_user(
     client.post(reverse("account_reset_password"), {"email": "forgot@example.com"})
 
     assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+def test_change_pending_email_leaves_one_verified_primary_address(
+    mock_site_context: Site,
+) -> None:
+    user = _pending(mock_site_context, "typo@example.com")
+    EmailAddress.objects.create(user=user, email="spare@example.com")
+
+    changed = change_pending_email(user, "  Right@EXAMPLE.com ")
+
+    addresses = list(
+        EmailAddress.objects.filter(user=user).values_list(
+            "email", "verified", "primary"
+        )
+    )
+    user.refresh_from_db()
+    assert (changed.email, user.email, addresses) == (
+        "Right@example.com",
+        "Right@example.com",
+        [("Right@example.com", True, True)],
+    )
+
+
+@pytest.mark.django_db
+def test_the_old_address_finds_no_account_after_a_change(
+    mock_site_context: Site,
+) -> None:
+    """Sign-in and password reset both look accounts up this way."""
+    user = _pending(mock_site_context, "typo@example.com")
+
+    change_pending_email(user, "right@example.com")
+
+    assert (
+        filter_users_by_email("typo@example.com", prefer_verified=True),
+        filter_users_by_email("right@example.com", prefer_verified=True),
+    ) == ([], [user])
+
+
+@pytest.mark.django_db
+def test_a_change_of_email_breaks_the_old_setup_link(
+    mock_site_context: Site, django_capture_on_commit_callbacks
+) -> None:
+    user = _pending(mock_site_context, "typo@example.com")
+    with django_capture_on_commit_callbacks(execute=True):
+        send_account_setup_email(user, "Acme Academy")
+    old_link = _setup_link()
+    mail.outbox.clear()
+
+    changed = change_pending_email(user, "right@example.com")
+    with django_capture_on_commit_callbacks(execute=True):
+        send_account_setup_email(changed, "Acme Academy")
+
+    old_page = Client().get(urlparse(old_link).path, follow=True)
+    new_page = Client().get(urlparse(_setup_link()).path, follow=True)
+    assert (
+        old_page.context.get("token_fail", False),
+        new_page.context.get("token_fail", False),
+    ) == (True, False)
+
+
+def _another_user(site: Site) -> None:
+    UserFactory(email="taken@example.com")
+
+
+def _another_users_secondary_address(site: Site) -> None:
+    EmailAddress.objects.create(user=UserFactory(), email="taken@example.com")
+
+
+def _a_user_on_another_site(site: Site) -> None:
+    User._base_manager.create(site=SiteFactory(), email="taken@example.com")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "holder",
+    [_another_user, _another_users_secondary_address, _a_user_on_another_site],
+)
+@pytest.mark.parametrize("new_email", ["taken@example.com", "TAKEN@Example.com"])
+def test_change_pending_email_refuses_a_taken_address(
+    mock_site_context: Site, holder, new_email: str
+) -> None:
+    holder(mock_site_context)
+    user = _pending(mock_site_context, "typo@example.com")
+
+    with pytest.raises(EmailAddressTaken):
+        change_pending_email(user, new_email)
+
+    user.refresh_from_db()
+    assert user.email == "typo@example.com"
+
+
+@pytest.mark.django_db
+def test_a_clash_only_the_database_catches_is_the_same_refusal(
+    mock_site_context: Site, mocker: MockerFixture
+) -> None:
+    user = _pending(mock_site_context, "typo@example.com")
+    mocker.patch.object(EmailAddress.objects, "create", side_effect=IntegrityError)
+
+    with pytest.raises(EmailAddressTaken):
+        change_pending_email(user, "right@example.com")
+
+    user.refresh_from_db()
+    addresses = list(
+        EmailAddress.objects.filter(user=user).values_list("email", flat=True)
+    )
+    assert (user.email, addresses) == ("typo@example.com", ["typo@example.com"])
+
+
+@pytest.mark.django_db
+def test_change_pending_email_refuses_an_account_that_is_set_up(
+    mock_site_context: Site,
+) -> None:
+    user = cast(User, UserFactory(email="done@example.com"))
+
+    with pytest.raises(AccountAlreadySetUp):
+        change_pending_email(user, "right@example.com")
+
+    user.refresh_from_db()
+    assert user.email == "done@example.com"

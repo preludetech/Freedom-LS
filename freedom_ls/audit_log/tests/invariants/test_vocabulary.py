@@ -76,7 +76,7 @@ VERBS = frozenset(
 )
 
 # Verbs that may carry a qualifier before them, as in `setup_email_resent`.
-QUALIFIED_VERBS = frozenset({"setup_email_resent"})
+QUALIFIED_VERBS = frozenset({"setup_email_resent", "email_changed"})
 
 #: Events integrators hear about that no audit entry records.
 WEBHOOK_ONLY = frozenset({"user.signed_up", "course.completed", "deadline.missed"})
