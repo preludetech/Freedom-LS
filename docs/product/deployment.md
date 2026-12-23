@@ -15,11 +15,14 @@ Production uses Django's task framework with a database-backed backend in Postgr
 - registration rule evaluation
 - deadline reminders and missed-deadline notifications
 - large bulk actions and learner imports
+- content repo saves started from the Django admin
 - outgoing email, which is queued by default
 
 A host with no worker sets `EMAIL_BACKEND` to Django's SMTP backend, which sends inside the request with no retries. Set `EMAIL_TIMEOUT` either way, or a stalled mail host can hang the sender. The queue retries temporary refusals and reports undeliverable mail to Sentry; see [queued email](./security-and-data-handling.md#queued-email).
 
 The worker touches a heartbeat file that an external probe can poll, and exits if its loop stalls. A long task keeps the heartbeat alive up to `WORKER_MAX_TASK_SECONDS`, past which it counts as hung (`freedom_ls/deployment/worker.py`).
+
+**A content repo save needs more from the worker's host**: direct HTTPS access to the git host (the clone ignores proxy environment variables) and temporary disk space for the repo's latest commit, but no `git` binary. With a single worker, a long save holds up other background work, queued email included. Which hosts it may clone from: [content repo clones](./security-and-data-handling.md#request-and-content-protections).
 
 **`manage.py fls_run_housekeeping` is a required scheduled process, and the host supplies the schedule.** Run it at least hourly: it resends overdue email, sends deadline reminders (late if run less than daily), and announces course resumes that have come due. It also completes quiz sittings whose time ran out or whose learner left, prunes old rows and expired sessions, and closes work a dead worker left behind. That last step matters for cohort reports: a cohort may have one report in flight, so a stranded one blocks the next request. A task orphaned this way is marked failed and is not rerun. Unpicked tasks are reported as the sign that no worker is running. It reports to Sentry and exits non-zero when something needs attention. The full list of sweeps is `run_housekeeping_sweeps` in `freedom_ls/deployment/housekeeping.py`.
 
