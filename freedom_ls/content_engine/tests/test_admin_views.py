@@ -2,6 +2,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import lxml.html
 import pytest
 
 from django.contrib.auth.models import Permission
@@ -71,6 +72,21 @@ def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
     assert response.status_code == 422
     assert "This field is required." in response.content.decode()
     assert not ContentRepoSave.objects.exists()
+
+
+def test_the_browser_does_not_stop_an_empty_branch_from_being_sent(
+    staff_client: Client,
+) -> None:
+    """An empty Branch showed the browser's popup instead of the page's error."""
+    # Arrange
+    repo = ContentRepoFactory()
+    # Act
+    response = staff_client.get(_save_url(repo))
+    # Assert
+    [form] = lxml.html.fromstring(response.content).xpath(
+        "//form[.//input[@name='branch']]"
+    )
+    assert "novalidate" in form.attrib
 
 
 def test_a_valid_post_starts_the_save_and_redirects_with_a_message(

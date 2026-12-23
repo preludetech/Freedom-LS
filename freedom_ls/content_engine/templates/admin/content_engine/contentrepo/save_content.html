@@ -12,7 +12,7 @@
         {% endcomponent %}
         <p class="mt-3 font-semibold">Content on the site that is missing from the branch is retired.</p>
 
-        <form method="post" class="flex flex-col gap-4 mt-6">
+        <form method="post" class="flex flex-col gap-4 mt-6" novalidate>
             {% csrf_token %}
 
             <div class="flex flex-col gap-2" id="field-branch">
