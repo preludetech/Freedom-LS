@@ -4,7 +4,7 @@ import pytest
 
 from freedom_ls.role_based_permissions.registry import PERMISSIONS
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
-from freedom_ls.role_based_permissions.types import SCOPE_OBJECT
+from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, SCOPE_SITE
 
 
 class TestBaseRoles:
@@ -27,6 +27,7 @@ class TestBaseRoles:
             "organisation_staff_roles_viewer",
             "question_bank_viewer",
             "mark_moderator",
+            "content_maintainer",
             "system_admin",
             "learner",
             "observer",
@@ -192,7 +193,7 @@ def test_the_question_bank_viewer_role_has_its_display_name_and_description() ->
     )
 
 
-def test_only_the_question_bank_viewer_and_mark_moderator_hold_the_view_course_questions_permission() -> (
+def test_only_the_question_bank_viewer_mark_moderator_and_content_maintainer_hold_the_view_course_questions_permission() -> (
     None
 ):
     holders = {
@@ -201,7 +202,7 @@ def test_only_the_question_bank_viewer_and_mark_moderator_hold_the_view_course_q
         if "freedom_ls_content_engine.view_course_questions" in role.permissions
     }
 
-    assert holders == {"question_bank_viewer", "mark_moderator"}
+    assert holders == {"question_bank_viewer", "mark_moderator", "content_maintainer"}
 
 
 def test_the_mark_moderator_role_has_its_display_name_and_description() -> None:
@@ -281,3 +282,19 @@ def test_the_deadline_permissions_are_held_by_the_expected_roles(
     assert {
         key for key, role in BASE_ROLES.items() if permission in role.permissions
     } == holders
+
+
+def test_the_content_maintainer_role_is_held_on_a_site_with_three_permissions() -> None:
+    role = BASE_ROLES["content_maintainer"]
+
+    assert (role.display_name, role.assignment_scope, role.permissions) == (
+        "Content maintainer",
+        SCOPE_SITE,
+        frozenset(
+            {
+                "freedom_ls_content_comments.triage_content_comments",
+                "freedom_ls_content_engine.view_course_questions",
+                "freedom_ls_organisations.view_organisation",
+            }
+        ),
+    )

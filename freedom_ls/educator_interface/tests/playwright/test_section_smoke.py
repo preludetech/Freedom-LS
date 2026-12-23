@@ -15,7 +15,9 @@ from playwright.sync_api import Page, expect
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model
 
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.learner_management.factories import (
     CohortFactory,
@@ -26,6 +28,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.utils import assign_site_role
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_canvas_holds_only_boxes,
@@ -99,6 +102,28 @@ def test_section_loads_without_console_errors(
         expect(
             page.get_by_text(row_text.format(email=educator_user.email)).first
         ).to_be_visible()
+        page.wait_for_load_state("networkidle")
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            assert_canvas_holds_only_boxes(page)
+
+
+def test_content_comments_section_loads_for_a_content_maintainer(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = cast(Organisation, OrganisationFactory(name="Org A"))
+    assign_site_role(cast(User, educator_user), "content_maintainer")
+    ContentCommentFactory(text="Typo in the second paragraph")
+
+    with no_console_errors(page):
+        page.goto(interface_url(live_server, organisation.slug, "content-comments"))
+        expect(
+            page.get_by_role("heading", name="Content comments").first
+        ).to_be_visible()
+        expect(page.get_by_text("Typo in the second paragraph").first).to_be_visible()
         page.wait_for_load_state("networkidle")
         for viewport in QA_VIEWPORTS:
             page.set_viewport_size(viewport)

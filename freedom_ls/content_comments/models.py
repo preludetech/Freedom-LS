@@ -101,6 +101,12 @@ class ContentComment(SiteAwareModel, TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        permissions = [
+            (
+                "triage_content_comments",
+                "Can read, resolve and reopen every content comment on the site",
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=["course", "status", "content_type", "object_id"],

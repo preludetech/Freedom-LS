@@ -179,6 +179,19 @@ BASE_ROLES = SiteRolesConfig(
             description="May view a course's quiz questions, options and correct answers, in course previews, cohort reports and attempt reviews. Each view is logged.",
             permissions=frozenset({"freedom_ls_content_engine.view_course_questions"}),
         ),
+        "content_maintainer": Role(
+            display_name="Content maintainer",
+            assignment_scope=SCOPE_SITE,
+            lti_role=None,
+            description="Reads and triages the comments on every course on the site, and opens any course and its previews, quiz questions included.",
+            permissions=frozenset(
+                {
+                    "freedom_ls_content_comments.triage_content_comments",
+                    "freedom_ls_content_engine.view_course_questions",
+                    "freedom_ls_organisations.view_organisation",
+                }
+            ),
+        ),
         "mark_moderator": Role(
             display_name="Mark moderator",
             assignment_scope=SCOPE_OBJECT,

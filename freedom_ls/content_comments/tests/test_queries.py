@@ -16,6 +16,7 @@ from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import (
     anchor_key,
     comments_on,
+    comments_on_site,
     open_comment_counts,
 )
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
@@ -25,6 +26,9 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormQuestionFactory,
 )
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 
@@ -262,3 +266,25 @@ def test_a_many_page_form_costs_the_same_queries_whatever_its_size(
     # options of the form.
     with django_assert_max_num_queries(8):
         comments_on(course, form)
+
+
+def test_comments_on_site_holds_comments_from_every_organisations_courses(
+    mock_site_context,
+):
+    first_course = CourseFactory()
+    first_course.organisations.add(OrganisationFactory())
+    second_course = CourseFactory()
+    second_course.organisations.add(OrganisationFactory())
+    first = ContentCommentFactory(course=first_course)
+    second = ContentCommentFactory(course=second_course)
+
+    assert set(comments_on_site(mock_site_context)) == {first, second}
+
+
+def test_comments_on_site_holds_no_comment_from_another_site(mock_site_context):
+    own = ContentCommentFactory()
+    other_site = SiteFactory()
+    with site_context(other_site):
+        ContentCommentFactory()
+
+    assert list(comments_on_site(mock_site_context)) == [own]

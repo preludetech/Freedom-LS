@@ -1,0 +1,18 @@
+{% comment %}
+What a comment is about: the title of the content it is on, or the course and
+"Whole course" for a comment on the course itself, with the start of the text
+under it. `object` is the comment.
+{% endcomment %}
+<div class="flex flex-col gap-1">
+    {% if object.content_type_id %}
+        {% if object.anchor %}
+            <span class="font-medium wrap-anywhere">{{ object.anchor.title }}</span>
+        {% else %}
+            <span class="font-medium text-muted">Deleted content</span>
+        {% endif %}
+    {% else %}
+        <span class="font-medium wrap-anywhere">{{ object.course.title }}</span>
+        <span class="text-xs text-muted">Whole course</span>
+    {% endif %}
+    <span class="text-sm text-muted wrap-anywhere">{{ object.text|truncatechars:120 }}</span>
+</div>

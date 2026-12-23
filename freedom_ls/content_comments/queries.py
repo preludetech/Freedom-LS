@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.sites.models import Site
 from django.db.models import Count, Prefetch, QuerySet
 
 from freedom_ls.content_comments.hashing import content_hash
@@ -36,6 +37,17 @@ def open_comment_counts(course: Course) -> dict[AnchorKey | None, int]:
         None if type_id is None or pk is None else (type_id, pk): count
         for type_id, pk, count in rows
     }
+
+
+def comments_on_site(site: Site) -> QuerySet[ContentComment]:
+    """Every comment on `site`, whichever organisation's course it is on.
+    The site is named, not taken from the request, because the CSV streams
+    after the request's site is cleared."""
+    return (
+        ContentComment.objects.filter(site=site)
+        .select_related("course", "author", "content_type")
+        .prefetch_related("course__organisations")
+    )
 
 
 def _current_anchor(course: Course, anchor: Anchor | None) -> Anchor | Course | None:

@@ -30,6 +30,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseAudience, CourseVisibility
 from freedom_ls.educator_interface.panels.cohort.data_tables import (
@@ -52,7 +53,7 @@ from freedom_ls.learner_management.models import (
     LearnerImport,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -1076,3 +1077,31 @@ def test_an_organisation_admin_of_another_organisation_gets_404_on_the_messages_
     )
 
     assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_the_content_comments_list_is_the_same_site_wide_list_through_either_organisation(
+    logged_in_client,
+):
+    """Unlike every other section, Content comments is not narrowed to the
+    organisation in the URL: a comment is on a course, and a course may belong
+    to any organisation or to none."""
+    organisation_a = OrganisationFactory()
+    organisation_b = OrganisationFactory()
+    course = CourseFactory()
+    course.organisations.add(organisation_b)
+    ContentCommentFactory(course=course, text="About the second organisation course")
+    maintainer = UserFactory(staff=True)
+    assign_site_role(maintainer, "content_maintainer")
+    client = logged_in_client(maintainer)
+
+    through_a = client.get(_interface_url(organisation_a.slug, "content-comments"))
+    through_b = client.get(_interface_url(organisation_b.slug, "content-comments"))
+
+    assert [
+        "About the second organisation course" in r.content.decode()
+        for r in (through_a, through_b)
+    ] == [
+        True,
+        True,
+    ]

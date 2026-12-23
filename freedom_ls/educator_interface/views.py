@@ -24,6 +24,9 @@ from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.educator_interface.panels.content_comments.config import (
+    ContentCommentConfig,
+)
 from freedom_ls.educator_interface.panels.course.config import CourseConfig
 from freedom_ls.educator_interface.panels.dashboard.config import DashboardConfig
 from freedom_ls.educator_interface.panels.learner.config import LearnerConfig
@@ -67,6 +70,7 @@ interface_config = [
             FormAnswersConfig,
             LearnerCourseConfig,
             CourseConfig,
+            ContentCommentConfig,
         ],
     ),
     NavGroup(

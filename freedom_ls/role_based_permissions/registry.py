@@ -117,6 +117,8 @@ PERMISSIONS: dict[str, str] = {
     # "freedom_ls_form_engine.add_questionanswer": "Can add question answer",
     # "freedom_ls_form_engine.change_questionanswer": "Can change question answer",
     # "freedom_ls_form_engine.delete_questionanswer": "Can delete question answer",
+    # --- content_comments app (label: freedom_ls_content_comments) ---
+    "freedom_ls_content_comments.triage_content_comments": "Can read, resolve and reopen every content comment on the site",
     # --- audit_log app (label: freedom_ls_audit_log) ---
     "freedom_ls_audit_log.view_auditlogentry": "Can view the audit log",
     # =========================================================================
