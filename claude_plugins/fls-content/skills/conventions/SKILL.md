@@ -115,12 +115,20 @@ Body content here...
 
 After `content_save --generate-uuids`, the file gains a `uuid:` field; commit it.
 
+## Saving from the admin
+
+Staff can also save content from the Django admin, with **Save content** on a content repo. It downloads one branch of the repo and saves the repo's content folder, so before saving:
+
+- **Run `content_save --generate-uuids` yourself, then commit and push.** The admin never writes a uuid: it refuses the save and lists the files that lack one.
+- **Keep everything the content uses inside the content folder** (the repo root when none is set). A symlink that points outside the repo refuses the save, and so does a git submodule. Git LFS files are not supported.
+- **Commit the `_optimised/` folders** that `content_save` writes, or every admin save encodes those images again.
+
 ## Removing content (retire, never delete)
 
 Without `--content-repo`, `content_save` treats the paths it is given as the site's whole source. Any content row it does not find there (a course, part, topic, activity, article, form, page, question, option, category or file) is **retired**: learners no longer see it, but learners' progress and answers on it are kept and educators still see it, marked as retired. With `--content-repo NAME` the paths are that content repo's whole source instead: the save owns every row it writes and retires only the missing rows that repo owns.
 
 - **To remove content, delete it from the source and commit.** Do not leave it in place with a note.
-- **Pass every source path in one run.** Without `--content-repo`, running `content_save` on one course folder retires every other course of the site. With `--content-repo NAME`, it retires only the other courses that content repo owns. Either way, a run that would retire a course is refused unless the author adds `--allow-course-retire`, so add that flag only when retiring a course is intended.
+- **Pass every source path in one run.** Without `--content-repo`, running `content_save` on one course folder retires every other course of the site. With `--content-repo NAME`, it retires only the other courses that content repo owns. Either way, a run that would retire a course is refused unless the author adds `--allow-course-retire` (in the admin, ticks **Allow retiring courses**), so do that only when retiring a course is intended. A save from the admin works as `--content-repo` does.
 - **A content repo's rows belong to it.** With `--content-repo NAME`, `content_save` refuses to write a live row that another content repo owns, and lists those rows with their owners. Remove the rows from one of the two repos, then run again. The name must be a content repo of the site, or `content_save` refuses and lists the site's repos.
 - **To bring content back, restore it with its original `uuid:`** (for example with `git revert`). The next run makes it live again. An image or other asset comes back by its path. A copy with a new UUID is a different item and learners' earlier work does not carry over.
 

@@ -64,6 +64,22 @@ logger = logging.getLogger(__name__)
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg", ".webp"}
 
+
+# Lines drawn around the problems in a validation report, for reading in a terminal.
+HEADER_RULE = "=" * 80
+PROBLEM_RULE = "-" * 80
+
+
+def without_terminal_decoration(report: str) -> str:
+    """An error's text without the rules and ❌ marks that suit only a terminal."""
+    lines = [
+        line.removeprefix("❌ ")
+        for line in report.splitlines()
+        if line not in (HEADER_RULE, PROBLEM_RULE)
+    ]
+    return "\n".join(lines).strip()
+
+
 # Patch 4: the repo config file declaring deployment-specific authoring vocabulary.
 _CONFIG_FILENAME = ".fls-content.yaml"
 
@@ -2244,15 +2260,15 @@ def validate(path):
 
     # Report all failures at the end
     if failed_files:
-        error_report = ["\n" + "=" * 80]
+        error_report = ["\n" + HEADER_RULE]
         count = len(failed_files)
         problems = "problem" if count == 1 else "problems"
         error_report.append(f"❌ Validation failed: {count} {problems}:")
-        error_report.append("=" * 80)
+        error_report.append(HEADER_RULE)
 
         for _file_path, error_msg in failed_files:
             error_report.append(error_msg)
-            error_report.append("-" * 80)
+            error_report.append(PROBLEM_RULE)
 
         raise ValueError("\n".join(error_report))
 
