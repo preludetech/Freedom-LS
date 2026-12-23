@@ -1,6 +1,6 @@
 ---
 name: educator-interface
-description: "Where things sit in the FreedomLS educator interface: which learner or cohort page holds each action, how its audit log and History tables sort and filter, and the course outline and its content previews. Use when adding or moving an educator page, panel or action, and when capturing feedback on one."
+description: "Where things sit in the FreedomLS educator interface: which learner or cohort page holds each action, how its audit log and History tables sort and filter, the course outline and its content previews, and the Content comments section. Use when adding or moving an educator page, panel or action, and when capturing feedback on one."
 allowed-tools: Read, Grep, Glob
 ---
 
@@ -316,12 +316,27 @@ scroll together: the content, then its comments on the right. The dialog fills t
 - Below 1024px the comments follow the content and the comment box is pinned to the dialog's bottom
   edge.
 - Reply opens a text box inside the comment, never a dialog.
+- Resolved comments are hidden, and their quotes unhighlighted, until the reader ticks "Show
+  resolved". With JavaScript off they show, marked "Resolved".
 - A link from a comment to its content shows the comment in context: it goes to the course's Content
   tab with the preview open, that comment active and in view beside its text, resolved ones included.
   A viewer the preview would refuse gets no link.
 - A course part has no preview, so it takes no comments.
 - A withheld quiz has no preview, so its comments are out of reach; its count still
   shows, as an icon that is not a button.
+
+## Content comments section
+
+The section (`freedom_ls/educator_interface/panels/content_comments/config.py`) sits inside each
+organisation but is site-wide: it lists every comment on the site, whichever organisation is open.
+
+- Reply, Resolve and Reopen share one box at the end of the comment thread in the quick view, never
+  a dialog.
+- A holder of `triage_content_comments` can open and preview every course on the site, whichever
+  organisation owns it, hidden, coming-soon and retired ones included. A quiz's Preview still needs
+  `view_course_questions`. The Courses list keeps the organisation's own rows.
+- Without `view_cohort` in the organisation they see no cohort or learner facts on the Courses list
+  or a course page, and opening a course gives no right to register anyone for it.
 
 ## People who wrote something
 
