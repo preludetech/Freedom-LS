@@ -362,7 +362,7 @@ Stage the idea file only. Then:
 git push origin main
 ```
 
-The push keeps `main` equal to `origin/main`, which Step 0 needs on a resume. The roadmap row waits for `## End of run`, so the whole run gets one roadmap sync, not one per idea. A rejected push stops the run with the reason. The spec is `blocked-on-spec <slug>`: follow `## Splitting a cell`. The specs that wait are `skipped` with reason `parked on <slug>`, and the other projects continue.
+The push keeps `main` equal to `origin/main`, which Step 0 needs on a resume. A rejected push stops the run with the reason. The spec is `blocked-on-spec <slug>`: follow `## Splitting a cell`. The specs that wait are `skipped` with reason `parked on <slug>`, and the other projects continue.
 
 ## Resume
 
@@ -443,13 +443,13 @@ Sections, in this order:
 
 ## End of run
 
-After every project's Step 5: when this run wrote an idea for a large fix, call `Skill(sdd:roadmap)` with args `apply` once. It commits the roadmap rows for all of them without asking. Then, in the legacy layout:
+After every project's Step 5, in the legacy layout:
 
 ```
 git push origin main
 ```
 
-Report a rejected push with the reason. The ideas are already pushed; only the roadmap rows wait for the next sync.
+Report a rejected push with the reason.
 
 Then print the closing summary. The rollout is complete at this point, whatever happens in Step 6.
 
@@ -465,8 +465,6 @@ When every question has its answer, for each project with an answer other than t
 2. Apply its pull-in answers, as `## Pull-in scan` describes. For each handed-over idea, delete `<p-next>/<slug>`: in the central layout `rm -r "<p-next>/<slug>"`; in the legacy layout `git -C <p> rm -r "spec_dd/1. next/<slug>"`, with no force flag.
 3. When the project has an integration report from this run, update its sections 6, 7 and 8, and the `head:` and ids of its `final-failing-ids` block when a removal was committed.
 4. Commit what items 2 and 3 changed. Central layout: Step 5's `commit_paths.sh` call, with `<p-integration>/declined_pull_ins.md` and each deleted `<p-next>/<slug>` added to its paths. Legacy layout: `git -C <p> add spec_dd/fls_integration` (the `git rm -r` in item 2 already staged the handed-over deletions), then the commit and push as in Step 5.
-
-When an answer wrote an FLS idea, run the roadmap sync of `## End of run` once more.
 
 ## Deleting scratch files
 

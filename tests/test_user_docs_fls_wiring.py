@@ -148,6 +148,7 @@ EXPECTED_FLOWS = {
         "learner/meet-a-minimum-learning-time.md",
         "educator/see-a-learners-learning-time.md",
     ],
+    "save-a-content-repo": ["admin/save-a-content-repo.md"],
     "retire-content": [
         "author/retire-course-content.md",
         "educator/spot-retired-content.md",

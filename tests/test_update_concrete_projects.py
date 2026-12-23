@@ -20,10 +20,6 @@ def do_qa() -> Path:
     return plugin_directory("sdd directory") / "commands/do_qa.md"
 
 
-def roadmap() -> Path:
-    return plugin_directory("sdd directory") / "commands/roadmap.md"
-
-
 CONFIG_TEMPLATE = FLS_DEV / "templates/config.local.md"
 SETTINGS = REPO_ROOT / ".claude/settings.json"
 
@@ -313,14 +309,6 @@ def section(text: str, heading: str) -> str:
     return text[start : start + 1 + ends[0]] if ends else text[start:]
 
 
-def test_roadmap_sync_runs_once_at_the_end_of_the_run() -> None:
-    text = COMMAND.read_text()
-
-    assert "Skill(sdd:roadmap)" not in section(text, "**Large fix.**")
-    assert "Skill(sdd:roadmap)" not in section(text, "## Pull-in scan")
-    assert "Skill(sdd:roadmap)" in section(text, "## End of run")
-
-
 def test_optional_questions_wait_until_every_project_is_pushed() -> None:
     text = COMMAND.read_text()
     step_6 = section(text, "## Step 6: Optional questions")
@@ -344,13 +332,6 @@ def test_stale_project_code_is_fixed_not_reported() -> None:
 @pytest.mark.parametrize("question", ["Confirm the plan", "Push policy"])
 def test_always_yes_questions_are_not_asked(question: str) -> None:
     assert question not in COMMAND.read_text()
-
-
-def test_roadmap_sync_applies_without_asking() -> None:
-    end_of_run = section(COMMAND.read_text(), "## End of run")
-
-    assert "`Skill(sdd:roadmap)` with args `apply`" in end_of_run
-    assert "With the `apply` argument, continue to S6" in roadmap().read_text()
 
 
 def test_scans_start_before_the_steps_that_do_not_feed_them() -> None:
