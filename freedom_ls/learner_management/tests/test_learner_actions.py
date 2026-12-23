@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import cast
 from uuid import uuid4
@@ -13,7 +12,6 @@ from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
 from django.core import mail
-from django.core.cache import cache
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
@@ -1613,15 +1611,8 @@ def _pending_email_learner(site: Site) -> Learner:
     return cast(Learner, LearnerFactory(user=user))
 
 
-@pytest.fixture
-def _no_setup_email_sent_yet() -> Iterator[None]:
-    cache.clear()
-    yield
-    cache.clear()
-
-
 @pytest.mark.django_db
-@pytest.mark.usefixtures("_no_setup_email_sent_yet")
+@pytest.mark.usefixtures("_clear_resend_guard")
 def test_changing_a_learner_email_records_both_addresses(
     mock_site_context: Site,
 ) -> None:
@@ -1642,7 +1633,7 @@ def test_changing_a_learner_email_records_both_addresses(
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("_no_setup_email_sent_yet")
+@pytest.mark.usefixtures("_clear_resend_guard")
 def test_changing_a_learner_email_sends_the_setup_email_to_the_new_address_only(
     mock_site_context: Site,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,

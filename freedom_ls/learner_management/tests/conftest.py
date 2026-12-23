@@ -7,6 +7,9 @@ from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.accounts.tests._resend_guard_fixtures import (
+    _clear_resend_guard,
+)
 from freedom_ls.learner_management.tests.scenario_world import (
     World,
     build_world,

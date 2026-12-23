@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from django.core.cache import cache
 from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.tests._resend_guard_fixtures import (
+    _clear_resend_guard,
+)
 from freedom_ls.educator_interface.tests.helpers import RoleHolderClient
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.tests.quiz_fixtures import (
@@ -77,13 +79,6 @@ def role_holder_client(
 @pytest.fixture
 def organisation(mock_site_context: Site) -> Organisation:
     return cast(Organisation, OrganisationFactory())
-
-
-@pytest.fixture
-def _clear_resend_guard() -> Iterator[None]:
-    cache.clear()
-    yield
-    cache.clear()
 
 
 @pytest.fixture
