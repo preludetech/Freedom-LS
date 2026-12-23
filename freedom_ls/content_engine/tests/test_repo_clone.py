@@ -1,3 +1,4 @@
+import errno
 import io
 import logging
 import os
@@ -19,6 +20,7 @@ from dulwich.repo import Repo
 from freedom_ls.base.private_hosts import PrivateHostError
 from freedom_ls.content_engine.models import ContentRepo
 from freedom_ls.content_engine.repo_clone import (
+    ACCESS_REFUSED,
     CLONE_TIMEOUT,
     LINKS_OUTSIDE_CLONE,
     NO_SUCH_BRANCH,
@@ -37,6 +39,7 @@ from freedom_ls.tests.sentry_events import sentry_events
 TOKEN = "ghp_secret-token-value"  # noqa: S105
 PUBLIC_ADDRESS = "93.184.216.34"
 OTHER_ADDRESS = "93.184.216.35"
+PUBLIC_IPV6 = "2606:2800:220:1:248:1893:25c8:1946"
 PRIVATE_ADDRESS_VALUE = "10.0.0.5"
 
 
@@ -84,6 +87,10 @@ def _redirect_to(location: str) -> Callable[[], urllib3.BaseHTTPResponse]:
 
 def _not_found() -> urllib3.BaseHTTPResponse:
     return urllib3.HTTPResponse(body=io.BytesIO(b""), status=404, preload_content=False)
+
+
+def _forbidden() -> urllib3.BaseHTTPResponse:
+    return urllib3.HTTPResponse(body=io.BytesIO(b""), status=403, preload_content=False)
 
 
 @contextmanager
@@ -361,6 +368,92 @@ def test_a_host_that_times_out_is_unreachable_without_the_token(
         _assert_token_nowhere(events, caplog, error)
     # Assert
     assert str(error) == UNREACHABLE
+
+
+def test_a_host_that_answers_403_refused_access_without_the_token(
+    settings, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    settings.DEBUG = False
+    pools = _Pools({PUBLIC_ADDRESS: _forbidden})
+    # Act
+    with sentry_events() as events, _remote(pools, {"example.com": PUBLIC_ADDRESS}):
+        error = _clone_with_token("https://example.com/repo.git", tmp_path / "clone")
+        _assert_token_nowhere(events, caplog, error)
+    # Assert
+    assert str(error) == ACCESS_REFUSED
+
+
+@pytest.mark.django_db
+def test_a_full_disk_is_not_reported_as_an_unreachable_host(
+    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    # Act / Assert
+    with (
+        mock.patch.object(
+            DiskObjectStore,
+            "add_pack_data",
+            side_effect=OSError(errno.ENOSPC, "No space left on device"),
+        ),
+        pytest.raises(UnexpectedCloneError),
+    ):
+        clone_branch(
+            content_repo.clone_url,
+            content_repo.default_branch,
+            None,
+            tmp_path / "clone",
+        )
+
+
+def _connect_only_to(reachable: set[str]) -> Callable[..., mock.MagicMock]:
+    def create_connection(
+        address: tuple[str, int], timeout: float | None = None
+    ) -> mock.MagicMock:
+        if address[0] not in reachable:
+            raise OSError(errno.ENETUNREACH, "Network is unreachable")
+        return mock.MagicMock()
+
+    return create_connection
+
+
+@contextmanager
+def _two_addresses(reachable: set[str]) -> Iterator[None]:
+    """A host with an IPv6 and an IPv4 address, of which only `reachable` connect."""
+    with (
+        mock.patch(
+            "freedom_ls.base.private_hosts.socket.getaddrinfo",
+            return_value=[*_addr_info(PUBLIC_IPV6), *_addr_info(PUBLIC_ADDRESS)],
+        ),
+        mock.patch(
+            "freedom_ls.content_engine.repo_clone.socket.create_connection",
+            side_effect=_connect_only_to(reachable),
+        ),
+    ):
+        yield
+
+
+def test_the_pool_skips_an_address_that_does_not_connect(settings) -> None:
+    # Arrange
+    settings.DEBUG = False
+    manager = _PublicHostsOnlyPoolManager()
+    # Act
+    with _two_addresses({PUBLIC_ADDRESS}):
+        pool = manager.connection_from_host("example.com", 443, "https")
+    # Assert
+    assert pool.host == PUBLIC_ADDRESS
+
+
+def test_a_host_with_no_address_that_connects_is_unreachable(settings) -> None:
+    # Arrange
+    settings.DEBUG = False
+    manager = _PublicHostsOnlyPoolManager()
+    # Act
+    with _two_addresses(set()), pytest.raises(CloneError) as raised:
+        manager.connection_from_host("example.com", 443, "https")
+    # Assert
+    assert str(raised.value) == UNREACHABLE
 
 
 def _add_branch_and_tag(source: Path) -> None:

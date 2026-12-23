@@ -29,6 +29,39 @@ def test_a_host_on_a_private_loopback_or_link_local_address_is_refused(
         public_addresses("internal.example", 443)
 
 
+@pytest.mark.parametrize(
+    "address",
+    [
+        "100.100.100.200",
+        "64:ff9b::a9fe:a9fe",
+        "64:ff9b::a00:5",
+        "224.0.0.1",
+        "ff02::1",
+    ],
+    ids=[
+        "shared-space",
+        "nat64-link-local",
+        "nat64-private",
+        "multicast",
+        "multicast6",
+    ],
+)
+def test_a_host_on_any_other_address_that_is_not_public_is_refused(
+    address: str,
+) -> None:
+    # Arrange / Act / Assert
+    with _answer(address), pytest.raises(PrivateHostError):
+        public_addresses("internal.example", 443)
+
+
+def test_a_public_address_reached_through_nat64_is_accepted() -> None:
+    # Arrange / Act
+    with _answer("64:ff9b::5db8:d822"):
+        addresses = public_addresses("example.com", 443)
+    # Assert
+    assert addresses == ["64:ff9b::5db8:d822"]
+
+
 def test_a_host_with_one_private_address_among_public_ones_is_refused() -> None:
     # Arrange / Act / Assert
     with _answer("93.184.216.34", "10.0.0.5"), pytest.raises(PrivateHostError):

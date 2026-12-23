@@ -1,6 +1,7 @@
 """Tests for the File model's storage keys and how a content save writes them."""
 
-from collections.abc import Callable
+import tracemalloc
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -210,3 +211,32 @@ def test_a_storage_error_deleting_the_old_object_after_commit_does_not_fail_the_
 
     with media_storage.open(_stored("notes.txt").file.name) as stored:
         assert stored.read() == b"second"
+
+
+@pytest.fixture
+def traced_memory() -> Iterator[None]:
+    tracemalloc.start()
+    yield
+    tracemalloc.stop()
+
+
+@pytest.mark.django_db
+def test_a_large_file_is_saved_without_being_held_in_memory(
+    site: Site,
+    mock_site_context: object,
+    media_storage: FileSystemStorage,
+    tmp_path: Path,
+    traced_memory: None,
+) -> None:
+    source = tmp_path / "src"
+    source.mkdir()
+    size = 32 * 1024 * 1024
+    with open(source / "archive.zip", "wb") as large:
+        large.truncate(size)
+
+    tracemalloc.reset_peak()
+    _save(site, source, "archive.zip")
+    _, peak = tracemalloc.get_traced_memory()
+
+    assert media_storage.size(_stored("archive.zip").file.name) == size
+    assert peak < size / 4

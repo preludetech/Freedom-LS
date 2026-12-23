@@ -383,6 +383,24 @@ def test_an_out_of_range_port_is_an_error_on_the_clone_url_field(
 
 
 @pytest.mark.django_db
+def test_correcting_a_stored_url_with_a_bad_port_removes_the_token(
+    staff_client: Client,
+) -> None:
+    repo = ContentRepoFactory(
+        clone_url="https://git.example.com:99999/org/algebra.git", token=STORED_TOKEN
+    )
+
+    staff_client.post(
+        reverse(CHANGE_URL, args=[repo.pk]),
+        _form_data(clone_url="https://git.example.com/org/algebra.git"),
+    )
+
+    repo.refresh_from_db()
+    assert repo.clone_url == "https://git.example.com/org/algebra.git"
+    assert not repo.token
+
+
+@pytest.mark.django_db
 def test_a_new_token_with_a_new_host_is_stored(staff_client: Client) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
 

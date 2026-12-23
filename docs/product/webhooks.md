@@ -33,7 +33,7 @@ Jinja2 body and header templates reshape the request and can read `event` and th
 
 ## SSRF protection
 
-With `DEBUG` off, `WebhookEndpoint.clean` requires HTTPS and rejects hosts resolving to private, loopback or link-local addresses. It runs only in model validation: a direct ORM save skips it.
+With `DEBUG` off, `WebhookEndpoint.clean` requires HTTPS and rejects hosts resolving to any address that is not public, such as a private, loopback, link-local or shared (`100.64.0.0/10`) one. It runs only in model validation: a direct ORM save skips it.
 
 **The check runs when an endpoint is saved, not at delivery.** Delivery resolves the host again, so DNS rebinding is unguarded.
 

@@ -32,11 +32,12 @@ import djclick as click
 import frontmatter
 import mutagen
 import yaml
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
+from django.core.files import File as DjangoFile
 from django.core.files.base import ContentFile
 from django.core.management.base import CommandError
 from django.db import models, transaction
@@ -1510,31 +1511,35 @@ def save_file_to_db(
         and decision.suffix is not None
     ):
         stored_name = file_path.with_suffix(decision.suffix).name
-        encoded = ContentFile(decision.data)
+        source: DjangoFile = ContentFile(decision.data)
     else:
         stored_name = file_path.name
-        encoded = None
+        source = DjangoFile(file_path.open("rb"))
 
-    data = encoded.read() if encoded is not None else file_path.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()[:16]
-    key = content_media_key(file_obj.pk, stored_name, digest)
-    storage = file_obj.file.storage
-    previous = file_obj.file.name
-    exists = storage.exists(key)
-    if previous != key or not exists:
-        # course_media never overwrites, so a key that is taken would be renamed.
+    # Read in chunks: a video can be larger than the worker's memory.
+    with source:
+        sha256 = hashlib.sha256()
+        for chunk in source.chunks():
+            sha256.update(chunk)
+        key = content_media_key(file_obj.pk, stored_name, sha256.hexdigest()[:16])
+        storage = file_obj.file.storage
+        previous = file_obj.file.name
+        exists = storage.exists(key)
         # An object of the same size at this key was left by a killed save: reuse it.
-        if not (exists and storage.size(key) == len(data)):
+        reusable = exists and (previous == key or storage.size(key) == source.size)
+        if not reusable:
             if exists:
+                # course_media never overwrites, so a key that is taken would be renamed.
                 storage.delete(key)
-            written = storage.save(key, ContentFile(data))
+            written = storage.save(key, source)
             if written != key:
                 storage.delete(written)
                 raise OSError(f"Storage renamed {key} to {written}")
             if written_keys is not None:
                 written_keys.append(key)
+    if previous != key:
         file_obj.file.name = key
-        if previous and previous != key:
+        if previous:
             # The old object has to outlive a rollback, which leaves the row naming it.
             # Robust, so a failed delete cannot fail a save that already committed.
             # A plain function, not a partial: Django's failure log reads `__qualname__`.
@@ -2250,6 +2255,12 @@ def save_content_to_db(
     # at its commit included, has reported no removal and no success.
     # Outside the transaction so the keys survive its rollback.
     written_keys: list[str] = []
+    committed = False
+
+    def _mark_committed() -> None:
+        nonlocal committed
+        committed = True
+
     try:
         with _admin_wording(display_root):
             result = _write_sources(
@@ -2261,9 +2272,13 @@ def save_content_to_db(
                 allow_course_retire=allow_course_retire,
                 content_repo=content_repo,
                 written_keys=written_keys,
+                on_committed=_mark_committed,
             )
     except Exception:
-        _delete_written_media(written_keys)
+        # A callback that runs after the commit can raise too, and by then the saved
+        # rows name these objects.
+        if not committed:
+            _delete_written_media(written_keys)
         raise
     for line in result.removal_lines:
         click.echo(line)
@@ -2291,7 +2306,7 @@ def _delete_written_media(keys: Sequence[str]) -> None:
     for key in keys:
         try:
             storage.delete(key)
-        except (OSError, ClientError):
+        except (OSError, BotoCoreError, ClientError):
             continue
 
 
@@ -2354,9 +2369,12 @@ def _write_sources(
     allow_course_retire: bool = False,
     content_repo: ContentRepo | None = None,
     written_keys: list[str],
+    on_committed: Callable[[], None],
 ) -> _SaveResult:
     """Write every source path in one transaction. Returns the image statuses, the
     lines that report what was removed and the ledger of what was retired."""
+    # Registered first, so it runs before any callback the save registers can raise.
+    transaction.on_commit(on_committed)
     if isinstance(site, str):
         site = Site.objects.get(name=site)
     # ignore_conflicts: two first saves on a site may insert at once.

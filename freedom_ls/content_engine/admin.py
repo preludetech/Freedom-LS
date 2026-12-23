@@ -103,7 +103,13 @@ class ContentRepoForm(ConstraintValidationFormMixin):
         except ValueError:
             # Model validation runs after this and reports the URL.
             return stored
-        if new_host != _host(self.instance.clone_url):
+        stored_host: tuple[str | None, int] | None
+        try:
+            stored_host = _host(self.instance.clone_url)
+        except ValueError:
+            # A URL stored before its port was validated names no host to match.
+            stored_host = None
+        if new_host != stored_host:
             # The stored token would otherwise be sent to whatever host the URL now names.
             self.token_removed = True
             return ""

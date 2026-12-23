@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import socket
+import ssl
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,7 +39,18 @@ LINKS_OUTSIDE_CLONE = (
     "The branch holds links to files outside the repo, which a save does not follow:"
 )
 
-CLONE_TIMEOUT = urllib3.Timeout(connect=10, read=60)
+CONNECT_TIMEOUT = 10
+CLONE_TIMEOUT = urllib3.Timeout(connect=CONNECT_TIMEOUT, read=60)
+
+# Not all of OSError, which also covers a full disk on this server.
+NETWORK_ERRORS = (
+    GitProtocolError,
+    Urllib3HTTPError,
+    ConnectionError,
+    TimeoutError,
+    socket.gaierror,
+    ssl.SSLError,
+)
 
 
 class CloneError(Exception):
@@ -75,10 +87,20 @@ def _address_to_connect_to(host: str, port: int) -> str:
     """The checked address to connect to for `host`, or `host` itself under `DEBUG`."""
     if settings.DEBUG:
         return host
-    addresses = public_addresses(host, port)
+    # getaddrinfo repeats an address for each socket type.
+    addresses = list(dict.fromkeys(public_addresses(host, port)))
     if not addresses:
         raise socket.gaierror(socket.EAI_NONAME, "no address")
-    return addresses[0]
+    if len(addresses) == 1:
+        return addresses[0]
+    # A pool holds one address, so it cannot fall back to the host's others itself.
+    for address in addresses:
+        try:
+            socket.create_connection((address, port), timeout=CONNECT_TIMEOUT).close()
+        except OSError:
+            continue
+        return address
+    raise CloneError(UNREACHABLE)
 
 
 def refuse_unsafe_source(clone_url: str) -> None:
@@ -125,6 +147,7 @@ class _PublicHostsOnlyPoolManager(urllib3.PoolManager):
             **self.pool_classes_by_scheme,
             "https": _NamedHostPool,
         }
+        self._chosen_addresses: dict[tuple[str, int], str] = {}
 
     def urlopen(
         self, method: str, url: str, *args: object, **kw: object
@@ -144,7 +167,12 @@ class _PublicHostsOnlyPoolManager(urllib3.PoolManager):
             parsed.host if parsed.port is None else f"{parsed.host}:{parsed.port}"
         )
         redirect = bool(kw.pop("redirect", True))
-        return super().urlopen(method, url, redirect, headers=headers, **kw)
+        response = super().urlopen(method, url, redirect, headers=headers, **kw)
+        if response.status == 403:
+            # dulwich reports a 403 as a protocol error, like a failing server.
+            response.close()
+            raise CloneError(ACCESS_REFUSED)
+        return response
 
     def connection_from_host(
         self,
@@ -158,7 +186,10 @@ class _PublicHostsOnlyPoolManager(urllib3.PoolManager):
         # still verifies the certificate against the host name.
         if host is None:
             raise CloneError(NOT_HTTPS)
-        address = _address_to_connect_to(host, port or 443)
+        origin = (host, port or 443)
+        if origin not in self._chosen_addresses:
+            self._chosen_addresses[origin] = _address_to_connect_to(*origin)
+        address = self._chosen_addresses[origin]
         kwargs = {
             **(pool_kwargs or {}),
             "server_hostname": host,
@@ -263,7 +294,7 @@ def clone_branch(
         error = CloneError(PRIVATE_ADDRESS)
     except (HTTPUnauthorized, HTTPProxyUnauthorized, NotGitRepository):
         error = CloneError(ACCESS_REFUSED)
-    except (GitProtocolError, Urllib3HTTPError, OSError):
+    except NETWORK_ERRORS:
         error = CloneError(UNREACHABLE)
     except Exception as exc:  # every dulwich exception must be replaced, whatever it is
         error = UnexpectedCloneError(type(exc).__name__)

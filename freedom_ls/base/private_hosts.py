@@ -3,6 +3,9 @@
 import ipaddress
 import socket
 
+# A NAT64 gateway forwards an address in this range to the IPv4 address in its last 32 bits.
+_NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+
 
 class PrivateHostError(Exception):
     """The host resolves to an address on a private network."""
@@ -13,10 +16,18 @@ class PrivateHostError(Exception):
         self.address = address
 
 
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip in _NAT64_PREFIX:
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    # `is_global` is true for multicast addresses.
+    return ip.is_global and not ip.is_multicast
+
+
 def public_addresses(hostname: str, port: int) -> list[str]:
     """The addresses the host resolves to.
 
-    Raise `PrivateHostError` if any is private, loopback or link-local.
+    Raise `PrivateHostError` if any is not public: private, loopback, link-local,
+    shared or multicast.
     `socket.gaierror` propagates for a host that does not resolve.
     """
     addresses: list[str] = []
@@ -26,7 +37,7 @@ def public_addresses(hostname: str, port: int) -> list[str]:
             ip = ipaddress.ip_address(address)
         except ValueError:
             continue
-        if ip.is_private or ip.is_loopback or ip.is_link_local:
+        if not _is_public(ip):
             raise PrivateHostError(hostname, address)
         addresses.append(address)
     return addresses

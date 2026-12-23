@@ -18,6 +18,7 @@ from unittest.mock import Mock
 import pytest
 import time_machine
 import yaml
+from botocore.exceptions import EndpointConnectionError
 from dulwich import porcelain
 from PIL import Image
 
@@ -8634,3 +8635,65 @@ def test_a_save_that_fails_after_writing_a_changed_image_leaves_the_old_bytes_an
     assert sorted(storage.listdir("content_engine")[1]) == objects_before
     with storage.open(recorded) as stored:
         assert stored.read() == old_bytes
+
+
+@pytest.mark.django_db
+def test_an_unreachable_storage_during_cleanup_does_not_hide_why_the_save_failed(
+    site: Site,
+    mock_site_context: object,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = FileSystemStorage(location=str(tmp_path / "media"))
+    monkeypatch.setattr(File._meta.get_field("file"), "storage", storage)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "pic.png").write_bytes(png_bytes(20, 20))
+    real_write_source = content_save_module._write_source
+
+    def write_then_fail(*args: object, **kwargs: object) -> object:
+        real_write_source(*args, **kwargs)
+        raise ValueError("two topics share a slug")
+
+    def unreachable(name: str) -> None:
+        raise EndpointConnectionError(endpoint_url="https://s3.example.com")
+
+    monkeypatch.setattr(content_save_module, "_write_source", write_then_fail)
+    monkeypatch.setattr(storage, "delete", unreachable)
+
+    with pytest.raises(ValueError, match="two topics share a slug"):
+        save_content_to_db(source, site.name)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_error_after_the_save_committed_keeps_the_media_it_stored(
+    site: Site,
+    mock_site_context: object,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = FileSystemStorage(location=str(tmp_path / "media"))
+    monkeypatch.setattr(File._meta.get_field("file"), "storage", storage)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "pic.png").write_bytes(png_bytes(20, 20))
+    real_write_source = content_save_module._write_source
+
+    def refuse_write() -> None:
+        raise PermissionError("the course file is read-only")
+
+    def write_then_register_a_failing_callback(
+        *args: object, **kwargs: object
+    ) -> object:
+        result = real_write_source(*args, **kwargs)
+        transaction.on_commit(refuse_write)
+        return result
+
+    monkeypatch.setattr(
+        content_save_module, "_write_source", write_then_register_a_failing_callback
+    )
+
+    with pytest.raises(PermissionError):
+        save_content_to_db(source, site.name)
+
+    assert storage.exists(File.objects.get(file_path="pic.png").file.name)
