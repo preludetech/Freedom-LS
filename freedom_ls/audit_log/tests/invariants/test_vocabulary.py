@@ -25,6 +25,7 @@ NOUNS = frozenset(
         "question",
         "mark",
         "bulk_action",
+        "content_repo_save",
         "import",
         "conversation",
         "api_key",

@@ -5,11 +5,14 @@ from unittest.mock import patch
 import pytest
 
 from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.admin_views import status_line
 from freedom_ls.content_engine.factories import (
     ContentRepoFactory,
@@ -347,3 +350,50 @@ def test_each_status_has_its_own_status_line() -> None:
     assert text.endswith("1 created, 2 updated, 3 retired, 4 un-retired.")
     assert status_line(failed, now).startswith("Latest save failed: b, ")
     assert status_line(failed, now).endswith("The reason is in the list.")
+
+
+def _unread_notification(save: ContentRepoSave, user: User) -> Notification:
+    notification: Notification = Notification._base_manager.create(
+        user=user,
+        site_id=save.site_id,
+        category="content_repo_save.finished",
+        content_type=ContentType.objects.get_for_model(save),
+        object_id=str(save.pk),
+        data={"summary": "Done."},
+    )
+    return notification
+
+
+def test_the_region_marks_the_requesters_notification_read(
+    mock_site_context, logged_in_client: Callable[..., Client]
+) -> None:
+    # Arrange
+    user = UserFactory(superuser=True)
+    repo = ContentRepoFactory()
+    save = ContentRepoSaveFactory(
+        content_repo=repo, status=ContentRepoSave.Status.SUCCEEDED, requested_by=user
+    )
+    notification = _unread_notification(save, user)
+    # Act
+    logged_in_client(user).get(_region_url(repo))
+    # Assert
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+
+def test_the_region_leaves_another_staff_members_notification_unread(
+    mock_site_context, logged_in_client: Callable[..., Client]
+) -> None:
+    # Arrange
+    starter = UserFactory(superuser=True)
+    viewer = UserFactory(superuser=True)
+    repo = ContentRepoFactory()
+    save = ContentRepoSaveFactory(
+        content_repo=repo, status=ContentRepoSave.Status.FAILED, requested_by=starter
+    )
+    notification = _unread_notification(save, starter)
+    # Act
+    logged_in_client(viewer).get(_region_url(repo))
+    # Assert
+    notification.refresh_from_db()
+    assert notification.read_at is None

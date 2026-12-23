@@ -102,15 +102,19 @@ def save_content_repo(save_id: str, site_id: int) -> None:
         # the generic message and propagates to the worker's error reporting
         # after this write.
         if committed and counts is not None:
-            _record_succeeded(save_id, site_id, counts)
+            written = _record_succeeded(save_id, site_id, counts)
         else:
-            _update_running(
+            written = _update_running(
                 save_id,
                 site_id,
                 status=Status.FAILED,
                 error_message=failure_message,
                 finished_at=timezone.now(),
             )
+        # Nothing was written when the save was closed as stalled meanwhile, and
+        # that close already audited and notified.
+        if written:
+            _announce_finished(save_id, site_id)
 
 
 def _admin_message(error: Exception, root: Path | None) -> str:
@@ -122,8 +126,19 @@ def _admin_message(error: Exception, root: Path | None) -> str:
     return relativize_paths(str(error), root)
 
 
-def _record_succeeded(save_id: str, site_id: int, counts: SaveCounts) -> None:
-    _update_running(
+def _announce_finished(save_id: str, site_id: int) -> None:
+    # Imported here because content_repo_saves imports this module for the task.
+    from freedom_ls.content_engine.content_repo_saves import on_save_finished
+
+    on_save_finished(
+        ContentRepoSave._base_manager.select_related(
+            "content_repo", "requested_by"
+        ).get(pk=save_id, site_id=site_id)
+    )
+
+
+def _record_succeeded(save_id: str, site_id: int, counts: SaveCounts) -> int:
+    return _update_running(
         save_id,
         site_id,
         status=Status.SUCCEEDED,

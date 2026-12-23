@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from freedom_ls.comms.notify import mark_notifications_read
 from freedom_ls.content_engine.content_repo_saves import (
     IN_FLIGHT_STATUSES,
     in_flight_save,
@@ -107,6 +108,20 @@ def status_line(save: ContentRepoSave | None, now: datetime) -> str:
     )
 
 
+def _mark_own_finished_saves_read(
+    request: HttpRequest, saves: list[ContentRepoSave]
+) -> None:
+    """Seeing a save's outcome is what the notification about it was for."""
+    for save in saves:
+        starter = save.requested_by
+        if (
+            starter is not None
+            and starter.pk == request.user.pk
+            and save.status not in IN_FLIGHT_STATUSES
+        ):
+            mark_notifications_read(user=starter, target=save, site_id=save.site_id)
+
+
 def saves_context(request: HttpRequest, repo: ContentRepo) -> dict[str, object]:
     """The repo's newest saves, the URL that renders just their list and the polling state.
 
@@ -119,6 +134,7 @@ def saves_context(request: HttpRequest, repo: ContentRepo) -> dict[str, object]:
             "-requested_at"
         )[:SAVES_SHOWN]
     )
+    _mark_own_finished_saves_read(request, saves)
     stalled_ids = {save.pk for save in saves if is_stalled(save, now)}
     latest = saves[0] if saves else None
     key = status_key(latest, now) if latest else ""

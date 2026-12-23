@@ -11,6 +11,9 @@ from django.db.models import Q
 from django.tasks import default_task_backend
 from django.utils import timezone
 
+from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.config import config
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.tasks import _save_content_repo_task
@@ -72,7 +75,67 @@ def close_stalled_saves(
         )
         if updated:
             closed.append(save)
+            on_save_finished(
+                ContentRepoSave._base_manager.select_related(
+                    "content_repo", "requested_by"
+                ).get(pk=save.pk)
+            )
     return closed
+
+
+def _save_details(save: ContentRepoSave) -> dict[str, JSONValue]:
+    """What the audit entry keeps. The error text is left out: it can quote the
+    clone source."""
+    return {
+        "save_id": str(save.pk),
+        "outcome": save.status,
+        "branch": save.branch,
+        "commit": save.commit,
+        "allow_course_retire": save.allow_course_retire,
+        "created_count": save.created_count,
+        "updated_count": save.updated_count,
+        "retired_count": save.retired_count,
+        "unretired_count": save.unretired_count,
+    }
+
+
+def _notification_summary(save: ContentRepoSave) -> str:
+    """Reads on its own for someone who was not on the page when the save ended."""
+    name = save.content_repo.name
+    if save.status == ContentRepoSave.Status.SUCCEEDED:
+        return (
+            f"{name}: {save.branch} was saved. {save.created_count} created, "
+            f"{save.updated_count} updated, {save.retired_count} retired, "
+            f"{save.unretired_count} un-retired."
+        )
+    return (
+        f"{name}: the save of {save.branch} failed. "
+        "The repo's page in the admin shows why."
+    )
+
+
+def on_save_finished(save: ContentRepoSave) -> None:
+    """Audit and notify once per finished save.
+
+    The person who started it is notified even though they are the actor: a
+    save can outlast their visit to the page.
+    """
+    record_entry(
+        action="content_repo_save.completed",
+        actor=save.requested_by,
+        target=save.content_repo,
+        target_label=save.content_repo.name,
+        organisation=None,
+        details=_save_details(save),
+    )
+    if save.requested_by is not None:
+        raise_notification(
+            user=save.requested_by,
+            category="content_repo_save.finished",
+            target=save,
+            site_id=save.site_id,
+            data={"summary": _notification_summary(save)},
+        )
 
 
 def start_content_repo_save(

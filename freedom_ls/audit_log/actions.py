@@ -91,6 +91,22 @@ def _describe_question_view(entry: AuditLogEntry) -> str:
     return description
 
 
+def _describe_content_repo_save(entry: AuditLogEntry) -> str:
+    """The branch and commit saved, and the counts of a save that succeeded."""
+    details = entry.details
+    branch = details.get("branch", "")
+    commit = str(details.get("commit", ""))[:7]
+    where = f"{branch} at {commit}" if commit else f"{branch}"
+    if details.get("outcome") != "succeeded":
+        return f"Failed: {where}."
+    return (
+        f"Succeeded: {where}. {details.get('created_count')} created, "
+        f"{details.get('updated_count')} updated, "
+        f"{details.get('retired_count')} retired, "
+        f"{details.get('unretired_count')} un-retired."
+    )
+
+
 def _mark_word(value: object) -> str:
     return "correct" if value else "incorrect"
 
@@ -406,6 +422,11 @@ def _describe_report_export(entry: AuditLogEntry) -> str:
 SUMMARY_ACTIONS = frozenset({"bulk_action.completed", "import.committed"})
 
 FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
+    AuditAction(
+        "content_repo_save.completed",
+        "Content repo save completed",
+        _describe_content_repo_save,
+    ),
     AuditAction(
         "learner.added", "Learner added", _describe_learner_added, group="Learners"
     ),

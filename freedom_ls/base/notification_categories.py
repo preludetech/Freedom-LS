@@ -142,4 +142,11 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         message=_("%(summary)s"),
         url_builder="freedom_ls.educator_interface.notification_urls.bulk_run_table_url",
     ),
+    NotificationCategory(
+        key="content_repo_save.finished",
+        label=_("Content repo save"),
+        icon="check_all",
+        message=_("%(summary)s"),
+        url_builder="freedom_ls.content_engine.notification_urls.content_repo_page_url",
+    ),
 ]
