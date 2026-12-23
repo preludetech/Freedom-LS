@@ -15,10 +15,12 @@ from tests.plugin_markdown import PYTEST_INVOCATION, code_fragments
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_DIRS = ("claude_plugins/fls-dev", "claude_plugins/extracted-packages")
 
-# Files allowed to spell out a pytest invocation: the testing and Playwright guidance
-# and the shared integration procedure's portable contract test set.
+# Files allowed to spell out a pytest invocation: the testing and Playwright guidance,
+# the shared integration procedure's portable contract test set, and the rollout command's
+# run of a concrete project's own tests after a workaround removal, which no tier selects.
 ALLOWED = frozenset(
     {
+        "claude_plugins/fls-dev/commands/update_concrete_projects.md",
         "claude_plugins/fls-dev/skills/testing/SKILL.md",
         "claude_plugins/fls-dev/resources/playwright-testing.md",
         "claude_plugins/fls-dev/resources/concrete_spec_integration.md",
