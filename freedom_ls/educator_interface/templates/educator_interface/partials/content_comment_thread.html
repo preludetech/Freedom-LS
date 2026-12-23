@@ -4,8 +4,10 @@ save or refusal. Context: what comment_thread_context gives. The text and the
 quote print as escaped plain text with their line breaks kept, never as
 markdown. A quiz comment the viewer may not read shows a notice in place of the
 quote, text and replies, and has no box. The body's global hx-headers carries
-the CSRF token.
+the CSRF token. With status_oob set, as in an action's answer, it also sends the
+status in the facts above, swapped out of band.
 {% endcomment %}
+{% if status_oob %}{% include "educator_interface/partials/content_comment_status.html" with comment=comment oob=True only %}{% endif %}
 <div id="content-comment-thread" class="flex flex-col gap-4" data-testid="content-comment-thread">
     <article class="flex flex-col gap-2">
         {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}

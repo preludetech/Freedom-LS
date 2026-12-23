@@ -1,0 +1,5 @@
+{% comment %}
+A comment's status, shown in the quick view's facts. The facts sit outside the
+swapped thread, so an action's answer sends this again with oob set.
+{% endcomment %}
+<span id="content-comment-status"{% if oob %} hx-swap-oob="true"{% endif %}>{{ comment.get_status_display }}</span>

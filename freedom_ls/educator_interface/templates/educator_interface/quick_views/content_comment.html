@@ -6,7 +6,7 @@ comment_thread_context gives.
 <div class="flex flex-col gap-4">
     <c-panel-definition-list columns="2">
         <c-panel-definition-row label="Course"><a href="{{ course_url }}" class="wrap-anywhere text-on-surface no-underline hover:text-primary">{{ comment.course.title }}</a></c-panel-definition-row>
-        <c-panel-definition-row label="Status">{{ comment.get_status_display }}</c-panel-definition-row>
+        <c-panel-definition-row label="Status">{% include "educator_interface/partials/content_comment_status.html" with comment=comment only %}</c-panel-definition-row>
         {% if comment.tag_labels %}
             <c-panel-definition-row label="Tags">{% include "educator_interface/data-table-cells/content_comment_tags.html" with object=comment only %}</c-panel-definition-row>
         {% endif %}

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import cast
 
 import pytest
+from lxml import html
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
@@ -400,6 +401,38 @@ def test_a_reply_to_a_comment_resolved_in_the_meantime_is_handled_the_same_way(
         "My reply." in content,
         ContentCommentReply.objects.count(),
     ] == [422, True, True, 0]
+
+
+@pytest.mark.parametrize(
+    ("resolved_first", "action", "status_code", "label"),
+    [
+        (False, "resolve_content_comment", 200, "Resolved"),
+        (True, "reopen_content_comment", 200, "Open"),
+        (True, "resolve_content_comment", 422, "Resolved"),
+    ],
+)
+def test_the_answer_replaces_the_status_shown_above_the_thread(
+    content_maintainer: Client,
+    organisation: Organisation,
+    resolved_first: bool,
+    action: str,
+    status_code: int,
+    label: str,
+):
+    """The status in the quick view's facts sits outside the swapped thread
+    and used to keep its old value."""
+    comment = ContentCommentFactory()
+    if resolved_first:
+        resolve_comment(comment=comment, note="Their note.", changed_by=UserFactory())
+
+    response = _act(
+        content_maintainer, organisation, action, comment, "My note.", **HTMX
+    )
+
+    (status,) = html.fromstring(f"<div>{response.content.decode()}</div>").cssselect(
+        "#content-comment-status[hx-swap-oob]"
+    )
+    assert [response.status_code, status.text_content().strip()] == [status_code, label]
 
 
 @pytest.mark.parametrize(

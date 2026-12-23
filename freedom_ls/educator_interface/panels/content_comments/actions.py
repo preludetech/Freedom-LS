@@ -95,7 +95,12 @@ class _CommentThreadAction(PanelAction):
             form=form,
             conflict=conflict,
         )
-        response = render(ctx.request, THREAD_TEMPLATE, context, status=status)
+        response = render(
+            ctx.request,
+            THREAD_TEMPLATE,
+            {**context, "status_oob": True},
+            status=status,
+        )
         if status == 200:
             response["HX-Trigger"] = build_hx_trigger(self.get_success_events(comment))
         return response

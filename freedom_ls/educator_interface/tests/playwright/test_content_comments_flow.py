@@ -23,6 +23,7 @@ from freedom_ls.content_comments.factories import (
     ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.models import ContentComment
+from freedom_ls.content_comments.services import resolve_comment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -671,8 +672,11 @@ def test_a_resolved_comment_leaves_the_list_and_the_badge_and_shows_in_the_previ
         row = page.locator("tr", has_text="Needs a clearer title.")
         row.get_by_text("Letters", exact=True).click()
         drawer = page.locator("#quick-view")
+        status = drawer.locator("dt:text-is('Status') + dd")
+        expect(status).to_have_text("Open")
         drawer.get_by_role("textbox").fill("Retitled in the new draft.")
         drawer.get_by_role("button", name="Resolve").click()
+        expect(status).to_have_text("Resolved")
         expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
         expect(page.locator("tr", has_text="Second thoughts.")).to_have_count(1)
 
@@ -696,6 +700,7 @@ def test_a_resolved_comment_leaves_the_list_and_the_badge_and_shows_in_the_previ
             "Letters", exact=True
         ).click()
         drawer.get_by_role("button", name="Reopen").click()
+        expect(status).to_have_text("Open")
         expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
 
         page.goto(list_url)
@@ -705,6 +710,23 @@ def test_a_resolved_comment_leaves_the_list_and_the_badge_and_shows_in_the_previ
             page.get_by_role("button", name="Chapter One", exact=True)
         ).first.click()
         expect(badge).to_have_attribute("title", "2 open comments")
+
+    # Outside the console check: the browser logs the refusal's 422 as an error.
+    page.goto(list_url)
+    page.locator("tr", has_text="Second thoughts.").get_by_text(
+        "Letters", exact=True
+    ).click()
+    expect(status).to_have_text("Open")
+    resolve_comment(
+        comment=ContentComment.objects.get(text="Second thoughts."),
+        note="Handled elsewhere.",
+        changed_by=cast(User, educator_user),
+    )
+    drawer.get_by_role("textbox").fill("My note.")
+    drawer.get_by_role("button", name="Resolve").click()
+    expect(drawer).to_contain_text("Someone else has already resolved this comment.")
+    expect(status).to_have_text("Resolved")
+    expect(drawer.get_by_role("textbox")).to_have_value("My note.")
 
 
 def test_show_resolved_stays_ticked_after_saving_a_comment(
