@@ -101,6 +101,13 @@ GAP_BELOW_SHOW_RESOLVED = """() => {
     return Math.min(...tops) - row.getBoundingClientRect().bottom;
 }"""
 
+#: How far below the sticky "Comments" heading a card's top is; negative when
+#: the heading covers it.
+GAP_BELOW_HEADING = """(card) => {
+    const heading = document.getElementById("content-comments-heading").parentElement;
+    return card.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+}"""
+
 
 @pytest.fixture
 def course(educator_user: AbstractBaseUser) -> Course:
@@ -816,7 +823,8 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
 ) -> None:
     """The commented text is below the fold, the comment is resolved and tall
     comments on the whole page crowd the column, so it is out of view unless
-    the preview opens at it."""
+    the preview opens at it. A tall one used to open with its top hidden under
+    the sticky "Comments" heading."""
     assign_site_role(cast(User, educator_user), "content_maintainer")
     resolved = ContentCommentFactory(
         course=course,
@@ -854,11 +862,30 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
             expect(
                 page.get_by_role("checkbox", name="Show resolved (1)")
             ).to_be_checked()
+            assert card.evaluate(GAP_BELOW_HEADING) >= -1, (
+                f"short comment under the heading at {viewport['width']}px"
+            )
             if viewport["width"] >= 1024:
                 assert card.evaluate(OFFSET_FROM_HIGHLIGHT) < 40
         assert page.evaluate(HIGHLIGHTS, "content-comment-active") == [
             ["", "In a letter, put the main point first as well."]
         ]
+
+        resolved.text = "Say why as well.\n" * 40
+        resolved.save()
+        for viewport in (*QA_VIEWPORTS, {"width": 1280, "height": 640}):
+            page.set_viewport_size(viewport)
+            follow_open_preview()
+            expect(card).to_be_focused()
+            # Waits for the scroll: the card's top ends just under the heading.
+            page.wait_for_function(
+                f"""() => {{
+                    const card = document.querySelector("[data-comment-linked]");
+                    const gap = ({GAP_BELOW_HEADING})(card);
+                    return gap >= -1 && gap < 20;
+                }}""",
+                timeout=5000,
+            )
 
         page.keyboard.press("Escape")
         expect(page.locator("#app-modal")).to_be_hidden()
