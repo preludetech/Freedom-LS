@@ -150,6 +150,28 @@ def test_the_age_gives_the_date_the_comment_was_made_as_help_text(
     assert document.xpath("//tbody//td//*[@title][.//time]/@title") == ["3 Nov 2026"]
 
 
+def test_a_narrow_card_links_the_course_and_dates_the_age_as_the_table_does(
+    content_maintainer: Client,
+):
+    """The card showed the course as plain text and the age as a date and time."""
+    course = CourseFactory(title="Algebra")
+    comment = ContentCommentFactory(course=course)
+    comment.created_at = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
+    comment.save(update_fields=["created_at"])
+    organisation = OrganisationFactory()
+
+    document = _get_document(
+        content_maintainer, _interface_url(organisation.slug, "content-comments")
+    )
+
+    [card] = document.cssselect(".panel-data-table-card")
+    course_url = _interface_url(organisation.slug, f"courses/{course.pk}")
+    assert [
+        card.xpath(".//dd//a[normalize-space()='Algebra']/@href"),
+        card.xpath(".//dd//*[@title][.//time]/@title"),
+    ] == [[course_url], ["3 Nov 2026"]]
+
+
 QUIZ_NOTICE = "Needs permission to view quiz questions"
 
 
