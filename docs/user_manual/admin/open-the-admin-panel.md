@@ -7,7 +7,7 @@ url_paths:
 source_files:
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templates/partials/header_avatar.html
-captured: 92fd9ced9
+captured: bdac3898b
 ends_on: Site administration
 ---
 
