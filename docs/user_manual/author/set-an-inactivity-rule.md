@@ -20,7 +20,7 @@ source_files:
   - demo_content/functionality_demo_presence_rule/01. start-here/content.md
   - demo_content/functionality_demo_presence_rule/02. Enforced part/part.yaml
   - demo_content/functionality_demo_presence_rule/02. Enforced part/02. rule-off/content.md
-captured: 4a6d767e7
+captured: 297d14c5f
 ---
 
 # How to set an inactivity rule

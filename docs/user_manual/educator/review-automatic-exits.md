@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 297d14c5f
 ---
 
 # How to review automatic exits
@@ -95,7 +95,7 @@ what the attempt itself keeps, see [About quiz attempt records](../reference/abo
    *As Amara Okafor, on a phone: each card holds the same details as a table row.*
 
 3. Find the exit you need by its **Page** and **Exited at**, then read its **Trigger**. The oldest
-   exit here is a **Server check**: Aisha closed Trucks and Forklifts at 16:56 and came back after
+   exit here is a **Server check**: Aisha closed Trucks and Forklifts at 20:34 and came back after
    its time had run out. The two **Page countdown** exits happened with the page open.
 
    ![The Automatic exits table with the last row outlined: Trucks and Forklifts, exit Dashboard, trigger Server check, timeout 2 minutes 30 seconds.](../images/educator-review-automatic-exits-03.png)

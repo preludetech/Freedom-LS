@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/partials/messages.html
-captured: 4a6d767e7
+captured: 297d14c5f
 ---
 
 # How to stay active on a timed page
