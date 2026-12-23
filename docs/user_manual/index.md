@@ -110,6 +110,7 @@ explanations the task pages rely on.
 ## Users and roles
 
 - [How to give a staff role](educator/give-a-staff-role.md): Give a staff member another role, so they can see or do more in the educator interface.
+- [How to give and remove the Content maintainer role](admin/give-the-content-maintainer-role.md): Make a person the content maintainer for every course on the site, and take the role away again.
 - [How to force delete a user](admin/force-delete-a-user.md): Erase a person's account and every record that hangs off it, with a reason the audit log keeps.
 - [About educator roles](reference/about-educator-roles.md): What each staff role lets a person see and do.
 - [About custom roles](reference/about-custom-roles.md): How your site can have roles of its own, and who sets them up.

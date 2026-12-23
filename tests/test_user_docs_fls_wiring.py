@@ -208,6 +208,7 @@ EXPECTED_FLOWS = {
         "educator/review-a-disturbed-quiz-attempt.md",
     ],
     "give-a-staff-role": ["educator/give-a-staff-role.md"],
+    "give-the-content-maintainer-role": ["admin/give-the-content-maintainer-role.md"],
     "force-delete-a-user": ["admin/force-delete-a-user.md"],
     "deactivate-a-learner": ["educator/deactivate-a-learner.md"],
     "restart-a-learners-course": [

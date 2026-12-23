@@ -593,6 +593,21 @@ with `TASKS` on the database backend so that **Running** shows. Use an empty dat
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
 
+## give-the-content-maintainer-role
+
+- Topic: Users and roles
+- Focus: Give a person the Content maintainer role and remove it again on the Site role assignments page in the Admin Panel; not what the role lets them do.
+- Seed: uv run python manage.py qa_create_course_content_preview
+- Start: /
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/give-the-content-maintainer-role.md
+- Uses:
+  - ada | open-the-admin-panel
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+
 ## force-delete-a-user
 
 - Topic: Users and roles

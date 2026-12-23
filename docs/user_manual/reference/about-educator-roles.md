@@ -88,9 +88,9 @@ Staff with one of these roles are the educators of the learners the role covers.
 | **Question bank viewer** | See quiz questions and correct answers, and learners' answers to a course's other forms, wherever their other roles already let them look. |
 | **Content maintainer** | Look after the courses of the whole site. Read, answer, resolve and reopen the comments on every course, on the **Content comments** page. Open any of those courses and its previews, quiz questions included. Sees no cohorts or learners. |
 
-**Content maintainer** is given on the whole site, never on one organisation. A site admin gives
-it in the Django admin, under **Site role assignments**, not on the **Staff** page. A site admin
-needs staff status on their own account to open the Django admin. A superuser can give the role too.
+**Content maintainer** is given on the whole site, never on one organisation, and not on the
+**Staff** page. See
+[How to give and remove the Content maintainer role](../admin/give-the-content-maintainer-role.md).
 
 ## Who can see quiz questions
 
@@ -190,6 +190,7 @@ walks through each one.
 - [How to message a learner](../educator/message-a-learner.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
 - [How to give a staff role](../educator/give-a-staff-role.md)
+- [How to give and remove the Content maintainer role](../admin/give-the-content-maintainer-role.md)
 - [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md)
 - [How to view quiz questions](../educator/view-quiz-questions.md)
 - [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
