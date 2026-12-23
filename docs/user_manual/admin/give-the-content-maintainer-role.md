@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/role_based_permissions/models.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 113db755e
+captured: 9f365b377
 ---
 
 # How to give and remove the Content maintainer role
