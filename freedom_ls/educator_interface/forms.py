@@ -122,6 +122,19 @@ class ContentCommentReplyForm(forms.Form):
     )
 
 
+class TriageBoxForm(forms.Form):
+    """The box under a comment thread. Its text is optional here because each
+    button asks for what it needs: a reply needs text, a resolve a note."""
+
+    use_required_attribute = False
+
+    text = forms.CharField(
+        required=False,
+        max_length=TEXT_LENGTH,
+        widget=LineBreakNormalisingTextarea(attrs={"rows": 3}),
+    )
+
+
 class OrganisationAboutForm(forms.ModelForm):
     """The organisation's bio. The name is never a field here: it is the
     organisation's identity and has its own panel."""

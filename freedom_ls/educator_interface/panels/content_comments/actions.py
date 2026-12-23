@@ -1,0 +1,131 @@
+"""The buttons under a comment thread in the Content comments quick view."""
+
+from __future__ import annotations
+
+from typing import cast
+
+from panel_framework.actions import PanelAction
+from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
+
+from django.contrib import messages
+from django.db.models import QuerySet
+from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.shortcuts import render
+
+from freedom_ls.accounts.models import User
+from freedom_ls.content_comments.models import ContentComment
+from freedom_ls.content_comments.queries import attach_anchor_facts, comments_on_site
+from freedom_ls.content_comments.services import add_reply
+from freedom_ls.educator_interface.events import CONTENT_COMMENTS_CHANGED
+from freedom_ls.educator_interface.forms import TriageBoxForm
+from freedom_ls.educator_interface.panels.common.content_comment_access import (
+    TRIAGE_CONTENT_COMMENTS,
+    is_withheld,
+)
+from freedom_ls.educator_interface.panels.common.request import (
+    OrganisationScopedRequest,
+)
+from freedom_ls.educator_interface.panels.content_comments.quick_view import (
+    comment_thread_context,
+    read_comment_thread,
+)
+from freedom_ls.educator_interface.paths import interface_path
+
+__all__ = ["ReplyToCommentFromListAction"]
+
+THREAD_TEMPLATE = "educator_interface/partials/content_comment_thread.html"
+
+
+def _is_htmx(ctx: PanelContext) -> bool:
+    return ctx.request.headers.get("HX-Request") == "true"
+
+
+class _CommentThreadAction(PanelAction):
+    """A button under a comment thread in the quick view. It answers with
+    the comment thread alone, because the quick view does not refetch
+    while its box holds text."""
+
+    capability = TRIAGE_CONTENT_COMMENTS
+    renders_in_footer = False
+    template_name = None
+    row_param = "comment"
+    success_events = (CONTENT_COMMENTS_CHANGED,)
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentComment]:
+        organisation = cast(OrganisationScopedRequest, ctx.request).organisation
+        return comments_on_site(organisation.site)
+
+    def get_row_object(self, ctx: PanelContext) -> ContentComment:
+        """The comment the request names. One the viewer may not read is a
+        404, so a hand-built POST for a withheld quiz comment finds nothing."""
+        comment = cast(ContentComment, super().get_row_object(ctx))
+        attach_anchor_facts([comment])
+        if is_withheld(ctx.request, comment):
+            raise Http404
+        return comment
+
+    def thread_response(
+        self,
+        ctx: PanelContext,
+        comment: ContentComment,
+        *,
+        form: TriageBoxForm | None = None,
+        conflict: str = "",
+        status: int = 200,
+    ) -> HttpResponse:
+        """The comment thread as it now stands; with JavaScript off, the way
+        back to the list, with what happened as a flash message."""
+        if not _is_htmx(ctx):
+            return self._list_redirect(ctx, form, conflict)
+        context = comment_thread_context(
+            ctx.request,
+            read_comment_thread(ctx.request, comment.pk),
+            form=form,
+            conflict=conflict,
+        )
+        response = render(ctx.request, THREAD_TEMPLATE, context, status=status)
+        if status == 200:
+            response["HX-Trigger"] = build_hx_trigger(self.get_success_events(comment))
+        return response
+
+    @staticmethod
+    def _list_redirect(
+        ctx: PanelContext, form: TriageBoxForm | None, conflict: str
+    ) -> HttpResponse:
+        organisation = cast(OrganisationScopedRequest, ctx.request).organisation
+        if conflict:
+            messages.error(ctx.request, conflict)
+        elif form is not None:
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(ctx.request, str(error))
+        else:
+            messages.success(ctx.request, "Saved")
+        return HttpResponseRedirect(
+            interface_path(organisation, "content-comments"), status=303
+        )
+
+
+class ReplyToCommentFromListAction(_CommentThreadAction):
+    """Replies to a comment from the quick view. The reply is a site-level
+    entry: it names no organisation, because the list spans them all."""
+
+    action_name = "reply_to_content_comment"
+    label = "Reply"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        comment = self.get_row_object(ctx)
+        form = TriageBoxForm(ctx.request.POST)
+        text = form.cleaned_data["text"] if form.is_valid() else ""
+        if form.is_valid() and not text:
+            form.add_error("text", form.fields["text"].error_messages["required"])
+        if form.errors:
+            return self.thread_response(ctx, comment, form=form, status=422)
+        add_reply(
+            comment=comment,
+            text=text,
+            author=cast(User, ctx.request.user),
+            organisation=None,
+        )
+        return self.thread_response(ctx, comment)

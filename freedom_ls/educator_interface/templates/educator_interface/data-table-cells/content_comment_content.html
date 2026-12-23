@@ -8,12 +8,12 @@ text. `object` is the comment, with the facts `attach_anchor_facts` sets and
 <div class="flex flex-col gap-1">
     {% if object.content_type_id %}
         {% if object.anchor_row %}
-            <span class="font-medium wrap-anywhere">{{ object.anchor_row.title }}</span>
+            <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium wrap-anywhere text-on-surface no-underline hover:text-primary">{{ object.anchor_row.title }}</c-quick-view-trigger>
         {% else %}
-            <span class="font-medium text-muted">Deleted content</span>
+            <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium text-muted no-underline hover:text-primary">Deleted content</c-quick-view-trigger>
         {% endif %}
     {% else %}
-        <span class="font-medium wrap-anywhere">{{ object.course.title }}</span>
+        <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium wrap-anywhere text-on-surface no-underline hover:text-primary">{{ object.course.title }}</c-quick-view-trigger>
         <span class="text-xs text-muted">Whole course</span>
     {% endif %}
     {% if object.withheld %}

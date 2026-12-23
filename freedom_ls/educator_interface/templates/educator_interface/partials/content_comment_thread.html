@@ -1,0 +1,50 @@
+{% comment %}
+One comment, its replies and the box to answer it. Swapped whole after each
+save or refusal. Context: what comment_thread_context gives. The text and the
+quote print as escaped plain text with their line breaks kept, never as
+markdown. A quiz comment the viewer may not read shows a notice in place of the
+quote, text and replies, and has no box. The body's global hx-headers carries
+the CSRF token.
+{% endcomment %}
+<div id="content-comment-thread" class="flex flex-col gap-4" data-testid="content-comment-thread">
+    <article class="flex flex-col gap-2">
+        {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}
+        {% if withheld %}
+            <p class="text-sm text-muted">Needs permission to view quiz questions</p>
+        {% else %}
+            {% if comment.quote %}
+                <blockquote class="text-sm text-muted italic wrap-anywhere">“{{ comment.quote|linebreaksbr }}”</blockquote>
+            {% endif %}
+            <p class="wrap-anywhere">{{ comment.text|linebreaksbr }}</p>
+        {% endif %}
+    </article>
+    {% if not withheld and comment.replies.all %}
+        <ul class="ms-4 flex list-none flex-col gap-3 space-y-0" role="list" aria-label="Replies">
+            {% for reply in comment.replies.all %}
+                <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
+                    {% include "educator_interface/partials/content_comment_author.html" with author=reply.author written_at=reply.created_at only %}
+                    <p class="wrap-anywhere">{{ reply.text|linebreaksbr }}</p>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if not withheld %}
+        <form hx-post="{{ reply_url }}"
+              hx-target="#content-comment-thread"
+              hx-swap="outerHTML"
+              hx-disabled-elt="find button[type='submit']"
+              aria-label="Reply"
+              class="flex flex-col gap-2">
+            <input type="hidden" name="comment" value="{{ comment.pk }}">
+            {% if conflict %}<c-panel-callout tone="warning">{{ conflict }}</c-panel-callout>{% endif %}
+            {% include "panel_framework/partials/request_error.html" only %}
+            <label for="{{ box.text.id_for_label }}" class="sr-only">Reply</label>
+            {{ box.text }}
+            {% include "panel_framework/partials/field_error.html" with field=box.text extra_class="text-sm" only %}
+            <p class="text-sm text-muted">Everyone who can comment on this course can read what you write.</p>
+            <div class="flex justify-end gap-2">
+                <c-panel-button-table-cell type="submit" loading="true" loading_text="Saving…" variant="primary">Reply</c-panel-button-table-cell>
+            </div>
+        </form>
+    {% endif %}
+</div>

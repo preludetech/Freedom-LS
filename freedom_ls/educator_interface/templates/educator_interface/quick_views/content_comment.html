@@ -1,0 +1,27 @@
+{% comment %}
+The facts of one comment on the Content comments list, with its thread below.
+The heading and subtitle are the content and the course. Context: what
+comment_thread_context gives.
+{% endcomment %}
+<div class="flex flex-col gap-4">
+    <c-panel-definition-list columns="2">
+        <c-panel-definition-row label="Course"><a href="{{ course_url }}" class="wrap-anywhere text-on-surface no-underline hover:text-primary">{{ comment.course.title }}</a></c-panel-definition-row>
+        <c-panel-definition-row label="Status">{{ comment.get_status_display }}</c-panel-definition-row>
+        {% if comment.tag_labels %}
+            <c-panel-definition-row label="Tags">{% include "educator_interface/data-table-cells/content_comment_tags.html" with object=comment only %}</c-panel-definition-row>
+        {% endif %}
+        {% if source_file %}
+            <c-panel-definition-row label="Source file"><span class="wrap-anywhere text-on-surface no-underline hover:text-primary">{{ source_file }}</span></c-panel-definition-row>
+        {% endif %}
+        {% if comment.content_changed or comment.content_retired %}
+            <c-panel-definition-row label="Content">
+                {% if comment.content_changed %}<span data-testid="content-changed">Changed since this comment.</span>{% endif %}
+                {% if comment.content_retired %}<span data-testid="content-retired">Retired.</span>{% endif %}
+            </c-panel-definition-row>
+        {% endif %}
+    </c-panel-definition-list>
+    {% if preview_url %}
+        <div><c-panel-button-table-cell url="{{ preview_url }}" label="Open preview" /></div>
+    {% endif %}
+    {% include "educator_interface/partials/content_comment_thread.html" %}
+</div>

@@ -26,6 +26,7 @@ from freedom_ls.educator_interface.forms import (
     LineBreakNormalisingTextarea,
     SingleLearnerPickerForm,
     StaffNamesForm,
+    TriageBoxForm,
     choice_error,
     logo_requirements,
     organisation_logo_form,
@@ -482,3 +483,13 @@ def test_a_reply_longer_than_the_limit_is_refused() -> None:
     form = ContentCommentReplyForm(data={"text": "x" * 4001})
 
     assert "text" in form.errors
+
+
+def test_a_triage_box_longer_than_the_limit_is_refused() -> None:
+    form = TriageBoxForm(data={"text": "x" * 4001})
+
+    assert "text" in form.errors
+
+
+def test_an_empty_triage_box_is_valid() -> None:
+    assert TriageBoxForm(data={"text": ""}).is_valid()
