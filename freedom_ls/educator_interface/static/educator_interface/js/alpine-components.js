@@ -536,8 +536,9 @@ document.addEventListener("alpine:init", () => {
             this._applyResolved();
             const index = indexText(this._content);
             const list = this._list();
-            const shownComments = list.querySelectorAll("[data-comment]:not([hidden])");
-            this._items = Array.from(shownComments, (element) => ({
+            // Hidden comments are ordered too: the list's order breaks ties on the
+            // next read, so it has to stay the server's order for all of them.
+            const comments = Array.from(list.querySelectorAll("[data-comment]"), (element) => ({
                 element,
                 range: findQuote(index, {
                     quote: element.dataset.quote,
@@ -545,17 +546,18 @@ document.addEventListener("alpine:init", () => {
                     suffix: element.dataset.quoteSuffix,
                 }),
             }));
-            const linked = this._items.find(({ element }) =>
-                element.hasAttribute("data-comment-linked"),
+            const linked = comments.find(
+                ({ element }) => !element.hidden && element.hasAttribute("data-comment-linked"),
             );
             const placeless = linked && linked.range ? 1 : -1;
-            this._items.sort((a, b) => {
+            comments.sort((a, b) => {
                 if (!a.range || !b.range) {
                     return placeless * (Number(Boolean(b.range)) - Number(Boolean(a.range)));
                 }
                 return a.range.compareBoundaryPoints(Range.START_TO_START, b.range);
             });
-            this._items.forEach(({ element, range }) => {
+            this._items = comments.filter(({ element }) => !element.hidden);
+            comments.forEach(({ element, range }) => {
                 list.append(element);
                 const quote = element.querySelector("[data-comment-quote]");
                 if (quote) quote.classList.toggle("lg:sr-only", Boolean(range) && canHighlight);

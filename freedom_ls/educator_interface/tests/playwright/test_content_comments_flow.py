@@ -776,6 +776,38 @@ def test_show_resolved_stays_ticked_after_saving_a_comment(
             )
 
 
+def test_show_resolved_keeps_comments_on_the_whole_page_newest_first(
+    open_preview: Callable[[], Page], course: Course
+) -> None:
+    """Hidden resolved comments used to drift to the front of the list, so
+    showing them put an old one above newer open ones."""
+    letters = Topic.objects.get(title="Letters")
+    resolved = ContentCommentFactory(
+        course=course,
+        anchor=letters,
+        text="Oldest, handled.",
+        status=ContentComment.Status.RESOLVED,
+    )
+    ContentCommentStatusChangeFactory(comment=resolved, note="Handled.")
+    for text in ("Older and open.", "Newest and open."):
+        ContentCommentFactory(course=course, anchor=letters, text=text)
+    page = open_preview()
+    cards = page.get_by_test_id("content-comment")
+    tick = page.get_by_role("checkbox", name="Show resolved (1)")
+    newest_first = [
+        re.compile("Newest and open."),
+        re.compile("Older and open."),
+        re.compile("Oldest, handled."),
+    ]
+
+    tick.check()
+    expect(cards).to_have_text(newest_first)
+
+    tick.uncheck()
+    tick.check()
+    expect(cards).to_have_text(newest_first)
+
+
 def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
     live_server: LiveServer,
     open_preview: Callable[[], Page],
