@@ -25,6 +25,7 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_organisations.view_organisation",
                     "freedom_ls_organisations.change_organisation_settings",
                     "freedom_ls_audit_log.view_auditlogentry",
+                    "freedom_ls_content_comments.triage_content_comments",
                     "freedom_ls_comms.view_conversation",
                     "freedom_ls_learner_management.view_cohort",
                     "freedom_ls_learner_management.view_learner",

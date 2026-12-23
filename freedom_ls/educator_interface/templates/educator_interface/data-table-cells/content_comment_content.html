@@ -1,12 +1,14 @@
 {% comment %}
 What a comment is about: the title of the content it is on, or the course and
 "Whole course" for a comment on the course itself, with the start of the text
-under it. `object` is the comment.
+under it. A quiz comment the viewer may not read shows a notice in place of the
+text. `object` is the comment, with the facts `attach_anchor_facts` sets and
+`withheld`.
 {% endcomment %}
 <div class="flex flex-col gap-1">
     {% if object.content_type_id %}
-        {% if object.anchor %}
-            <span class="font-medium wrap-anywhere">{{ object.anchor.title }}</span>
+        {% if object.anchor_row %}
+            <span class="font-medium wrap-anywhere">{{ object.anchor_row.title }}</span>
         {% else %}
             <span class="font-medium text-muted">Deleted content</span>
         {% endif %}
@@ -14,5 +16,11 @@ under it. `object` is the comment.
         <span class="font-medium wrap-anywhere">{{ object.course.title }}</span>
         <span class="text-xs text-muted">Whole course</span>
     {% endif %}
-    <span class="text-sm text-muted wrap-anywhere">{{ object.text|truncatechars:120 }}</span>
+    {% if object.withheld %}
+        <span class="text-sm text-muted">Needs permission to view quiz questions</span>
+    {% else %}
+        <span class="text-sm text-muted wrap-anywhere">{{ object.text|truncatechars:120 }}</span>
+    {% endif %}
+    {% if object.content_changed %}<span class="text-xs text-muted">Content changed</span>{% endif %}
+    {% if object.content_retired and object.anchor_row %}<span class="text-xs text-muted">Content retired</span>{% endif %}
 </div>

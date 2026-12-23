@@ -53,6 +53,7 @@ from freedom_ls.form_engine.models import (
     QuestionOption,
     answered_options,
     answered_questions,
+    is_quiz,
     latest_versions,
     marking_options,
     question_answer_file_upload_to,
@@ -2665,3 +2666,10 @@ def test_incorrect_answers_flag_only_the_questions_a_mark_moderation_changed(
 
     assert flags[first] is True
     assert flags[second] is False
+
+
+@pytest.mark.django_db
+def test_only_a_quiz_form_is_a_quiz(mock_site_context):
+    assert is_quiz(FormFactory(strategy=FormStrategy.QUIZ))
+    assert not is_quiz(FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM))
+    assert not is_quiz(FormPageFactory())

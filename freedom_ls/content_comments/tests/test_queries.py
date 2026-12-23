@@ -15,12 +15,14 @@ from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_comments.queries import (
     anchor_key,
+    attach_anchor_facts,
     comments_on,
     comments_on_site,
     open_comment_counts,
 )
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Topic
+from freedom_ls.form_engine.enums import FormStrategy
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -288,3 +290,115 @@ def test_comments_on_site_holds_no_comment_from_another_site(mock_site_context):
         ContentCommentFactory()
 
     assert list(comments_on_site(mock_site_context)) == [own]
+
+
+def test_attach_anchor_facts_marks_changed_and_retired_comments(mock_site_context):
+    course = CourseFactory()
+    changed = TopicFactory()
+    retired = TopicFactory()
+    unchanged = TopicFactory()
+    comments = [
+        _comment_on(course, changed),
+        _comment_on(course, retired),
+        _comment_on(course, unchanged),
+    ]
+    changed.content = "Rewritten body"
+    changed.save()
+    retired.retired_at = timezone.now()
+    retired.save()
+
+    attach_anchor_facts(comments)
+
+    assert [(c.content_changed, c.content_retired) for c in comments] == [
+        (True, False),
+        (False, True),
+        (False, False),
+    ]
+
+
+def test_attach_anchor_facts_gives_the_current_row_and_none_for_a_deleted_one(
+    mock_site_context,
+):
+    course = CourseFactory()
+    present = TopicFactory()
+    gone = TopicFactory()
+    on_present = _comment_on(course, present)
+    on_gone = _comment_on(course, gone)
+    on_course = ContentComment.objects.get(
+        pk=ContentCommentFactory(course=course, content_hash=content_hash(course)).pk
+    )
+    Topic._base_manager.filter(pk=gone.pk).delete()
+
+    attach_anchor_facts([on_present, on_gone, on_course])
+
+    assert [on_present.anchor_row, on_gone.anchor_row, on_course.anchor_row] == [
+        present,
+        None,
+        course,
+    ]
+    assert (on_gone.content_retired, on_gone.content_changed) == (True, False)
+
+
+def test_attach_anchor_facts_marks_quiz_comments(mock_site_context):
+    course = CourseFactory()
+    quiz = FormFactory(strategy=FormStrategy.QUIZ)
+    survey = FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM)
+    quiz_page = FormPageFactory(form=quiz)
+    comments = [
+        _comment_on(course, quiz),
+        _comment_on(course, quiz_page),
+        _comment_on(course, survey),
+        _comment_on(course, TopicFactory()),
+        ContentCommentFactory(course=course),
+    ]
+
+    attach_anchor_facts(comments)
+
+    assert [c.is_quiz_comment for c in comments] == [True, True, False, False, False]
+
+
+@pytest.mark.parametrize("anchor_factory", [FormFactory, FormPageFactory])
+def test_a_comment_on_a_deleted_form_or_form_page_counts_as_a_quiz_comment(
+    mock_site_context, anchor_factory
+):
+    anchor = anchor_factory()
+    comment = _comment_on(CourseFactory(), anchor)
+    type(anchor)._base_manager.filter(pk=anchor.pk).delete()
+
+    attach_anchor_facts([comment])
+
+    assert (comment.anchor_row, comment.is_quiz_comment) == (None, True)
+
+
+def test_a_comment_on_a_deleted_topic_is_not_a_quiz_comment(mock_site_context):
+    topic = TopicFactory()
+    comment = _comment_on(CourseFactory(), topic)
+    Topic._base_manager.filter(pk=topic.pk).delete()
+
+    attach_anchor_facts([comment])
+
+    assert comment.is_quiz_comment is False
+
+
+def test_attach_anchor_facts_costs_the_same_queries_as_comments_are_added(
+    mock_site_context, django_assert_max_num_queries
+):
+    course = CourseFactory()
+    topic = TopicFactory()
+    form = FormFactory()
+    page = FormPageFactory(form=form)
+    anchors = [topic, form, page, None]
+
+    def build(count: int) -> list[ContentComment]:
+        return [
+            _comment_on(course, anchor)
+            if anchor
+            else ContentCommentFactory(course=course)
+            for anchor in anchors
+            for _ in range(count)
+        ]
+
+    comments = build(1) + build(4)
+    # One read per anchor model, plus the queries hashing a form and its page read.
+    with django_assert_max_num_queries(9):
+        attach_anchor_facts(comments)

@@ -20,10 +20,7 @@ from freedom_ls.educator_interface.panels.course.course_lists import (
     all_collection_items,
     course_list_items,
     find_placement,
-    is_quiz,
 )
-from freedom_ls.form_engine.factories import FormFactory
-from freedom_ls.form_engine.models import FormStrategy
 
 pytestmark = pytest.mark.django_db
 
@@ -86,9 +83,3 @@ def test_find_placement_refuses_another_courses_placement(mock_site_context):
 
     with pytest.raises(Http404):
         find_placement(course, "learning_path", other_part_item.pk)
-
-
-def test_only_a_quiz_form_is_a_quiz(mock_site_context):
-    assert is_quiz(FormFactory(strategy=FormStrategy.QUIZ))
-    assert not is_quiz(FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM))
-    assert not is_quiz(TopicFactory())

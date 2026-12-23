@@ -298,3 +298,10 @@ def test_the_content_maintainer_role_is_held_on_a_site_with_three_permissions() 
             }
         ),
     )
+
+
+def test_the_site_admin_role_holds_the_triage_content_comments_permission() -> None:
+    assert (
+        "freedom_ls_content_comments.triage_content_comments"
+        in BASE_ROLES["site_admin"].permissions
+    )

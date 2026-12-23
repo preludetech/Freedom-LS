@@ -717,7 +717,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "cohort_viewer": set(),
     },
     TRIAGE_CONTENT_COMMENTS: {
-        "site_admin": set(),
+        "site_admin": {("site", OWN)},
         "organisation_admin": set(),
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),

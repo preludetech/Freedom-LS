@@ -81,6 +81,7 @@ __all__ = [
     "QuestionAnswerFile",
     "QuestionOption",
     "QuestionType",
+    "is_quiz",
 ]
 
 
@@ -220,6 +221,11 @@ class Form(TitledContent, MarkdownContent):
     def effective_declaration_text(self) -> str:
         """The author's own declaration when set, else the site-wide default."""
         return self.declaration_text or form_engine_config.FORM_DECLARATION_DEFAULT_TEXT
+
+
+def is_quiz(child: object) -> bool:
+    """Whether `child` is a form scored as a quiz."""
+    return isinstance(child, Form) and child.strategy == FormStrategy.QUIZ
 
 
 class FormPage(TitledContent):

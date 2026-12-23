@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from typing import cast
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
@@ -15,6 +18,7 @@ from freedom_ls.content_comments.models import (
     ContentCommentReply,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.models import Form, FormPage, is_quiz
 
 #: A comment anchor's content type id and primary key.
 type AnchorKey = tuple[int, UUID]
@@ -50,13 +54,69 @@ def comments_on_site(site: Site) -> QuerySet[ContentComment]:
     )
 
 
-def _current_anchor(course: Course, anchor: Anchor | None) -> Anchor | Course | None:
-    """The row the comments are on, read again by primary key so a deleted row
-    is seen as gone and no children memoised on `anchor` are hashed. A comment
-    on the course itself is compared with the course."""
-    model = Course if anchor is None else type(anchor)
-    pk = course.pk if anchor is None else anchor.pk
-    return model._base_manager.filter(pk=pk).first()
+def attach_anchor_facts(comments: Sequence[ContentComment]) -> None:
+    """Set each comment's `anchor_row` (None when the row is gone),
+    `content_changed`, `content_retired` and `is_quiz_comment`, reading and
+    hashing each distinct anchor once, so the queries grow with the models
+    the anchors are of and not with the rows.
+
+    Anchors are looked up by the primary keys on comments already narrowed
+    to one site, so no other site's row can be read. `_base_manager` finds
+    retired rows and needs no request. Each row is read again by primary key,
+    so a deleted row is seen as gone and no children memoised on a row the
+    caller holds are hashed. A gone anchor is retired, not changed. A comment
+    on a form or form page that is gone counts as a quiz comment, because
+    what it quotes can no longer be checked.
+    """
+    wanted: dict[type[Anchor | Course], set[UUID]] = defaultdict(set)
+    for comment in comments:
+        model = _anchor_model(comment)
+        pk = comment.course_id if comment.content_type_id is None else comment.object_id
+        if pk is not None:
+            wanted[model].add(pk)
+
+    rows: dict[tuple[type[Anchor | Course], UUID], Anchor | Course] = {}
+    hashes: dict[tuple[type[Anchor | Course], UUID], str] = {}
+    for model, pks in wanted.items():
+        for found in _read_rows(model, pks):
+            rows[model, found.pk] = found
+            hashes[model, found.pk] = content_hash(found)
+
+    for comment in comments:
+        model = _anchor_model(comment)
+        pk = comment.course_id if comment.content_type_id is None else comment.object_id
+        current = rows.get((model, pk)) if pk is not None else None
+        comment.anchor_row = current
+        comment.content_retired = current is None or (
+            not isinstance(current, Course) and current.retired_at is not None
+        )
+        comment.content_changed = (
+            current is not None and comment.content_hash != hashes[model, current.pk]
+        )
+        comment.is_quiz_comment = _is_quiz_anchor(model, current)
+
+
+def _read_rows(
+    model: type[Anchor | Course], pks: set[UUID]
+) -> Iterable[Anchor | Course]:
+    if model is FormPage:
+        return FormPage._base_manager.filter(pk__in=pks).select_related("form")
+    return model._base_manager.filter(pk__in=pks)
+
+
+def _anchor_model(comment: ContentComment) -> type[Anchor | Course]:
+    if comment.content_type_id is None:
+        return Course
+    model = ContentType.objects.get_for_id(comment.content_type_id).model_class()
+    if model is None:
+        raise LookupError(f"No model for content type {comment.content_type_id}")
+    return cast(type[Anchor | Course], model)
+
+
+def _is_quiz_anchor(model: type[Anchor | Course], row: Anchor | Course | None) -> bool:
+    if row is None:
+        return model in (Form, FormPage)
+    return is_quiz(row.form if isinstance(row, FormPage) else row)
 
 
 def comments_about(course: Course, anchor: Anchor | None) -> QuerySet[ContentComment]:
@@ -77,9 +137,8 @@ def comments_on(course: Course, anchor: Anchor | None) -> list[ContentComment]:
     first, as `comments_about` narrows them.
 
     Each comment's `content_changed` says the anchor's content no longer hashes to what it did
-    when the comment was written, and `content_retired` says the anchor was retired or is gone.
-    A gone anchor is retired, not changed. The anchor is read and hashed once for the call,
-    and not at all when there are no comments.
+    when the comment was written, and `content_retired` says the anchor was retired or is gone,
+    both as `attach_anchor_facts` sets them.
     """
     replies = ContentCommentReply.objects.select_related("author")
     comments = list(
@@ -87,17 +146,5 @@ def comments_on(course: Course, anchor: Anchor | None) -> list[ContentComment]:
         .select_related("author")
         .prefetch_related(Prefetch("replies", queryset=replies))
     )
-    if not comments:
-        return comments
-
-    current = _current_anchor(course, anchor)
-    retired = current is None or (
-        not isinstance(current, Course) and current.retired_at is not None
-    )
-    current_hash = None if current is None else content_hash(current)
-    for comment in comments:
-        comment.content_retired = retired
-        comment.content_changed = (
-            current_hash is not None and comment.content_hash != current_hash
-        )
+    attach_anchor_facts(comments)
     return comments

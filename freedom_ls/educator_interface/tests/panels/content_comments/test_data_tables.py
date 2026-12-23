@@ -15,12 +15,17 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_comments.factories import ContentCommentFactory
+from freedom_ls.content_comments.hashing import content_hash
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.models import Topic
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
     _visible_text,
 )
+from freedom_ls.form_engine.enums import FormStrategy
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_site_role
 
@@ -33,6 +38,15 @@ def content_maintainer(
 ) -> Client:
     user = UserFactory(staff=True)
     assign_site_role(user, "content_maintainer")
+    return logged_in_client(user)
+
+
+@pytest.fixture
+def site_admin(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> Client:
+    user = UserFactory(staff=True)
+    assign_site_role(user, "site_admin")
     return logged_in_client(user)
 
 
@@ -100,3 +114,121 @@ def test_the_age_column_sorts_oldest_first_when_ascending(content_maintainer: Cl
     )
 
     assert "Ancient remark" in ascending[0]
+
+
+QUIZ_NOTICE = "Needs permission to view quiz questions"
+
+
+def _quiz_comment() -> None:
+    quiz = FormFactory(strategy=FormStrategy.QUIZ)
+    ContentCommentFactory(
+        anchor=quiz,
+        text="The answer to question three is B",
+        content_hash=content_hash(quiz),
+    )
+
+
+def test_a_deleted_anchor_shows_deleted_content_and_no_source_file(
+    content_maintainer: Client,
+):
+    topic = TopicFactory(file_path="gone/topic.md")
+    ContentCommentFactory(anchor=topic, text="Remark on a gone topic")
+    Topic._base_manager.filter(pk=topic.pk).delete()
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert ("Deleted content" in row, "gone/topic.md" in row) == (True, False)
+
+
+def test_a_comment_on_a_topic_shows_the_topics_source_file(content_maintainer: Client):
+    ContentCommentFactory(anchor=TopicFactory(file_path="maths/topic.md"))
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert "maths/topic.md" in row
+
+
+def test_a_course_wide_comment_shows_the_courses_source_file(
+    content_maintainer: Client,
+):
+    ContentCommentFactory(course=CourseFactory(file_path="maths/course.md"))
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert "maths/course.md" in row
+
+
+def test_a_comments_tags_show_as_chips(content_maintainer: Client):
+    ContentCommentFactory(tags=["unclear", "urgent"])
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert ("Unclear" in row, "Urgent" in row) == (True, True)
+
+
+def test_a_changed_anchor_shows_content_changed(content_maintainer: Client):
+    topic = TopicFactory()
+    ContentCommentFactory(anchor=topic, content_hash="1" * 64)
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert "Content changed" in row
+
+
+def test_a_retired_anchor_shows_content_retired(content_maintainer: Client):
+    topic = TopicFactory(retired_at=timezone.now())
+    ContentCommentFactory(anchor=topic, content_hash=content_hash(topic))
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert "Content retired" in row
+
+
+def test_a_quiz_comments_text_is_withheld_from_a_site_admin(site_admin: Client):
+    _quiz_comment()
+
+    (row,) = _rows(_document(site_admin))
+
+    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (True, False)
+
+
+def test_a_quiz_comments_text_is_withheld_from_an_organisation_question_bank_viewer_who_is_a_site_admin(
+    mock_site_context: Site,
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+):
+    organisation = OrganisationFactory()
+    user = UserFactory(staff=True)
+    assign_site_role(user, "site_admin")
+    assign_role(UserFactory(superuser=True), user, "question_bank_viewer", organisation)
+    _quiz_comment()
+
+    (row,) = _rows(
+        _get_document(
+            logged_in_client(user),
+            _interface_url(organisation.slug, "content-comments"),
+        )
+    )
+
+    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (True, False)
+
+
+def test_a_quiz_comments_text_shows_to_a_content_maintainer(content_maintainer: Client):
+    _quiz_comment()
+
+    (row,) = _rows(_document(content_maintainer))
+
+    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (False, True)
+
+
+def test_the_pages_query_count_stays_bounded_as_rows_grow(
+    content_maintainer: Client, django_assert_max_num_queries
+):
+    topic = TopicFactory()
+    for _ in range(9):
+        ContentCommentFactory(anchor=topic, content_hash=content_hash(topic))
+    _quiz_comment()
+    document = _document(content_maintainer)
+    assert len(document.cssselect("tbody tr")) == 10
+
+    with django_assert_max_num_queries(45):
+        _document(content_maintainer)

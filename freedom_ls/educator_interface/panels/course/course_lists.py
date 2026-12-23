@@ -23,7 +23,7 @@ from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
-from freedom_ls.form_engine.models import Form, FormPage, FormStrategy
+from freedom_ls.form_engine.models import Form, FormPage, is_quiz
 from freedom_ls.learner_management.capabilities import can_view_course_questions
 
 __all__ = [
@@ -40,10 +40,6 @@ __all__ = [
 ]
 
 CourseList = Literal["learning_path", "reference"]
-
-
-def is_quiz(child: object) -> bool:
-    return isinstance(child, Form) and child.strategy == FormStrategy.QUIZ
 
 
 def all_collection_items(

@@ -10,7 +10,7 @@ from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 
-from freedom_ls.content_engine.models import Topic
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import Form, FormPage
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
 
@@ -41,10 +41,14 @@ class ContentComment(SiteAwareModel, TimestampedModel):
     re-import that changes the content can be told apart.
     """
 
-    # Set only by `queries.comments_on`: whether the anchor's content changed
-    # since the comment, and whether the anchor was retired or deleted.
+    # Set only by `queries.attach_anchor_facts`: the current anchor row (the
+    # course for a course-wide comment, None when the row is gone), whether its
+    # content changed since the comment, whether it was retired or deleted, and
+    # whether the comment is about a quiz, whose question detail it may quote.
+    anchor_row: Anchor | Course | None = None
     content_changed: bool = False
     content_retired: bool = False
+    is_quiz_comment: bool = False
 
     class Tag(models.TextChoices):
         UNCLEAR = "unclear", "Unclear"

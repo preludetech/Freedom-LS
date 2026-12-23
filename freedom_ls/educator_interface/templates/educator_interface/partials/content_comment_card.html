@@ -1,0 +1,16 @@
+{% comment %}
+One comment as a card below md: what it is about first, then each value
+labelled with its column header, since the table headings aren't on screen.
+{% endcomment %}
+{% include "educator_interface/data-table-cells/content_comment_content.html" %}
+<c-panel-definition-list layout="inline" class="mt-3">
+    <c-panel-definition-row label="Course">{{ object.course.title }}</c-panel-definition-row>
+    <c-panel-definition-row label="Status">{{ object.get_status_display }}</c-panel-definition-row>
+    <c-panel-definition-row label="Age"><c-datetime :value="object.created_at" /></c-panel-definition-row>
+    {% if object.tag_labels %}
+        <c-panel-definition-row label="Tags">{% include "educator_interface/data-table-cells/content_comment_tags.html" %}</c-panel-definition-row>
+    {% endif %}
+    {% if object.source_file %}
+        <c-panel-definition-row label="Source file"><span class="wrap-anywhere">{{ object.source_file }}</span></c-panel-definition-row>
+    {% endif %}
+</c-panel-definition-list>
