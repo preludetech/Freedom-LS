@@ -297,3 +297,16 @@ def test_the_quick_view_of_a_comment_on_another_site_is_a_404(
     )
 
     assert response.status_code == 404
+
+
+def test_the_source_file_does_not_react_to_the_pointer(content_maintainer: Client):
+    """The file path is not a link, yet it used to change colour on hover."""
+    comment = ContentCommentFactory(
+        anchor=TopicFactory(file_path="algebra/fractions.md")
+    )
+
+    (value,) = _quick_view(content_maintainer, comment).xpath(
+        "//span[normalize-space()='algebra/fractions.md']"
+    )
+
+    assert [name for name in value.classes if name.startswith("hover:")] == []

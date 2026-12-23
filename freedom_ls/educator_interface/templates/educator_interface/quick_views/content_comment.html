@@ -11,7 +11,7 @@ comment_thread_context gives.
             <c-panel-definition-row label="Tags">{% include "educator_interface/data-table-cells/content_comment_tags.html" with object=comment only %}</c-panel-definition-row>
         {% endif %}
         {% if source_file %}
-            <c-panel-definition-row label="Source file"><span class="wrap-anywhere text-on-surface no-underline hover:text-primary">{{ source_file }}</span></c-panel-definition-row>
+            <c-panel-definition-row label="Source file"><span class="wrap-anywhere">{{ source_file }}</span></c-panel-definition-row>
         {% endif %}
         {% if comment.content_changed or comment.content_retired %}
             <c-panel-definition-row label="Content">
