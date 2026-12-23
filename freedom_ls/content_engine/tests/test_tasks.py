@@ -240,6 +240,23 @@ def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_noth
     assert _owned_topics(content_repo) == before
 
 
+def test_a_validation_failure_lists_every_problem_without_the_terminal_decoration(
+    local_content_repo: tuple[ContentRepo, Path],
+) -> None:
+    # Arrange
+    content_repo, source = local_content_repo
+    _break_invalid_content(content_repo, source)
+    _break_malformed_yaml(content_repo, source)
+    # Act
+    message = _failed_save(content_repo).error_message
+    # Assert
+    assert "Validation failed: 2 problems:\n\nValidation failed in" in message
+    assert "bad.md" in message
+    assert "broken.md" in message
+    assert "❌" not in message
+    assert re.search(r"^[=-]{3,}$", message, re.MULTILINE) is None
+
+
 def _raise_keyerror(*args: object, **kwargs: object) -> None:
     password = kwargs.get("password")
     raise KeyError(password)

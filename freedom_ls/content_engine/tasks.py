@@ -30,6 +30,7 @@ from freedom_ls.content_engine.repo_clone import (
     SecretToken,
     clone_branch,
 )
+from freedom_ls.content_engine.validate import without_terminal_decoration
 
 Status = ContentRepoSave.Status
 
@@ -120,10 +121,10 @@ def save_content_repo(save_id: str, site_id: int) -> None:
 def _admin_message(error: Exception, root: Path | None) -> str:
     """The text staff read for an expected failure, with no temporary path in it."""
     if isinstance(error, SaveRefusal):
-        return error.admin_message
+        return without_terminal_decoration(error.admin_message)
     if isinstance(error, CloneError) or root is None:
         return str(error)
-    return relativize_paths(str(error), root)
+    return without_terminal_decoration(relativize_paths(str(error), root))
 
 
 def _announce_finished(save_id: str, site_id: int) -> None:
