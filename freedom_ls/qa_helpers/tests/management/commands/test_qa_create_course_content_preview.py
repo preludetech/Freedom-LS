@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
+from django.utils import timezone
 
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
@@ -41,6 +44,7 @@ from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
+from freedom_ls.role_based_permissions.models import SiteRoleAssignment
 
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 
@@ -57,6 +61,8 @@ SEED_EMAILS = [
     seed.OTHER_EDUCATOR_EMAIL,
     seed.PICTURE_AUTHOR_EMAIL,
     seed.INITIALS_AUTHOR_EMAIL,
+    seed.MAINTAINER_EMAIL,
+    seed.SITE_ADMIN_EMAIL,
 ]
 
 
@@ -224,7 +230,7 @@ def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
     }
 
     assert anchor_kinds == {None, "topic", "form", "formpage"}
-    assert comments.count() == 11
+    assert comments.count() == 17
     assert ContentComment.objects.filter(course__slug=seed.DRAFT_SLUG).count() == 0
     assert comments.filter(organisation__slug="northwind-logistics").count() == 1
     assert max(c.replies.count() for c in comments) == 2
@@ -279,3 +285,62 @@ def test_the_course_is_shared_and_has_a_reference_part(seeded_site: Site) -> Non
     assert [r.course_part.title for r in course.reference_parts.all()] == [
         "Style guide"
     ]
+
+
+def test_the_maintainer_and_site_admin_hold_their_site_roles(seeded_site: Site) -> None:
+    roles = {
+        a.user.email: a.role
+        for a in SiteRoleAssignment.objects.filter(
+            site=seeded_site,
+            is_active=True,
+            user__email__in=[
+                seed.MAINTAINER_EMAIL,
+                seed.SITE_ADMIN_EMAIL,
+            ],
+        ).select_related("user")
+    }
+
+    assert roles == {
+        seed.MAINTAINER_EMAIL: "content_maintainer",
+        seed.SITE_ADMIN_EMAIL: "site_admin",
+    }
+
+
+def test_resolved_and_reopened_comments_have_their_status_and_history(
+    seeded_site: Site,
+) -> None:
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
+    welcome = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-01_welcome")
+
+    (reopened,) = [
+        c for c in comments_on(course, welcome) if c.text == "Link to the style guide."
+    ]
+    (resolved,) = [
+        c for c in comments_on(course, welcome) if c.text == "The intro repeats itself."
+    ]
+
+    assert resolved.status == ContentComment.Status.RESOLVED
+    assert reopened.status == ContentComment.Status.OPEN
+    assert [s.status for s in reopened.status_changes.all()] == [
+        ContentComment.Status.RESOLVED,
+        ContentComment.Status.OPEN,
+    ]
+
+
+def test_a_quiz_comment_is_resolved(seeded_site: Site) -> None:
+    quiz = Form.objects.get(slug=f"{seed.PREVIEW_SLUG}-module-quiz")
+
+    resolved = [
+        c
+        for c in comments_on(Course.objects.get(slug=seed.PREVIEW_SLUG), quiz)
+        if c.status == ContentComment.Status.RESOLVED
+    ]
+
+    assert [c.is_quiz_comment for c in resolved] == [True]
+
+
+@pytest.mark.parametrize("days", seed.COMMENT_AGES_IN_DAYS)
+def test_a_comment_exists_in_each_age_band(seeded_site: Site, days: int) -> None:
+    aged = ContentComment.objects.get(text=f"Check this again ({days} days old).")
+
+    assert aged.created_at.date() == (timezone.now() - timedelta(days=days)).date()

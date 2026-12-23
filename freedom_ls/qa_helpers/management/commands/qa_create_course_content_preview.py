@@ -23,7 +23,11 @@ organisation, with Northwind Logistics as the second organisation:
   second use of a repeated phrase and one whose text the command then edits
   away; one each on Feedback survey, its page "Your feedback", Module quiz and
   the retired "Writing a formal letter"; and one on Welcome by Northwind's educator, written
-  after that educator exists.
+  after that educator exists. Others are resolved, reopened after being resolved, a resolved
+  quiz comment, and one each aged 8, 40 and 120 days. The resolving and reopening is by the
+  content maintainer and the site admin below.
+- Content maintainer nomvula.dube@yourbrand.test and site admin pieter.botha@yourbrand.test,
+  both with testpass123, holding those site roles.
 - "Customer Service Essentials" (published, no items).
 - "Professional Communication Redesign" (the preview course's shape, own copies of
   every child, ``table_of_contents_in_development=True``, published).
@@ -64,7 +68,12 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.images import PROFILE_PICTURE_SIDE, encode_profile_picture
 from freedom_ls.accounts.models import User
 from freedom_ls.content_comments.models import Anchor, ContentComment
-from freedom_ls.content_comments.services import add_comment, add_reply
+from freedom_ls.content_comments.services import (
+    add_comment,
+    add_reply,
+    reopen_comment,
+    resolve_comment,
+)
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseCategoryFactory,
@@ -128,6 +137,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator imp
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.qa_helpers.seeded_courses import ensure_picture_file
 from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
+from freedom_ls.role_based_permissions.utils import assign_site_role
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 DEMODEV_COHORT = "Foundations Cohort"
@@ -147,6 +157,9 @@ PICTURE_NAME = "communication-picture.png"
 HANDOUT_NAME = "communication-handout.pdf"
 PICTURE_AUTHOR_EMAIL = "megan.fourie@yourbrand.test"
 INITIALS_AUTHOR_EMAIL = "sipho.khumalo@yourbrand.test"
+MAINTAINER_EMAIL = "nomvula.dube@yourbrand.test"
+SITE_ADMIN_EMAIL = "pieter.botha@yourbrand.test"
+COMMENT_AGES_IN_DAYS = (8, 40, 120)
 
 CODE_LINE = (
     "2026-11-10T09:15:42Z INFO request_id=7f3a9c21 path=/educator/organisations/"
@@ -799,6 +812,34 @@ def _seed_comments(
         "These two habits make a message easy to act on.",
     )
     reading.save(update_fields=["content"])
+
+    maintainer = _ensure_user(site, MAINTAINER_EMAIL, "Nomvula", "Dube")
+    assign_site_role(maintainer, "content_maintainer", site=site)
+    site_admin = _ensure_user(site, SITE_ADMIN_EMAIL, "Pieter", "Botha")
+    assign_site_role(site_admin, "site_admin", site=site)
+
+    resolved = _comment(course, welcome, "The intro repeats itself.", sipho, org)
+    resolve_comment(
+        comment=resolved, note="Cut the second paragraph.", changed_by=maintainer
+    )
+    reopened = _comment(course, welcome, "Link to the style guide.", megan, org)
+    resolve_comment(comment=reopened, note="Linked.", changed_by=maintainer)
+    reopen_comment(comment=reopened, changed_by=site_admin, note="The link is broken.")
+    quiz_comment = _comment(
+        course,
+        cast(Form, built.items["Module quiz"].child),
+        "Question two has two correct answers.",
+        sipho,
+        org,
+    )
+    resolve_comment(comment=quiz_comment, note="Marking fixed.", changed_by=site_admin)
+    for days in COMMENT_AGES_IN_DAYS:
+        aged = _comment(
+            course, None, f"Check this again ({days} days old).", megan, org
+        )
+        ContentComment._base_manager.filter(pk=aged.pk).update(
+            created_at=timezone.now() - timedelta(days=days)
+        )
     return [
         f"On the course: one with no selection ({on_course.pk}, two replies), one on a "
         "learning outcome",
@@ -806,6 +847,9 @@ def _seed_comments(
         "On Reading: one on a repeated phrase, one whose text was edited away",
         "One each on the survey, its first page, the quiz and 'Writing a formal letter' (retired)",
         f"By {PICTURE_AUTHOR_EMAIL} (picture) and {INITIALS_AUTHOR_EMAIL} (initials)",
+        "One resolved, one reopened after being resolved, one resolved quiz comment, "
+        f"and comments aged {', '.join(map(str, COMMENT_AGES_IN_DAYS))} days",
+        f"Content maintainer {MAINTAINER_EMAIL}, site admin {SITE_ADMIN_EMAIL}",
     ]
 
 
