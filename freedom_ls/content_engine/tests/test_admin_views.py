@@ -197,3 +197,24 @@ def test_the_list_shows_a_failed_saves_error_with_its_line_breaks(
     response = staff_client.get(_region_url(repo))
     # Assert
     assert "First problem<br>Second problem" in response.content.decode()
+
+
+def test_a_post_while_another_repos_save_runs_starts_nothing_and_names_it(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    running_repo = ContentRepoFactory(name="Running repo")
+    ContentRepoSaveFactory(
+        content_repo=running_repo, status=ContentRepoSave.Status.RUNNING
+    )
+    repo = ContentRepoFactory()
+    # Act
+    with patch("freedom_ls.content_engine.content_repo_saves.default_task_backend"):
+        response = staff_client.post(_save_url(repo), {"branch": "main"})
+        followed = staff_client.get(response.url)
+    # Assert
+    assert response.status_code == 302
+    assert ContentRepoSave.objects.count() == 1
+    body = followed.content.decode()
+    assert "Nothing was started." in body
+    assert "\u201cRunning repo\u201d" in body

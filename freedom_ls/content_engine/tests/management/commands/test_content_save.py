@@ -6,6 +6,7 @@ import io
 import re
 import shutil
 import tempfile
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, time
@@ -24,7 +25,7 @@ from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.db import IntegrityError, connection
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Model
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
@@ -67,6 +68,7 @@ from freedom_ls.content_engine.models import (
     ContentOwnership,
     ContentRepo,
     ContentSave,
+    ContentSaveLock,
     ContentSaveSource,
     Course,
     CourseCategory,
@@ -8550,3 +8552,47 @@ def test_save_run_reports_each_row_once_as_created_updated_retired_or_unretired(
     assert (
         "Retired: 1 (Activity 1). Un-retired: 1 (Topic 1)." in capsys.readouterr().out
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_save_waits_while_another_save_on_the_site_holds_the_lock(
+    site, mock_site_context
+) -> None:
+    # Arrange
+    lock_held = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+
+    def hold_the_lock() -> None:
+        try:
+            with transaction.atomic():
+                ContentSaveLock.objects.bulk_create(
+                    [ContentSaveLock(site=site)], ignore_conflicts=True
+                )
+                ContentSaveLock.objects.select_for_update().get(site=site)
+                lock_held.set()
+                release.wait(timeout=10)
+        finally:
+            connection.close()
+
+    def second_save() -> None:
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                save_content_to_db(Path(tmpdir), site.name)
+            finished.set()
+        finally:
+            connection.close()
+
+    holder = threading.Thread(target=hold_the_lock)
+    holder.start()
+    assert lock_held.wait(timeout=10)
+    saver = threading.Thread(target=second_save)
+    # Act
+    saver.start()
+    finished_while_held = finished.wait(timeout=1)
+    release.set()
+    holder.join(timeout=10)
+    saver.join(timeout=10)
+    # Assert
+    assert not finished_while_held
+    assert finished.is_set()

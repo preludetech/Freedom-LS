@@ -1,3 +1,4 @@
+from django.contrib.sites.models import Site
 from django.db import models
 from django.utils import timezone
 
@@ -53,3 +54,20 @@ class ContentSaveSource(models.Model):
 
     def __str__(self) -> str:
         return f"{self.repo_path or '.'} at {self.commit[:8]}"
+
+
+class ContentSaveLock(models.Model):
+    """One row per site, locked by every save so saves on a site run one at a time.
+
+    Nothing else uses this row, so the lock never waits on unrelated work: the Site
+    row itself is locked by deactivate_site_role in web requests. It is not
+    site-aware: it is keyed by its Site, never read through a request and never
+    listed.
+    """
+
+    site = models.OneToOneField(
+        Site, on_delete=models.CASCADE, primary_key=True, related_name="+"
+    )
+
+    def __str__(self) -> str:
+        return f"Content save lock for site {self.site_id}"

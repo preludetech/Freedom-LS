@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 from unfold.widgets import UnfoldAdminTextInputWidget, UnfoldBooleanWidget
 
 from django import forms
+from django.contrib import messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
@@ -14,7 +15,10 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
-from freedom_ls.content_engine.content_repo_saves import start_content_repo_save
+from freedom_ls.content_engine.content_repo_saves import (
+    in_flight_save,
+    start_content_repo_save,
+)
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.site_aware_models.admin import admin_page_context
 
@@ -90,16 +94,20 @@ def save_content_view(
     )
     if request.method == "POST" and form.is_valid():
         branch = form.cleaned_data["branch"]
-        start_content_repo_save(
+        save = start_content_repo_save(
             repo,
             branch,
             allow_course_retire=form.cleaned_data["allow_course_retire"],
             requested_by=cast("User", request.user),
         )
-        model_admin.message_user(
-            request,
-            f"The save of {branch} has started. Its outcome shows in the Saves list below.",
-        )
+        if save is None:
+            _warn_save_in_flight(request, repo, model_admin)
+        else:
+            model_admin.message_user(
+                request,
+                f"The save of {branch} has started. Its outcome shows in the Saves "
+                "list below.",
+            )
         return redirect(_change_url(repo))
     return TemplateResponse(
         request,
@@ -112,6 +120,23 @@ def save_content_view(
             **admin_page_context(request, model_admin, "Save content"),
         },
         status=422 if form.errors else 200,
+    )
+
+
+def _warn_save_in_flight(
+    request: HttpRequest, repo: ContentRepo, model_admin: ContentRepoAdmin
+) -> None:
+    other = in_flight_save(repo.site)
+    which = (
+        f"A save from the \u201c{other.content_repo.name}\u201d repo is"
+        if other
+        else "A save is"
+    )
+    model_admin.message_user(
+        request,
+        f"Nothing was started. {which} already running on this site. "
+        "Wait for it to finish, then save again.",
+        level=messages.WARNING,
     )
 
 

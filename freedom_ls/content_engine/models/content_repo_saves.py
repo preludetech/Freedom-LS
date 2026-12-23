@@ -49,6 +49,13 @@ class ContentRepoSave(SiteAwareModel):
 
     class Meta:
         ordering = ["-requested_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site"],
+                condition=models.Q(status__in=["pending", "running"]),
+                name="one_inflight_content_repo_save_per_site",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.content_repo.name}: {self.branch}"

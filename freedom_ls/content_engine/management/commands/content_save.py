@@ -76,6 +76,7 @@ from freedom_ls.content_engine.models import (
     ContentOwnership,
     ContentRepo,
     ContentSave,
+    ContentSaveLock,
     ContentSaveSource,
     Course,
     CourseCategory,
@@ -2325,6 +2326,11 @@ def _write_sources(
     lines that report what was removed and the ledger of what was retired."""
     if isinstance(site, str):
         site = Site.objects.get(name=site)
+    # ignore_conflicts: two first saves on a site may insert at once.
+    ContentSaveLock.objects.bulk_create(
+        [ContentSaveLock(site=site)], ignore_conflicts=True
+    )
+    ContentSaveLock.objects.select_for_update().get(site=site)
     if content_repo is not None and content_repo.site_id != site.pk:
         raise CommandError(
             _refusal(

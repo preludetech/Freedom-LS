@@ -1,7 +1,7 @@
 from .articles import Article, ArticleVisibility
 from .content_repo_saves import ContentRepoSave
 from .content_repos import ContentOwnership, ContentRepo
-from .content_saves import ContentSave, ContentSaveSource
+from .content_saves import ContentSave, ContentSaveLock, ContentSaveSource
 from .courses import (
     ContentCollectionItem,
     Course,
@@ -27,6 +27,7 @@ __all__ = [
     "ContentRepo",
     "ContentRepoSave",
     "ContentSave",
+    "ContentSaveLock",
     "ContentSaveSource",
     "Course",
     "CourseAudience",
