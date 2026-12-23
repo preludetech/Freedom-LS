@@ -9,6 +9,10 @@
                         <th class="px-3 py-2 font-semibold">Branch</th>
                         <th class="px-3 py-2 font-semibold">Commit</th>
                         <th class="px-3 py-2 font-semibold">Status</th>
+                        <th class="px-3 py-2 font-semibold">Created</th>
+                        <th class="px-3 py-2 font-semibold">Updated</th>
+                        <th class="px-3 py-2 font-semibold">Retired</th>
+                        <th class="px-3 py-2 font-semibold">Un-retired</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -29,11 +33,23 @@
                                     {% include "unfold/helpers/label.html" with text=save.get_status_display %}
                                 {% endif %}
                             </td>
+                            {% if save.status == "succeeded" %}
+                                <td class="px-3 py-2">{{ save.created_count }}</td>
+                                <td class="px-3 py-2">{{ save.updated_count }}</td>
+                                <td class="px-3 py-2">{{ save.retired_count }}</td>
+                                <td class="px-3 py-2">{{ save.unretired_count }}</td>
+                            {% else %}
+                                <td class="px-3 py-2">—</td>
+                                <td class="px-3 py-2">—</td>
+                                <td class="px-3 py-2">—</td>
+                                <td class="px-3 py-2">—</td>
+                            {% endif %}
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        <p class="mt-2 text-sm">“Updated” counts everything already on the site that this branch still holds, whether or not it changed.</p>
     {% else %}
         <p>This repo has not been saved yet.</p>
     {% endif %}

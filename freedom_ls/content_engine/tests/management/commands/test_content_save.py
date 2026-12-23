@@ -41,6 +41,7 @@ from freedom_ls.content_engine.image_cache import CACHE_DIR_NAME, ImageCache
 from freedom_ls.content_engine.images import ImageEncodeDecision, ImageEncodeStatus
 from freedom_ls.content_engine.management.commands.content_save import (
     PreservingDumper,
+    SaveCounts,
     SourceCommit,
     _format_bytes,
     _format_image_decision_line,
@@ -8512,3 +8513,40 @@ def test_save_content_to_db_accepts_a_site_as_well_as_its_name(
     out = capsys.readouterr().out
     assert out.count(f"✓ Successfully saved all content for site: {site.name}") == 2
     assert Topic.objects.filter(title="A Topic").count() == 1
+
+
+NEW_TOPIC_UUID = "30000000-0000-0000-0000-0000000000a1"
+
+
+@pytest.mark.django_db
+def test_save_run_reports_each_row_once_as_created_updated_retired_or_unretired(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Arrange
+    # MEDIA_ROOT is tmp_path, so the source sits in a folder of its own.
+    source = tmp_path / "source"
+    source.mkdir()
+    _write_source_with_one_of_each(source)
+    first = save_content_to_db(source, site.name, retire_missing=True)
+    _remove_path("loose_topic.md")(source)
+    save_content_to_db(source, site.name, retire_missing=True)
+    _write_topic(source, "loose_topic.md", "Loose topic", LOOSE_TOPIC_UUID)
+    _write_topic(source, "new_topic.md", "New topic", NEW_TOPIC_UUID)
+    _remove_path("loose_activity.md")(source)
+    capsys.readouterr()
+    # Act
+    counts = save_content_to_db(source, site.name, retire_missing=True)
+    # Assert
+    everything_at_first = first.created
+    assert counts == SaveCounts(
+        created=1,
+        updated=everything_at_first - 2,
+        retired=1,
+        unretired=1,
+    )
+    assert (
+        "Retired: 1 (Activity 1). Un-retired: 1 (Topic 1)." in capsys.readouterr().out
+    )

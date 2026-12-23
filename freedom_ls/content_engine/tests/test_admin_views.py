@@ -151,3 +151,33 @@ def test_another_sites_repo_is_a_404_on_both_custom_urls(
     # Act / Assert
     assert staff_client.get(_save_url(repo)).status_code == 404
     assert staff_client.get(_region_url(repo)).status_code == 404
+
+
+def test_the_list_shows_the_counts_of_a_succeeded_save_and_dashes_for_others(
+    staff_client: Client,
+) -> None:
+    # Arrange
+    repo = ContentRepoFactory()
+    ContentRepoSaveFactory(
+        content_repo=repo,
+        status=ContentRepoSave.Status.SUCCEEDED,
+        created_count=11,
+        updated_count=22,
+        retired_count=33,
+        unretired_count=44,
+    )
+    ContentRepoSaveFactory(
+        content_repo=repo,
+        status=ContentRepoSave.Status.FAILED,
+        requested_by=UserFactory(),
+    )
+    # Act
+    response = staff_client.get(_region_url(repo))
+    # Assert
+    body = response.content.decode()
+    for count in ("11", "22", "33", "44"):
+        assert f">{count}</td>" in body
+    # The failed save's four count cells; its requester is set and the succeeded
+    # save's "By" cell is the only other dash.
+    assert body.count(">—</td>") == 4 + 1
+    assert "“Updated” counts everything already on the site" in body

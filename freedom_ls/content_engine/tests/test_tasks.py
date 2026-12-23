@@ -77,3 +77,21 @@ def test_save_content_repo_ignores_a_save_that_is_not_pending(
     save.refresh_from_db()
     assert save.status == status
     assert _owned_topics(content_repo) == []
+
+
+def test_save_content_repo_records_what_the_save_changed(
+    local_content_repo: tuple[ContentRepo, Path],
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    save = _start(content_repo)
+    # Act
+    save_content_repo(str(save.pk), content_repo.site_id)
+    # Assert
+    save.refresh_from_db()
+    assert (
+        save.created_count,
+        save.updated_count,
+        save.retired_count,
+        save.unretired_count,
+    ) == (1, 0, 0, 0)

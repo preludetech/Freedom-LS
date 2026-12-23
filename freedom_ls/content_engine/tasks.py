@@ -44,7 +44,7 @@ def save_content_repo(save_id: str, site_id: int) -> None:
         token = SecretToken(repo.token) if repo.token else None
         clone = clone_branch(repo.clone_url, save.branch, token, Path(tmp) / "repo")
         _update_running(save_id, site_id, commit=clone.commit)
-        save_committed_content(
+        counts = save_committed_content(
             [str(clone.path / repo.content_path)],
             repo.site,
             generate_uuids=False,
@@ -52,7 +52,14 @@ def save_content_repo(save_id: str, site_id: int) -> None:
             content_repo=repo,
         )
     _update_running(
-        save_id, site_id, status=Status.SUCCEEDED, finished_at=timezone.now()
+        save_id,
+        site_id,
+        status=Status.SUCCEEDED,
+        finished_at=timezone.now(),
+        created_count=counts.created,
+        updated_count=counts.updated,
+        retired_count=counts.retired,
+        unretired_count=counts.unretired,
     )
 
 

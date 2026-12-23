@@ -155,6 +155,9 @@ class _RunLedger:
     retired_before: dict[type[Model], set[Hashable]] = field(
         default_factory=lambda: defaultdict(set)
     )
+    existed_before: dict[type[Model], set[Hashable]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
     question_versions: list[tuple[FormQuestion, SavedQuestionVersion]] = field(
         default_factory=list
     )
@@ -165,6 +168,33 @@ class _RunLedger:
     def unretired(self, model: type[Model]) -> set[Hashable]:
         """Rows that were retired before the run and are in the source again."""
         return self.seen[model] & self.retired_before[model]
+
+
+@dataclass(frozen=True)
+class SaveCounts:
+    """How many rows a save created, rewrote, retired and brought back."""
+
+    created: int
+    updated: int
+    retired: int
+    unretired: int
+
+
+def _save_counts(ledger: _RunLedger) -> SaveCounts:
+    """Each row in the source counts once: new, back from retirement, or already live.
+
+    Every existing row is rewritten, so "updated" includes rows that did not change.
+    """
+    created = updated = retired = unretired = 0
+    for model in RETIRABLE_MODELS:
+        seen = ledger.seen[model]
+        created += len(seen - ledger.existed_before[model])
+        updated += len(
+            (seen & ledger.existed_before[model]) - ledger.retired_before[model]
+        )
+        retired += len(ledger.retired[model])
+        unretired += len(ledger.unretired(model))
+    return SaveCounts(created, updated, retired, unretired)
 
 
 @dataclass(frozen=True)
@@ -2125,7 +2155,7 @@ def save_content_to_db(
     retire_missing: bool = False,
     allow_course_retire: bool = False,
     content_repo: ContentRepo | None = None,
-) -> None:
+) -> SaveCounts:
     """Scan through all validated files of every source path and save them as one.
 
     Every source path is parsed and checked before the first write. With
@@ -2138,7 +2168,8 @@ def save_content_to_db(
     A run that would retire a course is refused unless `allow_course_retire=True`,
     because retiring a course closes it to every learner. A save with a
     `content_repo` owns every row it writes and retires only that repo's missing
-    rows, leaving the site's other content alone.
+    rows, leaving the site's other content alone. Returns what the save created,
+    rewrote, retired and un-retired.
     """
     # Printed only once the load's transaction is over, so a load that rolls back,
     # at its commit included, has reported no removal and no success.
@@ -2167,6 +2198,7 @@ def save_content_to_db(
     )
     summary = f"Images: {len(image_statuses)} seen"
     click.echo(f"{summary} ({per_status})." if per_status else f"{summary}.")
+    return _save_counts(result.ledger)
 
 
 def _claim_rows(site: Site, content_repo: ContentRepo, ledger: _RunLedger) -> None:
@@ -2280,8 +2312,17 @@ def _write_sources(
 
     run_time = timezone.now()
     ledger = _RunLedger()
+    # The upsert clears retired_at and overwrites rows, so both are read before the
+    # first write.
+    ledger.existed_before = {
+        model: set(
+            model._base_manager.filter(site=site).values_list(
+                _key_field(model), flat=True
+            )
+        )
+        for model in RETIRABLE_MODELS
+    }
     if retire_missing:
-        # The upsert clears retired_at, so rows that come back must be read first.
         ledger.retired_before = {
             model: set(
                 model._base_manager.filter(
@@ -2707,7 +2748,7 @@ def save_committed_content(
     generate_uuids: bool,
     allow_course_retire: bool,
     content_repo: ContentRepo | None,
-) -> None:
+) -> SaveCounts:
     """Check committed source paths and save them as one save that retires what is missing."""
     ignores = check_source_paths(paths)
     source_commits = check_committed(paths, ignores)
@@ -2724,7 +2765,7 @@ def save_committed_content(
     logger.info("Validation complete!")
 
     logger.info("Saving to database...")
-    save_content_to_db(
+    return save_content_to_db(
         paths,
         site,
         generate_uuids=generate_uuids,
