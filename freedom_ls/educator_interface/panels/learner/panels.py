@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
@@ -13,6 +13,7 @@ from panel_framework.panels import InstanceDetailsPanel, Panel
 from django.http import HttpRequest
 from django.utils import timezone
 
+from freedom_ls.accounts.account_setup import is_pending
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.events import (
@@ -54,8 +55,13 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     CHANGE_LEARNER,
+    account_has_system_access,
+    account_used_elsewhere,
     available_to_organisation_expression,
     learner_status,
+    may_change_any_account,
+    may_change_learner_email,
+    may_edit_learner_name,
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import inactive_registrations_for_learner
@@ -64,11 +70,50 @@ from freedom_ls.reports.gather import (
     gather_learner_course_details,
 )
 
+if TYPE_CHECKING:
+    from freedom_ls.learner_management.queries import RequestUser
+
 __all__ = [
     "LearnerAccountPanel",
     "LearnerCoursesPanel",
     "LearnerDetailsPanel",
+    "account_note",
 ]
+
+NOT_SET_UP = "They have not set up their account yet."
+USED_ELSEWHERE_NAME = (
+    "This account is also used elsewhere. Ask a site admin to change its name."
+)
+USED_ELSEWHERE_BOTH = (
+    "This account is also used elsewhere. Ask a site admin to change its name or email."
+)
+STAFF_ROLE_EMAIL = (
+    "This account has a staff role. Ask a site admin to change its email."
+)
+SYSTEM_ACCESS_BOTH = (
+    "This account has system access. Ask a site admin to change its name. "
+    "Only a superuser can change its email."
+)
+SYSTEM_ACCESS_EMAIL = (
+    "This account has system access. Only a superuser can change its email."
+)
+
+
+def account_note(learner: Learner, viewer: RequestUser) -> str:
+    """What the Account card tells `viewer` about changing the learner's
+    account: that it is not set up, or who to ask for what they cannot change.
+    "" when there is nothing of the sort to say."""
+    if not is_pending(learner.user):
+        return "" if may_edit_learner_name(viewer, learner) else USED_ELSEWHERE_NAME
+    if may_change_learner_email(viewer, learner):
+        return NOT_SET_UP
+    if account_has_system_access(learner):
+        if may_change_any_account(viewer, learner):
+            return SYSTEM_ACCESS_EMAIL
+        return SYSTEM_ACCESS_BOTH
+    if account_used_elsewhere(learner):
+        return USED_ELSEWHERE_BOTH
+    return STAFF_ROLE_EMAIL
 
 
 class LearnerDetailsPanel(InstanceDetailsPanel):
@@ -87,9 +132,10 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
 
 
 class LearnerAccountPanel(Panel):
-    """The learner's account: whether it is set up and active, with Resend
-    setup email, Change email and Deactivate or Reactivate in the footer.
-    Shown to anyone who may take one of those actions."""
+    """The learner's account: whether it is set up and active, and who can
+    change it, with Resend setup email, Change email and Deactivate or
+    Reactivate in the footer. Shown to anyone who may take one of those
+    actions."""
 
     model = Learner
     title = "Account"
@@ -111,6 +157,7 @@ class LearnerAccountPanel(Panel):
         context = super().get_context_data()
         context["learner"] = learner
         context["status"] = learner_status(learner)
+        context["account_note"] = account_note(learner, self.request.user)
         return context
 
 

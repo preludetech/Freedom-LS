@@ -37,13 +37,21 @@ from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     FAILED_QUIZ_REASON,
     IDLE_REASON,
+    _change_email_url,
+    _edit_name_url,
     _get_document,
     _interface_url,
     _learner_page,
+    _named_learner,
     _org_admin,
+    _pending_learner,
     _region_text,
     _shared_and_own_course_world,
     _shared_by_notes,
+    _staff_pending_learner,
+    _system_pending_learner,
+    _used_elsewhere_learner,
+    _viewer,
     cohort_with_idle_and_failed_learners,
     organisation_admin_viewer,
 )
@@ -1495,3 +1503,205 @@ class TestRowsHoldAtMostOneButton:
         (row,) = _rows(logged_in_client(viewer), learner)
 
         assert bool(row.cssselect("a[data-testid='learner-course-link']")) is linked
+
+
+# the Account card
+
+
+def _account_paragraphs(client: Client, learner: Learner) -> list[str]:
+    document = _learner_page(client, learner, "settings")
+    (account,) = document.cssselect("section[data-panel='account']")
+    return [" ".join(p.text_content().split()) for p in account.cssselect("p")]
+
+
+def _pending_used_elsewhere_learner(organisation: Organisation) -> Learner:
+    learner = _pending_learner(organisation)
+    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
+    return learner
+
+
+def _inactive(learner: Learner) -> Learner:
+    learner.is_active = False
+    learner.save(update_fields=["is_active"])
+    return learner
+
+
+def _inactive_pending_learner(organisation: Organisation) -> Learner:
+    return _inactive(_pending_learner(organisation))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_learner", "viewer", "words"),
+    [
+        (
+            _pending_learner,
+            "organisation_admin",
+            "They have not set up their account yet.",
+        ),
+        (
+            _inactive_pending_learner,
+            "organisation_admin",
+            "They have not set up their account yet.",
+        ),
+        (
+            _pending_used_elsewhere_learner,
+            "organisation_admin",
+            "This account is also used elsewhere. "
+            "Ask a site admin to change its name or email.",
+        ),
+        (
+            _staff_pending_learner,
+            "organisation_admin",
+            "This account has a staff role. Ask a site admin to change its email.",
+        ),
+        (
+            _system_pending_learner,
+            "organisation_admin",
+            "This account has system access. Ask a site admin to change its name. "
+            "Only a superuser can change its email.",
+        ),
+        (
+            _system_pending_learner,
+            "site_admin",
+            "This account has system access. Only a superuser can change its email.",
+        ),
+        (
+            _used_elsewhere_learner,
+            "organisation_admin",
+            "This account is also used elsewhere. Ask a site admin to change its name.",
+        ),
+    ],
+)
+def test_the_account_card_says_what_the_viewer_can_change_and_who_to_ask(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    make_learner: Callable[[Organisation], Learner],
+    viewer: str,
+    words: str,
+):
+    organisation = OrganisationFactory()
+    learner = make_learner(organisation)
+    client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
+
+    paragraphs = _account_paragraphs(client, learner)
+
+    assert paragraphs == [words]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_learner", "viewer"),
+    [
+        (_named_learner, "organisation_admin"),
+        (_used_elsewhere_learner, "site_admin"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("is_active", "words"),
+    [
+        (
+            True,
+            "Deactivating Ada Lovelace stops their access to this organisation's "
+            "courses. Their progress is kept.",
+        ),
+        (
+            False,
+            "Ada Lovelace is inactive. Reactivating restores their access to this "
+            "organisation's courses.",
+        ),
+    ],
+)
+def test_the_account_card_of_a_set_up_account_describes_its_active_state(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    make_learner: Callable[[Organisation], Learner],
+    viewer: str,
+    is_active: bool,
+    words: str,
+):
+    organisation = OrganisationFactory()
+    learner = make_learner(organisation)
+    if not is_active:
+        _inactive(learner)
+    client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
+
+    paragraphs = _account_paragraphs(client, learner)
+
+    assert paragraphs == [words]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_learner", "viewer", "action_url", "advice", "refusal"),
+    [
+        (
+            _pending_used_elsewhere_learner,
+            "organisation_admin",
+            _edit_name_url,
+            "Ask a site admin to change its name or email.",
+            "Ask a site admin.",
+        ),
+        (
+            _pending_used_elsewhere_learner,
+            "organisation_admin",
+            _change_email_url,
+            "Ask a site admin to change its name or email.",
+            "Ask a site admin.",
+        ),
+        (
+            _staff_pending_learner,
+            "organisation_admin",
+            _change_email_url,
+            "Ask a site admin to change its email.",
+            "Ask a site admin.",
+        ),
+        (
+            _system_pending_learner,
+            "organisation_admin",
+            _edit_name_url,
+            "Ask a site admin to change its name.",
+            "Ask a site admin.",
+        ),
+        (
+            _system_pending_learner,
+            "organisation_admin",
+            _change_email_url,
+            "Only a superuser can change its email.",
+            "Ask a superuser.",
+        ),
+        (
+            _system_pending_learner,
+            "site_admin",
+            _change_email_url,
+            "Only a superuser can change its email.",
+            "Ask a superuser.",
+        ),
+        (
+            _used_elsewhere_learner,
+            "organisation_admin",
+            _edit_name_url,
+            "Ask a site admin to change its name.",
+            "Ask a site admin.",
+        ),
+    ],
+)
+def test_the_account_card_and_the_refusal_name_the_same_person(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+    make_learner: Callable[[Organisation], Learner],
+    viewer: str,
+    action_url: Callable[[Organisation, Learner], str],
+    advice: str,
+    refusal: str,
+):
+    organisation = OrganisationFactory()
+    learner = make_learner(organisation)
+    client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
+
+    (card,) = _account_paragraphs(client, learner)
+    response = client.get(action_url(organisation, learner), HTTP_HX_REQUEST="true")
+
+    assert advice in card
+    assert response.status_code == 403
+    assert refusal in response.content.decode()

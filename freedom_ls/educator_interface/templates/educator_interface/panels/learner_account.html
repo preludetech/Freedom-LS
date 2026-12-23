@@ -1,19 +1,19 @@
 {% extends "panel_framework/panels/panel.html" %}
 {% comment %}
-The learner's account: whether it is set up and active. Context: learner and
-status (a LearnerStatus). Resend setup email and Deactivate or Reactivate
-render in the card footer from the panel base.
+The learner's account: whether it is set up and active, and who can change it.
+Context: learner, status (a LearnerStatus) and account_note, which replaces the
+card's other text when it is not empty. The actions render in the card footer
+from the panel base.
 {% endcomment %}
 
 {% block panel_body %}
     <div class="space-y-3 text-sm">
-        {% if status == "inactive" %}
+        {% if account_note %}
+            <p>{{ account_note }}</p>
+        {% elif status == "inactive" %}
             <p>{{ learner.user.display_name }} is inactive. Reactivating restores their access to this organisation's courses.</p>
         {% else %}
             <p>Deactivating {{ learner.user.display_name }} stops their access to this organisation's courses. Their progress is kept.</p>
-            {% if status == "pending" %}
-                <p>They have not set up their account yet. The setup email can be sent again.</p>
-            {% endif %}
         {% endif %}
     </div>
 {% endblock panel_body %}

@@ -51,6 +51,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
+    StaffMemberFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -1193,3 +1194,40 @@ def _export_content_comments(
         [dict(zip(header, row, strict=True)) for row in rows],
         response["Content-Disposition"],
     )
+
+
+def _used_elsewhere_learner(organisation: Organisation) -> Learner:
+    learner = _named_learner(organisation)
+    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
+    return learner
+
+
+def _staff_pending_learner(organisation: Organisation) -> Learner:
+    learner = _pending_learner(organisation)
+    StaffMemberFactory(user=learner.user, organisation=organisation)
+    return learner
+
+
+def _system_pending_learner(organisation: Organisation) -> Learner:
+    learner = _pending_learner(organisation)
+    learner.user.is_staff = True
+    learner.user.save(update_fields=["is_staff"])
+    return learner
+
+
+def _viewer(
+    kind: str,
+    site: Site,
+    organisation: Organisation,
+    learner: Learner,
+    logged_in_client: Callable[[User], Client],
+) -> Client:
+    if kind == "superuser":
+        return logged_in_client(UserFactory(superuser=True))
+    if kind == "site_admin":
+        return _site_admin_client(site, logged_in_client)
+    if kind == "organisation_admin":
+        return logged_in_client(_organisation_admin_on(organisation))
+    cohort = _cohort(organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    return logged_in_client(_cohort_admin_on(organisation, cohort))

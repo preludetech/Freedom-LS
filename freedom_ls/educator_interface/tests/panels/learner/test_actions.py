@@ -76,6 +76,10 @@ from freedom_ls.educator_interface.tests.helpers import (
     _RolledBackError,
     _row_details,
     _site_admin_client,
+    _staff_pending_learner,
+    _system_pending_learner,
+    _used_elsewhere_learner,
+    _viewer,
     course_per_reach_row,
 )
 from freedom_ls.learner_management.factories import (
@@ -84,7 +88,6 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
-    StaffMemberFactory,
 )
 from freedom_ls.learner_management.learner_actions import (
     AccountChangeNotPermitted,
@@ -148,12 +151,6 @@ def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
 
 
 # edit a learner's name
-
-
-def _used_elsewhere_learner(organisation: Organisation) -> Learner:
-    learner = _named_learner(organisation)
-    LearnerFactory(user=learner.user, organisation=OrganisationFactory())
-    return learner
 
 
 @pytest.mark.django_db
@@ -357,37 +354,6 @@ def _email_dialog_text(response: HttpResponse) -> str:
     return " ".join(
         lxml.html.fromstring(response.content.decode()).text_content().split()
     )
-
-
-def _staff_pending_learner(organisation: Organisation) -> Learner:
-    learner = _pending_learner(organisation)
-    StaffMemberFactory(user=learner.user, organisation=organisation)
-    return learner
-
-
-def _system_pending_learner(organisation: Organisation) -> Learner:
-    learner = _pending_learner(organisation)
-    learner.user.is_staff = True
-    learner.user.save(update_fields=["is_staff"])
-    return learner
-
-
-def _viewer(
-    kind: str,
-    site: Site,
-    organisation: Organisation,
-    learner: Learner,
-    logged_in_client: Callable[[User], Client],
-) -> Client:
-    if kind == "superuser":
-        return logged_in_client(UserFactory(superuser=True))
-    if kind == "site_admin":
-        return _site_admin_client(site, logged_in_client)
-    if kind == "organisation_admin":
-        return logged_in_client(_organisation_admin_on(organisation))
-    cohort = _cohort(organisation)
-    CohortMembershipFactory(cohort=cohort, learner=learner)
-    return logged_in_client(_cohort_admin_on(organisation, cohort))
 
 
 @pytest.mark.django_db
