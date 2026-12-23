@@ -38,6 +38,8 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
 LONG_TARGET_LABEL = "Quiz with a very long title about extra attempts, extra attempts"
+# No space to wrap at, so it sets the Target column's minimum width.
+UNBROKEN_TARGET_LABEL = "learnfirstclasstraining.example.com"
 LONG_LEARNER_NAME = "Bartholomew Montgomery-Featherstonehaugh"
 TWO_PERSON_LABEL = "Two-person entry"
 SHORT_LEARNER_NAME = "Ada Lovelace"
@@ -53,7 +55,12 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
     organisation: Organisation = OrganisationFactory(name="Org A")
     grantor = LearnerFactory(user__superuser=True, user__email="demodev@email.com").user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
-    AuditLogEntryFactory(target=organisation, actor=grantor, action="cohort.created")
+    AuditLogEntryFactory(
+        target=organisation,
+        actor=grantor,
+        action="cohort.created",
+        target_label=UNBROKEN_TARGET_LABEL,
+    )
     AuditLogEntryFactory(
         target=organisation,
         actor=grantor,

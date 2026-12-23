@@ -419,7 +419,9 @@ class TargetedAuditLogEntryTable(AuditLogEntryTable):
             template_name="educator_interface/data-table-cells/audit_target.html",
             sortable=True,
             sort_field="target_label",
-            cell_class="min-w-48 py-2",
+            # A label with no spaces, such as a domain, breaks rather than
+            # widening the table past its wrapper.
+            cell_class="min-w-48 wrap-anywhere py-2",
         )
         return [when, who, what, target]
 
