@@ -1505,9 +1505,6 @@ class TestRowsHoldAtMostOneButton:
         assert bool(row.cssselect("a[data-testid='learner-course-link']")) is linked
 
 
-# the Account card
-
-
 def _account_paragraphs(client: Client, learner: Learner) -> list[str]:
     document = _learner_page(client, learner, "settings")
     (account,) = document.cssselect("section[data-panel='account']")
@@ -1520,14 +1517,14 @@ def _pending_used_elsewhere_learner(organisation: Organisation) -> Learner:
     return learner
 
 
-def _inactive(learner: Learner) -> Learner:
-    learner.is_active = False
+def _set_active(learner: Learner, is_active: bool) -> Learner:
+    learner.is_active = is_active
     learner.save(update_fields=["is_active"])
     return learner
 
 
 def _inactive_pending_learner(organisation: Organisation) -> Learner:
-    return _inactive(_pending_learner(organisation))
+    return _set_active(_pending_learner(organisation), is_active=False)
 
 
 @pytest.mark.django_db
@@ -1622,8 +1619,7 @@ def test_the_account_card_of_a_set_up_account_describes_its_active_state(
 ):
     organisation = OrganisationFactory()
     learner = make_learner(organisation)
-    if not is_active:
-        _inactive(learner)
+    _set_active(learner, is_active)
     client = _viewer(viewer, mock_site_context, organisation, learner, logged_in_client)
 
     paragraphs = _account_paragraphs(client, learner)
