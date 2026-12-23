@@ -46,7 +46,7 @@ The three `update_*` commands (`update_upgrade_notes`, `update_product_docs`,
 `update_claude_plugin_fls_content`) run as hooks of `/sdd:document`: `## Documentation Hooks` in
 `.claude/sdd/config.md` names them as skills (`fls-dev:update_upgrade_notes`, …), after
 `ds:app_map`. They stay runnable alone. They produce the upgrade notes for downstream projects, the
-six operator and integrator docs under `docs/product/`, and the sync of the course-author plugin.
+five agent docs under `docs/product/`, and the sync of the course-author plugin.
 
 `/fls-dev:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions,
 the `.claude/fls-dev/` config, the `.gitignore` line) and then follows `resources/init_steps.md`:
