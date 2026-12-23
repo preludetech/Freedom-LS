@@ -84,6 +84,12 @@ def test_clone_url_that_is_not_plain_https_is_refused_without_repeating_the_cred
     assert "s3cret-token" not in message
 
 
+def test_clone_url_with_an_out_of_range_port_is_refused():
+    message = _clone_url_error("https://git.example.com:99999/org/repo.git")
+
+    assert message == "Enter a valid URL."
+
+
 @pytest.mark.parametrize("path", ["", "content", "a/b"])
 def test_content_path_inside_the_repo_passes(path: str):
     ContentRepo._meta.get_field("content_path").run_validators(path)

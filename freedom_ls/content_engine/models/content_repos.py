@@ -16,6 +16,7 @@ def validate_clone_url(value: str) -> None:
     # The messages never repeat the value: it may hold a token.
     try:
         parts = urlsplit(value)
+        _ = parts.port  # parsed on access; out of range or not a number raises
     except ValueError as error:
         raise ValidationError("Enter a valid URL.") from error
     if parts.scheme != "https":

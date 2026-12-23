@@ -1,8 +1,11 @@
-<section class="mt-8" id="content-repo-saves-section">
-    <h2 class="font-semibold text-important text-lg">Saves</h2>
-    <p class="mt-1 text-sm">The newest 20 saves of this repo, newest first.</p>
-    {% include "admin/content_engine/contentrepo/save_status.html" %}
-    <div class="mt-4">
-        {% include "admin/content_engine/contentrepo/saves_region.html" %}
-    </div>
-</section>
+{% comment %}The add page includes this too, where there is no repo to list saves of.{% endcomment %}
+{% if region_url %}
+    <section class="mt-8" id="content-repo-saves-section">
+        <h2 class="font-semibold text-important text-lg">Saves</h2>
+        <p class="mt-1 text-sm">The newest 20 saves of this repo, newest first.</p>
+        {% include "admin/content_engine/contentrepo/save_status.html" %}
+        <div class="mt-4">
+            {% include "admin/content_engine/contentrepo/saves_region.html" %}
+        </div>
+    </section>
+{% endif %}

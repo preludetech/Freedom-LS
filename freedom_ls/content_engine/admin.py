@@ -96,7 +96,14 @@ class ContentRepoForm(ConstraintValidationFormMixin):
             return new
         stored = self.instance.token or ""
         clone_url = self.cleaned_data.get("clone_url")
-        if stored and clone_url and _host(clone_url) != _host(self.instance.clone_url):
+        if not stored or not clone_url:
+            return stored
+        try:
+            new_host = _host(clone_url)
+        except ValueError:
+            # Model validation runs after this and reports the URL.
+            return stored
+        if new_host != _host(self.instance.clone_url):
             # The stored token would otherwise be sent to whatever host the URL now names.
             self.token_removed = True
             return ""

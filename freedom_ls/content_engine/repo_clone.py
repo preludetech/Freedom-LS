@@ -95,8 +95,36 @@ def refuse_unsafe_source(clone_url: str) -> None:
         raise CloneError(UNREACHABLE) from None
 
 
+class _NamedHostPool(urllib3.HTTPSConnectionPool):
+    """A pool for one host name that connects to an address of that host."""
+
+    def is_same_host(self, url: str) -> bool:
+        # urllib3 drops the Authorization header on a redirect to another host, and
+        # would compare the redirect's host name with this pool's address.
+        if url.startswith("/"):
+            return True
+        parsed = parse_url(url)
+        return (parsed.scheme, parsed.host, parsed.port or 443) == (
+            self.scheme,
+            self.assert_hostname,
+            self.port,
+        )
+
+
 class _PublicHostsOnlyPoolManager(urllib3.PoolManager):
     """A pool manager that connects only to public addresses, on every redirect hop."""
+
+    def __init__(
+        self,
+        num_pools: int = 10,
+        headers: Mapping[str, str] | None = None,
+        **connection_pool_kw: object,
+    ) -> None:
+        super().__init__(num_pools, headers, **connection_pool_kw)
+        self.pool_classes_by_scheme = {
+            **self.pool_classes_by_scheme,
+            "https": _NamedHostPool,
+        }
 
     def urlopen(
         self, method: str, url: str, *args: object, **kw: object

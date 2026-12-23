@@ -283,6 +283,63 @@ def test_the_authorization_header_is_not_sent_to_another_origin(
     assert "authorization" not in sent[OTHER_ADDRESS]
 
 
+def _in_turn(
+    *responses: Callable[[], urllib3.BaseHTTPResponse],
+) -> Callable[[], urllib3.BaseHTTPResponse]:
+    remaining = iter(responses)
+    return lambda: next(remaining)()
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://example.com/repo.git/info/refs?service=git-upload-pack",
+        "https://EXAMPLE.com:443/repo.git/info/refs?service=git-upload-pack",
+        "/repo.git/info/refs?service=git-upload-pack",
+    ],
+    ids=["absolute", "default-port-spelled-out", "relative"],
+)
+def test_the_authorization_header_is_kept_on_a_redirect_to_the_same_origin(
+    settings, tmp_path: Path, location: str
+) -> None:
+    # Arrange
+    settings.DEBUG = False
+    pools = _Pools({PUBLIC_ADDRESS: _in_turn(_redirect_to(location), _not_found)})
+    # Act
+    with _remote(pools, {"example.com": PUBLIC_ADDRESS}):
+        _clone_with_token("https://example.com/repo", tmp_path / "clone")
+    # Assert
+    assert [headers.get("authorization") for _, headers in pools.requests] == [
+        pools.requests[0][1]["authorization"]
+    ] * 2
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://other.example/repo.git/info/refs",
+        "https://example.com:8443/repo.git/info/refs",
+    ],
+    ids=["another-name-on-the-same-address", "another-port"],
+)
+def test_the_authorization_header_is_dropped_on_another_origin_at_the_same_address(
+    settings, tmp_path: Path, location: str
+) -> None:
+    # Arrange
+    settings.DEBUG = False
+    pools = _Pools({PUBLIC_ADDRESS: _in_turn(_redirect_to(location), _not_found)})
+    # Act
+    with _remote(
+        pools, {"example.com": PUBLIC_ADDRESS, "other.example": PUBLIC_ADDRESS}
+    ):
+        _clone_with_token("https://example.com/repo.git", tmp_path / "clone")
+    # Assert
+    assert ["authorization" in headers for _, headers in pools.requests] == [
+        True,
+        False,
+    ]
+
+
 def test_a_host_that_times_out_is_unreachable_without_the_token(
     settings, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

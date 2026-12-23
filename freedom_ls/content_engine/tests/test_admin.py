@@ -366,6 +366,23 @@ def test_a_change_that_keeps_the_host_keeps_the_token(
 
 
 @pytest.mark.django_db
+def test_an_out_of_range_port_is_an_error_on_the_clone_url_field(
+    staff_client: Client,
+) -> None:
+    repo = ContentRepoFactory(token=STORED_TOKEN)
+
+    response = staff_client.post(
+        reverse(CHANGE_URL, args=[repo.pk]),
+        _form_data(clone_url="https://git.example.com:99999/org/algebra.git"),
+    )
+
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["clone_url"] == [
+        "Enter a valid URL."
+    ]
+
+
+@pytest.mark.django_db
 def test_a_new_token_with_a_new_host_is_stored(staff_client: Client) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
 

@@ -119,6 +119,16 @@ def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None
     assert "This repo has not been saved yet." in response.content.decode()
 
 
+def test_the_add_page_has_no_saves_section(staff_client: Client) -> None:
+    # Act
+    response = staff_client.get(
+        reverse("admin:freedom_ls_content_engine_contentrepo_add")
+    )
+    # Assert
+    assert response.status_code == 200
+    assert "content-repo-saves-section" not in response.content.decode()
+
+
 def test_a_view_only_user_sees_the_list_but_no_button(
     view_only_client: Client,
 ) -> None:
