@@ -26,7 +26,7 @@ right and this file needs fixing.
 | `Activity` | `topics.py` | Like a `Topic`, plus a difficulty `level`. Not currently used by FLS courses. |
 | `Form` | `form_engine/models.py` | A form or quiz, lives in the `form_engine` app. `FormPage`, `FormContent`, `FormQuestion`, `QuestionOption` hang off it. |
 | **question detail** (coined) | `content_engine` `view_course_questions` | Quiz question text, option text, which options are correct, wrong-option counts, and a learner's chosen options on a quiz question. Only holders of `view_course_questions` see it in the educator interface, and each view writes a `question.viewed` audit entry. A quiz is a `Form` whose `strategy` is `FormStrategy.QUIZ`. |
-| **question bank viewer** (coined) | `role_based_permissions/roles.py` | The organisation role `question_bank_viewer`, the only base role holding `view_course_questions`. It lets its holder see question detail. |
+| **question bank viewer** (coined) | `role_based_permissions/roles.py` | The organisation role `question_bank_viewer`, holding `view_course_questions` and nothing else. It lets its holder see question detail. |
 | **mark moderator** (coined) | `role_based_permissions/roles.py` | The organisation role `mark_moderator`. Holds `moderate_quiz_marks` and `view_course_questions`, and sees every learner and cohort in the organisation. Never "moderator" alone. |
 | `ContentCollectionItem` | `courses.py` | **The through model.** One row links a `collection` to a `child`, with an `order` and the placement's due keys (`due_date`, `due_time`, `due_days_after_registration`, `no_due_date`). |
 | `CoursePartChildDueDate` | `courses.py` | The due date one **part placement** sets for one child of its part. One row per (`part_collection_item`, `collection_item`). A part's own rows are shared by every course that places the part, so a value that differs per course lives here. |
@@ -39,6 +39,9 @@ right and this file needs fixing.
 | `File` | `files.py` | An uploaded file attached to content. |
 | `ContentComment` | `content_comments/models.py` | A comment an educator left on one course, about the course itself or one topic, form or form page in it. A child placed in two courses has separate comments in each. |
 | `ContentCommentReply` | `content_comments/models.py` | One reply to a `ContentComment`. It has no anchor of its own and is gated with its comment. |
+| `ContentCommentStatusChange` | `content_comments/models.py` | One resolve or reopen of a `ContentComment`, with its note. |
+| **comment thread** (coined) | `content_comments/queries.py` `comment_thread` | A `ContentComment` with its replies and status changes. Never bare "thread", which is messaging's. |
+| **content maintainer** (coined) | `role_based_permissions/roles.py` | A user with an active `SiteRoleAssignment` for the site role `content_maintainer`. |
 | `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo. The directory given to `content_save` stays a **source path**. |
 | `ContentRepoSave` | `content_repo_saves.py` | A **content repo save**: one request to clone a branch of a content repo and save it. Never a "run", which is taken. Not a `ContentSave`. |
 | **owner** (narrowed) | `ContentOwnership` in `content_repos.py` | Of a retirable row, the `ContentRepo` that last saved it in a repo-scoped save. A row with none is **unowned**. Not a course's **owning organisation** (`Course.organisations`). `content_save.py` also says "owner" for the row that holds a slug. |
