@@ -156,6 +156,27 @@
   - mina | open-a-course
   - ada | navigate-to-educator-interface
 
+## save-a-content-repo
+
+- Topic: Courses and content
+- Focus: Save a branch of a content repo from the Admin Panel, read its counts, and find out why a save failed; adding a content repo and writing course files are left out.
+- Seed: uv run python manage.py qa_create_content_repo_scenario
+- Start: /admin/freedom_ls_content_engine/contentrepo/
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/save-a-content-repo.md
+- Uses:
+  - ada | open-the-admin-panel
+- Concepts:
+  - reference/about-loading-course-content.md | how content is loaded
+
+The seed's clone URL is made up, so a save of it fails unless the capture run answers for that host.
+Start the server and a `db_worker` from a throwaway script that wraps
+`freedom_ls.content_engine.repo_clone._fetch_branch` to read a local git repo in place of that URL,
+with `TASKS` on the database backend so that **Running** shows. Use an empty database, named with
+`DEV_DB_NAME`, so that the list and the counts hold only this flow's content.
+
 ## retire-content
 
 - Topic: Courses and content

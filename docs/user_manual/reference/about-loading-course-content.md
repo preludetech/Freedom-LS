@@ -7,6 +7,8 @@ source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/content_engine/models/content_repos.py
   - freedom_ls/content_engine/admin.py
+  - freedom_ls/content_engine/tasks.py
+  - freedom_ls/content_engine/repo_clone.py
   - freedom_ls/content_engine/management/commands/content_validate.py
   - freedom_ls/content_engine/ignore_list.py
   - freedom_ls/base/git_utils.py
@@ -14,7 +16,7 @@ source_files:
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
-captured: aa64f3eff
+captured: 9e9dfd1b2
 ---
 
 # About loading course content
@@ -26,7 +28,8 @@ checks, what it changes and how to run it.
 
 - **Course author**, when you work with the content files yourself, or need to know why a
   publish was refused.
-- **Administrator**, who runs the load for authors who don't.
+- **Administrator**, who runs the load for authors who don't, or saves a content repo from the
+  Admin Panel.
 
 Most course author pages leave all of this out. They describe each setting and what it does.
 This page covers the mechanism behind them.
@@ -35,6 +38,15 @@ This page covers the mechanism behind them.
 
 Your courses are Markdown and YAML files in a git repository. Loading reads those files and
 saves them into the learning system's database, where learners see them.
+
+There are two ways to load:
+
+- **From the Admin Panel.** Staff save one branch of a content repo.
+  [How to save a content repo](../admin/save-a-content-repo.md) gives the steps, and
+  [Saving from the Admin Panel](#saving-from-the-admin-panel) below says how it differs.
+- **On the server.** Someone runs the `content_save` command, which most of this page describes.
+
+Either way, these rules hold:
 
 - **Everything loads at once.** A load reads every content folder of the site and saves them as
   one change. If any check fails, nothing is saved, so learners never see half a change.
@@ -50,8 +62,9 @@ saves them into the learning system's database, where learners see them.
 
 ## What the load checks, and what it changes
 
-The load is the `content_save` command. It reads every file under the folders you give it and
-saves them as one change. If any check fails, it saves nothing and tells you what to fix.
+Both ways run the same checks. On the server, the load is the `content_save` command. It reads
+every file under the folders you give it and saves them as one change. If any check fails, it
+saves nothing and tells you what to fix.
 
 What you give the load:
 
@@ -80,15 +93,17 @@ What the load refuses:
 
 What the load writes into your files:
 
-- **A course's `slug`.** A course file with no `slug` gets one on its first load, made from the
-  course title. The load writes it into the file, so commit the file afterwards. From then on
-  the course keeps its web address when you change its title. To change the address, edit the
-  `slug`.
+- **Ids and a course's `slug`**, only when you give `--generate-uuids`. Commit the files afterwards.
+
+A course file with no `slug` gets one on its first load, made from the course title. From then on
+the course keeps its web address when you change its title, whether or not the file holds the
+`slug`. To change the address, write the new `slug` in the file.
 
 What the load records:
 
 - **The commit.** Each successful load is recorded with the commit of every folder it read. You
-  can later tell which version of the content was live at any time. No screen shows this record
+  can later tell which version of the content was live at any time. A save from the Admin Panel
+  shows its commit in the repo's **Saves** list. No screen shows the commits of the command's loads
   yet.
 - **Question versions.** Every change to a quiz question keeps the old wording and records a new
   version, a typo fix included. An attempt keeps the versions the learner was served, so an edit
@@ -126,9 +141,10 @@ does for learners and educators.
 
 A site can take its content from more than one git repository, each with its own team. Staff add
 each one in the admin, under **Content repos**, with a name. Adding a repo there loads nothing:
-you still load its content with `content_save`.
+you still save its content, from the Admin Panel or with `content_save`.
 
-A load given `--content-repo` and a repo name saves the folders as that repo:
+A save from the Admin Panel, or a load given `--content-repo` and a repo name, saves the content as
+that repo:
 
 - **The repo owns what it loads.** Each item the load writes belongs to that repo from then on.
 - **Only that repo's content is retired.** Content the repo loaded before and no longer has is
@@ -142,6 +158,34 @@ uv run python manage.py content_save <content folder> <site name> --content-repo
 ```
 
 A repo name the site lacks stops the load, and the message lists the site's content repos.
+
+### Saving from the Admin Panel
+
+**Save content** on a content repo downloads the latest commit of one branch from the git host and
+loads the repo's content folder. It differs from the command in these ways:
+
+- **The ids must be in the files already.** It never writes an id. A file without one stops the save.
+  Run `content_save --generate-uuids` on your own copy, commit and push first.
+- **Only pushed content loads.** The save reads the git host, so a commit you haven't pushed isn't in
+  it.
+- **Git LFS files are not supported.** The download holds only the small pointer file git keeps in
+  their place. Commit images, audio and PDFs to the repository itself.
+- **A link that leads outside the repository stops the save**, and the reason lists each one. So does
+  a git submodule.
+- **Optimised images are worth committing.** A load writes smaller copies of your images into
+  `_optimised` folders. When those are not in the repository, every save makes them again and takes
+  longer.
+- **Allow retiring courses** does what `--allow-course-retire` does.
+
+The save shows four counts in place of the command's summary:
+
+- **Created** counts items the site didn't have.
+- **Updated** counts every item that was already live and is still on the branch, changed or not.
+- **Retired** counts items the branch no longer has.
+- **Un-retired** counts items that were retired and are back.
+
+Each item counts once. An item is anything a load can retire: a course, part, topic, activity,
+article, quiz or form, page, text block, question, option, course category or file.
 
 ## Load content, step by step
 
@@ -275,6 +319,7 @@ is refused prints no count and retires nothing.
 
 ## Related pages
 
+- [How to save a content repo](../admin/save-a-content-repo.md)
 - [How to retire course content](../author/retire-course-content.md)
 - [About content ids](about-content-ids.md)
 - [About quiz attempt records](about-quiz-attempt-records.md)

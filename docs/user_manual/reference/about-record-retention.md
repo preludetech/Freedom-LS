@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/audit_log/management/commands/prune_audit_log.py
   - config/settings_prod.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
-captured: 3bd615d0a
+captured: 9e9dfd1b2
 ---
 
 # About record retention

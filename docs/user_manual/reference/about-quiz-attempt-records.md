@@ -32,7 +32,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: 4a6d767e7
+captured: 9e9dfd1b2
 ---
 
 # About quiz attempt records

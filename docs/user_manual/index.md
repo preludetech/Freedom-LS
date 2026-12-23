@@ -31,6 +31,7 @@ explanations the task pages rely on.
 - [How to view course content](educator/view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to comment on course content](educator/comment-on-course-content.md): Leave a comment for other educators on a topic or form, on the words you select or on the whole page, and reply to theirs.
 - [How to add media to a topic](author/add-media-to-a-topic.md): Put a video, a picture, a PDF or a recording in a topic, and give a longer recording a written transcript.
+- [How to save a content repo](admin/save-a-content-repo.md): Bring the latest courses from a branch of a git repository onto your site, and find out why a save failed.
 - [About content ids](reference/about-content-ids.md): Why every topic, quiz, question and option carries an id, and what happens to learners' records when it changes.
 - [About loading course content](reference/about-loading-course-content.md): The technical detail of getting course files into the learning system: checks, ignored files and the load command.
 

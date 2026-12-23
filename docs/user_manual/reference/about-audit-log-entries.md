@@ -22,12 +22,13 @@ source_files:
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/audit_log/admin_hooks.py
+  - freedom_ls/content_engine/content_repo_saves.py
   - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 115ac3cc4
+captured: 9e9dfd1b2
 ---
 
 # About audit log entries
@@ -92,6 +93,7 @@ Some entries belong to no organisation:
 - **User force deleted**
 - a role assigned or deactivated on the site or on the system
 - **API key issued** and **API key revoked**
+- **Content repo save completed**
 - **Messaging settings changed** for the whole site
 - a Django admin change to something no organisation owns, such as a person's account
 
@@ -237,6 +239,7 @@ row's grey summary says, with example values.
 | **Quiz mark moderated** | The quiz attempt, **for** the learner who sat it | **Question** N **of** the quiz, **attempt** N: **marked correct** or **marked incorrect**, with the system's mark in brackets. The moderator's reason. |
 | **API key issued** | The API key | None. |
 | **API key revoked** | The API key | None. |
+| **Content repo save completed** | The content repo | **Succeeded** or **Failed**, then the branch **at** the commit. A save that succeeded adds how many items it **created**, **updated**, **retired** and **un-retired**. The reason a save failed is on the repo's page in the Admin Panel, not in the entry. See [How to save a content repo](../admin/save-a-content-repo.md). |
 | **Audit log exported** | The organisation | The learner or cohort when one **History** tab was exported, the number of entries, and the filters applied. |
 | **User force deleted** | The person's account | **Erased:** and how many of each kind of record went, then **Found by email address:** and the records matched that way, when there are any. A site-wide entry. |
 | **Record created** | The added row, under its name | Each field set, by name, then **in the Django admin**. |
