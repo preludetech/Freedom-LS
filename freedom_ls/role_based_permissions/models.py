@@ -3,6 +3,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.site_aware_models.models import SiteAwareModel
 
 
@@ -83,7 +84,13 @@ class SiteRoleAssignment(SiteAwareModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.user} - {self.role}"
+        role_config = get_role_config(self.site.name)
+        role = (
+            role_config[self.role].display_name
+            if self.role in role_config
+            else self.role
+        )
+        return f"{self.user} - {role}"
 
 
 class ObjectRoleAssignment(SiteAwareModel):

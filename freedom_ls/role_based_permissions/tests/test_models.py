@@ -93,9 +93,14 @@ class TestSiteRoleAssignment:
         assert a2.pk is not None
 
     @pytest.mark.django_db
-    def test_str(self) -> None:
-        assignment = SiteRoleAssignmentFactory()
-        assert assignment.role in str(assignment)
+    def test_str_names_the_role_as_people_read_it(self) -> None:
+        assignment = SiteRoleAssignmentFactory(role="content_maintainer")
+        assert str(assignment) == f"{assignment.user} - Content maintainer"
+
+    @pytest.mark.django_db
+    def test_str_falls_back_to_the_key_of_a_role_no_longer_defined(self) -> None:
+        assignment = SiteRoleAssignmentFactory(role="retired_role")
+        assert str(assignment) == f"{assignment.user} - retired_role"
 
 
 class TestObjectRoleAssignment:
