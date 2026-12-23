@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: fedef02ba
 ends_on: attempt's quick view
 ---
 
@@ -93,14 +93,14 @@ says what each role covers.
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The learner's page opens with tabs under their name.
 
-   ![The Learners page searched for Lerato, listing one learner. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
+   ![The Learners page searched for Lerato Mokoena, listing one learner. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
 
    *As Amara Okafor: the row shows Lerato's course, her progress and a Failed most recent quiz badge.*
 
    On a phone: each learner is a card instead of a table row. Select the learner's name at the top
    of their card.
 
-   ![The Learners list on a phone, searched for Lerato. The name Lerato Mokoena on her card is outlined.](../images/educator-open-a-quiz-attempt-04-phone.png)
+   ![The Learners list on a phone, searched for Lerato Mokoena. The name Lerato Mokoena on her card is outlined.](../images/educator-open-a-quiz-attempt-04-phone.png)
 
    *As Amara Okafor, on a phone: the card shows the learner's status, cohorts and courses.*
 
