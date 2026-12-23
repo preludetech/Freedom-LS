@@ -48,7 +48,7 @@ FLS is never deployed standalone: the deployed artifact is a concrete project. `
 
 ## Encryption in transit
 
-TLS terminates at the proxy or CDN edge. Database TLS defaults to *preferred* (plaintext if the server offers no TLS), which suits the shipped same-host PostgreSQL container. Use a mode that requires or verifies TLS for an external or managed database. For the shipped topology the control that matters is not publishing the database port to the host ([checklist](../deployment-security-checklist.md) section 3).
+TLS terminates at the proxy or CDN edge. Database TLS defaults to *preferred* (plaintext if the server offers no TLS), which suits a PostgreSQL container on the same host. Use a mode that requires or verifies TLS for an external or managed database. On the same host the control that matters is not publishing the database port ([checklist](../deployment-security-checklist.md) section 5).
 
 ## Media files
 

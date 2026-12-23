@@ -38,7 +38,7 @@ Static files are served compressed and cache-busted by the application, so no st
 ## Host requirements
 
 - **TLS proxy.** Production trusts the proxy's forwarded scheme for the HTTPS redirect and HSTS, and a named header for the client IP. Both have trust preconditions: see [production settings](./security-and-data-handling.md#production-settings-a-host-must-carry) and [client IP address](./security-and-data-handling.md#client-ip-address).
-- **Request body size at the edge.** Allow comfortably more than `MAX_UPLOAD_BYTES` in `freedom_ls/form_engine/uploads.py` (6 MB per file); 10 MB is safe. No FLS setting or check can see this, and an edge set lower shows its own bare error before FLS's in-form message.
+- **Request body size at the edge.** Allow comfortably more than the larger upload cap: `MAX_BYTES` in `freedom_ls/accounts/validators.py` (a 10 MB profile picture) or `MAX_UPLOAD_BYTES` in `freedom_ls/form_engine/uploads.py` (6 MB per file). No FLS setting or check can see this, and an edge set lower shows its own bare error before FLS's in-form message.
 - **WeasyPrint libraries.** Cohort reports need Pango, cairo, gdk-pixbuf and HarfBuzz at runtime. Reports bundle their fonts. WeasyPrint loads lazily, so a host missing the libraries boots and fails when a report is generated.
 - **Required secrets.** Secrets come from environment variables, and a missing `SECRET_KEY` or `WEBHOOK_ENCRYPTION_SALT` stops the application at startup.
 - **PostgreSQL.** `DB_SSLMODE` defaults to `prefer`, which suits a database on the same host; use a stricter mode for an external one. Persistent connections are health-checked, so a database restart does not fail the next request.

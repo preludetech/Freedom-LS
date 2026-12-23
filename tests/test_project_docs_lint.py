@@ -13,6 +13,7 @@ PROJECT_DOCS = (
     "docs/app_conventions.md",
     "docs/deployment-security-checklist.md",
     "docs/how tos/*.md",
+    "docs/product/*.md",
 )
 FUTURE_WORK = re.compile(
     r"\b(not yet|later specs?|planned|will be added|in (the )?future"
@@ -73,6 +74,12 @@ def test_no_project_doc_talks_about_future_work() -> None:
             "See the roadmap.\n",
             "docs/how tos/x.md:1: See the roadmap.",
             id="how-to",
+        ),
+        pytest.param(
+            "docs/product/x.md",
+            "Not yet available.\n",
+            "docs/product/x.md:1: Not yet available.",
+            id="product-doc",
         ),
     ],
 )
