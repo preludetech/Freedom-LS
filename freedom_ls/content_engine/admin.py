@@ -1,12 +1,21 @@
 from collections.abc import Sequence
+from functools import partial
 
+from unfold.decorators import action as unfold_action
 from unfold.widgets import UnfoldAdminPasswordWidget
 
 from django.contrib import admin
-from django.contrib.admin.utils import model_ngettext
+from django.contrib.admin.utils import model_ngettext, unquote
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.shortcuts import redirect
+from django.urls import URLPattern, path, reverse
 
+from freedom_ls.content_engine.admin_views import (
+    partial_saves_region,
+    save_content_view,
+    saves_context,
+)
 from freedom_ls.content_engine.models import ContentRepo
 from freedom_ls.content_engine.retirable import RETIRABLE_MODELS
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
@@ -66,6 +75,8 @@ class ContentRepoAdmin(SiteAwareModelAdmin):
         "token_status",
     ]
     readonly_fields = ["token_status"]
+    actions_detail = ["open_save_content"]
+    change_form_outer_after_template = "admin/content_engine/contentrepo/saves.html"
 
     @admin.display(description="Token")
     def token_status(self, obj: ContentRepo) -> str:
@@ -95,3 +106,52 @@ class ContentRepoAdmin(SiteAwareModelAdmin):
             super().get_deleted_objects(objs, request)
         )
         return deleted
+
+    @unfold_action(
+        description="Save content", url_path="save-content", permissions=["change"]
+    )
+    def open_save_content(
+        self, request: HttpRequest, object_id: str
+    ) -> HttpResponseRedirect:
+        # Named apart from the confirmation page's route: Unfold names an action's
+        # route after the method, and two routes of one name shadow each other.
+        return redirect(
+            reverse(
+                "admin:freedom_ls_content_engine_contentrepo_save_content",
+                args=[object_id],
+            )
+        )
+
+    def get_urls(self) -> list[URLPattern]:
+        custom = [
+            path(
+                "<path:object_id>/save/",
+                self.admin_site.admin_view(
+                    partial(save_content_view, model_admin=self)
+                ),
+                name="freedom_ls_content_engine_contentrepo_save_content",
+            ),
+            path(
+                "<path:object_id>/saves/",
+                self.admin_site.admin_view(
+                    partial(partial_saves_region, model_admin=self)
+                ),
+                name="freedom_ls_content_engine_contentrepo_saves",
+            ),
+        ]
+        return custom + list(super().get_urls())
+
+    def change_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        form_url: str = "",
+        extra_context: dict[str, object] | None = None,
+    ) -> HttpResponse:
+        repo = self.get_object(request, unquote(object_id))
+        if repo is not None:
+            extra_context = {**(extra_context or {}), **saves_context(request, repo)}
+        response: HttpResponse = super().change_view(
+            request, object_id, form_url, extra_context
+        )
+        return response

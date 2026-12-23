@@ -1,0 +1,40 @@
+<div id="content-repo-saves">
+    {% if saves %}
+        <div class="overflow-x-auto bg-white border border-base-200 rounded-default shadow-xs dark:border-base-800 dark:bg-base-900">
+            <table class="w-full text-left">
+                <thead class="text-important">
+                    <tr class="bg-base-50 dark:bg-white/[.02]">
+                        <th class="px-3 py-2 font-semibold">Requested</th>
+                        <th class="px-3 py-2 font-semibold">By</th>
+                        <th class="px-3 py-2 font-semibold">Branch</th>
+                        <th class="px-3 py-2 font-semibold">Commit</th>
+                        <th class="px-3 py-2 font-semibold">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for save in saves %}
+                        <tr class="border-t border-base-200 dark:border-base-800">
+                            <td class="px-3 py-2 whitespace-nowrap">{{ save.requested_at }}</td>
+                            <td class="px-3 py-2">{{ save.requested_by|default:"—" }}</td>
+                            <td class="px-3 py-2">{{ save.branch }}</td>
+                            <td class="px-3 py-2"><code>{{ save.commit|slice:":7"|default:"—" }}</code></td>
+                            <td class="px-3 py-2">
+                                {% if save.status == "succeeded" %}
+                                    {% include "unfold/helpers/label.html" with type="success" text=save.get_status_display %}
+                                {% elif save.status == "failed" %}
+                                    {% include "unfold/helpers/label.html" with type="danger" text=save.get_status_display %}
+                                {% elif save.status == "running" %}
+                                    {% include "unfold/helpers/label.html" with type="info" text=save.get_status_display %}
+                                {% else %}
+                                    {% include "unfold/helpers/label.html" with text=save.get_status_display %}
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>This repo has not been saved yet.</p>
+    {% endif %}
+</div>

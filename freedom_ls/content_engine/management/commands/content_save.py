@@ -2118,7 +2118,7 @@ def _question_version_lines(ledger: _RunLedger) -> list[str]:
 
 def save_content_to_db(
     paths: Path | str | Sequence[Path | str],
-    site_name: str,
+    site: Site | str,
     *,
     generate_uuids: bool = True,
     source_commits: Sequence[SourceCommit] | None = None,
@@ -2144,7 +2144,7 @@ def save_content_to_db(
     # at its commit included, has reported no removal and no success.
     result = _write_sources(
         paths,
-        site_name,
+        site,
         generate_uuids=generate_uuids,
         source_commits=source_commits,
         retire_missing=retire_missing,
@@ -2157,7 +2157,8 @@ def save_content_to_db(
         click.echo(_retire_count_line(result.ledger))
     for line in _question_version_lines(result.ledger):
         click.echo(line)
-    click.echo(f"✓ Successfully saved all content for site: {site_name}")
+    site_label = site.name if isinstance(site, Site) else site
+    click.echo(f"✓ Successfully saved all content for site: {site_label}")
 
     image_statuses = result.image_statuses
     counts = Counter(image_statuses)
@@ -2219,7 +2220,7 @@ def _retire_missing(
 @transaction.atomic
 def _write_sources(
     paths: Path | str | Sequence[Path | str],
-    site_name: str,
+    site: Site | str,
     *,
     generate_uuids: bool,
     source_commits: Sequence[SourceCommit] | None,
@@ -2229,9 +2230,8 @@ def _write_sources(
 ) -> _SaveResult:
     """Write every source path in one transaction. Returns the image statuses, the
     lines that report what was removed and the ledger of what was retired."""
-    site = Site.objects.get(
-        name=site_name,
-    )
+    if isinstance(site, str):
+        site = Site.objects.get(name=site)
     if content_repo is not None and content_repo.site_id != site.pk:
         raise CommandError(
             _refusal(
@@ -2700,6 +2700,41 @@ def _content_repo_named(site_name: str, name: str) -> ContentRepo:
     return content_repo
 
 
+def save_committed_content(
+    paths: Sequence[str],
+    site: Site,
+    *,
+    generate_uuids: bool,
+    allow_course_retire: bool,
+    content_repo: ContentRepo | None,
+) -> None:
+    """Check committed source paths and save them as one save that retires what is missing."""
+    ignores = check_source_paths(paths)
+    source_commits = check_committed(paths, ignores)
+    check_has_content(paths, ignores)
+    logger.info("Validating content...")
+    reports: list[str] = []
+    for path, ignore in zip(paths, ignores, strict=True):
+        try:
+            validate(path, ignore=ignore)
+        except ValueError as error:
+            reports.append(f"Source path: {path}\n{error}")
+    if reports:
+        raise ValueError("\n\n".join(reports))
+    logger.info("Validation complete!")
+
+    logger.info("Saving to database...")
+    save_content_to_db(
+        paths,
+        site,
+        generate_uuids=generate_uuids,
+        source_commits=source_commits,
+        retire_missing=True,
+        allow_course_retire=allow_course_retire,
+        content_repo=content_repo,
+    )
+
+
 @click.command()
 @click.argument("paths", nargs=-1, required=True)
 @click.argument("site_name")
@@ -2753,27 +2788,11 @@ def command(
         if content_repo_name is not None
         else None
     )
-    ignores = check_source_paths(paths)
-    source_commits = check_committed(paths, ignores)
-    check_has_content(paths, ignores)
-    logger.info("Validating content...")
-    reports: list[str] = []
-    for path, ignore in zip(paths, ignores, strict=True):
-        try:
-            validate(path, ignore=ignore)
-        except ValueError as error:
-            reports.append(f"Source path: {path}\n{error}")
-    if reports:
-        raise ValueError("\n\n".join(reports))
-    logger.info("Validation complete!")
-
-    logger.info("Saving to database...")
-    save_content_to_db(
+    site = Site.objects.get(name=site_name)
+    save_committed_content(
         paths,
-        site_name,
+        site,
         generate_uuids=generate_uuids,
-        source_commits=source_commits,
-        retire_missing=True,
         allow_course_retire=allow_course_retire,
         content_repo=content_repo,
     )

@@ -1,3 +1,33 @@
+from collections.abc import Iterator
+from pathlib import Path
+from unittest import mock
+
+import pytest
+from dulwich.repo import Repo
+
+from freedom_ls.content_engine.factories import ContentRepoFactory
+from freedom_ls.content_engine.models import ContentRepo
 from freedom_ls.tests.git_repos import committed_content_repo
 
-__all__ = ["committed_content_repo"]
+__all__ = ["committed_content_repo", "local_content_repo"]
+
+
+@pytest.fixture
+def local_content_repo(
+    mock_site_context, committed_content_repo: Path
+) -> Iterator[tuple[ContentRepo, Path]]:
+    """A `ContentRepo` whose clone URL is a local repo, and that repo's directory.
+
+    The clone module refuses anything but a public https host, so its source
+    check is a no-op here. The directory lets a test commit more files and add branches.
+    """
+    with Repo(str(committed_content_repo)) as source:
+        branch = source.refs.follow(b"HEAD")[0][-1].removeprefix(b"refs/heads/")
+    content_repo = ContentRepoFactory(
+        clone_url=str(committed_content_repo), default_branch=branch.decode()
+    )
+    with mock.patch(
+        "freedom_ls.content_engine.repo_clone.refuse_unsafe_source",
+        return_value=None,
+    ):
+        yield content_repo, committed_content_repo

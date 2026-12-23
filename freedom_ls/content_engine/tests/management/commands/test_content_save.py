@@ -46,6 +46,7 @@ from freedom_ls.content_engine.management.commands.content_save import (
     _format_image_decision_line,
     get_file_type_from_extension,
     markdown_translate,
+    save_committed_content,
     save_content_to_db,
     save_course,
     save_course_part,
@@ -8471,3 +8472,43 @@ def test_whole_site_save_is_not_refused_for_rows_a_repo_owns(
     _save_as(site, None, tmp_path)
 
     assert Topic._base_manager.get(pk=LOOSE_TOPIC_UUID).retired_at is None
+
+
+@pytest.mark.django_db
+def test_save_committed_content_saves_a_committed_repo_as_its_content_repo(
+    site: Site, mock_site_context: Site, committed_content_repo: Path
+) -> None:
+    # Arrange
+    content_repo = ContentRepoFactory()
+    # Act
+    save_committed_content(
+        [str(committed_content_repo)],
+        site,
+        generate_uuids=False,
+        allow_course_retire=False,
+        content_repo=content_repo,
+    )
+    # Assert
+    assert [t.pk for t in content_repo.live_rows(Topic)] == [uuid.UUID(TOPIC_UUID)]
+
+
+@pytest.mark.django_db
+def test_save_content_to_db_accepts_a_site_as_well_as_its_name(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Arrange
+    _write_article(
+        tmp_path,
+        "topic.md",
+        f"content_type: TOPIC\ntitle: A Topic\nuuid: {TOPIC_UUID}\n",
+    )
+    # Act
+    save_content_to_db(tmp_path, site)
+    save_content_to_db(tmp_path, site.name)
+    # Assert
+    out = capsys.readouterr().out
+    assert out.count(f"✓ Successfully saved all content for site: {site.name}") == 2
+    assert Topic.objects.filter(title="A Topic").count() == 1

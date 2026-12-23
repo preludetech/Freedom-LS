@@ -14,6 +14,7 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     ContentOwnership,
     ContentRepo,
+    ContentRepoSave,
     ContentSave,
     ContentSaveSource,
     Course,
@@ -186,6 +187,18 @@ class ContentRepoFactory(SiteAwareFactory):
     name = factory.Sequence(lambda n: f"Content repo {n}")
     clone_url = factory.Sequence(lambda n: f"https://git.example.com/org/repo-{n}.git")
     token = None
+
+
+class ContentRepoSaveFactory(SiteAwareFactory):
+    """Factory for ContentRepoSave model; a pending save of the repo's `main` branch."""
+
+    class Meta:
+        model = ContentRepoSave
+
+    content_repo = factory.SubFactory(
+        ContentRepoFactory, site=factory.SelfAttribute("..site")
+    )
+    branch = "main"
 
 
 class ContentOwnershipFactory(SiteAwareFactory):
