@@ -11,6 +11,9 @@ import pytest
 import sentry_sdk
 import urllib3
 from dulwich import porcelain
+from dulwich.object_store import DiskObjectStore
+from dulwich.objects import ObjectID
+from dulwich.refs import HEADREF, Ref
 from dulwich.repo import Repo
 
 from freedom_ls.base.private_hosts import PrivateHostError
@@ -404,6 +407,69 @@ def test_another_branch_can_be_cloned(
     assert (clone.path / "topic.md").is_file()
 
 
+def _add_branch_with_its_own_commit(source: Path) -> ObjectID:
+    """Commit a file on a new branch `main-extra`, and return that commit. The source's
+    checked-out branch does not move."""
+    with Repo(str(source)) as repo:
+        checked_out = repo.refs.follow(HEADREF)[0][-1]
+        before = repo.head()
+        (source / "extra.md").write_text("only on the other branch")
+        commit = ObjectID(commit_all(source, "extra").encode("ascii"))
+        repo.refs[Ref(checked_out + b"-extra")] = commit
+        repo.refs[checked_out] = before
+    return commit
+
+
+@pytest.mark.django_db
+def test_only_the_chosen_branch_is_downloaded(
+    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
+) -> None:
+    # Arrange
+    content_repo, source = local_content_repo
+    other_commit = _add_branch_with_its_own_commit(source)
+    # Act
+    clone = clone_branch(
+        content_repo.clone_url, content_repo.default_branch, None, tmp_path / "clone"
+    )
+    # Assert
+    with Repo(str(clone.path)) as repo:
+        assert ObjectID(clone.commit.encode("ascii")) in repo.object_store
+        assert other_commit not in repo.object_store
+
+
+@pytest.mark.django_db
+def test_an_unknown_branch_downloads_nothing(
+    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    # Act
+    with (
+        mock.patch.object(DiskObjectStore, "add_pack_data", autospec=True) as add_pack,
+        pytest.raises(CloneError),
+    ):
+        clone_branch(content_repo.clone_url, "no-such-branch", None, tmp_path / "clone")
+    # Assert
+    add_pack.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_the_clone_has_the_branch_checked_out_with_no_changes(
+    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    # Act
+    clone = clone_branch(
+        content_repo.clone_url, content_repo.default_branch, None, tmp_path / "clone"
+    )
+    # Assert
+    status = porcelain.status(str(clone.path))
+    with Repo(str(clone.path)) as repo:
+        assert repo.head().decode("ascii") == clone.commit
+    assert not any([*status.staged.values(), status.unstaged, status.untracked])
+
+
 def _commit_link(source: Path, name: str, target: str) -> None:
     os.symlink(target, source / name)
     commit_all(source, f"link {name}")
@@ -542,7 +608,7 @@ def test_a_private_host_error_is_not_an_unexpected_error(
     # Act
     with (
         mock.patch(
-            "freedom_ls.content_engine.repo_clone.porcelain.clone",
+            "freedom_ls.content_engine.repo_clone.get_transport_and_path",
             side_effect=PrivateHostError("internal.example", PRIVATE_ADDRESS_VALUE),
         ),
         mock.patch(

@@ -2,24 +2,24 @@
 
 from __future__ import annotations
 
-import io
 import os
 import socket
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
-from typing import cast
 from urllib.parse import urlparse
 
 import urllib3
-from dulwich import porcelain
-from dulwich.client import HTTPProxyUnauthorized, HTTPUnauthorized
+from dulwich.client import (
+    HTTPProxyUnauthorized,
+    HTTPUnauthorized,
+    get_transport_and_path,
+)
 from dulwich.config import ConfigDict
 from dulwich.errors import GitProtocolError, NotGitRepository
 from dulwich.index import build_index_from_tree
-from dulwich.objects import Commit
-from dulwich.refs import Ref
+from dulwich.objects import Commit, ObjectID
+from dulwich.refs import HEADREF, Ref
 from dulwich.repo import Repo
 from urllib3.exceptions import HTTPError as Urllib3HTTPError
 from urllib3.util import parse_url
@@ -167,19 +167,13 @@ class _PublicHostsOnlyPoolManager(urllib3.PoolManager):
         return super().connection_from_host(address, port, scheme, kwargs)
 
 
-def _pool_manager() -> str:
-    """The pool manager for the clone's HTTP requests.
-
-    `porcelain.clone` annotates its pass-through keyword arguments as refspecs, but
-    forwards `pool_manager` to the transport, so the cast to `str` only sets that
-    annotation aside.
-    """
-    pool_manager = _PublicHostsOnlyPoolManager(
+def _pool_manager() -> _PublicHostsOnlyPoolManager:
+    """The pool manager for the clone's HTTP requests."""
+    return _PublicHostsOnlyPoolManager(
         timeout=CLONE_TIMEOUT,
         headers={"User-agent": "freedom-ls"},
         cert_reqs="CERT_REQUIRED",
     )
-    return cast("str", pool_manager)
 
 
 def _links_outside(root: Path) -> list[str]:
@@ -199,16 +193,45 @@ def _links_outside(root: Path) -> list[str]:
     return sorted(outside)
 
 
-def _checkout_branch(into: Path, branch: str) -> str:
-    """Build the working tree from the remote branch and return its commit."""
-    ref = Ref(b"refs/remotes/origin/" + branch.encode())
-    with Repo(str(into)) as repo:
-        if ref not in repo.refs:
+def _fetch_branch(
+    clone_url: str, branch: str, token: SecretToken | None, into: Path
+) -> str:
+    """Fetch only the branch's latest commit into a new repo at `into`, check it out, and
+    return the commit.
+
+    `porcelain.clone` fetches every branch and tag of the remote, so this fetches with the
+    client instead. The client holds the plain token, so it must stay inside this frame,
+    which `clone_branch` drops from every error it raises.
+    """
+    ref = Ref(b"refs/heads/" + branch.encode())
+
+    def only_the_branch(
+        refs: Mapping[Ref, ObjectID], depth: int | None = None
+    ) -> list[ObjectID]:
+        if ref not in refs:
             raise CloneError(NO_SUCH_BRANCH.format(branch=branch))
-        commit_id = repo.refs[ref]
-        commit = repo.get_object(commit_id)
-        if not isinstance(commit, Commit):
+        return [refs[ref]]
+
+    # The empty config keeps the server user's git config out.
+    client, path = get_transport_and_path(
+        clone_url,
+        config=ConfigDict(),
+        username="x-access-token" if token else None,
+        password=token.reveal() if token else None,
+        pool_manager=_pool_manager(),
+    )
+    with Repo.init(str(into), mkdir=True) as repo:
+        # A server may ignore the prefix, and it also matches longer branch names, so
+        # `only_the_branch` makes the exact choice.
+        result = client.fetch(
+            path, repo, determine_wants=only_the_branch, depth=1, ref_prefix=[ref]
+        )
+        commit_id = result.refs[ref]
+        commit = repo.get_object(commit_id) if commit_id else None
+        if commit_id is None or not isinstance(commit, Commit):
             raise CloneError(NO_SUCH_BRANCH.format(branch=branch))
+        repo.refs[ref] = commit_id
+        repo.refs.set_symbolic_ref(HEADREF, ref)
         # Reads no git config, unlike a porcelain checkout, which reads the server user's.
         build_index_from_tree(
             str(into), repo.index_path(), repo.object_store, commit.tree
@@ -233,32 +256,11 @@ def clone_branch(
     error: Exception | None = None
     commit = ""
     try:
-        clone = partial(
-            porcelain.clone,
-            clone_url,
-            str(into),
-            depth=1,
-            branch=branch.encode(),
-            checkout=False,
-            config=ConfigDict(),
-            errstream=io.BytesIO(),
-            pool_manager=_pool_manager(),
-        )
-        if token is None:
-            clone().close()
-        else:
-            # Unwrapped only in this call, so no local in this frame holds the plain token.
-            clone(username="x-access-token", password=token.reveal()).close()
-        commit = _checkout_branch(into, branch)
+        commit = _fetch_branch(clone_url, branch, token, into)
     except CloneError as exc:
         error = CloneError(str(exc))
     except PrivateHostError:
         error = CloneError(PRIVATE_ADDRESS)
-    except ValueError as exc:
-        if "is not a valid branch or tag" not in str(exc):
-            error = UnexpectedCloneError(type(exc).__name__)
-        else:
-            error = CloneError(NO_SUCH_BRANCH.format(branch=branch))
     except (HTTPUnauthorized, HTTPProxyUnauthorized, NotGitRepository):
         error = CloneError(ACCESS_REFUSED)
     except (GitProtocolError, Urllib3HTTPError, OSError):

@@ -162,7 +162,7 @@ def _assert_clean_message(message: str) -> None:
 def _break_access(content_repo: ContentRepo, source: Path) -> str:
     _with_token(content_repo)
     patcher = mock.patch(
-        "freedom_ls.content_engine.repo_clone.porcelain.clone",
+        "freedom_ls.content_engine.repo_clone.get_transport_and_path",
         side_effect=_refuse_access,
     )
     patcher.start()
@@ -261,7 +261,7 @@ def test_the_token_never_reaches_the_message_the_log_or_error_reporting(
     with (
         sentry_events() as events,
         mock.patch(
-            "freedom_ls.content_engine.repo_clone.porcelain.clone",
+            "freedom_ls.content_engine.repo_clone.get_transport_and_path",
             side_effect=side_effect,
         ),
     ):
@@ -286,7 +286,7 @@ def test_an_unexpected_clone_error_closes_the_save_generically_and_propagates(
     # Act
     with (
         mock.patch(
-            "freedom_ls.content_engine.repo_clone.porcelain.clone",
+            "freedom_ls.content_engine.repo_clone.get_transport_and_path",
             side_effect=_raise_keyerror,
         ),
         pytest.raises(UnexpectedCloneError),
