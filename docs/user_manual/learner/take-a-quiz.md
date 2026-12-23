@@ -97,7 +97,7 @@ The quiz page lists a time limit, an attempt limit or an auto exit before you st
 
 - **Time limit.** The clock starts when you select **Start Form** and doesn't pause, even if you
   leave. A countdown at the top shows the time left. Warnings open at the bottom of the page with 5
-  minutes and 1 minute left, and stay until you close them. A quiz of 5 minutes or less has only
+  minutes and 1 minute left, and stay until you close them. The second replaces the first. A quiz of 5 minutes or less has only
   the 1-minute warning. At 0:00 the quiz submits itself with your saved answers and the answers on the open
   page. Questions you didn't answer count as wrong.
 - **Declaration.** After **Start Form**, read the declaration, tick **I make this declaration.**,

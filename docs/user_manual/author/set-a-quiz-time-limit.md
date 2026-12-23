@@ -87,8 +87,8 @@ A countdown at the top of each quiz page shows the time left.
 *As Aisha Khan: the countdown sits beside the number of questions answered.*
 
 With 5 minutes left, a warning at the bottom right reminds the learner that their saved answers are
-submitted when time runs out. A second warning follows with 1 minute left. Each stays until the
-learner closes it.
+submitted when time runs out. With 1 minute left, a second warning replaces it. A warning stays
+until the learner closes it, and a closed one doesn't come back in that attempt.
 
 ![Quiz page with a warning outlined at the bottom right: 5 minutes left. When time runs out, your saved answers are submitted.](../images/learner-take-a-timed-quiz-04.png)
 

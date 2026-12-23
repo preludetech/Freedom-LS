@@ -40,7 +40,7 @@ message.
     <div class="flex-1 min-w-0">
         <p {% if text_slot %}data-toast-text {% endif %}class="text-sm font-medium leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:hover:text-primary-hover">{{ message.message|default:message }}</p>
     </div>
-    <button x-on:click="dismiss"
+    <button x-on:click="close"
             type="button"
             class="shrink-0 p-1 -m-1 text-muted hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary rounded"
             aria-label="Dismiss notification">

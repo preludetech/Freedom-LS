@@ -103,7 +103,7 @@ A quiz placed straight under a course, with no course part, needs its own inacti
 ## What learners see
 
 The quiz's start page lists **Auto exit**, the time the learner may be away, and says what happens
-if they leave for longer.
+if they sign out or leave for longer.
 
 ![The Fire Safety Assessment start page. Outlined: Auto exit after 2 minutes 30 seconds away, and the attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
 

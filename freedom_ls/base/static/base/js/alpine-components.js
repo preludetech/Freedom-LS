@@ -485,21 +485,29 @@ document.addEventListener("alpine:init", () => {
     // bound for the polite one, this toast is dropped silently. A persistent
     // toast counts toward the cap like any other.
     // Raises a toast from page JS: window.dispatchEvent(new CustomEvent("show-toast",
-    //   {detail: {message, severity, persistent, assertive}})).
+    //   {detail: {message, severity, persistent, assertive, key, replaces}})).
     // The card is the server toast's own template; the text is set as text, never as
     // HTML; assertive sends it to the assertive region whatever its severity.
+    // key names the toast: when the person closes it, the toast sends a toast-closed
+    // window event with {key}. replaces is the key of a toast this one takes over from.
     // The id is a count, because crypto.randomUUID is missing on plain http sites.
     let raisedToasts = 0;
     Alpine.data("toastHost", () => ({
         raise(event) {
-            const {message, severity = "info", persistent = false, assertive = false} = event.detail || {};
+            const {message, severity = "info", persistent = false, assertive = false, key, replaces} = event.detail || {};
             const template = this.$root.querySelector(`template[data-toast-template="${severity}"]`);
             if (!template || !message) return;
             const card = template.content.firstElementChild.cloneNode(true);
+            if (replaces) {
+                for (const old of this.$root.querySelectorAll("[data-toast-key]")) {
+                    if (old.dataset.toastKey === replaces) window.Alpine.$data(old).dismiss();
+                }
+            }
             raisedToasts += 1;
             card.id = `toast-raised-${raisedToasts}`;
             card.querySelector("[data-toast-text]").textContent = message;
             if (persistent) card.dataset.persistent = "";
+            if (key) card.dataset.toastKey = key;
             const region = assertive ? "assertive" : template.dataset.region;
             document.getElementById(`toast-region-${region}`).appendChild(card);
         },
@@ -570,10 +578,16 @@ document.addEventListener("alpine:init", () => {
         },
         onKeydown(event) {
             if (event.key === "Escape" && this.$el.contains(document.activeElement)) {
-                this.dismiss();
+                this.close();
             }
         },
 
+        // The person closed it, unlike a timer, the cap or a replacement.
+        close() {
+            const key = this.$root.dataset.toastKey;
+            if (key) window.dispatchEvent(new CustomEvent("toast-closed", {detail: {key}}));
+            this.dismiss();
+        },
         dismiss() {
             if (this._timeoutId !== null) {
                 clearTimeout(this._timeoutId);

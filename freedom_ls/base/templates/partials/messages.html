@@ -20,7 +20,7 @@ The margin between the two regions applies only while both hold a toast, so an e
 region takes no space. It stays rendered: a hidden live region stops being announced.
 
 Page JS raises a toast with a `show-toast` window event carrying
-{message, severity, persistent, assertive}. The `toastHost` component on the
+{message, severity, persistent, assertive, key, replaces}. The `toastHost` component on the
 container clones the empty card from the <template> for that severity into
 its region. The templates sit outside both live regions so they are never
 announced.

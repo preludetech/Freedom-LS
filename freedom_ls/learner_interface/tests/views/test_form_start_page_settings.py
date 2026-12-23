@@ -24,10 +24,12 @@ from freedom_ls.learner_management.tests.helpers import register_user_for_course
 
 CLOCK_SENTENCE = "The clock keeps running if you leave."
 AUTO_FAIL_SENTENCE = (
-    "If you leave for longer, your attempt ends and is failed with a score of 0."
+    "If you sign out or leave for longer, your attempt ends and is failed with a "
+    "score of 0."
 )
 AUTO_MARK_SENTENCE = (
-    "If you leave for longer, your attempt is marked with your saved answers."
+    "If you sign out or leave for longer, your attempt is marked with your saved "
+    "answers."
 )
 
 

@@ -700,7 +700,9 @@ document.addEventListener("alpine:init", () => {
     //   x-data="examCountdown"  data-remaining-seconds="{N}"  data-time-up-url="{url}"
     //   on the top bar container. data-five-minute-text and data-one-minute-text
     //   turn on the 5 and 1 minute warnings: each is raised once as a persistent
-    //   warning toast, the 1 minute one in the assertive region.
+    //   warning toast, the 1 minute one in the assertive region and in place of the
+    //   5 minute one. data-sitting="{id}" and x-on:toast-closed.window="rememberClosed"
+    //   keep a warning the learner closed from returning on the sitting's later pages.
     //
     // The server decides when time is up; this only posts the open page to the
     // time-up URL once the countdown reaches zero. A page restored from the
@@ -748,8 +750,8 @@ document.addEventListener("alpine:init", () => {
             this._warn(left);
             if (left <= 0 && !this.submitted) this.submitTimeUp();
         },
-        // Each warning is raised once. A page resumed under a threshold raises
-        // the warning on load; the 1 minute one replaces the 5 minute one.
+        // Each warning is raised once per page. A page resumed under a threshold
+        // raises the warning on load, unless the learner closed it in this sitting.
         _warn(left) {
             if (left <= 300 && left > 60 && !this._fiveMinuteRaised) {
                 this._fiveMinuteRaised = true;
@@ -763,12 +765,38 @@ document.addEventListener("alpine:init", () => {
         },
         // Deferred a tick so a warning raised on load finds the toast host listening.
         _raiseWarning(textKey, assertive) {
+            if (this._closedWarnings().includes(textKey)) return;
             const message = this.$root.dataset[textKey];
             this.$nextTick(() => {
                 window.dispatchEvent(new CustomEvent("show-toast", {
-                    detail: {message, severity: "warning", persistent: true, assertive},
+                    detail: {
+                        message,
+                        severity: "warning",
+                        persistent: true,
+                        assertive,
+                        key: textKey,
+                        replaces: textKey === "oneMinuteText" ? "fiveMinuteText" : undefined,
+                    },
                 }));
             });
+        },
+        // Only the latest sitting is kept, so the entry never grows.
+        _closedWarnings() {
+            let saved;
+            try {
+                saved = JSON.parse(localStorage.getItem("quiz-warnings-closed") || "{}");
+            } catch {
+                // Storage is blocked: warn again rather than stop the countdown.
+                return [];
+            }
+            return saved.sitting === this.$root.dataset.sitting ? saved.closed : [];
+        },
+        rememberClosed(event) {
+            const closed = [...this._closedWarnings(), event.detail.key];
+            localStorage.setItem(
+                "quiz-warnings-closed",
+                JSON.stringify({sitting: this.$root.dataset.sitting, closed}),
+            );
         },
         submitTimeUp() {
             this.submitted = true;

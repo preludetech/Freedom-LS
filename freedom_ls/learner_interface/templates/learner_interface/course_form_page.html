@@ -92,6 +92,8 @@ examRunnerForm scope (no intermediate x-data between them).
              x-data="examCountdown"
              data-remaining-seconds="{{ remaining_seconds }}"
              data-time-up-url="{{ submit_and_exit_url }}"
+             data-sitting="{{ form_progress.pk }}"
+             x-on:toast-closed.window="rememberClosed"
              {% if form.time_limit_minutes > 5 %}
              data-five-minute-text="5 minutes left. When time runs out, your saved answers are submitted."
              {% endif %}
