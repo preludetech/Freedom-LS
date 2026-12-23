@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 56fc72c21
 ---
 
 # How to give a learner extra quiz attempts
@@ -167,7 +167,7 @@ out, such as when their retake is booked for today.
 7. Under **Quiz results**, find the quiz. Its **Attempts** shows when the next attempt opens.
    Select **Give extra attempts**.
 
-   ![Quiz results for Wren Fraser: Meteorology assessment, 1 of 3 used, Next attempt opens 22 Dec 2026, 21:04. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
+   ![Quiz results for Wren Fraser: Meteorology assessment, 1 of 3 used, Next attempt opens 23 Dec 2026, 21:23. Give extra attempts is outlined.](../images/educator-give-extra-quiz-attempts-07.png)
 
    *As Amara Okafor, organisation admin: Air law assessment has no attempt limit, so it has no button.*
 
