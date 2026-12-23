@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
-captured: a4cb51273
+captured: 28c5997f9
 ---
 
 # How to read the audit log
@@ -47,6 +47,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | No |
 | Mark moderator | No |
+| Content maintainer | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. A cohort admin reads the same kind of entries on the **History** tab

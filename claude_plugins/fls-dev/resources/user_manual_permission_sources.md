@@ -26,7 +26,9 @@ page's roles table. Paths are from the project root.
      organisation grant or for a grant on at least one cohort.
 
    Write the limit this way:
-   - A site grant (`site_admin`) is `Yes`.
+   - A site grant (`site_admin`, `content_maintainer`) is `Yes`. `content_maintainer` holds no
+     `view_cohort`, so a page about a cohort or learner is `No`, or `Yes, with another role that
+     opens <screen>` when the role adds question detail to it.
    - An organisation grant is `Yes`, or `Yes, on its organisation` when the page shows
      organisation-wide data to people who hold other scopes.
    - A cohort grant is `Yes, on cohorts they hold`.
@@ -41,7 +43,7 @@ page's roles table. Paths are from the project root.
 5. **Rows, in order.** The table lists every role, in this order and with these names: **Site
    admin**, **Organisation admin**, **Cohort admin**, **Cohort viewer**, **Organisation staff
    viewer**, **Organisation staff and roles viewer**, **Question bank viewer**, **Mark
-   moderator**.
+   moderator**, **Content maintainer**.
 6. **Pages.** The concept page that explains the roles is `reference/about-educator-roles.md`,
    which links `reference/about-custom-roles.md`. The page that gives a role is
    `educator/give-a-staff-role.md`. A page's roles table links the concept page, and a page
@@ -50,7 +52,8 @@ page's roles table. Paths are from the project root.
    lists the roles a person may give. It checks the `assign_<role>` permission, such as
    `freedom_ls_role_based_permissions.assign_cohort_viewer`, on the organisation for an
    organisation role and on each cohort for a cohort role. Whether a role can open the **Staff**
-   page, where roles are given, depends on `view_organisation_staff`.
+   page, where roles are given, depends on `view_organisation_staff`. **Content maintainer** is given
+   on the Django admin page in `freedom_ls/learner_management/admin.py`.
 8. **Permission source files.** List each one, by full path, in the page's `source_files` when the
    table was read from it:
    - `freedom_ls/role_based_permissions/roles.py`

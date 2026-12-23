@@ -9,9 +9,13 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/messages.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/role_assignment.py
+  - freedom_ls/learner_management/admin.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - freedom_ls/educator_interface/panels/course/course_lists.py
   - freedom_ls/educator_interface/panels/course/content_comment_actions.py
+  - freedom_ls/educator_interface/panels/course/config.py
+  - freedom_ls/educator_interface/panels/common/content_comment_access.py
+  - freedom_ls/educator_interface/panels/content_comments/config.py
   - freedom_ls/educator_interface/panels/learner/form_answers.py
   - freedom_ls/hr_attributes/educator_panels.py
   - docs/product/security-and-data-handling.md
@@ -22,7 +26,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: 115ac3cc4
+captured: 28c5997f9
 ---
 
 # About educator roles
@@ -44,7 +48,7 @@ that:
 
 - A role on a cohort covers that cohort and its learners.
 - A role on an organisation covers every cohort in it, including cohorts created later.
-- **Site admin** covers every organisation on the site.
+- **Site admin** and **Content maintainer** cover every organisation on the site.
 
 A person with several roles gets everything each role allows. A role with nothing after it in
 the tables below gives no access to learners.
@@ -73,7 +77,7 @@ Staff with one of these roles are the educators of the learners the role covers.
 | **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, change and extend deadlines, pause and resume a learner's course, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
 | **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff, including deadlines, extensions and pauses. Change the organisation's settings: its name, its logos, its bio, who its learners can message and whether its registration rules run. |
 | **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else about learners or cohorts. |
-| **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. Also sees the site-wide entries in each organisation's **Audit log**. |
+| **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. Also sees the site-wide entries in each organisation's **Audit log**, reads and resolves the comments on every course on the site, and can open any of those courses. |
 
 ## Roles that do not work with learners
 
@@ -82,11 +86,16 @@ Staff with one of these roles are the educators of the learners the role covers.
 | **Organisation staff viewer** | See who is on the organisation's staff, without their roles. Changes nothing. |
 | **Organisation staff and roles viewer** | See who is on the organisation's staff and the roles they hold. Changes nothing. |
 | **Question bank viewer** | See quiz questions and correct answers, and learners' answers to a course's other forms, wherever their other roles already let them look. |
+| **Content maintainer** | Look after the courses of the whole site. Read, answer, resolve and reopen the comments on every course, on the **Content comments** page. Open any of those courses and its previews, quiz questions included. Sees no cohorts or learners. |
+
+**Content maintainer** is given on the whole site, never on one organisation. A site admin gives
+it in the Django admin, under **Site role assignments**, not on the **Staff** page. A site admin
+needs staff status on their own account to open the Django admin. A superuser can give the role too.
 
 ## Who can see quiz questions
 
 Quiz questions, options and correct answers show only to staff with **Question bank viewer** or
-**Mark moderator** on the organisation. **Organisation admin** and **Site admin** do not show
+**Mark moderator** on the organisation, and to a **Content maintainer** in every organisation. **Organisation admin** and **Site admin** do not show
 them. A superuser sees them without the role. The same rule covers a learner's answers to a
 course's other forms, such as a survey.
 
@@ -107,10 +116,27 @@ Anyone who can open a course's **Content** tab can comment in an item's preview,
 other educators' comments there (see
 [How to comment on course content](../educator/comment-on-course-content.md)). **Cohort viewer** and **Mark moderator** can too. Comments on a
 quiz follow the rule for quiz questions, because they can quote them. Without **Question bank
-viewer** or **Mark moderator**, a person sees how many comments a quiz has, but not what they say.
+viewer**, **Mark moderator** or **Content maintainer**, a person sees how many comments a quiz
+has, but not what they say.
 
 Educators in every organisation that can preview the course see the same comments. Learners never
 see them.
+
+## Who can resolve comments on course content
+
+Only **Content maintainer** and **Site admin** can resolve a comment or reopen it. They work on the
+**Content comments** page of the educator interface, which lists the comments on every course on the
+site, whichever organisation is open. They can also download that list as a CSV file.
+
+- **Resolving** needs a note, such as what was changed. The comment then leaves the open comments in
+  the item's preview. Educators can still show it there, and read the note.
+- **Reopening** puts it back among the open comments. A note is optional.
+- **Comments on a quiz.** On this page a **Site admin** sees that a quiz has a comment, but reads
+  "Needs permission to view quiz questions" in place of the text, and can't answer or resolve it.
+  **Question bank viewer** and **Mark moderator** don't change that, because each covers one
+  organisation. **Content maintainer** does.
+
+Opening a course from this page shows a content maintainer no learners or cohorts.
 
 ## Who can change marks
 

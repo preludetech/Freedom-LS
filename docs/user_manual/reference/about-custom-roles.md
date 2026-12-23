@@ -12,7 +12,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/messaging_policy/models.py
-captured: 27b387ef7
+captured: 28c5997f9
 ---
 
 # About custom roles
@@ -74,6 +74,7 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
 | History | See the history of changes. |
 | Messaging | Read learners' conversations with other educators, for oversight. |
 | Quiz questions | See quiz questions, their options and correct answers. Change the mark for one question in a learner's completed quiz attempt. |
+| Comments on course content | Read, resolve and reopen the comments on every course on the site, and open any of those courses. It works only in a role given on the whole site. |
 | Giving roles | Give or remove each standard role. |
 
 ## What a custom role can and cannot do

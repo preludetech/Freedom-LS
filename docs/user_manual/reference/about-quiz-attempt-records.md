@@ -32,7 +32,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: 9e9dfd1b2
+captured: 28c5997f9
 ---
 
 # About quiz attempt records
@@ -178,11 +178,12 @@ yet saved on the page are lost.
 
 ### Question detail views
 
-Only staff with the **Question bank viewer** or **Mark moderator** role see quiz questions,
-options and correct answers. That covers course previews, a cohort's Report tab and a learner's attempt. A
-superuser sees them too, without the role. An organisation admin gives the role; see
+Only staff with the **Question bank viewer**, **Mark moderator** or **Content maintainer** role
+see quiz questions, options and correct answers. That covers course previews, a cohort's Report tab and a learner's attempt. A
+superuser sees them too, without the role. An organisation admin gives the first two roles; see
 [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md). Every view
-writes an entry in the viewer's organisation's **Audit log**, superusers included. The log covers
+writes an entry in the viewer's organisation's **Audit log**, superusers included. Previewing a
+quiz in a course that organisation can't use writes a site-wide entry instead. The log covers
 views in the educator interface only, not the cohort report PDF, which holds no question detail.
 
 ### Last active

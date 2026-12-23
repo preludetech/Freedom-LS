@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 4a6d767e7
+captured: 28c5997f9
 ---
 
 # How to review automatic exits
@@ -44,6 +44,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | No |
 | Mark moderator | Yes |
+| Content maintainer | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.

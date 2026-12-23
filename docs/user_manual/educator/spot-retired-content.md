@@ -41,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: e3a3f636f
+captured: 28c5997f9
 ---
 
 # How to spot retired content
@@ -68,6 +68,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens the cohort report |
 | Mark moderator | Yes |
+| Content maintainer | Yes, with another role that opens the cohort report |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. You see retired content in every cohort and for every learner you can

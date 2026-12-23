@@ -112,7 +112,7 @@
 ## comment-on-course-content
 
 - Topic: Courses and content
-- Focus: Comment on a topic in its preview, on selected text and on the whole page, tag the comment, and reply to a colleague's; not stepping through the previews or finding the comments in the Audit log.
+- Focus: Comment on a topic in its preview, on selected text and on the whole page, tag the comment, reply to a colleague's, and show the comments already resolved; not resolving one, stepping through the previews or finding the comments in the Audit log.
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/organisations/your-brand/courses
 - Personas:

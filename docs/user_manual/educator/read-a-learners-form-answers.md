@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 4a1e591da
+captured: 28c5997f9
 ---
 
 # How to read a learner's form answers
@@ -45,10 +45,11 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens a learner's course page |
 | Mark moderator | Yes |
+| Content maintainer | Yes, with another role that opens a learner's course page |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. The answers show only to staff with **Question bank viewer** or **Mark
-moderator** on the organisation, and to a superuser. Anyone else who opens the page reads "Question
+moderator** on the organisation, to a content maintainer, and to a superuser. Anyone else who opens the page reads "Question
 detail is hidden: you do not have permission to view questions." To get the role, see
 [How to give a staff role](give-a-staff-role.md).
 

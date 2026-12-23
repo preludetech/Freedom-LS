@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 4a6d767e7
+captured: 28c5997f9
 ---
 
 # How to moderate a quiz mark
@@ -57,6 +57,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | No |
 | Mark moderator | Yes |
+| Content maintainer | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. Only **Mark moderator** changes a mark, on every learner and cohort in

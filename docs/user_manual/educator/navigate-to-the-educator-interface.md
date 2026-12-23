@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 27b387ef7
+captured: 28c5997f9
 ends_on: Dashboard
 ---
 
@@ -40,6 +40,7 @@ Educator.
 | Organisation staff and roles viewer | Yes, on the **Staff** page only |
 | Question bank viewer | Yes, with another role that opens the educator interface |
 | Mark moderator | Yes |
+| Content maintainer | Yes, on the **Courses** and **Content comments** pages only |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.

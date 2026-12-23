@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/messaging_policy/policy.py
-captured: 27b387ef7
+captured: 28c5997f9
 ---
 
 # How to read a learner's conversations
@@ -46,6 +46,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | No |
 | Mark moderator | No |
+| Content maintainer | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. Staff with other roles see only their own conversation with a learner.

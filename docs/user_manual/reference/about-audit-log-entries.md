@@ -9,6 +9,8 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/audit_log/writer.py
   - freedom_ls/content_comments/audit.py
+  - freedom_ls/educator_interface/panels/course/course_lists.py
+  - freedom_ls/educator_interface/panels/content_comments/actions.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/panels/audit_log/targets.py
@@ -28,7 +30,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 9e9dfd1b2
+captured: 28c5997f9
 ---
 
 # About audit log entries
@@ -80,7 +82,8 @@ cohort they hold. Entries about the learner alone show to site and organisation 
   learner's tab, whichever holds the registration. A change to the organisation's own messaging
   settings shows only on the **Audit log**.
 - **Content comment created** and **Content comment replied to** target the course, so they show on
-  the **Audit log** of the commenter's organisation and on no **History** tab.
+  the **Audit log** of the commenter's organisation and on no **History** tab. Some of them are
+  site-wide instead, as the next section says.
 - **Cohort report created** and **Cohort report exported** target the cohort, so they show on
   the cohort's **History** tab and on the **Audit log**.
 - The matching **Learner force deleted** entry for a **User force deleted** shows in each
@@ -95,6 +98,10 @@ Some entries belong to no organisation:
 - **API key issued** and **API key revoked**
 - **Content repo save completed**
 - **Messaging settings changed** for the whole site
+- **Content comment resolved**, **Content comment reopened** and **Content comments exported**
+- **Content comment replied to**, when the reply was written on the **Content comments** page
+- **Content comment created**, **Content comment replied to** and **Question detail viewed**, when a
+  site admin or content maintainer opened a course that the organisation they were in can't use
 - a Django admin change to something no organisation owns, such as a person's account
 
 Only site admins see them. They show in every organisation's **Audit log**, marked
@@ -227,6 +234,9 @@ row's grey summary says, with example values.
 | --- | --- | --- |
 | **Content comment created** | The course | **On** the topic, form, form page or course the comment is about. The comment's text is not in the entry. |
 | **Content comment replied to** | The course | **On** what the comment is about. The reply's text is not in the entry. |
+| **Content comment resolved** | The course | **On** what the comment is about. The note is the entry's reason, except for a comment on a quiz, where the reason is empty because a note can quote the questions. |
+| **Content comment reopened** | The course | The same. A note is optional, so the reason can be empty. |
+| **Content comments exported** | The site | How many comments, then **filtered by** and the filters applied. |
 
 ### Other
 

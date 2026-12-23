@@ -14,6 +14,9 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_with_comments.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_comments_column.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_comment.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/content_comment_status_change.html
+  - freedom_ls/educator_interface/panels/common/content_comment_access.py
+  - freedom_ls/educator_interface/panels/course/config.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
   - freedom_ls/content_comments/models.py
@@ -22,14 +25,15 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: c56150f0b
+captured: 28c5997f9
 ---
 
 # How to comment on course content
 
 Tell other educators what to fix or improve in a course, beside the words you mean. This example
 signs in as Nadia Hassan, an educator at Your Brand. She comments on a sentence in the topic
-Reading, comments on the whole topic, then replies to a colleague.
+Reading, comments on the whole topic, replies to a colleague, then reads a comment
+that has been resolved.
 
 ## Who this is for
 
@@ -47,19 +51,23 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens the course content |
 | Mark moderator | Yes |
+| Content maintainer | Yes, and courses outside the **Courses** list only through a comment on them |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.
 
 A quiz shows a greyed-out **Needs permission** button until you hold **Question bank viewer** or
-**Mark moderator**. Without one of them you can't read a quiz's comments or add your own. Ask an
-organisation admin to follow [How to give a staff role](give-a-staff-role.md).
+**Mark moderator**. A content maintainer sees **Preview** there too. Without one of these roles you
+can't read a quiz's comments or add your own. Ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
 ## Who sees a comment
 
 - Your name shows on each comment and reply. Without a saved name, your email address shows.
 - Every educator who can preview the item can read its comments. When the course is shared with
   other organisations, their educators read them too.
+- Content maintainers and site admins see every comment on the site in one list, on their
+  **Content comments** page. Site admins read a quiz's comments there only if they are content
+  maintainers too.
 - Learners never see comments.
 - Nobody is notified of a comment or a reply. Educators find it by opening the preview.
 - You can't edit or delete a comment or a reply once it is saved, so read it through first.
@@ -186,7 +194,7 @@ Use this when your comment is about the topic or form as a whole and not about c
 
     *As Nadia Hassan: the reply shows her name and the time.*
 
-13. On the item's row, read the number on the speech bubble. It counts comments, not replies. Reading went from 2 to 4, for Nadia's two comments.
+13. On the item's row, read the number on the speech bubble. It counts open comments, not replies or resolved comments. Reading went from 2 to 4, for Nadia's two comments.
 
     ![The Course content table after commenting. The speech bubble on Reading, now showing 4, is outlined.](../images/educator-comment-on-course-content-13.png)
 
@@ -197,6 +205,31 @@ Use this when your comment is about the topic or form as a whole and not about c
     ![The Reading card on a phone. Its speech bubble, now showing 4, is outlined.](../images/educator-comment-on-course-content-13-phone.png)
 
     *As Nadia Hassan, on a phone: selecting the speech bubble opens the preview at its comments.*
+
+## See resolved comments
+
+A content maintainer or a site admin resolves a comment when it has been dealt with, and writes a
+note that says how. A resolved comment leaves the column, and you can't reply to it. If the problem
+is still there, add a new comment. They can also reopen a comment, which puts it back in the column
+with its earlier notes.
+
+14. Open the item's preview again. Under **Comments**, tick **Show resolved**. The number in brackets counts the item's resolved comments. The tick box shows only when there are some.
+
+    ![The Comments column of the Reading preview. The Show resolved (1) tick box above the comments is outlined.](../images/educator-comment-on-course-content-14.png)
+
+    *As Nadia Hassan: one comment on Reading has been resolved.*
+
+    On a phone: scroll past the content to **Comments**. The tick box is under that heading.
+
+    ![The Comments heading below the content on a phone. The Show resolved (1) tick box under it is outlined.](../images/educator-comment-on-course-content-14-phone.png)
+
+    *As Nadia Hassan, on a phone: the tick box sits above the first comment.*
+
+15. Find the comment marked **Resolved**. Under **Resolved by**, read who resolved it, when, and their note.
+
+    ![Sipho Khumalo's comment, Say how to ask a customer for something, marked Resolved, with Nomvula Dube's note under it.](../images/educator-comment-on-course-content-15.png)
+
+    *As Nadia Hassan: the note says what changed, so she can check it in the text beside it.*
 
 ## When the content changes
 
@@ -209,7 +242,7 @@ comment in this example does both.
 ## Result
 
 Your comments and your reply are in the item's preview, with your name on them, for the other
-educators to read and answer.
+educators to read and answer. When someone resolves one, their note tells you what was done.
 
 ## Related pages
 

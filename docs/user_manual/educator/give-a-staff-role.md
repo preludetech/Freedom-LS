@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 4a6d767e7
+captured: 28c5997f9
 ---
 
 # How to give a staff role
@@ -46,6 +46,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | No |
 | Mark moderator | No |
+| Content maintainer | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.
@@ -81,8 +82,8 @@ with the person's role on it.
 - **Roles you can't change.** An organisation role you may see but not give is greyed out and
   marked **You can't change this role**. Such cohort roles are listed under **Cohort roles you
   can't change**.
-- **Site admin** is not offered on the **Staff** page. It covers the whole site, not one
-  organisation.
+- **Site admin** and **Content maintainer** are not offered on the **Staff** page. They cover the
+  whole site, not one organisation.
 - **Someone must already be on the staff list.** To add a person who is not there, select
   **Add staff member** at the top of the **Staff** page.
 - **Custom roles.** Your site can change what a standard role allows or add roles of its own.

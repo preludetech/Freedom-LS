@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: e3a3f636f
+captured: 28c5997f9
 ends_on: attempt's quick view
 ---
 
@@ -49,6 +49,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens a learner's attempt |
 | Mark moderator | Yes |
+| Content maintainer | Yes, with another role that opens a learner's attempt |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.

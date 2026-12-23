@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 115ac3cc4
+captured: 28c5997f9
 ---
 
 # How to view quiz questions
@@ -54,6 +54,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens the course content or the cohort's report |
 | Mark moderator | Yes |
+| Content maintainer | Yes, and a cohort's report only with another role that opens it |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. A superuser sees question detail without a role.

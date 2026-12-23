@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 115ac3cc4
+captured: 28c5997f9
 ends_on: Content
 ---
 
@@ -45,6 +45,7 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens the course content |
 | Mark moderator | Yes |
+| Content maintainer | Yes, and courses outside the **Courses** list only through a comment on them |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.

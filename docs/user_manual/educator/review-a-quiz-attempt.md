@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 4a6d767e7
+captured: 28c5997f9
 ---
 
 # How to review a quiz attempt
@@ -60,11 +60,13 @@ Educator.
 | Organisation staff and roles viewer | No |
 | Question bank viewer | Yes, with another role that opens a learner's attempt |
 | Mark moderator | Yes |
+| Content maintainer | Yes, with another role that opens a learner's attempt |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. The review is read-only for everyone except a mark moderator, who can
 change a mark one question at a time. The questions, options and correct answers show only to
-holders of the **Question bank viewer** role, and to a mark moderator, whose role includes it.
+holders of the **Question bank viewer** role, and to a mark moderator or a content maintainer,
+whose roles include it.
 
 ## What the attempt shows
 
