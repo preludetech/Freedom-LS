@@ -197,7 +197,7 @@ resolves attempts through `learner_progress/attempts.py`, never through `FormPro
 | Term | Defined at | Means |
 | --- | --- | --- |
 | `Site` | Django `Sites` | The tenant, and the isolation boundary. |
-| `Organisation` | `organisations/models.py` | A client **inside** a site. A grouping, **not** an isolation boundary — see `docs/product/multi-tenancy-and-isolation.md`. |
+| `Organisation` | `organisations/models.py` | A client **inside** a site. A grouping, **not** an isolation boundary — see the Organisations heading in `docs/product/multi-tenancy-and-isolation.md`. |
 | **owning organisation** (coined) | `Course.organisations` | An `Organisation` that owns a course. A course may have several; none means it is not an organisation course. |
 | **course share** (coined) | `Course.shared_with` | An owning organisation naming another organisation in `shared_with:`. That organisation's educators then use the course as the owners' do; `available_to_organisation_expression` / `is_course_available_to_organisation` (`learner_management/queries.py`) read it. Not "grant", which is a role assignment. |
 | `SiteAwareModel` / `SiteAwareModelBase` / `SiteAwareManager` | `site_aware_models/models.py` | The base model and manager that apply the site filter. |
