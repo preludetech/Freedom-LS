@@ -4,14 +4,17 @@ outline and the actions that act on one of its rows."""
 from __future__ import annotations
 
 from typing import Literal, cast
+from urllib.parse import urlencode
 from uuid import UUID
 
 from panel_framework.context import PanelContext
 
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Model
 from django.http import Http404, HttpRequest
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_comments.models import Anchor
+from freedom_ls.content_comments.models import Anchor, ContentComment
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
@@ -23,16 +26,20 @@ from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.models import Form, FormPage, is_quiz
 from freedom_ls.learner_management.capabilities import can_view_course_questions
 from freedom_ls.learner_management.queries import is_course_available_to_organisation
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
+    "LINKED_COMMENT_PARAM",
     "CourseList",
     "all_collection_items",
     "anchor_withheld",
     "audit_organisation",
+    "comment_in_context_url",
+    "content_preview_url",
     "course_list_items",
     "find_placement",
     "is_quiz",
@@ -43,6 +50,14 @@ __all__ = [
 ]
 
 CourseList = Literal["learning_path", "reference"]
+
+#: Names the comment a link is to: on the Content tab, whose Preview opens, and
+#: on the Preview, which starts at that comment.
+LINKED_COMMENT_PARAM = "linked_comment"
+
+#: The two lists a course places content in, in the order a preview link
+#: looks for the content: the learning path first.
+_COURSE_LISTS: tuple[CourseList, ...] = ("learning_path", "reference")
 
 
 def all_collection_items(
@@ -169,3 +184,59 @@ def resolve_anchor(ctx: PanelContext, course_list: CourseList) -> Anchor | None:
         return anchor
 
     return ctx.once(("comment_anchor", course.pk, course_list, item, page), load)
+
+
+def _placement(
+    course: Course, course_list: CourseList, content: Model
+) -> ContentCollectionItem | None:
+    content_type_id = ContentType.objects.get_for_model(content).pk
+    return next(
+        (
+            item
+            for item in course_list_items(course, course_list)
+            if item.child_type_id == content_type_id and item.child_id == content.pk
+        ),
+        None,
+    )
+
+
+def content_preview_url(organisation: Organisation, comment: ContentComment) -> str:
+    """The Preview of what `comment` is on, or an empty string when the
+    content is no longer placed in its course. The learning path is searched
+    before the reference list. A comment on the course itself opens the
+    course details preview. The comment is named, so the Preview opens on it."""
+    course_path = f"courses/{comment.course_id}/__tabs/content"
+    if comment.content_type_id is None:
+        path = interface_path(
+            organisation,
+            f"{course_path}/__panels/content/__actions/preview_course_details",
+        )
+        return f"{path}?{urlencode({LINKED_COMMENT_PARAM: str(comment.pk)})}"
+    anchor = comment.anchor_row
+    if anchor is None:
+        return ""
+    form = anchor.form if isinstance(anchor, FormPage) else anchor
+    for course_list in _COURSE_LISTS:
+        placement = _placement(comment.course, course_list, form)
+        if placement is None:
+            continue
+        params = {"item": str(placement.pk)}
+        if isinstance(anchor, FormPage):
+            params["page"] = str(anchor.pk)
+        params[LINKED_COMMENT_PARAM] = str(comment.pk)
+        panel = "content" if course_list == "learning_path" else "reference"
+        path = interface_path(
+            organisation, f"{course_path}/__panels/{panel}/__actions/preview_content"
+        )
+        return f"{path}?{urlencode(params)}"
+    return ""
+
+
+def comment_in_context_url(organisation: Organisation, comment: ContentComment) -> str:
+    """The course's Content tab, which opens the Preview of what `comment` is
+    on over itself, at that comment. Empty when the content is no longer
+    placed in the course."""
+    if not content_preview_url(organisation, comment):
+        return ""
+    path = interface_path(organisation, f"courses/{comment.course_id}/__tabs/content")
+    return f"{path}?{urlencode({LINKED_COMMENT_PARAM: str(comment.pk)})}"

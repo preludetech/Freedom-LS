@@ -28,14 +28,19 @@ status in the facts above, swapped out of band.
                 {% else %}
                     <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
                         {% include "educator_interface/partials/content_comment_author.html" with author=item.author written_at=item.created_at only %}
-                        <p class="wrap-anywhere">{{ item.text|linebreaksbr }}</p>
+                        {% if withheld %}
+                            <p class="text-sm text-muted">Needs permission to view quiz questions</p>
+                        {% else %}
+                            <p class="wrap-anywhere">{{ item.text|linebreaksbr }}</p>
+                        {% endif %}
                     </li>
                 {% endif %}
             {% endfor %}
         </ul>
     {% endif %}
     {% if not withheld %}
-        <form hx-target="#content-comment-thread"
+        <form x-data="unsentText"
+              hx-target="#content-comment-thread"
               hx-swap="outerHTML"
               aria-label="Reply or resolve"
               class="flex flex-col gap-2">

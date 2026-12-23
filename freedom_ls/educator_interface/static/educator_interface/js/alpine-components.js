@@ -377,6 +377,23 @@ document.addEventListener("alpine:init", () => {
         else CSS.highlights.set(name, new Highlight(...ranges));
     }
 
+    // On a form whose text is kept nowhere until it is sent: leaving the page
+    // with text in it asks first.
+    Alpine.data("unsentText", () => ({
+        _guard: null,
+        init() {
+            const form = this.$el;
+            this._guard = (event) => {
+                const field = form.querySelector("textarea");
+                if (field && field.value.trim() !== "") event.preventDefault();
+            };
+            window.addEventListener("beforeunload", this._guard);
+        },
+        destroy() {
+            window.removeEventListener("beforeunload", this._guard);
+        },
+    }));
+
     // A content preview with its comments (partials/content_with_comments.html).
     // It turns a selection into a comment's quote, highlights commented text and
     // places each comment level with its text. The column is swapped by htmx
@@ -390,6 +407,7 @@ document.addEventListener("alpine:init", () => {
         _draftRange: null,
         _selected: null,
         _active: null,
+        _linked: null,
         _guarded: null,
         _wide: null,
         _observer: null,
@@ -442,10 +460,21 @@ document.addEventListener("alpine:init", () => {
             // Registered after the panel framework's own listener, which would swap
             // the "no longer available" dialog into the column, over the typed text.
             listen(document, "htmx:beforeSwap", (event) => this._refuseUnavailable(event));
+            // From the first thing the person does, where to look is up to them.
+            ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) =>
+                listen(document, type, () => {
+                    this._linked = null;
+                }),
+            );
             this._observer.observe(this._content);
             // Widgets inside the content start after this and may rewrite their text.
             this.$nextTick(() => {
-                if (!signal.aborted) this._readColumn();
+                if (signal.aborted) return;
+                this._linked = this._column.querySelector("[data-comment-linked]");
+                this._readColumn();
+                if (!this._linked) return;
+                this._activate(this._linked);
+                this._linked.focus({ preventScroll: true });
             });
         },
 
@@ -500,7 +529,9 @@ document.addEventListener("alpine:init", () => {
         },
 
         // Finds every comment's text again and orders the comments by it, with
-        // those that have no place in the text first.
+        // those that have no place in the text first. They go last when a link
+        // opened the preview at a comment on some text: piled above it, they
+        // would push it away from what it is about.
         _readColumn() {
             this._applyResolved();
             const index = indexText(this._content);
@@ -514,9 +545,13 @@ document.addEventListener("alpine:init", () => {
                     suffix: element.dataset.quoteSuffix,
                 }),
             }));
+            const linked = this._items.find(({ element }) =>
+                element.hasAttribute("data-comment-linked"),
+            );
+            const placeless = linked && linked.range ? 1 : -1;
             this._items.sort((a, b) => {
                 if (!a.range || !b.range) {
-                    return Number(Boolean(a.range)) - Number(Boolean(b.range));
+                    return placeless * (Number(Boolean(b.range)) - Number(Boolean(a.range)));
                 }
                 return a.range.compareBoundaryPoints(Range.START_TO_START, b.range);
             });
@@ -602,12 +637,27 @@ document.addEventListener("alpine:init", () => {
             this._place();
         },
 
+        // Keeps the comment a link opened the preview at in view while the page
+        // settles: the comments slide into place, and a picture that loads moves
+        // them. One too tall to centre shows from its top.
+        async _showLinked() {
+            const comment = this._linked;
+            const slides = comment.getAnimations().map((slide) => slide.finished);
+            await Promise.allSettled(slides);
+            if (this._linked !== comment || !comment.isConnected) return;
+            const tall = comment.offsetHeight > window.innerHeight / 2;
+            comment.scrollIntoView({ block: tall ? "start" : "center" });
+        },
+
         // Places the open box and the comments down the column, each level with
         // its text. The one being read or written moves those before it up, as far
         // as the top of the column: none may go where it cannot be scrolled to.
         _place() {
             cancelAnimationFrame(this._frame);
-            this._frame = requestAnimationFrame(() => this._placeNow());
+            this._frame = requestAnimationFrame(() => {
+                this._placeNow();
+                if (this._linked) this._showLinked();
+            });
         },
         _placeNow() {
             const list = this._list();

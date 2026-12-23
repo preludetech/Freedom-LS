@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 import lxml.html
 import pytest
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db import connection
@@ -39,6 +40,7 @@ from freedom_ls.content_engine.models import Course, CourseAudience, Topic
 from freedom_ls.educator_interface.tests.helpers import (
     PREVIEW_AVAILABLE,
     _content_action_url,
+    _interface_url,
     course_per_reach_row,
     organisation_admin_viewer,
 )
@@ -51,6 +53,7 @@ from freedom_ls.form_engine.models import Form, FormPage, FormStrategy
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.utils import assign_site_role
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -880,3 +883,130 @@ def test_the_column_echoes_show_resolved_back_after_a_save(
     assert (toggle.get("checked") is not None) == bool(posted)
     values = {i.get("value") for i in document.cssselect("[data-show-resolved-input]")}
     assert values == {posted}
+
+
+# ── A link to one comment ────────────────────────────────────────────────
+
+
+def _content_tab_opener(
+    client: Client, comment: ContentComment, **headers: str
+) -> list[str]:
+    """The previews the Content tab opens over itself for a link to `comment`."""
+    url = _interface_url(
+        OrganisationFactory().slug, f"courses/{comment.course_id}/__tabs/content"
+    )
+    response = client.get(url, {"linked_comment": str(comment.pk)}, **headers)
+    assert response.status_code == 200
+    return [
+        opener.get("hx-get", "")
+        for opener in _document(response).cssselect("[data-linked-preview]")
+    ]
+
+
+def test_a_link_to_a_comment_on_a_topic_opens_its_preview_over_the_tab(
+    staff_client: Client,
+) -> None:
+    course, item = _topic_course()
+    comment = ContentCommentFactory(course=course, anchor=Topic.objects.get())
+
+    (opener,) = _content_tab_opener(staff_client, comment)
+
+    assert opener.endswith(
+        f"/__panels/content/__actions/preview_content"
+        f"?item={item}&linked_comment={comment.pk}"
+    )
+
+
+def test_a_link_to_a_comment_on_a_reference_topic_opens_the_reference_preview(
+    staff_client: Client,
+) -> None:
+    course = CourseFactory()
+    part = CoursePartFactory()
+    CourseReferencePartFactory(course=course, course_part=part, order=0)
+    topic = TopicFactory()
+    item = ContentCollectionItemFactory(
+        collection_object=part, child_object=topic, order=0
+    )
+    comment = ContentCommentFactory(course=course, anchor=topic)
+
+    (opener,) = _content_tab_opener(staff_client, comment)
+
+    assert f"__panels/reference/__actions/preview_content?item={item.pk}" in opener
+
+
+def test_a_link_to_a_comment_on_a_form_page_opens_that_page(
+    staff_client: Client,
+) -> None:
+    course = CourseFactory()
+    page = FormPageFactory(form=FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM))
+    item = ContentCollectionItemFactory(
+        collection_object=course, child_object=page.form, order=0
+    )
+    comment = ContentCommentFactory(course=course, anchor=page)
+
+    (opener,) = _content_tab_opener(staff_client, comment)
+
+    assert f"preview_content?item={item.pk}&page={page.pk}&" in opener
+
+
+def test_a_link_to_a_comment_on_the_course_opens_the_course_details(
+    staff_client: Client,
+) -> None:
+    comment = ContentCommentFactory(course=CourseFactory())
+
+    (opener,) = _content_tab_opener(staff_client, comment)
+
+    assert f"preview_course_details?linked_comment={comment.pk}" in opener
+
+
+def test_a_refresh_of_the_tab_does_not_open_the_preview_again(
+    staff_client: Client,
+) -> None:
+    comment = ContentCommentFactory(course=CourseFactory())
+
+    assert _content_tab_opener(staff_client, comment, **HTMX) == []
+
+
+def test_a_link_to_a_comment_on_another_course_opens_nothing(
+    staff_client: Client,
+) -> None:
+    comment = ContentCommentFactory(course=CourseFactory())
+    comment.course = CourseFactory()
+
+    assert _content_tab_opener(staff_client, comment) == []
+
+
+def test_a_link_to_a_quiz_comment_opens_nothing_for_a_viewer_it_is_withheld_from(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    user = UserFactory(staff=True)
+    assign_site_role(user, "site_admin")
+    course = CourseFactory()
+    quiz = FormFactory(strategy=FormStrategy.QUIZ)
+    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=0)
+    comment = ContentCommentFactory(course=course, anchor=quiz)
+
+    assert _content_tab_opener(logged_in_client(user), comment) == []
+
+
+@pytest.mark.parametrize(
+    ("status", "ticked"),
+    [(ContentComment.Status.OPEN, ""), (ContentComment.Status.RESOLVED, "1")],
+)
+def test_the_preview_marks_the_linked_comment_and_shows_a_resolved_one(
+    staff_client: Client, status: str, ticked: str
+) -> None:
+    course, item = _topic_course()
+    topic = Topic.objects.get()
+    ContentCommentFactory(course=course, anchor=topic)
+    linked = ContentCommentFactory(course=course, anchor=topic, status=status)
+    url = _content_action_url(OrganisationFactory(), course, "preview_content")
+
+    response = staff_client.get(f"{url}?item={item}&linked_comment={linked.pk}", **HTMX)
+
+    document = _document(response)
+    assert [
+        entry.get("id") for entry in document.cssselect("[data-comment-linked]")
+    ] == [f"content-comment-{linked.pk}"]
+    (column,) = document.cssselect("[data-comment-list]")
+    assert column.get("data-show-resolved") == ticked

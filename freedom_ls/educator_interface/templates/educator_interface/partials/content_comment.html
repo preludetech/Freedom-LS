@@ -17,6 +17,7 @@ so the typed text is kept; the script hides it until "Show resolved" is ticked.
          data-quote-prefix="{{ comment.quote_prefix }}"
          data-quote-suffix="{{ comment.quote_suffix }}"
          {% if comment.status == "resolved" %}data-comment-resolved{% endif %}
+         {% if linked.pk == comment.pk %}data-comment-linked{% endif %}
          {% if added.pk == comment.pk %}data-comment-added{% endif %}
          class="content-comment-item flex flex-col gap-2 rounded-md border border-border bg-surface p-3">
     {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}

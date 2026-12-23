@@ -41,6 +41,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
+    LINKED_COMMENT_PARAM,
     CourseList,
     audit_organisation,
     request_param,
@@ -89,14 +90,19 @@ def comments_column_context(
     `reply_to` is the comment a bound `reply_form` answers. `added` is the
     comment just written or just replied to. `show_resolved` is the state of
     the "Show resolved" tick box, which rides on every post so a swap of the
-    column keeps it."""
+    column keeps it. `linked` is the comment a link opened the preview at; a
+    resolved one starts with the box ticked, so it shows."""
     comments = comments_on(cast(Course, ctx.instance), resolve_anchor(ctx, course_list))
+    linked_pk = request_param(ctx.request, LINKED_COMMENT_PARAM)
+    linked = next((c for c in comments if str(c.pk) == linked_pk), None)
     return {
         "comments": comments,
         "resolved_count": sum(
             comment.status == ContentComment.Status.RESOLVED for comment in comments
         ),
-        "show_resolved": request_param(ctx.request, "show_resolved") == "1",
+        "show_resolved": request_param(ctx.request, "show_resolved") == "1"
+        or (linked is not None and linked.status == ContentComment.Status.RESOLVED),
+        "linked": linked,
         "comment_form": comment_form or ContentCommentForm(),
         "reply_form": reply_form,
         "reply_to": reply_to,

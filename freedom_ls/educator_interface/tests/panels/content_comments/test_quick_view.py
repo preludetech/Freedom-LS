@@ -24,8 +24,6 @@ from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
-    CoursePartFactory,
-    CourseReferencePartFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Topic
@@ -34,7 +32,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _visible_text,
 )
 from freedom_ls.form_engine.enums import FormStrategy
-from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
+from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_site_role
 from freedom_ls.tests.factories import SiteFactory
@@ -191,69 +189,21 @@ def _preview_links(document: lxml.html.HtmlElement) -> list[str]:
     ]
 
 
-def test_the_preview_link_of_a_learning_path_topic_names_its_placement(
+def test_the_preview_link_goes_to_the_content_tab_and_names_the_comment(
     content_maintainer: Client,
 ):
     course = CourseFactory()
     topic = TopicFactory()
-    item = ContentCollectionItemFactory(
-        collection_object=course, child_object=topic, order=0
-    )
+    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
     comment = ContentCommentFactory(course=course, anchor=topic)
+    document = _quick_view(content_maintainer, comment)
 
-    (link,) = _preview_links(_quick_view(content_maintainer, comment))
+    (link,) = _preview_links(document)
 
-    assert (
-        f"courses/{course.pk}/__tabs/content/__panels/content/__actions/preview_content"
-        f"?item={item.pk}"
-    ) in link
-
-
-def test_the_preview_link_of_a_reference_topic_uses_the_reference_panel(
-    content_maintainer: Client,
-):
-    course = CourseFactory()
-    part = CoursePartFactory()
-    CourseReferencePartFactory(course=course, course_part=part, order=0)
-    topic = TopicFactory()
-    item = ContentCollectionItemFactory(
-        collection_object=part, child_object=topic, order=0
+    assert link.endswith(
+        f"/courses/{course.pk}/__tabs/content?linked_comment={comment.pk}"
     )
-    comment = ContentCommentFactory(course=course, anchor=topic)
-
-    (link,) = _preview_links(_quick_view(content_maintainer, comment))
-
-    assert f"__panels/reference/__actions/preview_content?item={item.pk}" in link
-
-
-def test_the_preview_link_of_a_form_page_names_the_page(content_maintainer: Client):
-    course = CourseFactory()
-    form = FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM)
-    page = FormPageFactory(form=form)
-    item = ContentCollectionItemFactory(
-        collection_object=course, child_object=form, order=0
-    )
-    comment = ContentCommentFactory(
-        course=course, anchor=page, content_hash=content_hash(page)
-    )
-
-    (link,) = _preview_links(_quick_view(content_maintainer, comment))
-
-    assert f"preview_content?item={item.pk}&page={page.pk}" in link
-
-
-def test_the_preview_link_of_a_course_wide_comment_opens_the_course_details(
-    content_maintainer: Client,
-):
-    course = CourseFactory()
-    comment = ContentCommentFactory(course=course)
-
-    (link,) = _preview_links(_quick_view(content_maintainer, comment))
-
-    assert (
-        f"courses/{course.pk}/__tabs/content/__panels/content/__actions/preview_course_details"
-        in link
-    )
+    assert document.cssselect(f"[hx-get*='{course.pk}']") == []
 
 
 def test_there_is_no_preview_link_once_the_content_is_no_longer_placed(
@@ -272,6 +222,47 @@ def test_a_quiz_comment_is_withheld_from_a_site_admin(site_admin: Client):
         "The answer to question three is B" in _text(document),
         document.cssselect("form textarea"),
     ] == [True, False, []]
+
+
+def _placed_quiz_comment() -> ContentComment:
+    comment = _quiz_comment()
+    ContentCollectionItemFactory(
+        collection_object=comment.course, child_object=comment.anchor, order=0
+    )
+    return comment
+
+
+def test_a_reply_on_a_withheld_quiz_comment_shows_its_author_without_its_text(
+    site_admin: Client,
+):
+    comment = _quiz_comment()
+    ContentCommentReplyFactory(
+        comment=comment,
+        author=UserFactory(first_name="Ada", last_name="Lovelace"),
+        text="No, it is C",
+    )
+
+    (reply,) = _quick_view(site_admin, comment).cssselect(
+        "[data-testid='content-comment-reply']"
+    )
+
+    assert [
+        "Ada Lovelace" in _text(reply),
+        QUIZ_NOTICE in _text(reply),
+        "No, it is C" in _text(reply),
+    ] == [True, True, False]
+
+
+def test_a_withheld_quiz_comment_has_no_preview_link(site_admin: Client):
+    assert _preview_links(_quick_view(site_admin, _placed_quiz_comment())) == []
+
+
+def test_a_quiz_comment_has_a_preview_link_for_a_content_maintainer(
+    content_maintainer: Client,
+):
+    document = _quick_view(content_maintainer, _placed_quiz_comment())
+
+    assert len(_preview_links(document)) == 1
 
 
 def test_a_quiz_comment_is_shown_to_a_content_maintainer(content_maintainer: Client):

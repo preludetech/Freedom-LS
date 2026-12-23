@@ -2,7 +2,8 @@
 
 {% comment %}
 A course the organisation sees only through a registration it holds has no
-outline: the panel says so instead.
+outline: the panel says so instead. With linked_preview_url, a link to a comment
+opened this page, so the comment's Preview opens over it.
 {% endcomment %}
 {% block panel_header %}
     {% if preview_available and course.table_of_contents_in_development %}
@@ -13,6 +14,9 @@ outline: the panel says so instead.
 {% endblock panel_header %}
 
 {% block panel_body %}
+    {% if linked_preview_url %}
+        <div hx-get="{{ linked_preview_url }}" hx-trigger="load" hx-target="#app-modal-body" hx-swap="innerHTML" data-linked-preview></div>
+    {% endif %}
     {% if preview_available %}
         {{ block.super }}
     {% else %}

@@ -21,7 +21,7 @@ comment_thread_context gives.
         {% endif %}
     </c-panel-definition-list>
     {% if preview_url %}
-        <div><c-panel-button-table-cell url="{{ preview_url }}" label="Open preview" /></div>
+        <div><c-panel-button-table-cell href="{{ preview_url }}">Open preview</c-panel-button-table-cell></div>
     {% endif %}
     {% include "educator_interface/partials/content_comment_thread.html" %}
 </div>

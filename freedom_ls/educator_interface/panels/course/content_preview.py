@@ -30,6 +30,8 @@ from freedom_ls.content_comments.models import Anchor
 from freedom_ls.content_comments.queries import (
     AnchorKey,
     anchor_key,
+    attach_anchor_facts,
+    comments_on_site,
     open_comment_counts,
 )
 from freedom_ls.content_engine.course_details import course_details_context
@@ -55,9 +57,11 @@ from freedom_ls.educator_interface.panels.course.content_comment_actions import 
     comments_column_context,
 )
 from freedom_ls.educator_interface.panels.course.course_lists import (
+    LINKED_COMMENT_PARAM,
     CourseList,
     all_collection_items,
     audit_organisation,
+    content_preview_url,
     find_placement,
     is_quiz,
     may_view_questions,
@@ -498,6 +502,8 @@ class CourseContentPanel(DataTablePanel):
     data_table = CourseOutlineTable
     table_key = "outline"
     refresh_events = (CONTENT_COMMENTS_CHANGED,)
+    #: One panel of the tab opens the Preview a link to a comment asks for.
+    opens_linked_comment = True
 
     @cached_property
     def outline(self) -> list[OutlineRow]:
@@ -545,7 +551,34 @@ class CourseContentPanel(DataTablePanel):
             **super().get_context_data(),
             "course": cast(Course, self.instance),
             "preview_available": self.preview_available,
+            "linked_preview_url": self.linked_preview_url(),
         }
+
+    def linked_preview_url(self) -> str:
+        """The Preview to open over the page, at the comment its URL names.
+        Only a full page load opens one: a refresh of the panel would put it
+        back after it was closed. A comment that is gone, on another course or
+        withheld from the viewer opens nothing."""
+        named = self.request.GET.get(LINKED_COMMENT_PARAM)
+        if (
+            named is None
+            or not self.opens_linked_comment
+            or not self.preview_available
+            or self.request.headers.get("HX-Request") == "true"
+        ):
+            return ""
+        organisation = cast(OrganisationScopedRequest, self.request).organisation
+        comment = (
+            comments_on_site(organisation.site)
+            .filter(pk=uuid_or_404(named), course=cast(Course, self.instance))
+            .first()
+        )
+        if comment is None:
+            return ""
+        attach_anchor_facts([comment])
+        if comment.is_quiz_comment and not may_view_questions(self.request):
+            return ""
+        return content_preview_url(organisation, comment)
 
     def get_actions(self) -> list[PanelAction]:
         # Actions resolve only from this list, so withholding them is what
@@ -565,6 +598,7 @@ class CourseReferencePanel(CourseContentPanel):
     template_name = "educator_interface/panels/course_reference.html"
     data_table = ReferenceOutlineTable
     table_key = "reference"
+    opens_linked_comment = False
 
     def build_rows(self, course: Course) -> list[OutlineRow]:
         return reference_rows(

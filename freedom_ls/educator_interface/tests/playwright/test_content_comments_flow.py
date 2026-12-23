@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import cast
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Dialog, Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -774,3 +774,90 @@ def test_show_resolved_stays_ticked_after_saving_a_comment(
             assert round(gap) == 12, (
                 f"gap below Show resolved at {viewport['width']}px: {gap}"
             )
+
+
+def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
+    live_server: LiveServer,
+    open_preview: Callable[[], Page],
+    course: Course,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The commented text is below the fold, the comment is resolved and tall
+    comments on the whole page crowd the column, so it is out of view unless
+    the preview opens at it."""
+    assign_site_role(cast(User, educator_user), "content_maintainer")
+    resolved = ContentCommentFactory(
+        course=course,
+        anchor=Topic.objects.get(title="Letters"),
+        text="Say why as well.",
+        quote="In a letter, put the main point first as well.",
+        status=ContentComment.Status.RESOLVED,
+    )
+    ContentCommentStatusChangeFactory(comment=resolved, note="Done.")
+    for _ in range(3):
+        ContentCommentFactory(
+            course=course, anchor=resolved.anchor, text="A long thought.\n" * 40
+        )
+    page = open_preview()
+    list_url = (
+        interface_url(live_server, "org-a", "content-comments")
+        + "?content_comments-status=resolved"
+    )
+    card = page.locator("[data-comment]", has_text="Say why as well.")
+    drawer = page.locator("#quick-view")
+
+    def follow_open_preview() -> None:
+        page.goto(list_url)
+        page.locator("a[aria-controls='quick-view']:visible").first.click()
+        drawer.get_by_role("link", name="Open preview").click()
+
+    with no_console_errors(page):
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            follow_open_preview()
+            expect(page).to_have_url(re.compile(r"/__tabs/content\?linked_comment="))
+            expect(card).to_be_in_viewport()
+            expect(card).to_be_focused()
+            expect(card).to_have_attribute("data-active", "")
+            expect(
+                page.get_by_role("checkbox", name="Show resolved (1)")
+            ).to_be_checked()
+            if viewport["width"] >= 1024:
+                assert card.evaluate(OFFSET_FROM_HIGHLIGHT) < 40
+        assert page.evaluate(HIGHLIGHTS, "content-comment-active") == [
+            ["", "In a letter, put the main point first as well."]
+        ]
+
+        page.keyboard.press("Escape")
+        expect(page.locator("#app-modal")).to_be_hidden()
+        page.go_back()
+        expect(page).to_have_url(list_url)
+
+
+def test_leaving_a_quick_view_with_an_unsent_note_asks_first(
+    live_server: LiveServer,
+    open_preview: Callable[[], Page],
+    course: Course,
+    educator_user: AbstractBaseUser,
+) -> None:
+    assign_site_role(cast(User, educator_user), "content_maintainer")
+    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
+    page = open_preview()
+    list_url = interface_url(live_server, "org-a", "content-comments")
+    page.goto(list_url)
+    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    drawer = page.locator("#quick-view")
+    drawer.get_by_role("textbox").click()
+    page.keyboard.type("Half a note")
+    asked: list[str] = []
+
+    def stay(dialog: Dialog) -> None:
+        asked.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", stay)
+    drawer.get_by_role("link", name="Open preview").click(no_wait_after=True)
+
+    expect(drawer.get_by_role("textbox")).to_have_value("Half a note")
+    assert asked == ["beforeunload"]
+    expect(page).to_have_url(list_url)
