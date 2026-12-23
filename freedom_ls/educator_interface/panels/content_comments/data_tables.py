@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import cast
 
+from panel_framework.filters import TableFilter
 from panel_framework.tables import Column, DataTable, TableQuery
 
 from django.core.paginator import Page
@@ -20,6 +21,12 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.common.tables import _course_title_column
+from freedom_ls.educator_interface.panels.content_comments.filters import (
+    STATUS_FILTER,
+    CommentAgeFilter,
+    CommentCourseFilter,
+    CommentTagFilter,
+)
 
 __all__ = ["ContentCommentTable"]
 
@@ -57,6 +64,15 @@ class ContentCommentTable(DataTable):
                 comment.anchor_row.file_path if comment.anchor_row else ""
             )
         return page_obj
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return [
+            CommentCourseFilter("course", "Course", lookup="course"),
+            CommentTagFilter("tag", "Tag"),
+            STATUS_FILTER,
+            CommentAgeFilter("age", "Age"),
+        ]
 
     @staticmethod
     def get_columns() -> list[Column]:
