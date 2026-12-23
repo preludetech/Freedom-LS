@@ -69,7 +69,7 @@ uv run --directory <project-root> python manage.py check
 uv run --directory <project-root> python manage.py check --deploy --settings=<the project's production settings>
 ```
 
-Both runs are needed. FLS registers checks in both groups and neither run is a superset of the other. The deploy-gated ones guard production-only configuration (storage, caches, proxy headers), and a pointer move is exactly what lands new configuration for them to catch. Skipping that run is how a misconfigured production setting reaches production silently. The spec's `upgrade_notes.md` names any check ids that spec adds or changes; FLS's own `docs/deployment-security-checklist.md` documents what every id reports.
+Both runs are needed. FLS registers checks in both groups and neither run is a superset of the other. The deploy-gated ones guard production-only configuration (storage, caches, proxy headers), and a pointer move is exactly what lands new configuration for them to catch. Skipping that run is how a misconfigured production setting reaches production silently. The spec's `upgrade_notes.md` names any check ids that spec adds or changes; Each app's `checks.py` says what its ids report, and the deployment check section of FLS's `docs/deployment-security-checklist.md` says when to run them.
 
 `--deploy` needs the production settings module, since the checks read settings that only exist there. If the environment cannot supply the production settings, say so and hand the `--deploy` run to the deploy pipeline rather than skipping it.
 

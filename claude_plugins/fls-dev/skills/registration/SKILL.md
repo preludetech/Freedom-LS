@@ -51,7 +51,7 @@ One row per `Site` controls signup behaviour for that site; see Key Rules for th
 
 The signup form is wired via `ACCOUNT_FORMS` / `ACCOUNT_SIGNUP_FIELDS` in `settings_base.py`; leave them alone.
 
-For production deployment of legal documents (manifest builds, `LEGAL_DOCS_MANIFEST_PATH`, etc.), see `docs/deployment-security-checklist.md`.
+For production deployment of legal documents (manifest builds, `LEGAL_DOCS_MANIFEST_PATH`, etc.), see section 10 of `docs/deployment-security-checklist.md`.
 
 ## Legal Documents
 

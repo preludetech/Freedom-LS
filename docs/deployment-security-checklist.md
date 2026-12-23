@@ -1,12 +1,8 @@
 # Deployment Security Checklist
 
-Use this checklist before every production deployment to ensure the system is properly secured.
-
-Security controls only. The operational side of a deployment — the deploy sequence, background
-worker and housekeeping processes, health probes, uptime and error monitoring, backups as an
-operation — is in [product deployment documentation](./product/deployment.md). The complete,
-annotated set of environment variables is in `.env.example`; only the security-relevant ones are
-listed here.
+Run this before every production deployment. It covers security controls only. The deploy
+sequence, the worker and housekeeping processes and the health probes are in
+[deployment](./product/deployment.md). `.env.example` annotates the environment variables.
 
 ---
 
@@ -19,23 +15,25 @@ listed here.
 - [ ] Unattended security updates are enabled
 - [ ] Non-essential packages have been removed
 
+---
+
 ## 2. Database Security
 
-- [ ] Application uses a dedicated database user (not the superuser). Topology-dependent: for
-      the same-host containerised Postgres this project ships with, the official image runs
+- [ ] Application uses a dedicated database user (not the superuser). Topology-dependent: in a
+      same-host containerised Postgres, the official image runs
       `initdb --username="$POSTGRES_USER"`, so the application role is the cluster superuser by
-      construction, and the backup path authenticates as that role over the container's local
-      socket, which is what keeps the password off a command line `ps` would show. A separate
-      application role would break that backup. This item stands as written for an external or
-      managed database
+      construction. A backup that authenticates as that role over the container's local socket
+      keeps the password off a command line `ps` would show, and a separate application role
+      would break it. This item applies in full to an external or managed database
 - [ ] Database user has only the minimum required privileges
 - [ ] Database password is strong (32+ characters, randomly generated)
 - [ ] Database is not publicly accessible (bound to private network only)
-- [ ] Database connections use SSL/TLS encryption (external/managed databases only — for
-      the same-host containerised Postgres this project ships with, the load-bearing
-      control is not publishing port 5432 to the host, not `sslmode`; see Firewall Rules
-      below)
+- [ ] Database connections use SSL/TLS encryption (external/managed databases only: set
+      `DB_SSLMODE` to `require` or `verify-full`. For a same-host containerised Postgres the
+      control that matters is not publishing port 5432 to the host, see section 5)
 - [ ] Database backups are encrypted
+
+---
 
 ## 3. TLS Configuration
 
@@ -46,13 +44,15 @@ listed here.
 - [ ] Certificate expiration monitoring is active, so a lapse is caught before it drops traffic
 - [ ] Certificate chain is complete
 - [ ] OCSP stapling is enabled
-- [ ] If behind a reverse proxy (Nginx, Cloudflare, ALB), set `SECURE_PROXY_SSL_HEADER` in Django settings to avoid redirect loops
-- [ ] The reverse proxy or web server allows a request body of at least 10 MB on the account page (`/accounts/profile/`), the size limit of a profile picture upload. Nginx's default `client_max_body_size` is 1 MB and rejects it with a 413
+- [ ] Behind a reverse proxy (Nginx, Cloudflare, ALB), `SECURE_PROXY_SSL_HEADER` is set in Django settings, to avoid redirect loops. `config/settings_prod.py` sets it; the trust preconditions the proxy must meet are the comment above it in `freedom_ls/deployment/settings_defaults.py`
+- [ ] The reverse proxy or web server allows a request body of at least 10 MB on the account page (`/accounts/profile/`), the profile picture limit (`MAX_BYTES` in `freedom_ls/accounts/validators.py`). Nginx's default `client_max_body_size` is 1 MB and rejects the upload with a 413
 - [ ] SMTP submission uses TLS (`EMAIL_USE_TLS=True`), so mail credentials and message bodies do not cross the network in the clear
+
+---
 
 ## 4. HSTS Rollout
 
-Deploy HSTS in stages to avoid locking users out if there are TLS issues:
+Deploy HSTS in stages, so a TLS fault does not lock users out:
 
 ### Stage 1: Initial deployment
 ```
@@ -86,6 +86,8 @@ HSTS_PRELOAD=True
 ```
 Submit domain to the [HSTS preload list](https://hstspreload.org/).
 
+---
+
 ## 5. Firewall Rules
 
 - [ ] Only ports 80 (HTTP) and 443 (HTTPS) are publicly accessible
@@ -97,6 +99,8 @@ Submit domain to the [HSTS preload list](https://hstspreload.org/).
 - [ ] All other ports are blocked by default (deny-all policy)
 - [ ] Outbound traffic is restricted to required destinations only
 
+---
+
 ## 6. Backup Encryption
 
 - [ ] Database backups are encrypted at rest
@@ -105,10 +109,11 @@ Submit domain to the [HSTS preload list](https://hstspreload.org/).
 - [ ] Backups are stored in a geographically separate location
 - [ ] Backup retention policy is defined and enforced
 - [ ] Regular restore drills are scheduled (at least quarterly)
-- [ ] Where email queueing is turned on, dumps are treated as carrying live credentials:
-      the message waits in the database, so a dump taken inside the prune window contains
-      unexpired password-reset and signup-verification links. See
-      [security and data handling](./product/security-and-data-handling.md).
+- [ ] Where mail is queued (the production default), dumps are treated as carrying live
+      credentials: a dump taken inside the prune window holds unexpired password-reset and
+      signup-verification links. See [queued email](./product/security-and-data-handling.md#queued-email)
+
+---
 
 ## 7. Log Management
 
@@ -120,150 +125,68 @@ Submit domain to the [HSTS preload list](https://hstspreload.org/).
 - [ ] Log retention policy complies with regulatory requirements
 - [ ] Alerts are configured for suspicious activity patterns
 
+---
+
 ## 8. Django Deployment Check
 
-Run the built-in Django deployment check before every release:
+Run the Django deployment check before every release, and review and resolve all warnings.
+Common ones: `SECURE_HSTS_SECONDS` not set, `SECURE_SSL_REDIRECT` not enabled,
+`SESSION_COOKIE_SECURE` or `CSRF_COOKIE_SECURE` not set, `DEBUG` set to True.
 
 ```bash
 uv run manage.py check --deploy
 ```
 
-Review and resolve all warnings. Common issues include:
-
-- `SECURE_HSTS_SECONDS` not set
-- `SECURE_SSL_REDIRECT` not enabled
-- `SESSION_COOKIE_SECURE` not set
-- `CSRF_COOKIE_SECURE` not set
-- `DEBUG` set to True
-
-`freedom_ls_deployment.W001` (`SENTRY_DSN` set but `SENTRY_RELEASE` blank) can be silenced via
-`SILENCED_SYSTEM_CHECKS` if release tracking is intentionally disabled for an environment.
-
 FLS's own checks are split across the two runs, so run both:
 
-- [ ] `uv run manage.py check` — covers `freedom_ls_accounts.E003`, which catches a
-      `TRUSTED_PROXY_IP_HEADER` still holding the old `request.META` spelling (`HTTP_`-prefixed).
-      That value never matches, so the client IP silently falls back to the connecting address.
-- [ ] `uv run manage.py check --deploy` — the only run that executes
-      `freedom_ls_deployment.E001` through `E006`. See §9 for what each reports.
+- [ ] `uv run manage.py check`. It covers `freedom_ls_accounts.E003`: a
+      `TRUSTED_PROXY_IP_HEADER` in the `request.META` spelling (`HTTP_`-prefixed) never matches,
+      so the client IP silently falls back to the connecting address
+      (`check_trusted_proxy_ip_header_is_not_a_meta_key` in `freedom_ls/accounts/checks.py`)
+- [ ] `uv run manage.py check --deploy`, with production settings. A deploy pipeline has to run
+      it: the errors in `freedom_ls/deployment/checks.py` (media buckets, cache table, client IP
+      header agreement, housekeeping windows) appear under no other command. That module's
+      docstring says what each id reports
+
+`freedom_ls_deployment.W001` (`SENTRY_DSN` set but `SENTRY_RELEASE` blank) can be silenced through
+`SILENCED_SYSTEM_CHECKS` where an environment leaves release tracking off on purpose.
+
+---
 
 ## 9. Environment Variables
 
-The security-relevant variables only. `.env.example` carries the complete annotated set, including
-the connection, mail and analytics settings that are configuration rather than controls. Never
-hardcode credentials.
+`.env.example` names the variables and describes each one. Never hardcode credentials.
 
-### Core Django Settings
+For media storage, also:
 
-| Variable | Description |
-|---|---|
-| `SECRET_KEY` | Django secret key. Must be unique, random, and at least 50 characters. |
-| `WEBHOOK_ENCRYPTION_SALT` | Salt for webhook-secret Fernet encryption. Required in production — startup raises `ImproperlyConfigured` (crash-loops) when unset. |
-| `HOST_DOMAIN` | The production domain name (e.g., `example.com`). Used for `ALLOWED_HOSTS`. |
-| `TRUSTED_CLIENT_IP_HEADER` | The header your edge sets to the visitor's own address. Defaults to `CF-Connecting-IP`, which a Cloudflare tunnel sets. Sets both `TRUSTED_PROXY_IP_HEADER` and `ALLAUTH_TRUSTED_CLIENT_IP_HEADER`. When the edge does not send the named header, every login, signup and password reset is refused with the client IP page. Pages that only record an address, such as course applications, quiz declarations and referral visits, still work and save a null IP. Claiming a course application signs the person in, so the claim link is refused with the client IP page too, before anything changes. The same link works once the edge sends the header. No check can detect that — verify with a real sign-in. Must be one the edge *sets* rather than appends, so it carries exactly one address. |
+- Set an access key and its secret together or not at all. A half-set per-bucket pair raises
+  `ImproperlyConfigured` at startup, because a per-bucket key id paired with the shared secret
+  would fail only on the first write.
+- `AWS_S3_PROFILE_PICTURES_BUCKET_NAME` is required. It names the private user-data bucket that
+  `USER_UPLOADS` and `GENERATED` use. Left unset, the alias falls back to
+  `AWS_STORAGE_BUCKET_NAME`, which `check --deploy` reports as `freedom_ls_deployment.E003`.
+- An unset per-bucket variable falls through to the shared one (the profile pictures custom
+  domain is the exception). An unset bucket name in both falls through to local disk, which
+  `check --deploy` reports as an error outside `DEBUG`.
 
-### Database
-
-| Variable | Description |
-|---|---|
-| `DB_PASSWORD` | PostgreSQL database password. Must be strong and randomly generated. |
-| `DB_SSLMODE` | libpq `sslmode` (default: `prefer`). Use `require`/`verify-full` for external/managed databases. |
-
-### HSTS
-
-| Variable | Description |
-|---|---|
-| `HSTS_SECONDS` | HSTS max-age in seconds. See HSTS Rollout section above. |
-| `HSTS_INCLUDE_SUBDOMAINS` | Whether to include subdomains in HSTS policy (`True`/`False`). |
-| `HSTS_PRELOAD` | Whether to enable HSTS preload (`True`/`False`). |
-
-### Admin
-
-| Variable | Description |
-|---|---|
-| `DJANGO_ADMIN_URL` | Custom admin URL path (e.g., `my-secret-admin/`). Defaults to `admin/`. |
-
-### Legal Documents
-
-| Variable | Description |
-|---|---|
-| `LEGAL_DOCS_MANIFEST_PATH` | Absolute path to the pre-built legal-docs manifest JSON. Required in deployments where `.git` is absent. Must point to a **read-only** location in the image filesystem. If set, the file MUST exist or startup raises `ImproperlyConfigured`. See §10. |
-
-### AWS / S3 Storage
-
-FLS resolves storage per bucket purpose, not per project. `PURPOSE` is one of `PUBLIC`,
-`COURSE_MEDIA`, `USER_UPLOADS`, `PROFILE_PICTURES`, `GENERATED`, `CERTIFICATES`, `DEFAULT`, one per
-`STORAGES` alias. Every variable below is optional except `AWS_S3_PROFILE_PICTURES_BUCKET_NAME`. An unset per-bucket variable falls through to the shared column,
-and an unset bucket name falls through to local filesystem storage — which `check --deploy` reports
-as an error outside `DEBUG`, so it is a development convenience rather than a production mode.
-
-`AWS_S3_PROFILE_PICTURES_BUCKET_NAME` is required. It names the private user-data bucket, the same
-one `USER_UPLOADS` and `GENERATED` use; profile pictures sit under the `profile_pictures/` prefix.
-Left unset, the alias falls back to `AWS_STORAGE_BUCKET_NAME`, and `check --deploy` reports that as
-`freedom_ls_deployment.E003`.
-
-| Property | Shared variable | Per-bucket override |
-|---|---|---|
-| Bucket name | `AWS_STORAGE_BUCKET_NAME` | `AWS_S3_<PURPOSE>_BUCKET_NAME` |
-| Access key | `AWS_S3_ACCESS_KEY_ID` | `AWS_S3_<PURPOSE>_ACCESS_KEY_ID` |
-| Secret key | `AWS_S3_SECRET_ACCESS_KEY` | `AWS_S3_<PURPOSE>_SECRET_ACCESS_KEY` |
-| Endpoint URL | `AWS_S3_ENDPOINT_URL` | `AWS_S3_<PURPOSE>_ENDPOINT_URL` |
-| Region | `AWS_S3_REGION_NAME` (default `auto` for R2) | `AWS_S3_<PURPOSE>_REGION_NAME` |
-| Custom domain | `AWS_S3_CUSTOM_DOMAIN` (not read by `PROFILE_PICTURES`) | `AWS_S3_<PURPOSE>_CUSTOM_DOMAIN` |
-| Querystring auth | `AWS_QUERYSTRING_AUTH` | `AWS_S3_<PURPOSE>_QUERYSTRING_AUTH` |
-| Querystring expire | `AWS_QUERYSTRING_EXPIRE` | `AWS_S3_<PURPOSE>_QUERYSTRING_EXPIRE` |
-
-An access key and its secret must be set together or not at all. A per-bucket key id paired with
-the shared secret signs every request with a key the secret does not match, and nothing downstream
-can see that; a half-set pair therefore raises `ImproperlyConfigured` at startup rather than
-falling back.
-
-Which alias each kind of file writes to is configurable; see
+Which alias each kind of file writes to is configurable, see
 [configuration and extension](./product/configuration-and-extension.md).
 
-Four checks between them require every media alias to reach a bucket of its own and to serve its
-files the way its contents need.
+`TRUSTED_CLIENT_IP_HEADER` names the header your edge sets to the visitor's own address. It must be
+one the edge sets rather than appends, so it carries exactly one address. No check can tell
+whether the edge sends it, and when it does not, logins, signups and password resets are refused
+([client IP address](./product/security-and-data-handling.md#client-ip-address)).
 
-| Check | Reports |
-|---|---|
-| `freedom_ls_deployment.E001` | An alias that resolves to the same bucket as `default`. |
-| `freedom_ls_deployment.E002` | An alias that reached no bucket at all and fell back to local disk while `DEBUG` is off — what a misspelled per-bucket variable produces once the shared `AWS_STORAGE_BUCKET_NAME` is left unset. |
-| `freedom_ls_deployment.E003` | An alias that took its bucket from the shared `AWS_STORAGE_BUCKET_NAME` because its own variable is unset. E001 cannot see this one: with `AWS_S3_DEFAULT_BUCKET_NAME` naming a bucket of its own, an alias that fell through matches nothing it compares against. |
-| `freedom_ls_deployment.E004` | An alias holding private files — course media, user uploads, profile pictures, cohort reports — resolving with querystring auth off, so its URLs are unsigned and never expire. The shared `AWS_QUERYSTRING_AUTH` reaches every media alias, which is how a project upgrading from the single-bucket layout carries public serving forward onto learner data. The profile-pictures alias on a custom domain is reported too: django-storages mints unsigned URLs for a custom domain unless a CloudFront signer is configured, so the shared `AWS_S3_CUSTOM_DOMAIN` never reaches that alias and `AWS_S3_PROFILE_PICTURES_CUSTOM_DOMAIN` trips this check. |
+- [ ] After deploying, sign in for real to prove the edge sends the named header
 
-They carry separate ids so that a deployment serving media from local disk deliberately can silence
-E002 through `SILENCED_SYSTEM_CHECKS` without also giving up the other three.
-
-Two further deploy checks cover the production cache and the edge:
-
-| Check | Reports |
-|---|---|
-| `freedom_ls_deployment.E005` | A database-backed cache alias whose table does not exist, because `createcachetable` was not run before the application started serving. No migration creates it; it belongs in the deploy sequence, described in [product deployment documentation](./product/deployment.md). A database this check cannot reach reports nothing rather than a false error, so a build container with no database still passes. |
-| `freedom_ls_deployment.E006` | `ALLAUTH_TRUSTED_CLIENT_IP_HEADER` and `TRUSTED_PROXY_IP_HEADER` naming different headers, which would have allauth's rate limiting and django-axes' lockout keying their counters on two different addresses for the same visitor. |
-
-All six run only under `manage.py check --deploy`, not under plain `check`, `runserver` or
-`migrate`, so a deploy pipeline has to actually run `check --deploy` for any of them to catch a
-misconfigured bucket, a missing cache table or a mismatched edge header.
-
-One FLS check is deliberately **not** deploy-gated. `freedom_ls_accounts.E003` errors when
-`TRUSTED_PROXY_IP_HEADER` holds an `HTTP_`-prefixed value, the `request.META` key form the setting
-used to take. Both readers now go through `request.headers`, where that value never matches, so the
-client IP falls back to the proxy's own address and lands in consent evidence and lockout keys with
-nothing to say it happened. It runs on `runserver` and `migrate` too, so a downstream carrying the
-old spelling meets it in development rather than at deploy time.
-
-No check can tell whether your edge actually sends the header you named. Naming one it does not send
-removes allauth's fallback to `REMOTE_ADDR` and refuses every login, signup and password reset
-with the client IP page, so verify it with a real sign-in after deploying.
+---
 
 ## 10. Legal Documents
 
-The `accounts` app reads Terms / Privacy from the git blob at HEAD so a tampered
-working tree cannot affect what users see at signup or what is recorded as
-consent evidence. **The git-checkout mode is the more tamper-resistant of the
-two — use the manifest only when `.git` is genuinely unavailable at runtime**
-(e.g. slim Docker images that ship without a `.git` directory). In that case,
-build a manifest at image-build time:
+The `accounts` app reads Terms and Privacy from the git blob at `HEAD`, so a tampered working tree
+cannot change what users see at signup or what is recorded as consent evidence. This git-checkout
+mode is more tamper-resistant than the manifest. Use the manifest only when `.git` is unavailable
+at runtime (for example a slim Docker image), and then:
 
 - [ ] At image build time, BEFORE the `.git` directory is dropped, run:
   ```bash
@@ -275,16 +198,18 @@ build a manifest at image-build time:
       ```python
       LEGAL_DOCS_MANIFEST_PATH = "/app/legal_docs.manifest.json"
       ```
-      If the setting is set but the file is missing, startup raises
-      `ImproperlyConfigured` — fail-loud is intentional.
-- [ ] Never regenerate the manifest at runtime — once built, the manifest IS
-      the source of truth in this mode, and an attacker with write access to
-      the manifest controls both the displayed content AND the recorded
-      `git_hash`
+      `LEGAL_DOCS_MANIFEST_PATH` is a Django setting, not an environment variable. If it is set
+      and the file is missing, reading a legal doc raises `ImproperlyConfigured` rather than
+      falling back to git.
+- [ ] Never regenerate the manifest at runtime — once built, the manifest is
+      the source of truth in this mode, and an attacker with write access to it controls both
+      the displayed content and the recorded `git_hash`
 - [ ] Rebuild the manifest as part of every build whenever a legal doc has
       been edited and committed
 - [ ] Run `uv run manage.py check` and confirm no legal-doc system-check
       warnings before promoting the image
+
+---
 
 ## 11. GitHub Security Features
 
