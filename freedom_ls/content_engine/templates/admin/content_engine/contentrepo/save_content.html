@@ -5,7 +5,7 @@
     {% component "unfold/components/card.html" %}
         <h2 class="font-semibold text-important">Save content from “{{ repo.name }}” to {{ site_name }}</h2>
 
-        {% component "unfold/components/text.html" %}
+        {% component "unfold/components/text.html" with class="break-words" %}
             This clones the branch from {{ repo.clone_url }} and saves the content in
             {% if repo.content_path %}<code>{{ repo.content_path }}</code>{% else %}the repo root{% endif %}
             to this site.

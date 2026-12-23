@@ -14,6 +14,10 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.tasks import save_content_repo
 from freedom_ls.tests.playwright_fixtures import sign_in
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+)
 from freedom_ls.tests.site_context import drop_ambient_request
 
 
@@ -38,7 +42,27 @@ def test_save_outcome_appears_in_the_list_without_a_reload(
     change_url = f"{live_server.url}{change_path}"
     page.goto(change_url)
 
+    # A long path and clone URL wrap inside the card on a phone. Neither exists,
+    # so the real values go back before the save is started.
+    repo_row = ContentRepo._base_manager.filter(pk=content_repo.pk)
+    repo_row.update(
+        content_path="course_material/functionality_demo_articles",
+        clone_url="https://git.example.com/org/functionality_demo_articles_and_widgets.git",
+    )
+    desktop = page.viewport_size
+    assert desktop is not None
     page.get_by_role("link", name="Save content").click()
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    card_body = page.get_by_role("heading", name="Save content from").locator("..")
+    expect(card_body.locator("code")).to_be_visible()
+    overflow = card_body.evaluate("el => el.scrollWidth - el.clientWidth")
+    assert overflow <= 0, f"text runs {overflow}px past the card at phone width"
+    assert_no_horizontal_overflow(page)
+    repo_row.update(
+        content_path=content_repo.content_path, clone_url=content_repo.clone_url
+    )
+    page.set_viewport_size(desktop)
+
     page.get_by_role("button", name="Save content").click()
 
     expect(page).to_have_url(change_url)
