@@ -42,7 +42,9 @@ The string-reference case in FLS: `base` depends on `learner_management`, becaus
 
 Any app's tests may use `accounts`' `UserFactory`.
 
-FLS's baselines and exemptions live in `test_organisation/`: `declared_edges.toml`, `import_baseline.txt`, `mirroring_baseline.txt` and `mirroring_exemptions.txt`. Three pre-commit and CI hooks check them: `app-map-fresh` (`docs/app_structure.md` and the generated contracts are up to date), `lint-imports` (dependency direction), and `test-mirroring` (mirroring).
+FLS's baselines and exemptions live in `test_organisation/`: `declared_edges.toml`, `import_baseline.txt`, `mirroring_baseline.txt` and `mirroring_exemptions.txt`. Only `lint-imports` (dependency direction) is a pre-commit and CI hook. Two checks run on demand: `/ds:app_map` checks that `docs/app_structure.md` and the generated import-linter contracts are up to date, and `check_test_mirroring.py` in the ds plugin checks mirroring.
+
+A spec that fixes a mirroring or dependency-direction violation deletes that violation's line from `mirroring_baseline.txt` or `import_baseline.txt`, then reruns `/ds:app_map`. Nobody adds a line to either baseline, by hand or by command: both only shrink.
 
 ### Granting permissions in tests
 
