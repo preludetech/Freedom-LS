@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
-captured: 28c5997f9
+captured: 9ad016712
 ---
 
 # How to read the audit log
@@ -125,7 +125,7 @@ the table. Organisation admins never see site-wide entries.
 
 5. Select the arrow at the start of the row you want to read.
 
-   ![The Audit log filtered to Learner deactivated, with one row for Zinhle Dlamini. Its arrow is outlined. History starts on 4 Aug 2025 sits below.](../images/educator-read-the-audit-log-05.png)
+   ![The Audit log filtered to Learner deactivated, with five rows. The arrow on the top row, for Zinhle Dlamini, is outlined.](../images/educator-read-the-audit-log-05.png)
 
    *As Amara Okafor: the chip above the table shows the filter. Select its cross to remove it.*
 
