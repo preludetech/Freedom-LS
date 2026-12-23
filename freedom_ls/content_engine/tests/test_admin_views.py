@@ -101,7 +101,7 @@ def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
     # Assert
     body = response.content.decode()
     assert "release" in body
-    assert "abcdef1" in body
+    assert "abc1234" in body
     assert "Waiting to start" in body
     assert "save-content" in body
 
