@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: b69a9d20a
 ---
 
 # How to change a learner's deadlines
@@ -107,7 +107,7 @@ learner's history.
 
    ![The Deadlines card for Daniel Moyo, with six deadlines. Extend deadline on the Loading the Van row is outlined.](../images/educator-change-a-learners-deadlines-02.png)
 
-   *As Amara Okafor: Loading the Van is due on 30 Dec 2026, set by the course.*
+   *As Amara Okafor: Loading the Van is due on 3 Jan 2027, set by the course.*
 
    On a phone: each deadline is a card. **Extend deadline** sits at the bottom of the item's card.
 
@@ -119,7 +119,7 @@ learner's history.
    **Reason** if you want one, then select **Extend deadline**. The line above the buttons shows
    the deadline now and after. This example adds **7** days.
 
-   ![The Extend deadline dialog: 7 days for Loading the Van, from 30 Dec 2026 to 6 Jan 2027. The Extend deadline button is outlined.](../images/educator-change-a-learners-deadlines-03.png)
+   ![The Extend deadline dialog: 7 days for Loading the Van, from 3 Jan 2027 to 10 Jan 2027. The Extend deadline button is outlined.](../images/educator-change-a-learners-deadlines-03.png)
 
    *As Amara Okafor: the dialog shows the new date before you save it.*
 
@@ -134,7 +134,7 @@ learner's history.
    moved in total. The extension is also listed on the **Extensions** card below, with who gave
    it, when and why.
 
-   ![The Deadlines card. The Loading the Van row, outlined, shows 6 Jan 2027 and moved by 7 days.](../images/educator-change-a-learners-deadlines-04.png)
+   ![The Deadlines card. The Loading the Van row, outlined, shows 10 Jan 2027 and moved by 7 days.](../images/educator-change-a-learners-deadlines-04.png)
 
    *As Amara Okafor: only Loading the Van has moved.*
 
@@ -147,7 +147,7 @@ course, then **Extend deadline** in the quick view.
 
    ![The Deadlines card. Set deadline on the Route Driver Assessment row is outlined.](../images/educator-change-a-learners-deadlines-05.png)
 
-   *As Amara Okafor: Route Driver Assessment is due on 18 Jan 2027.*
+   *As Amara Okafor: Route Driver Assessment is due on 22 Jan 2027.*
 
    On a phone: **Set deadline** sits at the bottom of the item's card.
 
@@ -194,7 +194,7 @@ course, then **Extend deadline** in the quick view.
 9. In the dialog, check the date the deadline goes back to, then select **Revoke**. The date may
    already have passed. The dialog then says the item becomes overdue.
 
-   ![The revoke dialog: the deadline goes back from 6 Jan 2027 to 30 Dec 2026. The Revoke button is outlined.](../images/educator-change-a-learners-deadlines-09.png)
+   ![The revoke dialog: the deadline goes back from 10 Jan 2027 to 3 Jan 2027. The Revoke button is outlined.](../images/educator-change-a-learners-deadlines-09.png)
 
    *As Amara Okafor: the learner is told their deadline moved back.*
 
@@ -207,7 +207,7 @@ course, then **Extend deadline** in the quick view.
 10. Check the **Extensions** card. The extension stays listed, marked **Revoked**, with who took it
     back and when.
 
-    ![The Extensions card. The extension's row, outlined, is marked Revoked by Amara Okafor on 19 Dec 2026.](../images/educator-change-a-learners-deadlines-10.png)
+    ![The Extensions card. The extension's row, outlined, is marked Revoked by Amara Okafor on 23 Dec 2026.](../images/educator-change-a-learners-deadlines-10.png)
 
     *As Amara Okafor: the record of the extension stays, but it no longer moves the deadline.*
 
