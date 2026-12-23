@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: a45abb72d
 ---
 
 # How to read a learner's form answers
@@ -83,7 +83,7 @@ Nobody can change an answer here.
 
    ![The Form answers panel on Naledi Mokoena's Incident Reporting page, with one row. The name Incident Report is outlined.](../images/educator-read-a-learners-form-answers-02.png)
 
-   *As Amara Okafor: one form sitting, completed three days after it was started.*
+   *As Amara Okafor: one form sitting, completed 12 minutes after it was started.*
 
    On a phone: each form is a card, with its name at the top and the times listed under it.
 
