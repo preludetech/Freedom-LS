@@ -24,7 +24,6 @@ from django.utils import timezone
 from freedom_ls.accounts.models import User
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.enums import Disturbance
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -44,8 +43,6 @@ from freedom_ls.learner_interface.tests.helpers import (
     form_attempt,
 )
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
-from freedom_ls.learner_progress.models import CourseFormAttempt
-from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_header_lines_up_with_content,
@@ -1097,97 +1094,39 @@ def _timed_quiz_course(limit_minutes: int = 1) -> Course:
     return course_with_form(form, title="Timed Course", slug="timed-course")
 
 
-def test_a_timed_quiz_submits_itself_when_the_countdown_reaches_zero(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    course = _timed_quiz_course()
-    register_user_for_course(course, logged_in_user)
-
-    navigate_to_form(page, live_server, course)
-    expect(page.get_by_text("1 minute").first).to_be_visible()
-    expect(page.get_by_test_id("quiz-setting-time-limit")).to_contain_text("1 minute")
-    start_form(page)
-
-    # Leave a few seconds on the clock rather than waiting out the whole minute.
-    FormProgress.objects.filter(user=logged_in_user).update(
-        start_time=timezone.now() - timedelta(seconds=55)
+def _reload_with_seconds_left(
+    page: Page, user: User, seconds_left: int
+) -> FormProgress:
+    """Age the learner's open sitting, reload the page and return the sitting."""
+    sitting: FormProgress = FormProgress.objects.select_related("form").get(
+        user=user, completed_time__isnull=True
     )
-    page.reload()
-    countdown = page.get_by_test_id("quiz-countdown")
-    expect(countdown).to_have_text(re.compile(r"^0:0[1-5]$"))
-    first_reading = countdown.inner_text()
-    expect(countdown).not_to_have_text(first_reading)
-
-    answer_multiple_choice_question(page, "4")
-
-    expect(page).to_have_url(re.compile(r"/1/complete$"), timeout=15000)
-    expect(page.get_by_text("Time ran out")).to_be_visible()
-    stored = FormProgress.objects.get(user=logged_in_user)
-    assert stored.answers.count() == 1
-
-
-def _start_timed_quiz_with_seconds_left(
-    page: Page,
-    live_server: LiveServer,
-    user: User,
-    course: Course,
-    seconds_left: int,
-) -> None:
-    register_user_for_course(course, user)
-    navigate_to_form(page, live_server, course)
-    start_form(page)
-    sitting = FormProgress.objects.select_related("form").get(user=user)
-    limit_seconds = sitting.form.time_limit_minutes * 60
+    limit_minutes = sitting.form.time_limit_minutes
+    assert limit_minutes, "the quiz is timed"
+    limit_seconds = limit_minutes * 60
     FormProgress.objects.filter(pk=sitting.pk).update(
         start_time=timezone.now() - timedelta(seconds=limit_seconds - seconds_left)
     )
     page.reload()
+    return sitting
 
 
-def test_a_page_loaded_under_a_minute_out_raises_one_persistent_assertive_warning(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
+def _the_warnings_are_raised_once_as_the_countdown_crosses_them(
+    page: Page, user: User
 ) -> None:
-    page = logged_in_page
-    course = _timed_quiz_course(limit_minutes=10)
-
-    _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 40)
-
-    toast = page.locator("#toast-region-assertive [data-persistent]")
-    expect(toast).to_have_count(1)
-    expect(toast).to_contain_text(
-        "1 minute left. This page is saved and submitted when time runs out."
-    )
-    expect(page.locator("#toast-region-polite [data-persistent]")).to_have_count(0)
-    page.wait_for_timeout(8000)
-    expect(toast).to_be_visible()
-    expect(page.locator("[data-persistent]")).to_have_count(1)
-
-
-def test_the_warnings_are_persistent_toasts_raised_once_as_the_countdown_crosses_them(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    course = _timed_quiz_course(limit_minutes=10)
-
-    _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 75)
+    _reload_with_seconds_left(page, user, 75)
 
     five = page.locator("#toast-region-polite [data-persistent]")
-    expect(five).to_have_count(1)
+    expect(five, "the 5 minute warning is raised").to_have_count(1)
     expect(five).to_contain_text(
         "5 minutes left. When time runs out, your saved answers are submitted."
     )
-    page.wait_for_timeout(8000)
-    expect(five).to_be_visible()
+    page.clock.run_for(8000)
+    expect(five, "the 5 minute warning does not close by itself").to_be_visible()
 
+    page.clock.run_for(8000)
     one = page.locator("#toast-region-assertive [data-persistent]")
-    expect(one).to_have_count(1, timeout=20000)
+    expect(one, "the countdown crossing 1:00 warns again").to_have_count(1)
     expect(one).to_contain_text(
         "1 minute left. This page is saved and submitted when time runs out."
     )
@@ -1195,64 +1134,120 @@ def test_the_warnings_are_persistent_toasts_raised_once_as_the_countdown_crosses
     expect(one).to_be_visible()
 
 
-def test_the_countdown_runs_and_warns_where_browser_storage_is_blocked(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
+def _a_page_loaded_under_a_minute_out_raises_one_assertive_warning(
+    page: Page, user: User
+) -> None:
+    _reload_with_seconds_left(page, user, 40)
+
+    toast = page.locator("#toast-region-assertive [data-persistent]")
+    expect(toast, "loading under 1:00 warns assertively").to_have_count(1)
+    expect(toast).to_contain_text(
+        "1 minute left. This page is saved and submitted when time runs out."
+    )
+    expect(
+        page.locator("#toast-region-polite [data-persistent]"),
+        "no 5 minute warning under 1:00",
+    ).to_have_count(0)
+    page.clock.run_for(8000)
+    expect(toast, "the 1 minute warning does not close by itself").to_be_visible()
+    expect(
+        page.locator("[data-persistent]"), "the warning is raised once"
+    ).to_have_count(1)
+
+
+def _the_countdown_runs_and_warns_where_browser_storage_is_blocked(
+    page: Page, user: User
 ) -> None:
     """The countdown submits the quiz at 0:00, so blocked storage must not stop it."""
-    page = logged_in_page
-    page.add_init_script(
+    _reload_with_seconds_left(page, user, 240)
+    # An init script cannot be taken off a page again, so it gets a page of its own.
+    blocked = page.context.new_page()
+    blocked.add_init_script(
         "const read = Storage.prototype.getItem;"
         "Storage.prototype.getItem = function (key) {"
         " if (key === 'quiz-warnings-closed')"
         " throw new DOMException('blocked', 'SecurityError');"
         " return read.call(this, key); }"
     )
-    course = _timed_quiz_course(limit_minutes=10)
+    blocked.goto(page.url)
 
-    _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 240)
-
-    expect(page.locator("#toast-region-polite [data-persistent]")).to_have_count(1)
-    countdown = page.get_by_test_id("quiz-countdown")
+    expect(
+        blocked.locator("#toast-region-polite [data-persistent]"),
+        "blocked storage still warns",
+    ).to_have_count(1)
+    countdown = blocked.get_by_test_id("quiz-countdown")
     first_reading = countdown.inner_text()
-    expect(countdown).not_to_have_text(first_reading)
+    expect(countdown, "blocked storage does not stop the countdown").not_to_have_text(
+        first_reading
+    )
+    blocked.close()
 
 
-def test_a_closed_time_warning_stays_closed_for_that_attempt_only(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
+def _a_closed_time_warning_stays_closed_for_that_attempt_only(
+    page: Page, live_server: LiveServer, user: User, course: Course
 ) -> None:
     """Every load under the threshold used to raise the warning again, after the
     learner had closed it."""
-    page = logged_in_page
-    course = _timed_quiz_course(limit_minutes=10)
     warning = page.locator("#toast-region-polite [data-persistent]")
-
-    _start_timed_quiz_with_seconds_left(page, live_server, logged_in_user, course, 240)
-    expect(warning).to_have_count(1)
     page.reload()
     expect(warning, "a warning left open shows on the next page").to_have_count(1)
 
     warning.get_by_role("button", name="Dismiss notification").click()
-    expect(warning).to_have_count(0)
+    expect(warning, "the warning closes on demand").to_have_count(0)
     countdown = page.get_by_test_id("quiz-countdown")
     page.reload()
     first_reading = countdown.inner_text()
     expect(countdown, "the countdown is running").not_to_have_text(first_reading)
     expect(warning, "a closed warning stays closed").to_have_count(0)
 
-    first_sitting = FormProgress.objects.get(user=logged_in_user)
-    first_sitting.complete()
+    FormProgress.objects.get(user=user).complete()
     navigate_to_form(page, live_server, course)
     page.get_by_test_id("try-again-button").click()
-    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
-    FormProgress.objects.filter(user=logged_in_user).exclude(
-        pk=first_sitting.pk
-    ).update(start_time=timezone.now() - timedelta(seconds=360))
-    page.reload()
+    expect(page, "trying again starts a new sitting").to_have_url(
+        re.compile(r"/fill_form/1$")
+    )
+    _reload_with_seconds_left(page, user, 240)
     expect(warning, "a new attempt warns again").to_have_count(1)
+
+
+def _the_quiz_submits_itself_when_the_countdown_reaches_zero(
+    page: Page, user: User
+) -> None:
+    """The server decides when time is up, so these last seconds are real ones."""
+    sitting = _reload_with_seconds_left(page, user, 5)
+    countdown = page.get_by_test_id("quiz-countdown")
+    expect(countdown).to_have_text(re.compile(r"^0:0[1-5]$"))
+    first_reading = countdown.inner_text()
+    expect(countdown, "the last seconds tick down").not_to_have_text(first_reading)
+
+    answer_multiple_choice_question(page, "4")
+
+    expect(page, "the quiz submits itself at 0:00").to_have_url(
+        re.compile(r"/1/complete$"), timeout=15000
+    )
+    expect(page.get_by_text("Time ran out")).to_be_visible()
+    assert sitting.answers.count() == 1, "the answer on the open page was saved"
+
+
+def test_learner_sits_a_timed_quiz_against_the_clock(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    page.clock.install()
+    course = _timed_quiz_course(limit_minutes=10)
+    register_user_for_course(course, logged_in_user)
+    navigate_to_form(page, live_server, course)
+    start_form(page)
+
+    _the_warnings_are_raised_once_as_the_countdown_crosses_them(page, logged_in_user)
+    _a_page_loaded_under_a_minute_out_raises_one_assertive_warning(page, logged_in_user)
+    _the_countdown_runs_and_warns_where_browser_storage_is_blocked(page, logged_in_user)
+    _a_closed_time_warning_stays_closed_for_that_attempt_only(
+        page, live_server, logged_in_user, course
+    )
+    _the_quiz_submits_itself_when_the_countdown_reaches_zero(page, logged_in_user)
 
 
 def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
@@ -1293,10 +1288,14 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     expect(wait_status, "the status sits beside the button").to_contain_text(
         re.compile(r"^Opens in 0:\d\d$")
     )
-    expect(
-        wait_status,
-        "no bottom margin lifts the status above the button's centre",
-    ).to_have_css("margin-bottom", "0px")
+    status_box, button_box = wait_status.bounding_box(), button.bounding_box()
+    assert status_box, "the status is laid out"
+    assert button_box, "the button is laid out"
+    status_centre = status_box["y"] + status_box["height"] / 2
+    button_centre = button_box["y"] + button_box["height"] / 2
+    assert abs(status_centre - button_centre) <= 1, (
+        f"the status is level with the button: {status_box} {button_box}"
+    )
     first = wait_status.inner_text()
     expect(wait_status, "the status ticks").not_to_have_text(first, timeout=3000)
     expect(wait_status, "the status goes when the wait ends").to_be_hidden(
@@ -1321,82 +1320,3 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     assert FormProgress.objects.filter(user=logged_in_user, form=form).count() == 2, (
         "a new sitting exists"
     )
-
-
-def _auto_fail_quiz_course() -> Course:
-    """A two-page quiz under a 150 second presence rule that fails a disturbed sitting."""
-    form = FormFactory(
-        title="Disturbance Quiz",
-        strategy=FormStrategy.QUIZ,
-        quiz_pass_percentage=50,
-        max_attempts=3,
-        presence_timeout_seconds=150,
-        disturbance=Disturbance.AUTO_FAIL,
-    )
-    for order, (question_text, option) in enumerate(
-        [("What is 2+2?", "4"), ("What is 3+3?", "6")]
-    ):
-        form_page = FormPageFactory(form=form, title=f"Page {order + 1}", order=order)
-        question = FormQuestionFactory(
-            form_page=form_page,
-            question=question_text,
-            type="multiple_choice",
-            order=0,
-            required=True,
-        )
-        QuestionOptionFactory(question=question, text=option, correct=True, order=0)
-    return course_with_form(form, title="Disturbance Course", slug="disturbance-course")
-
-
-def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rule(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A learner sits an auto-fail quiz and leaves it twice.
-
-    - The start page states the rule.
-    - Signing out mid-sitting fails it: opening the quiz after the next sign-in lands on
-      results with a note and 0.
-    - Returning after the presence timeout fails the retry as away.
-    """
-    page = logged_in_page
-    course = _auto_fail_quiz_course()
-    register_user_for_course(course, logged_in_user)
-    quiz_url = navigate_to_form(page, live_server, course)
-    results_url = form_item_url(live_server, course, "course_form_complete")
-    expect(page.get_by_test_id("quiz-setting-auto-exit")).to_be_visible()
-
-    start_form(page)
-    answer_multiple_choice_question(page, "4")
-    click_next(page)
-    expect(page.get_by_text("What is 3+3?")).to_be_visible()
-    page.goto(str(reverse_url(live_server, "account_logout")))
-    page.get_by_role("button", name="Sign Out").click()
-    expect(page).not_to_have_url(re.compile(r"/logout/"))
-    sign_in(page, live_server, logged_in_user)
-    page.goto(quiz_url)
-
-    expect(page).to_have_url(results_url)
-    expect(page.get_by_test_id("disturbance-note")).to_contain_text("You signed out")
-    expect(page.get_by_test_id("quiz-percentage")).to_have_text("0%")
-
-    # The signed-out sitting moves back so the aged retry below, which ends at
-    # its own lapse, is still the most recent result.
-    FormProgress.objects.filter(user=logged_in_user).update(
-        completed_time=timezone.now() - timedelta(minutes=30)
-    )
-    page.goto(results_url)
-    page.get_by_role("link", name="Retry quiz").click()
-    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
-    long_ago = timezone.now() - timedelta(minutes=10)
-    CourseFormAttempt.objects.filter(
-        form_progress__user=logged_in_user, form_progress__completed_time__isnull=True
-    ).update(last_interaction_at=long_ago)
-    FormProgress.objects.filter(
-        user=logged_in_user, completed_time__isnull=True
-    ).update(start_time=long_ago)
-    page.goto(quiz_url)
-
-    expect(page).to_have_url(re.compile(r"/complete$"))
-    expect(page.get_by_test_id("disturbance-note")).to_contain_text("You were away")

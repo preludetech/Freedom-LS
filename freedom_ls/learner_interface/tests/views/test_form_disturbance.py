@@ -682,6 +682,25 @@ def test_opening_the_quiz_after_a_sign_out_lands_on_the_results_every_time(
 
 
 @pytest.mark.django_db
+def test_opening_the_quiz_after_signing_out_mid_sitting_lands_on_its_failed_results(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, form, user, _record = ruled_course
+    sitting = form_attempt(course, user, form)
+    client.post(reverse("account_logout"))
+    client.force_login(user)
+
+    response = _route_response(client, course, "view_course_item")
+
+    sitting.refresh_from_db()
+    assert (response.status_code, response.headers.get("Location")) == (
+        302,
+        _results_url(course),
+    )
+    assert sitting.completion_reason == CompletionReason.DISTURBED_FAIL
+
+
+@pytest.mark.django_db
 def test_opening_the_quiz_with_an_ordinary_finished_sitting_shows_the_start_page(
     ruled_course: RuledCourse, client: Client
 ) -> None:
