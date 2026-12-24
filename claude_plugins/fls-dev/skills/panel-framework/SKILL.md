@@ -166,7 +166,7 @@ Rule: `Skill(panel-framework:tables-and-filters)`.
 - A numbered list with an action on each entry (the course outline) is a data table. A short list
   of records the user adds to, edits and removes is an `EditableListPanel`.
 - `CourseOutlineTable` (`educator_interface/panels/course/content_preview.py`) is the worked example
-  of child rows, with `compact = True`.
+  of child rows, with `compact = True`, and of `child_rows_on_open`.
 - The selection bar's More menu is `<c-dropdown-menu>`.
 
 ### Dialog and sheet examples
