@@ -126,8 +126,6 @@ def _definitions(role_name: str) -> RoleDefinitions:
 
 
 class TestRoleDefinitions:
-    """Tests for registering and swapping the base role definitions."""
-
     def test_registering_replaces_the_definitions_and_the_cached_config(self) -> None:
         replacement = _definitions("replacement")
         with use_role_definitions(_definitions("original")):

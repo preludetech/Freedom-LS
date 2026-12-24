@@ -65,7 +65,6 @@ def _clear_caches() -> Generator[None]:
 
 @pytest.fixture
 def role_definitions() -> RoleDefinitions:
-    """The stub roles, the cohort ones holding cohort permissions."""
     view_cohort = "freedom_ls_learner_management.view_cohort"
     return stub_definitions(
         cohort_admin={view_cohort, "freedom_ls_learner_management.change_cohort"},
