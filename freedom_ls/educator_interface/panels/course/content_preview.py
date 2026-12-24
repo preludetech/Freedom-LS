@@ -134,6 +134,15 @@ class OutlineRow:
     outline_path: tuple[UUID, ...] = ()
 
     @property
+    def open_comments_inside(self) -> int:
+        """The open comments on every row inside this one, at any depth."""
+        return sum(child.open_comments_total for child in self.children)
+
+    @property
+    def open_comments_total(self) -> int:
+        return self.open_comments + self.open_comments_inside
+
+    @property
     def has_preview(self) -> bool:
         return not self.note and (self.kind == "course" or bool(self.preview_query))
 

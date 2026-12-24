@@ -4,11 +4,13 @@ the comment icon with the number in a badge on its corner. With preview_url it
 opens that preview. The fragment takes the reader to the comments where they
 follow the content, and gives this link an address of its own, by which focus
 comes back to it after the table is refreshed. row_name names the row.
+while_open shows it only while the row's group is open.
 {% endcomment %}
 {% if object.open_comments %}
     {% with n=object.open_comments %}
     <span data-testid="open-comments"
           title="{{ n }} open comment{{ n|pluralize }}"
+          {% if while_open %}data-group-row="{{ group_id }}" x-show="whileOpen"{% if not group_open %} x-cloak{% endif %}{% endif %}
           {% if not preview_url %}role="img" aria-label="{{ n }} open comment{{ n|pluralize }}"{% endif %}
           class="relative inline-flex size-9 shrink-0 items-center justify-center text-muted md:-my-1">
         {% if preview_url %}
@@ -20,7 +22,7 @@ comes back to it after the table is refreshed. row_name names the row.
         {% else %}
             <c-icon name="comment" class="size-5" />
         {% endif %}
-        <span {% if preview_url %}aria-hidden="true"{% endif %} class="pointer-events-none absolute -top-0.5 left-5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-error px-1 text-xs font-semibold text-on-error ring-2 ring-surface">{{ n }}</span>
+        {% include "educator_interface/partials/course_outline_comment_count.html" with labelled=preview_url %}
     </span>
     {% endwith %}
 {% endif %}

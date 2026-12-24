@@ -1,0 +1,29 @@
+{% comment %}
+A closed group row's open comments, its own and those of every row inside it.
+The button opens the row, which shows where they are: a part has no preview, and
+a form's shows only the form's own comments. Without JavaScript no row can be
+opened, so the count is an image there.
+{% endcomment %}
+<span class="contents" data-group-row="{{ group_id }}" x-show="whileClosed"{% if group_open %} x-cloak{% endif %}>
+    {% with n=object.open_comments_total %}
+        <span data-testid="open-comments-total"
+              class="relative inline-flex size-9 shrink-0 items-center justify-center text-muted md:-my-1 noscript:hidden">
+            <c-panel-button-table-cell variant="ghost"
+                                       icon_left="comment"
+                                       class="size-9 justify-center p-0!"
+                                       title="{{ n }} open comment{{ n|pluralize }}, show rows"
+                                       aria_label="{{ n }} open comment{{ n|pluralize }} in {{ object.title }}, show rows"
+                                       data-group-row="{{ group_id }}"
+                                       x-on:click="openGroup" />
+            {% include "educator_interface/partials/course_outline_comment_count.html" with labelled=True %}
+        </span>
+        <span data-testid="open-comments-total"
+              role="img"
+              title="{{ n }} open comment{{ n|pluralize }}"
+              aria-label="{{ n }} open comment{{ n|pluralize }}"
+              class="relative hidden size-9 shrink-0 items-center justify-center text-muted md:-my-1 noscript:inline-flex">
+            <c-icon name="comment" class="size-5" />
+            {% include "educator_interface/partials/course_outline_comment_count.html" %}
+        </span>
+    {% endwith %}
+</span>

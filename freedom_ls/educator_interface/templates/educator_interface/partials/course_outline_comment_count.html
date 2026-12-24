@@ -1,0 +1,5 @@
+{% comment %}
+The number on the corner of a comment icon. labelled says the element around it
+already names the count, so a screen reader skips the number.
+{% endcomment %}
+<span {% if labelled %}aria-hidden="true"{% endif %} class="pointer-events-none absolute -top-0.5 left-5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-error px-1 text-xs font-semibold text-on-error ring-2 ring-surface">{{ n }}</span>

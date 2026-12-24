@@ -37,6 +37,7 @@ from freedom_ls.content_engine.models import (
     Topic,
 )
 from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
+from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -272,9 +273,13 @@ def _a_count_opens_the_preview_and_takes_focus_back(page: Page) -> None:
     expect(count).to_be_focused()
 
 
-def _open_groups_stay_open_over_a_refresh(page: Page) -> None:
+def _open_groups_stay_open_over_a_refresh(
+    page: Page, course: Course, poll: Form
+) -> None:
     """Comments on a page of a form inside the part, so two groups are open
     when the rows behind the dialog refresh."""
+    # On a form itself only, which the refresh puts on its row.
+    ContentCommentFactory(course=course, anchor=poll)
     part_toggle = _visible(page.get_by_role("button", name="Chapter One", exact=True))
     form_toggle = _visible(page.get_by_role("button", name="Survey", exact=True))
     form_toggle.click()
@@ -303,6 +308,44 @@ def _open_groups_stay_open_over_a_refresh(page: Page) -> None:
     expect(page_preview).to_be_focused()
     assert fetched == []
     page.remove_listener("request", note_fetched_rows)
+
+
+def _a_closed_parts_total_opens_it(page: Page) -> None:
+    """Starts and ends with "Chapter One" and "Survey" open."""
+    part_toggle = _visible(page.get_by_role("button", name="Chapter One", exact=True))
+    part_toggle.click()
+    expect(part_toggle).to_have_attribute("aria-expanded", "false")
+
+    _visible(
+        page.get_by_role("button", name="4 open comments in Chapter One, show rows")
+    ).click()
+
+    expect(part_toggle).to_have_attribute("aria-expanded", "true")
+    expect(part_toggle).to_be_focused()
+    expect(
+        _visible(page.get_by_role("link", name="Preview Survey: About you"))
+    ).to_be_visible()
+
+
+def _focus_moves_to_a_closed_form_whose_count_became_a_total(page: Page) -> None:
+    """A closed form's own count turns into a total once a page of it has a
+    comment, so the count that opened the preview is gone."""
+    poll_toggle = _visible(page.get_by_role("button", name="Poll", exact=True))
+    _visible(page.get_by_role("link", name="1 open comment on Poll")).click()
+    page.locator("#app-modal").get_by_role("link", name="Next").click()
+    expect(page.locator("#app-modal")).to_contain_text("First question")
+    expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+    page.get_by_role("button", name="Comment on the whole page").click()
+    page.keyboard.type("Unclear.")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_contain_text("Unclear.")
+    total = _visible(page.locator("[aria-label='2 open comments in Poll, show rows']"))
+    expect(total).to_be_visible()
+
+    _close_preview(page)
+
+    expect(poll_toggle).to_be_focused()
+    expect(poll_toggle).to_have_attribute("aria-expanded", "false")
 
 
 def _a_reply_is_written_in_the_card(page: Page) -> None:
@@ -512,9 +555,13 @@ def test_an_educator_comments_and_replies_on_previewed_text(
     survey = FormFactory(title="Survey")
     for order, title in enumerate(["About you", "Your thoughts"]):
         FormPageFactory(form=survey, title=title, order=order)
-    ContentCollectionItemFactory(
-        collection_object=CoursePart.objects.get(), child_object=survey, order=1
-    )
+    poll = cast(Form, FormFactory(title="Poll"))
+    for order, title in enumerate(["First question", "Second question"]):
+        FormPageFactory(form=poll, title=title, order=order)
+    for order, form in enumerate([survey, poll], start=1):
+        ContentCollectionItemFactory(
+            collection_object=CoursePart.objects.get(), child_object=form, order=order
+        )
     page = open_preview("Letters")
 
     with named_failures("commenting on selected text"):
@@ -524,7 +571,11 @@ def test_an_educator_comments_and_replies_on_previewed_text(
     with named_failures("opening from a count"):
         _a_count_opens_the_preview_and_takes_focus_back(page)
     with named_failures("commenting with two groups open"):
-        _open_groups_stay_open_over_a_refresh(page)
+        _open_groups_stay_open_over_a_refresh(page, course, poll)
+    with named_failures("opening a closed part from its total"):
+        _a_closed_parts_total_opens_it(page)
+    with named_failures("a closed form's count becoming a total"):
+        _focus_moves_to_a_closed_form_whose_count_became_a_total(page)
     with named_failures("replying"):
         _a_reply_is_written_in_the_card(page)
     with named_failures("the icon at the top with a selection"):

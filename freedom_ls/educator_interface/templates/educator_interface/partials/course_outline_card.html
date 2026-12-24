@@ -1,7 +1,8 @@
 {% comment %}
 An outline row as a card: its number, then its title block. Below come the type labelled "Type", as every card value carries its column
 header, and the triggers and comment count in the item footer, 12px under the type. The footer
-cancels the trigger's md:-my-1, which only tightens a desktop table row.
+cancels the trigger's md:-my-1, which only tightens a desktop table row. A part's footer holds only
+its comment total, so the footer itself goes while the part is open.
 {% endcomment %}
 <div data-card-title class="flex items-center gap-2">
     {% if object.number %}<span class="shrink-0 text-sm text-muted tabular-nums">{{ object.number }}</span>{% endif %}
@@ -10,6 +11,7 @@ cancels the trigger's md:-my-1, which only tightens a desktop table row.
 <c-panel-definition-list layout="inline" class="mt-3">
     <c-panel-definition-row label="Type">{% include "educator_interface/partials/course_outline_type.html" %}</c-panel-definition-row>
 </c-panel-definition-list>
-<div data-item-footer class="mt-3 [&_button]:my-0 [&:not(:has(button,a))]:hidden">
+<div data-item-footer class="mt-3 [&_button]:my-0 [&:not(:has(button,a))]:hidden"
+     {% if object.kind == "part" and object.open_comments_inside %}data-group-row="{{ group_id }}" x-show="whileClosed"{% if group_open %} x-cloak{% endif %}{% endif %}>
     {% include "educator_interface/partials/course_outline_actions.html" %}
 </div>

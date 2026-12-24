@@ -34,7 +34,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course as CourseModel
-from freedom_ls.content_engine.models import CourseAudience, File
+from freedom_ls.content_engine.models import CourseAudience, CoursePart, File
 from freedom_ls.educator_interface.panels.course.content_preview import (
     OutlineRow,
     outline_rows,
@@ -730,7 +730,7 @@ def test_a_count_opens_the_same_preview_as_its_rows_preview_button(
     assert len(badges) == 4
     for badge in badges:
         (link,) = badge.cssselect("a")
-        preview = badge.getparent().cssselect("a")[0]
+        preview = badge.xpath("ancestor::td[1]//a")[0]
         assert preview.text_content().strip() == "Preview"
         assert link.get("href") == f"{preview.get('href')}#content-comments"
         assert link.get("hx-target") == "#app-modal-body"
@@ -3655,3 +3655,188 @@ def test_a_non_holder_fetching_a_quizs_pages_gets_their_previews_disabled(
         "Needs permission to preview Safety quiz: Page 2",
     ]
     assert [row.cssselect("a[hx-get]") for row in rows] == [[], []]
+
+
+def _seed_comment_totals(organisation: Organisation) -> CourseModel:
+    """A course whose groups hold open comments in each way they can: a part,
+    with a withheld quiz, a retired topic and a form inside it; a form with
+    comments on itself only; a part with no comments; and a part with exactly
+    one."""
+    course = _available_course(organisation)
+
+    chapter = CoursePartFactory(title="Chapter")
+    _place(course, chapter, 0)
+    live = TopicFactory(title="Live")
+    old = retired(TopicFactory(title="Old"))
+    quiz = _quiz_form("Safety quiz", pages=2)
+    survey = FormFactory(title="Survey")
+    survey_page = FormPageFactory(form=survey, title="About you", order=0)
+    FormPageFactory(form=survey, title="Your thoughts", order=1)
+    for order, child in enumerate([live, old, quiz, survey]):
+        ContentCollectionItemFactory(
+            collection_object=chapter, child_object=child, order=order
+        )
+
+    rating = FormFactory(title="Rating")
+    for order in range(2):
+        FormPageFactory(form=rating, order=order)
+    _place(course, rating, 1)
+
+    quiet = CoursePartFactory(title="Quiet part")
+    _place(course, quiet, 2)
+    ContentCollectionItemFactory(
+        collection_object=quiet, child_object=TopicFactory(), order=0
+    )
+
+    single = CoursePartFactory(title="Single part")
+    _place(course, single, 3)
+    lone = TopicFactory(title="Lone")
+    ContentCollectionItemFactory(collection_object=single, child_object=lone, order=0)
+
+    for anchor, count in (
+        (live, 1),
+        (old, 1),
+        (quiz.pages.first(), 1),
+        (survey, 1),
+        (survey_page, 2),
+        (rating, 2),
+        (lone, 1),
+    ):
+        ContentCommentFactory.create_batch(count, course=course, anchor=anchor)
+    return course
+
+
+def _shown_badges(rows: list[lxml.html.HtmlElement]) -> dict[str, dict[str, str]]:
+    """The count each row's last cell shows as the page first paints it, by the
+    row's title and the badge's test id. A cloaked badge is not shown."""
+    shown = {}
+    for row in rows:
+        (title,) = row.cssselect("td .font-medium.break-words")
+        shown[title.text_content().strip()] = {
+            str(badge.get("data-testid")): badge.text_content().strip()
+            for badge in row.cssselect("td:last-child [data-testid^='open-comments']")
+            if not badge.xpath("ancestor-or-self::*[@x-cloak]")
+        }
+    return shown
+
+
+def _total_names(row: lxml.html.HtmlElement) -> tuple[str, str]:
+    """The accessible names of a row's total badge: the button's, and that of
+    the image that stands in for it without JavaScript."""
+    (button,) = row.cssselect("[data-testid='open-comments-total'] button")
+    (image,) = row.cssselect("[role='img'][data-testid='open-comments-total']")
+    assert image.text_content().strip() in str(button.get("aria-label"))
+    return str(button.get("aria-label")), str(image.get("aria-label"))
+
+
+def _row_titled(rows: list[lxml.html.HtmlElement], title: str) -> lxml.html.HtmlElement:
+    (found,) = [
+        row
+        for row in rows
+        if [e.text_content().strip() for e in row.cssselect("td .break-words")]
+        == [title]
+    ]
+    return found
+
+
+@pytest.mark.django_db
+def test_a_closed_group_row_shows_the_open_comments_inside_it(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _seed_comment_totals(organisation)
+    client = _question_viewer_client(organisation, holds_role=False)
+    panel = _outline_panel(client, organisation, course)
+    rows = _outline_rows(panel)
+    (chapter_key,) = _group_keys(panel, "Chapter")
+
+    children = _fetched_rows(client, _children_url(panel, chapter_key))
+    every_row = _outline_rows(
+        _get_document(
+            client,
+            _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+            + ALL_ROWS,
+        ).cssselect("section[data-panel='content']")[0]
+    )
+
+    assert _shown_badges(rows) == {
+        "Course details": {},
+        "Chapter": {"open-comments-total": "6"},
+        "Rating": {"open-comments": "2"},
+        "Quiet part": {},
+        "Single part": {"open-comments-total": "1"},
+    }
+    assert _shown_badges(children) == {
+        "Live": {"open-comments": "1"},
+        "Old": {"open-comments": "1"},
+        "Safety quiz": {"open-comments-total": "1"},
+        "Survey": {"open-comments-total": "3"},
+    }
+    inside_chapter = [row for row in every_row if _row_numbers([row])[0][:2] == "1."]
+    assert (
+        sum(
+            int(badge.text_content().strip())
+            for row in inside_chapter
+            for badge in row.cssselect("td:last-child [data-testid='open-comments']")
+        )
+        == 6
+    )
+    assert _total_names(_row_titled(rows, "Chapter")) == (
+        "6 open comments in Chapter, show rows",
+        "6 open comments",
+    )
+    assert _total_names(_row_titled(rows, "Single part")) == (
+        "1 open comment in Single part, show rows",
+        "1 open comment",
+    )
+    assert _total_names(_row_titled(children, "Safety quiz"))[0] == (
+        "1 open comment in Safety quiz, show rows"
+    )
+
+
+@pytest.mark.django_db
+def test_an_open_group_row_shows_only_the_comments_on_itself(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _seed_comment_totals(organisation)
+    client = _question_viewer_client(organisation, holds_role=False)
+
+    document = _get_document(
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + ALL_ROWS,
+    )
+
+    (panel,) = document.cssselect("section[data-panel='content']")
+    shown = _shown_badges(
+        [row for row in _outline_rows(panel) if row.cssselect("button[data-row]")]
+    )
+    assert shown == {
+        "Chapter": {},
+        "Safety quiz": {},
+        "Survey": {"open-comments": "1"},
+        "Rating": {"open-comments": "2"},
+        "Quiet part": {},
+        "Single part": {},
+    }
+
+
+@pytest.mark.django_db
+def test_comment_totals_add_no_query(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    course = course_with_outline_groups(topics_per_part=2)
+    url = _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+    # The first read fills the content type cache.
+    assert staff_client.get(url).status_code == 200
+    with CaptureQueriesContext(connection) as without_comments:
+        assert staff_client.get(url).status_code == 200
+    for item in course.collection_items():
+        for inside in cast(CoursePart, item.child).collection_items():
+            ContentCommentFactory(course=course, anchor=inside.child)
+
+    with CaptureQueriesContext(connection) as with_comments:
+        document = _get_document(staff_client, url)
+
+    assert len(with_comments.captured_queries) <= len(without_comments.captured_queries)
+    assert document.cssselect("[data-testid='open-comments-total']")

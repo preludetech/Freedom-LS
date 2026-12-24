@@ -1,6 +1,6 @@
 {% comment %}
-The Preview trigger of an outline row, then its open comment count. row_action_urls comes from the
-panel's own actions; a part has no preview query and shows nothing. A quiz
+The Preview trigger of an outline row, then its open comments. row_action_urls comes from the
+panel's own actions; a part has no preview query and shows only the comments inside it. A quiz
 row the viewer may not preview keeps a disabled button whose own label says
 why, with no sentence beside it: text in a button cell wraps and makes the
 row tall. The disabled button carries no hx-* attribute, so a click on it
@@ -18,7 +18,7 @@ does nothing.
     <c-data-table-actions>
         <c-panel-button-table-cell class="md:-my-1" disabled="true"
                   aria_label="Needs permission to preview {% if object.kind == 'page' %}{{ object.form_title }}: {% endif %}{{ object.title }}">Needs permission</c-panel-button-table-cell>
-        {% include "educator_interface/partials/course_outline_comment_badge.html" %}
+        {% include "educator_interface/partials/course_outline_comments.html" %}
     </c-data-table-actions>
 {% elif object.preview_query and row_action_urls.preview_content %}
     <c-data-table-actions>
@@ -27,7 +27,11 @@ does nothing.
                          label="Preview"
                          aria_label="{% if object.kind == 'page' %}Preview {{ object.form_title }}: {{ object.title }}{% else %}Preview {{ object.title }}{% endif %}" />
         {% with preview_url=row_action_urls.preview_content|add:"?"|add:object.preview_query %}
-            {% include "educator_interface/partials/course_outline_comment_badge.html" with row_name=object.title %}
+            {% include "educator_interface/partials/course_outline_comments.html" with row_name=object.title %}
         {% endwith %}
+    </c-data-table-actions>
+{% elif object.kind == "part" and object.open_comments_inside %}
+    <c-data-table-actions>
+        {% include "educator_interface/partials/course_outline_comments.html" %}
     </c-data-table-actions>
 {% endif %}

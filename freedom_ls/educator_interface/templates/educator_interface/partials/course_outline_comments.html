@@ -1,0 +1,11 @@
+{% comment %}
+The open comments of an outline row. A group row with comments inside it shows
+their total while closed, and only its own count while open. Every other row
+shows its own count. Takes the badge's preview_url and row_name.
+{% endcomment %}
+{% if object.open_comments_inside %}
+    {% include "educator_interface/partials/course_outline_comment_total.html" %}
+    {% include "educator_interface/partials/course_outline_comment_badge.html" with while_open=True %}
+{% else %}
+    {% include "educator_interface/partials/course_outline_comment_badge.html" %}
+{% endif %}
