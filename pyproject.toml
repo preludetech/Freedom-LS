@@ -137,9 +137,6 @@ order = [
 known_breaches = [
     "accounts/tests/test_admin.py -> audit_log",
     "accounts/tests/test_views.py -> course_applications",
-    "base/notification_categories.py -> content_engine_integration",
-    "base/notification_categories.py -> educator_interface",
-    "base/notification_categories.py -> learner_interface",
     "base/tests/components/test_analytics_events_partial.py -> accounts",
     "base/tests/components/test_analytics_events_partial.py -> content_engine",
     "base/tests/components/test_analytics_events_partial.py -> course_interest",

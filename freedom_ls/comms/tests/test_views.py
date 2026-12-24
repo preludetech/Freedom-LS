@@ -25,7 +25,10 @@ from freedom_ls.comms.factories import (
 )
 from freedom_ls.comms.messaging import mark_conversation_read, unread_conversation_count
 from freedom_ls.comms.models import Notification
-from freedom_ls.comms.tests.helpers import ROLLUP_TEST_CATEGORY
+from freedom_ls.comms.tests.helpers import (
+    ROLLUP_TEST_CATEGORY,
+    STUB_LINK_CATEGORY,
+)
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -518,11 +521,14 @@ class TestPagination:
 @pytest.mark.django_db
 class TestNotificationOpen:
     def test_opening_sets_read_at_and_seen_at_and_redirects_to_the_live_url(
-        self, mock_site_context, logged_in_client
+        self, mock_site_context, logged_in_client, settings
     ) -> None:
+        settings.NOTIFICATION_CATEGORIES = [STUB_LINK_CATEGORY]
         user = UserFactory()
         course = CourseFactory(slug="open-course")
-        notification = NotificationFactory(user=user, target=course)
+        notification = NotificationFactory(
+            user=user, category=STUB_LINK_CATEGORY.key, target=course
+        )
         client = logged_in_client(user)
 
         response = client.get(
@@ -533,7 +539,7 @@ class TestNotificationOpen:
         assert notification.read_at is not None
         assert notification.seen_at is not None
         assert response.status_code == 302
-        assert response.url == "/courses/open-course/"
+        assert response.url == "/stub-courses/open-course/"
 
     def test_redirects_to_the_centre_when_the_target_is_gone(
         self, mock_site_context, logged_in_client

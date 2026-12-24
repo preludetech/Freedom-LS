@@ -43,7 +43,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Course registration"),
         icon="course",
         message=_("You've been registered for %(course_title)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        url_builder=None,
     ),
     NotificationCategory(
         key="course.restarted",
@@ -53,7 +53,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
             "Your course %(course_title)s has been restarted. "
             "You start again from the beginning."
         ),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        url_builder=None,
     ),
     NotificationCategory(
         key="course.paused",
@@ -62,7 +62,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         message=_(
             "Your educator paused %(course_title)s. %(resume_text)s Your progress is saved."
         ),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_detail_url",
+        url_builder=None,
         colour=NotificationColour.INFO,
     ),
     NotificationCategory(
@@ -70,7 +70,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Course resumed"),
         icon="course",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_detail_url",
+        url_builder=None,
         colour=NotificationColour.SUCCESS,
     ),
     NotificationCategory(
@@ -78,7 +78,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Deadline extended"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_detail_url",
+        url_builder=None,
         colour=NotificationColour.INFO,
         rollup=False,
     ),
@@ -87,7 +87,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Deadline extension revoked"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_detail_url",
+        url_builder=None,
         colour=NotificationColour.WARNING,
         rollup=False,
     ),
@@ -96,7 +96,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Deadline approaching"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        url_builder=None,
         colour=NotificationColour.INFO,
         rollup=False,
     ),
@@ -105,7 +105,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Deadline today"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        url_builder=None,
         colour=NotificationColour.WARNING,
         rollup=False,
     ),
@@ -114,7 +114,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Missed deadline"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        url_builder=None,
         colour=NotificationColour.WARNING,
         rollup=False,
     ),
@@ -123,7 +123,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Missed deadlines"),
         icon="deadline",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.educator_interface.notification_urls.missed_deadlines_url",
+        url_builder=None,
         colour=NotificationColour.WARNING,
         rollup=True,
     ),
@@ -132,7 +132,7 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Quiz result changed"),
         icon="form",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.learner_interface.notification_urls.quiz_result_url",
+        url_builder=None,
         rollup=True,
     ),
     NotificationCategory(
@@ -140,13 +140,13 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         label=_("Bulk action"),
         icon="check_all",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.educator_interface.notification_urls.bulk_run_table_url",
+        url_builder=None,
     ),
     NotificationCategory(
         key="content_repo_save.finished",
         label=_("Content repo save"),
         icon="check_all",
         message=_("%(summary)s"),
-        url_builder="freedom_ls.content_engine_integration.notification_urls.content_repo_page_url",
+        url_builder=None,
     ),
 ]

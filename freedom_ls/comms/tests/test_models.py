@@ -14,6 +14,7 @@ from freedom_ls.base.notification_categories import (
 )
 from freedom_ls.comms.factories import CourseFactory, NotificationFactory
 from freedom_ls.comms.models import Notification
+from freedom_ls.comms.tests.helpers import STUB_LINK_CATEGORY
 
 
 def _coloured_category(colour: NotificationColour | None) -> NotificationCategory:
@@ -42,16 +43,21 @@ class TestNotificationRendering:
 
         assert notification.message == "You've been registered for Original Title"
 
-    def test_url_follows_the_courses_new_slug(self, mock_site_context) -> None:
+    def test_url_follows_the_courses_new_slug(
+        self, mock_site_context, settings
+    ) -> None:
+        settings.NOTIFICATION_CATEGORIES = [STUB_LINK_CATEGORY]
         course = CourseFactory(slug="old-slug")
         notification = NotificationFactory(
-            target=course, data={"course_title": course.title}
+            category=STUB_LINK_CATEGORY.key,
+            target=course,
+            data={"course_title": course.title},
         )
 
         course.slug = "new-slug"
         course.save(update_fields=["slug"])
 
-        assert notification.url == "/courses/new-slug/"
+        assert notification.url == "/stub-courses/new-slug/"
 
     def test_url_is_none_when_the_data_turns_the_link_off(
         self, mock_site_context

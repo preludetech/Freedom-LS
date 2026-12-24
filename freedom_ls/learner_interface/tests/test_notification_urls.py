@@ -5,6 +5,7 @@ import pytest
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.comms.factories import NotificationFactory
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.form_engine.models import FormProgress
@@ -57,3 +58,42 @@ def test_quiz_result_url_falls_back_to_the_course_when_the_placement_is_gone(
     sitting.refresh_from_db()
 
     assert quiz_result_url(sitting) == course_detail_url(course)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("category", "url_name"),
+    [
+        ("course.registered", "learner_interface:course_home"),
+        ("course.restarted", "learner_interface:course_home"),
+        ("course.paused", "learner_interface:course_detail"),
+        ("course.resumed", "learner_interface:course_detail"),
+        ("deadline.extended", "learner_interface:course_detail"),
+        ("deadline.revoked", "learner_interface:course_detail"),
+        ("deadline.approaching", "learner_interface:course_home"),
+        ("deadline.due_today", "learner_interface:course_home"),
+        ("deadline.missed", "learner_interface:course_home"),
+    ],
+)
+def test_a_course_notification_links_to_its_categorys_page(
+    mock_site_context, category: str, url_name: str
+) -> None:
+    course = CourseFactory()
+    notification = NotificationFactory(category=category, target=course, data={})
+
+    assert notification.url == reverse(url_name, kwargs={"course_slug": course.slug})
+
+
+@pytest.mark.django_db
+def test_a_mark_moderated_notification_links_to_the_quiz_result(
+    sitting: FormProgress,
+) -> None:
+    notification = NotificationFactory(
+        category="mark.moderated", target=sitting, data={}
+    )
+    course = sitting.course_attempt.course_progress.course
+
+    assert notification.url == reverse(
+        "learner_interface:course_form_complete",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )

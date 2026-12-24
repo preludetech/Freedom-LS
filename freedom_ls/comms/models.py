@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.utils.module_loading import import_string
 
 from freedom_ls.comms.config import config
+from freedom_ls.comms.notification_urls import notification_url_builder
 from freedom_ls.site_aware_models.models import SiteAwareManager, SiteAwareModel
 
 if TYPE_CHECKING:
@@ -155,7 +156,7 @@ class Notification(SiteAwareModel):
     def url(self) -> str | None:
         """The page the notification opens, or None. A raiser writes NO_LINK into the data
         when the category's page is not one this recipient can open."""
-        builder = get_notification_category(self.category).url_builder
+        builder = notification_url_builder(get_notification_category(self.category))
         if builder is None or self.target is None:
             return None
         if self.data.get(NO_LINK[0]) == NO_LINK[1]:

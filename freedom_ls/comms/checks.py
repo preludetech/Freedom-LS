@@ -12,11 +12,12 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 
-from django.apps import AppConfig, apps
+from django.apps import AppConfig
 from django.core.checks import CheckMessage, Error, register
 from django.utils.module_loading import import_string
 
 from freedom_ls.comms.config import config
+from freedom_ls.comms.installed_paths import dotted_path_is_installed
 from freedom_ls.comms.messaging_policy import MessagingPolicy
 
 
@@ -70,9 +71,7 @@ def _names_an_uninstalled_fls_app(dotted: str) -> bool:
     A downstream's own policy lives outside any FLS app; whether it loads is
     E003's question.
     """
-    if not dotted.startswith("freedom_ls."):
-        return False
-    return apps.get_containing_app_config(dotted.rsplit(".", 1)[0]) is None
+    return dotted.startswith("freedom_ls.") and not dotted_path_is_installed(dotted)
 
 
 @register()
