@@ -22,7 +22,7 @@ once the page re-renders.
     {% else %}
         <span aria-hidden="true"><c-icon name="error" class="size-16 text-error" /></span>
         <h2 tabindex="-1" autofocus class="mt-3 font-display text-xl font-semibold">Stopped after {{ learner_import.processed_count }} of {{ learner_import.row_count }} rows</h2>
-        {% if learner_import.error_message %}<c-panel-callout tone="error" class="mt-3">{{ learner_import.error_message }}</c-panel-callout>{% endif %}
+        {% if learner_import.error_message %}<div class="mt-3"><c-panel-callout tone="error">{{ learner_import.error_message }}</c-panel-callout></div>{% endif %}
     {% endif %}
     <p class="mt-4 text-sm text-muted">Uploading the whole file again is safe: rows already added show as 'already a member'.</p>
     <c-slot name="actions">

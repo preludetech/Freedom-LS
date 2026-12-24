@@ -210,8 +210,8 @@ class DeactivateCohortsBulkAction(CohortStateBulkAction):
         cleaned_data: dict[str, object],
     ) -> list[str]:
         return [
-            "Learners keep their place and their progress, but lose the "
-            "course access these cohorts give them.",
+            "Learners lose the course access these cohorts give them.",
+            "They keep their place in the cohorts and their progress.",
             "You can reactivate a cohort at any time.",
         ]
 

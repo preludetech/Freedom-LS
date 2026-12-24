@@ -291,8 +291,8 @@ class DeactivateLearnersBulkAction(LearnerStateBulkAction):
     ) -> list[str]:
         return [
             "They lose access to this organisation's courses.",
-            "Their cohorts, registrations and progress are kept and "
-            "return when you reactivate them.",
+            "Their cohorts, registrations and progress are kept.",
+            "Their access returns when you reactivate them.",
         ]
 
 
@@ -649,5 +649,6 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
     ) -> list[str]:
         days = days_text(cast(int, cleaned_data["days"]))
         return [
-            f"Each learner's deadlines move {days} later and each learner is notified."
+            f"Each learner's deadlines move {days} later.",
+            "Each learner is notified.",
         ]

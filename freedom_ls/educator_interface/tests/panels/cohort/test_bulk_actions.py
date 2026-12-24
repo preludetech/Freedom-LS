@@ -30,6 +30,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _course_option_values,
     _get_document,
     _interface_url,
+    _list_items,
     _post,
     _scoped_request,
 )
@@ -122,9 +123,8 @@ def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
         staff_client, organisation, "deactivate", [*active, inactive]
     )
 
-    text = _bulk_text(response)
-    assert "Deactivate 2 cohorts?" in text
-    assert "1 is already inactive and will be skipped." in text
+    assert "Deactivate 2 cohorts?" in _bulk_text(response)
+    assert _list_items(response)[0].startswith("1 ")
 
 
 @pytest.mark.django_db

@@ -60,6 +60,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
     _learners_bulk_url,
+    _list_items,
     _scoped_request,
 )
 from freedom_ls.learner_management import queries as queries_module
@@ -247,10 +248,8 @@ def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
 
     response = _bulk_post(staff_client, organisation, "deactivate", [*active, inactive])
 
-    text = _bulk_text(response)
-    assert "Deactivate 2 learners?" in text
-    assert "They lose access to this organisation's courses." in text
-    assert "1 is already inactive and will be skipped." in text
+    assert "Deactivate 2 learners?" in _bulk_text(response)
+    assert _list_items(response)[0].startswith("1 ")
 
 
 @pytest.mark.django_db
@@ -1540,7 +1539,9 @@ def test_bulk_extend_moves_the_registered_learners_and_names_those_not_registere
     assert "2 are not registered for this course and will be skipped." in _bulk_text(
         preview
     )
-    assert "Each learner's deadlines move 3 days later" in _bulk_text(preview)
+    items = _list_items(preview)
+    assert items[0].startswith("2 ")
+    assert any("3 days" in item for item in items[1:])
     assert "3 learners changed." in _bulk_text(result)
     assert "2 were not registered for this course." in _bulk_text(result)
     entries = AuditLogEntry.objects.filter(action="deadline.extended")

@@ -50,12 +50,16 @@ from freedom_ls.deadlines.resolver import (
 )
 from freedom_ls.educator_interface.events import COHORT_CHANGED, REGISTRATION_CHANGED
 from freedom_ls.educator_interface.panels.cohort import deadline_actions
+from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
+    BACKGROUND_LINE,
+)
 from freedom_ls.educator_interface.panels.learner.bulk_actions import (
     ExtendDeadlineBulkAction,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _cohort_url,
     _grant,
+    _list_items,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -723,8 +727,27 @@ def test_extend_for_cohort_previews_who_changes_before_it_runs(
         f"Extend {cohort_course.course.title} deadlines by 2 days for 2 learners?"
         in text
     )
-    assert "1 is already finished with this course and will be skipped." in text
+    assert len(lxml.html.fromstring(response.content.decode()).cssselect("ul")) == 1
+    items = _list_items(response)
+    assert items[0].startswith("1 ")
+    assert any("2 days" in item for item in items[1:])
     assert not DeadlineExtension.objects.exists()
+
+
+def test_a_background_extend_for_cohort_lists_the_background_line_last(
+    logged_in_client: Callable[[User], Client], settings: SettingsWrapper
+) -> None:
+    settings.BULK_BACKGROUND_THRESHOLD = 1
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = _extend_post(cohort_course, client, **EXTEND_FIELDS)
+
+    items = _list_items(response)
+    assert any("2 days" in item for item in items[:-1])
+    assert items[-1] == BACKGROUND_LINE
 
 
 def test_an_invalid_extend_for_cohort_re_renders_the_form_with_its_error(

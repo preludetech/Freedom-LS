@@ -412,6 +412,14 @@ def _bulk_text(response: _MonkeyPatchedWSGIResponse) -> str:
     )
 
 
+def _list_items(response: _MonkeyPatchedWSGIResponse) -> list[str]:
+    """The text of each list item, in order."""
+    return [
+        " ".join(item.text_content().split())
+        for item in lxml.html.fromstring(response.content.decode()).cssselect("li")
+    ]
+
+
 QUERY_BUDGET = 60
 
 

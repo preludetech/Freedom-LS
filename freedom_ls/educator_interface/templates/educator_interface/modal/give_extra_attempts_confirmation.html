@@ -39,8 +39,5 @@ re-render. The title already names the learner and the quiz.
                 {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1" only %}
             </div>
         {% endfor %}
-        {% if reason_form.non_field_errors %}
-            <c-panel-callout tone="error">{{ reason_form.non_field_errors }}</c-panel-callout>
-        {% endif %}
     </div>
 {% endblock reason %}

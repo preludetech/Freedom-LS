@@ -9,12 +9,7 @@ skipped. The confirmation posts the form's values back as hidden fields.
 
 {% block body %}
     {% if wording %}
-        {% if wording.skip_lines %}
-            <ul class="list-disc pl-5" data-testid="extend-skip-lines">
-                {% for line in wording.skip_lines %}<li>{{ line }}</li>{% endfor %}
-            </ul>
-        {% endif %}
-        {% for consequence in wording.consequences %}<p>{{ consequence }}</p>{% endfor %}
+        {% include "panel_framework/partials/bulk_confirmation_message.html" %}
     {% else %}
         <p>Course: {{ course_label }}</p>
         {% for field in form %}
