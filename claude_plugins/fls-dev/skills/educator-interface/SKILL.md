@@ -264,8 +264,8 @@ The course page has two tabs. Overview holds Course details, Cohort registration
 registrations. Content holds Course content, then Reference.
 
 The educator course page lists the course outline as the panel framework's ordered-list data
-table, with a "Preview" button on every row. The table sets `child_rows_collapsed`, so every group
-starts collapsed.
+table, with a "Preview" button on every row. Every group starts collapsed, and its rows load when
+it is opened (`CourseOutlineTable` in `panels/course/content_preview.py`).
 
 - In "Course content", the course details are the table's first row, with the same small
   "Preview" button as every other row, never a button in the panel header.
@@ -296,10 +296,13 @@ starts collapsed.
   panel. It has no details row and its own footer count. A course with no reference parts shows
   "No reference material in this course yet." and no count. It shows the same withheld note and
   opens the same preview as "Course content".
-- An outline row's open comments show as the `comment` icon with a count badge
+- An outline row's own open comments show as the `comment` icon with a count badge
   (`partials/course_outline_comment_badge.html`) straight after its Preview button, in the table's
   last column and in the card's footer. It is a button that opens the same preview, with "2 open
-  comments" as help text. A row with none shows nothing.
+  comments" as help text. A row with no count to show has no icon.
+- A closed group row with open comments on rows inside it shows their total, its own included, in
+  place of its own count. That badge opens the row and never a preview: a part has none, and a
+  form's shows only the form's own comments (`partials/course_outline_comment_total.html`).
 - The outline table declares `cards_when_narrow`: it shows as cards at 768, on a phone and beside
   an open quick view, and as a table only where its columns fit.
 
