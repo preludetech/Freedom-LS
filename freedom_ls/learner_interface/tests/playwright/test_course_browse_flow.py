@@ -1483,7 +1483,7 @@ def test_dashboard_sections_page_as_rows_on_phones_and_tablets(
     course_title = section.get_by_test_id("section-row-list").get_by_role(
         "heading", name="Free Course A"
     )
-    # An application row's title used to be lighter than a course row's.
+    # An application row's title is as heavy as a course row's.
     assert _computed(application_title, "fontWeight") == _computed(
         course_title, "fontWeight"
     )
