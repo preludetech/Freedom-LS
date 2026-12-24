@@ -504,6 +504,33 @@ def test_the_courses_tab_reads_course_default_or_how_many_the_cohort_sets(
     }
 
 
+def test_both_deadline_triggers_sit_in_the_table_actions_wrapper(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The "Extend for cohort" label used to break over two lines on a tablet: the
+    triggers sat outside the wrapper that keeps a cell's button labels on one line."""
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+
+    document = lxml.html.fromstring(
+        client.get(
+            _cohort_url(
+                cohort_course.cohort.organisation,
+                cohort_course.cohort,
+                "/__tabs/courses",
+            )
+        ).content.decode()
+    )
+
+    triggers = document.cssselect(
+        'tbody .panel-data-table-actions [hx-get*="deadlines"]'
+    )
+    assert [trigger.get("hx-get").split("&next=")[0] for trigger in triggers] == [
+        f"{cohort_course.url(action)}?registration={cohort_course.registration.pk}"
+        for action in ("edit_cohort_deadlines", EXTEND_ACTION)
+    ]
+
+
 def test_the_deadlines_cell_is_empty_without_view_deadlines(
     logged_in_client: Callable[[User], Client],
     monkeypatch: pytest.MonkeyPatch,
