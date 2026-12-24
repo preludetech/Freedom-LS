@@ -11,6 +11,7 @@ from panel_framework.actions import (
     PanelAction,
     changed_response,
     count_noun,
+    field_error_count,
     refusal_response,
 )
 from panel_framework.bulk_actions import (
@@ -20,7 +21,9 @@ from panel_framework.bulk_actions import (
 )
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
+from panel_framework.forms import ReasonForm
 
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpResponse
@@ -123,6 +126,15 @@ class OverrideRow:
     collection_item: ContentCollectionItem | None
     default_text: str
     form: DeadlineValueForm
+
+
+def _add_row_errors(reason_form: ReasonForm, rows: list[OverrideRow]) -> None:
+    """Files each row's field errors on the reason form too, which is what the
+    dialog's error summary is drawn and counted from."""
+    for row in rows:
+        for name, errors in row.form.errors.items():
+            if name != NON_FIELD_ERRORS:
+                reason_form.errors[row.form.add_prefix(name)] = errors
 
 
 class CohortRegistrationDeadlineMixin(PanelAction):
@@ -257,17 +269,31 @@ class EditCohortDeadlines(
         registration = self.registration(ctx)
         return {
             "course_title": registration.course.title,
-            "rows": self.rows(ctx),
+            # Bound on a POST, so a refused reason keeps what was entered.
+            "rows": self.rows(
+                ctx, ctx.request.POST if ctx.request.method == "POST" else None
+            ),
             "affected_text": self.affected_text(registration),
         }
 
+    def get_reason_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> ReasonForm:
+        reason_form = super().get_reason_form(ctx, data)
+        # A refused reason is answered before the rows are read, so its summary
+        # has to take their errors here.
+        if data is not None and not reason_form.is_valid():
+            _add_row_errors(reason_form, self.rows(ctx, data))
+        return reason_form
+
     def _rerender(self, ctx: PanelContext, rows: list[OverrideRow]) -> HttpResponse:
         reason_form = self.get_reason_form(ctx, ctx.request.POST)
-        reason_form.is_valid()
+        _add_row_errors(reason_form, rows)
         context = {
             **self.get_context_data(ctx),
             "rows": rows,
             "reason_form": reason_form,
+            "field_error_count": field_error_count(reason_form),
         }
         return HttpResponse(
             render_to_string(

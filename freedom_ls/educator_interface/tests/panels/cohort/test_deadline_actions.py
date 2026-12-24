@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -343,6 +343,58 @@ def test_an_invalid_row_re_renders_with_its_error_and_saves_nothing(
     assert dialog.text_content().count(DAYS_RANGE_MESSAGE) == 1
     (button,) = dialog.cssselect("button[type=submit]")
     assert button.get("formnovalidate") is not None
+    # Over htmx the field takes focus, so no summary is drawn.
+    assert not dialog.cssselect("[data-error-summary]")
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("reason", "count"),
+    [("", "2"), ("x" * (REASON_LENGTH + 1), "3")],
+    ids=["rows", "rows_and_reason"],
+)
+def test_a_failed_save_without_javascript_focuses_a_summary_counting_every_field(
+    logged_in_client: Callable[[User], Client],
+    reason: str,
+    count: str,
+) -> None:
+    """The dialog used to re-open at its top with no message, leaving a row's error
+    out of sight."""
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = client.post(
+        cohort_course.url(),
+        {
+            "registration": str(cohort_course.registration.pk),
+            "next": _cohort_url(
+                cohort_course.cohort.organisation,
+                cohort_course.cohort,
+                "/__tabs/courses",
+            ),
+            "reason": reason,
+            **_fields(
+                cohort_course,
+                first={"choice": "fixed", "due_date": ""},
+                second={"choice": "relative", "due_days_after_registration": "-5"},
+            ),
+        },
+    )
+
+    assert response.status_code == 422
+    document = lxml.html.fromstring(response.content.decode())
+    (summary,) = document.cssselect("#app-modal [data-error-summary]")
+    assert re.findall(r"\d+", summary.text_content()) == [count]
+    # The discard prompt stays hidden, so its button is not a focus target.
+    assert [
+        element
+        for element in document.cssselect("#app-modal [autofocus]")
+        if not element.xpath("ancestor::*[@data-discard-prompt]")
+    ] == [summary]
+    name = f"{_prefix(cohort_course.second)}-due_days_after_registration"
+    (days,) = document.cssselect(f"input[name={name}]")
+    assert days.get("value") == "-5"
     assert not CohortDeadlineOverride.objects.exists()
 
 

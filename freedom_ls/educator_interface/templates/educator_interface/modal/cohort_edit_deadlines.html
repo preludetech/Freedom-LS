@@ -2,8 +2,9 @@
 {% comment %}
 The dialog an EditCohortDeadlines GET returns. Context: course_title, rows (each with
 label, default_text and form, a DeadlineValueForm bound after a failed submit),
-affected_text (a list of lines saying who the save affects), reason_form and refusal on a
-422 re-render. Each row's "Inherit" choice comes first.
+affected_text (a list of lines saying who the save affects), reason_form, field_error_count
+and refusal on a 422 re-render, where reason_form also holds the rows' field errors for the
+error summary. Each row's "Inherit" choice comes first.
 {% endcomment %}
 
 {% block body %}
