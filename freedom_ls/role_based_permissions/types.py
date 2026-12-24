@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, NamedTuple
 
 RoleType = Literal["standalone", "composable"]
 ROLE_TYPE_STANDALONE: RoleType = "standalone"
@@ -252,3 +252,11 @@ class SiteRolesConfig(Mapping[str, Role]):
     def __repr__(self) -> str:
         role_names = ", ".join(sorted(self._roles.keys()))
         return f"SiteRolesConfig([{role_names}])"
+
+
+class RoleDefinitions(NamedTuple):
+    """The base roles of a project, and the permissions they may name, each
+    with its description."""
+
+    roles: SiteRolesConfig
+    permissions: dict[str, str]

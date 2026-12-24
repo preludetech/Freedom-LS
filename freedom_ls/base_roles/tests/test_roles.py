@@ -2,8 +2,8 @@
 
 import pytest
 
-from freedom_ls.role_based_permissions.registry import PERMISSIONS
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.base_roles.registry import PERMISSIONS
+from freedom_ls.base_roles.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, SCOPE_SITE
 
 

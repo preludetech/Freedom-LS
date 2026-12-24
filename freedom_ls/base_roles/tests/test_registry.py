@@ -2,7 +2,7 @@
 
 import re
 
-from freedom_ls.role_based_permissions.registry import PERMISSIONS
+from freedom_ls.base_roles.registry import PERMISSIONS
 
 PERMISSION_FORMAT = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 

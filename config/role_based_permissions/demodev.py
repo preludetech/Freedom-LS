@@ -4,7 +4,7 @@ Extends BASE_ROLES with additional roles for the DemoDev site.
 These roles add to (not override) the defaults.
 """
 
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.base_roles.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 
 ROLES = BASE_ROLES.extend(

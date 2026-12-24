@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_views import message_box_context
+from freedom_ls.deadlines.capabilities import VIEW_DEADLINES
 from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.messaging import own_conversation_with
@@ -21,7 +22,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.educator_interface.user_display import email_below_name
-from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import CohortMembership, Learner
 from freedom_ls.learner_management.queries import cohorts_visible_to
 from freedom_ls.learner_progress.models import CourseProgress

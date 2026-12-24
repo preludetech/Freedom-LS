@@ -38,8 +38,7 @@ from freedom_ls.learner_management.queries import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.role_based_permissions.loader import clear_caches
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.loader import clear_caches, load_base_config
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
 
 # Role assignment rows, not guardian's assign_perm: the code under test reads these rows.
@@ -73,7 +72,9 @@ def custom_role_config(
     "custom_bystander" (grants nothing). Caches are cleared on entry and exit so
     the previous config cannot leak into the next test. `extra_roles` adds
     further roles to the config."""
-    roles = {key: role for key, role in BASE_ROLES.items() if key not in without}
+    roles = {
+        key: role for key, role in load_base_config().items() if key not in without
+    }
     roles.update(extra_roles or {})
     roles["custom_educator"] = Role(
         display_name="Custom educator",

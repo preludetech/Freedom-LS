@@ -24,6 +24,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES, VIEW_DEADLINES
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     CoursePauseFactory,
@@ -41,11 +42,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
 )
-from freedom_ls.learner_management.capabilities import (
-    CHANGE_DEADLINES,
-    VIEW_DEADLINES,
-    roles_granting,
-)
+from freedom_ls.learner_management.capabilities import roles_granting
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,

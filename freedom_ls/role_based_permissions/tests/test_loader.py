@@ -6,9 +6,22 @@ from unittest.mock import patch
 
 import pytest
 
-from freedom_ls.role_based_permissions.loader import clear_caches, get_role_config
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
-from freedom_ls.role_based_permissions.types import SCOPE_SITE, Role, SiteRolesConfig
+from django.core.exceptions import ImproperlyConfigured
+
+from freedom_ls.role_based_permissions.loader import (
+    clear_caches,
+    get_role_config,
+    load_base_config,
+    register_role_definitions,
+    registered_permissions,
+    use_role_definitions,
+)
+from freedom_ls.role_based_permissions.types import (
+    SCOPE_SITE,
+    Role,
+    RoleDefinitions,
+    SiteRolesConfig,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -24,12 +37,12 @@ class TestGetRoleConfig:
 
     @pytest.mark.django_db
     def test_returns_base_roles_when_site_not_in_modules(
-        self, settings, mock_site_context
+        self, settings, mock_site_context, role_definitions
     ) -> None:
-        """Returns BASE_ROLES when site name is not found in modules dict."""
+        """Returns the registered roles when site name is not found in modules dict."""
         settings.FREEDOMLS_PERMISSIONS_MODULES = {"OtherSite": "some.module"}
         result = get_role_config(site_name="TestSite")
-        assert result is BASE_ROLES
+        assert result is role_definitions.roles
 
     @pytest.mark.django_db
     def test_returns_site_specific_config(self, settings, mock_site_context) -> None:
@@ -61,11 +74,11 @@ class TestGetRoleConfig:
 
     @pytest.mark.django_db
     def test_falls_back_to_base_roles_attribute(
-        self, settings, mock_site_context
+        self, settings, mock_site_context, role_definitions
     ) -> None:
         """Falls back to module.BASE_ROLES when module has no ROLES attribute."""
         fake_module = ModuleType("fake_site_roles_no_roles")
-        fake_module.BASE_ROLES = BASE_ROLES
+        fake_module.BASE_ROLES = role_definitions.roles
 
         settings.FREEDOMLS_PERMISSIONS_MODULES = {
             "TestSite": "fake_site_roles_no_roles",
@@ -77,11 +90,11 @@ class TestGetRoleConfig:
         ):
             result = get_role_config(site_name="TestSite")
 
-        assert result is BASE_ROLES
+        assert result is role_definitions.roles
 
     @pytest.mark.django_db
     def test_uses_current_site_when_site_name_is_none(
-        self, mock_site_context, mocker
+        self, mock_site_context, mocker, role_definitions
     ) -> None:
         """Falls back to current site name when site_name=None."""
         mocker.patch(
@@ -89,7 +102,7 @@ class TestGetRoleConfig:
             return_value=mock_site_context,
         )
         result = get_role_config(site_name=None)
-        assert result is BASE_ROLES
+        assert result is role_definitions.roles
 
     @pytest.mark.django_db
     def test_cache_returns_same_object(self, mock_site_context) -> None:
@@ -97,3 +110,45 @@ class TestGetRoleConfig:
         result1 = get_role_config(site_name="TestSite")
         result2 = get_role_config(site_name="TestSite")
         assert result1 is result2
+
+
+def _definitions(role_name: str) -> RoleDefinitions:
+    roles = SiteRolesConfig(
+        {
+            role_name: Role(
+                display_name=role_name,
+                permissions=frozenset(),
+                assignment_scope=SCOPE_SITE,
+            ),
+        }
+    )
+    return RoleDefinitions(roles=roles, permissions={})
+
+
+class TestRoleDefinitions:
+    """Tests for registering and swapping the base role definitions."""
+
+    def test_registering_replaces_the_definitions_and_the_cached_config(self) -> None:
+        replacement = _definitions("replacement")
+        with use_role_definitions(_definitions("original")):
+            get_role_config(site_name="TestSite")
+
+            register_role_definitions(replacement.roles, replacement.permissions)
+
+            assert get_role_config(site_name="TestSite") is replacement.roles
+            assert load_base_config() is replacement.roles
+            assert registered_permissions() is replacement.permissions
+
+    def test_swapping_restores_the_previous_definitions(self, role_definitions) -> None:
+        with use_role_definitions(_definitions("swapped")):
+            get_role_config(site_name="TestSite")
+
+        assert get_role_config(site_name="TestSite") is role_definitions.roles
+
+    @pytest.mark.parametrize("load", [load_base_config, registered_permissions])
+    def test_loading_with_nothing_registered_raises(self, load) -> None:
+        with (
+            use_role_definitions(None),
+            pytest.raises(ImproperlyConfigured, match=r"freedom_ls\.base_roles"),
+        ):
+            load()

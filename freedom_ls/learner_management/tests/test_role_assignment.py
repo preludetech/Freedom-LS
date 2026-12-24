@@ -41,12 +41,11 @@ from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
 )
-from freedom_ls.role_based_permissions.loader import clear_caches
+from freedom_ls.role_based_permissions.loader import clear_caches, load_base_config
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
 )
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
 from freedom_ls.tests.audit_assertions import assert_entry
@@ -614,7 +613,7 @@ def test_a_downstream_role_is_never_grantable(
     fake_module = ModuleType(module_path)
     fake_module.ROLES = SiteRolesConfig(
         {
-            **BASE_ROLES,
+            **load_base_config(),
             "org_helper": Role(
                 display_name="Org helper",
                 permissions=frozenset({ASSIGN.format(role="org_helper")}),

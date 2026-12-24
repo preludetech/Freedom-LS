@@ -3,7 +3,7 @@
 # The permissions referenced below are FUTURE — they would only be
 # added once the relevant features and data migrations exist.
 
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.base_roles.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import (
     Role,  # noqa: F401 — used in commented examples
 )

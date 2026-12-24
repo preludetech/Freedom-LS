@@ -20,6 +20,8 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.role_based_permissions.factories import ObjectRoleAssignmentFactory
 from freedom_ls.role_based_permissions.loader import clear_caches
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+from freedom_ls.role_based_permissions.tests.stub_roles import stub_definitions
+from freedom_ls.role_based_permissions.types import RoleDefinitions
 
 
 @pytest.fixture(autouse=True)
@@ -28,6 +30,12 @@ def _clear_caches() -> Generator[None]:
     clear_caches()
     yield
     clear_caches()
+
+
+@pytest.fixture
+def role_definitions() -> RoleDefinitions:
+    """The stub roles, the cohort viewer holding the cohort's view permission."""
+    return stub_definitions(cohort_viewer={"freedom_ls_learner_management.view_cohort"})
 
 
 @pytest.fixture(autouse=True)

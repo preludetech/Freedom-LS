@@ -89,8 +89,8 @@ from freedom_ls.learner_progress.factories import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
 from freedom_ls.tests.factories import SiteFactory
 
@@ -1021,7 +1021,9 @@ def test_can_matches_the_matrix(mock_site_context: Site, capability: str) -> Non
 
 def test_every_capability_a_role_holds_has_a_matrix_entry() -> None:
     held_capabilities = {
-        capability for role in ROLES for capability in BASE_ROLES[role].permissions
+        capability
+        for role in ROLES
+        for capability in load_base_config()[role].permissions
     }
 
     for capability in held_capabilities:
@@ -1043,7 +1045,7 @@ def test_a_roles_permissions_equal_the_capabilities_its_matrix_column_allows(
         capability for capability, by_role in MATRIX.items() if by_role[role]
     }
 
-    assert BASE_ROLES[role].permissions == from_matrix
+    assert load_base_config()[role].permissions == from_matrix
 
 
 def _cohort_is_listed(user: AbstractBaseUser, scope: Model) -> bool:
@@ -1246,7 +1248,7 @@ ENTRY_ROLES = tuple(
         "freedom_ls_learner_management.view_organisation_staff",
         "freedom_ls_learner_management.view_cohort",
     }
-    & set(BASE_ROLES[role].permissions)
+    & set(load_base_config()[role].permissions)
 )
 
 

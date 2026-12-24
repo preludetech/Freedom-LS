@@ -63,8 +63,8 @@ from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
 )
+from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SiteRolesConfig
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -3228,7 +3228,7 @@ def test_the_edit_roles_screen_leaves_out_a_role_the_site_config_lacks(
     mocker.patch(
         "freedom_ls.role_based_permissions.loader._get_role_config_cached",
         return_value=SiteRolesConfig(
-            {key: role for key, role in BASE_ROLES.items() if key != missing}
+            {key: role for key, role in load_base_config().items() if key != missing}
         ),
     )
 

@@ -94,7 +94,7 @@ from freedom_ls.reports.tests.helpers import (
     quiz_form,
     topic_progress,
 )
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -1492,7 +1492,7 @@ class TestRowsHoldAtMostOneButton:
         )
         mocker.patch(
             "freedom_ls.role_based_permissions.loader._get_role_config_cached",
-            return_value=BASE_ROLES.extend(
+            return_value=load_base_config().extend(
                 {
                     "registrar": Role(
                         display_name="Registrar",

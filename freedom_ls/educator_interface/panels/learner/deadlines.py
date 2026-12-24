@@ -23,6 +23,7 @@ from freedom_ls.base.date_display import (
     display_date,
     zoned_text,
 )
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES, VIEW_DEADLINES
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import DeadlineExtension
 from freedom_ls.deadlines.resolver import (
@@ -46,11 +47,7 @@ from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     extension_target_label,
     record_deadlines,
 )
-from freedom_ls.learner_management.capabilities import (
-    CHANGE_DEADLINES,
-    VIEW_DEADLINES,
-    can,
-)
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import completed_collection_item_ids
 

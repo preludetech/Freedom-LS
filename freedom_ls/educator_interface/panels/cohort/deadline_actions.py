@@ -30,6 +30,7 @@ from django.template.loader import render_to_string
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.actions import DeadlineActionError
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES
 from freedom_ls.deadlines.forms import DeadlineValueForm
 from freedom_ls.deadlines.models import CohortDeadlineOverride
 from freedom_ls.deadlines.overrides import (
@@ -57,7 +58,6 @@ from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     default_line,
     override_initial,
 )
-from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,

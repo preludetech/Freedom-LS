@@ -9,11 +9,16 @@ import pytest
 from click import ClickException
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.role_based_permissions.factories import SystemRoleAssignmentFactory
-from freedom_ls.role_based_permissions.loader import clear_caches, get_role_config
+from freedom_ls.role_based_permissions.loader import (
+    clear_caches,
+    get_role_config,
+    use_role_definitions,
+)
 from freedom_ls.role_based_permissions.types import SCOPE_SITE, Role, SiteRolesConfig
 
 
@@ -38,6 +43,11 @@ class TestValidateRolePermissionsValidConfig:
         """validate_role_permissions succeeds with default valid config."""
         out = _call_validate()
         assert "All role configurations are valid." in out
+
+    @pytest.mark.django_db
+    def test_nothing_registered_raises(self) -> None:
+        with use_role_definitions(None), pytest.raises(ImproperlyConfigured):
+            _call_validate()
 
 
 class TestValidateRolePermissionsInvalidRoleName:

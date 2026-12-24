@@ -69,7 +69,7 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.images import png_bytes as _sample_png_bytes
@@ -114,7 +114,7 @@ def audit_viewer_without_learner_reach(
     """
     mocker.patch(
         "freedom_ls.role_based_permissions.loader._get_role_config_cached",
-        return_value=BASE_ROLES.extend(
+        return_value=load_base_config().extend(
             {
                 "audit_reader": Role(
                     display_name="Audit reader",

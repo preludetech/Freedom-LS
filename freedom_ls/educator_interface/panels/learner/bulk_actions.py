@@ -34,6 +34,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.base.date_display import days_text
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.actions import DeadlineActionError, extend_deadline
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES
 from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines_for
 from freedom_ls.educator_interface.forms import (
@@ -50,7 +51,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.learner.actions import (
     record_and_resend_setup_email,
 )
-from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES, can
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.learner_actions import (
     add_to_cohort,
     deactivate_learner,

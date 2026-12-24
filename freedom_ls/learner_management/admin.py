@@ -33,8 +33,8 @@ from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
 )
+from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.models import SiteRoleAssignment
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 
 CONTENT_MAINTAINER = "content_maintainer"
@@ -131,7 +131,7 @@ class SiteRoleAssignmentAdmin(SiteAwareModelAdmin):
 
     @admin.display(description="Role")
     def role_name(self, obj: SiteRoleAssignment | None = None) -> str:
-        return BASE_ROLES[CONTENT_MAINTAINER].display_name
+        return load_base_config()[CONTENT_MAINTAINER].display_name
 
     def get_form(
         self,

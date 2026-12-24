@@ -508,8 +508,9 @@ def test_the_deadlines_cell_is_empty_without_view_deadlines(
     logged_in_client: Callable[[User], Client],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from freedom_ls.deadlines.capabilities import VIEW_DEADLINES
     from freedom_ls.educator_interface.panels.cohort import data_table_panels
-    from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+    from freedom_ls.learner_management.capabilities import can
 
     cohort_course = _cohort_course()
     client = _admin(cohort_course, logged_in_client)

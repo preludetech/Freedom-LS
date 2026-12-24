@@ -147,6 +147,7 @@ INSTALLED_APPS = [
     "freedom_ls.educator_interface",
     "freedom_ls.reports",
     "freedom_ls.role_based_permissions",
+    "freedom_ls.base_roles",
     #########
     # COURSE ACCESS
     "freedom_ls.course_access",

@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.account_setup import is_pending
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES, VIEW_DEADLINES
 from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
@@ -43,11 +44,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_earlier_runs,
     visible_registrations_with_progress,
 )
-from freedom_ls.learner_management.capabilities import (
-    CHANGE_DEADLINES,
-    VIEW_DEADLINES,
-    can,
-)
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,

@@ -134,9 +134,12 @@ from freedom_ls.role_based_permissions.factories import (
     SiteRoleAssignmentFactory,
     SystemRoleAssignmentFactory,
 )
-from freedom_ls.role_based_permissions.loader import clear_caches, get_role_config
+from freedom_ls.role_based_permissions.loader import (
+    clear_caches,
+    get_role_config,
+    load_base_config,
+)
 from freedom_ls.role_based_permissions.models import SiteRoleAssignment
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
 from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
@@ -230,9 +233,7 @@ def test_shown_cohort_role_reads_both_cohort_roles_as_cohort_admin(
 def test_role_includes_holds_for_each_pair_the_base_config_gives(
     mock_site_context: Site, settings: SettingsWrapper, role: str, other: str
 ) -> None:
-    settings.FREEDOMLS_PERMISSIONS_MODULES = {
-        mock_site_context.name: "freedom_ls.role_based_permissions.roles"
-    }
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {}
     clear_caches()
 
     try:
@@ -247,9 +248,7 @@ def test_role_includes_holds_for_each_pair_the_base_config_gives(
 def test_role_includes_is_false_in_the_other_direction(
     mock_site_context: Site, settings: SettingsWrapper
 ) -> None:
-    settings.FREEDOMLS_PERMISSIONS_MODULES = {
-        mock_site_context.name: "freedom_ls.role_based_permissions.roles"
-    }
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {}
     clear_caches()
 
     try:
@@ -293,7 +292,7 @@ def test_role_includes_is_false_for_two_roles_with_the_same_permissions(
 ) -> None:
     twin = Role(
         display_name="Twin",
-        permissions=BASE_ROLES["cohort_viewer"].permissions,
+        permissions=load_base_config()["cohort_viewer"].permissions,
         assignment_scope=SCOPE_OBJECT,
     )
 
@@ -1197,7 +1196,7 @@ class TestCohortEducators:
         )
         mocker.patch(
             "freedom_ls.role_based_permissions.loader._get_role_config_cached",
-            return_value=BASE_ROLES.extend({"cohort_tutor": tutor}),
+            return_value=load_base_config().extend({"cohort_tutor": tutor}),
         )
         cohort = _make_cohort()
         educator = UserFactory()
@@ -1214,7 +1213,11 @@ class TestCohortEducators:
         educator = UserFactory()
         assign_object_role(educator, cohort, "cohort_viewer")
         without_viewer = SiteRolesConfig(
-            {key: role for key, role in BASE_ROLES.items() if key != "cohort_viewer"}
+            {
+                key: role
+                for key, role in load_base_config().items()
+                if key != "cohort_viewer"
+            }
         )
         mocker.patch(
             "freedom_ls.role_based_permissions.loader._get_role_config_cached",

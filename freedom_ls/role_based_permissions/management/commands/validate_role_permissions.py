@@ -17,13 +17,16 @@ Usage:
 import djclick as click
 
 from freedom_ls.role_based_permissions.config import config
-from freedom_ls.role_based_permissions.loader import get_role_config, load_base_config
+from freedom_ls.role_based_permissions.loader import (
+    get_role_config,
+    load_base_config,
+    registered_permissions,
+)
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
     SystemRoleAssignment,
 )
-from freedom_ls.role_based_permissions.registry import PERMISSIONS
 from freedom_ls.role_based_permissions.types import (
     VALID_ASSIGNMENT_SCOPES,
     VALID_ROLE_TYPES,
@@ -64,6 +67,7 @@ def command() -> None:
 def _validate_config(role_config: SiteRolesConfig, label: str) -> list[str]:
     """Validate a single SiteRolesConfig. Returns list of error messages."""
     errors: list[str] = []
+    registry = registered_permissions()
 
     for role_name, role in role_config.items():
         # Check: role name is valid Python identifier
@@ -74,7 +78,7 @@ def _validate_config(role_config: SiteRolesConfig, label: str) -> list[str]:
 
         # Check: all permissions exist in registry
         for perm in role.permissions:
-            if perm not in PERMISSIONS:
+            if perm not in registry:
                 errors.append(
                     f"[{label}] Role '{role_name}' references "
                     f"unknown permission '{perm}' (not in registry)."

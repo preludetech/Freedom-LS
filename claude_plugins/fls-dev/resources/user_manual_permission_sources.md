@@ -11,7 +11,7 @@ page's roles table. Paths are from the project root.
    who works with cohorts: `OrganisationSectionConfig.is_visible` asks whether the viewer holds
    `view_cohort` on the organisation or on any one of its cohorts (`can_on_any`).
 2. **Which roles.** The roles whose `permissions` hold the capability, in `BASE_ROLES`
-   (`freedom_ls/role_based_permissions/roles.py`). A site can change a standard role's
+   (`freedom_ls/base_roles/roles.py`). A site can change a standard role's
    permissions or add custom roles, so say in the page that the table shows the standard roles.
    The concept page for custom roles is `reference/about-custom-roles.md`.
 3. **Limits.** Where a role covers is its `assignment_scope` plus the helpers that read it:
@@ -56,7 +56,7 @@ page's roles table. Paths are from the project root.
    on the Django admin page in `freedom_ls/learner_management/admin.py`.
 8. **Permission source files.** List each one, by full path, in the page's `source_files` when the
    table was read from it:
-   - `freedom_ls/role_based_permissions/roles.py`
+   - `freedom_ls/base_roles/roles.py`
    - `freedom_ls/learner_management/capabilities.py`
    - `freedom_ls/learner_management/queries.py`
    - `freedom_ls/learner_management/role_assignment.py`

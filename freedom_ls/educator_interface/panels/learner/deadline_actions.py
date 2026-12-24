@@ -32,6 +32,7 @@ from freedom_ls.deadlines.actions import (
     resume_course,
     revoke_extension,
 )
+from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES
 from freedom_ls.deadlines.forms import USE_DEFAULT, DeadlineValueForm
 from freedom_ls.deadlines.models import (
     DeadlineExtension,
@@ -63,7 +64,6 @@ from freedom_ls.educator_interface.panels.common.actions import (
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     registration_changed_response,
 )
-from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,

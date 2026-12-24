@@ -37,6 +37,8 @@ from freedom_ls.role_based_permissions.models import (
     SiteRoleAssignment,
     SystemRoleAssignment,
 )
+from freedom_ls.role_based_permissions.tests.stub_roles import stub_definitions
+from freedom_ls.role_based_permissions.types import RoleDefinitions
 from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
     assign_site_role,
@@ -59,6 +61,16 @@ def _clear_caches() -> Generator[None]:
     clear_caches()
     yield
     clear_caches()
+
+
+@pytest.fixture
+def role_definitions() -> RoleDefinitions:
+    """The stub roles, the cohort ones holding cohort permissions."""
+    view_cohort = "freedom_ls_learner_management.view_cohort"
+    return stub_definitions(
+        cohort_admin={view_cohort, "freedom_ls_learner_management.change_cohort"},
+        cohort_viewer={view_cohort},
+    )
 
 
 @pytest.fixture(autouse=True)

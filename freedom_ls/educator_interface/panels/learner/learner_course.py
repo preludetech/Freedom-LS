@@ -27,6 +27,7 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.capabilities import VIEW_DEADLINES
 from freedom_ls.deadlines.resolver import course_deadlines
 from freedom_ls.educator_interface.contributions import (
     LEARNER_COURSE_REGISTRATION_ACTIONS,
@@ -73,7 +74,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 )
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.models import FormProgress, FormStrategy
-from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,

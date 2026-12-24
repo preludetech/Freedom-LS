@@ -11,6 +11,7 @@ from panel_framework.panels import DataTablePanel
 from django.db.models import QuerySet
 from django.http import HttpRequest
 
+from freedom_ls.deadlines.capabilities import VIEW_DEADLINES
 from freedom_ls.educator_interface.contributions import (
     COHORT_REGISTRATION_ROW_ACTIONS,
     contributed_row_triggers,
@@ -52,7 +53,7 @@ from freedom_ls.educator_interface.panels.learner.actions import (
 from freedom_ls.educator_interface.panels.learner.data_tables import (
     CohortLearnerDataTable,
 )
-from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import Cohort
 
 __all__ = [
