@@ -26,8 +26,8 @@ right and this file needs fixing.
 | `Activity` | `topics.py` | Like a `Topic`, plus a difficulty `level`. Not currently used by FLS courses. |
 | `Form` | `form_engine/models.py` | A form or quiz, lives in the `form_engine` app. `FormPage`, `FormContent`, `FormQuestion`, `QuestionOption` hang off it. |
 | **question detail** (coined) | `content_engine` `view_course_questions` | Quiz question text, option text, which options are correct, wrong-option counts, and a learner's chosen options on a quiz question. Only holders of `view_course_questions` see it in the educator interface, and each view writes a `question.viewed` audit entry. A quiz is a `Form` whose `strategy` is `FormStrategy.QUIZ`. |
-| **question bank viewer** (coined) | `role_based_permissions/roles.py` | The organisation role `question_bank_viewer`, holding `view_course_questions` and nothing else. It lets its holder see question detail. |
-| **mark moderator** (coined) | `role_based_permissions/roles.py` | The organisation role `mark_moderator`. Holds `moderate_quiz_marks` and `view_course_questions`, and sees every learner and cohort in the organisation. Never "moderator" alone. |
+| **question bank viewer** (coined) | `base_roles/roles.py` | The organisation role `question_bank_viewer`, holding `view_course_questions` and nothing else. It lets its holder see question detail. |
+| **mark moderator** (coined) | `base_roles/roles.py` | The organisation role `mark_moderator`. Holds `moderate_quiz_marks` and `view_course_questions`, and sees every learner and cohort in the organisation. Never "moderator" alone. |
 | `ContentCollectionItem` | `courses.py` | **The through model.** One row links a `collection` to a `child`, with an `order` and the placement's due keys (`due_date`, `due_time`, `due_days_after_registration`, `no_due_date`). |
 | `CoursePartChildDueDate` | `courses.py` | The due date one **part placement** sets for one child of its part. One row per (`part_collection_item`, `collection_item`). A part's own rows are shared by every course that places the part, so a value that differs per course lives here. |
 | **placement** | `ContentCollectionItem` | One child at one position in one collection: the row itself, not a new model. A **part placement** is one whose collection is a `Course` and whose child is a `CoursePart`. |
@@ -41,7 +41,7 @@ right and this file needs fixing.
 | `ContentCommentReply` | `content_comments/models.py` | One reply to a `ContentComment`. It has no anchor of its own and is gated with its comment. |
 | `ContentCommentStatusChange` | `content_comments/models.py` | One resolve or reopen of a `ContentComment`, with its note. |
 | **comment thread** (coined) | `content_comments/queries.py` `comment_thread` | A `ContentComment` with its replies and status changes. Never bare "thread", which is messaging's. |
-| **content maintainer** (coined) | `role_based_permissions/roles.py` | A user with an active `SiteRoleAssignment` for the site role `content_maintainer`. |
+| **content maintainer** (coined) | `base_roles/roles.py` | A user with an active `SiteRoleAssignment` for the site role `content_maintainer`. |
 | `ContentRepo` | `content_repos.py` | A **content repo**: a git repo registered on a site as a source of its content. The git repo that holds content is also called a content repo. The directory given to `content_save` stays a **source path**. |
 | `ContentRepoSave` | `content_repo_saves.py` | A **content repo save**: one request to clone a branch of a content repo and save it. Never a "run", which is taken. Not a `ContentSave`. |
 | **owner** (narrowed) | `ContentOwnership` in `content_repos.py` | Of a retirable row, the `ContentRepo` that last saved it in a repo-scoped save. A row with none is **unowned**. Not a course's **owning organisation** (`Course.organisations`). `content_save.py` also says "owner" for the row that holds a slug. |
@@ -135,8 +135,8 @@ through two client organisations has **two `Learner` rows and one `User`**.
 | Term | Defined at | Means |
 | --- | --- | --- |
 | `StaffMember` | `models.py` | A user who helps run an organisation's learners, whether or not they teach. The counterpart of `Learner` and independent of it: one user may hold both in an organisation. `can()` counts an organisation or cohort role only while the user has an active row. A row may exist with no role. |
-| `organisation_staff_viewer` | `role_based_permissions/roles.py` | An organisation-level role. Sees the names on the organisation's staff list and changes nothing. Carries `view_organisation_staff`. |
-| `organisation_staff_roles_viewer` | `role_based_permissions/roles.py` | An organisation-level role. Sees the staff list with each person's roles and changes nothing. Carries `view_organisation_staff` and `view_organisation_staff_roles`. |
+| `organisation_staff_viewer` | `base_roles/roles.py` | An organisation-level role. Sees the names on the organisation's staff list and changes nothing. Carries `view_organisation_staff`. |
+| `organisation_staff_roles_viewer` | `base_roles/roles.py` | An organisation-level role. Sees the staff list with each person's roles and changes nothing. Carries `view_organisation_staff` and `view_organisation_staff_roles`. |
 | `staff_member.added` | `audit_log/actions.py` | A user was made a staff member with no role. Giving a role is `role.assigned`. |
 | **visible staff** (coined) | `queries.py` `visible_staff` | For one actor and one organisation, the active staff whose names the actor may see: all of them for a holder of `view_organisation_staff`, otherwise those holding a role on a cohort the actor may give `cohort_viewer` on. A set of `User` rows, since staff are users. |
 | **pickable staff** (coined) | `queries.py` `pickable_staff` | The users an actor may pick when adding staff: their visible staff, plus the organisation's active learners for someone who holds `add_staffmember`. Not "candidate", which the messaging policy has taken. |
@@ -207,7 +207,17 @@ resolves attempts through `learner_progress/attempts.py`, never through `FormPro
 | `SiteAwareModel` / `SiteAwareModelBase` / `SiteAwareManager` | `site_aware_models/models.py` | The base model and manager that apply the site filter. |
 | **organisation settings** (coined) | `educator_interface/panels/organisation_settings/` | The educator-interface section that edits the request's `Organisation`: its name, logos, bio, organisation-level messaging settings and registration-rules switch (`OrganisationHRSettings.registration_rules_enabled`). The admin page for `Organisation` is view-only. |
 | **form answers page** (coined) | `educator_interface/panels/learner/form_answers.py` | The educator page that shows one non-quiz `FormProgress` sitting's answers, reached from the Form answers panel of a learner course page. It is where an educator reads a learner's form answers, so the admin has none. Not the quiz attempt review. |
-| `change_organisation_settings` | `role_based_permissions/registry.py` | `freedom_ls_organisations.change_organisation_settings`, the permission that gates organisation settings (`CHANGE_ORGANISATION_SETTINGS` in `learner_management/queries.py`). Not Django's `change_organisation`: granting that through a role would also grant change rights on the organisation in the admin. |
+| `change_organisation_settings` | `base_roles/registry.py` | `freedom_ls_organisations.change_organisation_settings`, the permission that gates organisation settings (`CHANGE_ORGANISATION_SETTINGS` in `learner_management/queries.py`). Not Django's `change_organisation`: granting that through a role would also grant change rights on the organisation in the admin. |
+
+## Between apps: `freedom_ls/site_aware_models/`, `freedom_ls/base/`
+
+What a higher app registers with a lower one, which cannot name it.
+
+| Term | Defined at | Means |
+| --- | --- | --- |
+| **admin recorder** (coined) | `site_aware_models/audited_admin.py` `AdminRecorder` | The object `audit_log` registers with `site_aware_models`, which turns an admin change or export into `AuditLogEntry` rows. |
+| **page link** (coined) | `base/page_links.py` `register_page_link` | A name a lower app uses for a page, such as `course_detail`. The app that owns the page registers its URL name, so the page link is not the URL name. |
+| **page part** (coined) | `base/page_parts.py` `register_page_part` | A template a higher app registers for a named place in `base`'s page shell. |
 
 ## Account area — `freedom_ls/accounts/`
 
@@ -305,7 +315,8 @@ Do not give these a second meaning.
 | **staff member** | What the educator interface calls a user who holds an organisation or cohort role in an organisation: the Staff section at `/<org>/staff`, "Add staff member", "Staff member deactivated". The row is a `StaffMember` (`learner_management/models.py`), the audit noun is `staff_member` (`staff_member.deactivated`), and the Python names say staff too (`StaffDataTable`, `AddStaffMemberAction`, `STAFF_ROLES`, `staff_of`). One word in the GUI and in the code. | staff, staff member. Not member, `OrganisationMember`, `member.*`: those were the old names and are retired. |
 | **grant** | A *role or object permission* — `learner_management/queries.py` ("per-cohort guardian grant", `granted_cohorts`, `assign_object_role`), `context_processors.py`. | For course access: **registration**. (The verb is fine: "the registration that granted access".) |
 | **item** | Ambiguous already — `Course.items` are `ContentCollectionItem` rows, `viewable_items()` are children, `content_item` is the resolved `Topic`/`Form`. | **collection item** for the row, **child** for the object. |
-| **link** | An `<a href>` in ~280 template and view usages. | Fine as a verb ("links a collection to a child"); not as a noun for a model or field. |
+| **link** | An `<a href>` in ~280 template and view usages. | Fine as a verb ("links a collection to a child"); not as a noun for a model or field. A **page link** is neither: say it in full. |
+| **part** | A `CoursePart` (**part placement**, part total). | **page part**, in full, for a template in the page shell. |
 | **slot** | `Course.accent_slot`, palette slots, cotton template slots. | Something else. |
 | **course item** | Positional content in a course — `view_course_item`. Today it means the resolved `Topic`/`Form`. | Only reuse it deliberately, and say so. |
 | **collection** | `ContentCollectionItem.collection` only. | Keep it for that; don't widen it. |
