@@ -9,9 +9,11 @@ with none).
 
 {% block body %}
     {% if roles %}
-        <p>These roles take effect again: {{ roles }}.</p>
+        <p data-testid="reactivate-roles">These roles take effect again: {{ roles }}.</p>
     {% else %}
-        <p>They have no roles here, so they can't see any cohort until you add a role.</p>
+        <p data-testid="reactivate-no-roles">They have no roles here, so they can't see any cohort until you add a role.</p>
     {% endif %}
-    <p>You can deactivate them again at any time.</p>
+    <ul>
+        <li>You can deactivate them again at any time.</li>
+    </ul>
 {% endblock body %}

@@ -6,6 +6,9 @@ The dialog a ResendSetupEmailAction's GET returns. Context: learner.
 {% block title %}Resend the setup email to {{ learner.user.display_name }}?{% endblock title %}
 
 {% block body %}
-    <p>{{ learner.user.display_name }} gets a new link at {{ learner.user.email }} to set a password and sign in.</p>
-    <p>Any earlier setup link stops working.</p>
+    <p>{{ learner.user.display_name }} gets a new setup email at {{ learner.user.email }}.</p>
+    <ul>
+        <li>It has a new link to set a password and sign in.</li>
+        <li>Any earlier setup link stops working.</li>
+    </ul>
 {% endblock body %}

@@ -7,5 +7,8 @@ The dialog a DeactivateLearnerAction's GET returns. Context: learner.
 
 {% block body %}
     <p>{{ learner.user.display_name }} loses access to this organisation's courses.</p>
-    <p>Their cohorts, registrations and progress are kept and return when you reactivate them.</p>
+    <ul>
+        <li>Their cohorts, registrations and progress are kept.</li>
+        <li>Their access returns when you reactivate them.</li>
+    </ul>
 {% endblock body %}

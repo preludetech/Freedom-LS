@@ -8,10 +8,12 @@ losing_courses (a prose list, empty when nothing is lost).
 
 {% block body %}
     {% if losing_courses %}
-        <p>They lose access to: {{ losing_courses }}.</p>
+        <p data-testid="remove-loses-access">They lose access to: {{ losing_courses }}.</p>
     {% else %}
-        <p>They keep access to every course through another registration.</p>
+        <p data-testid="remove-keeps-access">They keep access to every course through another registration.</p>
     {% endif %}
-    <p>Progress is kept.</p>
-    <p>You can add them back to the cohort later.</p>
+    <ul>
+        <li>Their progress is kept.</li>
+        <li>You can add them back to the cohort later.</li>
+    </ul>
 {% endblock body %}

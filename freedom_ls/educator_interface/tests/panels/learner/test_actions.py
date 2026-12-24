@@ -63,6 +63,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _learner_reregister_url,
     _learner_state_url,
     _learner_unregister_url,
+    _lines_by_testid,
     _membership,
     _move_url_from_cohort,
     _move_url_from_learner,
@@ -746,12 +747,13 @@ def test_remove_fragment_from_the_learner_page_names_the_courses_lost(
         cohort=cohort, course=CourseFactory(title="Algebra")
     )
 
-    text = _get_fragment(
-        staff_client, _remove_url_from_learner(organisation, learner, cohort)
+    response = staff_client.get(
+        _remove_url_from_learner(organisation, learner, cohort), HTTP_HX_REQUEST="true"
     )
 
-    assert "They lose access to: Algebra." in text
-    assert "Progress is kept." in text
+    lines = _lines_by_testid(response)
+    assert "Algebra" in lines["remove-loses-access"][0]
+    assert "remove-keeps-access" not in lines
 
 
 @pytest.mark.django_db
@@ -764,11 +766,13 @@ def test_remove_fragment_says_the_learner_keeps_every_course_through_another_reg
     CohortCourseRegistrationFactory(cohort=cohort, course=course)
     LearnerCourseRegistrationFactory(learner=learner, course=course)
 
-    text = _get_fragment(
-        staff_client, _remove_url_from_learner(organisation, learner, cohort)
+    response = staff_client.get(
+        _remove_url_from_learner(organisation, learner, cohort), HTTP_HX_REQUEST="true"
     )
 
-    assert "keep access to every course through another registration" in text
+    lines = _lines_by_testid(response)
+    assert "remove-keeps-access" in lines
+    assert "remove-loses-access" not in lines
 
 
 @pytest.mark.django_db
@@ -1433,14 +1437,18 @@ def test_move_fragment_names_courses_lost_gained_and_where_progress_continues(
         progress_percentage=40,
     )
 
-    text = _get_fragment(
-        staff_client,
+    response = staff_client.get(
         _move_url_from_learner(organisation, learner, source, destination),
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "They lose access to: Botany." in text
-    assert "They gain access to: Chemistry." in text
-    assert "Algebra: continues at 40%" in text
+    lines = _lines_by_testid(response)
+    assert "Botany" in lines["move-lost"][0]
+    assert "Chemistry" in lines["move-gained"][0]
+    (progress,) = lines["move-progress"]
+    assert "Algebra" in progress
+    assert "40%" in progress
+    assert "move-unchanged" not in lines
 
 
 @pytest.mark.django_db
@@ -2301,11 +2309,11 @@ def test_remove_fragment_from_the_cohort_page_names_the_courses_lost(
         cohort=cohort, course=CourseFactory(title="Algebra")
     )
 
-    text = _get_fragment(
-        staff_client, _remove_url_from_cohort(organisation, cohort, learner)
+    response = staff_client.get(
+        _remove_url_from_cohort(organisation, cohort, learner), HTTP_HX_REQUEST="true"
     )
 
-    assert "They lose access to: Algebra." in text
+    assert "Algebra" in _lines_by_testid(response)["remove-loses-access"][0]
 
 
 @pytest.mark.django_db
@@ -3195,7 +3203,9 @@ def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
     (selected,) = dialog.cssselect("select[name='destination'] option[selected]")
     assert response.status_code == 200
     assert selected.get("value") == str(destination.pk)
-    assert "Their course access does not change." in dialog.text_content()
+    lines = _lines_by_testid(response)
+    assert "move-unchanged" in lines
+    assert not {"move-lost", "move-gained"} & lines.keys()
     assert list(CohortMembership.objects.filter(learner=learner)) == [
         CohortMembership.objects.get(learner=learner, cohort=source)
     ]
@@ -3229,7 +3239,7 @@ def test_the_move_refresh_offers_and_previews_only_cohorts_the_fresh_dialog_offe
         if option.get("value")
     }
     assert offered == {str(open_cohort.pk)}
-    assert "Their course access does not change." not in dialog.text_content()
+    assert "move-unchanged" not in _lines_by_testid(response)
 
 
 @pytest.mark.django_db

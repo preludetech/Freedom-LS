@@ -48,18 +48,20 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
         {% endif %}
         {% if destination %}
             <input type="hidden" name="{{ shown_destination_name }}" value="{{ destination.pk }}">
-            {% if losing_courses %}
-                <p>They lose access to: {{ losing_courses }}.</p>
-            {% endif %}
-            {% if gaining_courses %}
-                <p>They gain access to: {{ gaining_courses }}.</p>
-            {% endif %}
-            {% if not losing_courses and not gaining_courses %}
-                <p>Their course access does not change.</p>
-            {% endif %}
-            {% for outcome in progress_outcomes %}
-                <p>{{ outcome.course }}: continues at {{ outcome.progress_percentage }}%</p>
-            {% endfor %}
+            <ul>
+                {% if losing_courses %}
+                    <li data-testid="move-lost">They lose access to: {{ losing_courses }}.</li>
+                {% endif %}
+                {% if gaining_courses %}
+                    <li data-testid="move-gained">They gain access to: {{ gaining_courses }}.</li>
+                {% endif %}
+                {% if not losing_courses and not gaining_courses %}
+                    <li data-testid="move-unchanged">Their course access does not change.</li>
+                {% endif %}
+                {% for outcome in progress_outcomes %}
+                    <li data-testid="move-progress">{{ outcome.course }}: continues at {{ outcome.progress_percentage }}%</li>
+                {% endfor %}
+            </ul>
         {% endif %}
     </c-modal-body>
 

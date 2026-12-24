@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _cohort,
     _cohort_url,
     _interface_url,
+    _lines_by_testid,
     _post,
     _staff_member_holding,
     _state_url,
@@ -905,10 +906,12 @@ def test_the_reactivate_dialog_for_someone_with_no_roles_says_so(
 ):
     member = StaffMemberFactory(organisation=organisation, is_active=False)
 
-    text = _text(_state_dialog(admin_client, organisation, member.user, "reactivate"))
+    lines = _lines_by_testid(
+        _state_dialog(admin_client, organisation, member.user, "reactivate")
+    )
 
-    assert "They have no roles here" in text
-    assert "take effect again" not in text
+    assert "reactivate-no-roles" in lines
+    assert "reactivate-roles" not in lines
 
 
 @pytest.mark.django_db
@@ -923,10 +926,12 @@ def test_the_reactivate_dialog_lists_the_roles_that_take_effect_again(
     )
     StaffMember.objects.filter(user=user).update(is_active=False)
 
-    text = _text(_state_dialog(admin_client, organisation, user, "reactivate"))
+    response = _state_dialog(admin_client, organisation, user, "reactivate")
 
-    assert "Reactivate Ada Lovelace" in text
-    assert "These roles take effect again: Cohort viewer on Evening group." in text
+    assert "Reactivate Ada Lovelace" in _text(response)
+    lines = _lines_by_testid(response)
+    assert "Cohort viewer on Evening group" in lines["reactivate-roles"][0]
+    assert "reactivate-no-roles" not in lines
 
 
 @pytest.mark.django_db
@@ -1876,20 +1881,18 @@ def test_the_remove_from_cohort_dialog_names_the_person_the_role_and_the_cohort(
         HTTP_HX_REQUEST="true",
     )
 
-    text = _text(response)
-    assert "Remove Ada Lovelace from Evening group?" in text
-    assert (
-        "Ada Lovelace will lose Cohort viewer on Evening group. "
-        "Their other roles are unchanged." in text
-    )
+    assert "Remove Ada Lovelace from Evening group?" in _text(response)
+    (lead,) = _lines_by_testid(response)["remove-staff-lead"]
+    assert "Ada Lovelace" in lead
+    assert "Cohort viewer on Evening group" in lead
 
 
 @pytest.mark.django_db
 def test_the_remove_from_cohort_dialog_names_every_cohort_role_the_person_loses(
     admin_client, organisation
 ):
-    """Holding both cohort roles used to read as losing only Cohort admin, then
-    claim the other roles were unchanged although Cohort viewer went too."""
+    """Holding both cohort roles used to read as losing only Cohort admin,
+    although Cohort viewer went too."""
     cohort = _cohort(organisation, name="Evening group")
     user = _staff_member_holding(
         "cohort_admin", cohort, first_name="Ada", last_name="Lovelace"
@@ -1902,10 +1905,8 @@ def test_the_remove_from_cohort_dialog_names_every_cohort_role_the_person_loses(
         HTTP_HX_REQUEST="true",
     )
 
-    assert (
-        "Ada Lovelace will lose Cohort admin and Cohort viewer on Evening group. "
-        "Their other roles are unchanged." in _text(response)
-    )
+    (lead,) = _lines_by_testid(response)["remove-staff-lead"]
+    assert "Cohort admin and Cohort viewer" in lead
 
 
 @pytest.mark.django_db

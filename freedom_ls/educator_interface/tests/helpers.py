@@ -420,6 +420,19 @@ def _list_items(response: _MonkeyPatchedWSGIResponse) -> list[str]:
     ]
 
 
+def _lines_by_testid(response: _MonkeyPatchedWSGIResponse) -> dict[str, list[str]]:
+    """The text of each element with a test id, keyed by the id. A line the page
+    leaves out has no key."""
+    lines: dict[str, list[str]] = {}
+    for element in lxml.html.fromstring(response.content.decode()).cssselect(
+        "[data-testid]"
+    ):
+        lines.setdefault(element.attrib["data-testid"], []).append(
+            " ".join(element.text_content().split())
+        )
+    return lines
+
+
 QUERY_BUDGET = 60
 
 

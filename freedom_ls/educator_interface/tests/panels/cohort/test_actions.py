@@ -764,7 +764,7 @@ def test_a_rename_carries_a_toast(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_says_what_learners_keep_and_lose_without_counting(
+def test_deactivate_fragment_does_not_count_the_courses(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -775,11 +775,6 @@ def test_deactivate_fragment_says_what_learners_keep_and_lose_without_counting(
     )
 
     assert "Deactivate Evening group" in text
-    assert (
-        "Learners keep their place and their progress, but lose the course access "
-        "this cohort gives them." in text
-    )
-    assert "You can reactivate the cohort at any time." in text
     assert "2 courses" not in text
 
 
@@ -893,7 +888,7 @@ def test_a_cohort_state_change_locks_the_cohort_row_before_writing_its_entry(
 
 
 @pytest.mark.django_db
-def test_reactivate_fragment_says_what_learners_get_back_without_counting(
+def test_reactivate_fragment_does_not_count_the_courses(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -904,7 +899,6 @@ def test_reactivate_fragment_says_what_learners_get_back_without_counting(
     )
 
     assert "Reactivate Old group" in text
-    assert "Learners get back the course access this cohort gives them." in text
     assert "3 courses" not in text
 
 

@@ -2,5 +2,8 @@
 {% comment %}The dialog the Remove action on a logo returns. Context: fallback.{% endcomment %}
 
 {% block body %}
-    <p>The file will be deleted. {{ fallback }}</p>
+    <p>The file will be deleted.</p>
+    <ul>
+        <li data-testid="logo-fallback">{{ fallback }}</li>
+    </ul>
 {% endblock body %}

@@ -19,10 +19,14 @@ from django.test import Client
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.educator_interface.events import ORGANISATION_CHANGED
+from freedom_ls.educator_interface.panels.organisation_settings.actions import (
+    LOGO_FALLBACKS,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
     _audit_log_rows,
     _interface_url,
+    _lines_by_testid,
     _post,
     png_bytes,
 )
@@ -369,9 +373,8 @@ def test_the_remove_confirm_names_the_logo(
     response = staff_client.get(_remove_url(organisation, field_name))
 
     assert response.status_code == 200
-    html = response.content.decode()
-    assert "Remove the " in html
-    assert "The file will be deleted." in html
+    assert "Remove the " in response.content.decode()
+    assert _lines_by_testid(response)["logo-fallback"] == [LOGO_FALLBACKS[field_name]]
 
 
 # transaction=True: the superseded object is deleted on commit.
