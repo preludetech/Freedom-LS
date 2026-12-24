@@ -534,7 +534,6 @@ def test_educator_manages_cohorts_and_learners(
     page.goto(learners_url)
     _open_drawer(page, ada_trigger)
 
-    # Open leads to the learner's own page.
     page.locator("#quick-view-open").click()
     expect(page).to_have_url(
         interface_url(live_server, organisation_a.slug, f"learners/{ada.pk}")
