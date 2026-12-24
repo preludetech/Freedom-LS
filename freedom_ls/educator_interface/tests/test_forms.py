@@ -21,6 +21,7 @@ from freedom_ls.educator_interface.forms import (
     ContentCommentForm,
     ContentCommentReplyForm,
     EducatorReasonForm,
+    ExtendDeadlineReasonForm,
     ExtendDeadlinesForm,
     ExtraAttemptsReasonForm,
     LearnerNameForm,
@@ -427,6 +428,34 @@ class TestExtendDeadlinesForm:
 
         assert not form.is_valid()
         assert "target" in form.errors
+
+
+@pytest.mark.parametrize(
+    ("posted", "used", "dropped"),
+    [
+        ({"days": "3", "requested_date": "x"}, "days", "requested_date"),
+        (
+            {"extend_by": "date", "days": "-5", "requested_date": "2026-04-01"},
+            "requested_date",
+            "days",
+        ),
+    ],
+    ids=["days", "date"],
+)
+def test_the_extend_dialog_form_reads_one_way_to_extend(
+    posted: dict[str, str], used: str, dropped: str
+) -> None:
+    form = ExtendDeadlineReasonForm(
+        {"target": "time_limit", **posted},
+        target_choices=[("time_limit", "Time limit")],
+        initial_target="time_limit",
+    )
+
+    assert form.errors == {}
+    assert form.cleaned_data[used] is not None
+    assert form.cleaned_data[dropped] is None
+    # One radio stays checked when the dialog renders again.
+    assert form["extend_by"].value() == posted.get("extend_by", "days")
 
 
 def _comment_form(**overrides: object) -> ContentCommentForm:

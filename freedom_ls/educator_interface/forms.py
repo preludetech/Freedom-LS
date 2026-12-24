@@ -21,11 +21,11 @@ from freedom_ls.content_comments.models import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.forms import (
     ExtensionFieldsForm,
-    check_extension_choice,
     days_field,
     extend_target_fields,
+    use_one_way_to_extend,
 )
-from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
+from freedom_ls.deadlines.models import ExtensionTarget
 from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -342,9 +342,6 @@ class ExtendDaysForm(ExtensionFieldsForm):
         )
         days = days_field()
         days.required = True
-        days.error_messages["required"] = (
-            f"Give between 1 and {MAX_EXTENSION_DAYS} days."
-        )
         self.fields["days"] = days
         self.order_fields(["target", "days", "reason"])
 
@@ -655,13 +652,8 @@ class ExtendDeadlineReasonForm(EducatorReasonForm):
         super().__init__(data, required=required, choices=choices)
         self.fields.update(extend_target_fields(target_choices))
         self.fields["target"].initial = initial_target
-        self.order_fields(["target", "days", "requested_date", "reason"])
-
-    def clean(self) -> dict[str, object]:
-        cleaned_data = super().clean() or {}
-        if not self.errors:
-            check_extension_choice(cleaned_data)
-        return cleaned_data
+        self.order_fields(["target", "extend_by", "days", "requested_date", "reason"])
+        use_one_way_to_extend(self)
 
 
 class PauseCourseReasonForm(EducatorReasonForm):

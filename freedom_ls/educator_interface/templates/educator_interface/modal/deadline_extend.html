@@ -1,7 +1,9 @@
-{% extends "panel_framework/modal/confirm.html" %}
+{% extends "educator_interface/modal/confirm_server_validated.html" %}
 {% comment %}
 The dialog an ExtendDeadline GET returns. Context: learner_name, reason_form (the
-target, days, date and reason), preview_template_name and refusal on a 422 re-render.
+target, the way to extend, days, date and reason), preview_template_name and refusal on a
+422 re-render. It shows only the input for the chosen way to extend, and days alone for
+the whole course. The classes follow the controls, so this works with JavaScript off too.
 {% endcomment %}
 
 {% block body %}
@@ -9,6 +11,12 @@ target, days, date and reason), preview_template_name and refusal on a 422 re-re
 {% endblock body %}
 
 {% block reason %}
-    {{ block.super }}
+    <div class="group/extend space-y-4 text-left">
+        {% for field in reason_form %}
+            <div class="{% if field.name == 'extend_by' %}group-has-[option[value=course]:checked]/extend:hidden{% elif field.name == 'requested_date' %}group-has-[option[value=course]:checked]/extend:hidden group-has-[input[value=days]:checked]/extend:hidden{% elif field.name == 'days' %}group-has-[input[value=date]:checked]/extend:group-not-has-[option[value=course]:checked]/extend:hidden{% endif %}">
+                <c-panel-form-field :field="field" />
+            </div>
+        {% endfor %}
+    </div>
     {% include preview_template_name %}
 {% endblock reason %}

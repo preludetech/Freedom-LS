@@ -1,21 +1,27 @@
 {% comment %}
-The line under the extension form that says what the deadline is now and what it
-becomes. It replaces itself when the form changes. hx-disabled-elt is unset so the
-line does not inherit the form's submit-button selector, which matches nothing
-inside it. Context: action_url, preview (an ExtensionPreview, or None), course_days
+What the extension would do, under its form: the deadline now and after, or for the
+whole course how far its deadlines move. It replaces itself when the form changes.
+hx-disabled-elt is unset so it does not inherit the form's submit-button selector,
+which matches nothing inside it. Context: action_url, preview (an ExtensionPreview, or None), course_days
 (the days of a whole-course extension, or None).
 {% endcomment %}
-<p id="extend-preview"
-   data-testid="extend-preview"
-   class="mt-4"
-   aria-live="polite"
-   hx-post="{{ action_url }}"
-   hx-trigger="input from:closest form delay:300ms, change from:closest form"
-   hx-include="closest form"
-   hx-vals='{"preview": "1"}'
-   hx-target="this"
-   hx-swap="outerHTML"
-   hx-disabled-elt="unset">
-    {% if preview %}Now: {{ preview.before }}. After: {{ preview.after }}.
-    {% elif course_days %}Every deadline not yet met moves by {{ course_days }} day{{ course_days|pluralize }}.{% endif %}
-</p>
+<div id="extend-preview"
+     data-testid="extend-preview"
+     class="mt-4"
+     aria-live="polite"
+     hx-post="{{ action_url }}"
+     hx-trigger="input from:closest form delay:300ms, change from:closest form"
+     hx-include="closest form"
+     hx-vals='{"preview": "1"}'
+     hx-target="this"
+     hx-swap="outerHTML"
+     hx-sync="this:replace"
+     hx-disabled-elt="unset">
+    {% if preview %}
+        {% include "educator_interface/partials/deadline_now_after.html" %}
+    {% elif course_days %}
+        <ul>
+            <li data-testid="extend-preview-course">Every deadline not yet met moves by {{ course_days }} day{{ course_days|pluralize }}.</li>
+        </ul>
+    {% endif %}
+</div>

@@ -7,9 +7,8 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from freedom_ls.deadlines.forms import (
-    COURSE_DATE_MESSAGE,
-    DAYS_OR_DATE_MESSAGE,
     DAYS_RANGE_MESSAGE,
+    EXTENSION_DAYS_MESSAGE,
     FIXED_DATE_MESSAGE,
     RELATIVE_DAYS_MESSAGE,
     DeadlineValueForm,
@@ -87,21 +86,65 @@ def test_extending_by_days_is_valid() -> None:
     assert form.cleaned_data["days"] == 5
 
 
-def test_extending_to_a_date_is_valid_for_the_time_limit() -> None:
-    assert _extend(target="time_limit", requested_date="2026-04-01").is_valid()
+@pytest.mark.parametrize(
+    ("data", "days", "requested_date"),
+    [
+        ({"extend_by": "days", "days": "3"}, 3, None),
+        ({"extend_by": "date", "requested_date": "2026-04-01"}, None, date(2026, 4, 1)),
+        ({"extend_by": "days", "days": "3", "requested_date": "x"}, 3, None),
+        (
+            {"extend_by": "date", "days": "-5", "requested_date": "2026-04-01"},
+            None,
+            date(2026, 4, 1),
+        ),
+        ({"days": "3", "requested_date": "2026-04-01"}, 3, None),
+        (
+            {
+                "target": "course",
+                "extend_by": "date",
+                "days": "3",
+                "requested_date": "2026-04-01",
+            },
+            3,
+            None,
+        ),
+    ],
+    ids=["days", "date", "date-dropped", "days-dropped", "no-way", "whole-course"],
+)
+def test_only_the_input_the_way_to_extend_uses_is_read(
+    data: dict[str, str], days: int | None, requested_date: date | None
+) -> None:
+    form = _extend(**{"target": "time_limit", **data})
+
+    assert form.errors == {}
+    assert (form.cleaned_data["days"], form.cleaned_data["requested_date"]) == (
+        days,
+        requested_date,
+    )
 
 
-@pytest.mark.parametrize("data", [{}, {"days": "3", "requested_date": "2026-04-01"}])
-def test_exactly_one_of_days_and_date_is_required(data) -> None:
-    form = _extend(target="time_limit", **data)
-
-    assert form.errors["__all__"] == [DAYS_OR_DATE_MESSAGE]
-
-
-def test_a_date_for_the_whole_course_is_refused() -> None:
-    form = _extend(target="course", requested_date="2026-04-01")
-
-    assert form.errors["requested_date"] == [COURSE_DATE_MESSAGE]
+@pytest.mark.parametrize(
+    ("data", "errors"),
+    [
+        (
+            {"target": "time_limit", "requested_date": "2026-04-01"},
+            {"days": [EXTENSION_DAYS_MESSAGE]},
+        ),
+        (
+            {"target": "time_limit", "extend_by": "date", "days": "3"},
+            {"requested_date": [FIXED_DATE_MESSAGE]},
+        ),
+        (
+            {"target": "course", "extend_by": "date", "requested_date": "2026-04-01"},
+            {"days": [EXTENSION_DAYS_MESSAGE]},
+        ),
+    ],
+    ids=["days", "date", "whole-course"],
+)
+def test_the_input_the_way_to_extend_uses_is_required(
+    data: dict[str, str], errors: dict[str, list[str]]
+) -> None:
+    assert _extend(**data).errors == errors
 
 
 @pytest.mark.parametrize("days", ["0", "3651", "x"])

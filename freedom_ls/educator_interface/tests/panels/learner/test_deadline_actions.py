@@ -34,7 +34,7 @@ from freedom_ls.deadlines.factories import (
     DeadlineExtensionFactory,
     LearnerDeadlineOverrideFactory,
 )
-from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE, DAYS_RANGE_MESSAGE
+from freedom_ls.deadlines.forms import DAYS_RANGE_MESSAGE
 from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
@@ -649,7 +649,10 @@ def test_a_date_for_an_item_becomes_the_right_number_of_days(
     client = _admin(extend.page, logged_in_client)
 
     response = extend.post(
-        client, target=extend.item_target, requested_date=date(2026, 3, 25).isoformat()
+        client,
+        target=extend.item_target,
+        extend_by="date",
+        requested_date=date(2026, 3, 25).isoformat(),
     )
 
     assert response.status_code == 204
@@ -664,7 +667,10 @@ def test_a_date_on_or_before_the_current_deadline_answers_422_with_the_service_m
     client = _admin(extend.page, logged_in_client)
 
     response = extend.post(
-        client, target=extend.item_target, requested_date=DUE.isoformat()
+        client,
+        target=extend.item_target,
+        extend_by="date",
+        requested_date=DUE.isoformat(),
     )
 
     assert response.status_code == 422
@@ -672,19 +678,23 @@ def test_a_date_on_or_before_the_current_deadline_answers_422_with_the_service_m
     assert not DeadlineExtension.objects.exists()
 
 
-def test_a_date_for_the_whole_course_is_a_form_error(
+def test_a_leftover_date_is_dropped_when_the_whole_course_is_extended(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
     client = _admin(extend.page, logged_in_client)
 
     response = extend.post(
-        client, target="course", requested_date=date(2026, 4, 1).isoformat()
+        client,
+        target="course",
+        extend_by="date",
+        days="5",
+        requested_date=date(2026, 4, 1).isoformat(),
     )
 
-    assert response.status_code == 422
-    assert COURSE_DATE_MESSAGE in response.content.decode()
-    assert not DeadlineExtension.objects.exists()
+    assert response.status_code == 204
+    extension = DeadlineExtension.objects.get()
+    assert (extension.days, extension.requested_date) == (5, None)
 
 
 def test_two_submits_of_the_same_dialog_add_one_extension(
@@ -702,20 +712,38 @@ def test_two_submits_of_the_same_dialog_add_one_extension(
     assert DeadlineExtension.objects.count() == 1
 
 
-def test_the_preview_names_the_zone_on_both_values(
+def test_the_preview_follows_the_target_and_the_way_to_extend(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
     extend = _extend_page()
     client = _admin(extend.page, logged_in_client)
 
-    response = extend.post(client, preview="1", target=extend.item_target, days="3")
+    def preview(**fields: str) -> lxml.html.HtmlElement:
+        response = extend.post(client, preview="1", **fields)
+        assert response.status_code == 200
+        return lxml.html.fromstring(response.content.decode())
 
-    assert response.status_code == 200
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
+    def now_and_after(element: lxml.html.HtmlElement) -> list[str]:
+        return [value.text_content().strip() for value in element.cssselect("dd")]
+
+    by_days = preview(target=extend.item_target, days="3")
+    by_date = preview(
+        target=extend.item_target,
+        extend_by="date",
+        days="3",
+        requested_date=date(2026, 3, 25).isoformat(),
     )
-    assert text == "Now: 20 Mar 2026, 23:59 SAST. After: 23 Mar 2026, 23:59 SAST."
+    whole_course = preview(target="course", extend_by="date", days="4")
+    incomplete = preview(target=extend.item_target, extend_by="date", days="3")
+
+    before = "20 Mar 2026, 23:59 SAST"
+    assert now_and_after(by_days) == [before, "23 Mar 2026, 23:59 SAST"]
+    assert now_and_after(by_date) == [before, "25 Mar 2026, 23:59 SAST"]
+    assert now_and_after(whole_course) == []
+    (moved,) = whole_course.cssselect("[data-testid=extend-preview-course]")
+    assert "4 days" in moved.text_content()
+    assert incomplete.text_content().strip() == ""
     assert not DeadlineExtension.objects.exists()
 
 

@@ -59,8 +59,10 @@ class ReminderDaysField(forms.Field):
             validate_reminder_days(value)
 
 
-DAYS_OR_DATE_MESSAGE = "Give either days or a date, not both."
-COURSE_DATE_MESSAGE = "Whole course takes days, not a date."
+EXTENSION_DAYS_MESSAGE = f"Give between 1 and {MAX_EXTENSION_DAYS} days."
+FIXED_DATE_MESSAGE = "Give a date."
+EXTEND_BY_DAYS = "days"
+EXTEND_BY_DATE = "date"
 
 
 def days_field() -> forms.IntegerField:
@@ -69,11 +71,9 @@ def days_field() -> forms.IntegerField:
         min_value=1,
         max_value=MAX_EXTENSION_DAYS,
         label="Days to add",
-        error_messages={
-            "invalid": f"Give between 1 and {MAX_EXTENSION_DAYS} days.",
-            "min_value": f"Give between 1 and {MAX_EXTENSION_DAYS} days.",
-            "max_value": f"Give between 1 and {MAX_EXTENSION_DAYS} days.",
-        },
+        error_messages=dict.fromkeys(
+            ("required", "invalid", "min_value", "max_value"), EXTENSION_DAYS_MESSAGE
+        ),
     )
 
 
@@ -85,33 +85,52 @@ def without_inputs(data: Mapping[str, str], names: Container[str]) -> dict[str, 
 def extend_target_fields(
     target_choices: Sequence[tuple[str, str]],
 ) -> dict[str, forms.Field]:
-    """The fields an extension adds to the days: what to move and the optional date to
-    move it to, in the order the dialog shows them."""
+    """The fields an extension adds to the days: what to move, which way to say how far
+    and the date to move it to, in the order the dialog shows them."""
     return {
         "target": forms.ChoiceField(
             choices=target_choices,
             label="Extend",
             initial=ExtensionTarget.COURSE.value,
         ),
+        "extend_by": forms.ChoiceField(
+            required=False,
+            label="Extend by",
+            choices=[
+                (EXTEND_BY_DAYS, "Number of days"),
+                (EXTEND_BY_DATE, "New date"),
+            ],
+            initial=EXTEND_BY_DAYS,
+            widget=forms.RadioSelect,
+        ),
         "days": days_field(),
         "requested_date": forms.DateField(
             required=False,
-            label="Or extend to this date",
-            help_text="The deadline keeps its time of day. Not available for the whole course.",
+            label="Extend to this date",
+            help_text="The deadline keeps its time of day.",
+            error_messages={"required": FIXED_DATE_MESSAGE},
             widget=forms.DateInput(attrs={"type": "date"}),
         ),
     }
 
 
-def check_extension_choice(cleaned_data: dict[str, object]) -> None:
-    """Raises when the days and the date are not exactly one of the two, or when the
-    whole course is given a date."""
-    days = cleaned_data.get("days")
-    requested_date = cleaned_data.get("requested_date")
-    if (days is None) == (requested_date is None):
-        raise ValidationError(DAYS_OR_DATE_MESSAGE)
-    if cleaned_data.get("target") == ExtensionTarget.COURSE and requested_date:
-        raise ValidationError({"requested_date": COURSE_DATE_MESSAGE})
+def use_one_way_to_extend(form: forms.Form) -> None:
+    """Keeps the input the posted choice uses, makes it required and drops the other.
+    A whole-course extension takes days only."""
+    if not form.is_bound:
+        return
+    whole_course = form.data.get("target") == ExtensionTarget.COURSE
+    extend_by = (
+        EXTEND_BY_DAYS if whole_course else form.data.get("extend_by") or EXTEND_BY_DAYS
+    )
+    used, unused = (
+        ("requested_date", "days")
+        if extend_by == EXTEND_BY_DATE
+        else ("days", "requested_date")
+    )
+    # The dialog hides the unused input, but the browser still posts it.
+    form.data = {**without_inputs(form.data, {unused}), "extend_by": extend_by}
+    form.fields[used].required = True
 
 
 class ExtensionFieldsForm(forms.Form):
@@ -134,17 +153,11 @@ class ExtendDeadlineForm(ExtensionFieldsForm):
     ) -> None:
         super().__init__(data)
         self.fields.update(extend_target_fields(target_choices))
-        self.order_fields(["target", "days", "requested_date", "reason"])
-
-    def clean(self) -> dict[str, object]:
-        cleaned_data = super().clean() or {}
-        if not self.errors:
-            check_extension_choice(cleaned_data)
-        return cleaned_data
+        self.order_fields(["target", "extend_by", "days", "requested_date", "reason"])
+        use_one_way_to_extend(self)
 
 
 USE_DEFAULT = "default"
-FIXED_DATE_MESSAGE = "Give a date."
 RELATIVE_DAYS_MESSAGE = "Give a number of days."
 DAYS_RANGE_MESSAGE = f"Give between 0 and {MAX_DUE_DAYS_AFTER_REGISTRATION} days."
 #: The inputs each choice reads. A choice not listed reads none.

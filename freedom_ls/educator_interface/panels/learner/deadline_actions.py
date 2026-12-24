@@ -397,7 +397,7 @@ class ExtendDeadline(DeadlineActionMixin):
     """Adds days to one deadline, the time limit or every unmet deadline of the record.
     From the panel header it opens on the whole course. The dialog shows the deadline
     before and after, and the page posts the same form with `preview` set to refresh
-    that line as the educator types."""
+    that preview as the educator types."""
 
     label = confirm_label = "Extend deadline"
     offered_when_inactive = False
@@ -470,7 +470,7 @@ class ExtendDeadline(DeadlineActionMixin):
         return None
 
     def preview_response(self, ctx: PanelContext) -> HttpResponse:
-        """The preview line for the form as posted, empty while the form is not complete."""
+        """The preview for the form as posted, empty while the form is not complete."""
         form = self.get_reason_form(ctx, ctx.request.POST)
         preview: ExtensionPreview | None = None
         course_days: int | None = None

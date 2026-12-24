@@ -2,12 +2,15 @@
 
 The flow proves:
 
-- an extension, previewed in its dialog, moves the time limit;
+- the Extend deadline dialog shows the input for the chosen target and way to
+  extend, and its preview follows;
+- an extension moves the time limit;
 - extending from the deadlines panel's header leaves focus on the header button
   once the panel has refreshed;
 - a revoked extension stays listed, marked revoked, with nothing left to revoke;
 - a pause with a resume date reads "Paused since" until staff resume the course;
-- what is left in an input that Set deadline has hidden does not stop its save.
+- what is left in an input that Extend deadline or Set deadline has hidden does
+  not stop its save.
 
 The extend, revoke, pause and resume dialogs cause no sideways scroll at any
 viewport.
@@ -24,6 +27,7 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.deadlines.models import DeadlineKind, LearnerDeadlineOverride
@@ -44,6 +48,53 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 _DESKTOP: ViewportSize = {"width": 1440, "height": 900}
 
 
+def _assert_extend_dialog_follows_the_target_and_way(page: Page) -> None:
+    """Leaves the dialog on the time limit and a number of days, with a half-typed
+    date in the hidden input."""
+    modal = page.locator("#app-modal")
+    target = modal.locator("select[name=target]")
+    days_to_add = modal.get_by_label("Days to add")
+    new_date = modal.get_by_label("Extend to this date")
+    by_days = modal.get_by_role("radio", name="Number of days")
+    by_date = modal.get_by_role("radio", name="New date")
+    preview = modal.get_by_test_id("extend-preview")
+    later = timezone.localdate() + timedelta(days=200)
+
+    expect(by_days, "extend: does not start on days").to_be_checked()
+    expect(new_date, "extend: date shown for days").to_be_hidden()
+    by_date.check()
+    expect(days_to_add, "extend: days shown for a date").to_be_hidden()
+    new_date.fill(later.isoformat())
+    expect(
+        preview.locator("dd").nth(1), "extend: preview does not follow the date"
+    ).to_contain_text(date_format(later, "j M Y"))
+
+    target.select_option("course")
+    expect(by_date, "extend: date offered for the course").to_be_hidden()
+    expect(new_date, "extend: date shown for the course").to_be_hidden()
+    # Typing before the preview has been replaced would be lost with the old element.
+    expect(
+        preview.locator("dd"), "extend: preview does not follow the target"
+    ).to_have_count(0)
+    days_to_add.fill("3")
+    expect(
+        preview.get_by_test_id("extend-preview-course"),
+        "extend: no preview for the course",
+    ).to_contain_text("3 days")
+
+    target.select_option("time_limit")
+    expect(
+        preview.locator("dd"), "extend: no preview back on the time limit"
+    ).to_have_count(2)
+    new_date.fill("")
+    new_date.press("1")
+    assert new_date.evaluate("(input) => input.validity.badInput"), (
+        "extend: the half-typed date is valid"
+    )
+    by_days.check()
+    expect(new_date, "extend: date shown back on days").to_be_hidden()
+
+
 def _assert_extension_from_the_row_moves_the_time_limit(page: Page) -> None:
     modal = page.locator("#app-modal")
     deadlines = page.locator("#learner_course_deadlines-table")
@@ -55,10 +106,12 @@ def _assert_extension_from_the_row_moves_the_time_limit(page: Page) -> None:
         modal.get_by_role("heading", name="Extend deadline"),
         "extend: dialog did not open",
     ).to_be_visible()
+    _assert_extend_dialog_follows_the_target_and_way(page)
     modal.get_by_label("Days to add").fill("5")
     expect(
-        modal.get_by_test_id("extend-preview"), "extend: no preview of the new date"
-    ).to_contain_text("After:")
+        modal.get_by_test_id("extend-preview").locator("dd"),
+        "extend: no preview of the new date",
+    ).to_have_count(2)
     assert_no_overflow_at_every_viewport(page, "extend dialog")
     page.set_viewport_size(_DESKTOP)
     modal.get_by_role("button", name="Extend deadline").click()
@@ -80,7 +133,13 @@ def _assert_extending_from_the_header_returns_focus(page: Page) -> None:
     ).get_by_role("link", name="Extend deadline")
     header_trigger.evaluate("(link) => link.setAttribute('data-before-refresh', '')")
     header_trigger.click()
-    modal.get_by_label("Days to add").fill("2")
+    modal.locator("select[name=target]").select_option("time_limit")
+    days_to_add = modal.get_by_label("Days to add")
+    days_to_add.fill("-5")
+    modal.get_by_role("radio", name="New date").check()
+    expect(days_to_add, "extend from the header: days shown").to_be_hidden()
+    later = timezone.localdate() + timedelta(days=200)
+    modal.get_by_label("Extend to this date").fill(later.isoformat())
     modal.get_by_role("button", name="Extend deadline").click()
     expect(modal, "extend from the header: dialog still open").to_be_hidden()
     expect(
