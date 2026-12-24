@@ -242,7 +242,6 @@ known_breaches = [
     "registration_rules/tests/playwright/test_rule_preview_flow.py -> learner_interface",
     "registration_rules/tests/test_signals.py -> learner_interface",
     "role_based_permissions/tests/test_management_commands.py -> learner_management",
-    "role_based_permissions/tests/test_migrations.py -> learner_management",
     "role_based_permissions/tests/test_models.py -> learner_management",
     "role_based_permissions/tests/test_utils.py -> learner_management",
     "site_aware_models/tests/test_admin.py -> accounts",
