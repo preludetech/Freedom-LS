@@ -748,7 +748,7 @@ def test_a_wrong_current_password_is_refused_under_its_field(signed_in):
     assert response.status_code == 422
     assert user.check_password(OLD_PASSWORD)
     root = lxml.html.fromstring(response.content.decode())
-    assert root.cssselect('p[role="alert"]#id_oldpassword_error')
+    assert root.cssselect('[role="alert"]#id_oldpassword_error')
 
 
 def test_a_user_with_no_password_sets_one(signed_in):

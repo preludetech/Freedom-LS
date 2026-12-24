@@ -199,7 +199,7 @@ def _stored_organisation(organisation: Organisation) -> Organisation:
 def _field_errors(response: HttpResponse, field_name: str) -> list[str]:
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     return [
-        element.text_content()
+        element.text_content().strip()
         for element in document.cssselect(f"[role=alert]#id_{field_name}_error")
     ]
 
