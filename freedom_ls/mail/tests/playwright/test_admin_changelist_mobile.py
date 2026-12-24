@@ -1,8 +1,9 @@
 """The outbound email admin changelist on a phone.
 
 Unfold renders the changelist as a table inside a horizontally scrolling
-wrapper. A long subject or last error must not be clipped by its cell. Whether
-a cell clips is a layout fact only a real browser can settle.
+wrapper. A long subject or last error must not be clipped by its cell, and a
+recipient address must stay on one line. Both are layout facts only a real
+browser can settle.
 """
 
 from __future__ import annotations
@@ -30,6 +31,14 @@ _CLIPPED_CELLS_JS = """
     .map((cell) => cell.textContent.trim())
 """
 
+_LINE_COUNT_JS = """(el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set(
+        Array.from(range.getClientRects()).map((r) => Math.round(r.top))
+    ).size;
+}"""
+
 
 @pytest.fixture
 def admin_user(
@@ -45,7 +54,39 @@ def admin_user(
     return user
 
 
-def test_changelist_card_cells_grow_to_fit_a_long_last_error(
+def _assert_no_cell_clips_a_long_value(page: Page) -> None:
+    """On a phone each card grows to fit a long subject, recipient or last error."""
+    page.set_viewport_size({"width": 375, "height": 812})
+    expect(
+        page.get_by_text("smtplib.SMTPServerDisconnected", exact=False),
+        "phone cards at 375: the last error is shown",
+    ).to_be_visible()
+    assert page.evaluate(_CLIPPED_CELLS_JS) == [], "phone cards at 375: clipped cells"
+
+
+def _assert_hyphenated_address_stays_on_one_line(page: Page) -> None:
+    """A recipient address used to wrap at its hyphen below lg, leaving "qa-" alone.
+
+    A hyphen is a line-break opportunity, so a narrow Recipients cell split the
+    address there. The address stays whole and the table scrolls inside its card.
+    """
+    cell = page.locator("#result_list .field-recipients_display").filter(
+        has_text="qa-render@example.test"
+    )
+    for width in (390, 768):
+        where = f"hyphenated address at {width}"
+        page.set_viewport_size({"width": width, "height": 812})
+        expect(cell, f"{where}: the cell is shown").to_be_visible()
+        # Row height follows the tallest cell, so count the address's own lines.
+        line_count = cell.evaluate(_LINE_COUNT_JS)
+        assert line_count == 1, f"{where}: the address wraps"
+        overflow = page.evaluate(
+            "document.documentElement.scrollWidth - window.innerWidth"
+        )
+        assert overflow <= 0, f"{where}: the page scrolls sideways by {overflow}px"
+
+
+def test_staff_read_the_outbound_email_list_on_small_screens(
     live_server: LiveServer, page: Page, admin_user: AbstractBaseUser
 ) -> None:
     OutboundEmailFactory(
@@ -54,49 +95,12 @@ def test_changelist_card_cells_grow_to_fit_a_long_last_error(
         recipients=["a.rather.long.recipient.address@example.test"],
         last_error="smtplib.SMTPServerDisconnected: " + "connection dropped " * 10,
     )
+    OutboundEmailFactory(recipients=["qa-render@example.test"])
     page.set_viewport_size({"width": 375, "height": 812})
     sign_in(page, live_server, admin_user)
-
     page.goto(
         f"{live_server.url}{reverse('admin:freedom_ls_mail_outboundemail_changelist')}"
     )
 
-    expect(
-        page.get_by_text("smtplib.SMTPServerDisconnected", exact=False)
-    ).to_be_visible()
-    assert page.evaluate(_CLIPPED_CELLS_JS) == []
-
-
-@pytest.mark.parametrize("width", [390, 768])
-def test_changelist_keeps_a_hyphenated_recipient_address_on_one_line(
-    live_server: LiveServer, page: Page, admin_user: AbstractBaseUser, width: int
-) -> None:
-    """A recipient address used to wrap at its hyphen below lg, leaving "qa-" alone.
-
-    A hyphen is a line-break opportunity, so a narrow Recipients cell split the
-    address there. The address stays whole and the table scrolls inside its card.
-    """
-    OutboundEmailFactory(recipients=["qa-render@example.test"])
-    page.set_viewport_size({"width": width, "height": 812})
-    sign_in(page, live_server, admin_user)
-
-    page.goto(
-        f"{live_server.url}{reverse('admin:freedom_ls_mail_outboundemail_changelist')}"
-    )
-
-    cell = page.locator("#result_list .field-recipients_display").first
-    expect(cell).to_be_visible()
-    # Row height follows the tallest cell, so count the address's own lines.
-    line_count = cell.evaluate(
-        """(el) => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            return new Set(
-                Array.from(range.getClientRects()).map((r) => Math.round(r.top))
-            ).size;
-        }"""
-    )
-    assert line_count == 1
-    assert (
-        page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
-    )
+    _assert_no_cell_clips_a_long_value(page)
+    _assert_hyphenated_address_stays_on_one_line(page)
