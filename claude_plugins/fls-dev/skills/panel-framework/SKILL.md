@@ -143,7 +143,7 @@ Rule: `Skill(panel-framework:defining-a-panel)`.
 - Set-password (`account/password_set.html`) and reauthenticate are the exception: they keep the
   entrance layout (`account/base_entrance.html`, a centred heading and a full-width button, no
   shell).
-- A tab that does several jobs is a `PanelStack`: a cohort's Settings tab is Name, Staff, Status.
+- A tab that does several jobs is a `PanelStack`: a cohort's Settings tab is Staff, Status.
 - A tab row (`ul.panel-tab-strip`, a learner's or a cohort's page) with tabs past an edge fades
   that edge, by `data-overflow-start` and `data-overflow-end` on the `<ul>`; a row that fits fades
   nothing. Tab labels stay on one line and the page never scrolls sideways at 375px: the row
