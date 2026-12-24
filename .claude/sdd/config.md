@@ -46,6 +46,7 @@
 - FLS threats: claude_plugins/fls-dev/resources/plan_review_fls_threats.md
 - Plugin portability: claude_plugins/fls-dev/resources/plan_review_plugin_portability.md
 - UX practice: /home/sheena/workspace/control_plane_plugins/plugins/ux-practice/skills/ux-practice/SKILL.md
+- Engineering practice: /home/sheena/workspace/control_plane_plugins/plugins/eng-practice/skills/eng-practice/SKILL.md
 
 ## Review Hooks
 
@@ -118,6 +119,7 @@ so a fresh or reset dev database logs in first time. Don't override this section
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md
 - Educator interface pages: claude_plugins/fls-dev/skills/educator-interface/SKILL.md
 - UX practice, every page: /home/sheena/workspace/control_plane_plugins/plugins/ux-practice/skills/ux-practice/SKILL.md
+- Engineering practice, all code: /home/sheena/workspace/control_plane_plugins/plugins/eng-practice/skills/eng-practice/SKILL.md
 - Learner interface pages: claude_plugins/fls-dev/skills/learner-interface/SKILL.md
 - User manual pages: /home/sheena/workspace/control_plane_plugins/plugins/user-docs/resources/page_standard.md
 - Mockups (drawio page sketches for ideas and specs): /home/sheena/workspace/control_plane_plugins/plugins/sdd/skills/mockups/SKILL.md

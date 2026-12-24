@@ -41,7 +41,7 @@ The user has authorised this in advance for every command, agent and subagent, s
 
 ## Bugs on a worktree
 
-A bug in `ds`, `sdd`, `plugin-base`, `writing`, `user-docs` or `ux-practice` is fixed on control_plane_plugins `main`, never on the FLS branch.
+A bug in `ds`, `sdd`, `plugin-base`, `writing`, `user-docs`, `ux-practice` or `eng-practice` is fixed on control_plane_plugins `main`, never on the FLS branch.
 
 A bug in other code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `<Spec root>/1_next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
 
@@ -91,7 +91,7 @@ If you are told not to implement a feature immediately then that does not mean t
 
 When creating or editing a plugin, follow `Skill(plugin-base:plugin-writing)`.
 
-`ds`, `sdd`, `plugin-base`, `writing`, `user-docs` and `ux-practice` live in control_plane_plugins and load from
+`ds`, `sdd`, `plugin-base`, `writing`, `user-docs`, `ux-practice` and `eng-practice` live in control_plane_plugins and load from
 `$CONTROL_PLANE_PLUGINS` (`/home/sheena/workspace/control_plane_plugins/plugins`, set in `claude.sh`).
 The plugins left in `claude_plugins/` are generic except `fls-dev`: FLS names, paths and values go
 in `fls-dev` or a plugin's `.claude/<plugin>/config.md`.
@@ -104,6 +104,7 @@ in `fls-dev` or a plugin's `.claude/<plugin>/config.md`.
 - `writing`: prose for people, documents for agents and cutting AI tells
 - `user-docs`: the user manual, written by driving flows in the browser
 - `ux-practice`: UX rules for any page, and an audit of an existing interface against them
+- `eng-practice`: engineering rules for all code, and an audit of an existing codebase against them
 
 ## Extracted packages
 

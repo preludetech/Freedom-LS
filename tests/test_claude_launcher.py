@@ -24,6 +24,7 @@ CONTROL_PLANE_PLUGIN_NAMES = [
     "plugin-base",
     "user-docs",
     "ux-practice",
+    "eng-practice",
 ]
 
 
