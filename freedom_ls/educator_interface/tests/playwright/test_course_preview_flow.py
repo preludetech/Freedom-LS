@@ -121,8 +121,8 @@ def _left_edge(locator: Locator) -> float:
 
 
 def _visible_text(page: Page, text: str) -> Locator:
-    """The outline's visible copy of `text`: the table and the cards both
-    hold every row, and only the one for the viewport shows."""
+    """The outline's visible copy of `text`: the table and the cards hold the
+    same rows, and only the one for the viewport shows."""
     return page.get_by_text(text, exact=True).locator("visible=true")
 
 
@@ -166,7 +166,8 @@ def _check_the_outline_opens_group_by_group(
         ).to_be_hidden()
     # Every group starts collapsed, nested ones included. Opening a
     # part shows its rows and leaves a form inside it collapsed.
-    group_toggles = page.locator("button[aria-controls]").locator("visible=true")
+    group_toggles = page.locator("button[data-row]").locator("visible=true")
+    expect(group_toggles.first).to_be_visible()
     for toggle in group_toggles.all():
         expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(_visible_text(page, "Inside the part")).to_be_hidden()

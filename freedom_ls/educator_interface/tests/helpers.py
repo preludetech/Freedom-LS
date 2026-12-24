@@ -39,12 +39,16 @@ from freedom_ls.comms.models import Conversation
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
+    CoursePartFactory,
+    CourseReferencePartFactory,
+    TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -304,6 +308,37 @@ def register_with_spent_quiz(
             course_progress=record,
             collection_item=collection_item_for(course, quiz),
             count=extra_attempts,
+        )
+    return course
+
+
+def course_with_outline_groups(*, topics_per_part: int) -> Course:
+    """A course with three parts, each holding topics and a two-page form, and
+    three reference parts holding topics."""
+    course = cast(Course, CourseFactory())
+    for order in range(3):
+        part = CoursePartFactory()
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=part, order=order
+        )
+        reference_part = CoursePartFactory()
+        CourseReferencePartFactory(
+            course=course, course_part=reference_part, order=order
+        )
+        for position in range(topics_per_part):
+            ContentCollectionItemFactory(
+                collection_object=part, child_object=TopicFactory(), order=position
+            )
+            ContentCollectionItemFactory(
+                collection_object=reference_part,
+                child_object=TopicFactory(),
+                order=position,
+            )
+        form = FormFactory()
+        FormPageFactory(form=form, order=0)
+        FormPageFactory(form=form, order=1)
+        ContentCollectionItemFactory(
+            collection_object=part, child_object=form, order=topics_per_part
         )
     return course
 

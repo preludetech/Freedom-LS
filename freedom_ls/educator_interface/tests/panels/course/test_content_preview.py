@@ -9,6 +9,8 @@ from urllib.parse import quote
 
 import lxml.html
 import pytest
+from panel_framework.tables import group_digest
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
 from django.db import connection
@@ -45,6 +47,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
     course_per_reach_row,
+    course_with_outline_groups,
     organisation_admin_viewer,
 )
 from freedom_ls.form_engine.factories import (
@@ -111,13 +114,22 @@ def _previewed_content(html: str) -> str:
     return markup
 
 
+#: Both outline tables with every group open, so that every row is in the page.
+ALL_ROWS = "?outline-all=1&reference-all=1"
+
+
 def _course_content_panel(
-    client: Client, course: CourseModel, *, panel: str = "content"
+    client: Client,
+    course: CourseModel,
+    *,
+    panel: str = "content",
+    query: str = ALL_ROWS,
 ) -> lxml.html.HtmlElement:
     organisation = OrganisationFactory()
     document = _get_document(
         client,
-        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + query,
     )
     (found,) = document.cssselect(f"section[data-panel='{panel}']")
     return found
@@ -370,7 +382,7 @@ def test_the_course_content_and_reference_tables_start_collapsed(
     _reference_part(course, order=0, topic_count=1)
 
     for name in ("content", "reference"):
-        panel = _course_content_panel(staff_client, course, panel=name)
+        panel = _course_content_panel(staff_client, course, panel=name, query="")
 
         (layouts,) = panel.cssselect("[data-child-rows-collapsed]")
         assert len(layouts.cssselect("table")) == 1
@@ -688,7 +700,8 @@ def test_a_non_holders_quiz_rows_show_their_count(
 
     document = _get_document(
         client,
-        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + ALL_ROWS,
     )
 
     panel = document.cssselect("section[data-panel='content']")[0]
@@ -866,7 +879,9 @@ def _preview_url(
     """The Preview action's URL as the course page publishes it, without
     the item parameter."""
     document = _get_document(
-        client, _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + ALL_ROWS,
     )
     trigger = document.cssselect(
         f"section[data-panel='{panel}'] table a[aria-haspopup='dialog'][hx-get*='preview_content']"
@@ -1820,7 +1835,9 @@ def test_a_course_panel_shows_its_outline_only_for_an_available_course(
     client = logged_in_client(organisation_admin_viewer(organisation))
 
     document = _get_document(
-        client, _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + ALL_ROWS,
     )
 
     panel = document.cssselect(f"section[data-panel='{panel_key}']")[0]
@@ -2878,7 +2895,8 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
 
     document = _get_document(
         client,
-        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+        + ALL_ROWS,
     )
 
     panel = document.cssselect("section[data-panel='content']")[0]
@@ -3453,3 +3471,187 @@ def test_a_quiz_view_of_an_available_course_keeps_the_organisation(
 
     (entry,) = _question_views()
     assert entry.organisation == organisation
+
+
+def _rendered_row_counts(document: lxml.html.HtmlElement) -> dict[str, int]:
+    """How many rows each outline table and card list holds."""
+    return {
+        f"{key} {layout}": len(
+            document.cssselect(f"section[data-panel='{key}'] {selector}")
+        )
+        for key in ("content", "reference")
+        for layout, selector in (
+            ("table", "[role='region'] tbody tr"),
+            ("cards", "li.panel-data-table-card"),
+        )
+    }
+
+
+@pytest.mark.django_db
+def test_the_content_tab_renders_only_top_level_rows_however_much_a_part_holds(
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
+    organisation = OrganisationFactory()
+    small = course_with_outline_groups(topics_per_part=1)
+    large = course_with_outline_groups(topics_per_part=8)
+    small_url = _interface_url(organisation.slug, f"courses/{small.pk}/__tabs/content")
+    large_url = _interface_url(organisation.slug, f"courses/{large.pk}/__tabs/content")
+    # The first read fills the content type cache.
+    assert staff_client.get(small_url).status_code == 200
+    with CaptureQueriesContext(connection) as small_queries:
+        small_document = _get_document(staff_client, small_url)
+
+    with django_assert_max_num_queries(len(small_queries.captured_queries)):
+        large_document = _get_document(staff_client, large_url)
+
+    top_level_only = {
+        "content table": 4,
+        "content cards": 4,
+        "reference table": 3,
+        "reference cards": 3,
+    }
+    assert _rendered_row_counts(small_document) == top_level_only
+    assert _rendered_row_counts(large_document) == top_level_only
+
+
+def _outline_panel(
+    client: Client,
+    organisation: Organisation,
+    course: CourseModel,
+    *,
+    panel: str = "content",
+) -> lxml.html.HtmlElement:
+    """One outline panel as the page first shows it."""
+    document = _get_document(
+        client, _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+    )
+    (found,) = document.cssselect(f"section[data-panel='{panel}']")
+    return found
+
+
+def _group_keys(panel: lxml.html.HtmlElement, title: str) -> list[str]:
+    return [
+        str(toggle.get("data-group-key"))
+        for toggle in panel.cssselect(f"table button[aria-label='{title}']")
+    ]
+
+
+def _children_url(panel: lxml.html.HtmlElement, group_key: str) -> str:
+    """The URL the page fetches a group's rows from."""
+    (layout,) = panel.cssselect("[data-children-url]")
+    return f"{layout.get('data-children-url')}{group_key}"
+
+
+def _fetched_rows(client: Client, url: str) -> list[lxml.html.HtmlElement]:
+    response = client.get(url, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    (table,) = lxml.html.fromstring(response.content.decode()).cssselect(
+        "template[data-child-rows='table']"
+    )
+    return list(table.cssselect("tr"))
+
+
+def _row_numbers(rows: list[lxml.html.HtmlElement]) -> list[str]:
+    return [row.cssselect("td.tabular-nums")[0].text_content().strip() for row in rows]
+
+
+@pytest.mark.django_db
+def test_a_part_placed_twice_opens_each_placement_on_its_own_rows(
+    staff_client: Client,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = cast(CourseModel, CourseFactory())
+    part = CoursePartFactory(title="Repeated part")
+    _place(part, TopicFactory())
+    _place(course, part, 0)
+    _place(course, part, 1)
+    panel = _outline_panel(staff_client, organisation, course)
+
+    first_key, second_key = _group_keys(panel, "Repeated part")
+    first = _fetched_rows(staff_client, _children_url(panel, first_key))
+    second = _fetched_rows(staff_client, _children_url(panel, second_key))
+
+    assert (_row_numbers(first), _row_numbers(second)) == (["1.1"], ["2.1"])
+    assert first[0].get("id") != second[0].get("id")
+
+
+@pytest.mark.django_db
+def test_a_group_key_of_another_course_or_of_the_other_table_is_a_404(
+    staff_client: Client,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = course_with_outline_groups(topics_per_part=1)
+    other = course_with_outline_groups(topics_per_part=1)
+    panel = _outline_panel(staff_client, organisation, course)
+    other_panel = _outline_panel(staff_client, organisation, other)
+    reference = _outline_panel(staff_client, organisation, course, panel="reference")
+    other_courses_key = other_panel.cssselect("table button[data-group-key]")[0]
+    reference_key = reference.cssselect("table button[data-group-key]")[0]
+
+    statuses = [
+        staff_client.get(
+            _children_url(panel, str(toggle.get("data-group-key"))),
+            HTTP_HX_REQUEST="true",
+        ).status_code
+        for toggle in (other_courses_key, reference_key)
+    ]
+
+    assert statuses == [404, 404]
+
+
+@pytest.mark.django_db
+def test_an_empty_part_fetches_its_note(staff_client: Client) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = cast(CourseModel, CourseFactory())
+    _place(course, CoursePartFactory(title="Bare part"))
+    panel = _outline_panel(staff_client, organisation, course)
+
+    (key,) = _group_keys(panel, "Bare part")
+    (row,) = _fetched_rows(staff_client, _children_url(panel, key))
+
+    assert row.text_content().strip() == "No items in this part."
+
+
+@pytest.mark.django_db
+def test_a_course_the_organisation_cannot_use_has_no_child_rows(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = course_per_reach_row(organisation)["held"]
+    part = CoursePartFactory()
+    _place(part, TopicFactory())
+    item = _place(course, part)
+    client = _question_viewer_client(organisation, holds_role=True)
+    url = _interface_url(
+        organisation.slug, f"courses/{course.pk}/__tabs/content/__panels/content"
+    )
+
+    response = client.get(
+        f"{url}?outline-children={group_digest(str(item.pk))}", HTTP_HX_REQUEST="true"
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_non_holder_fetching_a_quizs_pages_gets_their_previews_disabled(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _available_course(organisation)
+    _place(course, _quiz_form("Safety quiz", pages=2))
+    client = _question_viewer_client(organisation, holds_role=False)
+    panel = _outline_panel(client, organisation, course)
+
+    (key,) = _group_keys(panel, "Safety quiz")
+    rows = _fetched_rows(client, _children_url(panel, key))
+
+    assert [
+        button.get("aria-label")
+        for row in rows
+        for button in row.cssselect("button[disabled]")
+    ] == [
+        "Needs permission to preview Safety quiz: Page 1",
+        "Needs permission to preview Safety quiz: Page 2",
+    ]
+    assert [row.cssselect("a[hx-get]") for row in rows] == [[], []]

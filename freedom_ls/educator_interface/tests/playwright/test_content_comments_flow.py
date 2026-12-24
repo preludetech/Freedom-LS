@@ -30,7 +30,13 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
+from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -266,6 +272,39 @@ def _a_count_opens_the_preview_and_takes_focus_back(page: Page) -> None:
     expect(count).to_be_focused()
 
 
+def _open_groups_stay_open_over_a_refresh(page: Page) -> None:
+    """Comments on a page of a form inside the part, so two groups are open
+    when the rows behind the dialog refresh."""
+    part_toggle = _visible(page.get_by_role("button", name="Chapter One", exact=True))
+    form_toggle = _visible(page.get_by_role("button", name="Survey", exact=True))
+    form_toggle.click()
+    page_preview = _visible(page.get_by_role("link", name="Preview Survey: About you"))
+    page_preview.click()
+    expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+    fetched: list[str] = []
+
+    def note_fetched_rows(request: Request) -> None:
+        if "outline-children=" in request.url:
+            fetched.append(request.url)
+
+    page.on("request", note_fetched_rows)
+    page.get_by_role("button", name="Comment on the whole page").click()
+    page.keyboard.type("Too short.")
+    _submit(page)
+    expect(page.get_by_test_id("content-comment")).to_contain_text("Too short.")
+    # The rows behind the dialog have refreshed with the new count.
+    page_count = _visible(page.locator("[aria-label^='1 open comment on About you']"))
+    expect(page_count).to_be_visible()
+
+    _close_preview(page)
+
+    expect(part_toggle).to_have_attribute("aria-expanded", "true")
+    expect(form_toggle).to_have_attribute("aria-expanded", "true")
+    expect(page_preview).to_be_focused()
+    assert fetched == []
+    page.remove_listener("request", note_fetched_rows)
+
+
 def _a_reply_is_written_in_the_card(page: Page) -> None:
     _preview(page, "Letters")
     card = page.get_by_test_id("content-comment").filter(has_text="Say it sooner.")
@@ -470,6 +509,12 @@ def test_an_educator_comments_and_replies_on_previewed_text(
             "Equation": "Before it.\n\n<c-equation>x^2 + y^2</c-equation>\n\nAfter it.",
         },
     )
+    survey = FormFactory(title="Survey")
+    for order, title in enumerate(["About you", "Your thoughts"]):
+        FormPageFactory(form=survey, title=title, order=order)
+    ContentCollectionItemFactory(
+        collection_object=CoursePart.objects.get(), child_object=survey, order=1
+    )
     page = open_preview("Letters")
 
     with named_failures("commenting on selected text"):
@@ -478,6 +523,8 @@ def test_an_educator_comments_and_replies_on_previewed_text(
         _closing_keeps_the_part_open_with_the_new_count(page)
     with named_failures("opening from a count"):
         _a_count_opens_the_preview_and_takes_focus_back(page)
+    with named_failures("commenting with two groups open"):
+        _open_groups_stay_open_over_a_refresh(page)
     with named_failures("replying"):
         _a_reply_is_written_in_the_card(page)
     with named_failures("the icon at the top with a selection"):

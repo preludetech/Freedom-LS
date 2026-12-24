@@ -128,6 +128,10 @@ class OutlineRow:
     anchor_type: int | None = None
     anchor_pk: UUID | None = None
     open_comments: int = 0
+    # The pks of the rows that put this row in the outline, from the top level
+    # down: each collection item, under the reference part that lists it in the
+    # reference outline. It tells apart two placements of one part or form.
+    outline_path: tuple[UUID, ...] = ()
 
     @property
     def has_preview(self) -> bool:
@@ -208,6 +212,7 @@ def _part_row(
     nested: bool,
     may_view_questions: bool,
     open_counts: OpenCounts,
+    path: tuple[UUID, ...],
 ) -> OutlineRow:
     """A part's group row holding a row for each of its collection items,
     or a note when it has none."""
@@ -218,6 +223,7 @@ def _part_row(
             nested=True,
             may_view_questions=may_view_questions,
             open_counts=open_counts,
+            parent_path=path,
         )
         for position, item in enumerate(part.collection_items(), start=1)
     )
@@ -226,6 +232,7 @@ def _part_row(
         title=part.title,
         kind="part",
         retired=part.is_retired,
+        outline_path=path,
         children=children
         or (
             OutlineRow(number="", title="", kind="part", note="No items in this part."),
@@ -240,6 +247,7 @@ def _outline_item_rows(
     nested: bool,
     may_view_questions: bool,
     open_counts: OpenCounts,
+    parent_path: tuple[UUID, ...] = (),
 ) -> OutlineRow:
     """The row for one collection item, with its children set. A part holds
     its items (or a note when it has none) and a form with more than one page
@@ -248,6 +256,7 @@ def _outline_item_rows(
     the preview withheld."""
     child = item.child
     label = number if nested else f"{number}."
+    path = (*parent_path, item.pk)
     if isinstance(child, CoursePart):
         return _part_row(
             child,
@@ -255,6 +264,7 @@ def _outline_item_rows(
             nested=nested,
             may_view_questions=may_view_questions,
             open_counts=open_counts,
+            path=path,
         )
     withheld = is_quiz(child) and not may_view_questions
     preview_query = "" if withheld else f"item={item.pk}"
@@ -269,6 +279,7 @@ def _outline_item_rows(
                 kind="form",
                 preview_query=preview_query,
                 item_pk=item.pk,
+                outline_path=path,
                 children=pages,
                 retired=child.is_retired,
                 preview_withheld=withheld,
@@ -384,17 +395,24 @@ def reference_rows(
     """One group row per reference part of the course, in order, numbered
     within the reference list. There is no course details row: the course
     content outline already carries it."""
-    parts = [reference_part.course_part for reference_part in reference_parts(course)]
-    _prefetch_form_pages([item for part in parts for item in part.collection_items()])
+    listed = reference_parts(course)
+    _prefetch_form_pages(
+        [
+            item
+            for reference_part in listed
+            for item in reference_part.course_part.collection_items()
+        ]
+    )
     rows = [
         _part_row(
-            part,
+            reference_part.course_part,
             str(position),
             nested=False,
             may_view_questions=may_view_questions,
             open_counts=open_counts,
+            path=(reference_part.pk,),
         )
-        for position, part in enumerate(parts, start=1)
+        for position, reference_part in enumerate(listed, start=1)
     ]
     return rows or [
         OutlineRow(
@@ -431,6 +449,7 @@ def _outline_content_count(rows: Sequence[OutlineRow]) -> int:
 class CourseOutlineTable(DataTable):
     has_child_rows = True
     child_rows_collapsed = True
+    child_rows_on_open = True
     compact = True
     noun = "course outline items"
     noun_singular = "course outline item"
@@ -483,6 +502,10 @@ class CourseOutlineTable(DataTable):
     @staticmethod
     def get_child_rows(row: object) -> Sequence[object]:
         return cast(OutlineRow, row).children
+
+    @staticmethod
+    def get_group_key(row: object) -> str:
+        return "/".join(str(pk) for pk in cast(OutlineRow, row).outline_path)
 
     @staticmethod
     def get_row_label(row: object) -> str:
