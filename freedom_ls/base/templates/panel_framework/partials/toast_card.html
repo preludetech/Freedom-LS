@@ -1,0 +1,8 @@
+{% load base_tags %}
+{% comment %}
+Shadows the panel framework's toast card, so a notice it sends is drawn as the
+FLS toast card for its level ("info" or "error").
+{% endcomment %}
+{% toast_uid as uid %}
+{% toast_style level as style %}
+{% include "partials/_toast.html" with message=message uid=uid oob_target=None style=style %}

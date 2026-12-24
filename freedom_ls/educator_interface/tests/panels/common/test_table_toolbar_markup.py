@@ -68,7 +68,8 @@ APPLIED_FILTER: list[str] = [
     '24" width="24" xmlns="http://www.w3.org/2000/svg"]',
     'path [d="m4.5 12.75l6 6l9-13.5" fill="none" stroke="currentColor" stroke-linecap="round" '
     'stroke-linejoin="round" stroke-width="1.5"]',
-    'a [class="btn btn-link btn-sm shrink-0 whitespace-nowrap" data-variant="link" '
+    'a [class="btn btn-link btn-sm shrink-0 whitespace-nowrap" data-clear-filters="" '
+    'data-variant="link" '
     'href="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" hx-swap="outerHTML" '
     'hx-target="#cohorts-table"] Clear all',
@@ -85,7 +86,8 @@ APPLIED_FILTER: list[str] = [
     'path [d="M6 18L18 6M6 6l12 12" fill="none" stroke="currentColor" stroke-linecap="round" '
     'stroke-linejoin="round" stroke-width="1.5"]',
     'div [class="flex shrink-0 items-center gap-2"]',
-    'button [class="btn btn-secondary btn-sm table-sheet-trigger" data-variant="secondary" '
+    'button [class="btn btn-secondary btn-sm table-sheet-trigger" '
+    'data-table-sheet-trigger="" data-variant="secondary" '
     'type="button" x-on:click="toggle"]',
     'span [aria-hidden="true" class="inline-flex"]',
     "text: Filter",
@@ -249,7 +251,8 @@ NO_FILTER_APPLIED: list[str] = [
     'div [class="flex flex-wrap items-center gap-2 px-4 py-3 md:hidden" '
     'data-mobile-only="true" data-storage-key="cohorts-sheet" x-data="sidePanel"]',
     'div [class="flex shrink-0 items-center gap-2"]',
-    'button [class="btn btn-secondary btn-sm table-sheet-trigger" data-variant="secondary" '
+    'button [class="btn btn-secondary btn-sm table-sheet-trigger" '
+    'data-table-sheet-trigger="" data-variant="secondary" '
     'type="button" x-on:click="toggle"]',
     'span [aria-hidden="true" class="inline-flex"]',
     "text: Filter",
