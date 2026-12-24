@@ -5,6 +5,9 @@ planned resume date, then the reason), and refusal on a 422 re-render.
 {% endcomment %}
 
 {% block body %}
-    <p>{{ learner_name }} loses access to this course until it resumes, and is told it was paused.</p>
-    <p>Their unmet deadlines move forward by the whole days the pause lasts.</p>
+    <p>{{ learner_name }} loses access to this course until it resumes.</p>
+    <ul>
+        <li>They are told it was paused.</li>
+        <li>Their unmet deadlines move forward by the whole days the pause lasts.</li>
+    </ul>
 {% endblock body %}

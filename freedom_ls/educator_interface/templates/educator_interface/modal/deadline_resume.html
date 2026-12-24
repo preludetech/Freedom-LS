@@ -1,11 +1,19 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
 The dialog a ResumeCourse GET returns. Context: learner_name, days_text (the
-days the pause has lasted, which the deadlines move by), reason_form, and
-refusal on a 422 re-render.
+days the pause has lasted, which the deadlines move by), regains_access (False
+when the learner, registration or cohort is inactive or the course is retired),
+reason_form, and refusal on a 422 re-render.
 {% endcomment %}
 
 {% block body %}
-    <p>{{ learner_name }} gets access to this course again and is told it resumed.</p>
-    <p>Their unmet deadlines move forward by {{ days_text }}, the length of the pause.</p>
+    {% if regains_access %}
+        <p data-testid="resume-gives-access">{{ learner_name }} gets access to this course again.</p>
+    {% else %}
+        <p data-testid="resume-ends-pause">The pause ends.</p>
+    {% endif %}
+    <ul>
+        <li>They are told it resumed.</li>
+        <li data-testid="resume-deadlines">Their unmet deadlines move forward by {{ days_text }}, the length of the pause.</li>
+    </ul>
 {% endblock body %}

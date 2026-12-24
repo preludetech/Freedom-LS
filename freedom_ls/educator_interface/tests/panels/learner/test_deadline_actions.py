@@ -14,8 +14,9 @@ from uuid import uuid4
 import lxml.html
 import pytest
 import time_machine
+from panel_framework.context import PanelContext
 
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -37,6 +38,7 @@ from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE
 from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
+    DeadlineKind,
     ExtensionTarget,
     LearnerDeadlineOverride,
 )
@@ -49,6 +51,10 @@ from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     NOT_OFFERED_MESSAGE,
     STALE_MESSAGE,
+    ResumeCourse,
+)
+from freedom_ls.educator_interface.panels.learner.learner_course import (
+    LearnerCourseConfig,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -56,6 +62,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
 )
 from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
     LearnerFactory,
@@ -150,6 +157,22 @@ def _buttons(document: lxml.html.HtmlElement) -> list[str]:
         for trigger in document.xpath("//*[@hx-get]")
         if "/__panels/pause/__actions/" in trigger_url(trigger)
     ]
+
+
+def _retire_course(page: Page) -> None:
+    Course._base_manager.filter(pk=page.record.course_id).update(
+        retired_at=timezone.now()
+    )
+
+
+def _deactivate_registration(page: Page) -> None:
+    LearnerCourseRegistration.objects.filter(
+        pk=page.record.learner_registration_id
+    ).update(is_active=False)
+
+
+def _deactivate_learner(page: Page) -> None:
+    Learner.objects.filter(pk=page.learner.pk).update(is_active=False)
 
 
 def test_pause_writes_the_row_the_entry_and_the_notification(
@@ -265,18 +288,86 @@ def test_resume_ends_the_pause_and_writes_the_entry(
     assert AuditLogEntry.unscoped.filter(action="course.resumed").count() == 1
 
 
-def test_the_resume_dialog_states_the_days_the_deadlines_move(
+def _cohort_record_page() -> Page:
+    """A page whose record runs under its cohort's registration for the course."""
+    cohort = cast(Cohort, CohortFactory())
+    learner = cast(Learner, LearnerFactory(organisation=cohort.organisation))
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    course = CourseFactory()
+    record = cast(
+        CourseProgress,
+        CourseProgressFactory(
+            learner=learner,
+            course=course,
+            cohort_registration=CohortCourseRegistrationFactory(
+                cohort=cohort, course=course
+            ),
+            learner_registration=None,
+        ),
+    )
+    return Page(cohort.organisation, learner, record)
+
+
+def _deactivate_cohort(page: Page) -> None:
+    Cohort.objects.filter(cohortmembership__learner=page.learner).update(
+        is_active=False
+    )
+
+
+@pytest.mark.parametrize(
+    ("make_page", "change", "lead"),
+    [
+        (_page, None, "resume-gives-access"),
+        (_cohort_record_page, None, "resume-gives-access"),
+        (_page, _deactivate_learner, "resume-ends-pause"),
+        (_page, _deactivate_registration, "resume-ends-pause"),
+        (_page, _retire_course, "resume-ends-pause"),
+    ],
+    ids=[
+        "active",
+        "active-cohort",
+        "inactive-learner",
+        "inactive-registration",
+        "retired-course",
+    ],
+)
+def test_the_resume_dialog_states_the_access_and_the_days_the_deadlines_move(
+    make_page: Callable[[], Page],
+    change: Callable[[Page], None] | None,
+    lead: str,
     logged_in_client: Callable[[User], Client],
 ) -> None:
-    page = _page()
+    page = make_page()
     CoursePauseFactory(course_progress=page.record, started_at=NOW - timedelta(days=3))
+    if change is not None:
+        change(page)
     client = _admin(page, logged_in_client)
 
     with time_machine.travel(NOW, tick=False):
         response = page.open(client, "resume_course")
 
-    text = lxml.html.fromstring(response.content.decode()).text_content()
-    assert "move forward by 3 days" in " ".join(text.split())
+    dialog = lxml.html.fromstring(response.content.decode())
+    leads = dialog.cssselect("p[data-testid^=resume-]")
+    assert [element.get("data-testid") for element in leads] == [lead]
+    (deadlines,) = dialog.cssselect("li[data-testid=resume-deadlines]")
+    assert "3 days" in deadlines.text_content()
+
+
+def test_resuming_under_an_inactive_cohort_gives_no_access(rf: RequestFactory) -> None:
+    """The learner course page of such a record does not open, so the action is asked
+    directly."""
+    page = _cohort_record_page()
+    CoursePauseFactory(course_progress=page.record)
+    _deactivate_cohort(page)
+    ctx = PanelContext(
+        request=rf.get(page.page_url),
+        instance=CourseProgress.objects.get(pk=page.record.pk),
+        config=LearnerCourseConfig,
+        base_url=page.page_url,
+        name="pause",
+    )
+
+    assert ResumeCourse().get_confirm_context(ctx)["regains_access"] is False
 
 
 def test_neither_button_shows_on_a_completed_course(
@@ -822,6 +913,33 @@ def test_only_an_unrevoked_row_has_a_trigger_named_for_its_days_and_target(
     assert set(names) == {"Revoke 3 days extension on Time limit"}
 
 
+def _no_deadline_now(extend: ExtendPage) -> None:
+    LearnerDeadlineOverrideFactory(
+        course_progress=extend.page.record,
+        collection_item=extend.item,
+        kind=DeadlineKind.NONE,
+    )
+
+
+def _test_ids(dialog: lxml.html.HtmlElement) -> set[str]:
+    return {
+        str(element.get("data-testid"))
+        for element in dialog.cssselect("[data-testid^=revoke-]")
+    }
+
+
+def _revoke_dialog(
+    revoke: RevokePage,
+    extension: DeadlineExtension,
+    client: Client,
+    *,
+    at: datetime = NOW,
+) -> lxml.html.HtmlElement:
+    with time_machine.travel(at, tick=False):
+        response = revoke.open(client, extension)
+    return lxml.html.fromstring(response.content.decode())
+
+
 def test_the_dialog_previews_the_restored_deadline_with_its_zone(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -831,12 +949,15 @@ def test_the_dialog_previews_the_restored_deadline_with_its_zone(
     )
     client = _admin(revoke.extend.page, logged_in_client)
 
-    dialog = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+    dialog = _revoke_dialog(revoke, extension, client)
 
+    assert _test_ids(dialog) == {"revoke-lead-deadline", "revoke-preview"}
     (preview,) = dialog.cssselect("[data-testid=revoke-preview]")
-    assert " ".join(preview.text_content().split()) == (
-        "Now: 23 Mar 2026, 23:59 SAST. After: 20 Mar 2026, 23:59 SAST."
-    )
+    assert [value.text_content().strip() for value in preview.cssselect("dd")] == [
+        "23 Mar 2026, 23:59 SAST",
+        "20 Mar 2026, 23:59 SAST",
+    ]
+    assert dialog.text_content().count("20 Mar 2026") == 1
     assert "Revoke the 3 days extension on Lift?" in dialog.text_content()
 
 
@@ -848,10 +969,37 @@ def test_the_dialog_says_when_the_item_becomes_overdue(
     )
     client = _admin(revoke.extend.page, logged_in_client)
 
-    with time_machine.travel(datetime(2026, 3, 21, 12, 0, tzinfo=UTC), tick=False):
-        dialog = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+    dialog = _revoke_dialog(
+        revoke, extension, client, at=datetime(2026, 3, 21, 12, 0, tzinfo=UTC)
+    )
 
-    assert "Lift becomes overdue." in dialog.text_content()
+    (overdue,) = dialog.cssselect("li[data-testid=revoke-overdue]")
+    assert "Lift" in overdue.text_content()
+
+
+@pytest.mark.parametrize(
+    ("target", "lead"),
+    [
+        (ExtensionTarget.COLLECTION_ITEM, "revoke-lead-deadline"),
+        (ExtensionTarget.COURSE, "revoke-lead-course"),
+    ],
+    ids=["one-deadline-with-no-date-now", "whole-course"],
+)
+def test_the_dialog_without_a_restored_date_shows_only_its_lead(
+    target: ExtensionTarget,
+    lead: str,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page(target_kind=target, days=3)
+    if target == ExtensionTarget.COLLECTION_ITEM:
+        _no_deadline_now(revoke.extend)
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    dialog = _revoke_dialog(revoke, extension, client)
+
+    assert _test_ids(dialog) == {lead}
+    (lead_line,) = dialog.cssselect(f"[data-testid={lead}]")
+    assert "3 days" in lead_line.text_content()
 
 
 def test_a_second_revoke_of_the_same_row_is_refused(
@@ -1219,12 +1367,6 @@ def test_a_cohort_admin_of_another_cohort_gets_404_on_set_deadline(
     assert not LearnerDeadlineOverride.objects.exists()
 
 
-def _retire_course(page: Page) -> None:
-    Course._base_manager.filter(pk=page.record.course_id).update(
-        retired_at=timezone.now()
-    )
-
-
 def _deadline_triggers(client: Client, page: Page) -> set[str]:
     """The names of the deadline actions the learner course page has buttons for."""
     return {
@@ -1325,16 +1467,6 @@ def test_the_course_page_refuses_a_new_change_on_a_retired_course(
     assert not CoursePause.objects.exists()
     assert not DeadlineExtension.objects.exists()
     assert not LearnerDeadlineOverride.objects.exists()
-
-
-def _deactivate_registration(page: Page) -> None:
-    LearnerCourseRegistration.objects.filter(
-        pk=page.record.learner_registration_id
-    ).update(is_active=False)
-
-
-def _deactivate_learner(page: Page) -> None:
-    Learner.objects.filter(pk=page.learner.pk).update(is_active=False)
 
 
 INACTIVE = pytest.mark.parametrize(

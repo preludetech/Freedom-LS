@@ -317,12 +317,27 @@ class ResumeCourse(DeadlineActionMixin):
     def is_offered(self, ctx: PanelContext) -> bool:
         return super().is_offered(ctx) and self.deadlines(ctx).pause is not None
 
+    def regains_access(self, ctx: PanelContext) -> bool:
+        """Whether ending the pause lets the learner back into the course. A record can
+        be active while its cohort is not, or while its course is retired."""
+        record = self.course_progress(ctx)
+        cohort_registration = record.cohort_registration
+        return (
+            is_active_record(record)
+            and (cohort_registration is None or cohort_registration.cohort.is_active)
+            and not record.course.is_retired
+        )
+
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        regains_access = self.regains_access(ctx)
         pause = self.deadlines(ctx).pause
         if pause is None:
-            return {"days_text": days_text(0)}
+            return {"days_text": days_text(0), "regains_access": regains_access}
         zone = self.deadlines(ctx).zone
-        return {"days_text": days_text(pause.paused_days(timezone.now(), zone))}
+        return {
+            "days_text": days_text(pause.paused_days(timezone.now(), zone)),
+            "regains_access": regains_access,
+        }
 
     def apply_change(
         self, ctx: PanelContext, cleaned_data: Mapping[str, object]
@@ -576,6 +591,7 @@ class RevokeExtension(DeadlineActionMixin):
         return {
             "days_text": days_text(extension.days),
             "target_label": extension_target_label(extension, self._titles(ctx)),
+            "is_whole_course": extension.target_kind == ExtensionTarget.COURSE,
             "restored": restored,
             "becomes_overdue": becomes_overdue,
         }

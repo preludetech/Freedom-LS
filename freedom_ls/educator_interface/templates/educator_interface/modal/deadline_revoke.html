@@ -1,17 +1,24 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
 The dialog a RevokeExtension GET returns. Context: learner_name, days_text, target_label,
-restored (an ExtensionPreview of the deadline now and once revoked, or None for the whole
-course), becomes_overdue, reason_form and refusal on a 422 re-render.
+is_whole_course, restored (an ExtensionPreview of the deadline now and once revoked, or
+None for the whole course and for a deadline that has no date now), becomes_overdue,
+reason_form and refusal on a 422 re-render.
 {% endcomment %}
 
 {% block body %}
-    <p>{{ learner_name }} is told their deadline moved back.</p>
-    {% if restored %}
-        <p data-testid="revoke-preview">Now: {{ restored.before }}. After: {{ restored.after }}.</p>
-        <p>The deadline goes back to {{ restored.after }}.</p>
-        {% if becomes_overdue %}<p>{{ target_label }} becomes overdue.</p>{% endif %}
+    {% if is_whole_course %}
+        <p data-testid="revoke-lead-course">Every deadline this extension moved goes back by {{ days_text }}.</p>
     {% else %}
-        <p data-testid="revoke-preview">Every deadline this extension moved goes back by {{ days_text }}.</p>
+        <p data-testid="revoke-lead-deadline">The deadline goes back by {{ days_text }}.</p>
     {% endif %}
+    {% if restored %}
+        <div data-testid="revoke-preview">
+            {% include "educator_interface/partials/deadline_now_after.html" with preview=restored %}
+        </div>
+    {% endif %}
+    <ul>
+        {% if becomes_overdue %}<li data-testid="revoke-overdue">{{ target_label }} becomes overdue.</li>{% endif %}
+        <li>{{ learner_name }} is told their deadline moved back.</li>
+    </ul>
 {% endblock body %}

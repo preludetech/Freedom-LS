@@ -95,8 +95,9 @@ def _assert_revoked_extension_stays_marked(page: Page) -> None:
         "link", name="Revoke 5 days extension on Time limit"
     ).first.click()
     expect(
-        modal.get_by_test_id("revoke-preview"), "revoke: no preview of the new date"
-    ).to_contain_text("After:")
+        modal.get_by_test_id("revoke-preview").locator("dd"),
+        "revoke: no preview of the new date",
+    ).to_have_count(2)
     assert_no_overflow_at_every_viewport(page, "revoke dialog")
     page.set_viewport_size(_DESKTOP)
     modal.get_by_role("button", name="Revoke", exact=True).click()
