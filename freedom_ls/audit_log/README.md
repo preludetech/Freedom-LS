@@ -35,7 +35,8 @@ and anything in `details`) are stored at write time and keep reading after the o
 renamed.
 
 `details` holds ids, labels and counts. Never put tokens, links or email addresses in it beyond the
-labels themselves.
+labels themselves. `learner.email_changed` is the one exception: the change is the address, so its
+entry keeps both the old and the new one.
 
 ### Bulk runs
 
@@ -76,6 +77,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | --- | --- | --- | --- | --- | --- |
 | `learner.added` | Learner added | Learners | learner | cohort, if one was given | `outcome` (`created`, `joined`), `cohort` |
 | `learner.renamed` | Learner renamed | Learners | learner | | `old`, `new` |
+| `learner.email_changed` | Learner email changed | Learners | learner | | `old`, `new`: the address before and after |
 | `learner.deactivated` | Learner deactivated | Learners | learner | | |
 | `learner.removed` | Learner force deleted | Learners | learner | | `counts` |
 | `learner.reactivated` | Learner reactivated | Learners | learner | cohort, if one was given | `cohort`, when adding by email reactivated them into one |
@@ -194,7 +196,7 @@ Two differences remain. `cohort_membership.moved` is one entry but two webhook e
 registration fires `registration.added` with no entry, because the audit log records staff
 actions only; where it reactivates an inactive registration it undoes
 one, so `self_register` writes `registration.reactivated` as the system, with `self_service` in the details. It raises `LearnerDeactivatedError` and writes nothing when staff deactivated the learner.
-Renames, cohort lifecycle, roles, member deactivation and the summary actions fire
+Renames, a changed learner email, cohort lifecycle, roles, member deactivation and the summary actions fire
 no webhook; `user.signed_up` and `course.completed` are webhook-only.
 
 ### Adding your own
