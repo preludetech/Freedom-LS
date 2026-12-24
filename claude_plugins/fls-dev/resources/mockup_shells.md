@@ -80,7 +80,9 @@ active; under a cohort, "Cohorts".
     muted label under each, 32px apart. No boxes and no fill around a stat.
   - Tabs on the band's bottom edge when there is more than one: 14px labels; the active tab is
     semibold blue with a 2px blue underline.
-  - No action buttons in the header.
+  - The one button the header may hold is a title action, a small text link straight after the
+    title: Edit, on a learner's or cohort's page. See `InstanceView.get_title_actions` in
+    `panel_framework/views.py`. Every other action sits on the card of the thing it changes.
 - **Canvas**: `surface-2` grey, 24px padding, white cards stacked 24px apart. A card is white,
   1px border, 8px radius; its title is an h2 (18px semibold) at the top left with no rule under
   it; a header action (small secondary button) sits at its top right.
