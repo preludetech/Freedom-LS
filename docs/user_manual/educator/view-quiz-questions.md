@@ -12,6 +12,9 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comments.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_total.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_card.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_with_comments.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_comments_column.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
@@ -27,7 +30,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/base_roles/roles.py
   - docs/product/security-and-data-handling.md
-captured: 28c5997f9
+captured: ed8d2dc43
 ---
 
 # How to view quiz questions
@@ -71,7 +74,7 @@ page around it, such as a course's **Content** tab, is not logged.
 
 1. Open the course's **Content** tab (see [How to view course content](view-course-content.md)).
 
-2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Needs permission**.
+2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Needs permission**. A speech bubble on a closed part counts the open comments inside it, and selecting it opens the part too.
 
    ![The Course content table. Tools and tone quiz has a Preview button. The arrow beside Giving feedback is outlined.](../images/educator-view-quiz-questions-02.png)
 

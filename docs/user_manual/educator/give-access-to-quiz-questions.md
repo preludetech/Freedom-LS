@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/base_roles/roles.py
   - docs/product/security-and-data-handling.md
-captured: 28c5997f9
+captured: ed8d2dc43
 ---
 
 # How to give access to quiz questions

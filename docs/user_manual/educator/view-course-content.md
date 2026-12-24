@@ -14,12 +14,15 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comments.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_total.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_card.html
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - freedom_ls/educator_interface/panels/common/request.py
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 66b3c1e3c
+captured: ed8d2dc43
 ends_on: Content
 ---
 
@@ -88,11 +91,13 @@ says what each role covers.
 
 5. Under **Course content**, read the quiz rows. Each one shows a greyed-out **Needs permission** button where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
 
-   A speech bubble with a number beside **Preview** counts the comments educators have left on that item. Select it to open the preview and read them. To add your own or reply, see [How to comment on course content](comment-on-course-content.md).
+   A speech bubble with a number beside **Preview** counts the open comments educators have left on that item. Select it to open the preview and read them. To add your own or reply, see [How to comment on course content](comment-on-course-content.md).
+
+   While a part is closed, its speech bubble counts the open comments on everything inside it. Here **Giving feedback** shows 1. Select the speech bubble to open the part, and the number moves to the row the comment is on. A form with an arrow, such as **Feedback survey**, works the same way: closed, its number adds the form's own comments to those on its pages.
 
    The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
-   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05.png)
+   ![The Course content table. A closed part shows a speech bubble with 1. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05.png)
 
    *As Nadia Hassan: topics and surveys still preview, quizzes do not.*
 

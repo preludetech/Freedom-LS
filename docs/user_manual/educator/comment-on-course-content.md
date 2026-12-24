@@ -19,13 +19,16 @@ source_files:
   - freedom_ls/educator_interface/panels/course/config.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comments.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_total.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_card.html
   - freedom_ls/content_comments/models.py
   - freedom_ls/content_comments/services.py
   - freedom_ls/content_comments/queries.py
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 66b3c1e3c
+captured: ed8d2dc43
 ---
 
 # How to comment on course content
@@ -194,7 +197,7 @@ Use this when your comment is about the topic or form as a whole and not about c
 
     *As Nadia Hassan: the reply shows her name and the time.*
 
-13. On the item's row, read the number on the speech bubble. It counts open comments, not replies or resolved comments. Reading went from 2 to 4, for Nadia's two comments.
+13. On the item's row, read the number on the speech bubble. It counts open comments, not replies or resolved comments. Reading went from 2 to 4, for Nadia's two comments. On a closed part or form, the number also counts the open comments on the rows inside it.
 
     ![The Course content table after commenting. The speech bubble on Reading, now showing 4, is outlined.](../images/educator-comment-on-course-content-13.png)
 
