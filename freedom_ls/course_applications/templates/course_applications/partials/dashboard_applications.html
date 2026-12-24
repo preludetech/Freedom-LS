@@ -47,7 +47,7 @@ which outlives the swap.
                                     {% include "course_applications/partials/application_state_badge.html" with application=app %}
                                 </div>
                             </c-slot>
-                            <h3 class="font-medium wrap-break-word">
+                            <h3 class="wrap-break-word">
                                 <a href="{{ status_url }}" class="text-inherit no-underline before:absolute before:inset-0 before:content-[''] focus:outline-none">{{ app.course.title }}</a>
                             </h3>
                             {% if app.state == app.State.DRAFT %}

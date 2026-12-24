@@ -1453,6 +1453,41 @@ def test_dashboard_sections_page_as_rows_on_phones_and_tablets(
         if viewport["width"] >= 1024:
             _assert_deadline_line_ends_the_card(page)
 
+    # Last step: report the application case as skipped where it cannot run.
+    if not course_applications_installed:
+        pytest.skip("course_applications not installed; application row not checked")
+
+    # Resolved through the app registry: learner_interface tests may not import
+    # course_applications directly.
+    application_model = apps.get_model(
+        "freedom_ls_course_applications", "CourseApplication"
+    )
+    applied = CourseFactory(
+        title="Applied Course",
+        slug="applied-course",
+        access_config={"access_type": "application_gated"},
+    )
+    application_model.objects.create(
+        user=logged_in_user,
+        course=applied,
+        organisation=get_default_organisation(applied.site),
+        state=application_model.State.DRAFT,
+    )
+    page.set_viewport_size({"width": 375, "height": 900})
+    page.goto(dashboard_url)
+    application_title = (
+        page.locator("section")
+        .filter(has=page.get_by_role("heading", name="Your applications"))
+        .get_by_role("heading", name="Applied Course")
+    )
+    course_title = section.get_by_test_id("section-row-list").get_by_role(
+        "heading", name="Free Course A"
+    )
+    # An application row's title used to be lighter than a course row's.
+    assert _computed(application_title, "fontWeight") == _computed(
+        course_title, "fontWeight"
+    )
+
 
 def _boxes_overlap(a: FloatRect, b: FloatRect) -> bool:
     return not (
