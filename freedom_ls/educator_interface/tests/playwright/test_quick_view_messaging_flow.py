@@ -193,16 +193,172 @@ def test_quick_view_messaging_flow(
         assert_no_horizontal_overflow(page)
 
 
-def test_messages_panel_opens_above_the_quick_view(
+def _open_kais_quick_view(page: Page) -> None:
+    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
+    expect(page.locator("#quick-view"), "the quick view did not open").to_be_visible()
+
+
+def _escape_closes_only_the_header_menu(page: Page) -> None:
+    quick_view = page.locator("#quick-view")
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
+    messages_button.click()
+    expect(messages_panel, "Escape: Messages did not open").to_be_visible()
+
+    page.keyboard.press("Escape")
+    expect(
+        messages_button, "Escape: Messages button still says expanded"
+    ).to_have_attribute("aria-expanded", "false")
+    expect(messages_panel, "Escape: Messages stayed open").to_be_hidden()
+    assert not messages_panel.evaluate("el => el.matches(':popover-open')"), (
+        "Escape: the Messages popover is still open"
+    )
+    expect(messages_button, "Escape: focus did not return to Messages").to_be_focused()
+    expect(quick_view, "Escape: the quick view closed with Messages").to_be_visible()
+
+    account_trigger = page.get_by_role("button", name=re.compile("Open user menu"))
+    account_trigger.focus()
+    page.keyboard.press("Enter")
+    expect(
+        page.get_by_role("menuitem", name="Account"),
+        "Escape: the account menu did not take focus",
+    ).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(account_trigger, "Escape: the account menu stayed open").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    expect(account_trigger, "Escape: focus did not return to account").to_be_focused()
+    expect(quick_view, "Escape: the quick view closed with the menu").to_be_visible()
+
+
+def _header_panels_paint_above_the_quick_view(
+    page: Page, live_server: LiveServer
+) -> None:
+    quick_view = page.locator("#quick-view")
+
+    page.locator("#notification-bell").click()
+    see_all = page.locator("#notification-panel").get_by_role("link", name="See all")
+    expect(see_all, "bell: no See all link").to_be_visible()
+    assert _is_hit_at_its_centre(page, see_all), "bell: the panel is painted under"
+    expect(quick_view, "bell: the quick view closed").to_be_visible()
+    page.locator("#notification-bell").click()
+
+    account_trigger = page.get_by_role("button", name=re.compile("Open user menu"))
+    account_trigger.click()
+    sign_out = page.get_by_role("menuitem", name="Sign Out")
+    expect(sign_out, "account menu: no Sign Out").to_be_visible()
+    # The account menu opens in the top layer too.
+    assert _is_hit_at_its_centre(page, sign_out), "account menu: painted under"
+    expect(quick_view, "account menu: the quick view closed").to_be_visible()
+    account_trigger.click()
+    expect(sign_out, "account menu: it did not close").to_be_hidden()
+
+    page.locator("#messages-button").click()
+    see_all_messages = page.locator("#messages-panel").get_by_role(
+        "link", name="See all messages"
+    )
+    expect(see_all_messages, "Messages: no See all messages").to_be_visible()
+    assert _is_hit_at_its_centre(page, see_all_messages), "Messages: painted under"
+    expect(quick_view, "Messages: the quick view closed").to_be_visible()
+    see_all_messages.click()
+    expect(page, "Messages: the link did not open the inbox").to_have_url(
+        f"{live_server.url}{reverse('conversations:inbox')}"
+    )
+
+
+def _phone_messages_sheet_covers_the_quick_view(page: Page, learners_url: str) -> None:
+    quick_view = page.locator("#quick-view")
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
+
+    # A panel opened at desktop width leaves its placement behind; the phone
+    # layout below must not inherit it.
+    page.goto(learners_url)
+    messages_button.click()
+    expect(messages_panel, "phone: Messages did not open").to_be_visible()
+    messages_button.click()
+    expect(messages_panel, "phone: Messages did not close").to_be_hidden()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    _open_kais_quick_view(page)
+    messages_button.click()
+    expect(messages_panel, "phone: Messages did not reopen").to_be_visible()
+    box = messages_panel.bounding_box()
+    assert box is not None, "phone: the Messages panel has no box"
+    assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, 390, 844), (
+        "phone: the Messages panel does not fill the screen"
+    )
+    # The sheet slides in from below the viewport, where its centre hits nothing.
+    page.wait_for_function(
+        """() => {
+            const r = document.querySelector("#quick-view").getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return hit !== null && hit.closest("#messages-panel") !== null;
+        }"""
+    )
+    for property_name in ("top", "left", "max-height"):
+        assert (
+            messages_panel.evaluate(
+                f"el => el.style.getPropertyValue('{property_name}')"
+            )
+            == ""
+        ), f"phone: the desktop {property_name} was inherited"
+
+    page.get_by_role("button", name="Close messages").click()
+    expect(messages_panel, "phone: Close did not close Messages").to_be_hidden()
+    expect(quick_view, "phone: the quick view closed").to_be_visible()
+    expect(
+        quick_view.locator("#quick-view-title"), "phone: the quick view changed"
+    ).to_have_text("Kai Ngata")
+
+
+def _resizing_to_desktop_anchors_the_open_panel(page: Page) -> None:
+    """A resize across the breakpoint with the panel open lands in the desktop
+    layout, anchored to the trigger."""
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
+    messages_button.click()
+    expect(messages_panel, "resize: Messages did not open").to_be_visible()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.wait_for_function(
+        "() => document.querySelector('[x-data=messagesPanel] [popover]').getBoundingClientRect().width < 500"
+    )
+    panel_box = messages_panel.bounding_box()
+    trigger_box = messages_button.bounding_box()
+    assert panel_box is not None, "resize: the panel has no box"
+    assert trigger_box is not None, "resize: the trigger has no box"
+    assert (
+        abs(
+            (panel_box["x"] + panel_box["width"])
+            - (trigger_box["x"] + trigger_box["width"])
+        )
+        <= 1
+    ), "resize: the panel is not anchored to its trigger"
+
+
+def _escape_closes_the_panel_and_then_the_quick_view(page: Page) -> None:
+    quick_view = page.locator("#quick-view")
+    page.keyboard.press("Escape")
+    expect(
+        page.locator("[x-data=messagesPanel] [popover]"),
+        "last Escape: Messages stayed open",
+    ).to_be_hidden()
+    expect(quick_view, "last Escape: the quick view closed too early").to_be_visible()
+    page.keyboard.press("Escape")
+    expect(quick_view, "last Escape: the quick view stayed open").to_be_hidden()
+
+
+def test_header_menus_layer_over_an_open_quick_view(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: User,
     mock_site_context: Site,
     settings: SettingsWrapper,
 ) -> None:
-    """With a learner's quick view open at desktop width, the Messages panel
-    and the notification bell panel paint above it: their links are what a
-    click lands on, the quick view stays open, and the link navigates.
+    """With a learner's quick view open, one Escape closes the open header menu
+    and returns focus to its button. At desktop width the header panels paint
+    above the drawer and their links are what a click lands on; on a phone the
+    Messages sheet covers it.
     """
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
@@ -218,144 +374,12 @@ def test_messages_panel_opens_above_the_quick_view(
         sender=kai,
         body="Welcome to the course",
     )
-    quick_view = page.locator("#quick-view")
     learners_url = _learners_url(live_server, organisation.slug)
 
     page.goto(learners_url)
-    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
-    expect(quick_view).to_be_visible()
-
-    page.locator("#messages-button").click()
-    see_all_messages = page.locator("#messages-panel").get_by_role(
-        "link", name="See all messages"
-    )
-    expect(see_all_messages).to_be_visible()
-    assert _is_hit_at_its_centre(page, see_all_messages)
-    expect(quick_view).to_be_visible()
-    see_all_messages.click()
-    expect(page).to_have_url(f"{live_server.url}{reverse('conversations:inbox')}")
-
-    page.goto(learners_url)
-    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
-    expect(quick_view).to_be_visible()
-    page.locator("#notification-bell").click()
-    see_all = page.locator("#notification-panel").get_by_role("link", name="See all")
-    expect(see_all).to_be_visible()
-    assert _is_hit_at_its_centre(page, see_all)
-    expect(quick_view).to_be_visible()
-
-    # The account menu opens in the top layer too.
-    page.locator("#notification-bell").click()
-    page.get_by_role("button", name=re.compile("Open user menu")).click()
-    sign_out = page.get_by_role("menuitem", name="Sign Out")
-    expect(sign_out).to_be_visible()
-    assert _is_hit_at_its_centre(page, sign_out)
-    expect(quick_view).to_be_visible()
-
-    # A panel opened at desktop width leaves its placement behind; the phone
-    # layout below must not inherit it.
-    page.goto(learners_url)
-    messages_button = page.locator("#messages-button")
-    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
-    messages_button.click()
-    expect(messages_panel).to_be_visible()
-    messages_button.click()
-    expect(messages_panel).to_be_hidden()
-
-    page.set_viewport_size({"width": 390, "height": 844})
-    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
-    expect(quick_view).to_be_visible()
-    messages_button.click()
-    expect(messages_panel).to_be_visible()
-    box = messages_panel.bounding_box()
-    assert box is not None
-    assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, 390, 844)
-    # The sheet slides in from below the viewport, where its centre hits nothing.
-    page.wait_for_function(
-        """() => {
-            const r = document.querySelector("#quick-view").getBoundingClientRect();
-            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-            return hit !== null && hit.closest("#messages-panel") !== null;
-        }"""
-    )
-    for property_name in ("top", "left", "max-height"):
-        assert (
-            messages_panel.evaluate(
-                f"el => el.style.getPropertyValue('{property_name}')"
-            )
-            == ""
-        )
-
-    page.get_by_role("button", name="Close messages").click()
-    expect(messages_panel).to_be_hidden()
-    expect(quick_view).to_be_visible()
-    expect(quick_view.locator("#quick-view-title")).to_have_text("Kai Ngata")
-
-    # A resize across the breakpoint with the panel open lands in the desktop
-    # layout, anchored to the trigger.
-    messages_button.click()
-    expect(messages_panel).to_be_visible()
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.wait_for_function(
-        "() => document.querySelector('[x-data=messagesPanel] [popover]').getBoundingClientRect().width < 500"
-    )
-    panel_box = messages_panel.bounding_box()
-    trigger_box = messages_button.bounding_box()
-    assert panel_box is not None
-    assert trigger_box is not None
-    assert (
-        abs(
-            (panel_box["x"] + panel_box["width"])
-            - (trigger_box["x"] + trigger_box["width"])
-        )
-        <= 1
-    )
-
-
-def test_escape_closes_the_header_menu_and_leaves_the_quick_view_open(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: User,
-    mock_site_context: Site,
-    settings: SettingsWrapper,
-) -> None:
-    """With a learner's quick view open, one Escape closes the open Messages
-    panel and returns focus to its button, and a second closes the quick view.
-    """
-    settings.MESSAGING_ENABLED = True
-    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
-    page = educator_logged_in_page
-    page.set_viewport_size({"width": 1280, "height": 800})
-    organisation = OrganisationFactory()
-    grantor = LearnerFactory(user__superuser=True).user
-    assign_role(grantor, educator_user, "organisation_admin", organisation)
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    LearnerFactory(organisation=organisation, user=kai)
-    quick_view = page.locator("#quick-view")
-    messages_button = page.locator("#messages-button")
-    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
-
-    page.goto(_learners_url(live_server, organisation.slug))
-    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
-    expect(quick_view).to_be_visible()
-    messages_button.click()
-    expect(messages_panel).to_be_visible()
-
-    page.keyboard.press("Escape")
-    expect(messages_button).to_have_attribute("aria-expanded", "false")
-    expect(messages_panel).to_be_hidden()
-    assert not messages_panel.evaluate("el => el.matches(':popover-open')")
-    expect(messages_button).to_be_focused()
-    expect(quick_view).to_be_visible()
-
-    account_trigger = page.get_by_role("button", name=re.compile("Open user menu"))
-    account_trigger.focus()
-    page.keyboard.press("Enter")
-    expect(page.get_by_role("menuitem", name="Account")).to_be_focused()
-    page.keyboard.press("Escape")
-    expect(account_trigger).to_have_attribute("aria-expanded", "false")
-    expect(account_trigger).to_be_focused()
-    expect(quick_view).to_be_visible()
-
-    page.keyboard.press("Escape")
-    expect(quick_view).to_be_hidden()
+    _open_kais_quick_view(page)
+    _escape_closes_only_the_header_menu(page)
+    _header_panels_paint_above_the_quick_view(page, live_server)
+    _phone_messages_sheet_covers_the_quick_view(page, learners_url)
+    _resizing_to_desktop_anchors_the_open_panel(page)
+    _escape_closes_the_panel_and_then_the_quick_view(page)

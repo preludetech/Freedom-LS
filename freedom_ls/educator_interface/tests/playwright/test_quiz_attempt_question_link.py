@@ -75,28 +75,52 @@ def _long_attempt_url(
     return url, questions[-1]
 
 
-def test_a_question_link_scrolls_to_that_question_once_the_paper_loads(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    """The browser looked for the target before the paper arrived, so opening
-    a link to one question left the page at the top. A later reload of the
-    paper must not scroll the page again."""
-    page = educator_logged_in_page
-    url, last = _long_attempt_url(live_server, educator_user)
-    target = page.locator(f"#question-{last.pk}")
+def _wait_for_the_paper_scroll_to_have_run(page: Page) -> None:
+    # Alpine scrolls while it initialises the element, in the same task.
+    page.wait_for_function(
+        "document.querySelector('[x-data=questionLinkScroll]')?._x_dataStack"
+    )
 
-    page.goto(f"{url}#question-{last.pk}")
-    expect(target).to_be_attached()
-    page.wait_for_function("window.scrollY > 0")
-    top = target.evaluate("el => el.getBoundingClientRect().top")
+
+def _load(page: Page, url: str, last: FormQuestion) -> None:
+    """Loads ``url`` as a new document."""
+    # A change of hash alone would not load the document again.
+    page.goto("about:blank")
+    page.goto(url)
+    expect(page.locator(f"#question-{last.pk}"), f"no paper at {url}").to_be_attached()
+    _wait_for_the_paper_scroll_to_have_run(page)
+
+
+def _loads_that_name_no_question_stay_at_the_top(
+    page: Page, url: str, last: FormQuestion
+) -> None:
+    for suffix in ("", "#question-0", "#nothing"):
+        _load(page, url + suffix, last)
+        assert page.evaluate("window.scrollY") == 0, (
+            f"the page scrolled on a load ending {suffix!r}"
+        )
+
+
+def _a_question_link_scrolls_below_the_header(
+    page: Page, url: str, last: FormQuestion
+) -> None:
+    _load(page, f"{url}#question-{last.pk}", last)
+    assert page.evaluate("window.scrollY") > 0, "question link: the page did not scroll"
+    top = page.locator(f"#question-{last.pk}").evaluate(
+        "el => el.getBoundingClientRect().top"
+    )
     header = page.locator("header.header").evaluate(
         "el => el.getBoundingClientRect().bottom"
     )
-    assert top >= header - 1
-    assert top < page.evaluate("window.innerHeight")
+    assert top >= header - 1, "question link: the question is under the header"
+    assert top < page.evaluate("window.innerHeight"), (
+        "question link: the question is below the viewport"
+    )
 
+
+def _a_reload_of_the_paper_does_not_scroll_again(
+    page: Page, last: FormQuestion
+) -> None:
     page.evaluate("window.scrollTo(0, 0)")
     reloaded = page.evaluate(
         """async (id) => {
@@ -108,21 +132,23 @@ def test_a_question_link_scrolls_to_that_question_once_the_paper_loads(
         }""",
         f"question-{last.pk}",
     )
-    assert reloaded
-    page.wait_for_timeout(300)
-    assert page.evaluate("window.scrollY") == 0
+    assert reloaded, "reload: the paper did not come back"
+    _wait_for_the_paper_scroll_to_have_run(page)
+    assert page.evaluate("window.scrollY") == 0, "reload: the page scrolled again"
 
 
-def test_a_paper_without_a_question_hash_stays_at_the_top(
+def test_a_question_link_scrolls_once_and_a_plain_load_stays_at_the_top(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
-    """With no hash, or a hash naming nothing, loading the paper leaves the page where it is."""
+    """The browser looked for the target before the paper arrived, so opening
+    a link to one question left the page at the top. A later reload of the
+    paper must not scroll the page again, and a load with no hash, or a hash
+    naming nothing, leaves the page where it is."""
     page = educator_logged_in_page
     url, last = _long_attempt_url(live_server, educator_user)
-    for suffix in ("", "#question-0", "#nothing"):
-        page.goto(url + suffix)
-        expect(page.locator(f"#question-{last.pk}")).to_be_attached()
-        page.wait_for_timeout(300)
-        assert page.evaluate("window.scrollY") == 0
+
+    _loads_that_name_no_question_stay_at_the_top(page, url, last)
+    _a_question_link_scrolls_below_the_header(page, url, last)
+    _a_reload_of_the_paper_does_not_scroll_again(page, last)

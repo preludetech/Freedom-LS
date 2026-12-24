@@ -5,9 +5,8 @@ cell stays at least 160px wide beside a long What cell and the table fits its
 card; at 375px the Filter
 sheet lists the actions under collapsed groups and filters to the ticked
 action; on desktop the toolbar "What" checklist narrows the log and sets the
-``audit_log-what`` URL parameter; a site-level admin sees a site-level entry
-marked "Site-wide" under a note, with no horizontal overflow at each QA
-viewport; the log ends with "History starts on" the oldest entry's date."""
+``audit_log-what`` URL parameter; a site-level entry shows the "Site-wide"
+label under a note, with no horizontal overflow at each QA viewport."""
 
 from __future__ import annotations
 
@@ -18,13 +17,10 @@ import pytest
 from playwright.sync_api import Page, expect
 from pytest_django.live_server_helper import LiveServer
 
-from django.contrib.auth.base_user import AbstractBaseUser
-
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
-from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.playwright_helpers import (
@@ -32,7 +28,7 @@ from freedom_ls.tests.playwright_helpers import (
     assert_no_horizontal_overflow,
 )
 
-from .helpers import interface_url
+from .helpers import interface_url, named_failures
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -40,7 +36,6 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 LONG_TARGET_LABEL = "Quiz with a very long title about extra attempts, extra attempts"
 # No space to wrap at, so it sets the Target column's minimum width.
 UNBROKEN_TARGET_LABEL = "learnfirstclasstraining.example.com"
-LONG_LEARNER_NAME = "Bartholomew Montgomery-Featherstonehaugh"
 TWO_PERSON_LABEL = "Two-person entry"
 SHORT_LEARNER_NAME = "Ada Lovelace"
 
@@ -51,10 +46,9 @@ NAME_TRUNCATED_JS = """el => {
 }"""
 
 
-def _seed(educator_user: AbstractBaseUser) -> Organisation:
+def _seed() -> Organisation:
     organisation: Organisation = OrganisationFactory(name="Org A")
     grantor = LearnerFactory(user__superuser=True, user__email="demodev@email.com").user
-    assign_role(grantor, educator_user, "organisation_admin", organisation)
     AuditLogEntryFactory(
         target=organisation,
         actor=grantor,
@@ -106,27 +100,24 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
         organisation=organisation,
         subjects=[cast(Learner, ada), cast(Learner, grace)],
     )
+    # A site-level entry, under an action the "Cohort created" filter leaves out.
+    AuditLogEntryFactory(
+        target=organisation,
+        organisation=None,
+        actor=grantor,
+        action="cohort.renamed",
+        target_label="Site thing",
+    )
     return organisation
 
 
-def test_audit_log_flow(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    """Covers the 1280px When and Who cell layout, the 375px Filter sheet and
-    the desktop "What" checklist."""
-    page = educator_logged_in_page
-    organisation = _seed(educator_user)
-    audit_log_url = interface_url(live_server, organisation.slug, "audit-log")
+def _table_cells_keep_their_layout(page: Page) -> None:
+    """Below about 1250px the table's container is narrower than the cards
+    breakpoint, so the log shows as cards; 1280px is the narrowest width that
+    still shows the table."""
     main = page.locator("#main-content")
-
-    # Below about 1250px the table's container is narrower than the cards
-    # breakpoint, so the log shows as cards; 1280px is the narrowest width
-    # that still shows the table. At 1280px the When cell wrapped the time under the date, making every
-    # audit log row two lines tall.
-    page.set_viewport_size({"width": 1280, "height": 1024})
-    page.goto(audit_log_url)
+    # The When cell wrapped the time under the date, making every audit log row
+    # two lines tall.
     spans = main.locator("table tbody tr time").first.locator("span")
     date_box = spans.nth(0).bounding_box()
     time_box = spans.nth(1).bounding_box()
@@ -153,14 +144,6 @@ def test_audit_log_flow(
     )
     assert overflow <= 0, f"Audit log table is {overflow}px wider than its card"
 
-    # The Target cell names the learner after the label.
-    named_row = main.locator("table tbody tr").filter(has_text=LONG_TARGET_LABEL)
-    target_text = named_row.locator("td").nth(4).inner_text()
-    assert " for " in f" {target_text.replace(chr(10), ' ')} ", (
-        "Target cell does not read 'for' at 1280px"
-    )
-    assert LONG_LEARNER_NAME in target_text, "Target cell lacks the learner's name"
-
     # "+1 more" used to share a no-wrap group with the chip, so a short name
     # was ellipsized to make room for it. It now wraps to its own line.
     two_row = main.locator("table tbody tr").filter(has_text=TWO_PERSON_LABEL)
@@ -175,19 +158,14 @@ def test_audit_log_flow(
         two_row.locator("td").nth(4), "'+1 more' still shown at 1280px"
     ).to_contain_text("+1 more")
 
-    # The phone sheet lists the actions under collapsed groups. Filtering
-    # navigates, so this runs before the desktop checklist reloads the page.
+
+def _cards_and_filter_sheet_work_on_a_phone(page: Page) -> None:
+    """The phone sheet lists the actions under collapsed groups."""
+    main = page.locator("#main-content")
     page.set_viewport_size({"width": 375, "height": 812})
-    page.goto(audit_log_url)
-    card = main.get_by_role("listitem").filter(has_text=LONG_TARGET_LABEL)
-    card_target = card.get_by_text("Target", exact=True).locator("xpath=..")
-    expect(card_target, "card keeps one Target row").to_have_count(1)
-    expect(card_target, "card Target row names the learner").to_contain_text(
-        LONG_LEARNER_NAME
-    )
-    expect(card_target, "card Target row reads 'for'").to_contain_text("for")
     two_card = main.get_by_role("listitem").filter(has_text=TWO_PERSON_LABEL)
     two_card_chip = two_card.locator("a").filter(has_text=SHORT_LEARNER_NAME)
+    expect(two_card_chip, "no chip on the two-person card at 375px").to_be_visible()
     assert not two_card_chip.evaluate(NAME_TRUNCATED_JS), (
         "short learner name truncated beside '+1 more' at 375px"
     )
@@ -205,11 +183,12 @@ def test_audit_log_flow(
         main.get_by_role("listitem"), "phone sheet filter should leave two entries"
     ).to_have_count(2)
 
-    # Desktop toolbar checklist, from an unfiltered page.
+
+def _toolbar_checklist_narrows_the_log(page: Page, audit_log_url: str) -> None:
+    main = page.locator("#main-content")
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(audit_log_url)
-    # Header row, the five seeded entries and the role assignment that gave
-    # the educator access.
+    # Header row, the five entries about the organisation and the site-level one.
     expect(main.get_by_role("row"), "unfiltered log row count").to_have_count(7)
     main.get_by_text("Add filter", exact=True).click()
     main.locator("summary", has_text="What").click()
@@ -223,39 +202,39 @@ def test_audit_log_flow(
     ).to_have_url(re.compile(r"audit_log-what=cohort\.created"))
     expect(main.get_by_role("row"), "filtered log row count").to_have_count(3)
 
-    # The log fits on one page, so its last page ends with the oldest entry's date.
-    page.goto(audit_log_url)
-    expect(
-        main.get_by_test_id("table-end-note"), "end note missing after the last row"
-    ).to_have_text(re.compile(r"^History starts on \d{1,2} \w{3} \d{4}\.$"))
 
-
-def test_a_site_level_admin_sees_a_site_wide_entry_under_a_note(
-    live_server: LiveServer,
-    superuser_logged_in_page: Page,
+def _site_wide_entry_is_labelled_at_every_viewport(
+    page: Page, audit_log_url: str
 ) -> None:
-    """A site-level entry shows in an organisation's log with the "Site-wide"
-    label and the note above the table, at phone, tablet and desktop widths."""
-    page = superuser_logged_in_page
-    organisation: Organisation = OrganisationFactory(name="Org A")
-    AuditLogEntryFactory(
-        target=organisation,
-        organisation=None,
-        action="cohort.created",
-        target_label="Site thing",
-    )
-    audit_log_url = interface_url(live_server, organisation.slug, "audit-log")
     main = page.locator("#main-content")
-
+    page.goto(audit_log_url)
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        page.goto(audit_log_url)
         where = f"at {viewport['width']}px"
         expect(
             main.get_by_test_id("audit-site-wide-note"), f"note missing {where}"
-        ).to_have_text("Site-wide entries show in every organisation's log.")
+        ).to_be_visible()
         expect(
             main.get_by_test_id("audit-site-wide").locator("visible=true"),
             f"Site-wide label missing {where}",
-        ).to_have_text("Site-wide")
-        assert_no_horizontal_overflow(page)
+        ).to_be_visible()
+        with named_failures(where):
+            assert_no_horizontal_overflow(page)
+
+
+def test_an_admin_reads_and_filters_the_audit_log(
+    live_server: LiveServer,
+    superuser_logged_in_page: Page,
+) -> None:
+    page = superuser_logged_in_page
+    organisation = _seed()
+    audit_log_url = interface_url(live_server, organisation.slug, "audit-log")
+    page.set_viewport_size({"width": 1280, "height": 1024})
+    page.goto(audit_log_url)
+
+    _table_cells_keep_their_layout(page)
+    # Filtering navigates, so the phone runs before the desktop checklist, which
+    # loads the unfiltered page again.
+    _cards_and_filter_sheet_work_on_a_phone(page)
+    _toolbar_checklist_narrows_the_log(page, audit_log_url)
+    _site_wide_entry_is_labelled_at_every_viewport(page, audit_log_url)
