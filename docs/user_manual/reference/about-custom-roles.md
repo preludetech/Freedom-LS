@@ -4,8 +4,8 @@ audience:
   - admin
 source_files:
   - freedom_ls/role_based_permissions/types.py
-  - freedom_ls/role_based_permissions/roles.py
-  - freedom_ls/role_based_permissions/registry.py
+  - freedom_ls/base_roles/roles.py
+  - freedom_ls/base_roles/registry.py
   - freedom_ls/role_based_permissions/loader.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py

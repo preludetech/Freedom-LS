@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/reports/report_data.py
   - freedom_ls/reports/templates/reports/partials/course_summary_table.html
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py

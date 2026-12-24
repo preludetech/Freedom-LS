@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_management/context_processors.py
   - freedom_ls/educator_interface/urls.py
   - freedom_ls/educator_interface/panels/dashboard/panels.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 28c5997f9

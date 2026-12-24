@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/accounts/account_setup.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
 captured: f1606e5d3
 ---
 

@@ -4,7 +4,7 @@ audience:
   - educator
   - admin
 source_files:
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/educator_interface/panels/learner/messages.py
   - freedom_ls/learner_management/capabilities.py

@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/answers/file.html
   - freedom_ls/form_engine/queries.py
   - freedom_ls/audit_log/actions.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: a45abb72d

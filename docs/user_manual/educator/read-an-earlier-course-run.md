@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_progress/signals.py
   - freedom_ls/form_engine/enums.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 049c2a7bd

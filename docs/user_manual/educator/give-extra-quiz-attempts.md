@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/learner_progress/models.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/audit_log/models.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 56fc72c21

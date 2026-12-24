@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_who.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_what.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
 captured: 049c2a7bd
 ---

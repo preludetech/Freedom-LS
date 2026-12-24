@@ -39,7 +39,7 @@ source_files:
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templates/_base.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py

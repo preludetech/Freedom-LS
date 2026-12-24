@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 049c2a7bd

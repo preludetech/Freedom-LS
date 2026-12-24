@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/registration_rules/signals.py
   - freedom_ls/audit_log/actions.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 28c5997f9

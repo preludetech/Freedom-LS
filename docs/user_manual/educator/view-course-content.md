@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_comment_badge.html
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - freedom_ls/educator_interface/panels/common/request.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 66b3c1e3c

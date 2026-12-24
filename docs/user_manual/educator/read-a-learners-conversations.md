@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/modal/conversation_oversight.html
   - freedom_ls/comms/templates/comms/partials/thread.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py

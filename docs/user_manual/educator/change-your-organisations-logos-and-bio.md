@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/organisations/validators.py
   - freedom_ls/content_engine/templates/cotton/organisation-mark.html
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 28c5997f9

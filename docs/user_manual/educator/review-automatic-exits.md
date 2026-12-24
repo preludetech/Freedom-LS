@@ -13,7 +13,7 @@ source_files:
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
 captured: 049c2a7bd

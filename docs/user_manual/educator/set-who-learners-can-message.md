@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/messaging_policy/templates/messaging_policy/partials/offered_roles_row.html
   - freedom_ls/messaging_policy/templates/messaging_policy/partials/default_line.html
   - freedom_ls/messaging_policy/templates/messaging_policy/modal/registration_messaging_settings.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/deactivate_registration.html

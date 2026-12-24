@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/educator_interface/panels/learner/instance_view.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
-  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
