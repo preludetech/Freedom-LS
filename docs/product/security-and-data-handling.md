@@ -155,7 +155,7 @@ Sentry does nothing until an operator supplies a DSN. An error report can includ
 Providers load only once configured, and none loads on the email-confirmation, password-reset or application-claim pages, whose URLs carry a token (`analytics_enabled` in `freedom_ls/deployment/context_processors.py`). Activity goes straight from the browser to the provider; Google, Meta and TikTok hold it outside South Africa.
 
 - **Google Analytics 4 and Google Ads**: a signed-in visitor is identified only by numeric account ID. No email, name, phone number or other personal data goes in any event parameter.
-- **Meta and TikTok pixels**: receive the course-funnel conversions and no visitor identifier; Meta's automatic event collection is off. Both also use the data for their own purposes. They load only for visitors known to be outside the EEA, UK and Switzerland, so not when the country is unknown, and never on educator pages (`ad_pixels_allowed` in `freedom_ls/base/analytics_events.py`).
+- **Meta and TikTok pixels**: receive the course-funnel conversions and no visitor identifier; Meta's automatic event collection is off. Both also use the data for their own purposes. They load only for visitors known to be outside the EEA, UK and Switzerland, so not when the country is unknown, and never on educator pages (`ad_pixels_allowed` in `freedom_ls/base/analytics_events.py`). A new staff-facing URL namespace is pixel-free only once its app passes its `app_name` to `register_pixel_free_namespace` (same file) in `AppConfig.ready()`, as `educator_interface` does.
 - **PostHog** (`freedom_ls/base/templates/partials/posthog.html`) has no country gate.
 - **Consent**: FLS ships no consent banner. For EEA, UK and Swiss visitors the Google tag defaults Consent Mode to denied, and a deployment serving them adds its own banner to grant it. To gate loading itself, replace the `analytics_enabled` context processor.
 - The default privacy policy (`legal_docs/_default/privacy.md`) names Google Analytics, Google Ads, Meta and TikTok.
@@ -179,6 +179,7 @@ Administrative changes are recorded; the actions are in `freedom_ls/audit_log/ac
 - A Django admin change records the field names, with values only for fields the admin allows, so personal and secret values stay out of the log.
 - The text of a content comment or reply is never copied into the log. A resolve or reopen note is, except for a comment on a quiz.
 - **Not recorded**: logins, changes in admins not built on FLS's site-aware bases, shell or code changes that bypass both the admin and FLS's actions, and anything before the first entry. There is no backfill.
+- **Admin recording fails closed**: with no recorder registered, an add, change, delete or export in an admin on those bases raises (`admin_recorder` in `freedom_ls/site_aware_models/audited_admin.py`). `freedom_ls.audit_log` registers the recorder, so keep it installed.
 - **Append-only against application code, not the database.**
 - Deleted people stay named: entries are never rewritten, erasure included. The actor shows by current name while the account exists, then by the stored name (their email if they had none). An operator handles an erasure request covering the log by hand.
 - Entries are kept forever unless an operator schedules `prune_audit_log` (`AUDIT_LOG_RETENTION_DAYS` or `--older-than`).

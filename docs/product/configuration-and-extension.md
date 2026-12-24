@@ -12,7 +12,7 @@ Use the lowest tier that does the job. The three combine. [Theming FreedomLS](..
 
 `FLS_THEME` picks the theme (`default` or `first_class` ship) for both the Tailwind build and template resolution, so changing it needs a Tailwind rebuild.
 
-No setting controls the footer: replace `freedom_ls/base/templates/partials/footer_bar.html`.
+No setting controls the footer. Add a link with a `footer_links` [page part](#overriding-fls-from-a-host-project); for other changes, replace `freedom_ls/base/templates/partials/footer_bar.html`.
 
 The cohort report takes its palette from the built theme stylesheet, apart from its page and table backgrounds, which stay white and light grey because a tinted surface reads as a panel on paper. It names no font family of its own: a project brands it with font files and the `REPORTS_FONT_*` settings.
 
@@ -41,6 +41,11 @@ Two dev and staging switches, `OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE` and `OVERR
 ## Overriding FLS from a host project
 
 - List a host app **before** the `freedom_ls.*` entries in `INSTALLED_APPS` for its templates, static files and management commands to override FLS's: Django takes the first match. The host's template directories are searched before any app's.
+- To add to the header, user menu, footer or page head, call `register_page_part` (`freedom_ls/base/page_parts.py`) from the host app's `AppConfig.ready()`; no template override is needed. The places are the `{% page_parts %}` tags in `freedom_ls/base/templates/_base.html` and `partials/`, so an override that drops a tag loses every app's parts there.
+- `register_page_link` (`freedom_ls/base/page_links.py`) and `register_notification_url` (`freedom_ls/comms/notification_urls.py`) keep the last registration, and `ready()` runs in `INSTALLED_APPS` order. To redirect a name FLS registers, register from an app listed after the FLS app that registers it, so a host app listed before `freedom_ls.*` cannot do it.
+- For a notification category, a `url_builder` set in `NOTIFICATION_CATEGORIES` wins over any registration. `url_builder=None` means "use the registered builder"; for no link, name a function that returns `None`.
+- `freedom_ls.base_roles` is a required app: it registers the base roles with `role_based_permissions`, and without it reading them raises `ImproperlyConfigured` (`freedom_ls/role_based_permissions/loader.py`).
+- List `freedom_ls.accounts` before `allauth` and `freedom_ls.accounts.allauth_config.AllauthAccountConfig`, or allauth's own login, signup and password pages show.
 - The educator interface and account pages are built on [`django-panel-framework`](https://github.com/preludetech/django-panel-framework), a separate dependency. Its templates are overridden by path too.
 - A host adds content widgets through the markdown tag allowlist: see [custom content widgets](../how%20tos/custom-content-widgets.md).
 - The `blog` app is optional. Without it, article links render as plain text and article cards render nothing.
