@@ -1,5 +1,5 @@
 <c-vars path="" article="" variant="row" />
-{% load content_tags %}
+{% load content_tags page_tags %}
 {% comment %}
 Card for a published article; the whole card clicks through via the stretched
 title link. Takes either `path` (an authoring widget: relative to the file
@@ -7,7 +7,7 @@ holding it) or `article` (a template passing the row it already has). Renders
 nothing when the article is hidden, missing or the blog app is not installed.
 {% endcomment %}
 {% partialdef article-card %}
-{% if article %}{% url 'blog:article_detail' slug=article.slug as url %}{% endif %}
+{% if article %}{% page_link 'article_detail' slug=article.slug as url %}{% endif %}
 {% if url %}
 {% with image_file=article.image_file %}
 <article class="surface p-0 relative overflow-hidden h-full focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary flex flex-col {% if variant != 'compact' %}sm:flex-row{% endif %}">

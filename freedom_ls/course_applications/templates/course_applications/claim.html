@@ -1,4 +1,5 @@
 {% extends "_base.html" %}
+{% load page_tags %}
 
 {% block head_title %}
     {% if is_decided %}Confirm your email address{% elif is_submitted == False %}Continue your application{% else %}Finish your application{% endif %}
@@ -77,7 +78,7 @@
                     <p class="text-muted" data-testid="claim-invalid-explanation">
                         Each link works once. If you need another, start your application again.
                     </p>
-                    {% url 'learner_interface:courses' as courses_url %}
+                    {% page_link 'courses' as courses_url %}
                     {% if courses_url %}
                         <c-button href="{{ courses_url }}" variant="secondary">Browse courses</c-button>
                     {% endif %}

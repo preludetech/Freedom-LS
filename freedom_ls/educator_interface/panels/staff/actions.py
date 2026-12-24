@@ -40,6 +40,7 @@ from freedom_ls.accounts.account_setup import (
 )
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.search import MIN_TERM_LENGTH, term_condition
+from freedom_ls.base.page_links import page_link
 from freedom_ls.educator_interface.events import (
     STAFF_CHANGED,
 )
@@ -321,7 +322,7 @@ def staff_member_changed_response(user: User, ctx: PanelContext) -> HttpResponse
     landing = first_visible_section(interface_config, request)
     if landing is None:
         messages.info(request, LOST_STAFF_ACCESS_MESSAGE)
-        response["HX-Redirect"] = reverse("learner_interface:dashboard")
+        response["HX-Redirect"] = page_link("dashboard")
     else:
         response["HX-Redirect"] = reverse(
             "educator_interface:interface",

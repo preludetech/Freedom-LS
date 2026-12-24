@@ -1,9 +1,10 @@
 {% extends "_error_base.html" %}
+{% load page_tags %}
 
 {% block head_title %}Your role does not open the educator pages{% endblock head_title %}
 
 {% block content %}
-    {% url 'learner_interface:dashboard' as dashboard_url %}
+    {% page_link 'dashboard' as dashboard_url %}
     <c-error-page status="403" status_label="Forbidden" level="warning" icon="locked"
                   heading="Your role here doesn't open the educator pages">
         <p>You're a {{ role_names|join:", " }} at {{ organisation_name }}, but you aren't an

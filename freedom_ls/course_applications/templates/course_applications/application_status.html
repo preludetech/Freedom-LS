@@ -1,5 +1,5 @@
 {% extends "_base.html" %}
-{% load static %}
+{% load page_tags static %}
 
 {% block head_title %}{{ application.get_state_display }} · Application — {{ application.course.title }}{% endblock %}
 
@@ -68,8 +68,13 @@ not yet proven.
             <c-panel-definition-list layout="inline" class="px-4 py-4 sm:px-6">
                 <c-panel-definition-row label="Course">
                     {% comment %}A record's name outside a sentence is a control: no prose underline.{% endcomment %}
-                    <a href="{% url 'learner_interface:course_detail' course_slug=application.course.slug %}"
-                       class="font-semibold text-primary no-underline hover:text-primary-hover">{{ application.course.title }}</a>
+                    {% page_link 'course_detail' course_slug=application.course.slug as page_url %}
+                    {% if page_url %}
+                        <a href="{{ page_url }}"
+                           class="font-semibold text-primary no-underline hover:text-primary-hover">{{ application.course.title }}</a>
+                    {% else %}
+                        {{ application.course.title }}
+                    {% endif %}
                 </c-panel-definition-row>
                 <c-panel-definition-row label="Status">
                     {% include "course_applications/partials/application_state_badge.html" %}
@@ -166,9 +171,12 @@ not yet proven.
     {% comment %}The back link sits just under the site header, so c-page's default
     top padding is trimmed, as on the course details page.{% endcomment %}
     <c-page width="narrow" class="pt-2 lg:pt-2">
-        <c-back-link href="{% url 'learner_interface:dashboard' %}"
-                     x-data="historyBackLink"
-                     x-on:click="goBack">Back</c-back-link>
+        {% page_link 'dashboard' as page_url %}
+        {% if page_url %}
+            <c-back-link href="{{ page_url }}"
+                         x-data="historyBackLink"
+                         x-on:click="goBack">Back</c-back-link>
+        {% endif %}
         <div class="space-y-6">
             {% if application.is_email_verified %}
                 <h1>

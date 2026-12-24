@@ -1,9 +1,10 @@
 {% extends "_error_base.html" %}
+{% load page_tags %}
 
 {% block head_title %}We could not handle that request{% endblock head_title %}
 
 {% block content %}
-    {% url 'learner_interface:dashboard' as dashboard_url %}
+    {% page_link 'dashboard' as dashboard_url %}
     <c-error-page status="400" status_label="Bad request" level="warning" icon="warning"
                   heading="We could not handle that request">
         <p>Part of the request was malformed, so it was stopped before it reached the page.

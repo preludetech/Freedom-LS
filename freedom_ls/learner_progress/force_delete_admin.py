@@ -27,6 +27,7 @@ from django.utils.translation import ngettext
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.audit_log.writer import acting_user
+from freedom_ls.base.page_links import page_link
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.force_delete import (
     ForceDeleteBlockedError,
@@ -313,12 +314,10 @@ def _delete_learners(
 def _learner_page_url(row: Model) -> str:
     # Learners are deactivated in the educator interface; their admin is read-only.
     learner = cast(Learner, row)
-    return reverse(
-        "educator_interface:interface",
-        kwargs={
-            "organisation_slug": learner.organisation.slug,
-            "path_string": f"learners/{learner.pk}",
-        },
+    return page_link(
+        "educator_page",
+        organisation_slug=learner.organisation.slug,
+        path_string=f"learners/{learner.pk}",
     )
 
 

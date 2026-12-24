@@ -14,10 +14,10 @@ from typing import TYPE_CHECKING, Any, cast
 
 from django.db import models
 from django.db.models import Q
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.base.page_links import page_link
 from freedom_ls.learner_management.queries import (
     in_audience_expression,
     is_in_audience,
@@ -272,10 +272,7 @@ def _free_access_decision(*, user: RequestUser, course: Course) -> CourseAccessD
     if is_registered_for_course(user, course):
         return CourseAccessDecision(
             cta_label="Continue",
-            cta_url=reverse(
-                "learner_interface:course_home",
-                kwargs={"course_slug": course.slug},
-            ),
+            cta_url=page_link("course_home", course_slug=course.slug),
             can_self_register=False,
             can_access_content=True,
             enrolment_summary=_FREE_ENROLMENT_SUMMARY,
@@ -285,10 +282,7 @@ def _free_access_decision(*, user: RequestUser, course: Course) -> CourseAccessD
 
     return CourseAccessDecision(
         cta_label="Enrol for free",
-        cta_url=reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": course.slug},
-        ),
+        cta_url=page_link("initiate_course_access", course_slug=course.slug),
         can_self_register=True,
         can_access_content=False,
         enrolment_summary=_FREE_ENROLMENT_SUMMARY,
@@ -451,10 +445,7 @@ class VisibilityEnforcingBackend(CourseAccessBackend):
         ):
             return CourseAccessDecision(
                 cta_label="I'm interested",
-                cta_url=reverse(
-                    "course_interest:express_interest",
-                    kwargs={"course_slug": course.slug},
-                ),
+                cta_url=page_link("express_interest", course_slug=course.slug),
                 can_self_register=False,
                 can_access_content=False,
                 enrolment_summary=_COMING_SOON_ENROLMENT_SUMMARY,

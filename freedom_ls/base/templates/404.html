@@ -1,10 +1,11 @@
 {% extends "_error_base.html" %}
+{% load page_tags %}
 
 {% block head_title %}We cannot find that page{% endblock head_title %}
 
 {% block content %}
-    {% url 'learner_interface:dashboard' as dashboard_url %}
-    {% url 'learner_interface:courses' as courses_url %}
+    {% page_link 'dashboard' as dashboard_url %}
+    {% page_link 'courses' as courses_url %}
     <c-error-page status="404" status_label="Not found" level="neutral" icon="unknown"
                   heading="We cannot find that page">
         <p>The web address may be wrong, or the page may have moved or been taken down.

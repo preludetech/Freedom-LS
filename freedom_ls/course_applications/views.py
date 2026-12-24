@@ -33,6 +33,7 @@ from freedom_ls.accounts.utils import (
     redirect_to_auth,
 )
 from freedom_ls.base.exceptions import ClientIPUnavailable
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.models import Course
 from freedom_ls.course_access import get_course_access_backend
 from freedom_ls.course_access.analytics_events import record_application_submitted
@@ -553,7 +554,7 @@ def _coming_soon_redirect(course: Course) -> HttpResponse | None:
     that previews such a course as visible."""
     if not is_coming_soon_for_display(course):
         return None
-    return redirect("learner_interface:course_detail", course_slug=course.slug)
+    return redirect(page_link("course_detail", course_slug=course.slug))
 
 
 def _anonymous_apply(request: HttpRequest, course: Course) -> HttpResponse:
@@ -1021,7 +1022,7 @@ def application_check_answers(request: HttpRequest, pk: UUID) -> HttpResponse:
                 f"Your application for {app.course.title} has been submitted "
                 "and is waiting for review.",
             )
-            return redirect("learner_interface:dashboard")
+            return redirect(page_link("dashboard"))
         required_answers_error = unanswered_required_message(unanswered, path)
     elif request.method == "POST":
         return redirect("course_applications:status", pk=app.pk)

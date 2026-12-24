@@ -4,9 +4,9 @@ from functools import cached_property
 from typing import cast
 
 from django.db import models
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_base.models import (
     MarkdownContent,
     RetirableManager,
@@ -112,7 +112,7 @@ class Article(TitledContent, MarkdownContent):
         )
 
     def get_absolute_url(self) -> str:
-        return reverse("blog:article_detail", kwargs={"slug": self.slug})
+        return page_link("article_detail", slug=self.slug)
 
     @property
     def shows_date(self) -> bool:

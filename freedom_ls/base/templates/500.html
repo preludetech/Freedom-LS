@@ -1,4 +1,4 @@
-{% load static %}
+{% load page_tags static %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -10,7 +10,7 @@
     </head>
     <body>
         <main class="flex min-h-screen flex-col justify-center">
-            {% url 'learner_interface:dashboard' as dashboard_url %}
+            {% page_link 'dashboard' as dashboard_url %}
             <c-error-page status="500" status_label="Internal server error" level="error" icon="warning"
                           heading="Sorry, there is a problem with this page">
                 <p>The problem is on our side. It is not your account, your device or your connection.</p>

@@ -1,9 +1,10 @@
 {% extends "_error_base.html" %}
+{% load page_tags %}
 
 {% block head_title %}You do not have access to this page{% endblock head_title %}
 
 {% block content %}
-    {% url 'learner_interface:courses' as courses_url %}
+    {% page_link 'courses' as courses_url %}
     {% url 'account_logout' as logout_url %}
     {% url 'account_login' as login_url %}
     <c-error-page status="403" status_label="Forbidden" level="warning" icon="locked"

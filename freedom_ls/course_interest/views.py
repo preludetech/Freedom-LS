@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.utils import acquisition_auth_url, redirect_to_auth
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.course_access.analytics_events import record_interest_expressed
 from freedom_ls.course_access.visibility import raise_404_if_unavailable
@@ -103,9 +104,7 @@ def partial_remove_interest(request: HttpRequest, course_slug: str) -> HttpRespo
     express_interest — never confirms a hidden course exists).
     """
     if not request.user.is_authenticated:
-        next_url = reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course_slug}
-        )
+        next_url = page_link("course_detail", course_slug=course_slug)
         return redirect_to_auth(request, next_url=next_url)
 
     course = get_object_or_404(Course, slug=course_slug)
@@ -141,4 +140,4 @@ def deferred_express_interest(request: HttpRequest, course_slug: str) -> HttpRes
     ):
         _express_interest(request, course)
 
-    return redirect("learner_interface:course_detail", course_slug=course.slug)
+    return redirect(page_link("course_detail", course_slug=course.slug))
