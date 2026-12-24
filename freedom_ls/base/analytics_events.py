@@ -26,13 +26,8 @@ from freedom_ls.base.config import config
 
 ANALYTICS_EVENTS_SESSION_KEY = "google_analytics_events"
 
-# The apps that pop the queue. A project with none of them installed has no
-# context processor to pop it, so recording would only grow the session.
-PLATFORM_APPS = (
-    "freedom_ls.google_tag",
-    "freedom_ls.meta_pixel",
-    "freedom_ls.tiktok_pixel",
-)
+_platform_apps: set[str] = set()
+_pixel_free_namespaces: set[str] = set()
 
 # GA4's limits, the strictest of the three platforms. A name outside them is
 # dropped by GA without an error anywhere, so it is refused here, where the
@@ -87,6 +82,25 @@ def _is_valid_name(name: str) -> bool:
     return bool(_NAME_PATTERN.match(name)) and not name.startswith(_RESERVED_PREFIXES)
 
 
+def register_platform_app(app: str) -> None:
+    """Count `app` (an `AppConfig.name`) as one that emits the recorded events."""
+    _platform_apps.add(app)
+
+
+def platform_app_installed() -> bool:
+    """Whether any registered platform app is installed.
+
+    With none, no context processor pops the queue, so recording would only
+    grow the session.
+    """
+    return any(apps.is_installed(app) for app in _platform_apps)
+
+
+def register_pixel_free_namespace(namespace: str) -> None:
+    """Load no Meta or TikTok pixel on a page under this URL application namespace."""
+    _pixel_free_namespaces.add(namespace)
+
+
 def record_analytics_event(
     request: HttpRequest, name: str, params: dict[str, str] | None = None
 ) -> None:
@@ -98,7 +112,7 @@ def record_analytics_event(
     """
     if not _is_valid_name(name):
         raise ValueError(f"Invalid GA4 event name: {name!r}")
-    if not any(apps.is_installed(app) for app in PLATFORM_APPS):
+    if not platform_app_installed():
         return
     params = params or {}
     for param_name in params:
@@ -153,11 +167,10 @@ def visitor_country(request: HttpRequest) -> str | None:
 def ad_pixels_allowed(request: HttpRequest) -> bool:
     """Whether the Meta and TikTok pixels may load for this request.
 
-    Refused on any educator_interface page: no other staff-only page extends
-    _base.html, so this is the only namespace that needs naming here.
+    Refused on any page under a registered pixel-free namespace.
     """
     match = request.resolver_match
-    if match is not None and "educator_interface" in match.app_names:
+    if match is not None and _pixel_free_namespaces.intersection(match.app_names):
         return False
     country = visitor_country(request)
     return country is not None and country not in EU_CONSENT_POLICY_COUNTRIES

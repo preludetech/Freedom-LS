@@ -1,3 +1,4 @@
+{% load page_tags %}
 {% comment %}
 Included at the end of _base.html on every page and, on a course player page,
 first inside #interface-main, so a player swap carries its events. Only the
@@ -14,15 +15,7 @@ removes itself once it has run, so htmx's history snapshot of the page does
 not carry it and a Back navigation does not fire the event again.
 {% endcomment %}
 {% if analytics_enabled %}
-    {% with pending_events=analytics_events %}
-        {% if google_analytics_measurement_id %}
-            {% include "partials/google_analytics_events.html" with analytics_events=pending_events %}
-        {% endif %}
-        {% if meta_pixel_id %}
-            {% include "partials/meta_pixel_events.html" with analytics_events=pending_events %}
-        {% endif %}
-        {% if tiktok_pixel_id %}
-            {% include "partials/tiktok_pixel_events.html" with analytics_events=pending_events %}
-        {% endif %}
+    {% with analytics_events=analytics_events %}
+        {% page_parts "analytics_events" %}
     {% endwith %}
 {% endif %}

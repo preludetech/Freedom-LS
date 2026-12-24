@@ -850,12 +850,13 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
         page.goto(list_url)
         page.locator("a[aria-controls='quick-view']:visible").first.click()
         drawer.get_by_role("link", name="Open preview").click()
+        expect(page).to_have_url(re.compile(r"/__tabs/content\?linked_comment="))
+        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
 
     with no_console_errors(page):
         for viewport in QA_VIEWPORTS:
             page.set_viewport_size(viewport)
             follow_open_preview()
-            expect(page).to_have_url(re.compile(r"/__tabs/content\?linked_comment="))
             expect(card).to_be_in_viewport()
             expect(card).to_be_focused()
             expect(card).to_have_attribute("data-active", "")

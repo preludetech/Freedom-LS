@@ -8,9 +8,11 @@ class EducatorInterfaceConfig(AppConfig):
     verbose_name = "Educator interface"
 
     def ready(self) -> None:
+        from freedom_ls.base.analytics_events import register_pixel_free_namespace
         from freedom_ls.base.page_links import register_page_link
         from freedom_ls.base.page_parts import register_page_part
 
+        register_pixel_free_namespace("educator_interface")
         register_page_link("educator_page", "educator_interface:interface")
         register_page_part(
             "user_menu",

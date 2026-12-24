@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from django.apps import AppConfig, apps
+from django.apps import AppConfig
 from django.conf import settings
 from django.core.checks import CheckMessage, Error, Tags, Warning, register
 
@@ -109,9 +109,9 @@ def check_analytics_events_context_processor(
     Recording still fills the session, but partials/analytics_events.html reads
     an undefined variable as empty, so no event is ever emitted.
     """
-    from freedom_ls.base.analytics_events import PLATFORM_APPS
+    from freedom_ls.base.analytics_events import platform_app_installed
 
-    if not any(apps.is_installed(app) for app in PLATFORM_APPS):
+    if not platform_app_installed():
         return []
     for backend in settings.TEMPLATES:
         options = backend.get("OPTIONS", {})

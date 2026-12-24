@@ -5,7 +5,7 @@ import pytest
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, modify_settings, override_settings
-from django.urls import resolve
+from django.urls import ResolverMatch, resolve
 
 from freedom_ls.base.analytics_events import (
     EU_CONSENT_POLICY_COUNTRIES,
@@ -17,6 +17,7 @@ from freedom_ls.base.analytics_events import (
     pop_analytics_events,
     record_analytics_event,
     record_sign_up,
+    register_pixel_free_namespace,
     visitor_country,
 )
 
@@ -258,16 +259,36 @@ class TestAdPixelsAllowed:
             ("NO", "/", False),
             ("XX", "/", False),
             (None, "/", False),
-            ("ZA", "/educator/organisations/some-org/cohorts", False),
         ],
     )
     @override_settings(VISITOR_COUNTRY_HEADER="X-Visitor-Country")
-    def test_allowed_only_for_a_known_non_consent_policy_country_outside_educator_pages(
+    def test_allowed_only_for_a_known_non_consent_policy_country(
         self, country: str | None, path: str, expected: bool
     ) -> None:
         headers = {} if country is None else {"HTTP_X_VISITOR_COUNTRY": country}
         request = RequestFactory().get(path, **headers)
         request.resolver_match = resolve(path)
+
+        assert ad_pixels_allowed(request) is expected
+
+    @pytest.mark.parametrize(
+        ("namespace", "expected"),
+        [("test_pixel_free", False), ("test_with_pixels", True)],
+    )
+    @override_settings(VISITOR_COUNTRY_HEADER="X-Visitor-Country")
+    def test_a_registered_pixel_free_namespace_refuses_the_pixels(
+        self, namespace: str, expected: bool
+    ) -> None:
+        register_pixel_free_namespace("test_pixel_free")
+        request = RequestFactory().get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+        request.resolver_match = ResolverMatch(
+            lambda request: HttpResponse(),
+            (),
+            {},
+            url_name="page",
+            app_names=[namespace],
+            namespaces=[namespace],
+        )
 
         assert ad_pixels_allowed(request) is expected
 

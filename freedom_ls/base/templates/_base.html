@@ -106,18 +106,10 @@
         {% endif %}
         {% endcomment %}
         {% block google_analytics %}
-            {% if google_analytics_measurement_id %}
-                {% include "partials/google_analytics.html" %}
-            {% endif %}
+            {% page_parts "head_analytics" %}
         {% endblock google_analytics %}
 
-        {% if meta_pixel_id %}
-            {% include "partials/meta_pixel.html" %}
-        {% endif %}
-
-        {% if tiktok_pixel_id %}
-            {% include "partials/tiktok_pixel.html" %}
-        {% endif %}
+        {% page_parts "head_pixels" %}
 
     </head>
 
