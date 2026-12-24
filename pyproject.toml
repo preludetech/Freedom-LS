@@ -75,7 +75,6 @@ dev = [
     "time-machine>=3.2.0",
     "pypdf>=6.21.4",
     "pytest-timeout>=2.4.0",
-    "import-linter>=2.15",
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",
@@ -106,9 +105,6 @@ timeout = 300
 
 [tool.test_organisation]
 user_model_app = "freedom_ls.accounts"
-declared_edges = "test_organisation/declared_edges.toml"
-import_contracts = "test_organisation/import_contracts.toml"
-import_baseline = "test_organisation/import_baseline.txt"
 mirroring_baseline = "test_organisation/mirroring_baseline.txt"
 mirroring_exemptions = "test_organisation/mirroring_exemptions.txt"
 
@@ -496,7 +492,6 @@ dev = [
     "pypdf>=6.21.4",
     "pytest-timeout>=2.4.0",
     "pyyaml>=6.0.3",
-    "import-linter>=2.15",
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",

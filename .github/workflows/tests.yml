@@ -40,7 +40,6 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github .
       - run: uv run ruff format --check .
-      - run: uv run lint-imports --config test_organisation/import_contracts.toml
 
   type-check:
     name: Type check

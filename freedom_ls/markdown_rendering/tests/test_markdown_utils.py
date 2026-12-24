@@ -1074,8 +1074,8 @@ class _FakeContentInstance:
         return path
 
 
-# Local rather than shared with content_engine's component helpers: the
-# import contracts keep this app's tests off content_engine's test modules.
+# Local rather than shared with content_engine's component helpers: content_engine
+# sits above this app, and a test uses only its own app and the apps below it.
 def audio_file(file_path: str) -> File:
     file_obj: File = File.objects.create(
         file=file_path,

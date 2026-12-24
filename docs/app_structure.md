@@ -4,7 +4,7 @@ This file is the authoritative picture of inter-app dependencies in this project
 
 Treat it as the source of truth for what cross-app imports are allowed. Any implementation plan that introduces a new cross-app edge should be called out and approved before code is written.
 
-- **Solid arrows** — runtime imports (one app imports from another outside of tests), model relations by string label or to the user model, and declared edges.
+- **Solid arrows** — runtime imports (one app imports from another outside of tests) and model relations by string label or to the user model.
 - **Dashed arrows** — test-only imports (cross-app fixtures or helpers).
 - **No arrow** — no import relationship; treat these apps as independent.
 
@@ -70,7 +70,6 @@ flowchart TB
     audit_log --> base
     audit_log --> organisations
     audit_log --> site_aware_models
-    base --> learner_management
     base --> site_aware_models
     blog --> base
     blog --> content_engine
@@ -240,7 +239,6 @@ flowchart TB
     qa_helpers --> course_recommendations
     qa_helpers --> deadlines
     qa_helpers --> dev_tools
-    qa_helpers --> educator_interface
     qa_helpers --> form_engine
     qa_helpers --> learner_interface
     qa_helpers --> learner_management
@@ -297,6 +295,7 @@ flowchart TB
     api_admin -.-> accounts
     base -.-> accounts
     base -.-> content_engine
+    base -.-> learner_management
     base -.-> organisations
     base -.-> role_based_permissions
     comms -.-> content_engine
@@ -323,6 +322,7 @@ flowchart TB
     meta_pixel -.-> learner_management
     organisations -.-> accounts
     organisations -.-> role_based_permissions
+    qa_helpers -.-> educator_interface
     registration_rules -.-> comms
     registration_rules -.-> webhooks
     reports -.-> role_based_permissions
@@ -346,7 +346,7 @@ flowchart TB
 | api | base, site_aware_models | — |
 | api_admin | api, audit_log, site_aware_models | accounts |
 | audit_log | accounts, base, organisations, site_aware_models | — |
-| base | learner_management, site_aware_models | accounts, content_engine, organisations, role_based_permissions |
+| base | site_aware_models | accounts, content_engine, learner_management, organisations, role_based_permissions |
 | blog | base, content_engine | — |
 | comms | accounts, base, site_aware_models | content_engine, learner_management, organisations, role_based_permissions |
 | content_base | markdown_rendering, site_aware_models | — |
@@ -374,7 +374,7 @@ flowchart TB
 | messaging_policy | accounts, audit_log, base, comms, educator_interface, learner_management, organisations, role_based_permissions, site_aware_models | — |
 | meta_pixel | base | accounts, content_engine, learner_management |
 | organisations | base, site_aware_models | accounts, role_based_permissions |
-| qa_helpers | accounts, audit_log, base, comms, content_base, content_comments, content_engine, course_applications, course_recommendations, deadlines, dev_tools, educator_interface, form_engine, learner_interface, learner_management, learner_progress, messaging_policy, organisations, reports, role_based_permissions, site_aware_models, webhooks | — |
+| qa_helpers | accounts, audit_log, base, comms, content_base, content_comments, content_engine, course_applications, course_recommendations, deadlines, dev_tools, form_engine, learner_interface, learner_management, learner_progress, messaging_policy, organisations, reports, role_based_permissions, site_aware_models, webhooks | educator_interface |
 | referral_tracking | accounts, api, audit_log, base, site_aware_models | — |
 | registration_rules | accounts, audit_log, base, content_engine, course_recommendations, hr_attributes, learner_management, learner_progress, organisations, site_aware_models | comms, webhooks |
 | reports | accounts, audit_log, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |
@@ -387,6 +387,6 @@ flowchart TB
 
 ## Legend
 
-- `A --> B` — `A` imports from `B` at runtime, has a model relation to `B` by string label or the user model, or declares the edge in `declared_edges.toml`.
+- `A --> B` — `A` imports from `B` at runtime, or has a model relation to `B` by string label or the user model.
 - `A -.-> B` — `A` imports from `B` only in test code (tests, conftest, factories).
 - Apps with no edges are self-contained.

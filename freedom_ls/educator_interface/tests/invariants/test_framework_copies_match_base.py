@@ -29,8 +29,8 @@ def _load_module_from_path(name: str, path: Path) -> ModuleType:
 
 
 def _app_module_path(package: str, module: str) -> Path:
-    """The file of `package.module`, found without importing it, so this app gains no
-    dependency the import contracts forbid."""
+    """The file of `package.module`, found without importing it, so these tests use no
+    app that this app does not depend on."""
     spec = importlib.util.find_spec(package)
     assert spec is not None
     assert spec.submodule_search_locations is not None
