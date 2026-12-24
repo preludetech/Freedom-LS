@@ -8,4 +8,15 @@ class CommsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        from freedom_ls.base.page_parts import register_page_part
         from freedom_ls.comms import checks  # noqa: F401
+
+        register_page_part(
+            "head_scripts", "comms/partials/shell_script.html", 10, app=self.name
+        )
+        register_page_part(
+            "header_signed_in",
+            "comms/partials/shell_header_buttons.html",
+            10,
+            app=self.name,
+        )

@@ -12,9 +12,9 @@ source_files:
   - freedom_ls/accounts/forms.py
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/accounts/utils.py
-  - freedom_ls/base/templates/account/signup.html
+  - freedom_ls/accounts/templates/account/signup.html
   - freedom_ls/base/templates/partials/password_rules.html
-  - freedom_ls/base/templates/account/login.html
+  - freedom_ls/accounts/templates/account/login.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
 captured: 4a6d767e7

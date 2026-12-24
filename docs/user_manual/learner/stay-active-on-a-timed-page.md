@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/presence_clock.html
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
-  - freedom_ls/base/templates/account/login.html
+  - freedom_ls/accounts/templates/account/login.html
   - freedom_ls/base/templates/partials/messages.html
 captured: 297d14c5f
 ---

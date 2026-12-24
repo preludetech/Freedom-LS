@@ -1,0 +1,5 @@
+{% if can_access_educator_interface %}
+    <c-button dropdown="true" href="{% url 'educator_interface:root' %}">
+        Educator Interface
+    </c-button>
+{% endif %}

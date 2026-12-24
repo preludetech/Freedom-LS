@@ -13,8 +13,8 @@ source_files:
   - freedom_ls/accounts/templates/accounts/lockout.html
   - freedom_ls/accounts/templates/accounts/widgets/show_hide_password.html
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
-  - freedom_ls/base/templates/account/signup.html
-  - freedom_ls/base/templates/account/login.html
+  - freedom_ls/accounts/templates/account/signup.html
+  - freedom_ls/accounts/templates/account/login.html
   - freedom_ls/base/templates/partials/password_rules.html
 captured: 4a6d767e7
 ---

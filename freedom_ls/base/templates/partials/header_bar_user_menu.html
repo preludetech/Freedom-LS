@@ -1,4 +1,5 @@
 {# djlint:off H037 H026 H021 #}
+{% load page_tags %}
 <c-dropdown-menu trigger_class="inline-flex size-11 items-center justify-center md:size-10 cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2"
                  aria_label=""
                  menu_label="User menu"
@@ -7,14 +8,7 @@
         {% include "partials/header_avatar.html" with avatar_user=user %}
     </c-slot>
 
-    <c-button dropdown="true" href="{% url 'accounts:account_profile' %}">
-        Account
-    </c-button>
-    {% if can_access_educator_interface %}
-        <c-button dropdown="true" href="{% url 'educator_interface:root' %}">
-            Educator Interface
-        </c-button>
-    {% endif %}
+    {% page_parts "user_menu" %}
     {% if user.is_staff %}
         <c-button dropdown="true" href="{% url 'admin:index' %}" hx-boost="false">
             Admin Panel

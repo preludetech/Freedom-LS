@@ -9,5 +9,12 @@ class EducatorInterfaceConfig(AppConfig):
 
     def ready(self) -> None:
         from freedom_ls.base.page_links import register_page_link
+        from freedom_ls.base.page_parts import register_page_part
 
         register_page_link("educator_page", "educator_interface:interface")
+        register_page_part(
+            "user_menu",
+            "educator_interface/partials/shell_user_menu_item.html",
+            20,
+            app=self.name,
+        )

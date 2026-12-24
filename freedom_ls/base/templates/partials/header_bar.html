@@ -1,5 +1,5 @@
 {% load static %}
-{% load comms_tags %}
+{% load page_tags %}
 {% comment %}
 The sticky header is a stacking context capped below the quick view, so a menu
 inside it can never paint above the quick view. The header menus are popovers
@@ -67,12 +67,11 @@ inside the header's stacking context.
     <nav class="flex-shrink-0 ml-2 sm:ml-4">
         {% if user.is_authenticated %}
             <div class="flex items-center gap-2">
-                {% messages_button %}
-                {% notification_bell %}
+                {% page_parts "header_signed_in" %}
                 {% include "partials/header_bar_user_menu.html" %}
             </div>
         {% else %}
-            {% include "partials/login_prompt.html" %}
+            {% page_parts "header_signed_out" %}
         {% endif %}
     </nav>
 </header>

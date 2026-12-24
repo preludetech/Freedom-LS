@@ -9,8 +9,8 @@ url_paths:
   - /accounts/password/reset/key/<id>/
 source_files:
   - config/settings_base.py
-  - freedom_ls/base/templates/account/login.html
-  - freedom_ls/base/templates/account/password_reset_from_key.html
+  - freedom_ls/accounts/templates/account/login.html
+  - freedom_ls/accounts/templates/account/password_reset_from_key.html
   - freedom_ls/base/templates/partials/password_rules.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt

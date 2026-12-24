@@ -1,8 +1,10 @@
 import pytest
 
+from django.conf import LazySettings
 from django.template import Context, Template
 
 from freedom_ls.base.page_links import register_page_link
+from freedom_ls.base.page_parts import register_page_part
 
 pytestmark = pytest.mark.urls("freedom_ls.base.tests.page_link_urls")
 
@@ -26,3 +28,52 @@ def test_tag_is_empty_for_a_name_with_no_page(name: str) -> None:
     html = render(f"{{% page_link '{name}' as url %}}[{{{{ url }}}}]")
 
     assert html == "[]"
+
+
+@pytest.fixture
+def part_templates(settings: LazySettings) -> None:
+    """Serve throwaway part templates from memory."""
+    templates = {
+        "test_greeting.html": "<b>{{ who }}</b>",
+        "test_alias.html": "{% with 'x' as unused %}[{{ who }}]{% endwith %}",
+        "test_setter.html": "{% firstof who as leaked %}",
+        "test_reader.html": "({{ leaked }})",
+    }
+    settings.TEMPLATES = [
+        {
+            "BACKEND": "django.template.backends.django.DjangoTemplates",
+            "OPTIONS": {
+                "loaders": [("django.template.loaders.locmem.Loader", templates)],
+                "libraries": {"page_tags": "freedom_ls.base.templatetags.page_tags"},
+            },
+        }
+    ]
+
+
+def register_parts(place: str, *template_names: str) -> None:
+    for order, name in enumerate(template_names):
+        register_page_part(place, name, order, app="freedom_ls.base")
+
+
+def test_parts_render_in_order_with_the_context_of_the_page(
+    part_templates: None,
+) -> None:
+    register_parts("test_tag_order", "test_greeting.html", "test_alias.html")
+
+    source = "{% load page_tags %}{% page_parts 'test_tag_order' %}"
+    html = Template(source).render(Context({"who": "<Ada>"}))
+
+    assert html == "<b>&lt;Ada&gt;</b>[&lt;Ada&gt;]"
+
+
+def test_a_variable_a_part_sets_stays_in_that_part(part_templates: None) -> None:
+    register_parts("test_tag_scope", "test_setter.html", "test_reader.html")
+
+    source = "{% load page_tags %}{% page_parts 'test_tag_scope' %}{{ leaked }}"
+    html = Template(source).render(Context({"who": "Ada"}))
+
+    assert html == "()"
+
+
+def test_unknown_place_renders_nothing() -> None:
+    assert render("[{% page_parts 'test_tag_nowhere' %}]") == "[]"

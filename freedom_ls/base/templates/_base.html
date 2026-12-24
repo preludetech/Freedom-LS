@@ -1,6 +1,7 @@
 {% load static %}
 {% load i18n %}
 {% load base_tags %}
+{% load page_tags %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -72,7 +73,7 @@
                 src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.15.8/dist/cdn.min.js"></script>
         <script defer src="{% static 'panel_framework/js/shell-components.js' %}"></script>
         <script defer src="{% static 'base/js/alpine-components.js' %}"></script>
-        <script defer src="{% static 'comms/js/alpine-components.js' %}"></script>
+        {% page_parts "head_scripts" %}
         {% block alpine_components %}
         {% endblock alpine_components %}
         <script defer
@@ -124,11 +125,10 @@
     A full-height flex column with a growing <main> keeps the footer at the
     bottom of the viewport on pages shorter than the screen.
     {% endcomment %}
-    {% url "accounts:csrf_token" as csrf_token_url %}
     <body class="min-h-dvh flex flex-col"
           hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
           data-page-user="{{ request.user.pk|default_if_none:'' }}"
-          data-csrf-token-url="{{ csrf_token_url }}">
+          {% page_parts "body_attributes" %}>
 
         {% block header %}
             {% include "partials/header_bar.html" %}

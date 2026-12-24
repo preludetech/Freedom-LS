@@ -123,6 +123,10 @@ EDUCATOR_TEMPLATES_ROOT: Path = (
 # Signup pages, outside the panel framework: they draw their own field errors.
 ACCOUNTS_ALERT_OWNERS = frozenset(
     {
+        "account/login.html",
+        "account/password_reset_from_key.html",
+        "account/password_set.html",
+        "account/signup.html",
         "accounts/complete_registration.html",
         "cotton/consent-checkboxes.html",
     }
