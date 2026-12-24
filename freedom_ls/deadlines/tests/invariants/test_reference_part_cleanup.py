@@ -151,7 +151,8 @@ def test_moving_a_part_to_reference_deletes_the_deadlines_on_its_placement_only(
     assert _deadline_counts(_SECOND_COURSE_UUID) == (1, 1, 1)
     assert (
         "Deleted with it: 1 cohort deadline override(s), "
-        "1 learner deadline override(s), 1 deadline extension(s)"
+        "1 learner deadline override(s), 1 deadline extension(s), "
+        "0 part child due date(s)."
     ) in capsys.readouterr().out
 
 
@@ -178,5 +179,28 @@ def test_moving_a_part_to_reference_deletes_the_courses_deadlines_on_its_topics(
     assert _part_topic_deadline_counts(_SECOND_COURSE_UUID) == (1, 1, 1)
     assert (
         "Deleted with it: 1 cohort deadline override(s), "
-        "1 learner deadline override(s), 1 deadline extension(s)"
+        "1 learner deadline override(s), 1 deadline extension(s), "
+        "0 part child due date(s)."
+    ) in capsys.readouterr().out
+
+
+@pytest.mark.django_db
+def test_the_report_counts_zero_for_a_deadline_kind_the_placement_does_not_have(
+    site: Site, mock_site_context: Site, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        course_dir = Path(tmpdir) / "course"
+        _write_course(course_dir, _FIRST_COURSE_UUID, reference=False)
+        save_content_to_db(course_dir, site.name)
+        _put_deadlines_on_placement(_FIRST_COURSE_UUID)
+        DeadlineExtension.objects.all().delete()
+        capsys.readouterr()
+
+        _write_course(course_dir, _FIRST_COURSE_UUID, reference=True)
+        save_content_to_db(course_dir, site.name)
+
+    assert (
+        "Deleted with it: 1 cohort deadline override(s), "
+        "1 learner deadline override(s), 0 deadline extension(s), "
+        "0 part child due date(s)."
     ) in capsys.readouterr().out

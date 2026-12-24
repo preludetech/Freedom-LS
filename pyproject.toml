@@ -222,7 +222,6 @@ known_breaches = [
     "conftest.py -> deadlines",
     "conftest.py -> organisations",
     "conftest.py -> registration_rules",
-    "content_engine/management/commands/content_save.py -> deadlines",
     "content_engine/models/articles.py -> blog",
     "content_engine/templates/cotton/article-card.html -> blog",
     "content_engine/templates/cotton/article-link.html -> blog",

@@ -95,6 +95,7 @@ from freedom_ls.content_engine.moved_children import (
     carry_placement_due_dates,
     moved_children,
 )
+from freedom_ls.content_engine.placement_report import report_nouns
 from freedom_ls.content_engine.prices import KIND_FIELDS
 from freedom_ls.content_engine.retirable import RETIRABLE_MODELS
 from freedom_ls.content_engine.schema import Child, CourseCategories
@@ -1278,18 +1279,6 @@ def _sync_section_rows[Row: (FormQuestionTopic, FormQuestionCoursePart)](
     )
 
 
-# What deleting a part placement takes with it, as Django's collector labels it, and how
-# the report names it: the placement's own cascades plus what part_placement_removed
-# receivers report. Labels, not imports: the deadline models live in an app that depends
-# on this one.
-_PLACEMENT_CASCADES = (
-    ("freedom_ls_deadlines.CohortDeadlineOverride", "cohort deadline override(s)"),
-    ("freedom_ls_deadlines.LearnerDeadlineOverride", "learner deadline override(s)"),
-    ("freedom_ls_deadlines.DeadlineExtension", "deadline extension(s)"),
-    ("freedom_ls_content_engine.CoursePartChildDueDate", "part child due date(s)"),
-)
-
-
 def remove_part_placement(site: Site, course: Course, part: CoursePart) -> str | None:
     """Delete this course's placement of a part it now lists as reference material, and
     say what went with it. None when the course did not place the part."""
@@ -1309,7 +1298,7 @@ def remove_part_placement(site: Site, course: Course, part: CoursePart) -> str |
         if response:
             deleted_by_label.update(response)
     counts = ", ".join(
-        f"{deleted_by_label[label]} {noun}" for label, noun in _PLACEMENT_CASCADES
+        f"{deleted_by_label[label]} {noun}" for label, noun in report_nouns()
     )
     return (
         f"Removed part placement: {course.file_path} no longer places {part.file_path} "

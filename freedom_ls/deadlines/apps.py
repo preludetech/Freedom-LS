@@ -8,4 +8,16 @@ class DeadlinesConfig(AppConfig):
     verbose_name = "Deadlines"
 
     def ready(self) -> None:
+        from freedom_ls.content_engine.placement_report import register_report_noun
         from freedom_ls.deadlines import checks, signals  # noqa: F401
+
+        register_report_noun(
+            "freedom_ls_deadlines.CohortDeadlineOverride", "cohort deadline override(s)"
+        )
+        register_report_noun(
+            "freedom_ls_deadlines.LearnerDeadlineOverride",
+            "learner deadline override(s)",
+        )
+        register_report_noun(
+            "freedom_ls_deadlines.DeadlineExtension", "deadline extension(s)"
+        )

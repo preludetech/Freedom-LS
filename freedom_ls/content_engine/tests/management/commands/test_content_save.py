@@ -5030,7 +5030,6 @@ def test_moving_a_part_to_reference_reports_the_course_part_and_counts(
     output = capsys.readouterr().out
     assert "Removed part placement: course.md no longer places part/part.yaml" in output
     assert "1 part child due date(s)" in output
-    assert "0 deadline extension(s)" in output
 
 
 @pytest.mark.django_db
