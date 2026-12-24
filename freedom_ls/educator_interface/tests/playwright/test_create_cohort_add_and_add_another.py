@@ -1,9 +1,12 @@
 """The Create cohort dialog, in one flow.
 
-Proves: the footer's actions sit at the right edge at 375px, and still do on
-a page narrow enough to wrap the footer; on
-desktop "Add and add another" keeps the dialog open with an empty field, and
-"Add" opens the last cohort's page while the first cohort exists."""
+Proves: on a phone no control on the cohorts page or in the dialog is under
+44px to the touch, and the dialog footer's buttons keep their desktop look
+(under 40px tall) with hit areas that do not overlap; the footer's actions sit
+at the right edge at 375px, and still do on a page narrow enough to wrap the
+footer; on desktop the footer's buttons are full height, "Add and add another"
+keeps the dialog open with an empty field, and "Add" opens the last cohort's
+page while the first cohort exists."""
 
 from __future__ import annotations
 
@@ -15,10 +18,13 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
+from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.playwright_helpers import assert_no_horizontal_overflow
 
-from .helpers import interface_url
+from .helpers import BUTTON_HEIGHT, HIT_AREA_SPAN, SMALLEST_CONTROL, interface_url
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -44,33 +50,31 @@ def _assert_add_at_right_edge(footer: Locator, add: Locator, where: str) -> None
     )
 
 
-def test_create_cohort_dialog_flow(
-    live_server: LiveServer,
-    educator_logged_in_page: Page,
-    educator_user: AbstractBaseUser,
-) -> None:
-    page = educator_logged_in_page
-    organisation = OrganisationFactory()
-    educator_user.is_superuser = True
-    educator_user.save()
-    cohorts_url = interface_url(live_server, organisation.slug, "cohorts")
+def _assert_footer_buttons_are_small_with_tall_hit_areas(footer: Locator) -> None:
+    buttons = footer.get_by_role("button")
+    count = buttons.count()
+    assert count >= 2, f"375px: expected at least two footer buttons, found {count}"
+    for index in range(count):
+        button = buttons.nth(index)
+        assert button.evaluate(BUTTON_HEIGHT) < 40, (
+            "375px: dialog footer button not small"
+        )
+        top, bottom, _, _ = button.evaluate(HIT_AREA_SPAN)
+        assert bottom - top >= 44, "375px: dialog footer button hit area under 44px"
+    first_span = buttons.nth(0).evaluate(HIT_AREA_SPAN)
+    last_span = buttons.nth(count - 1).evaluate(HIT_AREA_SPAN)
+    assert first_span[3] <= last_span[2], "375px: dialog footer hit areas overlap"
 
-    # Once the footer wraps, its actions row must still end at the right edge.
-    # The actions wrapper was once only as wide as its content, so its right
-    # alignment did nothing on its own row below Cancel.
-    #
-    # Below sm the dialog is a bottom sheet that slides up. Reduced motion
-    # turns the slide off, so every box is read on a sheet that has stopped.
-    page.emulate_media(reduced_motion="reduce")
-    page.set_viewport_size({"width": 375, "height": 812})
-    page.goto(cohorts_url)
-    page.get_by_role("link", name="Create cohort").first.click()
-    footer = page.locator("#app-modal [data-modal-footer]:visible")
-    expect(footer, "dialog footer not visible at 375px").to_be_visible()
+
+def _assert_footer_actions_stay_right_when_wrapped(page: Page, footer: Locator) -> None:
+    """Once the footer wraps, its actions row must still end at the right edge.
+
+    The actions wrapper was once only as wide as its content, so its right
+    alignment did nothing on its own row below Cancel.
+    """
     add = footer.get_by_role("button", name="Add", exact=True)
     add_another = footer.get_by_role("button", name="Add and add another")
     cancel = footer.get_by_role("button", name="Cancel")
-
     _assert_add_at_right_edge(footer, add, "at 375px")
 
     # The buttons fit on one row at 375px, so narrow the page to just under
@@ -87,16 +91,44 @@ def test_create_cohort_dialog_flow(
         "the footer should wrap when it is narrower than its buttons"
     )
     _assert_add_at_right_edge(footer, add, "when wrapped")
-    cancel.click()
+
+
+def _assert_dialog_suits_a_phone(page: Page) -> None:
+    """Opens the dialog from the cohorts page, and leaves it closed."""
+    # Below sm the dialog is a bottom sheet that slides up. Reduced motion
+    # turns the slide off, so every box is read on a sheet that has stopped.
+    page.emulate_media(reduced_motion="reduce")
+    assert page.evaluate(SMALLEST_CONTROL) == [], (
+        "375px: cohorts page has a small control"
+    )
+    page.get_by_role("link", name="Create cohort").first.click()
+    footer = page.locator("#app-modal [data-modal-footer]:visible")
+    expect(footer, "dialog footer not visible at 375px").to_be_visible()
+    assert page.evaluate(SMALLEST_CONTROL) == [], (
+        "375px: create dialog has a small control"
+    )
+    _assert_footer_buttons_are_small_with_tall_hit_areas(footer)
+    assert_no_horizontal_overflow(page)
+    _assert_footer_actions_stay_right_when_wrapped(page, footer)
+    footer.get_by_role("button", name="Cancel").click()
     expect(
         page.locator("#app-modal"), "dialog still open after Cancel"
     ).not_to_be_visible()
-
     page.emulate_media(reduced_motion="no-preference")
-    page.set_viewport_size({"width": 1280, "height": 900})
-    page.goto(cohorts_url)
+
+
+def _add_two_cohorts(page: Page) -> None:
+    """On desktop, with "Add and add another" and then "Add"."""
     page.get_by_role("link", name="Create cohort").first.click()
     dialog = page.locator("#app-modal")
+    cancel = dialog.locator("[data-modal-footer]:visible").get_by_role(
+        "button", name="Cancel"
+    )
+    expect(cancel, "desktop: dialog footer not visible").to_be_visible()
+    assert round(cancel.evaluate(BUTTON_HEIGHT)) >= 40, (
+        "desktop: dialog footer button shrank above md"
+    )
+
     dialog.get_by_label("Name").fill("First Cohort")
     dialog.get_by_role("button", name="Add and add another").click()
 
@@ -107,6 +139,25 @@ def test_create_cohort_dialog_flow(
 
     dialog.get_by_label("Name").fill("Second Cohort")
     dialog.get_by_role("button", name="Add", exact=True).click()
+
+
+def test_create_cohort_dialog_flow(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory()
+    # An existing cohort gives the list page a row and its controls.
+    CohortFactory(organisation=organisation, name="Alpha Cohort")
+    assign_object_role(educator_user, organisation, "organisation_admin")
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(interface_url(live_server, organisation.slug, "cohorts"))
+    _assert_dialog_suits_a_phone(page)
+
+    page.set_viewport_size({"width": 1280, "height": 900})
+    _add_two_cohorts(page)
 
     expect(page.locator("#instance-title")).to_have_text("Second Cohort")
     second = Cohort.objects.get(organisation=organisation, name="Second Cohort")
