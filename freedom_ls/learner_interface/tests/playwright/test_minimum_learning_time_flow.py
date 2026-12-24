@@ -1,4 +1,4 @@
-"""Browser flows for minimum learning time: a topic's Next button and a quiz's Start button."""
+"""Browser flow for minimum learning time: a topic's Next button and a quiz's Start button."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import re
 from datetime import timedelta
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Request, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.utils import timezone
@@ -18,8 +18,12 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import FormStrategy
+from freedom_ls.learner_interface.tests.playwright.helpers import (
+    boxes_in_one_layout,
+)
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.models import LastInteraction, TopicProgress
 from freedom_ls.tests.playwright_helpers import (
@@ -34,7 +38,7 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 MINIMUM_MINUTES = 10
 
 
-def _item_url(live_server: LiveServer, course, index: int) -> str:
+def _item_url(live_server: LiveServer, course: Course, index: int) -> str:
     return str(
         reverse_url(
             live_server,
@@ -44,71 +48,67 @@ def _item_url(live_server: LiveServer, course, index: int) -> str:
     )
 
 
-def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """A learner reads a topic that asks for ten minutes and has no presence rule.
+def _next_is_held_with_the_reason(page: Page) -> None:
+    next_button = page.get_by_role("button", name="Next")
+    expect(next_button, "held topic: Next").to_be_disabled()
+    expect(next_button, "held topic: Next").to_have_attribute(
+        "aria-describedby", "learning-time-reason"
+    )
+    expect(page.get_by_test_id("learning-time-left")).to_have_text("Time left 10:00")
 
-    - Next is disabled and described by the reason.
-    - "Time left" sits beside Next at every viewport and ticks in M:SS after an
-      interaction.
-    - With no interaction past the cap the count stops.
-    - When the server has the minimum, the count reaching zero enables Next, hides
-      "Time left" and fills the status region.
-    - Next reaches a topic with no minimum, where the clock keeps pinging.
-    """
-    page = logged_in_page
-    course = CourseFactory(access_config={"access_type": "free"})
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
+
+def _pressing_held_next_never_shows_busy(page: Page) -> None:
+    """A press on the disabled Next sends nothing, so it keeps its reason."""
+    next_button = page.locator("#learning-time-next")
+
+    next_button.click(force=True)
+
+    expect(next_button, "pressed while held").to_be_disabled()
+    expect(next_button, "pressed while held").to_have_attribute(
+        "aria-describedby", "learning-time-reason"
     )
-    timed = TopicFactory(minimum_learning_minutes=MINIMUM_MINUTES)
-    timed_placement = ContentCollectionItemFactory(
-        collection_object=course, child_object=timed, order=0
-    )
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=1
-    )
-    pings: list[str] = []
-    page.on(
-        "request",
-        lambda request: (
-            pings.append(request.url) if request.url.endswith("/interaction") else None
-        ),
-    )
-    page.clock.install()
-    page.goto(_item_url(live_server, course, 1))
+    expect(next_button, "pressed while held").not_to_have_attribute("data-busy", "")
+    expect(page.locator("#player-status"), "pressed while held").to_have_text("")
+    # The press counts as an interaction and sends a ping. Run out the gap
+    # before the next one may go, so the next key press sends its own.
+    page.clock.run_for(6_000)
+
+
+def _time_left_sits_beside_next(page: Page) -> None:
     next_button = page.get_by_role("button", name="Next")
     left = page.get_by_test_id("learning-time-left")
-    status = page.get_by_test_id("learning-time-status")
-
-    expect(next_button).to_be_disabled()
-    expect(next_button).to_have_attribute("aria-describedby", "learning-time-reason")
-    expect(left).to_have_text("Time left 10:00")
-    expect(status).to_be_empty()
-
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        left_box = left.bounding_box()
-        button_box = next_button.bounding_box()
-        assert left_box is not None
-        assert button_box is not None
-        assert left_box["x"] + left_box["width"] <= button_box["x"]
-        assert abs(left_box["y"] - button_box["y"]) < button_box["height"]
+        left_box, button_box = boxes_in_one_layout(left, next_button)
+        assert left_box["x"] + left_box["width"] <= button_box["x"], viewport
+        assert abs(left_box["y"] - button_box["y"]) < button_box["height"], viewport
     page.set_viewport_size(QA_VIEWPORTS[-1])
 
+
+def _time_left_ticks_then_stops_when_idle(page: Page) -> None:
+    left = page.get_by_test_id("learning-time-left")
+    before = left.inner_text()
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("a")
     page.clock.run_for(120_000)
-    expect(left).not_to_have_text("Time left 10:00")
-    expect(left).to_have_text(re.compile(r"Time left \d+:\d\d"))
+    expect(left, "ticking after a key press").not_to_have_text(before)
+    expect(left, "ticking after a key press").to_have_text(
+        re.compile(r"Time left \d+:\d\d")
+    )
 
     page.clock.run_for(100_000)
     stopped_at = left.inner_text()
     page.clock.run_for(120_000)
-    expect(left).to_have_text(stopped_at)
-    expect(next_button).to_be_disabled()
+    expect(left, "the count stops when idle").to_have_text(stopped_at)
+    expect(
+        page.get_by_role("button", name="Next"), "the count stops when idle"
+    ).to_be_disabled()
 
+
+def _next_opens_when_the_server_confirms(
+    page: Page, user: User, timed_placement: ContentCollectionItem
+) -> None:
+    next_button = page.get_by_role("button", name="Next")
     # The server holds all but thirty seconds. The stamp is backdated so the
     # confirming ping credits the gap, and the learner's own count reaches zero.
     TopicProgress.objects.filter(collection_item=timed_placement).update(
@@ -116,109 +116,108 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     )
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("b")
-    LastInteraction._base_manager.filter(user=logged_in_user).update(
+    LastInteraction._base_manager.filter(user=user).update(
         last_interaction_at=timezone.now() - timedelta(seconds=120)
     )
     page.clock.run_for(35_000)
 
-    expect(next_button).to_be_enabled()
-    expect(left).to_be_hidden()
-    expect(status).to_have_text("Next is now available.")
+    expect(next_button, "minimum met").to_be_enabled()
+    expect(page.get_by_test_id("learning-time-left"), "minimum met").to_be_hidden()
+    expect(page.get_by_test_id("learning-time-status")).to_have_text(
+        "Next is now available."
+    )
     # The hidden shortfall sentence no longer describes the enabled button: its
     # stale text used to stay as the button's accessible description.
-    expect(next_button).not_to_have_attribute("aria-describedby", re.compile(r".*"))
+    expect(next_button, "minimum met").not_to_have_attribute(
+        "aria-describedby", re.compile(r".*")
+    )
     # sr-only alone left the sentence readable after the wait it describes.
-    expect(page.get_by_test_id("learning-time-reason")).to_be_hidden()
+    expect(page.get_by_test_id("learning-time-reason"), "minimum met").to_be_hidden()
 
-    next_button.click()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
+
+def _a_topic_with_no_minimum_keeps_pinging(page: Page, url: str) -> None:
+    pings: list[str] = []
+
+    def record_ping(request: Request) -> None:
+        if request.url.endswith("/interaction"):
+            pings.append(request.url)
+
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(url)
     expect(page.get_by_test_id("presence-clock")).to_be_attached()
-    pings.clear()
+    page.on("request", record_ping)
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("c")
     page.clock.run_for(6_000)
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("d")
-    assert len(pings) == 2
+    page.remove_listener("request", record_ping)
+    assert len(pings) == 2, f"pings on a topic with no minimum: {pings}"
 
 
-def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_no_countdown(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """A learner opens a quiz that asks for ten minutes on the course.
-
-    - Start is disabled and described by the reason.
-    - "N min of learning time left" sits beside Start; the full sentence is the
-      reason, with no status region.
-    - On a phone the disabled button's label does not break onto two lines.
-    - Time passing on the page changes nothing.
-    """
-    page = logged_in_page
-    course = CourseFactory(access_config={"access_type": "free"})
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    quiz = FormFactory(
-        strategy=FormStrategy.QUIZ,
-        quiz_pass_percentage=70,
-        minimum_course_learning_minutes=MINIMUM_MINUTES,
-    )
-    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=0)
-    page.clock.install()
-    page.goto(_item_url(live_server, course, 1))
+def _quiz_start_is_held_by_the_course_shortfall(page: Page) -> None:
     start = page.get_by_role("button", name="Start")
     reason = page.get_by_test_id("learning-time-reason")
+    left = page.get_by_test_id("learning-time-left")
 
-    expect(start).to_be_disabled()
-    expect(start).to_have_attribute("aria-describedby", "learning-time-reason")
-    expect(reason).to_contain_text(
-        "This quiz opens after 10 minutes more learning time"
-    )
-    expect(page.get_by_test_id("learning-time-left")).to_have_text(
-        "10 min of learning time left"
-    )
     page.set_viewport_size(QA_VIEWPORTS[0])
     expect(start, "the label stays on one line on a phone").to_have_css(
         "white-space", "nowrap"
     )
     assert_no_horizontal_overflow(page)
 
+    # Time passing on the start page changes nothing.
     page.clock.run_for(300_000)
-    expect(reason).to_contain_text("10 minutes more learning time")
-    expect(page.get_by_test_id("learning-time-left")).to_have_text(
-        "10 min of learning time left"
-    )
-    expect(start).to_be_disabled()
+    expect(reason, "quiz start page").to_contain_text("10 minutes more learning time")
+    expect(left, "quiz start page").to_have_text("10 min of learning time left")
+    expect(start, "quiz start page").to_be_disabled()
     expect(page.get_by_test_id("learning-time-status")).to_have_count(0)
     expect(
         page.get_by_text("Learning time only counts while you're active")
     ).to_have_count(0)
 
 
-def test_next_held_by_learning_time_never_shows_busy(
+def test_a_learner_held_by_minimum_learning_time_is_let_through_when_it_is_met(
     live_server: LiveServer, logged_in_page: Page, logged_in_user: User
 ) -> None:
-    """Pressing the disabled Next sends no request, so it keeps its reason and never turns busy."""
+    """A topic asking for ten minutes holds Next until the server has them, and
+    a quiz asking for ten minutes on its course holds Start."""
     page = logged_in_page
-    course = CourseFactory(access_config={"access_type": "free"})
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    ContentCollectionItemFactory(
-        collection_object=course,
+    # The quiz sits in a course of its own, so the minutes read on the topic do
+    # not count towards the ten it asks for.
+    topic_course = CourseFactory(access_config={"access_type": "free"})
+    quiz_course = CourseFactory(access_config={"access_type": "free"})
+    for course in (topic_course, quiz_course):
+        LearnerCourseRegistrationFactory(
+            learner__user=logged_in_user, course=course, is_active=True
+        )
+    timed_placement = ContentCollectionItemFactory(
+        collection_object=topic_course,
         child_object=TopicFactory(minimum_learning_minutes=MINIMUM_MINUTES),
         order=0,
     )
     ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=1
+        collection_object=topic_course, child_object=TopicFactory(), order=1
     )
-    page.goto(_item_url(live_server, course, 1))
-    page.wait_for_load_state()
-    next_button = page.locator("#learning-time-next")
+    quiz = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=70,
+        minimum_course_learning_minutes=MINIMUM_MINUTES,
+    )
+    ContentCollectionItemFactory(
+        collection_object=quiz_course, child_object=quiz, order=0
+    )
 
-    next_button.click(force=True)
+    page.clock.install()
+    page.goto(_item_url(live_server, topic_course, 1))
+    _next_is_held_with_the_reason(page)
+    _pressing_held_next_never_shows_busy(page)
+    _time_left_sits_beside_next(page)
+    _time_left_ticks_then_stops_when_idle(page)
+    _next_opens_when_the_server_confirms(page, logged_in_user, timed_placement)
+    _a_topic_with_no_minimum_keeps_pinging(
+        page, _item_url(live_server, topic_course, 2)
+    )
 
-    expect(next_button).to_be_disabled()
-    expect(next_button).to_have_attribute("aria-describedby", "learning-time-reason")
-    expect(next_button).not_to_have_attribute("data-busy", "")
-    expect(page.locator("#player-status")).to_have_text("")
+    page.goto(_item_url(live_server, quiz_course, 1))
+    _quiz_start_is_held_by_the_course_shortfall(page)

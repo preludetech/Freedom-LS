@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
@@ -64,6 +64,21 @@ def continue_form(page: Page) -> None:
 def answer_multiple_choice_question(page: Page, option_text: str) -> None:
     """Select the option with this exact text by clicking its visible label."""
     page.get_by_text(option_text, exact=True).click()
+
+
+def boxes_in_one_layout(*locators: Locator) -> list[dict[str, float]]:
+    """The boxes of several elements, all read from one layout.
+
+    A viewport resize can still be landing when the page is next read, so boxes
+    read one call at a time may come from two different layouts.
+    """
+    handles = [locator.element_handle() for locator in locators]
+    boxes: list[dict[str, float]] = locators[0].page.evaluate(
+        "elements => elements.map(el => el.getBoundingClientRect().toJSON())",
+        handles,
+    )
+    assert all(box["width"] > 0 for box in boxes), f"an element is not drawn: {boxes}"
+    return boxes
 
 
 def click_next(page: Page) -> None:
