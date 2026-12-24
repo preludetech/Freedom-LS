@@ -404,6 +404,14 @@ def _policy(document: lxml.html.HtmlElement) -> dict[str, str]:
     }
 
 
+def _pause_notes(document: lxml.html.HtmlElement) -> list[str | None]:
+    """Which of the lines about staff pauses and the limit the page shows."""
+    return [
+        note.get("data-testid")
+        for note in document.cssselect("[data-testid^=pause-note-]")
+    ]
+
+
 def _paused_page(
     logged_in_client: Callable[[User], Client],
     role: str = "organisation_admin",
@@ -490,6 +498,24 @@ def test_the_pause_reason_is_hidden_from_a_viewer_without_change_deadlines(
 
     assert "Surgery" not in document.text_content()
     assert "Paused since" in _pause_line(document)
+    assert _pause_notes(document) == ["pause-note-staff"]
+
+
+def test_a_viewer_on_their_own_record_is_told_what_staff_can_do(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """Holding change_deadlines does not let anyone pause their own course past the
+    limit."""
+    organisation = OrganisationFactory()
+    user = cast(User, UserFactory(staff=True))
+    assign_object_role(user, organisation, "organisation_admin")
+    learner = cast(Learner, LearnerFactory(organisation=organisation, user=user))
+    record = _record(learner, CourseFactory())
+    client = logged_in_client(user)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert _pause_notes(document) == ["pause-note-staff"]
 
 
 def test_a_course_that_is_not_paused_says_so(
@@ -525,9 +551,7 @@ def test_the_policy_shows_the_limits_and_the_pauses_used(
         "Longest pause": "14 days",
         "Pauses used": "1",
     }
-    assert "Staff pauses count toward the limit but are not limited by it." in (
-        document.text_content()
-    )
+    assert _pause_notes(document) == ["pause-note-you"]
 
 
 def test_learners_may_not_pause_when_the_pause_count_has_no_limit(

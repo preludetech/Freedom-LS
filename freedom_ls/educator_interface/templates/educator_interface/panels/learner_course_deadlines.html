@@ -2,7 +2,8 @@
 
 {% comment %}
 The learner course page's pause state and policy. Context: pause (a PauseLine, or
-None when the course is not paused) and policy_rows (label and value pairs).
+None when the course is not paused), policy_rows (label and value pairs) and
+viewer_can_pause (whether the reader may pause this course past the learner's limit).
 {% endcomment %}
 {% block panel_body %}
     <div class="space-y-4">
@@ -21,6 +22,10 @@ None when the course is not paused) and policy_rows (label and value pairs).
                 <c-panel-definition-row :label="row.label">{{ row.value }}</c-panel-definition-row>
             {% endfor %}
         </c-panel-definition-list>
-        <p class="text-muted">Staff pauses count toward the limit but are not limited by it.</p>
+        {% if viewer_can_pause %}
+            <p class="text-muted" data-testid="pause-note-you">Pauses you add count towards the learner's limit. You can pause past it.</p>
+        {% else %}
+            <p class="text-muted" data-testid="pause-note-staff">Staff pauses count towards the learner's limit. Staff can pause past it.</p>
+        {% endif %}
     </div>
 {% endblock panel_body %}

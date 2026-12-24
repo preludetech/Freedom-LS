@@ -430,11 +430,13 @@ class LearnerCoursePausePanel(Panel):
     def get_context_data(self) -> dict[str, object]:
         record = cast(CourseProgress, self.instance)
         user = self.request.user
+        may_change = can(user, CHANGE_DEADLINES, record.learner)
         return {
             **super().get_context_data(),
             "pause": pause_line(
-                record_deadlines(self.ctx, record),
-                show_reason=can(user, CHANGE_DEADLINES, record.learner),
+                record_deadlines(self.ctx, record), show_reason=may_change
             ),
+            # Nobody pauses their own course past the limit, whatever they hold.
+            "viewer_can_pause": may_change and user.pk != record.learner.user_id,
             "policy_rows": policy_rows(record),
         }
