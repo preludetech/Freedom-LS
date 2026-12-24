@@ -22,6 +22,7 @@ from playwright.sync_api import (
     FloatRect,
     Locator,
     Page,
+    Request,
     Route,
     ViewportSize,
     expect,
@@ -172,43 +173,6 @@ def _detail_url(live_server: object, course: Course) -> str:
             kwargs={"course_slug": course.slug},
         )
     )
-
-
-# Records every htmx error event on the document, with whether the requesting
-# element is still attached and whether the outline target exists, so a failed
-# out-of-band swap says why it failed.
-HTMX_ERROR_RECORDER = """
-window.__htmxErrors = [];
-for (const type of [
-    "htmx:oobErrorNoTarget", "htmx:swapError", "htmx:targetError",
-    "htmx:responseError", "htmx:sendError", "htmx:onLoadError",
-]) {
-    document.addEventListener(type, (e) => {
-        const elt = e.detail && e.detail.elt;
-        window.__htmxErrors.push({
-            type: type,
-            lookedFor: e.detail && (e.detail.content ? e.detail.content.id : e.detail.target),
-            eltAttached: !!elt && document.contains(elt),
-            outlinePresent: !!document.getElementById("course-toc-region"),
-        });
-    });
-}
-"""
-
-
-def _outline_course(user: User) -> Course:
-    """A course of three plain topics the learner has registered on, none complete."""
-    course: Course = CourseFactory(title="Outline Course", slug="outline-course")
-    for order, title in enumerate(("Topic One", "Topic Two", "Topic Three")):
-        ContentCollectionItemFactory(
-            collection_object=course,
-            child_object=TopicFactory(
-                title=title, slug=title.lower().replace(" ", "-")
-            ),
-            order=order,
-        )
-    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
-    return course
 
 
 def _outline_row(outline: Locator, title: str) -> Locator:
@@ -879,142 +843,6 @@ def test_a_date_only_due_date_reads_as_its_calendar_date_in_another_browser_zone
     expect(due).to_have_text("15 Mar 2999")
 
 
-def test_desktop_outline_stays_viewport_height_after_reloading_a_scrolled_page(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """The outline used to grow to the page's height when a reload restored a scroll."""
-    page = logged_in_page
-    course = CourseFactory(title="Long Course", slug="long-course")
-    topic = TopicFactory(
-        title="Long Topic",
-        slug="long-topic",
-        content="\n\n".join(f"Paragraph {n} of the long topic." for n in range(300)),
-    )
-    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(_item_url(live_server, course, 1))
-    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-    page.wait_for_function("window.scrollY > 1000")
-    page.reload()
-    page.wait_for_function("window.scrollY > 1000")
-
-    outline = page.locator("dialog.side-panel-dialog").first
-    expect(outline).to_be_visible()
-    assert _box(outline)["height"] <= 1080
-    assert _box(outline)["y"] >= 0
-
-
-def test_desktop_outline_row_keeps_its_title_readable_beside_a_chip_and_date(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A row with an In progress chip and a date used to squeeze its title to one letter."""
-    page = logged_in_page
-    course = CourseFactory(title="Chip Course", slug="chip-course")
-    form = FormFactory(title="Knowledge Check")
-    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
-    ContentCollectionItemFactory(
-        collection_object=course,
-        child_object=TopicFactory(title="Intro Topic", slug="intro-topic"),
-        order=1,
-    )
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    set_due_date(course, form, due_date=date(2999, 1, 1))
-    form_attempt(course, logged_in_user, form)
-
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto(_item_url(live_server, course, 2))
-
-    outline = page.locator("dialog.side-panel-dialog").first
-    row = _outline_row(outline, "Knowledge Check")
-    expect(row.get_by_test_id("outline-row-in-progress")).to_be_visible()
-    expect(row.get_by_test_id("outline-row-date")).to_be_visible()
-    title = row.locator("span.truncate").filter(has_text="Knowledge Check")
-    assert _box(title)["width"] >= 100, _box(title)
-
-
-def _chip_row_course(logged_in_user: User) -> Course:
-    """A course whose first item is a started form with a deadline, so its outline row shows the chip and date."""
-    course: Course = CourseFactory.create(title="Wrap Course", slug="wrap-course")
-    form = FormFactory(title="Knowledge Check")
-    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
-    ContentCollectionItemFactory(
-        collection_object=course,
-        child_object=TopicFactory(title="Intro Topic", slug="intro-topic"),
-        order=1,
-    )
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    set_due_date(course, form, due_date=date(2999, 1, 1))
-    form_attempt(course, logged_in_user, form)
-    return course
-
-
-def _assert_number_and_icon_sit_beside_the_title(row: Locator) -> FloatRect:
-    title = _box(row.locator("span.truncate").filter(has_text="Knowledge Check"))
-    title_middle = title["y"] + title["height"] / 2
-    for part in (row.locator(".toc-counter"), row.locator("svg").first):
-        box = _box(part)
-        assert abs(box["y"] + box["height"] / 2 - title_middle) <= 3, (title, box)
-    return title
-
-
-# Stand-ins for a theme whose font and chip padding set the chip taller, or
-# wider, than FLS's own.
-TALL_CHIP = '[data-testid="outline-row-in-progress"] { padding-block: 0.5rem; }'
-WIDE_CHIP = '[data-testid="outline-row-in-progress"] { letter-spacing: 0.5em; }'
-
-
-def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_when_the_chip_wraps(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A chip wide enough to wrap under the title must not pull the number and icon down with it."""
-    page = logged_in_page
-    course = _chip_row_course(logged_in_user)
-
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto(_item_url(live_server, course, 2))
-    page.add_style_tag(content=TALL_CHIP + WIDE_CHIP)
-
-    outline = page.locator("dialog.side-panel-dialog").first
-    row = _outline_row(outline, "Knowledge Check")
-    title = _assert_number_and_icon_sit_beside_the_title(row)
-    chip = _box(row.get_by_test_id("outline-row-in-progress"))
-    assert chip["y"] >= title["y"] + title["height"], (title, chip)
-
-
-def test_desktop_outline_row_keeps_its_number_and_icon_beside_the_title_beside_a_tall_chip(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A chip taller than the title's line must not leave the number and icon above the title."""
-    page = logged_in_page
-    course = _chip_row_course(logged_in_user)
-
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(_item_url(live_server, course, 2))
-    page.add_style_tag(content=TALL_CHIP)
-
-    outline = page.locator("dialog.side-panel-dialog").first
-    row = _outline_row(outline, "Knowledge Check")
-    title = _assert_number_and_icon_sit_beside_the_title(row)
-    chip = _box(row.get_by_test_id("outline-row-in-progress"))
-    assert chip["y"] < title["y"] + title["height"], (title, chip)
-
-
 def test_learner_reads_reference_topics_from_the_mobile_outline(
     live_server: LiveServer,
     logged_in_page: Page,
@@ -1241,68 +1069,6 @@ def test_a_page_with_no_outline_takes_no_desktop_column_and_does_not_overflow(
                 "el => el.getBoundingClientRect().left"
                 " + parseFloat(getComputedStyle(el).paddingLeft)"
             )
-
-
-def test_mobile_outline_sheet_and_drawer_stay_within_the_viewport(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    organisation = OrganisationFactory(name="Acme Corp", logo=_logo_upload())
-    course = CourseFactory(title="Tall Course", slug="tall-course")
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user,
-        learner__organisation=organisation,
-        course=course,
-        is_active=True,
-    )
-    # Comfortably past 85vh at this viewport, so the clamp has to engage.
-    for order in range(20):
-        ContentCollectionItemFactory(
-            collection_object=course,
-            child_object=TopicFactory(
-                title=f"Topic {order:02d}", slug=f"topic-{order:02d}"
-            ),
-            order=order,
-        )
-
-    # A sheet taller than the screen clamps and scrolls rather than running off
-    # the top, taking the first thing in the panel with it.
-    viewport_height = 812
-    page.set_viewport_size({"width": 375, "height": viewport_height})
-    page.goto(_item_url(live_server, course, 1))
-    sheet = page.get_by_role("dialog", name="Course outline")
-    page.get_by_role("button", name="Open course outline").click()
-    expect(sheet).to_be_visible()
-    # The sheet slides up on open; measuring mid-flight reads a transient offset.
-    expect(sheet).to_have_css("transform", "none")
-    sheet_box = _box(sheet)
-    assert sheet_box["y"] >= 0
-    assert sheet_box["height"] <= viewport_height * 0.85 + 1
-    chip_box = _box(page.locator("#course-organisation-chip"))
-    assert chip_box["y"] >= 0
-    assert chip_box["y"] + chip_box["height"] <= viewport_height
-    # The overflow the clamp creates has somewhere to go.
-    assert page.locator(".side-panel-body").evaluate(
-        "el => el.scrollHeight > el.clientHeight"
-    )
-
-    # The drawer presentation caps at 24rem instead of taking 80% of the screen.
-    # No shipped page selects it, so the variant is switched on the element.
-    page.keyboard.press("Escape")
-    expect(sheet).to_be_hidden()
-    page.set_viewport_size({"width": 900, "height": 812})
-    dialog = page.locator(".side-panel-dialog")
-    dialog.evaluate("el => el.setAttribute('data-variant', 'side-drawer')")
-    page.get_by_role("button", name="Open course outline").click()
-    expect(dialog).to_be_visible()
-    expect(dialog).to_have_css("transform", "none")
-    assert dialog.evaluate("el => getComputedStyle(el).maxWidth") == "384px"
-    drawer_box = _box(dialog)
-    assert drawer_box["width"] <= 384
-    # It is the cap doing the work, not a narrow viewport.
-    assert drawer_box["width"] < 900 * 0.8
 
 
 @pytest.mark.skipif(
@@ -1656,68 +1422,301 @@ def test_previous_application_link_label_stays_on_one_line(
         assert_no_horizontal_overflow(page)
 
 
-def test_outline_follows_next_and_previous(
+def _long_page_course(user: User) -> Course:
+    """A completed topic far taller than a screen, then a started form with a
+    deadline, so the form's outline row shows the In progress chip and a date."""
+    course: Course = CourseFactory(title="Long Course", slug="long-course")
+    topic = TopicFactory(
+        title="Long Topic",
+        slug="long-topic",
+        content="\n\n".join(f"Paragraph {n} of the long topic." for n in range(300)),
+    )
+    form = FormFactory(title="Knowledge Check")
+    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
+    ContentCollectionItemFactory(collection_object=course, child_object=form, order=1)
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    topic_completion(course, user, topic, complete_time=timezone.now())
+    set_due_date(course, form, due_date=date(2999, 1, 1))
+    form_attempt(course, user, form)
+    return course
+
+
+# Stand-ins for a theme whose font and chip padding set the chip taller, or
+# wider, than FLS's own.
+TALL_CHIP = '[data-testid="outline-row-in-progress"] { padding-block: 0.5rem; }'
+WIDE_CHIP = '[data-testid="outline-row-in-progress"] { letter-spacing: 0.5em; }'
+
+
+def _desktop_outline_row(page: Page, title: str) -> Locator:
+    return _outline_row(page.locator("dialog.side-panel-dialog").first, title)
+
+
+def _assert_number_and_icon_sit_beside_the_title(row: Locator, step: str) -> FloatRect:
+    title = _box(row.locator("span.truncate").filter(has_text="Knowledge Check"))
+    title_middle = title["y"] + title["height"] / 2
+    for part in (row.locator(".toc-counter"), row.locator("svg").first):
+        box = _box(part)
+        assert abs(box["y"] + box["height"] / 2 - title_middle) <= 3, (step, title, box)
+    return title
+
+
+def _assert_the_chip_and_date_leave_the_title_readable(page: Page) -> None:
+    """A row with an In progress chip and a date used to squeeze its title to one letter."""
+    row = _desktop_outline_row(page, "Knowledge Check")
+    expect(
+        row.get_by_test_id("outline-row-in-progress"), "chip and date: chip"
+    ).to_be_visible()
+    expect(
+        row.get_by_test_id("outline-row-date"), "chip and date: date"
+    ).to_be_visible()
+    title = row.locator("span.truncate").filter(has_text="Knowledge Check")
+    assert _box(title)["width"] >= 100, ("chip and date: title width", _box(title))
+
+
+def _assert_a_reload_keeps_the_outline_viewport_high(page: Page) -> None:
+    """The outline used to grow to the page's height when a reload restored a scroll."""
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    page.wait_for_function("window.scrollY > 1000")
+    page.reload()
+    page.wait_for_function("window.scrollY > 1000")
+
+    outline = page.locator("dialog.side-panel-dialog").first
+    expect(outline, "reload of a scrolled page: outline").to_be_visible()
+    box = _box(outline)
+    assert box["height"] <= 1080, ("reload of a scrolled page: outline height", box)
+    assert box["y"] >= 0, ("reload of a scrolled page: outline top", box)
+
+
+def _assert_a_tall_chip_keeps_the_number_and_icon_beside_the_title(page: Page) -> None:
+    """A chip taller than the title's line must not leave the number and icon above the title."""
+    page.add_style_tag(content=TALL_CHIP)
+    row = _desktop_outline_row(page, "Knowledge Check")
+
+    title = _assert_number_and_icon_sit_beside_the_title(row, "tall chip")
+
+    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    assert chip["y"] < title["y"] + title["height"], ("tall chip", title, chip)
+
+
+def _assert_a_wrapped_chip_keeps_the_number_and_icon_beside_the_title(
+    page: Page,
+) -> None:
+    """A chip wide enough to wrap under the title must not pull the number and icon down with it."""
+    page.add_style_tag(content=TALL_CHIP + WIDE_CHIP)
+    row = _desktop_outline_row(page, "Knowledge Check")
+
+    title = _assert_number_and_icon_sit_beside_the_title(row, "wrapped chip")
+
+    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    assert chip["y"] >= title["y"] + title["height"], ("wrapped chip", title, chip)
+
+
+def test_desktop_outline_rows_stay_readable_beside_a_long_page(
     live_server: LiveServer, logged_in_page: Page, logged_in_user: User
 ) -> None:
-    """The outline shows what a reload shows after each boosted Next and Previous.
-
-    - Next from an unfinished topic marks it Completed, moves the percentage and
-      opens the next topic In progress.
-    - Previous, and Next over a completed topic, keep the outline current.
-    - No htmx error event fires on any of these clicks.
-    """
     page = logged_in_page
-    course = _outline_course(logged_in_user)
-    # Installed at document start, so the listener survives every boosted swap.
-    page.add_init_script(HTMX_ERROR_RECORDER)
-    page.goto(_item_url(live_server, course, 1))
-    assert page.evaluate("typeof window.htmx") == "object", "htmx loaded"
+    url = _item_url(live_server, _long_page_course(logged_in_user), 1)
 
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(url)
+    _assert_the_chip_and_date_leave_the_title_readable(page)
+
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(url)
+    _assert_a_reload_keeps_the_outline_viewport_high(page)
+    _assert_a_tall_chip_keeps_the_number_and_icon_beside_the_title(page)
+
+    # A fresh load drops the tall-chip style.
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(url)
+    _assert_a_wrapped_chip_keeps_the_number_and_icon_beside_the_title(page)
+
+
+def _long_outline_course(user: User) -> Course:
+    """A part of one topic, then 30 topics, all complete, under an organisation
+    with a logo."""
+    course: Course = CourseFactory(title="Long Outline", slug="long-outline")
+    part = CoursePartFactory(title="Part Beta")
+    course.items.create(child=part, order=0)
+    topics = [TopicFactory(title="Beta One")]
+    part.items.create(child=topics[0], order=0)
+    for order in range(1, 31):
+        topics.append(TopicFactory(title=f"Extra {order}"))
+        course.items.create(child=topics[-1], order=order)
+    LearnerCourseRegistrationFactory(
+        learner__user=user,
+        learner__organisation=OrganisationFactory(
+            name="Acme Corp", logo=_logo_upload()
+        ),
+        course=course,
+        is_active=True,
+    )
+    # Every item is complete, so any row can be opened. Beta One is item 1.
+    for topic in topics:
+        topic_completion(course, user, topic, complete_time=timezone.now())
+    return course
+
+
+def _assert_part_links_show_without_javascript_and_collapse_with_it(
+    browser: Browser, page: Page, url: str
+) -> None:
+    """A part's rows are plain links without script, and stay collapsed with it.
+
+    The rows used to carry x-cloak, which only Alpine lifts, so with script off
+    the links inside a part were hidden and its header button did nothing.
+    """
+    no_script = browser.new_context(
+        java_script_enabled=False, storage_state=page.context.storage_state()
+    )
+    try:
+        plain = no_script.new_page()
+        plain.goto(url)
+        expect(
+            plain.locator("#course-toc-region a", has_text="Beta One"),
+            "part link with JavaScript off",
+        ).to_be_visible()
+    finally:
+        no_script.close()
+
+    page.goto(url)
+    page.wait_for_load_state()
+    expect(
+        page.locator("#course-toc-region a", has_text="Beta One"),
+        "part link with JavaScript on",
+    ).to_be_hidden()
+
+
+# The outline's nearest scrolling ancestor; it reads -1 when nothing scrolls.
+OUTLINE_SCROLL_TOP = """() => {
+    let el = document.querySelector('#course-toc-region');
+    while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement;
+    return el && el !== document.documentElement ? el.scrollTop : -1;
+}"""
+
+
+def _assert_a_step_keeps_the_scroll_position_and_opened_parts(page: Page) -> None:
+    """A step to a row already in view leaves a long outline where it was
+    scrolled to, and a part the learner opened by hand stays open."""
     outline = page.locator("#course-toc-region")
-    topic_one = _outline_row(outline, "Topic One")
-    topic_two = _outline_row(outline, "Topic Two")
-    topic_three = _outline_row(outline, "Topic Three")
-    expect(topic_one).to_contain_text("In progress")
-    expect(outline).to_contain_text("0% complete")
+    part_toggle = outline.get_by_role("button", name=re.compile("Part Beta"))
+    part_toggle.click()
+    # Playwright scrolls a row into view to click it, so the position to hold is the
+    # one at the press.
+    page.evaluate(
+        f"""() => document.addEventListener("click", () => {{
+            window.__scrollAtPress = ({OUTLINE_SCROLL_TOP})();
+        }}, true)"""
+    )
 
-    # The mark_complete form: POST, 302, GET.
-    page.get_by_role("button", name="Next").click()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
-    expect(outline).to_contain_text("33% complete")
-    expect(topic_one).to_contain_text("Completed")
-    expect(topic_two).to_contain_text("In progress")
-    expect(topic_three).to_contain_text("Locked")
-    expect(topic_one).not_to_contain_text("Locked")
-    expect(topic_two).not_to_contain_text("Locked")
+    outline.get_by_role("link", name="Extra 19").click()
 
-    page.get_by_role("link", name="Previous").click()
-    expect(page).to_have_url(_item_url(live_server, course, 1))
-    expect(outline).to_contain_text("33% complete")
-    expect(topic_one).to_contain_text("Completed")
-    expect(topic_two).to_contain_text("In progress")
-    expect(topic_one).not_to_contain_text("Locked")
-    expect(topic_two).not_to_contain_text("Locked")
+    expect(page, "outline step: title").to_have_title(re.compile("Extra 19"))
+    expect(
+        page.locator("#outline-row-20 [aria-current='page']"),
+        "outline step: current row",
+    ).to_have_count(1)
+    expect(page.locator("#player-status"), "outline step: idle").to_have_text("")
+    at_press = page.evaluate("window.__scrollAtPress")
+    assert at_press > 0, "outline step: the outline is scrolled when the step starts"
+    assert page.evaluate(OUTLINE_SCROLL_TOP) == at_press, (
+        "outline step: scroll position held"
+    )
+    expect(part_toggle, "outline step: opened part stays open").to_have_attribute(
+        "aria-expanded", "true"
+    )
 
-    # A plain link over a completed topic.
-    page.get_by_role("link", name="Next").click()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
-    expect(outline).to_contain_text("33% complete")
-    expect(topic_one).to_contain_text("Completed")
-    expect(topic_two).to_contain_text("In progress")
-    expect(topic_one).not_to_contain_text("Locked")
-    expect(topic_two).not_to_contain_text("Locked")
 
-    # An outline link swaps like Previous does: no reload, URL pushed, title
-    # updated and focus on the content region.
-    page.evaluate("window.__noReload = true")
-    topic_one.get_by_role("link").click()
-    expect(page).to_have_url(_item_url(live_server, course, 1))
-    expect(page).to_have_title(re.compile("Topic One"))
-    expect(page.locator("#main-content")).to_be_focused()
-    assert page.evaluate("window.__noReload") is True, "the outline step did not reload"
-    expect(topic_one).to_contain_text("Completed")
+def _assert_the_outline_sheet_and_drawer_stay_within_the_viewport(
+    page: Page, url: str
+) -> None:
+    """A sheet taller than the screen clamps and scrolls rather than running off
+    the top, taking the first thing in the panel with it."""
+    viewport_height = 812
+    page.set_viewport_size({"width": 375, "height": viewport_height})
+    page.goto(url)
+    sheet = page.get_by_role("dialog", name="Course outline")
+    page.get_by_role("button", name="Open course outline").click()
+    expect(sheet, "outline sheet: open").to_be_visible()
+    # The sheet slides up on open; measuring mid-flight reads a transient offset.
+    expect(sheet, "outline sheet: settled").to_have_css("transform", "none")
+    sheet_box = _box(sheet)
+    assert sheet_box["y"] >= 0, ("outline sheet: top", sheet_box)
+    assert sheet_box["height"] <= viewport_height * 0.85 + 1, (
+        "outline sheet: height",
+        sheet_box,
+    )
+    chip_box = _box(page.locator("#course-organisation-chip"))
+    assert chip_box["y"] >= 0, ("outline sheet: organisation chip", chip_box)
+    assert chip_box["y"] + chip_box["height"] <= viewport_height, (
+        "outline sheet: organisation chip",
+        chip_box,
+    )
+    # The overflow the clamp creates has somewhere to go.
+    assert page.locator(".side-panel-body").evaluate(
+        "el => el.scrollHeight > el.clientHeight"
+    ), "outline sheet: body scrolls"
 
-    assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
+    # The drawer presentation caps at 24rem instead of taking 80% of the screen.
+    # No shipped page selects it, so the variant is switched on the element.
+    page.keyboard.press("Escape")
+    expect(sheet, "outline sheet: closed by Escape").to_be_hidden()
+    page.set_viewport_size({"width": 900, "height": 812})
+    dialog = page.locator(".side-panel-dialog")
+    dialog.evaluate("el => el.setAttribute('data-variant', 'side-drawer')")
+    page.get_by_role("button", name="Open course outline").click()
+    expect(dialog, "outline drawer: open").to_be_visible()
+    expect(dialog, "outline drawer: settled").to_have_css("transform", "none")
+    drawer_box = _box(dialog)
+    assert drawer_box["width"] <= 384, ("outline drawer: width", drawer_box)
+    # It is the cap doing the work, not a narrow viewport.
+    assert drawer_box["width"] < 900 * 0.8, ("outline drawer: width", drawer_box)
+
+
+def test_learner_moves_around_a_long_outline(
+    live_server: LiveServer,
+    browser: Browser,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    course = _long_outline_course(logged_in_user)
+    early_url = _item_url(live_server, course, 2)
+
+    # Runs first: opening the part by hand, below, is remembered in localStorage.
+    _assert_part_links_show_without_javascript_and_collapse_with_it(
+        browser, page, early_url
+    )
+
+    page.set_viewport_size({"width": 1280, "height": 500})
+    page.goto(_item_url(live_server, course, 19))
+    page.wait_for_load_state()
+    _assert_a_step_keeps_the_scroll_position_and_opened_parts(page)
+
+    # An early item: on a late one the current row is scrolled into view, which
+    # can push the organisation chip off the panel.
+    _assert_the_outline_sheet_and_drawer_stay_within_the_viewport(page, early_url)
+
+
+# Records every htmx error event on the document, with whether the requesting
+# element is still attached and whether the outline target exists, so a failed
+# out-of-band swap says why it failed.
+HTMX_ERROR_RECORDER = """
+window.__htmxErrors = [];
+for (const type of [
+    "htmx:oobErrorNoTarget", "htmx:swapError", "htmx:targetError",
+    "htmx:responseError", "htmx:sendError", "htmx:onLoadError",
+]) {
+    document.addEventListener(type, (e) => {
+        const elt = e.detail && e.detail.elt;
+        window.__htmxErrors.push({
+            type: type,
+            lookedFor: e.detail && (e.detail.content ? e.detail.content.id : e.detail.target),
+            eltAttached: !!elt && document.contains(elt),
+            outlinePresent: !!document.getElementById("course-toc-region"),
+        });
+    });
+}
+"""
 
 
 def _parted_course(user: User) -> Course:
@@ -1740,169 +1739,13 @@ def _parted_course(user: User) -> Course:
     return course
 
 
-def test_a_step_swaps_only_the_changed_outline_rows(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """A boosted step swaps the content and the two rows in place, with no reload.
-
-    - Next, Previous and an outline link update the title and the current row.
-    - A part the step enters opens without writing localStorage, and stays open after
-      the learner steps back out of it, because its list item is never replaced.
-    - Back and Forward land on the right item.
-    - No htmx error event fires, so the out-of-band rows found their targets.
-    """
-    page = logged_in_page
-    course = _parted_course(logged_in_user)
-    page.add_init_script(HTMX_ERROR_RECORDER)
-    page.goto(_item_url(live_server, course, 1))
-    assert page.evaluate("typeof window.htmx") == "object", "htmx loaded"
-    page.evaluate("window.__noReload = true")
-
-    outline = page.locator("#course-toc-region")
-    beta_toggle = outline.get_by_role("button", name=re.compile("Part Beta"))
-    expect(beta_toggle).to_have_attribute("aria-expanded", "false")
-
-    page.get_by_role("button", name="Next").click()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
-    expect(page).to_have_title(re.compile("Alpha Two"))
-    expect(page.locator("#outline-row-2 [aria-current='page']")).to_have_count(1)
-    expect(page.locator("#outline-row-1")).to_contain_text("Completed")
-    expect(beta_toggle).to_have_attribute("aria-expanded", "false")
-
-    page.get_by_role("button", name="Next").click()
-    expect(page).to_have_url(_item_url(live_server, course, 3))
-    expect(page).to_have_title(re.compile("Beta One"))
-    expect(beta_toggle).to_have_attribute("aria-expanded", "true")
-    assert page.evaluate("Object.keys(localStorage).length") == 0, (
-        "entering a part writes no storage key"
-    )
-
-    page.get_by_role("link", name="Previous").click()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
-    expect(page).to_have_title(re.compile("Alpha Two"))
-    expect(beta_toggle).to_have_attribute("aria-expanded", "true")
-
-    outline.get_by_role("link", name="Alpha One").click()
-    expect(page).to_have_url(_item_url(live_server, course, 1))
-    expect(page).to_have_title(re.compile("Alpha One"))
-    expect(page.locator("#outline-row-1 [aria-current='page']")).to_have_count(1)
-
-    page.go_back()
-    expect(page).to_have_url(_item_url(live_server, course, 2))
-    expect(page).to_have_title(re.compile("Alpha Two"))
-    page.go_forward()
-    expect(page).to_have_url(_item_url(live_server, course, 1))
-    expect(page).to_have_title(re.compile("Alpha One"))
-
-    assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
-
-
-# The outline's nearest scrolling ancestor; it reads -1 when nothing scrolls.
-OUTLINE_SCROLL_TOP = """() => {
-    let el = document.querySelector('#course-toc-region');
-    while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement;
-    return el && el !== document.documentElement ? el.scrollTop : -1;
-}"""
-
-
-def test_a_step_keeps_the_outlines_scroll_position_and_opened_parts(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """A step to a row already in view leaves a long outline where it was scrolled to.
-
-    A part the learner opened by hand stays open too.
-    """
-    page = logged_in_page
-    course = CourseFactory(title="Long Outline", slug="long-outline")
-    part = CoursePartFactory(title="Part Beta")
-    course.items.create(child=part, order=0)
-    topics = [TopicFactory(title="Beta One")]
-    part.items.create(child=topics[0], order=0)
-    for order in range(1, 31):
-        topics.append(TopicFactory(title=f"Extra {order}"))
-        course.items.create(child=topics[-1], order=order)
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    # Every item is complete, so any row can be opened. Beta One is item 1.
-    for topic in topics:
-        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
-    page.set_viewport_size({"width": 1280, "height": 500})
-    page.goto(_item_url(live_server, course, 19))
-    page.wait_for_load_state()
-    outline = page.locator("#course-toc-region")
-    outline.get_by_role("button", name=re.compile("Part Beta")).click()
-    # Playwright scrolls a row into view to click it, so the position to hold is the
-    # one at the press.
-    page.evaluate(
-        f"""() => document.addEventListener("click", () => {{
-            window.__scrollAtPress = ({OUTLINE_SCROLL_TOP})();
-        }}, true)"""
-    )
-
-    outline.get_by_role("link", name="Extra 19").click()
-
-    expect(page).to_have_title(re.compile("Extra 19"))
-    expect(page.locator("#outline-row-20 [aria-current='page']")).to_have_count(1)
-    expect(page.locator("#player-status")).to_have_text("")
-    at_press = page.evaluate("window.__scrollAtPress")
-    assert at_press > 0, "the outline is scrolled when the step starts"
-    assert page.evaluate(OUTLINE_SCROLL_TOP) == at_press
-    expect(
-        outline.get_by_role("button", name=re.compile("Part Beta"))
-    ).to_have_attribute("aria-expanded", "true")
-
-
-def test_outline_part_links_are_visible_with_javascript_off_and_collapsed_with_it_on(
-    live_server: LiveServer,
-    browser: Browser,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """A part's rows are plain links without script, and stay collapsed with it.
-
-    The rows used to carry x-cloak, which only Alpine lifts, so with script off
-    the links inside a part were hidden and its header button did nothing.
-    """
-    course = CourseFactory(title="Cloaked Parts", slug="cloaked-parts")
-    first = TopicFactory(title="Opening Topic")
-    course.items.create(child=first, order=0)
-    part = CoursePartFactory(title="Part Gamma")
-    course.items.create(child=part, order=1)
-    inner = TopicFactory(title="Inside Gamma")
-    part.items.create(child=inner, order=0)
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    # Every item is complete, so the row inside the part is a link.
-    for topic in (first, inner):
-        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
-    url = _item_url(live_server, course, 1)
-
-    no_script = browser.new_context(
-        java_script_enabled=False,
-        storage_state=logged_in_page.context.storage_state(),
-    )
-    try:
-        plain = no_script.new_page()
-        plain.goto(url)
-        link = plain.locator("#course-toc-region a", has_text="Inside Gamma")
-        expect(link).to_be_visible()
-    finally:
-        no_script.close()
-
-    logged_in_page.goto(url)
-    logged_in_page.wait_for_load_state()
-    expect(
-        logged_in_page.locator("#course-toc-region a", has_text="Inside Gamma")
-    ).to_be_hidden()
-
-
+# Every step of the parted course, and nothing else: the courses list does not match.
+PARTED_COURSE_URL = re.compile(r"/parted-course/")
 HELD_STEP_BODY = '<div id="interface-main">The step failed.</div>'
 
 
 def _hold_boosted_requests(page: Page) -> list[Route]:
-    """Hold every htmx request the page makes, returning the list the held routes join."""
+    """Hold every htmx request for a step, returning the list the held routes join."""
     held: list[Route] = []
 
     def hold(route: Route) -> None:
@@ -1911,55 +1754,158 @@ def _hold_boosted_requests(page: Page) -> list[Route]:
         else:
             route.continue_()
 
-    page.route(re.compile(r"/outline-course/"), hold)
+    page.route(PARTED_COURSE_URL, hold)
     return held
 
 
-def _assert_player_idle(page: Page, control: Locator) -> None:
-    expect(control).not_to_have_attribute("data-busy", "")
-    expect(control).not_to_have_attribute("aria-disabled", "true")
-    expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
-    expect(page.locator("#player-status")).to_have_text("")
+def _assert_player_idle(page: Page, control: Locator, step: str) -> None:
+    expect(control, step).not_to_have_attribute("data-busy", "")
+    expect(control, step).not_to_have_attribute("aria-disabled", "true")
+    expect(page.locator("#interface-main"), step).not_to_have_attribute(
+        "aria-busy", "true"
+    )
+    expect(page.locator("#player-status"), step).to_have_text("")
 
 
-def test_a_player_control_shows_busy_until_its_request_ends(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """Next shows the busy look at once, a second press sends nothing, and a failure clears it."""
-    page = logged_in_page
-    course = _outline_course(logged_in_user)
-    page.goto(_item_url(live_server, course, 1))
-    page.wait_for_load_state()
+def _assert_next_shows_busy_until_its_request_ends(page: Page) -> None:
+    """A second press on a busy Next sends nothing, and a failure clears the state."""
+    sent: list[Request] = []
+
+    def record(request: Request) -> None:
+        if request.headers.get("hx-request") == "true" and PARTED_COURSE_URL.search(
+            request.url
+        ):
+            sent.append(request)
+
+    page.on("request", record)
     held = _hold_boosted_requests(page)
     # Its accessible name becomes "Loading..." while busy, so find it by its form name.
     next_button = page.locator("button[name=mark_complete]")
 
-    next_button.click()
+    with page.expect_request(PARTED_COURSE_URL):
+        next_button.click()
 
-    expect(next_button).to_have_attribute("data-busy", "")
-    expect(next_button).to_have_attribute("aria-disabled", "true")
-    expect(next_button.get_by_text("Loading...")).to_be_visible()
-    expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
-    expect(page.locator("#player-status")).to_have_text("Loading")
+    step = "busy Next"
+    expect(next_button, step).to_have_attribute("data-busy", "")
+    expect(next_button, step).to_have_attribute("aria-disabled", "true")
+    expect(next_button.get_by_text("Loading..."), step).to_be_visible()
+    expect(page.locator("#interface-main"), step).to_have_attribute("aria-busy", "true")
+    expect(page.locator("#player-status"), step).to_have_text("Loading")
 
     next_button.click(force=True)
-    page.wait_for_timeout(300)
-    assert len(held) == 1
-
     held[0].fulfill(status=500, body=HELD_STEP_BODY)
-    _assert_player_idle(page, next_button)
-    page.unroute(re.compile(r"/outline-course/"))
+    _assert_player_idle(page, next_button, "Next after an error response")
+    assert len(sent) == 1, "a second press on a busy Next sends nothing"
+    page.remove_listener("request", record)
+    page.unroute(PARTED_COURSE_URL)
 
     held = _hold_boosted_requests(page)
-    next_button.click()
-    expect(next_button).to_have_attribute("data-busy", "")
+    with page.expect_request(PARTED_COURSE_URL):
+        next_button.click()
+    expect(next_button, "Next pressed again").to_have_attribute("data-busy", "")
     held[0].abort()
-    _assert_player_idle(page, next_button)
-    page.unroute(re.compile(r"/outline-course/"))
+    _assert_player_idle(page, next_button, "Next after an aborted request")
+    page.unroute(PARTED_COURSE_URL)
 
 
-def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+def _assert_the_outline_follows_next_and_previous(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """The outline shows what a reload shows after each boosted step."""
+    outline = page.locator("#course-toc-region")
+    alpha_one = page.locator("#outline-row-1")
+    alpha_two = page.locator("#outline-row-2")
+    beta_one = page.locator("#outline-row-3")
+    expect(alpha_one, "before the first step").to_contain_text("In progress")
+    expect(outline, "before the first step").to_contain_text("0% complete")
+
+    # The mark_complete form: POST, 302, GET.
+    step = "Next from an unfinished topic"
+    page.get_by_role("button", name="Next").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 2))
+    expect(outline, step).to_contain_text("33% complete")
+    expect(alpha_one, step).to_contain_text("Completed")
+    expect(alpha_two, step).to_contain_text("In progress")
+    expect(beta_one, step).to_contain_text("Locked")
+    expect(alpha_one, step).not_to_contain_text("Locked")
+    expect(alpha_two, step).not_to_contain_text("Locked")
+
+    # Previous, then a plain Next link over the completed topic.
+    for name, index in (("Previous", 1), ("Next", 2)):
+        step = f"{name} over a completed topic"
+        page.get_by_role("link", name=name).click()
+        expect(page, step).to_have_url(_item_url(live_server, course, index))
+        expect(outline, step).to_contain_text("33% complete")
+        expect(alpha_one, step).to_contain_text("Completed")
+        expect(alpha_two, step).to_contain_text("In progress")
+        expect(alpha_one, step).not_to_contain_text("Locked")
+        expect(alpha_two, step).not_to_contain_text("Locked")
+
+    # An outline link swaps like Previous does: no reload, URL pushed, title
+    # updated and focus on the content region.
+    step = "outline link step"
+    alpha_one.get_by_role("link").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 1))
+    expect(page, step).to_have_title(re.compile("Alpha One"))
+    expect(page.locator("#main-content"), step).to_be_focused()
+    assert page.evaluate("window.__noReload") is True, "the outline step did not reload"
+    expect(alpha_one, step).to_contain_text("Completed")
+
+
+def _assert_a_step_swaps_only_the_changed_outline_rows(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """A part the step enters opens without writing localStorage, and stays open
+    after the learner steps back out of it, because its list item is never
+    replaced. Back and Forward land on the right item, and no htmx error event
+    fires, so the out-of-band rows found their targets."""
+    outline = page.locator("#course-toc-region")
+    beta_toggle = outline.get_by_role("button", name=re.compile("Part Beta"))
+    expect(beta_toggle, "before entering a part").to_have_attribute(
+        "aria-expanded", "false"
+    )
+
+    step = "Next within a part"
+    page.get_by_role("link", name="Next").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 2))
+    expect(page, step).to_have_title(re.compile("Alpha Two"))
+    expect(page.locator("#outline-row-2 [aria-current='page']"), step).to_have_count(1)
+    expect(page.locator("#outline-row-1"), step).to_contain_text("Completed")
+    expect(beta_toggle, step).to_have_attribute("aria-expanded", "false")
+
+    step = "Next into a part"
+    page.get_by_role("button", name="Next").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 3))
+    expect(page, step).to_have_title(re.compile("Beta One"))
+    expect(beta_toggle, step).to_have_attribute("aria-expanded", "true")
+    assert page.evaluate("Object.keys(localStorage).length") == 0, (
+        "entering a part writes no storage key"
+    )
+
+    step = "Previous out of a part"
+    page.get_by_role("link", name="Previous").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 2))
+    expect(page, step).to_have_title(re.compile("Alpha Two"))
+    expect(beta_toggle, step).to_have_attribute("aria-expanded", "true")
+
+    step = "outline link to an earlier topic"
+    outline.get_by_role("link", name="Alpha One").click()
+    expect(page, step).to_have_url(_item_url(live_server, course, 1))
+    expect(page, step).to_have_title(re.compile("Alpha One"))
+    expect(page.locator("#outline-row-1 [aria-current='page']"), step).to_have_count(1)
+
+    page.go_back()
+    expect(page, "Back").to_have_url(_item_url(live_server, course, 2))
+    expect(page, "Back").to_have_title(re.compile("Alpha Two"))
+    page.go_forward()
+    expect(page, "Forward").to_have_url(_item_url(live_server, course, 1))
+    expect(page, "Forward").to_have_title(re.compile("Alpha One"))
+
+    assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
+
+
+def _assert_an_outline_link_shows_busy_until_its_step_arrives(
+    page: Page, live_server: LiveServer
 ) -> None:
     """The pressed outline link pulses while its step loads, and the state clears on arrival.
 
@@ -1968,59 +1914,79 @@ def test_an_outline_link_shows_busy_and_clears_after_its_row_is_swapped_away(
     the main region pulses instead: it used to leave the old item looking idle. A
     pressed Next keeps its own spinner and the main region stays still.
     """
-    page = logged_in_page
-    course = _outline_course(logged_in_user)
     page.set_viewport_size({"width": 1280, "height": 900})
-    for topic in course.viewable_items()[:2]:
-        topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
-    page.goto(_item_url(live_server, course, 1))
-    page.wait_for_load_state()
-    held = _hold_boosted_requests(page)
     outline = page.locator("#course-toc-region")
-    link = outline.get_by_role("link", name="Topic Three")
+    main = page.locator("#interface-main")
+    held = _hold_boosted_requests(page)
+    link = outline.get_by_role("link", name="Alpha Two")
 
-    link.click()
-
-    expect(link).to_have_attribute("data-busy", "")
-    expect(page.locator("#interface-main")).to_have_attribute("aria-busy", "true")
-    expect(page.locator("#interface-main")).to_have_css("animation-name", "none")
+    step = "busy outline link"
+    with page.expect_request(PARTED_COURSE_URL):
+        link.click()
+    expect(link, step).to_have_attribute("data-busy", "")
+    expect(main, step).to_have_attribute("aria-busy", "true")
+    expect(main, step).to_have_css("animation-name", "none")
 
     page.evaluate(
         """(url) => htmx.ajax("GET", url, {target: "#player-status", swap: "none"})""",
         f"{live_server.url}{reverse('learner_interface:courses')}",
     )
     held[0].continue_()
-    expect(page.get_by_role("heading", name="Topic Three", level=1)).to_be_visible()
-    expect(page.locator("#main-content")).to_be_focused()
-    expect(page.locator("[data-busy]")).to_have_count(0)
-    expect(page.locator("#interface-main")).not_to_have_attribute("aria-busy", "true")
-    expect(page.locator("#player-status")).to_have_text("")
-    page.unroute(re.compile(r"/outline-course/"))
+    step = "outline link step arrived"
+    expect(page.get_by_role("heading", name="Alpha Two", level=1), step).to_be_visible()
+    expect(page.locator("#main-content"), step).to_be_focused()
+    expect(page.locator("[data-busy]"), step).to_have_count(0)
+    expect(main, step).not_to_have_attribute("aria-busy", "true")
+    expect(page.locator("#player-status"), step).to_have_text("")
+    page.unroute(PARTED_COURSE_URL)
 
     page.set_viewport_size({"width": 375, "height": 812})
-    main = page.locator("#interface-main")
     held = _hold_boosted_requests(page)
     page.get_by_role("button", name="Open course outline").click()
-    outline.get_by_role("link", name="Topic Two").click()
-
-    expect(outline).to_be_hidden()
-    expect(main).to_have_css("animation-name", "pulse")
-    expect(main).not_to_have_css("opacity", "1")
+    step = "busy outline link on a phone"
+    with page.expect_request(PARTED_COURSE_URL):
+        outline.get_by_role("link", name="Alpha One").click()
+    expect(outline, step).to_be_hidden()
+    expect(main, step).to_have_css("animation-name", "pulse")
+    expect(main, step).not_to_have_css("opacity", "1")
 
     held[0].continue_()
-    expect(page.get_by_role("heading", name="Topic Two", level=1)).to_be_visible()
-    expect(main).to_have_css("animation-name", "none")
-    expect(main).to_have_css("opacity", "1")
-    page.unroute(re.compile(r"/outline-course/"))
+    step = "phone outline step arrived"
+    expect(page.get_by_role("heading", name="Alpha One", level=1), step).to_be_visible()
+    expect(main, step).to_have_css("animation-name", "none")
+    expect(main, step).to_have_css("opacity", "1")
+    page.unroute(PARTED_COURSE_URL)
 
     held = _hold_boosted_requests(page)
-    next_button = page.locator(
+    next_control = page.locator(
         "#interface-main [hx-sync] button, #interface-main [hx-sync] a"
     ).last
-    next_button.click()
-    expect(main).to_have_attribute("aria-busy", "true")
-    expect(main.locator("[data-busy]")).to_have_count(1)
-    expect(main).to_have_css("animation-name", "none")
-    expect(main).to_have_css("opacity", "1")
+    step = "busy Next on a phone"
+    with page.expect_request(PARTED_COURSE_URL):
+        next_control.click()
+    expect(main, step).to_have_attribute("aria-busy", "true")
+    expect(main.locator("[data-busy]"), step).to_have_count(1)
+    expect(main, step).to_have_css("animation-name", "none")
+    expect(main, step).to_have_css("opacity", "1")
     held[0].abort()
-    page.unroute(re.compile(r"/outline-course/"))
+    page.unroute(PARTED_COURSE_URL)
+
+
+def test_learner_steps_through_a_course_and_the_outline_keeps_up(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    page = logged_in_page
+    course = _parted_course(logged_in_user)
+    # Installed at document start, so the listener survives every boosted swap.
+    page.add_init_script(HTMX_ERROR_RECORDER)
+    page.goto(_item_url(live_server, course, 1))
+    page.wait_for_load_state()
+    assert page.evaluate("typeof window.htmx") == "object", "htmx loaded"
+
+    _assert_next_shows_busy_until_its_request_ends(page)
+    # The failed and aborted requests above fired htmx error events of their own.
+    page.evaluate("window.__htmxErrors = []")
+    page.evaluate("window.__noReload = true")
+    _assert_the_outline_follows_next_and_previous(page, live_server, course)
+    _assert_a_step_swaps_only_the_changed_outline_rows(page, live_server, course)
+    _assert_an_outline_link_shows_busy_until_its_step_arrives(page, live_server)
