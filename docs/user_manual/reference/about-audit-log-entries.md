@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 049c2a7bd
+captured: 66b3c1e3c
 ---
 
 # About audit log entries

@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/history.html
-captured: 049c2a7bd
+captured: 66b3c1e3c
 ---
 
 # How to read a learner's history
