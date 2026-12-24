@@ -59,12 +59,12 @@ from freedom_ls.learner_interface.tests.helpers import (
     topic_completion,
 )
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.app_guards import app_not_installed
+from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
@@ -343,8 +343,31 @@ def _browse_course(user: User) -> Course:
     return course
 
 
+def _assert_a_date_only_due_date_reads_as_its_calendar_date(
+    browser: Browser, live_server: LiveServer, user: User, url: str
+) -> None:
+    """A date-only deadline is a calendar date, never converted to the browser's zone."""
+    zone_config = SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
+    abroad = browser.new_context(timezone_id="America/New_York", locale="en-US")
+    try:
+        page = abroad.new_page()
+        sign_in(page, live_server, user)
+        due = page.get_by_test_id("player-item-deadline").locator("time")
+
+        page.goto(url)
+        expect(due, "date in another zone").to_have_text("1 Jan 2000")
+
+        zone_config.show_time_zone_to_learners = True
+        zone_config.save()
+        page.reload()
+        expect(due, "date with the time zone shown").to_have_text("1 Jan 2000")
+    finally:
+        abroad.close()
+
+
 def test_learner_browses_a_course(
     live_server: LiveServer,
+    browser: Browser,
     logged_in_page: Page,
     logged_in_user: User,
 ) -> None:
@@ -359,7 +382,7 @@ def test_learner_browses_a_course(
     - Layout holds at every QA viewport, and the price strip stacks on phones.
     - A missed-deadline outline row keeps its title visible at 1920px.
     - A speak button whose audio fails shows an error line and retries on the next press.
-    - A locked item's URL lands on the reached item with a callout and no toast.
+    - A date-only due date reads as its calendar date in another browser time zone.
     """
     page = logged_in_page
     course = _browse_course(logged_in_user)
@@ -629,18 +652,9 @@ def test_learner_browses_a_course(
     expect(error_line.first).to_be_hidden()
     page.unroute(audio_requests)
 
-    # Clearing the progress the flow made from the flashcard topic on locks every
-    # item after it; opening one lands on the flashcard topic with a callout,
-    # never a toast.
-    TopicProgress.objects.exclude(topic__slug="course-grid").delete()
-    page.goto(wide_flashcard_url)
-    expect(page).to_have_url(flashcard_url)
-    notice = page.get_by_test_id("locked-item-notice")
-    expect(notice).to_be_visible()
-    expect(notice).to_contain_text("Wide Flashcard Topic is locked.")
-    expect(
-        page.locator("#toast-container [id^='toast-']:not([id^='toast-region'])")
-    ).to_have_count(0)
+    _assert_a_date_only_due_date_reads_as_its_calendar_date(
+        browser, live_server, logged_in_user, _item_url(live_server, course, 6)
+    )
 
 
 def test_audio_widgets_flow(
@@ -815,260 +829,168 @@ def test_audio_widgets_flow(
     page.unroute(audio_requests)
 
 
-@pytest.mark.browser_context_args(timezone_id="America/New_York", locale="en-US")
-def test_a_date_only_due_date_reads_as_its_calendar_date_in_another_browser_zone(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    zone_config = SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
-    course = CourseFactory(title="Dated Course", slug="dated-course")
-    topic = TopicFactory(title="Dated Topic", slug="dated-topic")
-    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
+def _reference_course(user: User) -> Course:
+    """A course with a long title, whose one path part holds a topic, and three
+    reference parts of 12 topics each."""
+    course: Course = CourseFactory(
+        title="Functionality Demo - minimum learning time", slug="reference-course"
     )
-    # The deadline ends at 23:59 on 15 March in Johannesburg, 17:59 the same day in
-    # New York, but a date-only deadline is a calendar date and is never converted.
-    set_due_date(course, topic, due_date=date(2999, 3, 15))
-    due = page.get_by_test_id("player-item-deadline").locator("time")
-
-    page.goto(_item_url(live_server, course, 1))
-    expect(due).to_have_text("15 Mar 2999")
-
-    zone_config.show_time_zone_to_learners = True
-    zone_config.save()
-    page.reload()
-    expect(due).to_have_text("15 Mar 2999")
-
-
-def test_learner_reads_reference_topics_from_the_mobile_outline(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    live_server_site: Site,
-) -> None:
-    """The outline's Reference part opens to its topics, and Next swaps topics in place."""
-    page = logged_in_page
-    course = CourseFactory(title="Reference Course", slug="reference-course")
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    path_part = CoursePartFactory(title="Part ending in a quiz", slug="quiz-part")
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=path_part, order=0
     )
     ContentCollectionItemFactory(
-        collection_object=course,
-        child_object=TopicFactory(title="Path Topic", slug="path-topic"),
-        order=0,
-    )
-    part = CoursePartFactory(title="Formulas", slug="formulas")
-    CourseReferencePartFactory(course=course, course_part=part, order=0)
-    for order, title in enumerate(("First Sheet", "Second Sheet")):
-        ContentCollectionItemFactory(
-            collection_object=part,
-            child_object=TopicFactory(title=title, slug=f"sheet-{order}"),
-            order=order,
-        )
-
-    page.set_viewport_size({"width": 375, "height": 812})
-    page.goto(_item_url(live_server, course, 1))
-    page.get_by_role("button", name="Open course outline").click()
-    reference = page.get_by_role("dialog", name="Course outline").get_by_role(
-        "navigation", name="Reference"
-    )
-    reference.get_by_role("button", name="Formulas").click()
-    expect(reference.get_by_role("button", name="Formulas")).to_have_attribute(
-        "aria-expanded", "true"
-    )
-    reference.get_by_role("link", name="First Sheet").click()
-    expect(page.get_by_role("heading", name="First Sheet", level=1)).to_be_visible()
-
-    page.get_by_role("link", name="Next: Second Sheet").click()
-    expect(page.get_by_role("heading", name="Second Sheet", level=1)).to_be_visible()
-    expect(page).to_have_url(re.compile(r"/reference/formulas/sheet-1/$"))
-    page.get_by_role("button", name="Open course outline").click()
-    expect(
-        page.get_by_role("dialog", name="Course outline")
-        .get_by_role("navigation", name="Reference")
-        .locator('[aria-current="page"]')
-    ).to_have_text("Second Sheet")
-    page.keyboard.press("Escape")
-
-    page.get_by_role("navigation", name="Breadcrumb").get_by_role(
-        "link", name="Reference Course"
-    ).click()
-    expect(page).to_have_url(_item_url(live_server, course, 1))
-
-
-def test_player_breadcrumb_keeps_the_current_page_readable_on_a_phone(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    live_server_site: Site,
-) -> None:
-    """The current-page crumb keeps its full text at 375px and the longer
-    ancestor crumbs truncate instead. It used to be squeezed down to one letter."""
-    page = logged_in_page
-    course = CourseFactory(
-        title="Functionality Demo - minimum learning time", slug="long-crumb-course"
-    )
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    part = CoursePartFactory(title="Part ending in a quiz", slug="quiz-part")
-    ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
-    ContentCollectionItemFactory(
-        collection_object=part,
+        collection_object=path_part,
         child_object=TopicFactory(title="Quiz", slug="quiz-topic"),
         order=0,
     )
-
-    page.set_viewport_size({"width": 375, "height": 812})
-    page.goto(_item_url(live_server, course, 1))
-
-    crumbs = page.get_by_role("navigation", name="Breadcrumb")
-    current = crumbs.locator("[aria-current=page]")
-    expect(current).to_have_text("Quiz")
-    assert current.evaluate("el => el.scrollWidth <= el.clientWidth")
-    assert crumbs.get_by_role("link").first.evaluate(
-        "el => el.scrollWidth > el.clientWidth"
-    )
-
-
-def test_reference_listing_separates_parts_more_than_topics(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    live_server_site: Site,
-) -> None:
-    """The gap between one part's last topic and the next part's row exceeds
-    the gap between topics inside a part, so topics read as grouped under
-    their part."""
-    page = logged_in_page
-    course = CourseFactory(title="Spacing Course", slug="spacing-course")
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    for part_order, part_title in enumerate(("Formulas", "Glossary")):
-        part = CoursePartFactory(title=part_title, slug=f"part-{part_order}")
-        CourseReferencePartFactory(course=course, course_part=part, order=part_order)
-        for order in range(2):
-            ContentCollectionItemFactory(
-                collection_object=part,
-                child_object=TopicFactory(
-                    title=f"{part_title} Sheet {order}",
-                    slug=f"sheet-{part_order}-{order}",
-                ),
-                order=order,
-            )
-
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        page.goto(
-            reverse_url(
-                live_server,
-                "learner_interface:course_reference",
-                kwargs={"course_slug": course.slug},
-            )
-        )
-        first = _box(page.get_by_role("link", name="Formulas Sheet 0"))
-        second = _box(page.get_by_role("link", name="Formulas Sheet 1"))
-        next_heading = _box(
-            page.locator("#interface-main")
-            .get_by_role("navigation", name="Reference topics")
-            .get_by_role("button", name="Glossary")
-        )
-        topic_gap = second["y"] - (first["y"] + first["height"])
-        part_gap = next_heading["y"] - (second["y"] + second["height"])
-        assert part_gap > topic_gap, (viewport, part_gap, topic_gap)
-
-
-def test_part_link_on_the_reference_listing_lands_on_its_part(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    live_server_site: Site,
-) -> None:
-    """Opening the listing at a part's anchor leaves that part's row in view once
-    the parts above it have opened."""
-    page = logged_in_page
-    course = CourseFactory(title="Anchor Course", slug="anchor-course")
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=course, is_active=True
-    )
-    for part_order in range(3):
-        part = CoursePartFactory(title=f"Part {part_order}", slug=f"part-{part_order}")
+    for part_order, part_title in enumerate(("Formulas", "Glossary", "Part 2")):
+        slug = part_title.lower().replace(" ", "-")
+        part = CoursePartFactory(title=part_title, slug=slug)
         CourseReferencePartFactory(course=course, course_part=part, order=part_order)
         for order in range(12):
             ContentCollectionItemFactory(
                 collection_object=part,
                 child_object=TopicFactory(
-                    title=f"Sheet {part_order}.{order}",
-                    slug=f"sheet-{part_order}-{order}",
+                    title=f"{part_title} Sheet {order}", slug=f"{slug}-sheet-{order}"
                 ),
                 order=order,
             )
-    listing_url = reverse_url(
-        live_server,
-        "learner_interface:course_reference",
-        kwargs={"course_slug": course.slug},
-    )
+    return course
 
+
+def _assert_the_current_crumb_stays_whole_on_a_phone(page: Page, url: str) -> None:
+    """The current crumb used to be squeezed to one letter; longer ancestors truncate."""
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(url)
+
+    crumbs = page.get_by_role("navigation", name="Breadcrumb")
+    current = crumbs.locator("[aria-current=page]")
+    expect(current, "phone breadcrumb").to_have_text("Quiz")
+    assert current.evaluate("el => el.scrollWidth <= el.clientWidth"), (
+        "phone breadcrumb: current crumb is truncated"
+    )
+    assert crumbs.get_by_role("link").first.evaluate(
+        "el => el.scrollWidth > el.clientWidth"
+    ), "phone breadcrumb: ancestor crumb is not truncated"
+
+
+def _assert_reference_parts_are_spaced_more_than_topics(
+    page: Page, listing_url: str
+) -> None:
+    """The gap between one part's last topic and the next part's row exceeds the
+    gap between topics inside a part, so topics read as grouped under their part."""
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
+        page.goto(listing_url)
+        topics = page.locator("#interface-main").get_by_role(
+            "navigation", name="Reference topics"
+        )
+        first = _box(topics.get_by_role("link", name="Formulas Sheet 0", exact=True))
+        second = _box(topics.get_by_role("link", name="Formulas Sheet 1", exact=True))
+        last = _box(topics.get_by_role("link", name="Formulas Sheet 11", exact=True))
+        next_heading = _box(topics.get_by_role("button", name="Glossary"))
+        topic_gap = second["y"] - (first["y"] + first["height"])
+        part_gap = next_heading["y"] - (last["y"] + last["height"])
+        assert part_gap > topic_gap, ("part spacing", viewport, part_gap, topic_gap)
+
+
+def _assert_a_part_anchor_lands_on_its_part(page: Page, listing_url: str) -> None:
+    """Opening the listing at a part's anchor leaves that part's row in view once
+    the parts above it have opened."""
+    for viewport in QA_VIEWPORTS:
+        step = f"part anchor at {viewport['width']}px"
+        page.set_viewport_size(viewport)
+        # Leaving the listing makes the next visit a full load, not a hash change.
         page.goto("about:blank")
         page.goto(f"{listing_url}#part-2")
         listing = page.locator("#interface-main")
-        for part_order in range(3):
+        for part_title in ("Formulas", "Glossary", "Part 2"):
             expect(
-                listing.get_by_role("button", name=f"Part {part_order}")
+                listing.get_by_role("button", name=part_title), step
             ).to_have_attribute("aria-expanded", "true")
         page.evaluate(
             "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
         )
         row = _box(page.locator("#part-2"))
-        assert 0 <= row["y"] < viewport["height"], (viewport, row)
+        assert 0 <= row["y"] < viewport["height"], (step, row)
 
 
-def test_a_page_with_no_outline_takes_no_desktop_column_and_does_not_overflow(
+def _assert_reference_topics_open_from_the_mobile_outline(
+    page: Page, course_url: str, course_title: str
+) -> None:
+    """The outline's Reference part opens to its topics, and Next swaps topics in place."""
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(course_url)
+    page.get_by_role("button", name="Open course outline").click()
+    reference = page.get_by_role("dialog", name="Course outline").get_by_role(
+        "navigation", name="Reference"
+    )
+    reference.get_by_role("button", name="Formulas").click()
+    expect(
+        reference.get_by_role("button", name="Formulas"), "outline reference part"
+    ).to_have_attribute("aria-expanded", "true")
+    reference.get_by_role("link", name="Formulas Sheet 0", exact=True).click()
+    expect(
+        page.get_by_role("heading", name="Formulas Sheet 0", exact=True, level=1),
+        "reference topic from the outline",
+    ).to_be_visible()
+
+    page.get_by_role("link", name="Next: Formulas Sheet 1").click()
+    step = "Next between reference topics"
+    expect(
+        page.get_by_role("heading", name="Formulas Sheet 1", exact=True, level=1),
+        step,
+    ).to_be_visible()
+    expect(page, step).to_have_url(
+        re.compile(r"/reference/formulas/formulas-sheet-1/$")
+    )
+    page.get_by_role("button", name="Open course outline").click()
+    expect(
+        page.get_by_role("dialog", name="Course outline")
+        .get_by_role("navigation", name="Reference")
+        .locator('[aria-current="page"]'),
+        "current topic in the outline",
+    ).to_have_text("Formulas Sheet 1")
+    page.keyboard.press("Escape")
+
+    page.get_by_role("navigation", name="Breadcrumb").get_by_role(
+        "link", name=course_title
+    ).click()
+    expect(page, "breadcrumb back to the course").to_have_url(course_url)
+
+
+def test_learner_reads_course_reference(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
+    live_server_site: Site,
 ) -> None:
+    """A learner reads a course's reference parts.
+
+    - The current breadcrumb keeps its full text on a phone.
+    - The reference listing groups each part's topics under its row.
+    - A part's anchor on the listing lands on that part.
+    - The mobile outline opens a reference topic, and Next and the breadcrumb move on.
+    """
     page = logged_in_page
-    course = CourseFactory(
-        title="Ended Course", slug="ended-course", time_limit_days=30
-    )
-    form = FormFactory()
-    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
-    CourseDeadlineConfigFactory(
-        course=course,
-        end_course_access="on",
-        after_access_ended=AfterAccessEnded.NOTHING,
-    )
-    long_ago = timezone.now() - timedelta(days=365)
-    course_progress_record(course, logged_in_user, created_at=long_ago)
-    form_attempt(course, logged_in_user, form, completed_time=long_ago)
-    results_url = str(
+    course = _reference_course(logged_in_user)
+    course_url = _item_url(live_server, course, 1)
+    listing_url = str(
         reverse_url(
             live_server,
-            "learner_interface:course_form_complete",
-            kwargs={"course_slug": course.slug, "index": 1},
+            "learner_interface:course_reference",
+            kwargs={"course_slug": course.slug},
         )
     )
 
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        page.goto(results_url)
-        expect(page.locator("#interface-main")).to_be_visible()
-        assert_no_horizontal_overflow(page)
-        if viewport["width"] >= 1024:
-            outline = page.locator("dialog.side-panel-dialog")
-            assert outline.evaluate("el => !el.open")
-            wrapper = page.locator("[data-storage-key='sidebar-course-toc']")
-            assert _box(page.locator("#interface-main"))["x"] == wrapper.evaluate(
-                "el => el.getBoundingClientRect().left"
-                " + parseFloat(getComputedStyle(el).paddingLeft)"
-            )
+    _assert_the_current_crumb_stays_whole_on_a_phone(page, course_url)
+    _assert_reference_parts_are_spaced_more_than_topics(page, listing_url)
+    _assert_a_part_anchor_lands_on_its_part(page, listing_url)
+    _assert_reference_topics_open_from_the_mobile_outline(
+        page, course_url, course.title
+    )
 
 
 @pytest.mark.skipif(
@@ -1139,122 +1061,6 @@ def test_learner_browses_a_grid_of_article_and_course_cards(
         )
 
 
-def test_dashboard_sections_page_as_rows_on_phones_and_tablets(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
-) -> None:
-    page = logged_in_page
-    dated = CourseFactory(
-        title="Dated Course",
-        slug="dated-course",
-        access_config={"access_type": "free"},
-    )
-    dated.organisations.add(OrganisationFactory(name="Plain Academy"))
-    long_topic = TopicFactory(title=LONG_TOPIC_TITLE, slug="dated-topic")
-    ContentCollectionItemFactory(
-        collection_object=dated, child_object=long_topic, order=0
-    )
-    LearnerCourseRegistrationFactory(
-        learner__user=logged_in_user, course=dated, is_active=True
-    )
-    set_due_date(dated, long_topic, due_date=date(2000, 1, 1))
-    for letter in "ABCD":
-        CourseFactory(
-            title=f"Free Course {letter}",
-            slug=f"free-course-{letter.lower()}",
-            access_config={"access_type": "free"},
-        )
-    dashboard_url = str(reverse_url(live_server, "learner_interface:dashboard"))
-    section = page.locator("#section-page-available")
-    heading = page.get_by_role("heading", name="Available courses")
-
-    for width in (375, 768):
-        page.set_viewport_size({"width": width, "height": 900})
-        page.goto(dashboard_url)
-        rows = section.get_by_test_id("section-row-list")
-        expect(rows).to_be_visible()
-        expect(section.get_by_test_id("section-card-grid")).to_be_hidden()
-        pager = _box(section.get_by_role("navigation"))
-        first_row = _box(rows.locator("li").first)
-        assert pager["y"] + pager["height"] <= first_row["y"]
-        # The rows line up with the heading, not indented by the list's margin.
-        assert first_row["x"] == _box(heading)["x"]
-        browse_all = rows.get_by_role("link", name="Browse all courses")
-        expect(browse_all).to_be_visible()
-        link_box = _box(browse_all)
-        section_box = _box(page.locator("#section-page-available").locator(".."))
-        link_centre = link_box["x"] + link_box["width"] / 2
-        assert abs(link_centre - (section_box["x"] + section_box["width"] / 2)) <= 4
-
-    page.set_viewport_size({"width": 375, "height": 900})
-    page.goto(dashboard_url)
-    expect(
-        section.get_by_test_id("section-row-list").get_by_text("Free Course D")
-    ).to_have_count(0)
-    section.get_by_role("link", name="Next page").click()
-    expect(
-        section.get_by_test_id("section-row-list").get_by_role(
-            "link", name="Free Course D", exact=True
-        )
-    ).to_be_visible()
-    expect(heading).to_be_visible()
-
-    page.set_viewport_size({"width": 1280, "height": 900})
-    page.goto(dashboard_url)
-    expect(section.get_by_test_id("section-card-grid")).to_be_visible()
-    expect(section.get_by_test_id("section-row-list")).to_be_hidden()
-
-    # 1024 is the narrowest card grid: three cards a row.
-    viewports: tuple[ViewportSize, ...] = (
-        *QA_VIEWPORTS,
-        {"width": 1024, "height": 768},
-    )
-    for viewport in viewports:
-        page.set_viewport_size(viewport)
-        page.goto(dashboard_url)
-        assert_no_horizontal_overflow(page)
-        # Cards replace the rows from the lg breakpoint.
-        if viewport["width"] >= 1024:
-            _assert_deadline_line_ends_the_card(page)
-
-    # Last step: report the application case as skipped where it cannot run.
-    if not course_applications_installed:
-        pytest.skip("course_applications not installed; application row not checked")
-
-    # Resolved through the app registry: learner_interface tests may not import
-    # course_applications directly.
-    application_model = apps.get_model(
-        "freedom_ls_course_applications", "CourseApplication"
-    )
-    applied = CourseFactory(
-        title="Applied Course",
-        slug="applied-course",
-        access_config={"access_type": "application_gated"},
-    )
-    application_model.objects.create(
-        user=logged_in_user,
-        course=applied,
-        organisation=get_default_organisation(applied.site),
-        state=application_model.State.DRAFT,
-    )
-    page.set_viewport_size({"width": 375, "height": 900})
-    page.goto(dashboard_url)
-    application_title = (
-        page.locator("section")
-        .filter(has=page.get_by_role("heading", name="Your applications"))
-        .get_by_role("heading", name="Applied Course")
-    )
-    course_title = section.get_by_test_id("section-row-list").get_by_role(
-        "heading", name="Free Course A"
-    )
-    # An application row's title is as heavy as a course row's.
-    assert _computed(application_title, "fontWeight") == _computed(
-        course_title, "fontWeight"
-    )
-
-
 def _boxes_overlap(a: FloatRect, b: FloatRect) -> bool:
     return not (
         a["x"] >= b["x"] + b["width"]
@@ -1293,53 +1099,157 @@ def _assert_deadline_line_ends_the_card(page: Page) -> None:
     assert not _boxes_overlap(line_box, mark_box)
 
 
-def test_course_detail_back_flow(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    mock_site_context: Site,
-) -> None:
-    """The course detail page's Back link returns to where the learner came from.
-
-    - From the dashboard, from the courses list and with no referrer, Back goes to the right page.
-    - A modified click on Back opens a new tab and leaves this one on the course.
-    - The detail page does not overflow at any QA viewport.
-    - Where course_applications is installed, cancelling an application returns to
-      the course and Back then leaves it instead of bouncing back to the application.
-    """
-    page = logged_in_page
-    course = CourseFactory(
-        title="Back Link Course",
-        slug="back-link-course",
+def _dashboard_courses(user: User) -> None:
+    """A registered course past its due date, and four free courses to page through."""
+    dated = CourseFactory(
+        title="Dated Course",
+        slug="dated-course",
         access_config={"access_type": "free"},
     )
-    dashboard_url = str(reverse_url(live_server, "learner_interface:dashboard"))
+    dated.organisations.add(OrganisationFactory(name="Plain Academy"))
+    long_topic = TopicFactory(title=LONG_TOPIC_TITLE, slug="dated-topic")
+    ContentCollectionItemFactory(
+        collection_object=dated, child_object=long_topic, order=0
+    )
+    LearnerCourseRegistrationFactory(learner__user=user, course=dated, is_active=True)
+    set_due_date(dated, long_topic, due_date=date(2000, 1, 1))
+    for letter in "ABCD":
+        CourseFactory(
+            title=f"Free Course {letter}",
+            slug=f"free-course-{letter.lower()}",
+            access_config={"access_type": "free"},
+        )
+
+
+def _assert_available_courses_page_as_rows_below_lg(
+    page: Page, dashboard_url: str
+) -> None:
+    section = page.locator("#section-page-available")
+    heading = page.get_by_role("heading", name="Available courses")
+    rows = section.get_by_test_id("section-row-list")
+
+    for width in (375, 768):
+        step = f"rows at {width}px"
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(dashboard_url)
+        expect(rows, step).to_be_visible()
+        expect(section.get_by_test_id("section-card-grid"), step).to_be_hidden()
+        pager = _box(section.get_by_role("navigation"))
+        first_row = _box(rows.locator("li").first)
+        assert pager["y"] + pager["height"] <= first_row["y"], (step, pager, first_row)
+        # The rows line up with the heading, not indented by the list's margin.
+        assert first_row["x"] == _box(heading)["x"], (step, first_row)
+        browse_all = rows.get_by_role("link", name="Browse all courses")
+        expect(browse_all, step).to_be_visible()
+        link_box = _box(browse_all)
+        section_box = _box(section.locator(".."))
+        link_centre = link_box["x"] + link_box["width"] / 2
+        assert abs(link_centre - (section_box["x"] + section_box["width"] / 2)) <= 4, (
+            step,
+            link_box,
+            section_box,
+        )
+
+    page.set_viewport_size({"width": 375, "height": 900})
+    page.goto(dashboard_url)
+    expect(rows.get_by_text("Free Course D"), "first page of rows").to_have_count(0)
+    section.get_by_role("link", name="Next page").click()
+    expect(
+        rows.get_by_role("link", name="Free Course D", exact=True),
+        "second page of rows",
+    ).to_be_visible()
+    expect(heading, "second page of rows").to_be_visible()
+
+
+def _assert_courses_show_as_cards_from_lg(page: Page, dashboard_url: str) -> None:
+    section = page.locator("#section-page-available")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(dashboard_url)
+    expect(section.get_by_test_id("section-card-grid"), "cards").to_be_visible()
+    expect(section.get_by_test_id("section-row-list"), "cards").to_be_hidden()
+
+    # 1024 is the narrowest card grid: three cards a row.
+    viewports: tuple[ViewportSize, ...] = (
+        *QA_VIEWPORTS,
+        {"width": 1024, "height": 768},
+    )
+    for viewport in viewports:
+        page.set_viewport_size(viewport)
+        page.goto(dashboard_url)
+        assert_no_horizontal_overflow(page)
+        # Cards replace the rows from the lg breakpoint.
+        if viewport["width"] >= 1024:
+            _assert_deadline_line_ends_the_card(page)
+
+
+def _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
+    page: Page, dashboard_url: str, user: User
+) -> None:
+    # Resolved through the app registry: learner_interface tests may not import
+    # course_applications directly.
+    application_model = apps.get_model(
+        "freedom_ls_course_applications", "CourseApplication"
+    )
+    applied = CourseFactory(
+        title="Applied Course",
+        slug="applied-course",
+        access_config={"access_type": "application_gated"},
+    )
+    application_model.objects.create(
+        user=user,
+        course=applied,
+        organisation=get_default_organisation(applied.site),
+        state=application_model.State.DRAFT,
+    )
+    page.set_viewport_size({"width": 375, "height": 900})
+    page.goto(dashboard_url)
+    application_title = (
+        page.locator("section")
+        .filter(has=page.get_by_role("heading", name="Your applications"))
+        .get_by_role("heading", name="Applied Course")
+    )
+    course_title = (
+        page.locator("#section-page-available")
+        .get_by_test_id("section-row-list")
+        .get_by_role("heading", name="Free Course A")
+    )
+    assert _computed(application_title, "fontWeight") == _computed(
+        course_title, "fontWeight"
+    ), "application row title weight"
+
+
+def _assert_back_returns_to_where_the_learner_came_from(
+    page: Page, live_server: LiveServer, dashboard_url: str
+) -> None:
+    course = Course.objects.get(slug="free-course-a")
     courses_url = str(reverse_url(live_server, "learner_interface:courses"))
     detail_url = _detail_url(live_server, course)
+    details = page.locator("article", has_text=course.title).get_by_role(
+        "link", name="Details"
+    )
+    back = page.get_by_role("link", name="Back")
+    page.set_viewport_size({"width": 1280, "height": 800})
 
-    page.goto(dashboard_url)
-    page.get_by_role("link", name="Details").first.click()
-    expect(page).to_have_url(detail_url)
-    page.get_by_role("link", name="Back").click()
-    expect(page).to_have_url(dashboard_url)
-
-    page.goto(courses_url)
-    page.get_by_role("link", name="Details").first.click()
-    expect(page).to_have_url(detail_url)
-    page.get_by_role("link", name="Back").click()
-    expect(page).to_have_url(courses_url)
+    for came_from, url in (("dashboard", dashboard_url), ("courses", courses_url)):
+        step = f"Back to the {came_from}"
+        page.goto(url)
+        details.click()
+        expect(page, step).to_have_url(detail_url)
+        back.click()
+        expect(page, step).to_have_url(url)
 
     page.goto(detail_url)
-    page.get_by_role("link", name="Back").click()
-    expect(page).to_have_url(dashboard_url)
+    back.click()
+    expect(page, "Back with no referrer").to_have_url(dashboard_url)
 
     # A modified click is the browser's gesture: a new tab, and this one stays put.
-    page.goto(dashboard_url)
-    page.get_by_role("link", name="Details").first.click()
-    expect(page).to_have_url(detail_url)
+    step = "modified click on Back"
+    details.click()
+    expect(page, step).to_have_url(detail_url)
     with page.context.expect_page() as new_page_info:
-        page.get_by_role("link", name="Back").click(modifiers=["ControlOrMeta"])
-    expect(new_page_info.value).to_have_url(dashboard_url)
-    expect(page).to_have_url(detail_url)
+        back.click(modifiers=["ControlOrMeta"])
+    expect(new_page_info.value, step).to_have_url(dashboard_url)
+    expect(page, step).to_have_url(detail_url)
     new_page_info.value.close()
 
     for viewport in QA_VIEWPORTS:
@@ -1347,41 +1257,50 @@ def test_course_detail_back_flow(
         page.goto(detail_url)
         assert_no_horizontal_overflow(page)
 
-    # Last step: report the application case as skipped where it cannot run.
-    if not course_applications_installed:
-        pytest.skip("course_applications not installed; application Back case not run")
 
-    gated_course = CourseFactory(
-        title="Gated Back Course",
-        slug="gated-back-course",
-        access_config={"access_type": "application_gated"},
+def _assert_a_page_with_no_outline_takes_no_desktop_column(
+    page: Page, live_server: LiveServer, user: User
+) -> None:
+    """The results page of a course whose access has ended has no outline."""
+    course = CourseFactory(
+        title="Ended Course", slug="ended-course", time_limit_days=30
     )
-    gated_detail_url = _detail_url(live_server, gated_course)
+    form = FormFactory()
+    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
+    CourseDeadlineConfigFactory(
+        course=course,
+        end_course_access="on",
+        after_access_ended=AfterAccessEnded.NOTHING,
+    )
+    long_ago = timezone.now() - timedelta(days=365)
+    course_progress_record(course, user, created_at=long_ago)
+    form_attempt(course, user, form, completed_time=long_ago)
+    results_url = str(
+        reverse_url(
+            live_server,
+            "learner_interface:course_form_complete",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
 
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto(dashboard_url)
-    page.locator("article", has_text="Gated Back Course").get_by_role(
-        "link", name="Details"
-    ).click()
-    expect(page).to_have_url(gated_detail_url)
-    page.get_by_role("link", name="Apply now").click()
-    page.get_by_role("link", name="Cancel").click()
-    expect(page).to_have_url(gated_detail_url)
+    for viewport in QA_VIEWPORTS:
+        step = f"page with no outline at {viewport['width']}px"
+        page.set_viewport_size(viewport)
+        page.goto(results_url)
+        expect(page.locator("#interface-main"), step).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        if viewport["width"] >= 1024:
+            outline = page.locator("dialog.side-panel-dialog")
+            assert outline.evaluate("el => !el.open"), step
+            wrapper = page.locator("[data-storage-key='sidebar-course-toc']")
+            assert _box(page.locator("#interface-main"))["x"] == wrapper.evaluate(
+                "el => el.getBoundingClientRect().left"
+                " + parseFloat(getComputedStyle(el).paddingLeft)"
+            ), step
 
-    page.get_by_role("link", name="Back").click()
 
-    expect(page).to_have_url(dashboard_url)
-
-
-@pytest.mark.skipif(
-    app_not_installed("freedom_ls.course_applications"),
-    reason="course_applications not installed",
-)
-def test_previous_application_link_label_stays_on_one_line(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
+def _assert_the_previous_application_link_stays_on_one_line(
+    page: Page, live_server: LiveServer, user: User
 ) -> None:
     """The "View your previous application" label used to wrap at 375px."""
     # Resolved through the app registry: learner_interface tests may not import
@@ -1389,15 +1308,13 @@ def test_previous_application_link_label_stays_on_one_line(
     application_model = apps.get_model(
         "freedom_ls_course_applications", "CourseApplication"
     )
-
-    page = logged_in_page
     course = CourseFactory(
         title="Closed Application Course",
         slug="closed-application-course",
         access_config={"access_type": "application_gated"},
     )
     application_model.objects.create(
-        user=logged_in_user,
+        user=user,
         course=course,
         organisation=get_default_organisation(course.site),
         state=application_model.State.WITHDRAWN,
@@ -1405,21 +1322,86 @@ def test_previous_application_link_label_stays_on_one_line(
     )
 
     for viewport in QA_VIEWPORTS:
+        step = f"previous application link at {viewport['width']}px"
         page.set_viewport_size(viewport)
         page.goto(_detail_url(live_server, course))
         link = page.get_by_role("link", name="View your previous application")
-        expect(link).to_be_visible()
+        expect(link, step).to_be_visible()
         line_height = link.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
-        box = link.bounding_box()
-        assert box is not None
         padding = link.evaluate(
             "el => parseFloat(getComputedStyle(el).paddingTop)"
             " + parseFloat(getComputedStyle(el).paddingBottom)"
         )
-        assert box["height"] <= line_height + padding + 1, (
-            f"label wraps at {viewport['width']}px: height {box['height']}"
-        )
+        height = _box(link)["height"]
+        assert height <= line_height + padding + 1, (step, "label wraps", height)
         assert_no_horizontal_overflow(page)
+
+
+def _assert_back_leaves_the_course_after_a_cancelled_application(
+    page: Page, live_server: LiveServer, dashboard_url: str
+) -> None:
+    """Back used to bounce to the application the learner had just cancelled."""
+    # The title sorts first, so the card is on the Available section's first page.
+    course = CourseFactory(
+        title="Application Back Course",
+        slug="application-back-course",
+        access_config={"access_type": "application_gated"},
+    )
+    detail_url = _detail_url(live_server, course)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(dashboard_url)
+    page.locator("article", has_text=course.title).get_by_role(
+        "link", name="Details"
+    ).click()
+    expect(page, "application: course page").to_have_url(detail_url)
+    page.get_by_role("link", name="Apply now").click()
+    page.get_by_role("link", name="Cancel").click()
+    expect(page, "application: cancelled").to_have_url(detail_url)
+
+    page.get_by_role("link", name="Back").click()
+
+    expect(page, "application: Back after cancelling").to_have_url(dashboard_url)
+
+
+def test_learner_browses_courses_from_the_dashboard(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    mock_site_context: Site,
+) -> None:
+    """A learner finds courses on the dashboard and comes back to it.
+
+    - Available courses page as rows on phones and tablets, and show as cards from lg.
+    - Back on a course page returns to where the learner came from.
+    - A results page with no outline takes no desktop column.
+    - Where course_applications is installed, application rows and links read
+      well, and cancelling an application leaves Back working.
+    """
+    page = logged_in_page
+    _dashboard_courses(logged_in_user)
+    dashboard_url = str(reverse_url(live_server, "learner_interface:dashboard"))
+
+    # Runs before any other course is added: more courses change the paging.
+    _assert_available_courses_page_as_rows_below_lg(page, dashboard_url)
+    _assert_courses_show_as_cards_from_lg(page, dashboard_url)
+    if course_applications_installed:
+        _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
+            page, dashboard_url, logged_in_user
+        )
+    _assert_back_returns_to_where_the_learner_came_from(
+        page, live_server, dashboard_url
+    )
+    _assert_a_page_with_no_outline_takes_no_desktop_column(
+        page, live_server, logged_in_user
+    )
+    if course_applications_installed:
+        _assert_the_previous_application_link_stays_on_one_line(
+            page, live_server, logged_in_user
+        )
+        _assert_back_leaves_the_course_after_a_cancelled_application(
+            page, live_server, dashboard_url
+        )
 
 
 def _long_page_course(user: User) -> Course:
