@@ -36,15 +36,13 @@ A test that exercises no single module lives in a subpackage of `<app>/tests/` (
 
 ### Dependency direction
 
-`docs/app_structure.md`'s dependency table is the source of truth. Regenerate it with the `/ds:app_map` command (`generate_app_map.py`) rather than editing it by hand.
+`[tool.layers]` in `pyproject.toml` declares the app order, and `tests/test_layers.py` fails on a link that points up it, from production code, tests, factories or conftests. A targeted run does not select that test for an app change, so run it after adding a link between apps. If the order itself looks wrong, ask the user before changing it.
 
-The string-reference case in FLS: `base` depends on `learner_management`, because `TEMPLATES` in `config/settings_base.py` registers `freedom_ls.learner_management.context_processors.can_access_educator_interface`, and `base`'s header template reads the context variable it produces. This edge is declared in `test_organisation/declared_edges.toml`, with that same reason.
+`known_breaches`, in the same table, holds the upward links allowed for now. It only shrinks: remove a link's line with the link, and never add one.
 
-Any app's tests may use `accounts`' `UserFactory`.
+`docs/app_structure.md` draws the links that exist, and test selection reads it. Regenerate it with `/ds:app_map` rather than editing it by hand.
 
-FLS's baselines and exemptions live in `test_organisation/`: `declared_edges.toml`, `import_baseline.txt`, `mirroring_baseline.txt` and `mirroring_exemptions.txt`. Only `lint-imports` (dependency direction) is a pre-commit and CI hook. Two checks run on demand: `/ds:app_map` checks that `docs/app_structure.md` and the generated import-linter contracts are up to date, and `check_test_mirroring.py` in the ds plugin checks mirroring.
-
-A spec that fixes a mirroring or dependency-direction violation deletes that violation's line from `mirroring_baseline.txt` or `import_baseline.txt`, then reruns `/ds:app_map`. Nobody adds a line to either baseline, by hand or by command: both only shrink.
+Mirroring is checked on demand by `check_test_mirroring.py` in the ds plugin. A spec that fixes a mirroring violation deletes its line from `test_organisation/mirroring_baseline.txt`. That file only shrinks too.
 
 ### Granting permissions in tests
 
@@ -52,7 +50,7 @@ Use `guardian.shortcuts.assign_perm(codename, user, obj)`, not `role_based_permi
 
 Where access resolves through role assignments, `assign_perm` grants nothing and the test uses `assign_object_role`. `learner_management.queries.organisations_accessible_to` is the case: it reads role assignments through `roles_granting`, and every `educator_interface` view and the base header-bar menu go through it.
 
-`reports/tests/test_admin.py` uses `assign_perm` next to an `assign_object_role` call. Whether a role maps to the right permissions is `role_based_permissions`' own concern, tested in its own suite.
+`reports/tests/test_admin.py` uses `assign_perm` next to an `assign_object_role` call. Whether a role maps to the right permissions is `base_roles`' own concern, tested in `base_roles/tests/`.
 
 ### `conftest.py` vs. plain module
 

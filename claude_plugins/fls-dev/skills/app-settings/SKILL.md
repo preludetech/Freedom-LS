@@ -18,7 +18,7 @@ An app meant to run without FLS (the installed `panel_framework` package, `freed
 
 - **Copy the two classes and `project_value` only.** `required_settings_errors` is not copied: it builds Django system-check messages for FLS's required-settings check, which a standalone app does not register. A standalone app does not define it.
 - **The invariant keeps the copies in sync.** `SAME_SOURCE` in `freedom_ls/educator_interface/tests/invariants/test_framework_copies_match_base.py` lists each `(original, copy)` pair and asserts `inspect.getsource` is identical for both. Each standalone app's `Setting`, `project_value` and `AppSettings` are in that list. Change one in `base` and in every copy together, or the test fails.
-- **A new standalone app adds its three pairs to `SAME_SOURCE`.** Load its module by path with `_app_module_path`, as the icons app does, so the test gains no import the import contracts forbid.
+- **A new standalone app adds its three pairs to `SAME_SOURCE`.** Load its module by path with `_app_module_path`, as the icons app does. `tests/test_layers.py` counts the package name passed to it as a link, so the new app sits below `educator_interface` in `[tool.layers]`.
 
 ## Concrete example — `COURSE_ACCESS_BACKEND`
 
