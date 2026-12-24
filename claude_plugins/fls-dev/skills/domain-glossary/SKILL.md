@@ -279,7 +279,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `replied` | A `ContentCommentReply` was written on a `ContentComment`: `content_comment.replied`. | `commented`, `answered` |
 | `resolved` | A `ContentComment` was marked resolved with a note: `content_comment.resolved`. | `closed`, `fixed` |
 | `reopened` | A resolved `ContentComment` was set open again: `content_comment.reopened`. | |
-| `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`. | |
+| `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`, `learner.email_changed` (a pending account's address was corrected). | |
 
 The audit log groups codes by the noun's family in the "What" filter. `course.paused`,
 `course.resumed`, `deadline.extended`, `deadline.revoked`, `deadline_override.created`, `deadline_override.changed` and `deadline_override.deleted` sit in the **Course progress** group.
