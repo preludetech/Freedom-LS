@@ -136,7 +136,24 @@ def test_a_registration_messaging_dialog_closes_after_save(
             live_server, organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"
         )
     )
-    page.get_by_role("link", name="Messaging settings for Algebra").click()
+    # The panel also holds a phone-card copy of each row, hidden at this width.
+    deactivate = page.get_by_label("Deactivate the Algebra registration").filter(
+        visible=True
+    )
+    settings_link = page.get_by_role("link", name="Messaging settings for Algebra")
+    expect(settings_link).to_be_visible()
+    first = deactivate.bounding_box()
+    second = settings_link.bounding_box()
+    assert first
+    assert second
+    # The buttons may stack or sit side by side; take the axis that separates them.
+    gap = max(
+        second["x"] - (first["x"] + first["width"]),
+        second["y"] - (first["y"] + first["height"]),
+    )
+    assert gap == pytest.approx(8, abs=0.5), "row buttons on a registration row"
+
+    settings_link.click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()
     dialog.get_by_label(
