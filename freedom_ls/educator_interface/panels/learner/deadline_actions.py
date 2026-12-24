@@ -71,7 +71,9 @@ from freedom_ls.learner_progress.queries import (
 )
 
 __all__ = [
+    "INHERITED_PLACES",
     "NOT_OFFERED_MESSAGE",
+    "NO_DEADLINE_TEXT",
     "SOURCE_LABELS",
     "STALE_MESSAGE",
     "TIME_LIMIT_LABEL",
@@ -92,6 +94,11 @@ SOURCE_LABELS = {
     DeadlineSource.CONTENT: "Course default",
     DeadlineSource.COHORT_REGISTRATION: "Cohort",
     DeadlineSource.LEARNER: "This learner",
+}
+#: The places a deadline can be inherited from, as they read in a sentence.
+INHERITED_PLACES = {
+    DeadlineSource.CONTENT: "the course",
+    DeadlineSource.COHORT_REGISTRATION: "the cohort",
 }
 
 TIME_LIMIT_PARAM = "time_limit"
@@ -627,19 +634,21 @@ def deadline_value_text(value: DeadlineValue | None) -> str:
 
 
 def default_line(layers: Sequence[DeadlineLayer]) -> str:
-    """ "Default: <value> (<source>)" for the first layer of `layers` that holds a value,
-    which is what applies when no override is set."""
+    """ "Inherited from <place>: <value>" for the first layer of `layers` that holds a
+    value, which is what applies when no override is set."""
     for layer in layers:
         if layer.value is not None:
             return (
-                f"Default: {deadline_value_text(layer.value)} "
-                f"({SOURCE_LABELS[layer.source]})"
+                f"Inherited from {INHERITED_PLACES[layer.source]}: "
+                f"{deadline_value_text(layer.value)}"
             )
-    return f"Default: {NO_DEADLINE_TEXT} ({SOURCE_LABELS[DeadlineSource.CONTENT]})"
+    return (
+        f"Inherited from {INHERITED_PLACES[DeadlineSource.CONTENT]}: {NO_DEADLINE_TEXT}"
+    )
 
 
 def override_initial(row: LearnerDeadlineOverride | None) -> dict[str, object]:
-    """The `DeadlineValueForm` initial data for an override row, or for "Use default" when
+    """The `DeadlineValueForm` initial data for an override row, or for "Inherit" when
     there is none."""
     if row is None:
         return {"choice": USE_DEFAULT}
@@ -653,7 +662,7 @@ def override_initial(row: LearnerDeadlineOverride | None) -> dict[str, object]:
 
 class SetDeadline(DeadlineActionMixin):
     """Replaces one deadline of the record with a date, a number of days after
-    registration or no deadline, or hands it back to the default beneath. The row's
+    registration or no deadline, or hands it back to the value it inherits. The row's
     `deadline` parameter names the deadline: an item of the record's course or
     `time_limit`. The last save wins, so the dialog carries no stale-state guard."""
 

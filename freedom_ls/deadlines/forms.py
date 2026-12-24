@@ -144,17 +144,17 @@ RELATIVE_DAYS_MESSAGE = "A relative deadline needs a number of days."
 
 
 class DeadlineValueForm(forms.Form):
-    """One deadline's inheritance control: use the default beneath, or a fixed date, a
-    number of days after registration, or no deadline. `cleaned_data["value"]` is the
-    `DeadlineValue` chosen, or None for "Use default". The time-limit row takes no time
-    of day, so its form has no `due_time`."""
+    """One deadline's inheritance control: inherit the value beneath, or set a fixed date,
+    a number of days after registration, or no deadline. `cleaned_data["value"]` is the
+    `DeadlineValue` chosen, or None for "Inherit". The time-limit row takes no time of
+    day, so its form has no `due_time`."""
 
     use_required_attribute = False
 
     choice = forms.ChoiceField(
         label="Current setting",
         choices=[
-            (USE_DEFAULT, "Use default"),
+            (USE_DEFAULT, "Inherit"),
             (DeadlineKind.FIXED.value, "Fixed date"),
             (DeadlineKind.RELATIVE.value, "Days after registration"),
             (DeadlineKind.NONE.value, "No deadline"),

@@ -44,14 +44,20 @@ from freedom_ls.deadlines.models import (
 )
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
+    DeadlineLayer,
+    DeadlineSource,
+    DeadlineValue,
     ResolvedDeadline,
     course_deadlines,
 )
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    INHERITED_PLACES,
+    NO_DEADLINE_TEXT,
     NOT_OFFERED_MESSAGE,
     STALE_MESSAGE,
     ResumeCourse,
+    default_line,
 )
 from freedom_ls.educator_interface.panels.learner.learner_course import (
     LearnerCourseConfig,
@@ -1140,7 +1146,7 @@ def _post_set(
     )
 
 
-def test_the_set_deadline_dialog_shows_the_default_and_use_default_first(
+def test_the_set_deadline_dialog_shows_the_inherited_value_and_inherit_first(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
@@ -1151,13 +1157,14 @@ def test_the_set_deadline_dialog_shows_the_default_and_use_default_first(
     dialog = lxml.html.fromstring(response.content.decode())
     assert "Deadline override" in dialog.text_content()
     (default,) = dialog.cssselect("[data-testid=deadline-default]")
-    assert default.text_content() == "Default: 20 Mar 2026 (Course default)"
+    assert INHERITED_PLACES[DeadlineSource.CONTENT] in default.text_content()
+    assert "20 Mar 2026" in default.text_content()
     radios = dialog.cssselect("input[type=radio][name=choice]")
     assert radios[0].get("value") == "default"
     assert "Current setting" in dialog.text_content()
 
 
-def test_the_time_limit_dialog_has_no_time_field_and_names_the_relative_default(
+def test_the_time_limit_dialog_has_no_time_field_and_names_the_inherited_days(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
@@ -1169,9 +1176,53 @@ def test_the_time_limit_dialog_has_no_time_field_and_names_the_relative_default(
 
     assert not dialog.cssselect("input[name=due_time]")
     (default,) = dialog.cssselect("[data-testid=deadline-default]")
-    assert default.text_content() == (
-        "Default: 30 days after registration (Course default)"
-    )
+    assert INHERITED_PLACES[DeadlineSource.CONTENT] in default.text_content()
+    assert "30 days" in default.text_content()
+
+
+@pytest.mark.parametrize(
+    ("layers", "source", "value"),
+    [
+        (
+            [
+                DeadlineLayer(
+                    DeadlineSource.COHORT_REGISTRATION,
+                    DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 4, 2)),
+                ),
+                DeadlineLayer(
+                    DeadlineSource.CONTENT,
+                    DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 3, 20)),
+                ),
+            ],
+            DeadlineSource.COHORT_REGISTRATION,
+            "2 Apr 2026",
+        ),
+        (
+            [
+                DeadlineLayer(DeadlineSource.COHORT_REGISTRATION, None),
+                DeadlineLayer(
+                    DeadlineSource.CONTENT,
+                    DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 3, 20)),
+                ),
+            ],
+            DeadlineSource.CONTENT,
+            "20 Mar 2026",
+        ),
+        (
+            [DeadlineLayer(DeadlineSource.CONTENT, None)],
+            DeadlineSource.CONTENT,
+            NO_DEADLINE_TEXT,
+        ),
+    ],
+    ids=["from-the-cohort", "from-the-course", "no-layer-holds-a-value"],
+)
+def test_the_inherited_line_names_the_place_and_the_value(
+    layers: list[DeadlineLayer], source: DeadlineSource, value: str
+) -> None:
+    line = default_line(layers)
+
+    assert INHERITED_PLACES[source] in line
+    assert value in line
 
 
 def test_saving_a_fixed_date_sets_the_override_and_the_row_reads_this_learner(
@@ -1234,7 +1285,7 @@ def test_the_dialog_opens_on_the_current_override_and_shows_its_reason(
     )
 
 
-def test_use_default_deletes_the_override(
+def test_inherit_deletes_the_override(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()

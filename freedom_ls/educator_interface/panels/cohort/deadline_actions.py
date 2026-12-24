@@ -174,7 +174,8 @@ class EditCohortDeadlines(
     for its time limit, all in one save. A learner's own override still wins over what is
     set here."""
 
-    label = confirm_label = "Edit deadlines"
+    label = "Edit deadlines"
+    confirm_label = "Save deadlines"
     action_name = "edit_cohort_deadlines"
     reason_required = False
     loading_text = "Saving…"
@@ -236,15 +237,15 @@ class EditCohortDeadlines(
         )
         return rows
 
-    def affected_text(self, registration: CohortCourseRegistration) -> str:
+    def affected_text(self, registration: CohortCourseRegistration) -> list[str]:
         count = current_learners_through(registration).count()
-        text = f"Affects {count} current {'learner' if count == 1 else 'learners'}."
+        lines = [f"Affects {count} current {'learner' if count == 1 else 'learners'}."]
         keeping = _learners_with_their_own_override(registration)
         if keeping == 1:
-            text += " 1 has their own learner override and keeps it."
+            lines.append("1 has their own learner override and keeps it.")
         elif keeping:
-            text += f" {keeping} have their own learner override and keep it."
-        return text
+            lines.append(f"{keeping} have their own learner override and keep it.")
+        return lines
 
     def render_fragment(self, ctx: PanelContext) -> HttpResponse:
         registration = self.registration(ctx)

@@ -118,7 +118,7 @@ def _value(*, is_time_limit: bool = False, **data: str) -> DeadlineValueForm:
     return form
 
 
-def test_use_default_gives_no_value_whatever_else_was_typed() -> None:
+def test_inherit_gives_no_value_whatever_else_was_typed() -> None:
     form = _value(choice="default", due_date="2026-05-01")
 
     assert form.is_valid()
@@ -190,7 +190,7 @@ def test_the_time_label_names_the_site_zone() -> None:
     )
 
 
-def test_use_default_is_the_first_choice() -> None:
+def test_inherit_is_the_first_choice() -> None:
     form = DeadlineValueForm(None, is_time_limit=False, zone_name="UTC")
 
     assert next(value for value, _ in form.fields["choice"].choices) == "default"

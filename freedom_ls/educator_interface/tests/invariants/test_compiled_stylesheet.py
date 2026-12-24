@@ -21,8 +21,8 @@ COMPILED_CSS: Path = FREEDOM_LS_PACKAGE_DIR.parent / "static/vendor/tailwind.out
 def test_the_compiled_stylesheet_shows_the_edit_deadlines_column_header_from_md_up() -> (
     None
 ):
-    """The Edit deadlines dialog's Item / Default / Current setting header is
-    `hidden md:grid`. It stayed hidden at every width while the stylesheet had
+    """The Edit deadlines dialog's Item / Inherited value / Current setting header
+    is `hidden md:grid`. It stayed hidden at every width while the stylesheet had
     no `md:grid` rule."""
     assert COMPILED_CSS.is_file(), (
         f"{COMPILED_CSS} is missing: run `npm run tailwind_build` first."

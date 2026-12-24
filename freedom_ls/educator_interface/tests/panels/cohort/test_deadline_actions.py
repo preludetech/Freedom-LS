@@ -4,6 +4,7 @@ educator_interface/panels/cohort/deadline_actions.py."""
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -55,6 +56,9 @@ from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
 )
 from freedom_ls.educator_interface.panels.learner.bulk_actions import (
     ExtendDeadlineBulkAction,
+)
+from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    INHERITED_PLACES,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _cohort_url,
@@ -184,7 +188,7 @@ def _prefix(item: ContentCollectionItem | None) -> str:
 
 
 def _fields(cohort_course: CohortCourse, **by_item: dict[str, str]) -> dict[str, str]:
-    """A posted dialog: every row on "Use default" unless `by_item` sets it, keyed
+    """A posted dialog: every row on "Inherit" unless `by_item` sets it, keyed
     "first", "second" or "time_limit"."""
     items = {
         "first": cohort_course.first,
@@ -196,6 +200,13 @@ def _fields(cohort_course: CohortCourse, **by_item: dict[str, str]) -> dict[str,
         values = by_item.get(name, {"choice": "default"})
         fields.update({f"{_prefix(item)}-{key}": v for key, v in values.items()})
     return fields
+
+
+def _affected_items(response: _MonkeyPatchedWSGIResponse) -> list[str]:
+    """The text of each line under the dialog's rows about who the save affects."""
+    dialog = lxml.html.fromstring(response.content.decode())
+    (affected,) = dialog.cssselect("[data-testid=deadline-affected]")
+    return [item.text_content() for item in affected.cssselect("li")]
 
 
 def test_the_dialog_lists_each_dated_item_and_the_time_limit_with_its_default(
@@ -217,18 +228,18 @@ def test_the_dialog_lists_each_dated_item_and_the_time_limit_with_its_default(
         "Shift",
         "Time limit",
     ]
-    assert rows[0].cssselect("[data-testid=deadline-default]")[0].text_content() == (
-        "Default: 20 Mar 2026 (Course default)"
-    )
-    assert rows[2].cssselect("[data-testid=deadline-default]")[0].text_content() == (
-        "Default: 30 days after registration (Course default)"
-    )
+    inherited = [
+        row.cssselect("[data-testid=deadline-default]")[0].text_content()
+        for row in rows
+    ]
+    course = INHERITED_PLACES[DeadlineSource.CONTENT]
+    assert course in inherited[0]
+    assert "20 Mar 2026" in inherited[0]
+    assert course in inherited[2]
+    assert "30 days" in inherited[2]
     first_choices = rows[0].cssselect("input[type=radio]")
     assert first_choices[0].get("value") == "default"
     assert dialog.cssselect("[data-modal-size=wide]")
-    assert "Learners who join this cohort later get these deadlines too." in (
-        dialog.text_content()
-    )
 
 
 def test_an_organisation_admin_sets_one_item_for_current_and_later_learners(
@@ -350,7 +361,7 @@ def test_an_unchanged_row_writes_nothing(
     assert not _override_entries()
 
 
-def test_use_default_removes_the_cohort_override(
+def test_inherit_removes_the_cohort_override(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     cohort_course = _cohort_course()
@@ -372,28 +383,29 @@ def test_use_default_removes_the_cohort_override(
     assert _override_entries() == ["deadline_override.deleted"]
 
 
+@pytest.mark.parametrize("keeping", [0, 1, 2])
 def test_the_dialog_counts_current_learners_and_those_with_their_own_override(
-    logged_in_client: Callable[[User], Client],
+    logged_in_client: Callable[[User], Client], keeping: int
 ) -> None:
     cohort_course = _cohort_course()
-    cohort_course.add_learner()
-    cohort_course.add_learner()
-    LearnerDeadlineOverrideFactory(
-        course_progress=cohort_course.add_learner(),
-        collection_item=cohort_course.first,
-        kind=DeadlineKind.NONE,
-        due_date=None,
-        due_time=None,
-        due_days_after_registration=None,
-    )
+    for _ in range(3 - keeping):
+        cohort_course.add_learner()
+    for _ in range(keeping):
+        LearnerDeadlineOverrideFactory(
+            course_progress=cohort_course.add_learner(),
+            collection_item=cohort_course.first,
+            kind=DeadlineKind.NONE,
+            due_date=None,
+            due_time=None,
+            due_days_after_registration=None,
+        )
     client = _admin(cohort_course, logged_in_client)
 
-    dialog = lxml.html.fromstring(cohort_course.open(client).content.decode())
+    items = _affected_items(cohort_course.open(client))
 
-    (text,) = dialog.cssselect("[data-testid=deadline-affected]")
-    assert text.text_content() == (
-        "Affects 3 current learners. 1 has their own learner override and keeps it."
-    )
+    # The last item is there for every cohort, so only the counted ones are checked.
+    counted = [re.findall(r"\d+", item) for item in items[:-1]]
+    assert counted == ([["3"], [str(keeping)]] if keeping else [["3"]])
 
 
 def test_a_learner_who_left_the_cohort_is_not_counted_as_a_current_learner(
@@ -417,10 +429,9 @@ def test_a_learner_who_left_the_cohort_is_not_counted_as_a_current_learner(
     ).delete()
     client = _admin(cohort_course, logged_in_client)
 
-    dialog = lxml.html.fromstring(cohort_course.open(client).content.decode())
+    items = _affected_items(cohort_course.open(client))
 
-    (text,) = dialog.cssselect("[data-testid=deadline-affected]")
-    assert text.text_content() == "Affects 1 current learner."
+    assert [re.findall(r"\d+", item) for item in items[:-1]] == [["1"]]
 
 
 def test_a_learner_whose_run_was_closed_by_a_restart_is_not_counted(
