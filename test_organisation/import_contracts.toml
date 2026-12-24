@@ -418,7 +418,6 @@ forbidden_modules = ["freedom_ls.api", "freedom_ls.api_admin", "freedom_ls.blog"
 ignore_imports = [
     # baseline
     "freedom_ls.role_based_permissions.tests.test_management_commands -> freedom_ls.learner_management.factories",
-    "freedom_ls.role_based_permissions.tests.test_migrations -> freedom_ls.learner_management.factories",
     "freedom_ls.role_based_permissions.tests.test_models -> freedom_ls.learner_management.factories",
     "freedom_ls.role_based_permissions.tests.test_utils -> freedom_ls.learner_management.factories",
     "freedom_ls.role_based_permissions.tests.test_utils -> freedom_ls.learner_management.models",

@@ -483,7 +483,6 @@ also_copy = ["conftest.py", "config/", "pyproject.toml", "manage.py"]
 # These are added to [tool.pytest.ini_options].addopts, which still applies.
 pytest_add_cli_args = [
     "-p", "no:randomly",
-    "--ignore=freedom_ls/form_engine/tests/migrations",
     "--ignore=freedom_ls/form_engine/tests/invariants",
     "--ignore=freedom_ls/form_engine/tests/playwright",
 ]

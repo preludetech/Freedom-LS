@@ -1,7 +1,7 @@
 """FLS names the installed `panel_framework` package, never the old in-tree app.
 
-Only the migration that drops the legacy rows and the tests and helpers that exercise it
-may spell the old import path or the `freedom_ls_panel_framework` app label.
+Only the migration that drops the legacy rows may spell the old import path or the
+`freedom_ls_panel_framework` app label.
 """
 
 import re
@@ -25,8 +25,6 @@ OLD_NAME = re.compile(
 )
 ALLOWED = {
     "freedom_ls/educator_interface/migrations/0004_drop_legacy_panel_framework.py",
-    "freedom_ls/educator_interface/tests/migrations/test_0004_drop_legacy_panel_framework.py",
-    "freedom_ls/educator_interface/tests/migrations/legacy_rows.py",
     "tests/test_panel_framework_references.py",
 }
 SEARCHED_SUFFIXES = {".py", ".md", ".html", ".txt", ".toml", ".yml", ".yaml", ".json"}
