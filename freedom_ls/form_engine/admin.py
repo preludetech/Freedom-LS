@@ -1,6 +1,5 @@
 from unfold.contrib.filters.admin import RelatedDropdownFilter
 
-from django.apps import apps
 from django.contrib import admin
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
@@ -20,6 +19,7 @@ from freedom_ls.site_aware_models.admin_filters import (
     InclusiveRangeDateTimeFilter,
 )
 
+from .applicant_paths import applicant_paths
 from .models import (
     FormDeclaration,
     FormProgress,
@@ -38,17 +38,15 @@ from .typed_answers import format_answer
 def _with_applicant_select_related(
     list_select_related: tuple[str, ...] | list[str], sitting_path: str
 ) -> list[str]:
-    """The changelist's select_related, plus the sitting's applicant when the
-    app that owns applications is installed.
+    """The changelist's select_related, plus the sitting's applicant.
 
-    A string path, because that app sits above this one and may be absent.
     `sitting_path` is the lookup from the admin's model to the FormProgress,
     "" when the model is the sitting itself.
     """
-    related = list(list_select_related)
-    if apps.is_installed("freedom_ls.course_applications"):
-        related.append(f"{sitting_path}course_application__anonymous_applicant")
-    return related
+    return [
+        *list_select_related,
+        *(f"{sitting_path}{path}" for path in applicant_paths()),
+    ]
 
 
 def answers_context(

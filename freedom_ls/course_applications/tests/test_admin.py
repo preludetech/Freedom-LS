@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 
+from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
+from django.db.models import Model
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
@@ -34,6 +37,7 @@ from freedom_ls.course_applications.tests.helpers import (
     gated_course_with_form,
     unverified_application_with_file,
 )
+from freedom_ls.form_engine.admin import applicant_label
 from freedom_ls.form_engine.factories import (
     FormProgressFactory,
     QuestionAnswerFactory,
@@ -460,6 +464,37 @@ def test_changelist_of_ten_anonymous_applications_stays_under_a_query_bound(
         response = staff_client.get(reverse(CHANGELIST))
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("model", "sitting_of"),
+    [
+        (FormProgress, lambda row: row),
+        (QuestionAnswerFile, lambda row: row.answer.form_progress),
+    ],
+)
+def test_sitting_changelists_fetch_each_anonymous_applicant_with_its_row(
+    mock_site_context,
+    django_assert_num_queries,
+    model: type[Model],
+    sitting_of: Callable[[Model], FormProgress],
+):
+    applications = CourseApplicationFactory.create_batch(3, anonymous_draft=True)
+    for application in applications:
+        QuestionAnswerFileFactory(answer__form_progress=application.form_progress)
+    request = RequestFactory().get("/")
+    request.user = UserFactory(superuser=True)
+
+    # Read the rows before anything renders them: rendering caches each relation.
+    changelist = admin.site._registry[model].get_changelist_instance(request)
+    rows = list(changelist.result_list)
+
+    with django_assert_num_queries(0):
+        labels = {applicant_label(sitting_of(row)) for row in rows}
+    assert labels == {
+        f"Unverified: {application.anonymous_applicant.email}"
+        for application in applications
+    }
 
 
 def test_applicant_admin_denies_add(mock_site_context):

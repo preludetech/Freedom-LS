@@ -219,7 +219,6 @@ known_breaches = [
     "educator_interface/tests/playwright/test_course_restart_flow.py -> learner_interface",
     "educator_interface/tests/playwright/test_learner_page_flow.py -> learner_interface",
     "educator_interface/tests/playwright/test_mark_moderation_flow.py -> learner_interface",
-    "form_engine/admin.py -> course_applications",
     "google_tag/tests/test_context_processors.py -> accounts",
     "google_tag/tests/test_context_processors.py -> content_engine",
     "google_tag/tests/test_context_processors.py -> learner_interface",

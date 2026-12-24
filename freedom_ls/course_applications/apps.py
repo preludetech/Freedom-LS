@@ -13,8 +13,12 @@ class CourseApplicationsConfig(AppConfig):
             applied_to_another_organisation,
             sitting_belongs_to_a_non_draft_application,
         )
+        from freedom_ls.form_engine.applicant_paths import register_applicant_path
         from freedom_ls.form_engine.sitting_locks import register_sitting_lock
         from freedom_ls.learner_management.account_uses import register_account_use
 
         register_sitting_lock(sitting_belongs_to_a_non_draft_application)
         register_account_use(applied_to_another_organisation)
+        register_applicant_path(
+            "course_application__anonymous_applicant", app=self.name
+        )
