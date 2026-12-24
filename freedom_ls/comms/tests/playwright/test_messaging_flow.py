@@ -1,8 +1,8 @@
-"""Browser flow for direct messaging: inbox, thread and back on a phone.
+"""Browser flows for direct messaging: reading, starting and writing messages.
 
 The Django test client covers what the server renders. What only a browser
-shows is covered here: following a row into a thread, the back link returning
-to the inbox with the row no longer unread, and the layout at each viewport.
+shows is covered here: navigation between the list and a thread, the poll, the
+composer's script, scroll position and the layout at each viewport.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from freedom_ls.tests.playwright_helpers import (
     assert_csrf_failure_keeps_the_form,
     assert_csrf_refusal_recovers,
     assert_no_horizontal_overflow,
+    spoil_csrf_token,
 )
 
 # transaction=True so the live server's own DB connection sees the fixture
@@ -40,6 +41,7 @@ from freedom_ls.tests.playwright_helpers import (
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 PHONE = {"width": 375, "height": 812}
+DESKTOP = {"width": 1280, "height": 800}
 
 
 class OpenPolicy(MessagingPolicy):
@@ -68,80 +70,118 @@ class ClosedPolicy(OpenPolicy):
         return MessagingDecision.refuse(MessagingRefusal.CLOSED_BY_CONFIGURATION)
 
 
-def test_inbox_to_thread_and_back_on_a_phone(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
-    settings: SettingsWrapper,
+def _check_reading_a_conversation_on_a_phone(
+    live_server: LiveServer, page: Page, conversation: Conversation, user: User
 ) -> None:
-    settings.MESSAGING_ENABLED = True
-    page = logged_in_page
-    page.set_viewport_size(PHONE)
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    MessageFactory(
-        conversation=ConversationFactory(between=(logged_in_user, kai)),
-        sender=kai,
-        body="Welcome to the course",
-    )
-
-    # The inbox lists the conversation as unread.
     page.goto(reverse_url(live_server, "conversations:inbox"))
     row = page.get_by_role("link", name="Kai Ngata")
-    expect(row).to_be_visible()
-    expect(row.get_by_text("Unread", exact=True)).to_be_visible()
+    expect(row, "inbox: no row for Kai").to_be_visible()
+    expect(
+        row.get_by_text("Unread", exact=True), "inbox: row not unread"
+    ).to_be_visible()
 
     # Opening it shows the message and a back link; the list pane is hidden.
     row.click()
-    expect(page.get_by_text("Welcome to the course")).to_be_visible()
+    expect(
+        page.get_by_text("Welcome to the course"), "thread: message not shown"
+    ).to_be_visible()
     back = page.get_by_role("link", name="Back to messages")
-    expect(back).to_be_visible()
+    expect(back, "thread: no back link").to_be_visible()
 
     # Back returns to the inbox, where the row is now read.
     back.click()
-    expect(page.get_by_role("heading", name="Messages")).to_be_visible()
     expect(
-        page.get_by_role("link", name="Kai Ngata").get_by_text("Unread", exact=True)
+        page.get_by_role("heading", name="Messages"), "back link: not on the inbox"
+    ).to_be_visible()
+    expect(
+        page.get_by_role("link", name="Kai Ngata").get_by_text("Unread", exact=True),
+        "back link: row still unread",
     ).to_have_count(0)
 
     # The thread pane is hidden while the list shows, and browser back from
     # a thread returns to the list.
-    expect(page.get_by_text("Select a conversation to read it.")).to_be_hidden()
+    expect(
+        page.get_by_text("Select a conversation to read it."),
+        "inbox: thread pane shown on a phone",
+    ).to_be_hidden()
     page.get_by_role("link", name="Kai Ngata").click()
-    expect(page.get_by_text("Welcome to the course")).to_be_visible()
-    expect(page.get_by_role("link", name="Kai Ngata")).to_have_count(0)
+    expect(
+        page.get_by_text("Welcome to the course"), "reopened thread: no message"
+    ).to_be_visible()
+    expect(
+        page.get_by_role("link", name="Kai Ngata"), "thread: list pane still shown"
+    ).to_have_count(0)
     page.go_back()
-    expect(page.get_by_role("heading", name="Messages")).to_be_visible()
-    expect(page.get_by_role("link", name="Kai Ngata")).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Messages"), "browser back: not on the inbox"
+    ).to_be_visible()
+    expect(
+        page.get_by_role("link", name="Kai Ngata"), "browser back: row not shown"
+    ).to_be_visible()
 
     # A link inside the viewer's own bubble is not painted in the bubble's colour.
-    own = MessageFactory(
-        conversation=Conversation.objects.get(),
-        sender=logged_in_user,
+    MessageFactory(
+        conversation=conversation,
+        sender=user,
         body="See https://example.com/a for details",
     )
-    page.goto(
-        reverse_url(live_server, "conversations:thread", args=[own.conversation.pk])
-    )
+    page.goto(reverse_url(live_server, "conversations:thread", args=[conversation.pk]))
     own_link = page.locator("li[data-own] a[href='https://example.com/a']")
-    expect(own_link).to_be_visible()
+    expect(own_link, "own bubble: link not shown").to_be_visible()
     link_colour, bubble_colour = own_link.evaluate(
         "el => [getComputedStyle(el).color,"
         " getComputedStyle(el.parentElement).backgroundColor]"
     )
-    assert link_colour != bubble_colour
+    assert link_colour != bubble_colour, "own bubble: link painted in bubble colour"
 
-    # Layout: no horizontal overflow on the inbox or the thread at any viewport.
+
+def _check_a_polled_reply_is_appended_beside_the_draft(
+    page: Page, conversation: Conversation, sender: User
+) -> None:
+    """The caller is on the conversation's thread page."""
+    page.set_viewport_size(DESKTOP)
+    box = page.get_by_label("Message to Kai Ngata")
+
+    # A message arrives while a reply is half typed.
+    box.fill("Half a reply")
+    MessageFactory(
+        conversation=conversation, sender=sender, body="Did you see the new topic?"
+    )
+
+    # The poll appends it and leaves the draft alone.
+    expect(
+        page.get_by_text("Did you see the new topic?"), "poll: reply not appended"
+    ).to_be_visible()
+    expect(box, "poll: draft lost").to_have_value("Half a reply")
+
+    # The announcement names the sender and the count, never the text.
+    status = page.locator("#thread-status")
+    expect(status, "poll: wrong announcement").to_have_text(
+        "1 new message from Kai Ngata"
+    )
+    assert "Did you see" not in (status.text_content() or ""), (
+        "poll: announcement holds the message text"
+    )
+    box.fill("")
+
+
+def _check_the_inbox_and_thread_fit_every_viewport(
+    live_server: LiveServer, page: Page
+) -> None:
     for viewport in QA_VIEWPORTS:
+        width = viewport["width"]
         page.set_viewport_size(viewport)
         page.goto(reverse_url(live_server, "conversations:inbox"))
         assert_no_horizontal_overflow(page)
         page.get_by_role("link", name="Kai Ngata").first.click()
-        expect(page.get_by_text("Welcome to the course")).to_be_visible()
+        expect(
+            page.get_by_text("Welcome to the course"),
+            f"layout at {width}px: thread did not open",
+        ).to_be_visible()
         assert_no_horizontal_overflow(page)
 
 
-def test_picker_search_choose_and_send_on_a_phone(
+def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -150,27 +190,66 @@ def test_picker_search_choose_and_send_on_a_phone(
 ) -> None:
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
     page.set_viewport_size(PHONE)
-    UserFactory(first_name="Kai", last_name="Ngata")
-    UserFactory(first_name="Ana", last_name="Smith")
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    conversation = cast(
+        "Conversation", ConversationFactory(between=(logged_in_user, kai))
+    )
+    MessageFactory(conversation=conversation, sender=kai, body="Welcome to the course")
 
+    _check_reading_a_conversation_on_a_phone(
+        live_server, page, conversation, logged_in_user
+    )
+    _check_a_polled_reply_is_appended_beside_the_draft(page, conversation, kai)
+    _check_the_inbox_and_thread_fit_every_viewport(live_server, page)
+
+
+def _open_the_pane_picker(live_server: LiveServer, page: Page) -> None:
+    page.goto(reverse_url(live_server, "conversations:inbox"))
+    # A marker that survives only while the document is not reloaded.
+    page.evaluate("window.sameDocument = true")
+    page.get_by_label("Conversations").get_by_role("link", name="New message").and_(
+        page.locator(":visible")
+    ).click()
+    expect(
+        page.locator("#thread-pane #recipient-picker"),
+        "New message: no picker in the thread pane",
+    ).to_be_visible()
+    assert page.evaluate("window.sameDocument === true"), (
+        "New message link reloaded the document"
+    )
+
+
+def _check_a_new_message_from_the_start_page_on_a_phone(
+    live_server: LiveServer, page: Page
+) -> None:
+    page.set_viewport_size(PHONE)
     page.goto(reverse_url(live_server, "conversations:start"))
-    expect(page.get_by_role("heading", name="New message")).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="New message"), "picker: no heading"
+    ).to_be_visible()
 
     # Typing narrows the list to the matching person.
     page.get_by_label("To").fill("kai")
-    expect(page.get_by_role("link", name="Kai Ngata")).to_be_visible()
-    expect(page.get_by_role("link", name="Ana Smith")).to_have_count(0)
+    expect(
+        page.get_by_role("link", name="Kai Ngata"), "search: Kai not listed"
+    ).to_be_visible()
+    expect(
+        page.get_by_role("link", name="Ana Smith"), "search: Ana still listed"
+    ).to_have_count(0)
 
     # Choosing a person shows the composer addressed to them.
     page.get_by_role("link", name="Kai Ngata").click()
-    expect(page.get_by_label("Message to Kai Ngata")).to_be_visible()
+    expect(
+        page.get_by_label("Message to Kai Ngata"), "picker: no composer for Kai"
+    ).to_be_visible()
 
     # Sending lands in the new thread.
     page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
     page.get_by_role("button", name="Send").click()
-    expect(page.get_by_text("Hello Kai")).to_be_visible()
+    expect(page.get_by_text("Hello Kai"), "phone send: not shown").to_be_visible()
 
     # Layout: the picker has no horizontal overflow at any viewport.
     for viewport in QA_VIEWPORTS:
@@ -179,55 +258,37 @@ def test_picker_search_choose_and_send_on_a_phone(
         assert_no_horizontal_overflow(page)
 
 
-def test_messages_page_new_message_flow(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
-    settings: SettingsWrapper,
+def _check_the_new_message_link_swaps_in_the_picker(
+    live_server: LiveServer, page: Page
 ) -> None:
-    """On the messages page at desktop width: the New message link swaps the
-    picker into the thread pane without a reload, a send leaves /messages/new,
-    and a thread picked from the pane picker fits the viewport."""
-    settings.MESSAGING_ENABLED = True
-    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
-    page = logged_in_page
-    page.set_viewport_size({"width": 1280, "height": 800})
-    UserFactory(first_name="Kai", last_name="Ngata")
+    page.set_viewport_size(DESKTOP)
+    _open_the_pane_picker(live_server, page)
 
-    page.goto(reverse_url(live_server, "conversations:inbox"))
-    # A marker that survives only while the document is not reloaded.
-    page.evaluate("window.sameDocument = true")
-
-    page.get_by_label("Conversations").get_by_role("link", name="New message").and_(
-        page.locator(":visible")
-    ).click()
-    expect(page.locator("#thread-pane #recipient-picker")).to_be_visible()
-    assert page.evaluate("window.sameDocument === true"), (
-        "New message link reloaded the document"
-    )
-
-    page.get_by_role("link", name="Kai Ngata").click()
-    page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
+    page.locator("#recipient-results").get_by_role("link", name="Ana Smith").click()
+    page.get_by_label("Message to Ana Smith").fill("Hello Ana")
     page.get_by_role("button", name="Send").click()
 
-    expect(page.get_by_text("Hello Kai")).to_be_visible()
+    expect(
+        page.locator("#thread-log").get_by_text("Hello Ana"),
+        "desktop send: not shown",
+    ).to_be_visible()
     assert "/messages/new" not in page.url, "send left the user on /messages/new"
 
-    # Picking someone in the pane picker swaps the thread in without the page
-    # setup a full load gives it, which once left the document one header
-    # taller than the viewport and pushed the composer below the fold.
+
+def _check_picking_in_the_pane_keeps_send_above_the_fold(
+    live_server: LiveServer, page: Page
+) -> None:
+    """Picking someone in the pane picker swaps the thread in without the page
+    setup a full load gives it, which once left the document one header taller
+    than the viewport and pushed the composer below the fold.
+    """
     viewport = {"width": 1920, "height": 1080}
     page.set_viewport_size(viewport)
-    page.goto(reverse_url(live_server, "conversations:inbox"))
-    page.get_by_label("Conversations").get_by_role("link", name="New message").and_(
-        page.locator(":visible")
-    ).click()
-    expect(page.locator("#thread-pane #recipient-picker")).to_be_visible()
+    _open_the_pane_picker(live_server, page)
     page.locator("#recipient-results").get_by_role("link", name="Kai Ngata").click()
 
     send = page.get_by_role("button", name="Send")
-    expect(send).to_be_visible()
+    expect(send, "pane picker: no Send button").to_be_visible()
     expect(page, "pane picker did not land on the thread URL").to_have_url(
         re.compile(r"/messages/[0-9a-f-]{36}/$")
     )
@@ -241,7 +302,7 @@ def test_messages_page_new_message_flow(
     )
 
 
-def test_thread_receives_a_polled_message_and_keeps_the_typed_draft(
+def test_a_learner_starts_new_messages_from_the_picker(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -250,36 +311,13 @@ def test_thread_receives_a_polled_message_and_keeps_the_typed_draft(
 ) -> None:
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
-    settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    conversation = ConversationFactory(between=(logged_in_user, kai))
-    MessageFactory(conversation=conversation, sender=kai, body="Welcome to the course")
-    page.goto(
-        reverse_url(live_server, "conversations:thread", kwargs={"pk": conversation.pk})
-    )
-    box = page.get_by_label("Message to Kai Ngata")
-    expect(page.get_by_text("Welcome to the course")).to_be_visible()
+    UserFactory(first_name="Kai", last_name="Ngata")
+    UserFactory(first_name="Ana", last_name="Smith")
 
-    # A message arrives while a reply is half typed.
-    box.fill("Half a reply")
-    MessageFactory(
-        conversation=conversation, sender=kai, body="Did you see the new topic?"
-    )
-
-    # The poll appends it and leaves the draft alone.
-    expect(page.get_by_text("Did you see the new topic?")).to_be_visible()
-    expect(box).to_have_value("Half a reply")
-
-    # The announcement names the sender and the count, never the text.
-    status = page.locator("#thread-status")
-    expect(status).to_have_text("1 new message from Kai Ngata")
-    assert "Did you see" not in (status.text_content() or "")
-
-    # Layout: no horizontal overflow at any viewport.
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        assert_no_horizontal_overflow(page)
+    _check_a_new_message_from_the_start_page_on_a_phone(live_server, page)
+    _check_the_new_message_link_swaps_in_the_picker(live_server, page)
+    _check_picking_in_the_pane_keeps_send_above_the_fold(live_server, page)
 
 
 def _open_thread(
@@ -335,17 +373,16 @@ def test_thread_composer_flow(
 
     # The Send button stays disabled for the whole request. It used to stay
     # enabled because the form, not the button, issues the request.
-    def delay_then_continue(route: Route) -> None:
-        page.wait_for_timeout(1500)
-        route.continue_()
-
-    page.route("**/messages/*/send/", delay_then_continue)
+    held: list[Route] = []
+    page.route("**/messages/*/send/", lambda route: held.append(route))
     box.fill("Slow send")
-    send.click()
+    with page.expect_request("**/messages/*/send/"):
+        send.click()
     expect(send, "Send enabled while the request was in flight").to_be_disabled()
+    held[0].continue_()
     expect(page.get_by_text("Slow send")).to_have_count(1)
     expect(send).to_be_enabled()
-    page.unroute("**/messages/*/send/", delay_then_continue)
+    page.unroute("**/messages/*/send/")
     sent.append("Slow send")
     assert _sent_bodies(conversation) == sent, "slow send did not post exactly once"
 
@@ -420,40 +457,17 @@ OFFSET_IN_LOG = (
 
 COMPOSER_VIEWPORTS = [
     {"width": 1920, "height": 1080},
-    {"width": 1280, "height": 800},
+    DESKTOP,
     {"width": 768, "height": 1024},
     PHONE,
 ]
 
 
-def test_long_thread_flow(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
-    settings: SettingsWrapper,
-) -> None:
-    """A 65-message thread: loading earlier messages from the top keeps the
-    reader's place, loading the final page removes the control without shifting
-    the view, and the composer stays inside the viewport at every width."""
-    settings.MESSAGING_ENABLED = True
-    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
-    page = logged_in_page
-    page.set_viewport_size({"width": 1280, "height": 800})
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    conversation = ConversationFactory(between=(logged_in_user, kai))
-    for number in range(1, 66):
-        MessageFactory(
-            conversation=conversation, sender=kai, body=f"Entry {number:02d}"
-        )
-    thread_url = reverse_url(
-        live_server, "conversations:thread", kwargs={"pk": conversation.pk}
-    )
-    page.goto(thread_url)
+def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
     log = page.locator("#thread-log")
     load_earlier = page.get_by_role("button", name="Load earlier messages")
     reading = page.get_by_text("Entry 36", exact=True)
-    expect(reading).to_be_visible()
+    expect(reading, "load earlier: Entry 36 not shown").to_be_visible()
 
     # Prepending older messages with the log scrolled to the top used to leave
     # scrollTop at 0, jumping the reader to the oldest message. The log scrolls
@@ -462,7 +476,9 @@ def test_long_thread_flow(
     log.evaluate("el => { el.scrollTop = 0; }")
     top_before = reading.evaluate(OFFSET_IN_LOG)
     load_earlier.click()
-    expect(page.get_by_text("Entry 06", exact=True)).to_be_attached()
+    expect(
+        page.get_by_text("Entry 06", exact=True), "load earlier: no first page"
+    ).to_be_attached()
     page.wait_for_function("() => document.querySelector('#thread-log').scrollTop > 0")
     top_after = reading.evaluate(OFFSET_IN_LOG)
     assert abs(top_after - top_before) < 2, (
@@ -475,7 +491,9 @@ def test_long_thread_flow(
     log.evaluate("el => { el.scrollTop = 0; }")
     top_before = reading.evaluate("el => el.getBoundingClientRect().top")
     load_earlier.click()
-    expect(page.get_by_text("Entry 01", exact=True)).to_be_attached()
+    expect(
+        page.get_by_text("Entry 01", exact=True), "load earlier: no last page"
+    ).to_be_attached()
     expect(load_earlier, "load-earlier control left after the last page").to_have_count(
         0
     )
@@ -483,14 +501,47 @@ def test_long_thread_flow(
     top_after = reading.evaluate("el => el.getBoundingClientRect().top")
     assert abs(top_after - top_before) < 2, "final load-earlier page shifted the view"
 
-    # The site footer and page spacing were once stacked on top of a
-    # viewport-tall pane, so the document scrolled and pushed the composer
-    # below the fold.
+
+def _check_the_csrf_callout_keeps_the_log_at_the_bottom(
+    page: Page, thread_url: str
+) -> None:
+    """The callout for a refusal a retry cannot fix takes height from the
+    thread log, which used to slide the newest messages out of view. A log that
+    was scrolled to its bottom stays there.
+    """
+    page.goto(thread_url)
+    expect(
+        page.get_by_text("Entry 65", exact=True), "CSRF callout: thread not loaded"
+    ).to_be_visible()
+    log = page.locator("#thread-log")
+    log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+
+    page.route("**/messages/*/send/", spoil_csrf_token)
+    page.get_by_role("textbox").fill("Draft through a refusal")
+    page.get_by_role("button", name="Send").click()
+    expect(
+        page.locator("[data-htmx-csrf-failure]"), "CSRF callout: not shown once"
+    ).to_have_count(1)
+
+    gap = log.evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop")
+    assert gap < 2, "the callout pushed the newest messages out of view"
+    page.unroute("**/messages/*/send/")
+    page.get_by_role("textbox").fill("")
+
+
+def _check_the_composer_stays_in_the_viewport(page: Page, thread_url: str) -> None:
+    """The site footer and page spacing were once stacked on top of a
+    viewport-tall pane, so the document scrolled and pushed the composer below
+    the fold.
+    """
     for viewport in COMPOSER_VIEWPORTS:
         width = viewport["width"]
         page.set_viewport_size(viewport)
         page.goto(thread_url)
-        expect(page.get_by_text("Entry 65", exact=True)).to_be_visible()
+        expect(
+            page.get_by_text("Entry 65", exact=True),
+            f"composer at {width}px: thread not loaded",
+        ).to_be_visible()
         send = page.get_by_role("button", name="Send")
         expect(send, f"Send not visible at {width}px").to_be_visible()
         hint_bottom = page.get_by_text("Ctrl+Enter").first.evaluate(
@@ -506,44 +557,28 @@ def test_long_thread_flow(
         )
 
 
-def test_csrf_callout_keeps_a_bottom_scrolled_thread_log_at_the_bottom(
+def test_a_long_thread_loads_earlier_messages_and_keeps_the_composer_in_view(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
     mock_site_context: Site,
     settings: SettingsWrapper,
 ) -> None:
-    """The callout for a refusal a retry cannot fix takes height from the
-    thread log, which used to slide the newest messages out of view. A log that
-    was scrolled to its bottom stays there."""
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
     page = logged_in_page
-    page.set_viewport_size({"width": 1280, "height": 800})
+    page.set_viewport_size(DESKTOP)
     kai = UserFactory(first_name="Kai", last_name="Ngata")
     conversation = ConversationFactory(between=(logged_in_user, kai))
-    for number in range(1, 40):
+    for number in range(1, 66):
         MessageFactory(
             conversation=conversation, sender=kai, body=f"Entry {number:02d}"
         )
-    page.goto(
-        reverse_url(live_server, "conversations:thread", kwargs={"pk": conversation.pk})
+    thread_url = reverse_url(
+        live_server, "conversations:thread", kwargs={"pk": conversation.pk}
     )
-    expect(page.get_by_text("Entry 39", exact=True)).to_be_visible()
-    log = page.locator("#thread-log")
-    log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+    page.goto(thread_url)
 
-    def spoil(route: Route) -> None:
-        body = route.request.post_data or ""
-        route.continue_(
-            headers={**route.request.headers, "x-csrftoken": "garbage"},
-            post_data=re.sub(r"(csrfmiddlewaretoken=)[^&]*", r"\1garbage", body),
-        )
-
-    page.route("**/messages/*/send/", spoil)
-    page.get_by_role("textbox").fill("Draft through a refusal")
-    page.get_by_role("button", name="Send").click()
-    expect(page.locator("[data-htmx-csrf-failure]")).to_have_count(1)
-
-    gap = log.evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop")
-    assert gap < 2, "the callout pushed the newest messages out of view"
+    _check_loading_earlier_messages_keeps_the_readers_place(page)
+    _check_the_csrf_callout_keeps_the_log_at_the_bottom(page, thread_url)
+    _check_the_composer_stays_in_the_viewport(page, thread_url)

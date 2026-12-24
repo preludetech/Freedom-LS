@@ -255,7 +255,7 @@ CSRF_REFRESH_URL_GLOB = "**/accounts/csrf-token/"
 CSRF_CALLOUT = "[data-htmx-csrf-failure]"
 
 
-def _spoil_csrf_token(route: Route) -> None:
+def spoil_csrf_token(route: Route) -> None:
     # Django reads the form field before the header, so both are spoiled.
     body = route.request.post_data or ""
     route.continue_(
@@ -282,7 +282,7 @@ def assert_csrf_failure_keeps_the_form(
     page.evaluate("window.csrfFailureMarker = true")
 
     # Every request is spoiled, so the retry is refused as well.
-    page.route(url_glob, _spoil_csrf_token)
+    page.route(url_glob, spoil_csrf_token)
     alert = page.get_by_role("alert").and_(page.locator(CSRF_CALLOUT))
     previous = form.locator("xpath=preceding-sibling::*[1]")
     for attempt in ("first", "repeat"):
@@ -296,7 +296,7 @@ def assert_csrf_failure_keeps_the_form(
         )
     expect(alert).not_to_contain_text("Allow cookies for this site")
 
-    page.unroute(url_glob, _spoil_csrf_token)
+    page.unroute(url_glob, spoil_csrf_token)
     page.route(CSRF_REFRESH_URL_GLOB, lambda route: route.abort())
     page.context.clear_cookies(name="csrftoken")
     submit.click()
@@ -314,7 +314,7 @@ def assert_csrf_refusal_recovers(page: Page, submit: Locator, url_glob: str) -> 
     `url_glob` matches the form's POST.
     """
     page.evaluate("window.csrfRetryMarker = true")
-    page.route(url_glob, _spoil_csrf_token, times=1)
+    page.route(url_glob, spoil_csrf_token, times=1)
     with page.expect_response(_is_csrf_retry) as retried:
         submit.click()
     assert retried.value.status < 400, f"retry was refused: {retried.value.status}"

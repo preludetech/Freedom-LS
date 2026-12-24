@@ -218,7 +218,8 @@ def test_notifications_flow(
         page.goto(reverse_url(live_server, "learner_interface:dashboard"))
         bell.click()
         panel = page.locator("#notification-panel")
-        expect(panel).to_be_visible()
+        # The content hides while it loads, so the rows show the load is over.
+        expect(panel.locator("ul")).to_be_visible()
         assert_no_horizontal_overflow(page)
         if viewport["width"] == PHONE_WIDTH:
             box = panel.bounding_box()
@@ -229,20 +230,94 @@ def test_notifications_flow(
             ).to_be_visible()
 
 
-def test_a_failed_reopen_shows_the_error_and_try_again_recovers(
-    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
+def _check_a_header_panel_shows_its_loading_indicator(
+    page: Page, button_id: str, panel_url_name: str, rows: Locator
 ) -> None:
-    NotificationFactory(user=logged_in_user, target__title="First Course")
-    page = logged_in_page
-    page_errors: list[Exception] = []
-    page.on("pageerror", lambda error: page_errors.append(error))
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    """The open panel showed nothing while loading: the indicator sat at opacity 0."""
+    held: list[Route] = []
+    panel_url = f"**{reverse(panel_url_name)}*"
+    # Hold the response until the assertions have run.
+    page.route(panel_url, lambda route: held.append(route))
+
+    page.locator(button_id).click()
+
+    indicator = page.locator("[popover]:popover-open .htmx-indicator")
+    expect(indicator, f"{button_id}: no loading text").to_have_text(
+        re.compile("Loading")
+    )
+    expect(indicator, f"{button_id}: loading indicator not visible").to_have_css(
+        "opacity", "1"
+    )
+    held[0].continue_()
+    expect(rows, f"{button_id}: rows never loaded").to_be_visible()
+    page.unroute(panel_url)
+    page.keyboard.press("Escape")
+    expect(
+        page.locator(button_id), f"{button_id}: Escape did not close the panel"
+    ).to_have_attribute("aria-expanded", "false")
+    expect(rows, f"{button_id}: panel still shown after Escape").to_be_hidden()
+
+
+def _check_the_panels_open_one_at_a_time(page: Page) -> None:
+    bell = _bell(page)
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("#messages-panel")
+
+    # Opening the panel loads the newest conversations with an excerpt.
+    messages_button.click()
+    expect(messages_button, "messages panel did not open").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    expect(
+        messages_panel.get_by_text("Kai Ngata"), "messages panel: no sender"
+    ).to_be_visible()
+    expect(
+        messages_panel.get_by_text("Welcome to the course"),
+        "messages panel: no excerpt",
+    ).to_be_visible()
+
+    # Opening the bell closes the messages panel.
+    bell.click()
+    expect(bell, "bell did not open").to_have_attribute("aria-expanded", "true")
+    expect(
+        messages_button, "opening the bell left the messages button expanded"
+    ).to_have_attribute("aria-expanded", "false")
+    expect(
+        messages_panel, "opening the bell left the messages panel shown"
+    ).to_be_hidden()
+
+    # Opening the messages panel again closes the bell.
+    messages_button.click()
+    expect(messages_button, "messages panel did not reopen").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    expect(bell, "opening messages left the bell expanded").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    expect(messages_panel, "messages panel not shown").to_be_visible()
+
+    # Escape closes the panel and returns focus to the button.
+    page.keyboard.press("Escape")
+    expect(messages_button, "Escape left the messages panel open").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    assert _focused_id(page) == "messages-button", (
+        "Escape did not return focus to the messages button"
+    )
+
+
+def _check_a_failed_reopen_recovers_with_try_again(
+    page: Page, page_errors: list[Exception]
+) -> None:
+    """The caller has already loaded the bell's panel once."""
     bell = _bell(page)
     list_ = page.locator("#notification-panel ul")
-    bell.click()
-    expect(list_).to_be_visible()
-    bell.click()
     panel_url = f"**{reverse('comms:notification_panel')}*"
+    # The last load's rows are still there, so wait for this open's own request.
+    with page.expect_response(panel_url):
+        bell.click()
+    expect(list_, "bell panel: rows not shown").to_be_visible()
+    bell.click()
     page.route(panel_url, lambda route: route.fulfill(status=500))
 
     bell.click()
@@ -250,123 +325,68 @@ def test_a_failed_reopen_shows_the_error_and_try_again_recovers(
     error = page.get_by_role("alert").filter(
         has_text="Couldn't load your notifications"
     )
-    expect(error).to_be_visible()
-    expect(list_).to_be_hidden()
+    expect(error, "failed reopen: no error").to_be_visible()
+    expect(list_, "failed reopen: stale rows shown").to_be_hidden()
 
     page.unroute(panel_url)
     page.get_by_role("button", name="Try again").click()
 
-    expect(list_).to_be_visible()
-    expect(error).to_be_hidden()
-    assert page_errors == []
+    expect(list_, "Try again: rows not shown").to_be_visible()
+    expect(error, "Try again: error still shown").to_be_hidden()
+    assert page_errors == [], "failed reopen: the page raised an error"
     assert page.locator("#notification-panel").evaluate(
         "el => el.closest('[popover]').matches(':popover-open')"
+    ), "Try again: popover closed"
+    page.keyboard.press("Escape")
+    expect(bell, "Escape left the bell open").to_have_attribute(
+        "aria-expanded", "false"
     )
 
 
-def test_the_messages_panel_and_the_bell_open_one_at_a_time(
-    live_server,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context,
-) -> None:
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    MessageFactory(
-        conversation=ConversationFactory(between=(logged_in_user, kai)),
-        sender=kai,
-        body="Welcome to the course",
-    )
-    page = logged_in_page
-    bell = _bell(page)
+def _check_the_messages_panel_fits_every_viewport(page: Page, url: str) -> None:
+    """The open panel fills a phone and its close button works.
+
+    The page is loaded at each width, so the rows seen are the ones this open
+    fetched and not a previous open's, still shown until its request hides them.
+    """
     messages_button = page.locator("#messages-button")
     messages_panel = page.locator("#messages-panel")
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
-
-    # Opening the panel loads the newest conversations with an excerpt.
-    messages_button.click()
-    expect(messages_button).to_have_attribute("aria-expanded", "true")
-    expect(messages_panel.get_by_text("Kai Ngata")).to_be_visible()
-    expect(messages_panel.get_by_text("Welcome to the course")).to_be_visible()
-
-    # Opening the bell closes the messages panel.
-    bell.click()
-    expect(bell).to_have_attribute("aria-expanded", "true")
-    expect(messages_button).to_have_attribute("aria-expanded", "false")
-    expect(messages_panel).to_be_hidden()
-
-    # Opening the messages panel again closes the bell.
-    messages_button.click()
-    expect(messages_button).to_have_attribute("aria-expanded", "true")
-    expect(bell).to_have_attribute("aria-expanded", "false")
-    expect(messages_panel).to_be_visible()
-
-    # Escape closes the panel and returns focus to the button.
-    page.keyboard.press("Escape")
-    expect(messages_button).to_have_attribute("aria-expanded", "false")
-    assert _focused_id(page) == "messages-button"
-
-    # Layout: the open panel fills a phone and its close button works.
     for viewport in QA_VIEWPORTS:
+        width = viewport["width"]
         page.set_viewport_size(viewport)
-        page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+        page.goto(url)
         messages_button.click()
         # Wait for the rows: the content hides while they load.
-        expect(messages_panel.get_by_text("Kai Ngata")).to_be_visible()
+        expect(
+            messages_panel.get_by_text("Kai Ngata"),
+            f"messages panel at {width}px: no rows",
+        ).to_be_visible()
         assert_no_horizontal_overflow(page)
-        if viewport["width"] == PHONE_WIDTH:
+        if width == PHONE_WIDTH:
             box = messages_panel.bounding_box()
-            assert box is not None
-            assert box["width"] == pytest.approx(PHONE_WIDTH, abs=1)
+            assert box is not None, f"messages panel at {width}px: no box"
+            assert box["width"] == pytest.approx(PHONE_WIDTH, abs=1), (
+                f"messages panel at {width}px is not full width"
+            )
             page.get_by_role("button", name="Close messages").click()
-            expect(messages_button).to_have_attribute("aria-expanded", "false")
+        else:
+            page.keyboard.press("Escape")
+        expect(
+            messages_button, f"messages panel at {width}px did not close"
+        ).to_have_attribute("aria-expanded", "false")
+        expect(
+            messages_panel, f"messages panel at {width}px still shown"
+        ).to_be_hidden()
 
 
-@pytest.mark.parametrize(
-    ("button_id", "panel_url_name"),
-    [
-        ("#messages-button", "conversations:recent"),
-        ("#notification-bell", "comms:notification_panel"),
-    ],
-)
-def test_a_header_panel_shows_the_loading_indicator_while_its_rows_load(
-    live_server,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context,
-    button_id: str,
-    panel_url_name: str,
-) -> None:
-    """The open panel showed nothing while loading: the indicator sat at opacity 0."""
-    kai = UserFactory(first_name="Kai", last_name="Ngata")
-    MessageFactory(
-        conversation=ConversationFactory(between=(logged_in_user, kai)),
-        sender=kai,
-    )
-    page = logged_in_page
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
-    held: list[Route] = []
-    # Hold the response until the assertions have run.
-    page.route(f"**{reverse(panel_url_name)}*", lambda route: held.append(route))
-
-    page.locator(button_id).click()
-
-    indicator = page.locator("[popover]:popover-open .htmx-indicator")
-    expect(indicator).to_have_text(re.compile("Loading"))
-    expect(indicator).to_have_css("opacity", "1")
-    held[0].continue_()
-
-
-def test_on_a_short_screen_the_bell_panel_fits_and_scrolls_to_see_all(
-    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
-) -> None:
-    page = logged_in_page
+def _check_the_bell_panel_fits_a_short_screen(page: Page, url: str) -> None:
     page.set_viewport_size({"width": 844, "height": 390})
-    NotificationFactory.create_batch(8, user=logged_in_user)
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    # A fresh load, so the panel is measured with the rows this open fetched.
+    page.goto(url)
 
     _bell(page).click()
-    see_all = page.get_by_role("link", name="See all")
-    expect(see_all).to_be_attached()
+    see_all = page.get_by_role("link", name="See all", exact=True)
+    expect(see_all, "short screen: no See all link").to_be_attached()
 
     # The panel is placed again on the tick after its rows show.
     page.wait_for_function(
@@ -374,13 +394,12 @@ def test_on_a_short_screen_the_bell_panel_fits_and_scrolls_to_see_all(
         ".getBoundingClientRect().bottom <= window.innerHeight"
     )
     see_all.scroll_into_view_if_needed()
-    expect(see_all).to_be_in_viewport()
+    expect(see_all, "short screen: See all out of view").to_be_in_viewport()
+    page.keyboard.press("Escape")
 
 
-def test_without_popover_support_the_bell_still_opens_and_closes(
-    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
-) -> None:
-    page = logged_in_page
+def _check_the_bell_works_without_popover_support(page: Page, url: str) -> None:
+    """``page`` is a new one: an init script stays on its page."""
     page.add_init_script(
         "delete HTMLElement.prototype.popover;"
         "delete HTMLElement.prototype.showPopover;"
@@ -388,15 +407,62 @@ def test_without_popover_support_the_bell_still_opens_and_closes(
     )
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    page.goto(url)
     bell = _bell(page)
     panel = page.locator("#notification-panel").locator("xpath=..")
 
     bell.click()
-    expect(bell).to_have_attribute("aria-expanded", "true")
-    expect(panel).to_have_attribute("data-popover-open", "")
+    expect(bell, "no popover support: bell did not open").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    expect(panel, "no popover support: panel not marked open").to_have_attribute(
+        "data-popover-open", ""
+    )
 
     bell.click()
-    expect(bell).to_have_attribute("aria-expanded", "false")
-    expect(panel).not_to_have_attribute("data-popover-open", "")
-    assert errors == []
+    expect(bell, "no popover support: bell did not close").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    expect(panel, "no popover support: panel left open").not_to_have_attribute(
+        "data-popover-open", ""
+    )
+    assert errors == [], "no popover support: the page raised an error"
+
+
+def test_a_learner_uses_the_header_panels(
+    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
+) -> None:
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    MessageFactory(
+        conversation=ConversationFactory(between=(logged_in_user, kai)),
+        sender=kai,
+        body="Welcome to the course",
+    )
+    NotificationFactory(user=logged_in_user, target__title="First Course")
+    NotificationFactory.create_batch(7, user=logged_in_user)
+    page = logged_in_page
+    page_errors: list[Exception] = []
+    page.on("pageerror", lambda error: page_errors.append(error))
+    dashboard_url = reverse_url(live_server, "learner_interface:dashboard")
+    page.goto(dashboard_url)
+
+    # First: each indicator shows on a panel's first load.
+    _check_a_header_panel_shows_its_loading_indicator(
+        page,
+        "#messages-button",
+        "conversations:recent",
+        page.locator("#messages-panel").get_by_text("Kai Ngata"),
+    )
+    _check_a_header_panel_shows_its_loading_indicator(
+        page,
+        "#notification-bell",
+        "comms:notification_panel",
+        page.locator("#notification-panel ul"),
+    )
+    _check_the_panels_open_one_at_a_time(page)
+    _check_a_failed_reopen_recovers_with_try_again(page, page_errors)
+    _check_the_messages_panel_fits_every_viewport(page, dashboard_url)
+    _check_the_bell_panel_fits_a_short_screen(page, dashboard_url)
+    _check_the_bell_works_without_popover_support(
+        page.context.new_page(), dashboard_url
+    )
