@@ -75,6 +75,8 @@ If you are told not to implement a feature immediately then that does not mean t
 
 ## App Structure (`freedom_ls/`)
 
+`[tool.layers]` in `pyproject.toml` holds the app order. Read it before adding a link between apps.
+
 - `accounts` — Custom site-aware user model with email-based login
 - `base` — Base app configuration
 - `content_base` — Abstract content model bases, pydantic schema bases and the content-type registry
