@@ -404,7 +404,7 @@ def test_the_change_form_loads_the_copy_button_stylesheet(
     assert "referral_tracking/css/copy_button.css" in media
     # Declaring css here is easy to get wrong in a way that silently drops the
     # base class's stylesheet, so pin that it is still merged in.
-    assert "site_aware_models/css/admin.css" in media
+    assert "base/css/admin.css" in media
 
 
 @pytest.mark.django_db

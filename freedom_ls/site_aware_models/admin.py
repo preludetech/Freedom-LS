@@ -39,7 +39,7 @@ class SiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin):
     exclude = ["site"]
 
     class Media:
-        css = {"all": ["site_aware_models/css/admin.css"]}
+        css = {"all": ["base/css/admin.css"]}
 
 
 class ReadOnlyAdminMixin:

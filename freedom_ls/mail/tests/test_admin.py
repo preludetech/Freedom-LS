@@ -581,7 +581,7 @@ def test_admin_loads_the_shared_admin_stylesheet() -> None:
     """The shared stylesheet lets changelist cards grow to fit on a phone."""
     model_admin = OutboundEmailAdmin(OutboundEmail, admin.site)
 
-    assert "site_aware_models/css/admin.css" in str(model_admin.media)
+    assert "base/css/admin.css" in str(model_admin.media)
 
 
 def test_a_resendable_rows_page_offers_resend(superuser_client: Client) -> None:

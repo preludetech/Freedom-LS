@@ -618,7 +618,7 @@ def test_chevron_size_does_not_depend_on_the_icon_set() -> None:
     template_path = get_template(
         "admin/learner_progress/force_delete_confirm.html"
     ).origin.name
-    stylesheet = finders.find("site_aware_models/css/admin.css")
+    stylesheet = finders.find("base/css/admin.css")
     assert stylesheet is not None
 
     with open(template_path) as template, open(stylesheet) as css:
