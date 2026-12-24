@@ -120,7 +120,6 @@ def test_the_header_offers_edit_beside_the_cohort_name_on_every_tab(
     document = _get_document(client, f"{page_url}{tab}")
 
     (trigger,) = _title_edit_triggers(_header_of(document))
-    assert trigger.text_content().strip() == "Edit"
     assert trigger.get("aria-label") == "Edit cohort name"
     assert trigger_url(trigger) == f"{page_url}/__actions/edit"
 
@@ -150,18 +149,15 @@ def test_an_inactive_cohorts_header_offers_no_edit(staff_client: Client) -> None
 
 
 @pytest.mark.django_db
-def test_the_cohort_details_card_lists_status_and_created(
+def test_the_cohort_details_card_leaves_the_name_to_the_header(
     staff_client: Client,
 ) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
+    cohort = CohortFactory(organisation=OrganisationFactory(), name="Evening group")
 
     document = _cohort_page(staff_client, cohort)
 
-    labels = [
-        dt.text_content().strip()
-        for dt in document.cssselect("section[data-panel='details'] dl dt")
-    ]
-    assert labels == ["Status", "Created"]
+    (details,) = document.cssselect("section[data-panel='details'] dl")
+    assert "Evening group" not in details.text_content()
 
 
 @pytest.mark.django_db

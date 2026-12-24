@@ -21,7 +21,7 @@ is paged; a page link refetches this region with its page number.
 {% block region_content %}
     {% if not cohorts %}
         <c-panel-card>
-            <c-panel-empty-state message="{% if is_organisation_admin %}You have no active cohorts.{% else %}No cohorts are assigned to you.{% endif %}">
+            <c-panel-empty-state message="{% if is_organisation_admin %}You have no active cohorts.{% else %}No cohorts are assigned to you.{% endif %}" data-testid="{% if is_organisation_admin %}no-active-cohorts{% else %}no-assigned-cohorts{% endif %}">
                 {% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}
             </c-panel-empty-state>
         </c-panel-card>
@@ -37,15 +37,15 @@ is paged; a page link refetches this region with its page number.
                         {% endif %}
                     </c-panel-stat-tile>
                     {% if figures %}
-                        <c-panel-stat-tile label="Learners needing attention" :value="figures.attention_count" href="#needs-attention-title" aria-label="{{ figures.attention_count }} learner{{ figures.attention_count|pluralize }} needing attention" />
+                        <c-panel-stat-tile data-testid="attention-tile" label="Learners needing attention" :value="figures.attention_count" href="#needs-attention-title" aria-label="{{ figures.attention_count }} learner{{ figures.attention_count|pluralize }} needing attention" />
                     {% else %}
-                        <c-panel-stat-tile label="Learners needing attention" :value="figures.attention_count" />
+                        <c-panel-stat-tile data-testid="attention-tile" label="Learners needing attention" :value="figures.attention_count" />
                     {% endif %}
                 {% else %}
                     <c-panel-stat-tile label="Average progress">
                         <c-slot name="value_content"><c-panel-skeleton shape="tile" /></c-slot>
                     </c-panel-stat-tile>
-                    <c-panel-stat-tile label="Learners needing attention">
+                    <c-panel-stat-tile data-testid="attention-tile" label="Learners needing attention">
                         <c-slot name="value_content"><c-panel-skeleton shape="tile" /></c-slot>
                     </c-panel-stat-tile>
                 {% endif %}

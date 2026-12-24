@@ -721,7 +721,7 @@ def test_changing_a_pending_learners_email(
 
     expect(modal).to_be_hidden()
     expect(header.get_by_text("right@example.com")).to_be_visible()
-    expect(page.get_by_text("Email changed and setup email sent")).to_be_visible()
+    expect(page.locator("#toast-region-polite > *")).to_be_visible()
     assert page.evaluate("window.notReloaded")
 
 

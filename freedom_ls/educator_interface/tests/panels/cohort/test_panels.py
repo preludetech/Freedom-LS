@@ -311,10 +311,10 @@ def test_an_empty_course_completion_card_offers_register_for_a_course(
 
     card = _completion_card(_cohort_page(logged_in_client(viewer_of(cohort)), cohort))
 
-    (trigger,) = card.cssselect("a[aria-haspopup='dialog'][hx-get]")
-    assert trigger.text_content().strip() == "Register for a course"
+    (trigger,) = card.cssselect(
+        "[data-testid='no-courses'] a[aria-haspopup='dialog'][hx-get]"
+    )
     assert trigger_url(trigger) == _overview_register_url(organisation, cohort)
-    assert "No courses registered." in trigger.getparent().text_content()
 
 
 @pytest.mark.django_db
@@ -339,7 +339,7 @@ def test_an_empty_course_completion_card_is_the_message_alone_when_registering_i
 
     card = _completion_card(_cohort_page(logged_in_client(viewer_of(cohort)), cohort))
 
-    assert "No courses registered." in card.text_content()
+    assert card.cssselect("[data-testid='no-courses']")
     assert card.cssselect("a, button") == []
 
 

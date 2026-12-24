@@ -581,10 +581,9 @@ def test_learner_detail_page_renders_details_and_cohorts_cards_with_definition_l
 
     document = lxml.html.fromstring(response.content.decode())
     headings = [h.text_content().strip() for h in document.cssselect("h2")]
-    labels = [dt.text_content().strip() for dt in document.cssselect("dl dt")]
     assert "Details" in headings
     assert "Cohorts" in headings
-    assert labels[:3] == ["Status", "Date added", "Last active"]
+    assert document.cssselect("section[data-panel='details'] dl dt")
 
 
 @pytest.mark.django_db

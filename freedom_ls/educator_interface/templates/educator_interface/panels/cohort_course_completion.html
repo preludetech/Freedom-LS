@@ -18,7 +18,7 @@ state only: the Courses tab holds the permanent button.
             {% endfor %}
         </c-panel-list>
     {% else %}
-        <c-panel-empty-state message="No courses registered.">
+        <c-panel-empty-state message="No courses registered." data-testid="no-courses">
             {% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}
         </c-panel-empty-state>
     {% endif %}

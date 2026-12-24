@@ -498,9 +498,7 @@ def test_the_no_cohorts_message_sits_inside_a_card(
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
     document = lxml.html.fromstring(response.content.decode())
-    (message,) = document.xpath(
-        "//*[normalize-space(text())='You have no active cohorts.']"
-    )
+    (message,) = document.cssselect("[data-testid='no-active-cohorts']")
     assert message.xpath("ancestor::*[@data-panel-box]")
 
 
@@ -545,6 +543,11 @@ def test_a_warm_load_costs_the_same_queries_however_many_cohorts_there_are(
     assert _loaded_query_count(client, organisation) == with_one
 
 
+def _by_testid(response: HttpResponse, testid: str) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(response.content.decode())
+    return list(document.cssselect(f"[data-testid='{testid}']"))
+
+
 def _create_cohort_url(organisation: Organisation) -> str:
     return f"{_dashboard_url(organisation)}/__actions/create_cohort"
 
@@ -555,7 +558,7 @@ def _create_cohort_triggers(
     document = lxml.html.fromstring(response.content.decode())
     return cast(
         "list[lxml.html.HtmlElement]",
-        document.xpath("//*[@data-panel-box]//a[normalize-space()='Create cohort']"),
+        document.cssselect("[data-panel-box] a[hx-get*='/__actions/create_cohort']"),
     )
 
 
@@ -573,9 +576,8 @@ def test_an_organisation_admin_with_no_active_cohort_is_offered_create_cohort(
 
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
-    content = response.content.decode()
-    assert "You have no active cohorts." in content
-    assert "Learners needing attention" not in content
+    assert _by_testid(response, "no-active-cohorts")
+    assert _by_testid(response, "attention-tile") == []
     (trigger,) = _create_cohort_triggers(response)
     assert trigger.get("hx-get").split("?")[0] == _create_cohort_url(organisation)
 
@@ -591,7 +593,7 @@ def test_a_cohort_role_with_no_active_cohort_is_told_none_are_assigned(
 
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
-    assert "No cohorts are assigned to you" in response.content.decode()
+    assert _by_testid(response, "no-assigned-cohorts")
     assert _create_cohort_triggers(response) == []
 
 
@@ -612,7 +614,7 @@ def test_a_role_that_may_change_but_not_add_cohorts_is_offered_no_button(
 
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
-    assert "You have no active cohorts." in response.content.decode()
+    assert _by_testid(response, "no-active-cohorts")
     assert _create_cohort_triggers(response) == []
 
 
@@ -628,8 +630,8 @@ def test_a_dashboard_with_an_active_cohort_offers_no_create_cohort_button(
     inline = client.get(_dashboard_url(organisation))
     loaded = _load_region(client, organisation)
 
-    assert "Create cohort" not in inline.content.decode()
-    assert "Create cohort" not in loaded.content.decode()
+    assert _create_cohort_triggers(inline) == []
+    assert _create_cohort_triggers(loaded) == []
 
 
 @pytest.mark.django_db
@@ -644,14 +646,8 @@ def test_the_dashboard_create_cohort_dialog_offers_add_alone(
     )
 
     document = lxml.html.fromstring(response.content.decode())
-    # The close button has an icon and no text; a submit's text ends with its
-    # loading label.
-    submits = [
-        text
-        for button in document.cssselect("button[type='submit']")
-        if (text := " ".join(button.text_content().split()))
-    ]
-    assert submits == ["Add Adding…"]
+    (submit,) = document.cssselect("footer button[type='submit']")
+    assert submit.get("value") != "add_another"
 
 
 @pytest.mark.django_db
@@ -674,11 +670,7 @@ def test_creating_a_cohort_from_the_dashboard_navigates_to_it(
 
 
 def _attention_tile_links(response: HttpResponse) -> list[lxml.html.HtmlElement]:
-    document = lxml.html.fromstring(response.content.decode())
-    return cast(
-        "list[lxml.html.HtmlElement]",
-        document.xpath("//a[.//dl[dt='Learners needing attention']]"),
-    )
+    return [tile for tile in _by_testid(response, "attention-tile") if tile.tag == "a"]
 
 
 @pytest.mark.django_db
@@ -718,7 +710,7 @@ def test_the_attention_tile_is_not_a_link_while_the_figures_load(
 
     response = logged_in_client(user).get(_dashboard_url(organisation))
 
-    assert "Learners needing attention" in _tiles(response)
+    assert _by_testid(response, "attention-tile")
     assert _attention_tile_links(response) == []
 
 
@@ -742,7 +734,7 @@ def test_the_attention_tile_is_not_a_link_when_the_figures_are_too_large_to_show
     response = _load_region(logged_in_client(user), organisation)
 
     assert "Too many learners to show." in response.content.decode()
-    assert "Learners needing attention" in _tiles(response)
+    assert _by_testid(response, "attention-tile")
     assert _attention_tile_links(response) == []
 
 

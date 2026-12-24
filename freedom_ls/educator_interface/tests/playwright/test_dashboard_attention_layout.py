@@ -116,7 +116,7 @@ def test_a_dashboard_with_no_cohorts_holds_only_boxes(
 
     page.goto(interface_url(live_server, organisation.slug, "dashboard"))
 
-    expect(page.get_by_text("You have no active cohorts.")).to_be_visible()
+    expect(page.get_by_test_id("no-active-cohorts")).to_be_visible()
     assert_canvas_holds_only_boxes(page)
 
 

@@ -9,11 +9,11 @@ from the panel base.
 {% block panel_body %}
     <div class="space-y-3 text-sm">
         {% if account_note %}
-            <p>{{ account_note }}</p>
+            <p data-testid="account-note">{{ account_note }}</p>
         {% elif status == "inactive" %}
-            <p>{{ learner.user.display_name }} is inactive. Reactivating restores their access to this organisation's courses.</p>
+            <p data-testid="account-inactive">{{ learner.user.display_name }} is inactive. Reactivating restores their access to this organisation's courses.</p>
         {% else %}
-            <p>Deactivating {{ learner.user.display_name }} stops their access to this organisation's courses. Their progress is kept.</p>
+            <p data-testid="account-active">Deactivating {{ learner.user.display_name }} stops their access to this organisation's courses. Their progress is kept.</p>
         {% endif %}
     </div>
 {% endblock panel_body %}

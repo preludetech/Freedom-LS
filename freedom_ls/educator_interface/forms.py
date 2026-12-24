@@ -422,7 +422,9 @@ class ChangeLearnerEmailForm(forms.Form):
     def clean_email(self) -> str:
         email: str = self.cleaned_data["email"]
         if email.lower() == self._current_email.lower():
-            raise forms.ValidationError("This is already their email address.")
+            raise forms.ValidationError(
+                "This is already their email address.", code="unchanged"
+            )
         return email
 
 

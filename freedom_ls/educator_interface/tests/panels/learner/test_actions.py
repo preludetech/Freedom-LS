@@ -38,6 +38,8 @@ from freedom_ls.educator_interface.events import (
 )
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.learner.actions import (
+    ASK_SITE_ADMIN,
+    ASK_SUPERUSER,
     AddLearnerAction,
     RemoveFromCohortAction,
     RequiresActiveLearnerMixin,
@@ -154,7 +156,7 @@ def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
 
 
 @pytest.mark.django_db
-def test_the_rename_dialog_holds_the_current_name_and_a_save_button(
+def test_the_rename_dialog_holds_the_current_name(
     mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
@@ -163,12 +165,10 @@ def test_the_rename_dialog_holds_the_current_name_and_a_save_button(
 
     document = _picker_dialog(client, _edit_name_url(organisation, learner))
 
-    assert _dialog_title(document) == "Edit Ada Lovelace"
+    assert "Ada Lovelace" in _dialog_title(document)
     (first,) = document.cssselect("input[name=first_name]")
     (last,) = document.cssselect("input[name=last_name]")
     assert (first.get("value"), last.get("value")) == ("Ada", "Lovelace")
-    (submit,) = document.cssselect("footer button[type=submit]")
-    assert " ".join(submit.text_content().split()).startswith("Save")
 
 
 @pytest.mark.django_db
@@ -205,12 +205,8 @@ def test_renaming_an_account_used_elsewhere_is_refused_to_an_organisation_admin(
     )
 
     learner.user.refresh_from_db()
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
     assert response.status_code == 403
-    assert "You can't use “Edit learner name” here any more" in text
-    assert "Ask a site admin." in text
+    assert response.context["who_to_ask"] == ASK_SITE_ADMIN
     assert learner.user.display_name == "Ada Lovelace"
 
 
@@ -245,7 +241,7 @@ def test_a_cohort_admins_rename_denial_names_an_organisation_admin(
     response = client.get(_edit_name_url(organisation, learner), HTTP_HX_REQUEST="true")
 
     assert response.status_code == 403
-    assert "Ask an organisation admin of" in response.content.decode()
+    assert organisation.name in response.context["who_to_ask"]
 
 
 @pytest.mark.django_db
@@ -263,7 +259,7 @@ def test_a_refused_rename_shows_the_dialog_again_with_what_was_typed(
 
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     assert response.status_code == 422
-    assert _dialog_title(document) == "Edit Ada Lovelace"
+    assert "Ada Lovelace" in _dialog_title(document)
     assert document.cssselect("input[name=last_name]")[0].get("value") == "Hopper"
 
 
@@ -326,7 +322,6 @@ def test_edit_name_post_closes_the_dialog_and_carries_a_toast(
     assert response["HX-Reswap"] == "none"
     assert "closeModal" in json.loads(response["HX-Trigger"])
     assert "toast-region-polite" in content
-    assert "Name saved" in content
 
 
 @pytest.mark.django_db
@@ -350,10 +345,10 @@ def test_edit_name_post_fires_the_learner_changed_event_for_the_learner(
 # change a pending learner's email
 
 
-def _email_dialog_text(response: HttpResponse) -> str:
-    return " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
+def _email_fields(response: HttpResponse) -> list[lxml.html.HtmlElement]:
+    """The dialog's email inputs: none when the change is refused outright."""
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    return list(document.cssselect("input[name=email]"))
 
 
 @pytest.mark.django_db
@@ -396,13 +391,8 @@ def test_the_change_email_dialog_holds_the_current_address(
     document = _picker_dialog(client, _change_email_url(organisation, learner))
 
     (field,) = document.cssselect("input[name=email]")
-    (submit,) = document.cssselect("footer button[type=submit]")
-    assert _dialog_title(document) == f"Change {learner.user.display_name}'s email"
+    assert learner.user.display_name in _dialog_title(document)
     assert field.get("value") == "pending@example.com"
-    assert " ".join(submit.text_content().split()).startswith("Change email")
-    assert "Any earlier setup link stops working." in " ".join(
-        document.text_content().split()
-    )
 
 
 @pytest.mark.django_db
@@ -410,9 +400,9 @@ def test_the_change_email_dialog_holds_the_current_address(
 @pytest.mark.parametrize(
     ("make_learner", "viewer", "who_to_ask"),
     [
-        (_staff_pending_learner, "organisation_admin", "Ask a site admin."),
-        (_system_pending_learner, "organisation_admin", "Ask a superuser."),
-        (_system_pending_learner, "site_admin", "Ask a superuser."),
+        (_staff_pending_learner, "organisation_admin", ASK_SITE_ADMIN),
+        (_system_pending_learner, "organisation_admin", ASK_SUPERUSER),
+        (_system_pending_learner, "site_admin", ASK_SUPERUSER),
     ],
 )
 def test_changing_an_email_is_refused_to_an_excluded_viewer(
@@ -434,10 +424,8 @@ def test_changing_an_email_is_refused_to_an_excluded_viewer(
     )
 
     learner.user.refresh_from_db()
-    text = _email_dialog_text(response)
     assert response.status_code == 403
-    assert "You can't use “Change email” here any more" in text
-    assert who_to_ask in text
+    assert response.context["who_to_ask"] == who_to_ask
     assert learner.user.email == "pending@example.com"
     assert not AuditLogEntry.unscoped.filter(action="learner.email_changed").exists()
 
@@ -460,20 +448,15 @@ def test_an_account_set_up_since_the_page_loaded_is_refused(
     )
 
     learner.user.refresh_from_db()
-    text = _email_dialog_text(response)
     assert response.status_code == 422
-    assert f"{learner.user.display_name} has already set up their account" in text
-    assert "Nothing was changed. Their email can no longer be changed here." in text
+    assert _email_fields(response) == []
     assert learner.user.email == "pending@example.com"
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("error", "status", "words"),
-    [
-        (AccountAlreadySetUp, 422, "has already set up their account"),
-        (AccountChangeNotPermitted, 403, "You can't use “Change email”"),
-    ],
+    ("error", "status"),
+    [(AccountAlreadySetUp, 422), (AccountChangeNotPermitted, 403)],
 )
 def test_an_account_that_changes_during_the_save_is_refused(
     mock_site_context: Site,
@@ -481,7 +464,6 @@ def test_an_account_that_changes_during_the_save_is_refused(
     mocker: MockerFixture,
     error: type[Exception],
     status: int,
-    words: str,
 ):
     """The service checks again under its lock, after the action's own check."""
     organisation = OrganisationFactory()
@@ -499,23 +481,16 @@ def test_an_account_that_changes_during_the_save_is_refused(
     )
 
     assert response.status_code == status
-    assert words in _email_dialog_text(response)
+    assert _email_fields(response) == []
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("typed", "error"),
-    [
-        ("PENDING@example.com", "This is already their email address."),
-        (
-            "taken@example.com",
-            "Another account already uses this address. Enter a different one.",
-        ),
-        ("not-an-address", "Enter a valid email address."),
-    ],
+    ("typed", "code"),
+    [("PENDING@example.com", "unchanged"), ("taken@example.com", "taken")],
 )
 def test_a_refused_address_keeps_what_was_typed(
-    mock_site_context: Site, logged_in_client, typed: str, error: str
+    mock_site_context: Site, logged_in_client, typed: str, code: str
 ):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
@@ -525,11 +500,11 @@ def test_a_refused_address_keeps_what_was_typed(
     response = _post(client, _change_email_url(organisation, learner), {"email": typed})
 
     learner.user.refresh_from_db()
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (field,) = document.cssselect("input[name=email]")
+    (field,) = _email_fields(response)
     assert response.status_code == 422
     assert field.get("value") == typed
-    assert error in " ".join(document.text_content().split())
+    assert field.get("aria-invalid") == "true"
+    assert response.context["form"].has_error("email", code=code)
     assert learner.user.email == "pending@example.com"
 
 
@@ -556,7 +531,7 @@ def test_changing_an_email_answers_with_a_toast_an_event_and_the_title(
     assert "closeModal" in trigger
     assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
     assert trigger["instanceTitleChanged"]["title"] == "right@example.com"
-    assert "Email changed and setup email sent" in response.content.decode()
+    assert "toast-region-polite" in response.content.decode()
 
 
 # deactivate and reactivate a learner

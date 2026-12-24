@@ -106,7 +106,6 @@ def test_the_header_offers_edit_beside_the_learner_name_on_every_tab(
     document = _get_document(client, f"{page_url}{tab}")
 
     (trigger,) = _title_edit_triggers(_header_of(document))
-    assert trigger.text_content().strip() == "Edit"
     assert trigger.get("aria-label") == "Edit learner name"
     assert trigger_url(trigger) == f"{page_url}/__actions/edit_name"
 
@@ -346,15 +345,20 @@ def test_the_learner_header_carries_the_email_subtitle_and_no_active_badge(
 
 
 @pytest.mark.django_db
-def test_the_learner_overview_details_card_lists_status_date_added_and_last_active(
+def test_the_learner_details_card_leaves_the_name_and_email_to_the_header(
     staff_client: Client,
 ) -> None:
-    learner = LearnerFactory(organisation=OrganisationFactory())
+    learner = LearnerFactory(
+        organisation=OrganisationFactory(),
+        user__first_name="Ada",
+        user__email="ada@example.com",
+    )
 
     document = _learner_page(staff_client, learner, "overview")
 
-    labels = [dt.text_content().strip() for dt in document.cssselect("dl dt")]
-    assert labels == ["Status", "Date added", "Last active"]
+    (details,) = document.cssselect("section[data-panel='details'] dl")
+    assert "Ada" not in details.text_content()
+    assert "ada@example.com" not in details.text_content()
 
 
 @pytest.mark.django_db

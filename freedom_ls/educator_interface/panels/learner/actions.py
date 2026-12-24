@@ -114,6 +114,8 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_progress.utils import move_progress_preview
 
 __all__ = [
+    "ASK_SITE_ADMIN",
+    "ASK_SUPERUSER",
     "AddLearnerAction",
     "AddToCohortAction",
     "ChangeLearnerEmailAction",
@@ -138,6 +140,11 @@ __all__ = [
     "learner_state_actions",
     "record_and_resend_setup_email",
 ]
+
+
+#: Who a refused account change sends the viewer to.
+ASK_SITE_ADMIN = "Ask a site admin."
+ASK_SUPERUSER = "Ask a superuser."
 
 
 class RequiresActiveLearnerMixin(RequiresActiveRecordMixin):
@@ -226,7 +233,7 @@ class EditLearnerNameAction(LearnerAccountRuleMixin, EditAction):
         return may_edit_learner_name(ctx.request.user, self._learner)
 
     def who_to_ask(self, ctx: PanelContext) -> str:
-        return "Ask a site admin."
+        return ASK_SITE_ADMIN
 
     def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
         # The page's instance is the learner; the form edits their user.
@@ -383,8 +390,8 @@ class ChangeLearnerEmailAction(LearnerAccountRuleMixin, FormPanelAction):
 
     def who_to_ask(self, ctx: PanelContext) -> str:
         if account_has_system_access(cast(Learner, ctx.instance)):
-            return "Ask a superuser."
-        return "Ask a site admin."
+            return ASK_SUPERUSER
+        return ASK_SITE_ADMIN
 
     def is_offered(self, ctx: PanelContext) -> bool:
         return is_pending(cast(Learner, ctx.instance).user) and super().is_offered(ctx)
@@ -425,7 +432,10 @@ class ChangeLearnerEmailAction(LearnerAccountRuleMixin, FormPanelAction):
         except EmailAddressTaken:
             form.add_error(
                 "email",
-                "Another account already uses this address. Enter a different one.",
+                forms.ValidationError(
+                    "Another account already uses this address. Enter a different one.",
+                    code="taken",
+                ),
             )
             return self.form_invalid(ctx, form)
         except AccountAlreadySetUp:
