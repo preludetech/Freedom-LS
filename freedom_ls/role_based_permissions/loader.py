@@ -40,6 +40,10 @@ def register_role_definitions(
     clear_caches()
 
 
+def has_role_definitions() -> bool:
+    return _definitions is not None
+
+
 def _registered_definitions() -> RoleDefinitions:
     if _definitions is None:
         raise ImproperlyConfigured(

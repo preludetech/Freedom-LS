@@ -18,6 +18,7 @@ from freedom_ls.messaging_policy.factories import (
     OrganisationMessagingConfigFactory,
     SiteMessagingConfigFactory,
 )
+from freedom_ls.role_based_permissions.loader import use_role_definitions
 
 VALID_FLAGS = {
     "learner_to_educator": "closed",
@@ -63,6 +64,22 @@ def test_an_unknown_offered_role_produces_an_error() -> None:
 
 def test_the_shipped_offered_roles_produce_no_error() -> None:
     assert check_offered_roles_exist(None) == []
+
+
+def test_offered_roles_are_not_checked_with_no_role_definitions() -> None:
+    with use_role_definitions(None):
+        assert check_offered_roles_exist(None) == []
+
+
+@pytest.mark.django_db
+def test_stored_roles_are_not_checked_with_no_role_definitions(
+    mock_site_context: Site, settings: SettingsWrapper
+) -> None:
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {}
+    SiteMessagingConfigFactory(offered_educator_roles=["cohort_admin"])
+
+    with use_role_definitions(None):
+        assert check_stored_offered_roles(None, databases=["default"]) == []
 
 
 @pytest.mark.django_db

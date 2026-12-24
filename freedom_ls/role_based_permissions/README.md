@@ -69,7 +69,7 @@ roles = get_object_roles(user, cohort)  # e.g. {"cohort_admin"}
 
 The roles (`BASE_ROLES`, in [`base_roles/roles.py`](../base_roles/roles.py)) and the permission list (`PERMISSIONS`, in [`base_roles/registry.py`](../base_roles/registry.py)) live in the `freedom_ls.base_roles` app. They name permissions of many apps, so `base_roles` sits above all of those apps in `[tool.layers]` in `pyproject.toml`. One place above them keeps what a role may do from being spread over every app's files.
 
-`base_roles` registers both with this app at startup, and this app never imports it. Keep `freedom_ls.base_roles` in `INSTALLED_APPS`, or call `register_role_definitions()` in [`loader.py`](loader.py) with your own definitions. With neither, loading the base roles raises `ImproperlyConfigured`.
+`base_roles` registers both with this app at startup, and this app never imports it. Keep `freedom_ls.base_roles` in `INSTALLED_APPS`, or call `register_role_definitions()` in [`loader.py`](loader.py) with your own definitions. With neither, `manage.py check` reports `freedom_ls_role_based_permissions.E001`, and loading the base roles raises `ImproperlyConfigured`.
 
 | Role key | Display name | Description |
 |----------|-------------|-------------|

@@ -25,6 +25,7 @@ from freedom_ls.role_based_permissions.config import (
 )
 from freedom_ls.role_based_permissions.loader import (
     get_role_config,
+    has_role_definitions,
     load_base_config,
 )
 
@@ -65,6 +66,9 @@ def check_default_flags(
 def check_offered_roles_exist(
     app_configs: Sequence[AppConfig] | None, **kwargs: object
 ) -> list[CheckMessage]:
+    if not has_role_definitions():
+        # role_based_permissions' own check reports this; raising here would hide it.
+        return []
     site_names = sorted(role_permissions_config.FREEDOMLS_PERMISSIONS_MODULES)
     role_configs = {
         "the base role config": load_base_config(),
@@ -106,6 +110,9 @@ def check_stored_offered_roles(
     )
 
     if not databases:
+        return []
+    if not has_role_definitions():
+        # role_based_permissions' own check reports this; raising here would hide it.
         return []
     try:
         site_rows = list(

@@ -6,3 +6,6 @@ class RoleBasedPermissionsConfig(AppConfig):
     name = "freedom_ls.role_based_permissions"
     label = "freedom_ls_role_based_permissions"
     verbose_name = "Role based permissions"
+
+    def ready(self) -> None:
+        from freedom_ls.role_based_permissions import checks  # noqa: F401
