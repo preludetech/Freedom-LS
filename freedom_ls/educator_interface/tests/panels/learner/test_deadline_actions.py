@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
@@ -1401,6 +1401,46 @@ def test_a_stranger_id_answers_404_on_get_and_post(
     assert _open_set(client, extend, stranger).status_code == 404
     assert _open_set(client, extend, "nonsense").status_code == 404
     assert _post_set(client, extend, stranger, choice="none").status_code == 404
+    assert not LearnerDeadlineOverride.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("reason", "count"),
+    [("", "1"), ("x" * (REASON_LENGTH + 1), "2")],
+    ids=["deadline", "deadline_and_reason"],
+)
+def test_a_failed_set_deadline_without_javascript_focuses_a_summary_of_every_field(
+    logged_in_client: Callable[[User], Client],
+    reason: str,
+    count: str,
+) -> None:
+    """The dialog used to re-open with no message at its top and Cancel focused."""
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = client.post(
+        _set_url(extend),
+        {
+            "deadline": str(extend.item.pk),
+            "choice": "relative",
+            "due_days_after_registration": "-5",
+            "reason": reason,
+            "next": extend.page.page_url,
+        },
+    )
+
+    assert response.status_code == 422
+    document = lxml.html.fromstring(response.content.decode())
+    (summary,) = document.cssselect("#app-modal [data-error-summary]")
+    assert re.findall(r"\d+", summary.text_content()) == [count]
+    # The discard prompt stays hidden, so its button is not a focus target.
+    assert [
+        element
+        for element in document.cssselect("#app-modal [autofocus]")
+        if not element.xpath("ancestor::*[@data-discard-prompt]")
+    ] == [summary]
+    (days,) = document.cssselect("input[name=due_days_after_registration]")
+    assert days.get("value") == "-5"
     assert not LearnerDeadlineOverride.objects.exists()
 
 

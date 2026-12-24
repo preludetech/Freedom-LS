@@ -9,10 +9,16 @@ from typing import cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from panel_framework.actions import ConfirmAction, changed_response, refusal_response
+from panel_framework.actions import (
+    ConfirmAction,
+    changed_response,
+    field_error_count,
+    refusal_response,
+)
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
@@ -84,6 +90,7 @@ __all__ = [
     "ResumeCourse",
     "RevokeExtension",
     "SetDeadline",
+    "add_value_errors",
     "deadline_value_text",
     "default_line",
     "extension_target_label",
@@ -135,6 +142,14 @@ def is_active_record(record: CourseProgress) -> bool:
     return (
         record.learner.is_active and registration is not None and registration.is_active
     )
+
+
+def add_value_errors(reason_form: ReasonForm, value_form: DeadlineValueForm) -> None:
+    """Files the value form's field errors on the reason form too, which is what the
+    dialog's error summary is drawn and counted from."""
+    for name, errors in value_form.errors.items():
+        if name != NON_FIELD_ERRORS:
+            reason_form.errors[value_form.add_prefix(name)] = errors
 
 
 class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
@@ -722,19 +737,33 @@ class SetDeadline(DeadlineActionMixin):
         return {
             "row_label": self.row_label(ctx),
             "default_text": default_line(layers_beneath(beneath)),
-            "value_form": self.get_value_form(ctx),
+            # Bound on a POST, so a refused reason keeps what was entered.
+            "value_form": self.get_value_form(
+                ctx, ctx.request.POST if ctx.request.method == "POST" else None
+            ),
             "current_reason": current.reason if current else "",
         }
+
+    def get_reason_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> ReasonForm:
+        reason_form = super().get_reason_form(ctx, data)
+        # A refused reason is answered before the value is read, so its summary
+        # has to take the value's errors here.
+        if data is not None and not reason_form.is_valid():
+            add_value_errors(reason_form, self.get_value_form(ctx, data))
+        return reason_form
 
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
         value_form = self.get_value_form(ctx, ctx.request.POST)
         if not value_form.is_valid():
             reason_form = self.get_reason_form(ctx, ctx.request.POST)
-            reason_form.is_valid()
+            add_value_errors(reason_form, value_form)
             context = {
                 **self.get_context_data(ctx),
                 "value_form": value_form,
                 "reason_form": reason_form,
+                "field_error_count": field_error_count(reason_form),
             }
             return HttpResponse(
                 render_to_string(

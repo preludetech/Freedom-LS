@@ -2,7 +2,8 @@
 {% comment %}
 The dialog a SetDeadline GET returns. Context: learner_name, row_label, default_text,
 value_form (a DeadlineValueForm), current_reason (why the current override was set, or
-""), reason_form and refusal on a 422 re-render.
+""), reason_form, field_error_count and refusal on a 422 re-render, where reason_form also
+holds value_form's field errors for the error summary.
 {% endcomment %}
 
 {% block body %}

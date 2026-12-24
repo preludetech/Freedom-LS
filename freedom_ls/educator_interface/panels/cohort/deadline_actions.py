@@ -23,7 +23,6 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm
 
-from django.core.exceptions import NON_FIELD_ERRORS
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpResponse
@@ -58,6 +57,7 @@ from freedom_ls.educator_interface.panels.learner.bulk_actions import (
 )
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     TIME_LIMIT_LABEL,
+    add_value_errors,
     default_line,
     override_initial,
 )
@@ -126,15 +126,6 @@ class OverrideRow:
     collection_item: ContentCollectionItem | None
     default_text: str
     form: DeadlineValueForm
-
-
-def _add_row_errors(reason_form: ReasonForm, rows: list[OverrideRow]) -> None:
-    """Files each row's field errors on the reason form too, which is what the
-    dialog's error summary is drawn and counted from."""
-    for row in rows:
-        for name, errors in row.form.errors.items():
-            if name != NON_FIELD_ERRORS:
-                reason_form.errors[row.form.add_prefix(name)] = errors
 
 
 class CohortRegistrationDeadlineMixin(PanelAction):
@@ -283,12 +274,14 @@ class EditCohortDeadlines(
         # A refused reason is answered before the rows are read, so its summary
         # has to take their errors here.
         if data is not None and not reason_form.is_valid():
-            _add_row_errors(reason_form, self.rows(ctx, data))
+            for row in self.rows(ctx, data):
+                add_value_errors(reason_form, row.form)
         return reason_form
 
     def _rerender(self, ctx: PanelContext, rows: list[OverrideRow]) -> HttpResponse:
         reason_form = self.get_reason_form(ctx, ctx.request.POST)
-        _add_row_errors(reason_form, rows)
+        for row in rows:
+            add_value_errors(reason_form, row.form)
         context = {
             **self.get_context_data(ctx),
             "rows": rows,
