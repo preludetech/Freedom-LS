@@ -4,8 +4,12 @@ the way panel_framework/tests/view_helpers.py is.
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+
 import pytest
 import pytest_django.live_server_helper
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
@@ -25,6 +29,7 @@ __all__ = [
     "assert_no_overflow_at_every_viewport",
     "assert_tab_row_fades_its_edges",
     "interface_url",
+    "named_failures",
     "no_console_errors",
     "tab_to",
 ]
@@ -42,6 +47,16 @@ def interface_url(
         kwargs={"organisation_slug": organisation_slug, "path_string": path_string},
     )
     return f"{live_server.url}{path}"
+
+
+@contextlib.contextmanager
+def named_failures(name: str) -> Iterator[None]:
+    """Puts ``name`` in front of a failure raised inside the block, for checks
+    run in a loop whose own message cannot say which pass failed."""
+    try:
+        yield
+    except (AssertionError, PlaywrightError) as error:
+        raise AssertionError(f"{name}: {error}") from error
 
 
 #: How tall a control is to the touch: the taller of its own box and its

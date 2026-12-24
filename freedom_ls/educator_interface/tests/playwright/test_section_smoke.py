@@ -1,9 +1,6 @@
-"""Every educator section loads for an organisation admin with no console
-errors.
-
-Seven logins in one parametrised test is deliberate: a per-section smoke test
-must fail on its own section, which one long flow cannot do.
-"""
+"""Every educator section loads with no console errors and keeps its content in
+boxes: each of an organisation admin's, and the Content comments section for a
+content maintainer."""
 
 from __future__ import annotations
 
@@ -34,7 +31,7 @@ from freedom_ls.tests.playwright_helpers import (
     assert_canvas_holds_only_boxes,
 )
 
-from .helpers import interface_url, no_console_errors
+from .helpers import interface_url, named_failures, no_console_errors
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -69,43 +66,48 @@ def seed_sections(user: AbstractBaseUser) -> tuple[Organisation, str]:
     return organisation, str(cohort.pk)
 
 
-@pytest.mark.parametrize(
-    ("path_string", "heading", "row_text"),
-    [
-        ("dashboard", "Dashboard", "Evening group"),
-        ("learners", "Learners", "Ada Lovelace"),
-        ("cohorts", "Cohorts", "Evening group"),
-        ("courses", "Courses", "Algebra"),
-        ("staff", "Staff", "{email}"),
-        ("audit-log", "Audit log", "Grace Hopper"),
-        ("cohorts/{cohort}/__tabs/report", "Cohort report", "Cohort at a glance"),
-    ],
+#: Each section's path, its heading, and text that shows its own data loaded.
+_SECTIONS: tuple[tuple[str, str, str], ...] = (
+    ("dashboard", "Dashboard", "Evening group"),
+    ("learners", "Learners", "Ada Lovelace"),
+    ("cohorts", "Cohorts", "Evening group"),
+    ("courses", "Courses", "Algebra"),
+    ("staff", "Staff", "{email}"),
+    ("audit-log", "Audit log", "Grace Hopper"),
+    ("cohorts/{cohort}/__tabs/report", "Cohort report", "Cohort at a glance"),
 )
-def test_section_loads_without_console_errors(
+
+
+def _assert_section_loads(page: Page, url: str, heading: str, row_text: str) -> None:
+    page.set_viewport_size(QA_VIEWPORTS[-1])
+    with no_console_errors(page):
+        page.goto(url)
+        expect(page.get_by_role("heading", name=heading).first).to_be_visible()
+        expect(page.get_by_text(row_text).first).to_be_visible()
+        # Lazy panels load before the console and canvas checks.
+        page.wait_for_load_state("networkidle")
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            with named_failures(f"{viewport['width']}px"):
+                assert_canvas_holds_only_boxes(page)
+
+
+def test_every_section_loads_without_console_errors(
     live_server,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
-    path_string: str,
-    heading: str,
-    row_text: str,
 ) -> None:
     page = educator_logged_in_page
     organisation, cohort_pk = seed_sections(educator_user)
 
-    with no_console_errors(page):
-        page.goto(
-            interface_url(
-                live_server, organisation.slug, path_string.format(cohort=cohort_pk)
-            )
+    for path_string, heading, row_text in _SECTIONS:
+        url = interface_url(
+            live_server, organisation.slug, path_string.format(cohort=cohort_pk)
         )
-        expect(page.get_by_role("heading", name=heading).first).to_be_visible()
-        expect(
-            page.get_by_text(row_text.format(email=educator_user.email)).first
-        ).to_be_visible()
-        page.wait_for_load_state("networkidle")
-        for viewport in QA_VIEWPORTS:
-            page.set_viewport_size(viewport)
-            assert_canvas_holds_only_boxes(page)
+        with named_failures(f"section {path_string}"):
+            _assert_section_loads(
+                page, url, heading, row_text.format(email=educator_user.email)
+            )
 
 
 def test_content_comments_section_loads_for_a_content_maintainer(
