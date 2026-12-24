@@ -9,6 +9,7 @@
 - Every write action is checked against the role too.
 - A new panel fails closed: `SectionConfigBase.authorise_instance` raises not-found and `has_capability` returns False until a config overrides them (`panel_framework/views.py`).
 - The Content comments section lists and exports the comments on every course on the site, with their authors' names, so it opens only for content maintainers, site admins and superusers (`freedom_ls/educator_interface/panels/common/content_comment_access.py`).
+- A learner's name and email live on their user account, which other organisations may share, so permission to change the learner is not enough in the educator interface. With that alone, a person changes the name only while the account is used nowhere outside the learner's organisation, and the email only if the account also holds no staff role there. Otherwise it takes permission to change users on the whole site, and only a superuser changes the email of an account with system access. Check `may_edit_learner_name` or `may_change_learner_email` (`freedom_ls/learner_management/queries.py`) from any new surface. An email changes only until the account is set up, which the second function does not check; `change_learner_email` (`freedom_ls/learner_management/learner_actions.py`) enforces both.
 - Which courses a viewer sees is under [organisations](./multi-tenancy-and-isolation.md#organisations).
 
 Role changes are guarded. A person changes their own organisation or cohort role only where they could give that role to someone else, nobody changes their own site role, no role goes to an inactive user, an organisation admin assigns only within their own organisation, and the last organisation admin or site admin cannot be deactivated (`RefusalReason` in `freedom_ls/role_based_permissions/exceptions.py`). The Staff section applies these rules. It opens for organisation admins and site admins, read-only for the two staff viewer roles, and confirms any change that widens or removes access. Neither site admin nor the site-wide content maintainer role is assigned or deactivated there. Site admins and superusers grant and remove content maintainer in the Django admin (`freedom_ls/learner_management/admin.py`), which a site admin opens only with `is_staff`, set separately.
@@ -124,7 +125,7 @@ The database holds:
 - progress, quiz answers and scores, plus active time per topic and automatic presence exits where a course sets those rules;
 - quiz declarations (text shown, typed name, time, IP). The name is not compared with the account, so it is no identity check;
 - application answers and uploads, which may include a government ID scan;
-- audit entries, holding people's names (email where there is no name), both names on a rename;
+- audit entries, holding people's names (email where there is no name), both names on a rename and both addresses on a learner's email change;
 - webhook delivery logs, whose payloads may contain user data;
 - in-app notifications, visible only to their user and recorded even while the bell is off;
 - course content comments, replies, and the notes written on resolving or reopening one, each with its author and date;
