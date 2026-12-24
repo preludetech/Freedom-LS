@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from freedom_ls.deadlines.forms import (
     COURSE_DATE_MESSAGE,
     DAYS_OR_DATE_MESSAGE,
+    DAYS_RANGE_MESSAGE,
     FIXED_DATE_MESSAGE,
     RELATIVE_DAYS_MESSAGE,
     DeadlineValueForm,
@@ -118,11 +119,80 @@ def _value(*, is_time_limit: bool = False, **data: str) -> DeadlineValueForm:
     return form
 
 
-def test_inherit_gives_no_value_whatever_else_was_typed() -> None:
-    form = _value(choice="default", due_date="2026-05-01")
+@pytest.mark.parametrize(
+    ("is_time_limit", "data", "expected"),
+    [
+        (
+            False,
+            {
+                "choice": "default",
+                "due_date": "x",
+                "due_time": "x",
+                "due_days_after_registration": "-5",
+            },
+            None,
+        ),
+        (
+            False,
+            {
+                "choice": "none",
+                "due_date": "x",
+                "due_time": "x",
+                "due_days_after_registration": "-5",
+            },
+            DeadlineValue(DeadlineKind.NONE),
+        ),
+        (
+            False,
+            {
+                "choice": "fixed",
+                "due_date": "2026-05-01",
+                "due_days_after_registration": "-5",
+            },
+            DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 5, 1)),
+        ),
+        (
+            False,
+            {
+                "choice": "relative",
+                "due_date": "x",
+                "due_days_after_registration": "14",
+            },
+            DeadlineValue(DeadlineKind.RELATIVE, due_days_after_registration=14),
+        ),
+        (
+            True,
+            {
+                "choice": "relative",
+                "due_date": "x",
+                "due_time": "x",
+                "due_days_after_registration": "14",
+            },
+            DeadlineValue(DeadlineKind.RELATIVE, due_days_after_registration=14),
+        ),
+    ],
+    ids=["inherit", "no-deadline", "fixed", "relative", "time-limit"],
+)
+def test_an_input_the_choice_does_not_use_is_ignored(
+    is_time_limit: bool, data: dict[str, str], expected: DeadlineValue | None
+) -> None:
+    form = _value(is_time_limit=is_time_limit, **data)
 
-    assert form.is_valid()
-    assert form.cleaned_data["value"] is None
+    assert form.errors == {}
+    assert form.cleaned_data["value"] == expected
+
+
+@pytest.mark.parametrize(
+    ("choice", "field"),
+    [("fixed", "due_date"), ("fixed", "due_time"), ("relative", "due_time")],
+)
+def test_an_unreadable_input_the_choice_uses_is_an_error(
+    choice: str, field: str
+) -> None:
+    data = {"choice": choice, "due_date": "2026-05-01", field: "x"}
+    data["due_days_after_registration"] = "1"
+
+    assert field in _value(**data).errors
 
 
 def test_a_fixed_date_with_a_time_gives_a_fixed_value() -> None:
@@ -147,11 +217,11 @@ def test_days_after_registration_give_a_relative_value() -> None:
     )
 
 
-@pytest.mark.parametrize("days", ["3651", "5000000"])
-def test_days_after_registration_beyond_the_maximum_are_refused(days: str) -> None:
+@pytest.mark.parametrize("days", ["-5", "3651", "5000000", "abc"])
+def test_days_after_registration_out_of_range_are_refused(days: str) -> None:
     form = _value(choice="relative", due_days_after_registration=days)
 
-    assert "due_days_after_registration" in form.errors
+    assert form.errors["due_days_after_registration"] == [DAYS_RANGE_MESSAGE]
 
 
 def test_a_fixed_date_more_than_ten_years_ahead_is_refused() -> None:

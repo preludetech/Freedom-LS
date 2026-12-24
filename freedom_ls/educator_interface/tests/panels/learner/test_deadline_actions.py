@@ -34,7 +34,7 @@ from freedom_ls.deadlines.factories import (
     DeadlineExtensionFactory,
     LearnerDeadlineOverrideFactory,
 )
-from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE
+from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE, DAYS_RANGE_MESSAGE
 from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
@@ -1318,20 +1318,42 @@ def test_saving_the_same_value_closes_the_dialog_with_no_event_and_no_entry(
     )
 
 
-def test_a_fixed_choice_without_a_date_answers_422_with_the_field_error(
+def test_the_save_button_leaves_the_checking_to_the_server(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = _open_set(client, extend, str(extend.item.pk))
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    (button,) = dialog.cssselect("button[type=submit]")
+    assert button.get("formnovalidate") is not None
+
+
+def test_an_invalid_value_answers_422_and_stays_beside_its_error(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
     client = _admin(extend.page, logged_in_client)
 
     response = _post_set(
-        client, extend, str(extend.item.pk), choice="fixed", reason="Typed reason"
+        client,
+        extend,
+        str(extend.item.pk),
+        choice="relative",
+        due_days_after_registration="-5",
+        reason="Typed reason",
     )
 
     assert response.status_code == 422
-    content = response.content.decode()
-    assert "A fixed deadline needs a date." in content
-    assert "Typed reason" in content
+    dialog = lxml.html.fromstring(response.content.decode())
+    (days,) = dialog.cssselect("input[name=due_days_after_registration]")
+    assert days.get("value") == "-5"
+    (error,) = dialog.cssselect("#id_due_days_after_registration_error")
+    assert DAYS_RANGE_MESSAGE in error.text_content()
+    assert dialog.text_content().count(DAYS_RANGE_MESSAGE) == 1
+    assert "Typed reason" in response.content.decode()
     assert not LearnerDeadlineOverride.objects.exists()
 
 

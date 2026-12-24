@@ -6,7 +6,8 @@ The flow proves:
 - extending from the deadlines panel's header leaves focus on the header button
   once the panel has refreshed;
 - a revoked extension stays listed, marked revoked, with nothing left to revoke;
-- a pause with a resume date reads "Paused since" until staff resume the course.
+- a pause with a resume date reads "Paused since" until staff resume the course;
+- what is left in an input that Set deadline has hidden does not stop its save.
 
 The extend, revoke, pause and resume dialogs cause no sideways scroll at any
 viewport.
@@ -25,6 +26,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.utils import timezone
 
 from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.deadlines.models import DeadlineKind, LearnerDeadlineOverride
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -152,6 +154,32 @@ def _assert_pause_with_a_resume_date_then_resume(page: Page) -> None:
     expect(not_paused, "resume: the course is still paused").to_be_visible()
 
 
+def _assert_hidden_inputs_do_not_stop_setting_no_deadline(page: Page) -> None:
+    modal = page.locator("#app-modal")
+    deadlines = page.locator("#learner_course_deadlines-table")
+
+    deadlines.get_by_role("link", name="Set deadline for Time limit").click()
+    days = modal.get_by_role("spinbutton")
+    fixed_date = modal.locator("input[type=date]")
+    modal.get_by_role("radio", name="Days after registration").check()
+    days.fill("-5")
+    modal.get_by_role("radio", name="Fixed date").check()
+    expect(days, "set deadline: days shown for a fixed date").to_be_hidden()
+    fixed_date.focus()
+    fixed_date.press("1")
+    assert fixed_date.evaluate("(input) => input.validity.badInput"), (
+        "set deadline: the half-typed date is valid"
+    )
+    modal.get_by_role("radio", name="No deadline").check()
+    expect(fixed_date, "set deadline: date shown for no deadline").to_be_hidden()
+    modal.get_by_role("button", name="Set deadline").click()
+
+    expect(modal, "set deadline: dialog still open").to_be_hidden()
+    assert LearnerDeadlineOverride.objects.get().kind == DeadlineKind.NONE, (
+        "set deadline: no deadline was not saved"
+    )
+
+
 def test_staff_extend_revoke_pause_and_resume_on_the_learner_course_page(
     live_server: LiveServer,
     educator_logged_in_page: Page,
@@ -182,3 +210,4 @@ def test_staff_extend_revoke_pause_and_resume_on_the_learner_course_page(
     _assert_revoked_extension_stays_marked(page)
     # Pausing moves deadlines, so it follows the steps that read them.
     _assert_pause_with_a_resume_date_then_resume(page)
+    _assert_hidden_inputs_do_not_stop_setting_no_deadline(page)

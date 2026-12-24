@@ -1,4 +1,4 @@
-{% extends "panel_framework/modal/confirm.html" %}
+{% extends "educator_interface/modal/confirm_server_validated.html" %}
 {% comment %}
 The dialog an EditCohortDeadlines GET returns. Context: course_title, rows (each with
 label, default_text and form, a DeadlineValueForm bound after a failed submit),
@@ -18,14 +18,7 @@ affected_text (a list of lines saying who the save affects), reason_form and ref
                 <div class="grid gap-2 md:grid-cols-3 md:gap-4" data-testid="cohort-deadline-row">
                     <h3 class="font-medium" data-testid="deadline-item">{{ row.label }}</h3>
                     <p class="text-muted" data-testid="deadline-default">{{ row.default_text }}</p>
-                    <div class="space-y-2">
-                        {% for field in row.form %}
-                            <c-panel-form-field :field="field" />
-                        {% endfor %}
-                        {% if row.form.non_field_errors %}
-                            <c-panel-callout tone="error">{{ row.form.non_field_errors }}</c-panel-callout>
-                        {% endif %}
-                    </div>
+                    {% include "educator_interface/partials/deadline_value_inputs.html" with form=row.form %}
                 </div>
             {% endfor %}
         </div>

@@ -1,0 +1,18 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+A confirm dialog whose inputs only the server checks. A browser check on a hidden input
+blocks the submit with no message on screen, and the server checks every input that
+applies, so the button carries formnovalidate. Context: as for the confirm dialog.
+{% endcomment %}
+
+{% block confirm_button %}
+    <c-panel-button-dialog type="submit"
+              formnovalidate
+              variant="{{ confirm_variant }}"
+              loading="true"
+              loading_text="{{ loading_text }}"
+              disabled="{% if confirm_disabled_reason %}true{% endif %}"
+              aria_describedby="{% if confirm_disabled_reason %}{% if refusal or reason_form.non_field_errors or return_url and reason_form.errors %}confirm-error{% else %}confirm-disabled-reason{% endif %}{% endif %}">
+        {{ confirm_label }}
+    </c-panel-button-dialog>
+{% endblock confirm_button %}

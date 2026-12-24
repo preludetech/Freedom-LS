@@ -38,6 +38,7 @@ from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
 )
+from freedom_ls.deadlines.forms import DAYS_RANGE_MESSAGE
 from freedom_ls.deadlines.models import (
     CohortDeadlineOverride,
     DeadlineExtension,
@@ -311,7 +312,7 @@ def test_a_failure_on_the_second_row_saves_none_of_the_rows(
 
     assert response.status_code == 422
     assert len(calls) == 2
-    assert "That deadline cannot be set." in response.content.decode()
+    assert response.content.decode().count("That deadline cannot be set.") == 1
     assert not CohortDeadlineOverride.objects.exists()
     assert not _override_entries()
 
@@ -328,12 +329,20 @@ def test_an_invalid_row_re_renders_with_its_error_and_saves_nothing(
         **_fields(
             cohort_course,
             first={"choice": "fixed", "due_date": "2026-04-02"},
-            second={"choice": "fixed"},
+            second={"choice": "relative", "due_days_after_registration": "-5"},
         ),
     )
 
     assert response.status_code == 422
-    assert "A fixed deadline needs a date." in response.content.decode()
+    dialog = lxml.html.fromstring(response.content.decode())
+    name = f"{_prefix(cohort_course.second)}-due_days_after_registration"
+    (days,) = dialog.cssselect(f"input[name={name}]")
+    assert days.get("value") == "-5"
+    (error,) = dialog.cssselect(f"#id_{name}_error")
+    assert DAYS_RANGE_MESSAGE in error.text_content()
+    assert dialog.text_content().count(DAYS_RANGE_MESSAGE) == 1
+    (button,) = dialog.cssselect("button[type=submit]")
+    assert button.get("formnovalidate") is not None
     assert not CohortDeadlineOverride.objects.exists()
 
 

@@ -1,0 +1,15 @@
+{% comment %}
+The inputs of one deadline's control, showing only those the chosen option reads. Context:
+form (a DeadlineValueForm). The group is named so that each form on a page answers to its
+own option. The classes follow the radios, so this works with JavaScript off too.
+{% endcomment %}
+<div class="group/deadline space-y-3">
+    {% for field in form %}
+        <div class="{% if field.name == 'due_date' %}group-not-has-[input[value=fixed]:checked]/deadline:hidden{% elif field.name == 'due_days_after_registration' %}group-not-has-[input[value=relative]:checked]/deadline:hidden{% elif field.name == 'due_time' %}group-has-[input[value=default]:checked]/deadline:hidden group-has-[input[value=none]:checked]/deadline:hidden{% endif %}">
+            <c-panel-form-field :field="field" />
+        </div>
+    {% endfor %}
+    {% for error in form.non_field_errors %}
+        <c-panel-callout-text tone="error">{{ error }}</c-panel-callout-text>
+    {% endfor %}
+</div>
