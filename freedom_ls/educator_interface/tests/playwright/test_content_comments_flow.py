@@ -431,6 +431,28 @@ def _saving_a_comment_leaves_the_content_where_it_was(page: Page) -> None:
     page.set_viewport_size(viewport)
 
 
+def _a_reply_saved_low_in_a_short_preview_stays_in_view(
+    page: Page, course: Course, short: Topic
+) -> None:
+    """The comments are far taller than the text, so the preview only scrolls
+    as far as they reach."""
+    viewport = page.viewport_size
+    assert viewport is not None
+    for number in range(8):
+        ContentCommentFactory(course=course, anchor=short, text=f"Point {number}.")
+    _preview(page, "Short")
+    page.set_viewport_size({"width": 1280, "height": 600})
+    card = page.get_by_test_id("content-comment").last
+    card.get_by_role("button", name="Reply").click()
+    page.keyboard.type("Agreed.")
+
+    card.locator("[data-reply-box] button[type=submit]").click()
+
+    expect(card.get_by_test_id("content-comment-reply")).to_be_in_viewport()
+    _close_preview(page)
+    page.set_viewport_size(viewport)
+
+
 def _text_on_a_flashcard_can_be_selected_with_the_mouse(page: Page) -> None:
     _preview(page, "Flashcard")
     text = page.get_by_text("Why write letters?")
@@ -541,10 +563,11 @@ def _a_comment_on_content_no_longer_available_keeps_its_words(page: Page) -> Non
 def test_an_educator_comments_and_replies_on_previewed_text(
     open_preview: Callable[[str], Page], course: Course
 ) -> None:
-    _add_topics(
+    topics = _add_topics(
         course,
         {
             "Middle": f"{FILLER}\n\nThe middle.\n\n{FILLER}",
+            "Short": "A short topic.",
             "Flashcard": FLASHCARD,
             "Whole page": "Read this first.",
             "Phone": CONTENT,
@@ -586,6 +609,10 @@ def test_an_educator_comments_and_replies_on_previewed_text(
         _a_comment_on_the_whole_page_keeps_its_tags(page)
     with named_failures("saving low in the content"):
         _saving_a_comment_leaves_the_content_where_it_was(page)
+    with named_failures("replying low in a short preview"):
+        _a_reply_saved_low_in_a_short_preview_stays_in_view(
+            page, course, topics["Short"]
+        )
     with named_failures("selecting on a flashcard"):
         _text_on_a_flashcard_can_be_selected_with_the_mouse(page)
     with named_failures("selecting over the limit"):

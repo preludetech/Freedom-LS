@@ -459,7 +459,10 @@ document.addEventListener("alpine:init", () => {
             });
             // Registered after the panel framework's own listener, which would swap
             // the "no longer available" dialog into the column, over the typed text.
-            listen(document, "htmx:beforeSwap", (event) => this._refuseUnavailable(event));
+            listen(document, "htmx:beforeSwap", (event) => {
+                this._refuseUnavailable(event);
+                this._holdHeight(event);
+            });
             // From the first thing the person does, where to look is up to them.
             ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) =>
                 listen(document, type, () => {
@@ -610,6 +613,15 @@ document.addEventListener("alpine:init", () => {
             });
         },
 
+        // A swapped-in column has no height until its comments are placed. A
+        // preview scrolled further than its content reaches would jump to the
+        // top in between, so the column keeps its height until then.
+        _holdHeight(event) {
+            const { target, shouldSwap } = event.detail;
+            if (target !== this._column || !shouldSwap) return;
+            this._column.style.minHeight = `${this._column.offsetHeight}px`;
+        },
+
         // Shows the form's own error, with the text still in it, when what is
         // commented on is gone.
         _refuseUnavailable(event) {
@@ -658,6 +670,7 @@ document.addEventListener("alpine:init", () => {
             cancelAnimationFrame(this._frame);
             this._frame = requestAnimationFrame(() => {
                 this._placeNow();
+                this._column.style.minHeight = "";
                 if (this._linked) this._showLinked();
             });
         },
