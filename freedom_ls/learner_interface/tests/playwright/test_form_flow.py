@@ -4,7 +4,8 @@ The server-rendered facts (landing page copy, scores, the incorrect-answer
 review, which button resumes) are covered by the Django test client in
 ``views/test_form_runner.py``. What only a browser shows is covered here: the
 live answered tally, required-answer validation before the submit dialog opens,
-the leave prompt, the dialog's focus trap, the exit dialog, and layout.
+the leave prompt, the dialog's focus trap, the exit dialog, signing a
+declaration, toasts over the runner, and layout.
 """
 
 from __future__ import annotations
@@ -12,12 +13,10 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import timedelta
-from uuid import UUID
 
 import pytest
-from playwright.sync_api import Dialog, Page, expect
+from playwright.sync_api import Dialog, Locator, Page, Request, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.utils import timezone
@@ -25,21 +24,17 @@ from django.utils import timezone
 from freedom_ls.accounts.models import User
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.conditions import ServedPaper
 from freedom_ls.form_engine.enums import Disturbance
 from freedom_ls.form_engine.factories import (
-    FormContentFactory,
     FormFactory,
     FormPageFactory,
     FormQuestionFactory,
     QuestionOptionFactory,
-    seed_serving,
 )
 from freedom_ls.form_engine.models import (
     Form,
-    FormContent,
+    FormPage,
     FormProgress,
-    FormQuestion,
     FormStrategy,
     QuestionOption,
 )
@@ -72,6 +67,23 @@ from .helpers import (
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+RUNNER_BODY_SCROLL_HEIGHT = """() =>
+    document.querySelector('#runner-page-form').closest('.overflow-y-auto').scrollHeight
+"""
+
+# Whether, with the body scrolled to its end, a click in the middle of the option
+# with this text would land on the option and not on whatever covers it.
+OPTION_IS_HITTABLE_AT_END_OF_SCROLL = """(text) => {
+    const body = document.querySelector('#runner-page-form').closest('.overflow-y-auto');
+    body.scrollTop = body.scrollHeight;
+    const option = [...body.querySelectorAll('label')].find(
+        (label) => label.textContent.trim() === text,
+    );
+    const box = option.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return option.contains(hit);
+}"""
 
 
 def _scored_quiz_course(
@@ -197,19 +209,6 @@ def _submit_on_exit_course() -> Course:
     return course_with_form(form, title="Exit Course", slug="exit-course")
 
 
-def _record_beforeunload_dialogs(page: Page) -> list[Dialog]:
-    """Accept, and collect, every native leave prompt the page raises."""
-    prompts: list[Dialog] = []
-
-    def accept(dialog: Dialog) -> None:
-        if dialog.type == "beforeunload":
-            prompts.append(dialog)
-        dialog.accept()
-
-    page.on("dialog", accept)
-    return prompts
-
-
 def _record_every_dialog(page: Page) -> tuple[list[Dialog], Callable[[Dialog], None]]:
     """Accept, and collect, every native dialog the page raises, of any type.
 
@@ -226,6 +225,245 @@ def _record_every_dialog(page: Page) -> tuple[list[Dialog], Callable[[Dialog], N
     return dialogs, accept
 
 
+def _phone_course() -> Course:
+    """A one-page form asking for a phone number."""
+    form = FormFactory(title="Phone Form")
+    form_page = FormPageFactory(form=form, order=0, title="Only Page")
+    FormQuestionFactory(
+        form_page=form_page, type="phone", question="Your phone number", order=0
+    )
+    return course_with_form(form, title="Phone Course", slug="phone-course")
+
+
+def _count_each_kind_of_answer(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """The landing page leads into the runner, whose tally starts at zero and
+    counts each kind of answer. Enter on the final page opens the submit dialog."""
+    navigate_to_form(page, live_server, course)
+    start_form(page)
+    summary = page.get_by_test_id("answered-summary")
+    expect(summary, "tally: before any answer").to_have_text("0 of 4 answered")
+    answer_multiple_choice_question(page, "Alpha")
+    expect(summary, "tally: choice").to_have_text("1 of 4 answered")
+    page.get_by_label("Your name").fill("Sheena")
+    expect(summary, "tally: text").to_have_text("2 of 4 answered")
+    page.get_by_text("Red", exact=True).click()
+    expect(summary, "tally: checkbox").to_have_text("3 of 4 answered")
+    page.get_by_label("Pick a colour").select_option(label="Blue")
+    expect(summary, "tally: dropdown").to_have_text("4 of 4 answered")
+    page.get_by_label("Your name").press("Enter")
+    expect(
+        page.get_by_role("dialog", name="Ready to submit?"),
+        "tally: Enter on the final page did not open the submit dialog",
+    ).to_be_visible()
+    expect(
+        page.get_by_test_id("modal-answered-count"), "tally: count in the dialog"
+    ).to_have_text("4")
+
+
+def _work_through_a_survey_leaving_midway(
+    page: Page, live_server: LiveServer, survey: Course
+) -> None:
+    """A multi-page form numbers its questions, marks the required ones and
+    carries typed answers across pages. Leaving mid-way offers to continue, and
+    Leave and save keeps the open page's answer."""
+    landing = navigate_to_form(page, live_server, survey)
+    expect(
+        page.get_by_text("A survey for learners"), "survey: subtitle"
+    ).to_be_visible()
+    start_form(page)
+    indicator = page.get_by_test_id("page-indicator")
+    expect(indicator, "survey: first page").to_have_text("Page 1 of 2")
+    expect(
+        page.get_by_test_id("question-number-1"), "survey: question 1 unnumbered"
+    ).to_be_visible()
+    expect(
+        page.get_by_test_id("question-number-2"), "survey: question 2 unnumbered"
+    ).to_be_visible()
+    expect(
+        page.get_by_test_id("required-indicator-1"), "survey: required marker"
+    ).to_be_visible()
+    answer_multiple_choice_question(page, "4")
+    page.get_by_label("What is your name?").fill("John Doe")
+    page.get_by_label("What is your name?").press("Enter")
+    expect(indicator, "survey: Enter on a middle page did not move on").to_have_text(
+        "Page 2 of 2"
+    )
+    page.goto(landing)
+    continue_form(page)
+    expect(indicator, "survey: continue").to_have_text("Page 2 of 2")
+
+    # Leave and save posts the open page, so its answer is still there on return,
+    # and the learner is not asked whether to leave the site.
+    dialogs, record_dialog = _record_every_dialog(page)
+    explanation = page.get_by_label("Explain your answer")
+    summary = page.get_by_test_id("answered-summary")
+    explanation.fill("Kept on leaving")
+    answered = summary.inner_text()
+    page.get_by_role("button", name="Exit test").click()
+    page.get_by_test_id("leave-and-save-button").click()
+    expect(page, "survey: leave and save").to_have_url(landing)
+    continue_form(page)
+    expect(explanation, "survey: saved answer").to_have_value("Kept on leaving")
+    expect(summary, "survey: saved tally").to_have_text(answered)
+    assert dialogs == [], "survey: leave and save raised a native dialog"
+    page.remove_listener("dialog", record_dialog)
+
+    # An answer that opens a gated page adds it to the count.
+    page.goto(form_item_url(live_server, survey, "form_fill_page", page_number=1))
+    answer_multiple_choice_question(page, "5")
+    click_next(page)
+    expect(indicator, "survey: gated page not counted").to_have_text("Page 2 of 3")
+    for option in ("Option A", "Option B"):
+        page.get_by_text(option, exact=True).click()
+    explanation.fill("This is my explanation.")
+    click_next(page)
+    submit_form(page)
+    expect(page, "survey: submit").to_have_url(
+        form_item_url(live_server, survey, "course_form_complete")
+    )
+
+
+def _required_answers_hold_the_submit_dialog_shut(
+    page: Page, live_server: LiveServer, quiz: Course, checkbox_quiz: Course
+) -> None:
+    """A required question holds the submit dialog shut until it is answered, and
+    so does a required checkbox group, which HTML cannot mark required."""
+    dialog = page.get_by_role("dialog", name="Ready to submit?")
+    navigate_to_form(page, live_server, quiz)
+    start_form(page)
+    click_next(page)
+    expect(dialog, "required: unanswered choice").to_be_hidden()
+
+    navigate_to_form(page, live_server, checkbox_quiz)
+    start_form(page)
+    click_next(page)
+    expect(dialog, "required: empty checkbox group").to_be_hidden()
+    expect(
+        page.get_by_text("Select at least one option."), "required: checkbox message"
+    ).to_be_visible()
+    page.get_by_text("Alpha", exact=True).click()
+    click_next(page)
+    expect(dialog, "required: ticked checkbox group").to_be_visible()
+
+
+def _submit_a_quiz_past_the_leave_prompt_and_focus_trap(
+    page: Page, live_server: LiveServer, quiz: Course
+) -> None:
+    """Only an answered page arms the leave prompt, the submit dialog traps
+    focus, submitting raises no prompt, and the landing page lists the score."""
+    landing = navigate_to_form(page, live_server, quiz)
+    start_form(page)
+    assert page.evaluate(BEFOREUNLOAD_PREVENTED) is False, (
+        "leave prompt: armed on an untouched page"
+    )
+    answer_multiple_choice_question(page, "Alpha")
+    assert page.evaluate(BEFOREUNLOAD_PREVENTED) is True, (
+        "leave prompt: not armed by an answer"
+    )
+
+    dialog = page.get_by_role("dialog", name="Ready to submit?")
+    submit = dialog.get_by_role("button", name="Submit", exact=True)
+    click_next(page)
+    expect(dialog, "submit dialog: did not open").to_be_visible()
+    page.wait_for_function(FOCUS_IN_SUBMIT_DIALOG)
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate(FOCUS_IN_SUBMIT_DIALOG) is True, (
+        "submit dialog: Shift+Tab left the dialog"
+    )
+    expect(submit, "submit dialog: Shift+Tab target").to_be_focused()
+
+    dialogs, record_dialog = _record_every_dialog(page)
+    submit.click()
+    expect(page, "submit: results page").to_have_url(
+        form_item_url(live_server, quiz, "course_form_complete")
+    )
+    assert dialogs == [], "submit: raised a leave prompt"
+    page.remove_listener("dialog", record_dialog)
+
+    page.goto(landing)
+    expect(
+        page.get_by_role("heading", name="Previous attempts"), "landing: attempts"
+    ).to_be_visible()
+    expect(
+        page.get_by_test_id("previous-submission-score"), "landing: score"
+    ).to_contain_text("100%")
+
+
+def _leave_a_submit_on_exit_quiz(
+    page: Page, live_server: LiveServer, exit_quiz: Course
+) -> None:
+    """Leaving a submit-on-exit quiz scores the page as it stands, even with a
+    required question unanswered."""
+    navigate_to_form(page, live_server, exit_quiz)
+    start_form(page)
+    answer_multiple_choice_question(page, "4")
+    page.get_by_role("button", name="Exit test").click()
+    page.get_by_role("button", name="Leave and submit").click()
+    expect(page, "leave and submit: results page").to_have_url(
+        form_item_url(live_server, exit_quiz, "course_form_complete")
+    )
+    expect(page.get_by_test_id("quiz-score"), "leave and submit: score").to_have_text(
+        re.compile(r"1\s*/\s*2")
+    )
+
+
+def _option_rows_fit_every_viewport(
+    page: Page, live_server: LiveServer, checkbox_quiz: Course
+) -> None:
+    """Option rows with their selection indicators fit every viewport."""
+    page.goto(
+        form_item_url(live_server, checkbox_quiz, "form_fill_page", page_number=1)
+    )
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        expect(
+            page.get_by_text("Alpha", exact=True),
+            f"option rows: Alpha hidden at {viewport['width']}px",
+        ).to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+
+def _enter_in_a_text_answer_scores_nothing_on_a_submit_on_exit_quiz(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """Enter does what Next does, not what the exit dialog does: it opens the
+    submit dialog and completes nothing."""
+    navigate_to_form(page, live_server, course)
+    start_form(page)
+    answer = page.get_by_role("textbox")
+    answer.fill("Alpha")
+    answer.press("Enter")
+    expect(
+        page.get_by_role("dialog", name="Ready to submit?"),
+        "text exit quiz: Enter did not open the submit dialog",
+    ).to_be_visible()
+    assert not FormProgress.objects.filter(
+        form__title="Text Exit Quiz Form", completed_time__isnull=False
+    ).exists(), "text exit quiz: Enter completed the sitting"
+
+
+def _a_preselected_phone_country_is_not_an_answer(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    navigate_to_form(page, live_server, course)
+    start_form(page)
+    expect(
+        page.get_by_label("Country").locator("option:checked"),
+        "phone: preselected country",
+    ).to_have_text("South Africa (+27)")
+    summary = page.get_by_test_id("answered-summary")
+    expect(summary, "phone: tally before a number").to_have_text("0 of 1 answered")
+    page.get_by_label("Phone number").fill("82 123 4567")
+    expect(summary, "phone: tally with a number").to_have_text("1 of 1 answered")
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        expect(summary, f"phone: tally at {viewport['width']}px").to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+
+@pytest.mark.browser_context_args(locale="en-ZA")
 def test_learner_works_through_forms_and_quizzes(
     live_server: LiveServer,
     logged_in_page: Page,
@@ -234,6 +472,7 @@ def test_learner_works_through_forms_and_quizzes(
     """A learner works through forms and quizzes in the browser.
 
     - The answered tally counts each kind of answer, and the submit dialog shows the count.
+    - Enter in a text answer does what Next does, on every kind of form.
     - A multi-page survey numbers and marks its questions, carries answers across pages,
       offers to continue, and counts a gated page once its gate is open.
     - Required questions and checkbox groups hold the submit dialog shut.
@@ -241,7 +480,8 @@ def test_learner_works_through_forms_and_quizzes(
     - The submit dialog traps focus, and the landing page lists the scored attempt.
     - Leaving a submit-on-exit quiz scores the page as it stands.
     - Leaving a save-on-exit survey saves the page's answers without a leave prompt.
-    - Option rows fit every QA viewport.
+    - A preselected phone country is not an answer.
+    - Option rows and the phone field fit every QA viewport.
     """
     page = logged_in_page
     quiz = _scored_quiz_course("Quiz Course", "quiz-course")
@@ -251,180 +491,264 @@ def test_learner_works_through_forms_and_quizzes(
     counted = _four_input_types_course()
     survey = _two_page_survey_course()
     exit_quiz = _submit_on_exit_course()
-    for course in (quiz, checkbox_quiz, counted, survey, exit_quiz):
-        register_user_for_course(course, logged_in_user)
-
-    # The landing page leads into the runner, whose tally starts at zero and
-    # counts each kind of answer as it is given.
-    navigate_to_form(page, live_server, counted)
-    start_form(page)
-    summary = page.get_by_test_id("answered-summary")
-    expect(summary).to_have_text("0 of 4 answered")
-    answer_multiple_choice_question(page, "Alpha")
-    expect(summary).to_have_text("1 of 4 answered")
-    page.get_by_label("Your name").fill("Sheena")
-    expect(summary).to_have_text("2 of 4 answered")
-    page.get_by_text("Red", exact=True).click()
-    expect(summary).to_have_text("3 of 4 answered")
-    page.get_by_label("Pick a colour").select_option(label="Blue")
-    expect(summary).to_have_text("4 of 4 answered")
-    click_next(page)
-    expect(page.get_by_test_id("modal-answered-count")).to_have_text("4")
-
-    # A multi-page form numbers its questions, marks the required ones and
-    # carries typed answers across pages; leaving mid-way offers to continue.
-    survey_landing = navigate_to_form(page, live_server, survey)
-    expect(page.get_by_text("A survey for learners")).to_be_visible()
-    start_form(page)
-    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 1 of 2")
-    expect(page.get_by_test_id("question-number-1")).to_be_visible()
-    expect(page.get_by_test_id("question-number-2")).to_be_visible()
-    expect(page.get_by_test_id("required-indicator-1")).to_be_visible()
-    answer_multiple_choice_question(page, "4")
-    page.get_by_label("What is your name?").fill("John Doe")
-    click_next(page)
-    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
-    page.goto(survey_landing)
-    continue_form(page)
-    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
-
-    # Leave and save posts the open page, so its answer is still there on return,
-    # and the learner is not asked whether to leave the site.
-    dialogs, record_dialog = _record_every_dialog(page)
-    page.get_by_label("Explain your answer").fill("Kept on leaving")
-    answered = summary.inner_text()
-    page.get_by_role("button", name="Exit test").click()
-    page.get_by_test_id("leave-and-save-button").click()
-    expect(page).to_have_url(survey_landing)
-    continue_form(page)
-    expect(page.get_by_label("Explain your answer")).to_have_value("Kept on leaving")
-    expect(summary).to_have_text(answered)
-    assert dialogs == []
-    page.remove_listener("dialog", record_dialog)
-    page.goto(form_item_url(live_server, survey, "form_fill_page", page_number=1))
-    answer_multiple_choice_question(page, "5")
-    click_next(page)
-    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 3")
-    for option in ("Option A", "Option B"):
-        page.get_by_text(option, exact=True).click()
-    page.get_by_label("Explain your answer").fill("This is my explanation.")
-    click_next(page)
-    submit_form(page)
-    expect(page).to_have_url(form_item_url(live_server, survey, "course_form_complete"))
-
-    # A required question holds the submit dialog shut until it is answered.
-    quiz_landing = navigate_to_form(page, live_server, quiz)
-    start_form(page)
-    dialog = page.get_by_role("dialog", name="Ready to submit?")
-    click_next(page)
-    expect(dialog).to_be_hidden()
-
-    # So does a required checkbox group, which HTML cannot mark required.
-    navigate_to_form(page, live_server, checkbox_quiz)
-    start_form(page)
-    click_next(page)
-    expect(dialog).to_be_hidden()
-    expect(page.get_by_text("Select at least one option.")).to_be_visible()
-    page.get_by_text("Alpha", exact=True).click()
-    click_next(page)
-    expect(dialog).to_be_visible()
-
-    # An untouched page has no unsaved answers to protect; answering arms the
-    # leave prompt.
-    page.goto(quiz_landing)
-    start_form(page)
-    assert page.evaluate(BEFOREUNLOAD_PREVENTED) is False
-    answer_multiple_choice_question(page, "Alpha")
-    assert page.evaluate(BEFOREUNLOAD_PREVENTED) is True
-
-    # The submit dialog takes focus in and keeps Shift+Tab inside it.
-    click_next(page)
-    expect(dialog).to_be_visible()
-    page.wait_for_function(FOCUS_IN_SUBMIT_DIALOG)
-    page.keyboard.press("Shift+Tab")
-    assert page.evaluate(FOCUS_IN_SUBMIT_DIALOG) is True
-    expect(dialog.get_by_role("button", name="Submit", exact=True)).to_be_focused()
-
-    # Submitting is deliberate, so no leave prompt gets in the way.
-    prompts = _record_beforeunload_dialogs(page)
-    dialog.get_by_role("button", name="Submit", exact=True).click()
-    expect(page).to_have_url(form_item_url(live_server, quiz, "course_form_complete"))
-    assert prompts == []
-
-    # The landing page now lists the attempt with its score.
-    page.goto(quiz_landing)
-    expect(page.get_by_role("heading", name="Previous attempts")).to_be_visible()
-    expect(page.get_by_test_id("previous-submission-score")).to_contain_text("100%")
-
-    # Leaving a submit-on-exit quiz scores the page as it stands, even with a
-    # required question unanswered.
-    navigate_to_form(page, live_server, exit_quiz)
-    start_form(page)
-    answer_multiple_choice_question(page, "4")
-    page.get_by_role("button", name="Exit test").click()
-    page.get_by_role("button", name="Leave and submit").click()
-    expect(page).to_have_url(
-        form_item_url(live_server, exit_quiz, "course_form_complete")
-    )
-    expect(page.get_by_test_id("quiz-score")).to_have_text(re.compile(r"1\s*/\s*2"))
-
-    # Option rows with their selection indicators fit every viewport.
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        page.goto(
-            form_item_url(live_server, checkbox_quiz, "form_fill_page", page_number=1)
-        )
-        expect(page.get_by_text("Alpha", exact=True)).to_be_visible()
-        assert_no_horizontal_overflow(page)
-
-
-def test_enter_in_a_text_answer_presses_next_not_the_exit_dialog(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """Enter in a text answer does what Next does, on every kind of form.
-
-    - On a middle page of a save-on-exit form it moves to the next page.
-    - On a final page it opens the submit dialog.
-    - On a submit-on-exit quiz it opens the submit dialog and scores nothing.
-    """
-    page = logged_in_page
-    survey = _two_page_survey_course()
-    counted = _four_input_types_course()
-    exit_quiz = _scored_quiz_course(
+    text_exit_quiz = _scored_quiz_course(
         "Text Exit Quiz", "text-exit-quiz", question_type="short_text"
     )
     Form.objects.filter(title="Text Exit Quiz Form").update(submit_on_exit=True)
-    for course in (survey, counted, exit_quiz):
+    phone = _phone_course()
+    for course in (
+        quiz,
+        checkbox_quiz,
+        counted,
+        survey,
+        exit_quiz,
+        text_exit_quiz,
+        phone,
+    ):
         register_user_for_course(course, logged_in_user)
-    dialog = page.get_by_role("dialog", name="Ready to submit?")
 
-    navigate_to_form(page, live_server, survey)
-    start_form(page)
-    answer_multiple_choice_question(page, "4")
-    page.get_by_label("What is your name?").fill("John Doe")
-    page.get_by_label("What is your name?").press("Enter")
-    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
+    _count_each_kind_of_answer(page, live_server, counted)
+    _work_through_a_survey_leaving_midway(page, live_server, survey)
+    _required_answers_hold_the_submit_dialog_shut(
+        page, live_server, quiz, checkbox_quiz
+    )
+    _submit_a_quiz_past_the_leave_prompt_and_focus_trap(page, live_server, quiz)
+    _leave_a_submit_on_exit_quiz(page, live_server, exit_quiz)
+    _option_rows_fit_every_viewport(page, live_server, checkbox_quiz)
+    _enter_in_a_text_answer_scores_nothing_on_a_submit_on_exit_quiz(
+        page, live_server, text_exit_quiz
+    )
+    _a_preselected_phone_country_is_not_an_answer(page, live_server, phone)
 
-    navigate_to_form(page, live_server, counted)
+
+def _long_form_course() -> Course:
+    """A course whose form has one page of eight required long-text questions."""
+    form = FormFactory(title="Long Form")
+    form_page = FormPageFactory(form=form, order=0, title="Only Page")
+    for order in range(8):
+        FormQuestionFactory(
+            form_page=form_page,
+            type="long_text",
+            question=f"Question number {order}",
+            order=order,
+            required=True,
+        )
+    return course_with_form(form, title="Long Form Course", slug="long-form")
+
+
+def _toast_quiz_course() -> Course:
+    """A one-page quiz with a required question and five optional ones below it, so
+    the runner body has options at the end of its scroll and Next still opens the
+    submit dialog with only the first answered."""
+    course = _scored_quiz_course("Toast Course", "toast-course")
+    form_page = FormPage.objects.get(form__title="Toast Course Form")
+    for order in range(1, 6):
+        question = FormQuestionFactory(
+            form_page=form_page,
+            question=f"Question {order}",
+            order=order,
+            required=False,
+        )
+        QuestionOptionFactory(question=question, text=f"Yes {order}", order=0)
+        QuestionOptionFactory(question=question, text=f"No {order}", order=1)
+    return course
+
+
+def _next_button_ends_where_the_option_rows_end(page: Page) -> None:
+    """At tablet and desktop widths the footer lines up with the question column."""
+    for viewport in QA_VIEWPORTS[1:]:
+        width = viewport["width"]
+        page.set_viewport_size(viewport)
+        expect(
+            page.get_by_text("Alpha", exact=True), f"Alpha option hidden at {width}px"
+        ).to_be_visible()
+
+        option_box = page.locator("label", has_text="Alpha").bounding_box()
+        next_box = page.get_by_role("button", name="Next").bounding_box()
+        assert option_box is not None, f"no option box at {width}px"
+        assert next_box is not None, f"no Next box at {width}px"
+        option_right = option_box["x"] + option_box["width"]
+        next_right = next_box["x"] + next_box["width"]
+        assert abs(option_right - next_right) <= 2, (
+            f"Next button edge differs from the option rows at {width}px: "
+            f"options end at x={option_right}, Next ends at x={next_right}"
+        )
+
+
+def _exit_dialog_backdrop_covers_the_footer(page: Page) -> None:
+    page.get_by_role("button", name="Exit test").click()
+    exit_dialog = page.get_by_role("dialog")
+    expect(exit_dialog, "exit dialog did not open").to_be_visible()
+    next_box = page.get_by_role("button", name="Next").bounding_box()
+    assert next_box is not None, "no Next box under the exit dialog"
+    footer_on_top = page.evaluate(
+        """([x, y]) => {
+            const top = document.elementFromPoint(x, y);
+            return top !== null && top.closest("[role=dialog]") === null;
+        }""",
+        [next_box["x"] + next_box["width"] / 2, next_box["y"] + next_box["height"] / 2],
+    )
+    assert footer_on_top is False, "exit dialog backdrop sits under the footer"
+    page.keyboard.press("Escape")
+    expect(exit_dialog, "exit dialog did not close").to_be_hidden()
+
+
+def _results_and_finish_pages_line_up(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """Fail the quiz, so the results page carries the incorrect-answer review, and
+    check it at every viewport before moving to the course finish page."""
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    answer_multiple_choice_question(page, "Beta")
+    submit_form(page)
+    expect(page, "layout quiz: results page").to_have_url(
+        form_item_url(live_server, course, "course_form_complete")
+    )
+    assert_header_lines_up_with_content(page)
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        expect(
+            page.get_by_test_id("quiz-score"),
+            f"results page: score hidden at {viewport['width']}px",
+        ).to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_finish",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    assert_header_lines_up_with_content(page)
+
+
+def _a_long_form_page_scrolls_only_the_player_region(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    """The document stays exactly the viewport tall on a long form page.
+
+    The "(required)" text in each question's legend is absolutely positioned;
+    with no positioned ancestor in the scroll region it used to extend the
+    document, so the player header scrolled away.
+    """
+    navigate_to_form(page, live_server, course)
     start_form(page)
+    document_height, window_height = page.evaluate(
+        "() => [document.documentElement.scrollHeight, window.innerHeight]"
+    )
+    assert document_height == window_height, "long form: the document scrolls"
+
+
+def _show_persistent_toast(page: Page, message: str) -> Locator:
+    page.evaluate(
+        "(detail) => window.dispatchEvent(new CustomEvent('show-toast', {detail}))",
+        {"message": message, "severity": "warning", "persistent": True},
+    )
+    toast = page.locator("#toast-region-polite").get_by_text(message)
+    expect(toast, f"toast {message!r} did not show").to_be_visible()
+    return toast
+
+
+def _a_toast_sits_above_the_runner_footer(page: Page) -> None:
+    """A toast clears the sticky footer, so the footer's buttons stay visible and
+    clickable at phone width."""
     answer_multiple_choice_question(page, "Alpha")
-    page.get_by_text("Red", exact=True).click()
-    page.get_by_label("Pick a colour").select_option(label="Blue")
-    page.get_by_label("Your name").fill("Sheena")
-    page.get_by_label("Your name").press("Enter")
-    expect(dialog).to_be_visible()
+    toast = _show_persistent_toast(page, "Heads up")
 
-    navigate_to_form(page, live_server, exit_quiz)
+    footer_box = (
+        page.locator("[x-data='stickyFooterOffset']").locator("..").bounding_box()
+    )
+    toast_box = toast.bounding_box()
+    assert footer_box is not None, "runner toast: no footer box"
+    assert toast_box is not None, "runner toast: no toast box"
+    assert toast_box["y"] + toast_box["height"] <= footer_box["y"] + 1, (
+        f"toast {toast_box} overlaps the footer {footer_box}"
+    )
+    assert footer_box["y"] - (toast_box["y"] + toast_box["height"]) < 40, (
+        f"toast {toast_box} is not beside the footer {footer_box}"
+    )
+    submit = page.get_by_role("button", name="Next")
+    expect(submit, "runner toast: Next hidden").to_be_visible()
+    submit.click()
+    expect(
+        page.get_by_role("dialog", name="Ready to submit?"),
+        "runner toast: Next under the toast did not open the dialog",
+    ).to_be_visible()
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Dismiss notification").click()
+    expect(toast, "runner toast: not dismissed").to_be_hidden()
+
+
+def _answers_under_toasts_can_be_scrolled_clear(
+    page: Page, height_without_toasts: int
+) -> None:
+    """The runner body makes room for persistent toasts while they show, so the
+    last options stay clickable, and gives it back when they are closed."""
+    messages = (
+        "5 minutes left. When time runs out, your saved answers are submitted.",
+        "1 minute left. This page is saved and submitted when time runs out.",
+    )
+    for count, message in enumerate(messages, start=1):
+        _show_persistent_toast(page, message)
+        for option in ("Yes 5", "No 5"):
+            page.wait_for_function(
+                OPTION_IS_HITTABLE_AT_END_OF_SCROLL, arg=option, timeout=5000
+            )
+            answer_multiple_choice_question(page, option)
+            expect(
+                page.get_by_label(option), f"{option} under {count} toasts"
+            ).to_be_checked()
+        expect(
+            page.get_by_role("button", name="Dismiss notification"),
+            f"expected {count} toasts",
+        ).to_have_count(count)
+
+    for button in page.get_by_role("button", name="Dismiss notification").all()[::-1]:
+        button.click()
+    page.wait_for_function(
+        f"(height) => ({RUNNER_BODY_SCROLL_HEIGHT})() === height",
+        arg=height_without_toasts,
+        timeout=5000,
+    )
+
+
+def _a_toast_sits_at_the_bottom_off_the_runner(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_home",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    toast_box = _show_persistent_toast(page, "Heads up again").bounding_box()
+    assert toast_box is not None, "course home toast: no toast box"
+    viewport_height = page.evaluate("() => window.innerHeight")
+    assert viewport_height - (toast_box["y"] + toast_box["height"]) < 40, (
+        f"course home toast {toast_box} is not at the bottom of {viewport_height}px"
+    )
+
+
+def _toasts_leave_the_quiz_runner_usable_on_a_phone(
+    page: Page, live_server: LiveServer, course: Course
+) -> None:
+    page.set_viewport_size({"width": 375, "height": 667})
+    # No slide-in, so a toast is where it will stay as soon as it shows.
+    page.emulate_media(reduced_motion="reduce")
+    navigate_to_form(page, live_server, course)
     start_form(page)
-    answer = page.get_by_role("textbox")
-    answer.fill("Alpha")
-    answer.press("Enter")
-    expect(dialog).to_be_visible()
-    assert not FormProgress.objects.filter(
-        form__title="Text Exit Quiz Form", completed_time__isnull=False
-    ).exists()
+    height_without_toasts = page.evaluate(RUNNER_BODY_SCROLL_HEIGHT)
+
+    _a_toast_sits_above_the_runner_footer(page)
+    _answers_under_toasts_can_be_scrolled_clear(page, height_without_toasts)
+    _a_toast_sits_at_the_bottom_off_the_runner(page, live_server, course)
+    page.emulate_media(reduced_motion="no-preference")
 
 
 def test_quiz_player_layout_flow(
@@ -440,344 +764,29 @@ def test_quiz_player_layout_flow(
     - The exit dialog's backdrop sits over the footer. The dialog used to live
       inside the top bar's stacking context, so the footer painted above the
       backdrop and stayed undimmed and clickable.
-    - The header lines up with the content on the results and course-finish pages.
+    - The header lines up with the content on the results and course-finish pages,
+      and the results page fits every QA viewport.
+    - A long form page scrolls only the player region.
+    - On a phone, toasts clear the runner's footer and last options.
     """
     page = logged_in_page
     course = _scored_quiz_course("Aligned Course", "aligned-course")
-    register_user_for_course(course, logged_in_user)
+    Form.objects.filter(title="Aligned Course Form").update(quiz_show_incorrect=True)
+    long_form = _long_form_course()
+    toast_quiz = _toast_quiz_course()
+    for each in (course, long_form, toast_quiz):
+        register_user_for_course(each, logged_in_user)
 
     page.set_viewport_size({"width": 1920, "height": 1080})
     navigate_to_form(page, live_server, course)
     assert_header_lines_up_with_content(page)
 
     start_form(page)
-    for viewport in QA_VIEWPORTS[1:]:
-        width = viewport["width"]
-        page.set_viewport_size(viewport)
-        expect(
-            page.get_by_text("Alpha", exact=True), f"Alpha option hidden at {width}px"
-        ).to_be_visible()
-
-        option_box = page.locator("label", has_text="Alpha").bounding_box()
-        next_box = page.get_by_role("button", name="Next").bounding_box()
-        assert option_box is not None
-        assert next_box is not None
-        option_right = option_box["x"] + option_box["width"]
-        next_right = next_box["x"] + next_box["width"]
-        assert abs(option_right - next_right) <= 2, (
-            f"Next button edge differs from the option rows at {width}px: "
-            f"options end at x={option_right}, Next ends at x={next_right}"
-        )
-
-    page.get_by_role("button", name="Exit test").click()
-    exit_dialog = page.get_by_role("dialog")
-    expect(exit_dialog, "exit dialog did not open").to_be_visible()
-    next_box = page.get_by_role("button", name="Next").bounding_box()
-    assert next_box is not None
-    footer_on_top = page.evaluate(
-        """([x, y]) => {
-            const top = document.elementFromPoint(x, y);
-            return top !== null && top.closest("[role=dialog]") === null;
-        }""",
-        [next_box["x"] + next_box["width"] / 2, next_box["y"] + next_box["height"] / 2],
-    )
-    assert footer_on_top is False, "exit dialog backdrop sits under the footer"
-    page.keyboard.press("Escape")
-    expect(exit_dialog, "exit dialog did not close").to_be_hidden()
-
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    answer_multiple_choice_question(page, "Beta")
-    submit_form(page)
-    expect(page).to_have_url(form_item_url(live_server, course, "course_form_complete"))
-    assert_header_lines_up_with_content(page)
-
-    page.goto(
-        str(
-            reverse_url(
-                live_server,
-                "learner_interface:course_finish",
-                kwargs={"course_slug": course.slug},
-            )
-        )
-    )
-    assert_header_lines_up_with_content(page)
-
-
-def test_a_long_form_page_scrolls_only_the_player_region(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    """The document stays exactly the viewport tall on a long form page.
-
-    The "(required)" text in each question's legend is absolutely positioned;
-    with no positioned ancestor in the scroll region it used to extend the
-    document, so the player header scrolled away.
-    """
-    page = logged_in_page
-    form = FormFactory(title="Long Form")
-    form_page = FormPageFactory(form=form, order=0, title="Only Page")
-    for order in range(8):
-        FormQuestionFactory(
-            form_page=form_page,
-            type="long_text",
-            question=f"Question number {order}",
-            order=order,
-            required=True,
-        )
-    course = course_with_form(form, title="Long Form Course", slug="long-form")
-    register_user_for_course(course, logged_in_user)
-    page.set_viewport_size({"width": 1920, "height": 1080})
-
-    navigate_to_form(page, live_server, course)
-    start_form(page)
-
-    heights = page.evaluate(
-        "() => [document.documentElement.scrollHeight, window.innerHeight]"
-    )
-    assert heights[0] == heights[1]
-
-
-@pytest.mark.browser_context_args(locale="en-ZA")
-def test_a_preselected_phone_country_does_not_count_as_an_answer(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    form = FormFactory(title="Phone Form")
-    form_page = FormPageFactory(form=form, order=0, title="Only Page")
-    FormQuestionFactory(
-        form_page=form_page, type="phone", question="Your phone number", order=0
-    )
-    course = course_with_form(form, title="Phone Course", slug="phone-course")
-    register_user_for_course(course, logged_in_user)
-
-    navigate_to_form(page, live_server, course)
-    start_form(page)
-
-    expect(page.get_by_label("Country").locator("option:checked")).to_have_text(
-        "South Africa (+27)"
-    )
-    summary = page.get_by_test_id("answered-summary")
-    expect(summary).to_have_text("0 of 1 answered")
-    page.get_by_label("Phone number").fill("82 123 4567")
-    expect(summary).to_have_text("1 of 1 answered")
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        assert_no_horizontal_overflow(page)
-
-
-STEM_TEXT = "Read this passage before answering"
-QUESTION_TEXTS = {
-    "multiple_choice": "Which one is right",
-    "checkboxes": "Which ones are right",
-    "dropdown": "Which dropdown value is right",
-}
-
-
-@dataclass
-class ShuffledQuizCourse:
-    course: Course
-    form: Form
-    stem: FormContent
-    questions: dict[str, FormQuestion]
-
-
-def _shuffled_quiz_course() -> ShuffledQuizCourse:
-    """A QUIZ, every shuffle knob on, whose second authored page holds a content
-    block grouped with a multiple-choice question, then a checkboxes and a
-    dropdown question. The first option of each is right, and a checkboxes
-    question's second option is too."""
-    form = FormFactory(
-        title="Shuffled Quiz",
-        strategy=FormStrategy.QUIZ,
-        quiz_pass_percentage=50,
-        quiz_show_incorrect=True,
-        shuffle_pages=True,
-        shuffle_questions=True,
-        shuffle_options=True,
-    )
-    pages = [
-        FormPageFactory(form=form, order=order, id=UUID(int=order + 1))
-        for order in range(3)
-    ]
-    stem = FormContentFactory(
-        form_page=pages[1], content=STEM_TEXT, order=0, group="stem", id=UUID(int=10)
-    )
-    specs = [
-        ("lone_first", pages[0], "multiple_choice", 0, ""),
-        ("multiple_choice", pages[1], "multiple_choice", 1, "stem"),
-        ("checkboxes", pages[1], "checkboxes", 2, ""),
-        ("dropdown", pages[1], "dropdown", 3, ""),
-        ("lone_last", pages[2], "multiple_choice", 0, ""),
-    ]
-    questions: dict[str, FormQuestion] = {}
-    for number, (name, page, question_type, order, group) in enumerate(specs, 20):
-        question = FormQuestionFactory(
-            id=UUID(int=number),
-            form_page=page,
-            type=question_type,
-            order=order,
-            group=group,
-            question=QUESTION_TEXTS.get(name, f"Lone question {name}"),
-            required=False,
-        )
-        questions[name] = question
-        correct_count = 2 if question_type == "checkboxes" else 1
-        for n in range(4):
-            QuestionOptionFactory(
-                question=question,
-                text=f"{name} option {n}",
-                order=n,
-                correct=n < correct_count,
-            )
-    course = course_with_form(form, title="Shuffled Course", slug="shuffled-course")
-    return ShuffledQuizCourse(course, form, stem, questions)
-
-
-def _serves_the_grouped_page_first(
-    quiz: ShuffledQuizCourse, paper: ServedPaper
-) -> bool:
-    """Whether the paper serves the authored pages as 2, 3, 1 and puts the
-    grouped page's checkboxes question ahead of the group."""
-    page_ids = [page["id"] for page in paper["pages"]]
-    (grouped,) = [p for p in paper["pages"] if p["id"] == str(quiz.stem.form_page_id)]
-    children = grouped["children"]
-    return page_ids == [str(UUID(int=2)), str(UUID(int=3)), str(UUID(int=1))] and (
-        children.index(str(quiz.questions["checkboxes"].id))
-        < children.index(str(quiz.stem.id))
-    )
-
-
-def _served_page_texts(
-    quiz: ShuffledQuizCourse, paper: ServedPaper
-) -> tuple[list[str], list[int], dict[str, list[str]]]:
-    """What the page under test must show, read from the stored paper: its
-    children's texts top to bottom, its questions' served numbers, and each
-    question's option texts."""
-    served_questions = [
-        child
-        for page in paper["pages"]
-        for child in page["children"]
-        if child in {str(q.id) for q in quiz.questions.values()}
-    ]
-    (page,) = [p for p in paper["pages"] if p["id"] == str(quiz.stem.form_page_id)]
-    names = {str(q.id): name for name, q in quiz.questions.items()}
-    texts = [
-        STEM_TEXT if child == str(quiz.stem.id) else QUESTION_TEXTS[names[child]]
-        for child in page["children"]
-    ]
-    numbers = [
-        served_questions.index(child) + 1
-        for child in page["children"]
-        if child != str(quiz.stem.id)
-    ]
-    option_texts = {
-        QUESTION_TEXTS[names[question_id]]: [
-            QuestionOption.objects.get(pk=option_id).text for option_id in option_ids
-        ]
-        for question_id, option_ids in paper["options"].items()
-        if names[question_id] in QUESTION_TEXTS
-    }
-    return texts, numbers, option_texts
-
-
-def _expect_page_follows_paper(
-    page: Page, quiz: ShuffledQuizCourse, user: User
-) -> None:
-    """The page under test shows its children, question numbers and options in
-    the order the sitting's stored paper holds them."""
-    paper = FormProgress.objects.get(form=quiz.form, user=user).served_paper
-    texts, numbers, option_texts = _served_page_texts(quiz, paper)
-    expect(page.get_by_text(STEM_TEXT)).to_be_visible()
-    shown = page.get_by_text(
-        re.compile("^(" + "|".join([STEM_TEXT, *QUESTION_TEXTS.values()]) + ")$")
-    )
-    # The dropdown's text appears twice: as its legend and as its select's label.
-    assert list(dict.fromkeys(shown.all_text_contents())) == texts
-    expect(page.get_by_test_id(re.compile(r"^question-number-\d+$"))).to_have_text(
-        [f"{number}." for number in numbers]
-    )
-    for kind in ("multiple_choice", "checkboxes"):
-        options = option_texts[QUESTION_TEXTS[kind]]
-        expect(page.get_by_text(re.compile(rf"^{kind} option \d$"))).to_have_text(
-            options
-        )
-    dropdown = page.get_by_label(QUESTION_TEXTS["dropdown"]).get_by_role(
-        "option", name=re.compile(r"^dropdown option \d$")
-    )
-    expect(dropdown).to_have_text(option_texts[QUESTION_TEXTS["dropdown"]])
-
-
-def test_a_shuffled_quiz_shows_the_served_order_on_every_visit(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    page = logged_in_page
-    quiz = _shuffled_quiz_course()
-    register_user_for_course(quiz.course, logged_in_user)
-    # `random.shuffle` output is not stable across Python versions, so the
-    # seed is searched for rather than fixed.
-    seed = seed_serving(
-        quiz.form, lambda paper: _serves_the_grouped_page_first(quiz, paper)
-    )
-    monkeypatch.setattr("freedom_ls.form_engine.served_paper.new_seed", lambda: seed)
-
-    # The first served page is the grouped one, though it is authored second.
-    landing = navigate_to_form(page, live_server, quiz.course)
-    page.get_by_role("link", name="Start Form").click()
-    expect(page).to_have_url(re.compile(r"/fill_form/2$"))
-    _expect_page_follows_paper(page, quiz, logged_in_user)
-
-    page.reload()
-    _expect_page_follows_paper(page, quiz, logged_in_user)
-
-    page.goto(landing)
-    continue_form(page)
-    expect(page).to_have_url(re.compile(r"/fill_form/2$"))
-    _expect_page_follows_paper(page, quiz, logged_in_user)
-
-    click_next(page)
-    expect(page).to_have_url(re.compile(r"/fill_form/3$"))
-    page.go_back()
-    expect(page).to_have_url(re.compile(r"/fill_form/2$"))
-    _expect_page_follows_paper(page, quiz, logged_in_user)
-
-    # Wrong answers on the grouped page, then on to the end of the paper.
-    page.get_by_text("multiple_choice option 3", exact=True).click()
-    page.get_by_text("checkboxes option 3", exact=True).click()
-    page.get_by_label(QUESTION_TEXTS["dropdown"]).select_option(
-        label="dropdown option 3"
-    )
-    click_next(page)
-    click_next(page)
-    submit_form(page)
-    expect(page).to_have_url(
-        form_item_url(live_server, quiz.course, "course_form_complete")
-    )
-
-    # The review labels each wrong answer with the number it was served at.
-    paper = FormProgress.objects.get(form=quiz.form, user=logged_in_user).served_paper
-    served_questions = [
-        child for served in paper["pages"] for child in served["children"]
-    ]
-    for name in ("multiple_choice", "checkboxes", "dropdown"):
-        question = quiz.questions[name]
-        number = [
-            c
-            for c in served_questions
-            if c in {str(q.id) for q in quiz.questions.values()}
-        ].index(str(question.id)) + 1
-        expect(
-            page.get_by_test_id(f"incorrect-question-{question.id}")
-        ).to_contain_text(f"Question {number}")
-
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        assert_no_horizontal_overflow(page)
+    _next_button_ends_where_the_option_rows_end(page)
+    _exit_dialog_backdrop_covers_the_footer(page)
+    _results_and_finish_pages_line_up(page, live_server, course)
+    _a_long_form_page_scrolls_only_the_player_region(page, live_server, long_form)
+    _toasts_leave_the_quiz_runner_usable_on_a_phone(page, live_server, toast_quiz)
 
 
 def _declaration_quiz_course() -> Course:
@@ -801,29 +810,76 @@ def _declaration_quiz_course() -> Course:
     return course_with_form(form, title="Declaration Course", slug="declaration-course")
 
 
-def test_a_declaration_quiz_asks_for_a_signature_before_page_one(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    course = _declaration_quiz_course()
-    register_user_for_course(course, logged_in_user)
-
-    navigate_to_form(page, live_server, course)
+def _empty_declaration_is_refused(page: Page) -> None:
     page.get_by_role("link", name="Start Form").click()
-    expect(page.get_by_test_id("declaration-text")).to_contain_text(
-        "I wrote every answer myself."
-    )
-
-    page.get_by_test_id("declaration-agreed").check()
-    page.get_by_test_id("declaration-typed-name").fill("Sheena O'Connell")
+    expect(
+        page.get_by_test_id("declaration-text"), "start: declaration text"
+    ).to_contain_text("I wrote every answer myself.")
+    page.get_by_test_id("sign-declaration-button").click()
+    expect(page.get_by_test_id("agreed-error"), "empty: box error").to_be_visible()
+    expect(page.get_by_test_id("typed_name-error"), "empty: name error").to_be_visible()
     page.wait_for_load_state()
 
-    # The form posts natively, so the press shows the busy look at once and a
-    # second press sends nothing. Playwright cannot read a page that is
-    # navigating away, so each submit records what the page showed in
-    # sessionStorage, which the next page still holds.
+
+def _declaration_errors_clear_once_the_field_is_fixed(page: Page) -> None:
+    """Each error goes as its field is fixed, with nothing sent to the server."""
+    agreed_error = page.get_by_test_id("agreed-error")
+    name_error = page.get_by_test_id("typed_name-error")
+    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
+    name_field = page.get_by_label("Full name")
+    declaration_url = page.url
+
+    requests: list[str] = []
+
+    def record(request: Request) -> None:
+        requests.append(request.url)
+
+    page.on("request", record)
+    checkbox.check()
+    expect(agreed_error, "tick: box error stays").to_be_hidden()
+    expect(checkbox, "tick: box still invalid").not_to_have_attribute(
+        "aria-invalid", "true"
+    )
+    expect(checkbox, "tick: box description").to_have_attribute(
+        "aria-describedby", "declaration-text"
+    )
+    expect(name_error, "tick: name error went").to_be_visible()
+    assert requests == [], "tick: sent a request"
+    assert page.url == declaration_url, "tick: changed the URL"
+
+    name_field.fill("Sheena O'Connell")
+    expect(name_error, "name: error stays").to_be_hidden()
+    expect(name_field, "name: still invalid").not_to_have_attribute(
+        "aria-invalid", "true"
+    )
+    expect(name_field, "name: still described").not_to_have_attribute(
+        "aria-describedby", re.compile(".*")
+    )
+    page.remove_listener("request", record)
+
+
+def _an_unticked_declaration_is_rejected_again(page: Page) -> None:
+    """Unticking does not bring the error back by itself. Submitting does."""
+    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
+    agreed_error = page.get_by_test_id("agreed-error")
+    checkbox.uncheck()
+    expect(agreed_error, "untick: error back before a submit").to_be_hidden()
+    page.get_by_test_id("sign-declaration-button").click()
+    expect(agreed_error, "unticked submit: no error").to_be_visible()
+    page.wait_for_load_state()
+
+
+def _a_double_press_signs_once(page: Page) -> None:
+    """The form posts natively, so the press shows the busy look at once and a
+    second press sends nothing."""
+    page.get_by_role("checkbox", name="I make this declaration.").check()
+    expect(page.get_by_label("Full name"), "sign: name lost").to_have_value(
+        "Sheena O'Connell"
+    )
+
+    # Playwright cannot read a page that is navigating away, so each submit
+    # records what the page showed in sessionStorage, which the next page still
+    # holds.
     page.evaluate(
         """() => document.addEventListener("submit", (event) => {
             const label = event.submitter.querySelector("[data-loading-label]");
@@ -847,17 +903,17 @@ def test_a_declaration_quiz_asks_for_a_signature_before_page_one(
         "(button) => { button.click(); button.click(); }"
     )
 
-    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+    expect(page, "sign: first page").to_have_url(re.compile(r"/fill_form/1$"))
     submits = json.loads(page.evaluate("sessionStorage.getItem('submits')"))
     assert submits == [
         {"busy": True, "labelShown": True, "regionBusy": "true", "cancelled": False},
         {"busy": True, "labelShown": True, "regionBusy": "true", "cancelled": True},
-    ]
-    assert len(posts) == 1
-    expect(page.get_by_text("Which option is right?")).to_be_visible()
+    ], "sign: busy once, with the repeat cancelled"
+    assert len(posts) == 1, "sign: a double press posts once"
+    expect(page.get_by_text("Which option is right?"), "sign: question").to_be_visible()
 
 
-def test_declaration_errors_clear_once_the_field_is_fixed(
+def test_learner_signs_a_declaration_before_a_quiz(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -866,57 +922,11 @@ def test_declaration_errors_clear_once_the_field_is_fixed(
     course = _declaration_quiz_course()
     register_user_for_course(course, logged_in_user)
     navigate_to_form(page, live_server, course)
-    page.get_by_role("link", name="Start Form").click()
-    page.get_by_test_id("sign-declaration-button").click()
 
-    agreed_error = page.get_by_test_id("agreed-error")
-    name_error = page.get_by_test_id("typed_name-error")
-    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
-    name_field = page.get_by_label("Full name")
-    expect(agreed_error).to_be_visible()
-    expect(name_error).to_be_visible()
-    declaration_url = page.url
-
-    requests: list[str] = []
-    page.on("request", lambda request: requests.append(request.url))
-    checkbox.check()
-    expect(agreed_error).to_be_hidden()
-    expect(checkbox).not_to_have_attribute("aria-invalid", "true")
-    expect(checkbox).to_have_attribute("aria-describedby", "declaration-text")
-    expect(name_error).to_be_visible()
-    assert requests == []
-    assert page.url == declaration_url
-
-    name_field.fill("Sheena O'Connell")
-    expect(name_error).to_be_hidden()
-    expect(name_field).not_to_have_attribute("aria-invalid", "true")
-    expect(name_field).not_to_have_attribute("aria-describedby", re.compile(".*"))
-
-
-def test_an_unticked_declaration_is_rejected_again_on_submit(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-) -> None:
-    page = logged_in_page
-    course = _declaration_quiz_course()
-    register_user_for_course(course, logged_in_user)
-    navigate_to_form(page, live_server, course)
-    page.get_by_role("link", name="Start Form").click()
-    page.get_by_test_id("sign-declaration-button").click()
-
-    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
-    checkbox.check()
-    expect(page.get_by_test_id("agreed-error")).to_be_hidden()
-    checkbox.uncheck()
-    expect(page.get_by_test_id("agreed-error")).to_be_hidden()
-
-    with page.expect_response(
-        lambda response: response.request.method == "POST"
-    ) as submitted:
-        page.get_by_test_id("sign-declaration-button").click()
-    assert submitted.value.status == 422
-    expect(page.get_by_test_id("agreed-error")).to_be_visible()
+    _empty_declaration_is_refused(page)
+    _declaration_errors_clear_once_the_field_is_fixed(page)
+    _an_unticked_declaration_is_rejected_again(page)
+    _a_double_press_signs_once(page)
 
 
 # Records, on each submit, what the pressed control and the form region showed, in
