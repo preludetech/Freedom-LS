@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import pytest
 import time_machine
+from allauth.account.forms import default_token_generator
 from allauth.account.models import EmailAddress
 from allauth.account.utils import filter_users_by_email
 from pytest_mock import MockerFixture
@@ -16,6 +17,7 @@ from pytest_mock import MockerFixture
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
 from django.test import Client
@@ -37,6 +39,7 @@ from freedom_ls.accounts.account_setup import (
 )
 from freedom_ls.accounts.config import config
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.forms import AccountResetPasswordKeyForm
 from freedom_ls.accounts.models import User
 from freedom_ls.tests.factories import SiteFactory
 
@@ -446,10 +449,44 @@ def test_change_pending_email_leaves_one_verified_primary_address(
     )
     user.refresh_from_db()
     assert (changed.email, user.email, addresses) == (
-        "Right@example.com",
-        "Right@example.com",
-        [("Right@example.com", True, True)],
+        "right@example.com",
+        "right@example.com",
+        [("right@example.com", True, True)],
     )
+
+
+@pytest.mark.django_db
+def test_an_address_typed_with_capitals_finds_its_new_account(
+    mock_site_context: Site,
+) -> None:
+    """Sign-in and password reset both look accounts up this way."""
+    user, _ = match_or_create_user(mock_site_context, "Ada.Lovelace@Example.com")
+
+    assert filter_users_by_email("Ada.Lovelace@Example.com", prefer_verified=True) == [
+        user
+    ]
+
+
+@pytest.mark.django_db
+def test_a_password_sent_from_the_old_setup_link_is_refused_after_a_change(
+    mock_site_context: Site,
+) -> None:
+    """The link was still good when the request read the account."""
+    user = _pending(mock_site_context, "typo@example.com")
+    new_password = "a-long-fresh-passphrase-9"  # pragma: allowlist secret  # noqa: S105
+    form = AccountResetPasswordKeyForm(
+        data={"password1": new_password, "password2": new_password},
+        user=user,
+        temp_key=default_token_generator.make_token(user),
+    )
+    assert form.is_valid()
+    change_pending_email(user, "right@example.com")
+
+    with pytest.raises(PermissionDenied):
+        form.save()
+
+    stored = User.objects.get(pk=user.pk)
+    assert (stored.email, is_pending(stored)) == ("right@example.com", True)
 
 
 @pytest.mark.django_db

@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from freedom_ls.accounts.config import config
-from freedom_ls.accounts.models import User, UserManager
+from freedom_ls.accounts.models import User
 
 
 class EmailInUseOnAnotherSite(Exception):  # noqa: N818
@@ -52,8 +52,9 @@ def is_pending(user: User) -> bool:
 
 
 def normalise_address(email: str) -> str:
-    """The form an address is stored and looked up in."""
-    return UserManager.normalize_email(email.strip())
+    """The form an address is stored and looked up in. All lower case, because
+    allauth lowercases what a person types and then matches it exactly."""
+    return email.strip().lower()
 
 
 def lookup_user(site: Site, email: str) -> User | None:

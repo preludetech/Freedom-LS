@@ -11,6 +11,7 @@ from allauth.account.forms import (
     ResetPasswordKeyForm,
     SetPasswordForm,
     SignupForm,
+    default_token_generator,
 )
 from allauth.core import context as allauth_context
 from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
@@ -19,6 +20,7 @@ from unfold.widgets import UnfoldAdminPasswordToggleWidget
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
+from django.core.exceptions import PermissionDenied
 from django.core.files import File
 from django.core.files.base import ContentFile
 from django.core.files.storage import Storage
@@ -367,6 +369,17 @@ class AccountResetPasswordKeyForm(ShowHidePasswordFormMixin, ResetPasswordKeyFor
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         clear_new_password_help_text(self, "password1")
+
+    def save(self) -> None:
+        with transaction.atomic():
+            # The account's email may have changed since the view checked the
+            # link. The link is checked again with the row locked, so whoever
+            # holds a link to the old address cannot set the password.
+            User._base_manager.select_for_update().get(pk=self.user.pk)
+            self.user.refresh_from_db()
+            if not default_token_generator.check_token(self.user, self.temp_key):
+                raise PermissionDenied
+            super().save()
 
 
 class AccountReauthenticateForm(ShowHidePasswordFormMixin, ReauthenticateForm):

@@ -9,6 +9,7 @@ from django.db.models import Model, QuerySet
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
+from freedom_ls.accounts.forms import UserForm
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_comments.models import (
@@ -383,15 +384,11 @@ class CohortForm(ConstraintValidationFormMixin):
         fields = ["name"]
 
 
-class LearnerNameForm(forms.ModelForm):
+class LearnerNameForm(UserForm):
     """A learner's first and last name, edited on their user."""
 
     # See CohortForm: the server's 422 path must see an empty submit.
     use_required_attribute = False
-
-    class Meta:
-        model = User
-        fields = ["first_name", "last_name"]
 
 
 class ChangeLearnerEmailForm(forms.Form):

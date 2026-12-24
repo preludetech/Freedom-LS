@@ -8,6 +8,8 @@ from django.contrib.sites.models import Site
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseVisibility
@@ -493,3 +495,20 @@ def test_a_triage_box_longer_than_the_limit_is_refused() -> None:
 
 def test_an_empty_triage_box_is_valid() -> None:
     assert TriageBoxForm(data={"body": ""}).is_valid()
+
+
+@pytest.mark.django_db
+def test_saving_a_learner_name_keeps_an_email_changed_since_the_form_loaded(
+    mock_site_context: Site,
+):
+    user = UserFactory(email="typo@example.com")
+    form = LearnerNameForm(
+        {"first_name": "Grace", "last_name": "Hopper"}, instance=user
+    )
+    assert form.is_valid()
+    User.objects.filter(pk=user.pk).update(email="right@example.com")
+
+    form.save()
+
+    stored = User.objects.get(pk=user.pk)
+    assert (stored.email, stored.display_name) == ("right@example.com", "Grace Hopper")
