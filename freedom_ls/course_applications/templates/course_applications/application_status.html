@@ -4,8 +4,6 @@
 {% block head_title %}{{ application.get_state_display }} · Application — {{ application.course.title }}{% endblock %}
 
 {% block alpine_components %}{{ block.super }}
-    {% comment %}historyBackLink, the back link's component, lives in learner_interface.{% endcomment %}
-    <script defer src="{% static 'learner_interface/js/alpine-components.js' %}"></script>
     <script defer src="{% static 'course_applications/js/alpine-components.js' %}"></script>
 {% endblock alpine_components %}
 

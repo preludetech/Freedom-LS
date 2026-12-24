@@ -204,7 +204,6 @@ known_breaches = [
     "course_access/tests/test_overrides.py -> course_applications",
     "course_access/tests/test_visibility_enforcing_backend.py -> course_applications",
     "course_access/tests/test_visibility_enforcing_backend.py -> course_interest",
-    "course_applications/templates/course_applications/application_status.html -> learner_interface",
     "course_applications/tests/playwright/test_application_form_flow.py -> learner_interface",
     "course_applications/tests/test_backends.py -> learner_interface",
     "course_applications/tests/test_views.py -> learner_interface",
