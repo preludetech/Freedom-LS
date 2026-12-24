@@ -364,13 +364,17 @@ def outline_rows(
 def preview_sequence(rows: Sequence[OutlineRow]) -> list[OutlineRow]:
     """The rows of one outline list a preview can step through, depth first:
     the course details row and every topic, form and form page. Parts and
-    notes have nothing to show."""
+    notes have nothing to show. A part placed twice repeats its rows with the
+    same preview address, which is stepped through once, where it first
+    comes."""
     sequence: list[OutlineRow] = []
     for row in rows:
         if row.has_preview:
             sequence.append(row)
         sequence.extend(preview_sequence(row.children))
-    return sequence
+    # The open preview is found by its address, so a repeat would send Next
+    # back round to itself.
+    return list({(row.item_pk, row.page_pk): row for row in sequence}.values())
 
 
 def _stepping_urls(

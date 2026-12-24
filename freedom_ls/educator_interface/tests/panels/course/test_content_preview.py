@@ -2209,6 +2209,34 @@ def test_the_preview_sequence_runs_depth_first_across_parts_and_form_pages(
 
 
 @pytest.mark.django_db
+def test_a_part_placed_twice_is_stepped_through_once(
+    mock_site_context: object,
+) -> None:
+    """Both placements give their topic the same preview address, so Next on
+    it used to open it again and never reach what follows."""
+    course = cast(CourseModel, CourseFactory())
+    part = CoursePartFactory()
+    ContentCollectionItemFactory(
+        collection_object=part, child_object=TopicFactory(title="Shared"), order=0
+    )
+    for order, child in enumerate(
+        [part, TopicFactory(title="Between"), part, TopicFactory(title="Last")]
+    ):
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=child, order=order
+        )
+
+    sequence = preview_sequence(outline_rows(course, may_view_questions=True))
+
+    assert [row.title for row in sequence] == [
+        "Course details",
+        "Shared",
+        "Between",
+        "Last",
+    ]
+
+
+@pytest.mark.django_db
 def test_an_empty_course_has_only_the_course_details_to_step_through(
     mock_site_context: object,
 ) -> None:
