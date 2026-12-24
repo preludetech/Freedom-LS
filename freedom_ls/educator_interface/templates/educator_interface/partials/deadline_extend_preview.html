@@ -1,9 +1,10 @@
 {% comment %}
 What the extension would do, under its form: the deadline now and after, or for the
-whole course how far its deadlines move. It replaces itself when the form changes.
-hx-disabled-elt is unset so it does not inherit the form's submit-button selector,
-which matches nothing inside it. Context: action_url, preview (an ExtensionPreview, or None), course_days
-(the days of a whole-course extension, or None).
+whole course how far its deadlines move. It replaces its contents when the form
+changes, and never itself: a delayed trigger waiting on the element would go with it and
+leave the preview out of date. hx-disabled-elt is unset so it does not inherit the form's
+submit-button selector, which matches nothing inside it. Context: action_url, preview (an
+ExtensionPreview, or None), course_days (the days of a whole-course extension, or None).
 {% endcomment %}
 <div id="extend-preview"
      data-testid="extend-preview"
@@ -14,7 +15,8 @@ which matches nothing inside it. Context: action_url, preview (an ExtensionPrevi
      hx-include="closest form"
      hx-vals='{"preview": "1"}'
      hx-target="this"
-     hx-swap="outerHTML"
+     hx-select="#extend-preview > *"
+     hx-swap="innerHTML"
      hx-sync="this:replace"
      hx-disabled-elt="unset">
     {% if preview %}

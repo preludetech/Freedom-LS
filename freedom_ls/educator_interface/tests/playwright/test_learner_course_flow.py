@@ -72,10 +72,6 @@ def _assert_extend_dialog_follows_the_target_and_way(page: Page) -> None:
     target.select_option("course")
     expect(by_date, "extend: date offered for the course").to_be_hidden()
     expect(new_date, "extend: date shown for the course").to_be_hidden()
-    # Typing before the preview has been replaced would be lost with the old element.
-    expect(
-        preview.locator("dd"), "extend: preview does not follow the target"
-    ).to_have_count(0)
     days_to_add.fill("3")
     expect(
         preview.get_by_test_id("extend-preview-course"),
