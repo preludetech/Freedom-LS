@@ -607,6 +607,10 @@ def _a_saved_comment_marks_the_use_of_the_phrase_it_was_made_on(page: Page) -> N
 
 
 def _a_comment_whose_text_is_gone_sits_first(page: Page) -> None:
+    """The sticky "Comments" heading used to end where the first card starts,
+    covering the top edge of the ring that marks an active card."""
+    viewport_before = page.viewport_size
+    assert viewport_before is not None
     _preview(page, "Gone")
 
     cards = page.get_by_test_id("content-comment")
@@ -621,7 +625,13 @@ def _a_comment_whose_text_is_gone_sits_first(page: Page) -> None:
         " <= second.getBoundingClientRect().top",
         arg=cards.element_handles(),
     )
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        # The ring is a shadow 1px outside the card's border.
+        gap = cards.first.evaluate(GAP_BELOW_HEADING)
+        assert gap >= 1, f"heading over the ring at {viewport['width']}px: {gap}"
     _close_preview(page)
+    page.set_viewport_size(viewport_before)
 
 
 def _crowding_comments_stay_in_the_column(page: Page) -> None:
