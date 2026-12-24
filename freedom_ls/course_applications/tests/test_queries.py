@@ -20,6 +20,8 @@ if app_not_installed("freedom_ls.course_applications"):
 from freedom_ls.course_applications.factories import CourseApplicationFactory
 from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.form_engine.factories import FormProgressFactory
+from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.queries import account_used_elsewhere
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 
@@ -348,3 +350,27 @@ def test_a_sitting_with_no_application_is_not_locked_by_applications(
     assert not sitting_belongs_to_a_non_draft_application(
         FormProgressFactory(completed_time=None)
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("closed", [False, True])
+def test_an_application_to_another_organisation_uses_the_account_elsewhere(
+    mock_site_context: Site, closed: bool
+) -> None:
+    learner = LearnerFactory()
+    CourseApplicationFactory(
+        user=learner.user, organisation=OrganisationFactory(), withdrawn=closed
+    )
+
+    assert account_used_elsewhere(learner)
+
+
+@pytest.mark.django_db
+def test_an_application_to_the_learners_own_organisation_is_not_use_elsewhere(
+    mock_site_context: Site,
+) -> None:
+    learner = LearnerFactory()
+    CourseApplicationFactory(user=learner.user, organisation=learner.organisation)
+    CourseApplicationFactory(organisation=OrganisationFactory())
+
+    assert not account_used_elsewhere(learner)

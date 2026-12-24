@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from functools import reduce
+from operator import or_
 from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
 from django.contrib.contenttypes.models import ContentType
@@ -21,6 +23,7 @@ from django.db.models.functions import Cast
 from freedom_ls.accounts.account_setup import is_pending, pending_user_q
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
+from freedom_ls.learner_management.account_uses import registered_account_uses
 from freedom_ls.learner_management.capabilities import (
     MODERATE_QUIZ_MARKS as MODERATE_QUIZ_MARKS,
 )
@@ -1722,7 +1725,8 @@ def account_has_system_access(learner: Learner) -> bool:
 def account_used_elsewhere(learner: Learner) -> bool:
     """Whether the learner's account reaches beyond the learner's organisation:
     system access, a site role, a learner or staff record in another
-    organisation, or a role on anything but this organisation and its cohorts.
+    organisation, a role on anything but this organisation and its cohorts, or
+    a use another app registered in `account_uses`.
 
     Inactive records count: reactivating one restores its access.
     """
@@ -1763,7 +1767,8 @@ def account_used_elsewhere(learner: Learner) -> bool:
                     own_targets
                 )
             )
-        ),
+        )
+        | reduce(or_, registered_account_uses(learner), Q()),
     )
 
 

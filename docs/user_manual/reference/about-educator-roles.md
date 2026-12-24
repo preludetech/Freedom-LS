@@ -141,7 +141,9 @@ Opening a course from this page shows a content maintainer no learners or cohort
 ## Who can change a learner's name and email
 
 A learner's name and email belong to their account, which other organisations may share. So the
-role alone doesn't decide who can change them.
+role alone doesn't decide who can change them. An account counts as used outside the organisation
+when it is a learner or on the staff in another organisation, has a role that reaches beyond this
+one, or has a course application that another organisation reviews, even a closed one.
 
 | Change | Organisation admin | Site admin |
 | --- | --- | --- |

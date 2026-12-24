@@ -19,13 +19,15 @@ from pytest_mock import MockerFixture
 
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.sites.models import Site
-from django.db.models import OuterRef
+from django.db.models import OuterRef, Q
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
+from freedom_ls.learner_management import account_uses
+from freedom_ls.learner_management.account_uses import register_account_use
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -3502,6 +3504,21 @@ def test_account_used_elsewhere_counts_a_record_on_another_site(
         SiteRoleAssignmentFactory(user=learner.user, site=site)
 
     assert account_used_elsewhere(learner)
+
+
+@pytest.mark.django_db
+def test_account_used_elsewhere_counts_a_use_another_app_registers(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    learner = cast(Learner, LearnerFactory(user__first_name="Ada"))
+    other = cast(Learner, LearnerFactory(user__first_name="Grace"))
+    monkeypatch.setattr(account_uses, "_uses", [])
+    register_account_use(lambda _learner: Q(first_name="Ada"))
+
+    assert (account_used_elsewhere(learner), account_used_elsewhere(other)) == (
+        True,
+        False,
+    )
 
 
 def _account_actor(kind: str, learner: Learner) -> User:

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from freedom_ls.content_engine.models import Course
     from freedom_ls.course_applications.models import CourseApplication
     from freedom_ls.form_engine.models import FormProgress
+    from freedom_ls.learner_management.models import Learner
     from freedom_ls.organisations.models import Organisation
 
     type RequestUser = User | AnonymousUser
@@ -134,4 +135,22 @@ def sitting_belongs_to_a_non_draft_application(form_progress: FormProgress) -> b
         CourseApplication._base_manager.filter(form_progress=form_progress)
         .exclude(state=CourseApplication.State.DRAFT)
         .exists()
+    )
+
+
+def applied_to_another_organisation(learner: Learner) -> Q:
+    """A condition on User: the account holds an application, in any state,
+    that an organisation other than the learner's reviews.
+
+    Registered with learner_management as a use of the account elsewhere: that
+    organisation knows the applicant by the account's name and email.
+    """
+    from freedom_ls.course_applications.models import CourseApplication
+
+    return Q(
+        Exists(
+            CourseApplication._base_manager.filter(user=OuterRef("pk")).exclude(
+                organisation_id=learner.organisation_id
+            )
+        )
     )
