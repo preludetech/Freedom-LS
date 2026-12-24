@@ -81,7 +81,7 @@ hook to give each child its own test database.
 - **Keep `mutants/` in the mypy exclude** in `pyproject.toml`: without it, mypy and the pre-commit
   hook report about 150,000 errors.
 - A mutmut run has its own test database (suffix `_mutmut`), so it can run beside `uv run pytest`.
-- `pytest_add_cli_args` in `[tool.mutmut]` leaves Playwright, migration and invariant tests out.
+- `pytest_add_cli_args` in `[tool.mutmut]` leaves Playwright and invariant tests out.
 
 ## Pointing it at another app
 
@@ -89,7 +89,7 @@ In `[tool.mutmut]` in `pyproject.toml`, change these to the new paths, delete `m
 script:
 
 - `only_mutate`
-- the three `--ignore=` paths in `pytest_add_cli_args`
+- the two `--ignore=` paths in `pytest_add_cli_args`
 - `pytest_add_cli_args_test_selection`
 
 `source_paths` stays `freedom_ls/`: a narrower copy breaks the package's imports. Run time scales
