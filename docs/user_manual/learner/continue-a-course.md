@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/locked_item_notice.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_toc_header.html
-  - freedom_ls/learner_interface/templates/learner_interface/partials/course_organisation_chip.html
+  - freedom_ls/learner_interface/templates/content_engine/partials/course_organisation_chip.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/player_breadcrumbs.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/deadline_labels.html

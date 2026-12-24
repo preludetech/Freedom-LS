@@ -2,8 +2,8 @@
 Dashboard panel: the current learner's active course applications, and the
 rejected ones no newer application has superseded.
 Contributed by ApplicationCourseAccessBackend.get_dashboard_contributions().
-The rows include learner_interface/partials/course_row_eyebrow_left.html, so the
-panel renders only with learner_interface installed; no Python here imports it.
+The section uses learner_interface's courseSectionPagination component, so the
+panel needs learner_interface installed; no Python here imports it.
 learner_interface renders this generically via render_to_string — it never
 reads context keys and never imports course_applications.
 
@@ -42,7 +42,7 @@ which outlives the swap.
                                             icon_fallback="{{ app.course.icon_fallback }}"
                                             title="{{ app.course.title }}">
                             <c-slot name="eyebrow">
-                                {% include "learner_interface/partials/course_row_eyebrow_left.html" with organisation=app.course.single_organisation course=app.course %}
+                                {% include "content_engine/partials/course_row_eyebrow_left.html" with organisation=app.course.single_organisation course=app.course %}
                                 <div class="shrink-0">
                                     {% include "course_applications/partials/application_state_badge.html" with application=app %}
                                 </div>

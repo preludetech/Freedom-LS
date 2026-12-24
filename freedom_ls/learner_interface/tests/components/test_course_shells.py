@@ -1,4 +1,4 @@
-"""Tests for the <c-course-card-shell /> and <c-course-row-shell /> eyebrow slot."""
+"""Tests for the <c-course-card-shell /> eyebrow slot."""
 
 import pytest
 from django_cotton.compiler_regex import CottonCompiler
@@ -7,7 +7,6 @@ from django.template import Context, Template
 
 _cotton_compiler = CottonCompiler()
 
-ROW_EYEBROW_WRAPPER = "justify-between"
 CARD_BODY_START = '<div class="pt-3 flex-1 flex flex-col space-y-2">'
 
 
@@ -19,23 +18,6 @@ def _render(component: str, eyebrow: str) -> str:
         f"</c-{component}>"
     )
     return Template(processed).render(Context({}))
-
-
-@pytest.mark.django_db
-def test_row_shell_skips_the_eyebrow_line_when_both_halves_are_empty(
-    mock_site_context,
-):
-    result = _render("course-row-shell", "<div></div>\n<div class='ml-auto'>\n</div>")
-
-    assert ROW_EYEBROW_WRAPPER not in result
-
-
-@pytest.mark.django_db
-def test_row_shell_draws_the_eyebrow_line_around_a_chip(mock_site_context):
-    result = _render("course-row-shell", "<div><span>Beginner</span></div><div></div>")
-
-    assert ROW_EYEBROW_WRAPPER in result
-    assert "Beginner" in result
 
 
 @pytest.mark.django_db

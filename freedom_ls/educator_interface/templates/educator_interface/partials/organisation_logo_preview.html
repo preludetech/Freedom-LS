@@ -14,7 +14,7 @@ technology; its caption says what it shows.
     <div class="rounded-lg bg-surface-2 p-4" aria-hidden="true" data-logo-preview="{{ field_name }}">
         {% if field_name == "logo" %}
             <div class="mx-auto max-w-72 rounded-md bg-surface px-4 pt-4 ring-1 ring-border">
-                {% include "learner_interface/partials/course_organisation_chip.html" with course_organisation=organisation only %}
+                {% include "content_engine/partials/course_organisation_chip.html" with course_organisation=organisation only %}
             </div>
         {% elif field_name == "logo_on_dark" %}
             <div class="mx-auto flex h-20 max-w-80 items-center gap-3 rounded-md bg-primary px-4 text-on-primary">
