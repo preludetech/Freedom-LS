@@ -109,14 +109,14 @@ def test_the_toggle_is_read_under_whatever_key_the_table_declares_it(
     inactive = CohortFactory(organisation=organisation, name="B", is_active=False)
 
     class RenamedToggleCohortDataTable(CohortDataTable):
-        inactive_toggle_key = "all"
+        inactive_toggle_key = "everyone"
 
         @classmethod
         def get_filters(cls) -> list[TableFilter]:
-            return [ToggleFilter("all", "Show all")]
+            return [ToggleFilter("everyone", "Show all")]
 
     unset = TableQuery(key="cohorts")
-    on = TableQuery(key="cohorts", filters={"all": ["1"]})
+    on = TableQuery(key="cohorts", filters={"everyone": ["1"]})
     queryset = RenamedToggleCohortDataTable.get_queryset(request)
 
     assert list(
