@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from django.urls import reverse
 
@@ -21,6 +22,7 @@ __all__ = [
     "HIT_AREA_SPAN",
     "SMALLEST_CONTROL",
     "TOUCH_HEIGHT",
+    "assert_no_overflow_at_every_viewport",
     "assert_tab_row_fades_its_edges",
     "interface_url",
     "no_console_errors",
@@ -96,6 +98,16 @@ def tab_to(page: Page, target: Locator) -> None:
         if target.evaluate("element => element === document.activeElement"):
             return
     pytest.fail("Tab never reached the target control")
+
+
+def assert_no_overflow_at_every_viewport(page: Page, step: str) -> None:
+    """Nothing scrolls sideways at any QA viewport. Leaves the page at the widest."""
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        try:
+            assert_no_horizontal_overflow(page)
+        except PlaywrightTimeoutError:
+            pytest.fail(f"{step}: horizontal overflow at {viewport['width']}px")
 
 
 def assert_tab_row_fades_its_edges(

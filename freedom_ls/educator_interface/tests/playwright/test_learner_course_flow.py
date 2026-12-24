@@ -1,0 +1,183 @@
+"""Staff manage one learner's deadlines from the learner course page.
+
+The flow proves:
+
+- an extension, previewed in its dialog, moves the time limit;
+- extending from the deadlines panel's header leaves focus on the header button
+  once the panel has refreshed;
+- a revoked extension stays listed, marked revoked, with nothing left to revoke;
+- a pause with a resume date reads "Paused since" until staff resume the course.
+
+The extend, revoke, pause and resume dialogs cause no sideways scroll at any
+viewport.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from allauth.account.models import EmailAddress
+from playwright.sync_api import Page, ViewportSize, expect
+from pytest_django.live_server_helper import LiveServer
+
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.utils import timezone
+
+from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.factories import OrganisationFactory
+
+from .helpers import assert_no_overflow_at_every_viewport, interface_url
+
+# transaction=True so the live server's own DB connection sees the fixture
+# data this test's connection committed.
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+_DESKTOP: ViewportSize = {"width": 1440, "height": 900}
+
+
+def _assert_extension_from_the_row_moves_the_time_limit(page: Page) -> None:
+    modal = page.locator("#app-modal")
+    deadlines = page.locator("#learner_course_deadlines-table")
+    due = deadlines.locator("tbody tr").first.locator("td").nth(1)
+    due_before = due.inner_text()
+
+    deadlines.get_by_role("link", name="Extend deadline for Time limit").click()
+    expect(
+        modal.get_by_role("heading", name="Extend deadline"),
+        "extend: dialog did not open",
+    ).to_be_visible()
+    modal.get_by_label("Days to add").fill("5")
+    expect(
+        modal.get_by_test_id("extend-preview"), "extend: no preview of the new date"
+    ).to_contain_text("After:")
+    assert_no_overflow_at_every_viewport(page, "extend dialog")
+    page.set_viewport_size(_DESKTOP)
+    modal.get_by_role("button", name="Extend deadline").click()
+    expect(modal, "extend: dialog still open").to_be_hidden()
+
+    expect(due, "extend: the time limit did not move").not_to_have_text(due_before)
+    expect(
+        page.locator("#learner_course_extensions-table").get_by_role(
+            "cell", name="5 days", exact=True
+        ),
+        "extend: the extension is not listed",
+    ).to_be_visible()
+
+
+def _assert_extending_from_the_header_returns_focus(page: Page) -> None:
+    modal = page.locator("#app-modal")
+    header_trigger = page.locator(
+        "#learner_course_deadlines-table-actions"
+    ).get_by_role("link", name="Extend deadline")
+    header_trigger.evaluate("(link) => link.setAttribute('data-before-refresh', '')")
+    header_trigger.click()
+    modal.get_by_label("Days to add").fill("2")
+    modal.get_by_role("button", name="Extend deadline").click()
+    expect(modal, "extend from the header: dialog still open").to_be_hidden()
+    expect(
+        page.locator("[data-before-refresh]"), "the refresh replaces the header button"
+    ).to_have_count(0)
+    expect(header_trigger, "focus returns to the new header button").to_be_focused()
+
+
+def _assert_revoked_extension_stays_marked(page: Page) -> None:
+    modal = page.locator("#app-modal")
+    extensions = page.locator("#learner_course_extensions-table")
+
+    extensions.get_by_role(
+        "link", name="Revoke 5 days extension on Time limit"
+    ).first.click()
+    expect(
+        modal.get_by_test_id("revoke-preview"), "revoke: no preview of the new date"
+    ).to_contain_text("After:")
+    assert_no_overflow_at_every_viewport(page, "revoke dialog")
+    page.set_viewport_size(_DESKTOP)
+    modal.get_by_role("button", name="Revoke", exact=True).click()
+    expect(modal, "revoke: dialog still open").to_be_hidden()
+
+    expect(
+        extensions.get_by_text("Revoked", exact=True).first,
+        "revoke: the row is not marked revoked",
+    ).to_be_visible()
+    expect(
+        extensions.get_by_role("link", name="Revoke 5 days"),
+        "revoke: a revoked extension can be revoked again",
+    ).to_have_count(0)
+
+
+def _assert_pause_with_a_resume_date_then_resume(page: Page) -> None:
+    modal = page.locator("#app-modal")
+    panel = page.locator("section[data-panel='pause']")
+    not_paused = panel.get_by_text("This course is not paused.")
+    expect(not_paused, "pause: the course starts out paused").to_be_visible()
+
+    panel.get_by_role("link", name="Pause course").click()
+    expect(
+        modal.get_by_role("heading", name="Pause course"),
+        "pause: dialog did not open",
+    ).to_be_visible()
+    assert_no_overflow_at_every_viewport(page, "pause dialog")
+    page.set_viewport_size(_DESKTOP)
+    resume_on = timezone.now().date() + timedelta(days=7)
+    modal.get_by_label("Resume on", exact=False).fill(resume_on.isoformat())
+    modal.get_by_label("Reason").fill("Away on leave.")
+    modal.get_by_role("button", name="Pause course").click()
+    expect(modal, "pause: dialog still open").to_be_hidden()
+
+    expect(panel.get_by_text("Paused since"), "pause: not shown").to_be_visible()
+    expect(panel.get_by_text("Resumes"), "pause: no resume date").to_be_visible()
+    expect(
+        panel.get_by_role("link", name="Pause course"),
+        "pause: a paused course can be paused again",
+    ).to_have_count(0)
+
+    panel.get_by_role("link", name="Resume course").click()
+    expect(
+        modal.get_by_role("heading", name="Resume course"),
+        "resume: dialog did not open",
+    ).to_be_visible()
+    assert_no_overflow_at_every_viewport(page, "resume dialog")
+    page.set_viewport_size(_DESKTOP)
+    modal.get_by_role("button", name="Resume course").click()
+    expect(modal, "resume: dialog still open").to_be_hidden()
+
+    expect(not_paused, "resume: the course is still paused").to_be_visible()
+
+
+def test_staff_extend_revoke_pause_and_resume_on_the_learner_course_page(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    page.set_viewport_size(_DESKTOP)
+    organisation = OrganisationFactory(name="Org A")
+    learner = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Ada",
+        user__last_name="Lovelace",
+    )
+    course = CourseFactory(time_limit_days=30)
+    LearnerCourseRegistrationFactory(learner=learner, course=course)
+    EmailAddress.objects.create(
+        user=learner.user, email=learner.user.email, verified=True, primary=True
+    )
+    record = CourseProgress.objects.get(learner=learner, course=course)
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+
+    _assert_extension_from_the_row_moves_the_time_limit(page)
+    _assert_extending_from_the_header_returns_focus(page)
+    _assert_revoked_extension_stays_marked(page)
+    # Pausing moves deadlines, so it follows the steps that read them.
+    _assert_pause_with_a_resume_date_then_resume(page)
