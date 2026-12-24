@@ -13,6 +13,7 @@ from panel_framework.views import StatusBadge
 from django import template
 
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.date_display import zoned_text
 from freedom_ls.content_comments.models import (
     ContentComment,
     ContentCommentReply,
@@ -40,7 +41,6 @@ from freedom_ls.educator_interface.panels.learner.data_tables import (
 )
 from freedom_ls.learner_management.models import Learner, RunStartReason
 from freedom_ls.reports.report_data import AtRiskFlag
-from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 register = template.Library()
 
@@ -95,10 +95,10 @@ def paused_badge_tag() -> StatusBadge:
     return StatusBadge("warning", "Paused")
 
 
-@register.filter(name="site_zone_text")
-def site_zone_text_filter(instant: datetime) -> str:
-    """An instant in the site zone with the zone named, for `{{ due_at|site_zone_text }}`."""
-    return site_zone_text(instant)
+@register.filter(name="zoned_text")
+def zoned_text_filter(instant: datetime) -> str:
+    """An instant in the site zone with the zone named, for `{{ due_at|zoned_text }}`."""
+    return zoned_text(instant)
 
 
 @register.simple_tag(takes_context=True, name="course_shared_by")

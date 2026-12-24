@@ -18,7 +18,11 @@ from panel_framework.views import StatusBadge
 from django.http import HttpRequest
 from django.utils import timezone
 
-from freedom_ls.base.date_display import days_text, display_date
+from freedom_ls.base.date_display import (
+    days_text,
+    display_date,
+    zoned_text,
+)
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import DeadlineExtension
 from freedom_ls.deadlines.resolver import (
@@ -49,7 +53,6 @@ from freedom_ls.learner_management.capabilities import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import completed_collection_item_ids
-from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "DeadlineRow",
@@ -111,7 +114,7 @@ def _row(
         label=label,
         collection_item_id=collection_item_id,
         due_text=(
-            site_zone_text(resolved.due_at)
+            zoned_text(resolved.due_at)
             if resolved.due_at is not None
             else NO_DEADLINE_TEXT
         ),
@@ -259,7 +262,7 @@ def _revoked_text(extension: DeadlineExtension, zone: ZoneInfo) -> str:
     if extension.revoked_at is None:
         return ""
     who = extension.revoked_by.display_name if extension.revoked_by else "System"
-    return f"Revoked by {who}, {site_zone_text(extension.revoked_at.astimezone(zone))}"
+    return f"Revoked by {who}, {zoned_text(extension.revoked_at.astimezone(zone))}"
 
 
 def extension_rows(
@@ -276,9 +279,7 @@ def extension_rows(
             set_by_label=(
                 extension.set_by.display_name if extension.set_by else "System"
             ),
-            granted_text=site_zone_text(
-                extension.granted_at.astimezone(deadlines.zone)
-            ),
+            granted_text=zoned_text(extension.granted_at.astimezone(deadlines.zone)),
             reason=extension.reason if show_reasons else "",
             revoked_text=_revoked_text(extension, deadlines.zone),
         )
@@ -382,7 +383,7 @@ def pause_line(deadlines: CourseDeadlines, *, show_reason: bool) -> PauseLine | 
     if pause is None:
         return None
     return PauseLine(
-        since_text=f"Paused since {site_zone_text(pause.started_at.astimezone(deadlines.zone))}",
+        since_text=f"Paused since {zoned_text(pause.started_at.astimezone(deadlines.zone))}",
         resumes_text=(
             f"Resumes {display_date(pause.planned_resume_on)}"
             if pause.planned_resume_on

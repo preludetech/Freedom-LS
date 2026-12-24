@@ -7,8 +7,11 @@ from django.utils import formats
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString
 
-from freedom_ls.base.date_display import DATE_DISPLAY_FORMAT
-from freedom_ls.site_aware_models.time_zones import has_set_time, site_zone_text
+from freedom_ls.base.date_display import (
+    DATE_DISPLAY_FORMAT,
+    has_set_time,
+    zoned_text,
+)
 
 register = template.Library()
 
@@ -63,5 +66,5 @@ def local_time(
         format_html_join("", ' {}="{}"', attrs),
         formats.date_format(value, DATE_DISPLAY_FORMAT)
         if date_only and format != "short"
-        else site_zone_text(value, short=format == "short"),
+        else zoned_text(value, short=format == "short"),
     )

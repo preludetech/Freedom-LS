@@ -29,7 +29,11 @@ from django.utils.safestring import SafeString
 from django.utils.text import capfirst
 
 from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
-from freedom_ls.base.date_display import days_text, display_date
+from freedom_ls.base.date_display import (
+    days_text,
+    display_date,
+    zoned_text,
+)
 from freedom_ls.deadlines.admin_views import resume_view
 from freedom_ls.deadlines.consequences import access_end_instant
 from freedom_ls.deadlines.forms import ReminderDaysField
@@ -68,7 +72,7 @@ from freedom_ls.site_aware_models.admin import (
 )
 from freedom_ls.site_aware_models.admin_filters import InclusiveRangeDateTimeFilter
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
-from freedom_ls.site_aware_models.time_zones import site_time_zone, site_zone_text
+from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 SOURCE_LABELS: dict[DeadlineSource, str] = {
     DeadlineSource.CONTENT: "Content default",
@@ -79,7 +83,7 @@ SOURCE_LABELS: dict[DeadlineSource, str] = {
 
 def _deadline_line(label: str, resolved: ResolvedDeadline) -> tuple[str, str, str]:
     source = SOURCE_LABELS[resolved.source] if resolved.source is not None else ""
-    text = site_zone_text(resolved.due_at) if resolved.due_at else ""
+    text = zoned_text(resolved.due_at) if resolved.due_at else ""
     if resolved.shift_days:
         text += f" (+{days_text(resolved.shift_days)})"
     return (label, text, source)
@@ -88,7 +92,7 @@ def _deadline_line(label: str, resolved: ResolvedDeadline) -> tuple[str, str, st
 def _paused_line(pause: CoursePause | None, tz: ZoneInfo) -> SafeString:
     if pause is None:
         return format_html("{}", "")
-    text = f"Paused since {site_zone_text(pause.started_at.astimezone(tz))}"
+    text = f"Paused since {zoned_text(pause.started_at.astimezone(tz))}"
     # The pause shown is the open one, so it ends on its planned resume day, a date.
     if pause.planned_resume_on is not None:
         text += f", until {display_date(pause.planned_resume_on)}"
@@ -175,7 +179,7 @@ def effective_deadline_policy(
     ]
     ends_at = access_end_instant(_record_deadlines(record).time_limit, policy)
     ends_line = (
-        format_html("<li>Access ends: {}</li>", site_zone_text(ends_at))
+        format_html("<li>Access ends: {}</li>", zoned_text(ends_at))
         if ends_at is not None
         else ""
     )

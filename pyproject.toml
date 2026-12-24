@@ -164,7 +164,6 @@ known_breaches = [
     "base/templates/partials/header_bar_user_menu.html -> accounts",
     "base/templates/partials/header_bar_user_menu.html -> educator_interface",
     "base/templates/partials/login_prompt.html -> accounts",
-    "base/templatetags/time_tags.py -> site_aware_models",
     "base/tests/components/test_analytics_events_partial.py -> accounts",
     "base/tests/components/test_analytics_events_partial.py -> content_engine",
     "base/tests/components/test_analytics_events_partial.py -> course_interest",

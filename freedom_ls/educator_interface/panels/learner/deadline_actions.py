@@ -19,7 +19,11 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.base.date_display import days_text, display_date
+from freedom_ls.base.date_display import (
+    days_text,
+    display_date,
+    zoned_text,
+)
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.actions import (
     DeadlineActionError,
@@ -65,7 +69,6 @@ from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
     is_earlier_run,
 )
-from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "NOT_OFFERED_MESSAGE",
@@ -363,8 +366,8 @@ def extension_preview(
     if days is None or days < 1:
         return None
     return ExtensionPreview(
-        before=site_zone_text(due_at.astimezone(zone)),
-        after=site_zone_text(_moved_by(due_at, days, zone)),
+        before=zoned_text(due_at.astimezone(zone)),
+        after=zoned_text(_moved_by(due_at, days, zone)),
     )
 
 
@@ -563,8 +566,8 @@ class RevokeExtension(DeadlineActionMixin):
         if resolved is not None and resolved.due_at is not None:
             back = _moved_by(resolved.due_at, -extension.days, zone)
             restored = ExtensionPreview(
-                before=site_zone_text(resolved.due_at.astimezone(zone)),
-                after=site_zone_text(back),
+                before=zoned_text(resolved.due_at.astimezone(zone)),
+                after=zoned_text(back),
             )
             met = extension.collection_item_id in completed_collection_item_ids(
                 self.course_progress(ctx)

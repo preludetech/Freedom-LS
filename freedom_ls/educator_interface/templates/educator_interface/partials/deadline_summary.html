@@ -14,7 +14,7 @@ overdue badge and the next deadline with its zone.
             <span>{% if deadline_summary.pause.planned_resume_on %}Resumes {{ deadline_summary.pause.planned_resume_on|display_date }}{% else %}No resume date{% endif %}</span>
         {% else %}
             {% if deadline_summary.is_overdue %}<c-panel-status-badge label="Overdue" tone="error" />{% endif %}
-            {% if deadline_summary.next_due_at %}<span>Next deadline {{ deadline_summary.next_due_at|site_zone_text }}</span>{% endif %}
+            {% if deadline_summary.next_due_at %}<span>Next deadline {{ deadline_summary.next_due_at|zoned_text }}</span>{% endif %}
         {% endif %}
     </div>
 {% elif not deadline_summary and can_view_deadlines and not detail.course_progress_id %}

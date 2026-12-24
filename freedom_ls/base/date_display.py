@@ -2,7 +2,7 @@
 "3 Nov 2026, 07:37", on a 24-hour clock. Templates reach these through <c-date> and
 <c-datetime>; Python formats through the functions below."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from django.utils import formats, timezone
 from django.utils.translation import ngettext
@@ -46,3 +46,32 @@ def display_datetime(value: datetime) -> str:
 def days_text(days: int) -> str:
     """A number of days, "1 day" or "4 days"."""
     return ngettext("%(count)d day", "%(count)d days", days) % {"count": days}
+
+
+def has_set_time(instant: datetime) -> bool:
+    """Whether an instant carries a time of its own. An instant that stands for a date alone
+    sits at the last microsecond of its day, judged in the instant's own zone."""
+    return instant.time() != time.max
+
+
+def zoned_text(instant: datetime, *, short: bool = False) -> str:
+    """An instant written in its own zone with the zone named, as the admin shows it and as
+    the learner pages show it before the browser rewrites it.
+
+    The short form is the day and abbreviated month, plus the year only when it is not this
+    year, judged in the instant's own zone. An instant on today's date reads "Today" instead.
+    An instant with a set time adds it, with the zone named, as the long form does."""
+    if not short:
+        return f"{formats.date_format(instant, DATETIME_DISPLAY_FORMAT)} {instant.tzname()}"
+    now = timezone.now().astimezone(instant.tzinfo)
+    if instant.date() == now.date():
+        text = "Today"
+    elif instant.year != now.year:
+        text = formats.date_format(instant, DATE_DISPLAY_FORMAT)
+    else:
+        text = formats.date_format(instant, SHORT_DATE_DISPLAY_FORMAT)
+    if has_set_time(instant):
+        text += (
+            f", {formats.time_format(instant, TIME_DISPLAY_FORMAT)} {instant.tzname()}"
+        )
+    return text

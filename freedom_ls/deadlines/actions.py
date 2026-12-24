@@ -16,7 +16,11 @@ from django.utils.translation import gettext_lazy
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.audit_log.types import JSONValue
-from freedom_ls.base.date_display import DATE_DISPLAY_FORMAT, days_text
+from freedom_ls.base.date_display import (
+    DATE_DISPLAY_FORMAT,
+    days_text,
+    zoned_text,
+)
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.models import (
@@ -42,7 +46,7 @@ from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
     require_current_run,
 )
-from freedom_ls.site_aware_models.time_zones import site_time_zone, site_zone_text
+from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 # Lazy because they are built at import time, before any language is active.
 RESTARTED_MESSAGE = gettext_lazy("This course was restarted.")
@@ -486,7 +490,7 @@ def revoke_extension(
                 "Your educator revoked an extension on %(course)s. "
                 "Your deadline is now %(due)s."
             )
-            values["due"] = site_zone_text(due_after)
+            values["due"] = zoned_text(due_after)
             if due_after < now:
                 summary += _(" That deadline has passed.")
         _notify(locked, actor, "deadline.revoked", {"summary": summary % values})
