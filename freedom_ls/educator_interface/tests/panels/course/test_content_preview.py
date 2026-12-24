@@ -9,7 +9,6 @@ from urllib.parse import quote
 
 import lxml.html
 import pytest
-from panel_framework.tables import group_digest
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
@@ -3618,17 +3617,18 @@ def test_a_course_the_organisation_cannot_use_has_no_child_rows(
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
     course = course_per_reach_row(organisation)["held"]
-    part = CoursePartFactory()
+    part = CoursePartFactory(title="Withdrawn part")
     _place(part, TopicFactory())
-    item = _place(course, part)
+    _place(course, part)
     client = _question_viewer_client(organisation, holds_role=True)
-    url = _interface_url(
-        organisation.slug, f"courses/{course.pk}/__tabs/content/__panels/content"
-    )
+    course.organisations.add(organisation)
+    panel = _outline_panel(client, organisation, course)
+    (key,) = _group_keys(panel, "Withdrawn part")
+    url = _children_url(panel, key)
+    assert len(_fetched_rows(client, url)) == 1
 
-    response = client.get(
-        f"{url}?outline-children={group_digest(str(item.pk))}", HTTP_HX_REQUEST="true"
-    )
+    course.organisations.remove(organisation)
+    response = client.get(url, HTTP_HX_REQUEST="true")
 
     assert response.status_code == 404
 
