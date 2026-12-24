@@ -148,8 +148,10 @@ Rule: `Skill(panel-framework:defining-a-panel)`.
   that edge, by `data-overflow-start` and `data-overflow-end` on the `<ul>`; a row that fits fades
   nothing. Tab labels stay on one line and the page never scrolls sideways at 375px: the row
   scrolls instead. Don't add a "More" menu or wrap the labels.
-  `educator_interface/tests/playwright/test_tab_row_overflow.py` checks the fade at phone and
-  desktop widths and `assert_no_horizontal_overflow` at 375px.
+  `assert_tab_row_fades_its_edges` in `educator_interface/tests/playwright/helpers.py` checks
+  the fade at phone and desktop widths and no sideways scroll at 375px. The flows in
+  `test_register_deactivate.py` (a learner's page) and `test_deactivate_reactivate.py` (a
+  cohort's) call it.
 - A group within a panel (one course among several) is a section with its own heading, never a card
   inside the card.
 
