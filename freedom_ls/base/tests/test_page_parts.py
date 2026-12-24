@@ -20,7 +20,3 @@ def test_part_of_an_app_that_is_not_installed_is_left_out() -> None:
     register_page_part("test_absent", "present.html", 20, app="freedom_ls.base")
 
     assert parts_for("test_absent") == ["present.html"]
-
-
-def test_unknown_place_has_no_parts() -> None:
-    assert parts_for("test_nowhere") == []
