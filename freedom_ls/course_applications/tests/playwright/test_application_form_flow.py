@@ -67,8 +67,7 @@ def test_an_applicant_application_flow(
     draft unfinished with its rows aligned under the heading; a page can be
     edited from the check page; the review has no employer card after No;
     editing back to Yes brings the employer page and its earlier answer back;
-    submitting lands on the dashboard waiting for review, and a submitted
-    application offers no way back into the answers.
+    submitting lands on the dashboard waiting for review.
     """
     course, _form = gated_course_with_form(with_employer_case=True)
     scan = tmp_path / "id-scan.png"
@@ -93,9 +92,6 @@ def test_an_applicant_application_flow(
 
     logged_in_page.get_by_label("Upload your ID").set_input_files(str(too_big))
 
-    # htmx issues the request from the change event itself, so by now it has
-    # either gone or been refused.
-    assert uploads == [], "oversize file triggered an upload request"
     expect(
         logged_in_page.get_by_text("Choose a smaller one"),
         "oversize file error",
@@ -104,6 +100,9 @@ def test_an_applicant_application_flow(
         logged_in_page.get_by_label("Upload your ID"),
         "oversize file left in the picker",
     ).to_have_value("")
+    # htmx issues the request from the change event itself, and the waits above
+    # have given the browser time to report it.
+    assert uploads == [], "oversize file triggered an upload request"
 
     logged_in_page.goto(
         reverse_url(
@@ -211,12 +210,6 @@ def test_an_applicant_application_flow(
     ).to_be_visible()
     expect(
         logged_in_page.get_by_text("Not submitted"), "unfinished marker after submit"
-    ).to_be_hidden()
-
-    logged_in_page.goto(check_url)
-    expect(
-        logged_in_page.get_by_role("button", name="Submit application"),
-        "submit button on a submitted application",
     ).to_be_hidden()
 
 
@@ -395,36 +388,6 @@ def test_the_claim_link_from_the_details_step_signs_a_second_browser_in_on_the_d
         expect(other_page.get_by_role("link", name="Sign in")).to_be_hidden()
     finally:
         other_context.close()
-
-
-@pytest.mark.playwright
-# transaction=True so the Playwright browser (separate connection) sees committed data
-@pytest.mark.django_db(transaction=True)
-def test_a_rejected_rows_details_lead_to_apply_again_and_a_new_application(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
-) -> None:
-    course, _form = gated_course_with_form()
-    rejected = CourseApplicationFactory(
-        user=logged_in_user, course=course, rejected=True
-    )
-    dashboard_url = reverse_url(live_server, "learner_interface:dashboard")
-    panel = logged_in_page.locator("#applications-page")
-
-    logged_in_page.goto(dashboard_url)
-    expect(panel.get_by_text("Declined", exact=True)).to_be_visible()
-    expect(panel.get_by_role("link", name="Apply again")).to_have_count(0)
-    panel.get_by_role("link", name="Details").click()
-    logged_in_page.get_by_role("link", name="Apply again").click()
-
-    expect(logged_in_page).to_have_url(re.compile(r"/application/.+/page/1/"))
-    logged_in_page.goto(dashboard_url)
-    expect(panel.get_by_text("Declined", exact=True)).to_have_count(0)
-    expect(panel.get_by_text("Not submitted")).to_be_visible()
-    assert CourseApplication.objects.filter(user=logged_in_user).count() == 2
-    assert CourseApplication.objects.get(pk=rejected.pk).state == "rejected"
 
 
 @pytest.mark.playwright

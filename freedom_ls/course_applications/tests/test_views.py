@@ -1780,6 +1780,9 @@ class TestCheckYourAnswersMarkup:
         response = client.get(_check_url(app))
 
         assert not response.context["can_submit"]
+        page = lxml.html.fromstring(response.content.decode())
+        assert page.xpath("//main//h1"), "check page has no main content to search"
+        assert page.xpath("//main//form[@method='post']") == []
 
     def test_a_submitted_application_offers_no_change_links(
         self, client, mock_site_context

@@ -1,7 +1,7 @@
-"""Withdrawing an application through the confirm dialog, in a real browser.
+"""Applying again after a decline and after withdrawing, in a real browser.
 
-Focus handling, the Tab trap and Escape are browser behaviour that no pytest
-client test can prove.
+Focus handling, the Tab trap and Escape in the withdraw dialog are browser
+behaviour that no pytest client test can prove.
 """
 
 from __future__ import annotations
@@ -15,8 +15,10 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.models import User
+from freedom_ls.base.page_links import page_link
 from freedom_ls.conftest import reverse_url
 from freedom_ls.course_applications.factories import CourseApplicationFactory
+from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.course_applications.tests.helpers import gated_course_with_form
 from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.playwright_helpers import (
@@ -27,32 +29,57 @@ from freedom_ls.tests.playwright_helpers import (
 if app_not_installed("freedom_ls.course_applications"):
     pytest.skip("course_applications not installed", allow_module_level=True)
 
+_PAGE_ONE_URL = re.compile(r"/application/.+/page/1/")
 
-@pytest.mark.playwright
-# transaction=True so the Playwright browser (separate connection) sees committed data
-@pytest.mark.django_db(transaction=True)
-def test_withdraw_and_apply_again_flow(
-    live_server: LiveServer,
-    logged_in_page: Page,
-    logged_in_user: User,
-    mock_site_context: Site,
+
+def _apply_again_from_a_declined_row(
+    live_server: LiveServer, page: Page, user: User, rejected: CourseApplication
 ) -> None:
-    """Withdrawing through the confirm dialog, then applying again.
+    """A declined row leads to Apply again only through its Details page, and
+    applying again leaves the declined application as it was."""
+    dashboard_url = f"{live_server.url}{page_link('dashboard')}"
+    panel = page.locator("#applications-page")
 
-    Proves: the dialog focuses Keep application, Tab wraps inside it, Escape
-    closes it and returns focus to the trigger, Withdraw shows the withdrawn
-    heading, Apply again lands on page 1 of a new application, and there is no
-    horizontal overflow at the QA viewports.
-    """
-    course, _form = gated_course_with_form()
-    application = CourseApplicationFactory(user=logged_in_user, course=course)
-    logged_in_page.goto(
+    page.goto(dashboard_url)
+    expect(
+        panel.get_by_text("Declined", exact=True), "declined row on the dashboard"
+    ).to_be_visible()
+    expect(
+        panel.get_by_role("link", name="Apply again"), "Apply again on the declined row"
+    ).to_have_count(0)
+    panel.get_by_role("link", name="Details").click()
+    page.get_by_role("link", name="Apply again").click()
+
+    expect(page, "Apply again after a decline lands on page 1").to_have_url(
+        _PAGE_ONE_URL
+    )
+    page.goto(dashboard_url)
+    expect(
+        panel.get_by_text("Declined", exact=True), "declined row after applying again"
+    ).to_have_count(0)
+    expect(
+        panel.get_by_text("Not submitted"), "new draft on the dashboard"
+    ).to_be_visible()
+    assert CourseApplication.objects.filter(user=user).count() == 2, (
+        "applying again after a decline did not add one application"
+    )
+    assert CourseApplication.objects.get(pk=rejected.pk).state == "rejected", (
+        "applying again changed the declined application"
+    )
+
+
+def _withdraw_through_the_dialog_and_apply_again(
+    live_server: LiveServer, page: Page, application: CourseApplication
+) -> None:
+    """The dialog keeps focus to itself, Escape gives it back, and a withdrawn
+    application offers a new one."""
+    page.goto(
         reverse_url(
             live_server, "course_applications:status", kwargs={"pk": application.pk}
         )
     )
-    dialog = logged_in_page.get_by_role("dialog")
-    trigger = logged_in_page.get_by_role("button", name="Withdraw application")
+    dialog = page.get_by_role("dialog")
+    trigger = page.get_by_role("button", name="Withdraw application")
 
     trigger.click()
 
@@ -63,18 +90,18 @@ def test_withdraw_and_apply_again_flow(
     ).to_be_focused()
 
     # Tab from the last control wraps to the first instead of leaving the dialog.
-    logged_in_page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
     expect(
         dialog.get_by_role("button", name="Withdraw application"),
         "Tab moves to Withdraw",
     ).to_be_focused()
-    logged_in_page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
     expect(
         dialog.get_by_role("button", name="Keep application"),
         "Tab wraps to Keep application",
     ).to_be_focused()
 
-    logged_in_page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
 
     expect(dialog, "Escape closes the dialog").to_be_hidden()
     expect(trigger, "focus returns to the trigger").to_be_focused()
@@ -83,15 +110,42 @@ def test_withdraw_and_apply_again_flow(
     dialog.get_by_role("button", name="Withdraw application").click()
 
     expect(
-        logged_in_page.get_by_role("heading", name="You withdrew your application"),
+        page.get_by_role("heading", name="You withdrew your application"),
         "withdrawn heading",
     ).to_be_visible()
 
-    logged_in_page.get_by_role("link", name="Apply again").click()
+    page.get_by_role("link", name="Apply again").click()
 
-    expect(logged_in_page, "Apply again lands on page 1").to_have_url(
-        re.compile(r"/application/.+/page/1/")
+    expect(page, "Apply again after withdrawing lands on page 1").to_have_url(
+        _PAGE_ONE_URL
     )
     for viewport in QA_VIEWPORTS:
-        logged_in_page.set_viewport_size(viewport)
-        assert_no_horizontal_overflow(logged_in_page)
+        page.set_viewport_size(viewport)
+        assert_no_horizontal_overflow(page)
+
+
+@pytest.mark.playwright
+# transaction=True so the Playwright browser (separate connection) sees committed data
+@pytest.mark.django_db(transaction=True)
+def test_a_learner_applies_again_after_a_decline_and_after_withdrawing(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    mock_site_context: Site,
+) -> None:
+    declined_course, _form = gated_course_with_form()
+    rejected = CourseApplicationFactory(
+        user=logged_in_user, course=declined_course, rejected=True
+    )
+
+    _apply_again_from_a_declined_row(
+        live_server, logged_in_page, logged_in_user, rejected
+    )
+
+    # Created only now, so the dashboard and count checks above see one course.
+    open_course, _open_form = gated_course_with_form()
+    open_application = CourseApplicationFactory(user=logged_in_user, course=open_course)
+
+    _withdraw_through_the_dialog_and_apply_again(
+        live_server, logged_in_page, open_application
+    )
