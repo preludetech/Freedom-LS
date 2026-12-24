@@ -10,6 +10,7 @@ layers, htmx swaps replacing open dialogs, and layout at real widths.
 from __future__ import annotations
 
 import re
+from datetime import date
 
 import pytest
 from guardian.shortcuts import assign_perm
@@ -20,12 +21,19 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.auth.base_user import AbstractBaseUser
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
@@ -92,6 +100,24 @@ def _open_drawer(page: Page, trigger: Locator) -> Locator:
     return drawer
 
 
+def _broken_words(text: Locator) -> list[str]:
+    """The words of ``text`` that the browser draws over more than one line."""
+    broken: list[str] = text.evaluate(
+        """element => {
+            const node = [...element.childNodes].find(
+                child => child.nodeType === Node.TEXT_NODE && child.data.trim()
+            );
+            return [...node.data.matchAll(/\\S+/g)].filter(word => {
+                const range = document.createRange();
+                range.setStart(node, word.index);
+                range.setEnd(node, word.index + word[0].length);
+                return range.getClientRects().length > 1;
+            }).map(word => word[0]);
+        }"""
+    )
+    return broken
+
+
 def test_educator_manages_cohorts_and_learners(
     live_server: LiveServer,
     educator_logged_in_page: Page,
@@ -112,6 +138,14 @@ def test_educator_manages_cohorts_and_learners(
         ),
     )
     CohortMembershipFactory(learner=ada, cohort=year_nine)
+    course = CourseFactory(title="Warehouse Safety Induction")
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=TopicFactory(),
+        due_date=date(2099, 3, 1),
+    )
+    registration = LearnerCourseRegistrationFactory(learner=ada, course=course)
+    ensure_course_progress_record(ada, course, registration)
     for first_name in ("Al", "Christopher"):
         LearnerFactory(
             organisation=organisation_a,
@@ -272,6 +306,20 @@ def test_educator_manages_cohorts_and_learners(
             "{detail: {ids: [id]}}))",
             str(ada.pk),
         )
+
+    # A course with a deadline keeps its name in whole words at every width.
+    for width in (375, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(interface_url(live_server, organisation_a.slug, "learners"))
+        row = _open_drawer(page, ada_trigger.first).get_by_test_id(
+            "quick-view-registration"
+        )
+        expect(row.get_by_test_id("deadline-summary")).to_be_visible()
+        broken = _broken_words(row.get_by_text(course.title, exact=True))
+        assert broken == [], f"course name words broken at {width}px: {broken}"
+    page.set_viewport_size(_DESKTOP)
+    page.goto(interface_url(live_server, organisation_a.slug, "learners"))
+    _open_drawer(page, ada_trigger)
 
     # Open leads to the learner's own page.
     page.locator("#quick-view-open").click()

@@ -22,10 +22,18 @@ rows start at their status.
                     <c-panel-list-row :title="course_label"
                                       detail="{% if registration.cohort %}via {{ registration.cohort }}{% else %}Individual{% endif %}"
                                       figure="{% if registration.progress_percentage is not None %}{{ registration.progress_percentage }}%{% else %}No progress yet{% endif %}"
+                                      class="[&_[data-item-footer]]:mt-1 [&_[data-item-footer]:not(:has(*))]:hidden"
                                       data-testid="quick-view-registration">
-                        {% with deadline_summary=deadline_summaries|get_dict_item:registration.registration.pk %}
-                            {% include "educator_interface/partials/deadline_summary.html" with show_paused_badge=True %}
-                        {% endwith %}
+                        {% comment %}
+                        The deadline line goes under the course name: the default slot never shrinks,
+                        so a long line there leaves the name no room. A registration with no line
+                        hides the empty block.
+                        {% endcomment %}
+                        <c-slot name="footer">
+                            {% with deadline_summary=deadline_summaries|get_dict_item:registration.registration.pk %}
+                                {% include "educator_interface/partials/deadline_summary.html" with show_paused_badge=True %}
+                            {% endwith %}
+                        </c-slot>
                     </c-panel-list-row>
                 {% endfor %}
             </c-panel-list>
