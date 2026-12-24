@@ -101,56 +101,56 @@ class SiteMessagingConfigForm(ConstraintValidationFormMixin):
 
 
 CHOICE_LABELS = {
-    MessagingFlag.INHERIT: "Use default",
+    MessagingFlag.INHERIT: "Inherit",
     MessagingFlag.OPEN: "Open",
     MessagingFlag.CLOSED: "Closed",
 }
-SOURCE_PHRASES = {"site": "site", "settings": "platform default"}
-
-
-def _source_phrase(value: InheritedValue) -> str:
-    if value.source in SOURCE_PHRASES:
-        return SOURCE_PHRASES[value.source]
-    if value.source_name == value.context:
-        # The line already opens with this record's name.
-        return value.source
-    return f"{value.source} {value.source_name}"
+#: Where an inherited value can come from, by `InheritedValue.source`.
+INHERITED_PLACES = {
+    "registration": "the registration",
+    "cohort": "the cohort",
+    "organisation": "the organisation",
+    "site": "the site",
+    "settings": "the platform",
+}
 
 
 def _agree(values: list[InheritedValue]) -> bool:
     return len({value.value for value in values}) == 1
 
 
-def _value_phrase(value: InheritedValue) -> str:
-    return f"{CHOICE_LABELS[MessagingFlag(value.value)]} ({_source_phrase(value)})"
+def _value_label(value: InheritedValue) -> str:
+    return CHOICE_LABELS[MessagingFlag(value.value)]
 
 
 def describe_default(values: list[InheritedValue]) -> str:
-    """What "Use default" means for a flag, as plain text after "Default:".
-    One value, or several contexts that agree, reads "Open (organisation
-    Acme)", naming the source only when every context shares it. Contexts
-    that disagree give an empty string and are listed by `default_lines`.
-    Record names stay plain text so the template's autoescaping is the only
-    place they are escaped."""
+    """What "Inherit" means for a flag. One value, or several contexts that
+    agree, reads "Inherited from the site: Open"; contexts that agree from
+    different kinds of place name none of them. Contexts that disagree give an
+    empty string and are listed by `default_lines`."""
     if not _agree(values):
         return ""
-    sources = {(value.source, value.source_name) for value in values}
-    if len(sources) == 1:
-        return _value_phrase(values[0])
-    return CHOICE_LABELS[MessagingFlag(values[0].value)]
+    places = {INHERITED_PLACES[value.source] for value in values}
+    place = places.pop() if len(places) == 1 else "more than one place"
+    return f"Inherited from {place}: {_value_label(values[0])}"
 
 
 def default_lines(values: list[InheritedValue]) -> list[str]:
-    """One plain-text line per context when the contexts disagree, such as
-    "Cohort A: Open (cohort Cohort A)"; empty when `describe_default` says it all."""
+    """One line per context when the contexts disagree, such as
+    "Cohort A: Open, from the cohort"; empty when `describe_default` says it all.
+    Context names stay plain text so the template's autoescaping is the only
+    place they are escaped."""
     if _agree(values):
         return []
-    return [f"{value.context}: {_value_phrase(value)}" for value in values]
+    return [
+        f"{value.context}: {_value_label(value)}, from {INHERITED_PLACES[value.source]}"
+        for value in values
+    ]
 
 
 class MessagingSettingsForm(forms.Form):
-    """One select per flag for one owner: use the default, open or closed.
-    `defaults` and `default_lines` say what the default is for each flag."""
+    """One select per flag for one owner: inherit, open or closed.
+    `defaults` and `default_lines` say what each flag inherits."""
 
     def __init__(
         self,
@@ -181,8 +181,8 @@ ROLES_MODE_CHOOSE = "choose"
 
 
 def default_offered_roles(organisation: Organisation) -> str:
-    """What "Use default" offers an organisation's learners, among the roles
-    the organisation could choose, as "Cohort admin (site)"."""
+    """What "Inherit" offers an organisation's learners, among the roles the
+    organisation could choose, as "Inherited from the site: Cohort admin"."""
     site_config = SiteMessagingConfig.objects.filter(
         site_id=organisation.site_id
     ).first()
@@ -195,12 +195,13 @@ def default_offered_roles(organisation: Organisation) -> str:
         if site_config is not None and site_config.offered_educator_roles is not None
         else "settings"
     )
-    return f"{role_names(site.name, sorted(offered))} ({SOURCE_PHRASES[source]})"
+    names = role_names(site.name, sorted(offered))
+    return f"Inherited from {INHERITED_PLACES[source]}: {names}"
 
 
 class OrganisationMessagingSettingsForm(MessagingSettingsForm):
     """The organisation's flags, and which of the roles it controls its
-    learners may message: the default, or the roles it ticks."""
+    learners may message: the inherited ones, or the roles it ticks."""
 
     def __init__(
         self,
@@ -219,7 +220,7 @@ class OrganisationMessagingSettingsForm(MessagingSettingsForm):
             label=OFFERED_ROLES_LABEL,
             widget=forms.RadioSelect,
             choices=[
-                (ROLES_MODE_DEFAULT, "Use default"),
+                (ROLES_MODE_DEFAULT, "Inherit"),
                 (ROLES_MODE_CHOOSE, "Choose roles"),
             ],
             initial=ROLES_MODE_DEFAULT if stored is None else ROLES_MODE_CHOOSE,

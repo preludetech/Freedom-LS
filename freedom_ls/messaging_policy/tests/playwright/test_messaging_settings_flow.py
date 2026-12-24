@@ -1,7 +1,7 @@
 """Messaging settings on the organisation, cohort and course registration.
 
 Proves: an organisation admin sets a flag to Closed with its Current setting
-select, saves and finds it after a reload, then sets it back to Use default,
+select, saves and finds it after a reload, then sets it back to Inherit,
 saves and finds the default, with no horizontal overflow and nothing on the
 canvas outside a card, at each viewport. A course registration's settings are
 saved from a dialog that then closes."""
@@ -24,9 +24,11 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.messaging_policy.forms import CHOICE_LABELS
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     CohortMessagingConfig,
+    MessagingFlag,
     OrganisationMessagingConfig,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -49,8 +51,8 @@ def _override_then_reset(
     form_id: str,
     step: str,
 ) -> None:
-    """Set the cohort-peer flag to Closed, save and reload, then back to Use
-    default, save and reload, at each viewport."""
+    """Set the cohort-peer flag to Closed, save and reload, then back to
+    Inherit, save and reload, at each viewport."""
     save = page.locator(f"button[form={form_id}]")
     row = page.locator("[data-messaging-flag=learner_to_cohort_peer]")
     select = row.get_by_label(f"Current setting for {LABEL}")
@@ -63,8 +65,8 @@ def _override_then_reset(
         url = interface_url(live_server, organisation_slug, path)
         page.goto(url)
         expect(
-            row.get_by_text("Default: Closed"), f"{where}: default shown"
-        ).to_be_visible()
+            row.locator("[data-default]"), f"{where}: default shown"
+        ).to_contain_text(CHOICE_LABELS[MessagingFlag.CLOSED])
         expect(select, f"{where}: starts on the default").to_have_value("inherit")
         expect(row.get_by_role("button"), f"{where}: no row buttons").to_have_count(0)
 

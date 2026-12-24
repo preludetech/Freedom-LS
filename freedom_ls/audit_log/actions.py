@@ -203,7 +203,7 @@ def _describe_record_deleted(entry: AuditLogEntry) -> str:
     return f"{entry.details.get('model', 'Record')} deleted{_via_suffix(entry)}"
 
 
-_FLAG_CHOICE_LABELS = {"inherit": "Use default", "open": "Open", "closed": "Closed"}
+_FLAG_CHOICE_LABELS = {"inherit": "Inherit", "open": "Open", "closed": "Closed"}
 
 
 def _describe_messaging_change(entry: AuditLogEntry) -> str:
@@ -289,10 +289,10 @@ def _site_zone(entry: AuditLogEntry) -> ZoneInfo:
 def _override_value_text(canonical: object, entry: AuditLogEntry) -> str:
     """A stored override value as a person reads it: a date, "N days after registration"
     or "No deadline". `canonical` is `DeadlineValue.canonical()`; None is no override,
-    which reads "Default", the deadline dialog's own word for it. A set time is a time of day
+    which reads "Inherit", the choice that leaves no override. A set time is a time of day
     in the site's zone, so it names that zone."""
     if not canonical:
-        return "Default"
+        return _FLAG_CHOICE_LABELS["inherit"]
     kind, _, rest = str(canonical).partition(":")
     if kind == "none":
         return "No deadline"

@@ -171,7 +171,7 @@ def save_messaging_settings(
     """Write the flags that changed, and an organisation's offered roles when
     given, and record one audit entry.
 
-    "Use default" stores inherit (None for the roles) and keeps the row, so later
+    "Inherit" stores inherit (None for the roles) and keeps the row, so later
     changes higher up still reach the owner. A row is created only when some
     value leaves its default, and a save that changes nothing writes nothing.
     """

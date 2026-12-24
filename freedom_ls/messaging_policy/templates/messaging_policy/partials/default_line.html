@@ -1,15 +1,16 @@
 {% comment %}
-"Default: <value> (<source>)" under a messaging setting's label, or "Default:"
-over one line per context when the contexts disagree. Context: default (plain
-text, empty when the contexts disagree) and default_lines (plain-text strings).
+What a messaging setting inherits, under its label: one line, or "Inherited:"
+over one line per context when the contexts disagree. Context: default (the
+whole line as plain text, empty when the contexts disagree) and default_lines
+(plain-text strings).
 {% endcomment %}
 <div class="text-sm text-muted" data-default>
     {% if default_lines %}
-        <p>Default:</p>
+        <p>Inherited:</p>
         <ul class="ml-5 list-disc" data-default-lines>
             {% for line in default_lines %}<li>{{ line }}</li>{% endfor %}
         </ul>
     {% else %}
-        <p>Default: {{ default }}</p>
+        <p>{{ default }}</p>
     {% endif %}
 </div>

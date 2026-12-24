@@ -45,7 +45,6 @@ type MessagingConfigOwner = (
 class InheritedValue(NamedTuple):
     value: str  # MessagingFlag.OPEN or MessagingFlag.CLOSED
     source: str  # the layer that supplied it, as in LAYER_ORDER
-    source_name: str  # the record's name; "" for the site and settings layers
     context: (
         str  # the cohort or course it applies to; "" when the owner has one context
     )
@@ -68,7 +67,7 @@ def _organisation_inherited(
     """An organisation has one context, and nothing above it but the site row and
     the settings default."""
     resolved = resolve_flag(_site_and_settings_layers(owner, flag))
-    return [InheritedValue(resolved.value, resolved.source, "", "")]
+    return [InheritedValue(resolved.value, resolved.source, "")]
 
 
 def _cohort_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedValue]:
@@ -81,8 +80,7 @@ def _cohort_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedV
             **_site_and_settings_layers(owner, flag),
         }
     )
-    source_name = cohort.organisation.name if resolved.source == "organisation" else ""
-    return [InheritedValue(resolved.value, resolved.source, source_name, "")]
+    return [InheritedValue(resolved.value, resolved.source, "")]
 
 
 def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedValue]:
@@ -98,18 +96,10 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
         "organisation": flag_of(learner.organisation, flag),
         **_site_and_settings_layers(owner, flag),
     }
-    organisation_name = learner.organisation.name
 
-    def inherited(
-        layers: dict[str, str | None], cohort_name: str, context: str
-    ) -> InheritedValue:
+    def inherited(layers: dict[str, str | None], context: str) -> InheritedValue:
         resolved = resolve_flag({**layers, **shared})
-        source_name = {
-            "registration": context,
-            "cohort": cohort_name,
-            "organisation": organisation_name,
-        }.get(resolved.source, "")
-        return InheritedValue(resolved.value, resolved.source, source_name, context)
+        return InheritedValue(resolved.value, resolved.source, context)
 
     found: list[InheritedValue] = []
     if flag == "learner_to_course_peer":
@@ -118,7 +108,6 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
             found.append(
                 inherited(
                     owner_layer_values("registration", registration, flag),
-                    "",
                     registration.course.title,
                 )
             )
@@ -131,7 +120,6 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
                     owner_layer_values(
                         "cohort_registration", cohort_registration, flag
                     ),
-                    cohort_name,
                     f"{cohort_registration.course.title} via {cohort_name}",
                 )
             )
@@ -141,13 +129,11 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
         ).select_related("messaging_config")
         for cohort in cohorts:
             found.append(
-                inherited(
-                    owner_layer_values("cohort", cohort, flag), cohort.name, cohort.name
-                )
+                inherited(owner_layer_values("cohort", cohort, flag), cohort.name)
             )
         if found and flag == "learner_to_educator":
-            found.append(inherited({}, "", ORGANISATION_AND_SITE_EDUCATORS))
-    return found or [inherited({}, "", "")]
+            found.append(inherited({}, ORGANISATION_AND_SITE_EDUCATORS))
+    return found or [inherited({}, "")]
 
 
 def _registration_inherited(
@@ -159,11 +145,9 @@ def _registration_inherited(
     learner's own row sits above both and is not read here."""
     if flag != "learner_to_course_peer":
         raise ValueError(f"A course registration has no {flag!r} setting.")
-    cohort: Cohort | None = None
     if isinstance(owner, CohortCourseRegistration):
-        cohort = owner.cohort
-        organisation = cohort.organisation
-        layers: dict[str, str | None] = {"cohort": flag_of(cohort, flag)}
+        organisation = owner.cohort.organisation
+        layers: dict[str, str | None] = {"cohort": flag_of(owner.cohort, flag)}
     else:
         organisation = cast(LearnerCourseRegistration, owner).learner.organisation
         layers = {}
@@ -174,11 +158,7 @@ def _registration_inherited(
             **_site_and_settings_layers(owner, flag),
         }
     )
-    source_name = {
-        "cohort": cohort.name if cohort else "",
-        "organisation": organisation.name,
-    }.get(resolved.source, "")
-    return [InheritedValue(resolved.value, resolved.source, source_name, "")]
+    return [InheritedValue(resolved.value, resolved.source, "")]
 
 
 _INHERITED_BY_OWNER: dict[

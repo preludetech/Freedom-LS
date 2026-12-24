@@ -60,7 +60,7 @@ def test_a_site_row_override_is_reported_as_the_site(mock_site_context: Site) ->
     SiteMessagingConfigFactory(learner_to_cohort_peer="open")
 
     assert inherited_values(organisation, "learner_to_cohort_peer") == [
-        InheritedValue("open", "site", "", "")
+        InheritedValue("open", "site", "")
     ]
 
 
@@ -71,7 +71,7 @@ def test_without_a_site_override_the_settings_default_is_reported(
     organisation = OrganisationFactory()
 
     assert inherited_values(organisation, "learner_to_cohort_peer") == [
-        InheritedValue("closed", "settings", "", "")
+        InheritedValue("closed", "settings", "")
     ]
 
 
@@ -99,17 +99,17 @@ def test_a_cohorts_inherited_cohort_peer_value_is_the_policys_decision(
 
 
 @pytest.mark.django_db
-def test_an_organisation_override_is_reported_as_the_organisation_by_name(
+def test_an_organisation_override_is_reported_as_the_organisation(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_cohort_peer="open"
     )
     cohort = CohortFactory(organisation=organisation)
 
     assert inherited_values(cohort, "learner_to_cohort_peer") == [
-        InheritedValue("open", "organisation", "Acme", "")
+        InheritedValue("open", "organisation", "")
     ]
 
 
@@ -121,7 +121,7 @@ def test_a_cohort_whose_organisation_inherits_reports_the_site_row(
     SiteMessagingConfigFactory(learner_to_cohort_peer="open")
 
     assert inherited_values(cohort, "learner_to_cohort_peer") == [
-        InheritedValue("open", "site", "", "")
+        InheritedValue("open", "site", "")
     ]
 
 
@@ -153,8 +153,8 @@ def test_a_learner_in_two_disagreeing_cohorts_gets_a_context_per_cohort(
     values = inherited_values(learner, "learner_to_cohort_peer")
 
     assert sorted(values) == [
-        InheritedValue("closed", "cohort", "Closed cohort", "Closed cohort"),
-        InheritedValue("open", "cohort", "Open cohort", "Open cohort"),
+        InheritedValue("closed", "cohort", "Closed cohort"),
+        InheritedValue("open", "cohort", "Open cohort"),
     ]
     by_context = {value.context: value.value == "open" for value in values}
     assert by_context["Open cohort"] == _allowed(learner, open_peer, mock_site_context)
@@ -164,10 +164,10 @@ def test_a_learner_in_two_disagreeing_cohorts_gets_a_context_per_cohort(
 
 
 @pytest.mark.django_db
-def test_a_cohort_that_inherits_reports_the_organisation_that_supplies_the_value(
+def test_a_cohort_that_inherits_reports_the_organisation_layer(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_educator="open"
     )
@@ -178,8 +178,8 @@ def test_a_cohort_that_inherits_reports_the_organisation_that_supplies_the_value
     )
 
     assert inherited_values(learner, "learner_to_educator") == [
-        InheritedValue("open", "organisation", "Acme", "Cohort A"),
-        InheritedValue("open", "organisation", "Acme", ORGANISATION_AND_SITE_EDUCATORS),
+        InheritedValue("open", "organisation", "Cohort A"),
+        InheritedValue("open", "organisation", ORGANISATION_AND_SITE_EDUCATORS),
     ]
 
 
@@ -187,7 +187,7 @@ def test_a_cohort_that_inherits_reports_the_organisation_that_supplies_the_value
 def test_organisation_scoped_educators_resolve_without_the_cohort_layer(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_educator="closed"
     )
@@ -210,10 +210,8 @@ def test_organisation_scoped_educators_resolve_without_the_cohort_layer(
     values = inherited_values(learner, "learner_to_educator")
 
     assert values == [
-        InheritedValue("open", "cohort", "Cohort A", "Cohort A"),
-        InheritedValue(
-            "closed", "organisation", "Acme", ORGANISATION_AND_SITE_EDUCATORS
-        ),
+        InheritedValue("open", "cohort", "Cohort A"),
+        InheritedValue("closed", "organisation", ORGANISATION_AND_SITE_EDUCATORS),
     ]
     assert not (
         LayeredMessagingPolicy()
@@ -228,14 +226,14 @@ def test_organisation_scoped_educators_resolve_without_the_cohort_layer(
 def test_a_learner_with_no_cohort_or_registration_gets_one_organisation_chain_value(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_course_peer="open"
     )
     learner = LearnerFactory(organisation=organisation)
 
     assert inherited_values(learner, "learner_to_course_peer") == [
-        InheritedValue("open", "organisation", "Acme", "")
+        InheritedValue("open", "organisation", "")
     ]
     (educator,) = inherited_values(learner, "learner_to_educator")
     assert (educator.source, educator.context) == ("settings", "")
@@ -260,8 +258,8 @@ def test_course_peer_contexts_cover_own_and_cohort_registrations(
     values = inherited_values(learner, "learner_to_course_peer")
 
     assert sorted(values) == [
-        InheritedValue("closed", "settings", "", "Cohort course via Cohort A"),
-        InheritedValue("open", "registration", "Own course", "Own course"),
+        InheritedValue("closed", "settings", "Cohort course via Cohort A"),
+        InheritedValue("open", "registration", "Own course"),
     ]
     own_value = next(v for v in values if v.context == "Own course")
     assert (own_value.value == "open") == _allowed(learner, peer, mock_site_context)
@@ -282,7 +280,7 @@ def test_a_cohort_registration_under_a_cohort_override_reports_the_cohort(
 
     (inherited,) = inherited_values(registration, "learner_to_course_peer")
 
-    assert inherited == InheritedValue("open", "cohort", "Cohort A", "")
+    assert inherited == InheritedValue("open", "cohort", "")
     assert (inherited.value == "open") == _allowed(learner, peer, mock_site_context)
 
 
@@ -290,7 +288,7 @@ def test_a_cohort_registration_under_a_cohort_override_reports_the_cohort(
 def test_a_cohort_registration_without_a_cohort_override_falls_to_the_organisation(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_course_peer="open"
     )
@@ -299,7 +297,7 @@ def test_a_cohort_registration_without_a_cohort_override_falls_to_the_organisati
     )
 
     assert inherited_values(registration, "learner_to_course_peer") == [
-        InheritedValue("open", "organisation", "Acme", "")
+        InheritedValue("open", "organisation", "")
     ]
 
 
@@ -307,7 +305,7 @@ def test_a_cohort_registration_without_a_cohort_override_falls_to_the_organisati
 def test_an_individual_registration_resolves_through_organisation_site_and_settings(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     registration = LearnerCourseRegistrationFactory(learner=learner)
     peer = LearnerFactory(organisation=organisation)
@@ -316,7 +314,7 @@ def test_an_individual_registration_resolves_through_organisation_site_and_setti
 
     (inherited,) = inherited_values(registration, "learner_to_course_peer")
 
-    assert inherited == InheritedValue("open", "site", "", "")
+    assert inherited == InheritedValue("open", "site", "")
     assert (inherited.value == "open") == _allowed(learner, peer, mock_site_context)
 
 

@@ -59,7 +59,7 @@ def test_overriding_a_flag_creates_the_row_on_the_owners_site(actor: User) -> No
 
 
 @pytest.mark.django_db
-def test_use_default_stores_inherit_and_keeps_the_row(actor: User) -> None:
+def test_inherit_stores_inherit_and_keeps_the_row(actor: User) -> None:
     organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_educator="open"
@@ -72,7 +72,7 @@ def test_use_default_stores_inherit_and_keeps_the_row(actor: User) -> None:
 
 
 @pytest.mark.django_db
-def test_a_later_site_change_reaches_an_owner_set_to_use_default(
+def test_a_later_site_change_reaches_an_owner_set_to_inherit(
     actor: User,
 ) -> None:
     organisation = OrganisationFactory()

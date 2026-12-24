@@ -45,6 +45,7 @@ from freedom_ls.messaging_policy.factories import (
     OrganisationMessagingConfigFactory,
     SiteMessagingConfigFactory,
 )
+from freedom_ls.messaging_policy.forms import CHOICE_LABELS, INHERITED_PLACES
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
@@ -52,6 +53,7 @@ from freedom_ls.messaging_policy.models import (
     CohortMessagingConfig,
     LearnerCourseRegistrationMessagingConfig,
     LearnerMessagingConfig,
+    MessagingFlag,
     OrganisationMessagingConfig,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -91,6 +93,14 @@ def _holder_client(
     return logged_in_client(user)
 
 
+def _default_line(html: str, flag: str) -> str:
+    """What the flag's row says it inherits."""
+    (line,) = lxml.html.fromstring(html).cssselect(
+        f"[data-messaging-flag={flag}] [data-default]"
+    )
+    return str(line.text_content())
+
+
 @pytest.mark.django_db
 def test_the_panel_renders_for_an_organisation_admin(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
@@ -107,7 +117,9 @@ def test_the_panel_renders_for_an_organisation_admin(
     assert len(form.cssselect("[data-messaging-flag]")) == len(FLAG_NAMES)
     assert len(form.cssselect("select")) == len(FLAG_NAMES)
     assert form.cssselect("[data-messaging-flag] input[type=radio]") == []
-    assert "Default: Closed (platform default)" in form.text_content()
+    line = _default_line(response.content.decode(), "learner_to_cohort_peer")
+    assert INHERITED_PLACES["settings"] in line
+    assert CHOICE_LABELS[MessagingFlag.CLOSED] in line
 
 
 @pytest.mark.django_db
@@ -136,7 +148,9 @@ def test_the_default_names_the_site_row_that_supplies_the_value(
 
     response = staff_client.get(_url(organisation, PANEL))
 
-    assert "Default: Open (site)" in response.content.decode()
+    line = _default_line(response.content.decode(), "learner_to_educator")
+    assert INHERITED_PLACES["site"] in line
+    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
 
 
 @pytest.mark.django_db
@@ -253,7 +267,9 @@ def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_defau
 
     (row,) = document.cssselect("[data-offered-roles]")
     assert "Educators learners can message" in row.text_content()
-    assert "Default: Cohort admin (platform default)" in row.text_content()
+    (inherited,) = row.cssselect("[data-default]")
+    assert INHERITED_PLACES["settings"] in inherited.text_content()
+    assert "Cohort admin" in inherited.text_content()
     modes = row.cssselect("input[name=offered_educator_roles_mode]")
     assert [(m.get("value"), m.get("checked") is not None) for m in modes] == [
         ("default", True),
@@ -314,7 +330,7 @@ def test_choosing_roles_stores_them_and_records_the_change(
 
 
 @pytest.mark.django_db
-def test_use_default_for_the_roles_stores_none(staff_client: Client) -> None:
+def test_inherit_for_the_roles_stores_none(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, offered_educator_roles=["cohort_viewer"]
@@ -436,7 +452,7 @@ def test_the_cohort_settings_tab_shows_the_panel_to_an_organisation_admin(
 def test_the_cohort_default_names_the_organisation_that_supplies_it(
     staff_client: Client,
 ) -> None:
-    organisation = OrganisationFactory(name="Acme")
+    organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, learner_to_cohort_peer="open"
     )
@@ -444,7 +460,9 @@ def test_the_cohort_default_names_the_organisation_that_supplies_it(
 
     html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
 
-    assert "Default: Open (organisation Acme)" in html
+    line = _default_line(html, "learner_to_cohort_peer")
+    assert INHERITED_PLACES["organisation"] in line
+    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
 
 
 @pytest.mark.django_db
@@ -512,8 +530,16 @@ def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
     choices = [c.text_content() for c in document.cssselect("[data-current-choice]")]
-    assert choices == ["Use default", "Open", "Use default"]
-    assert "Default: Closed (platform default)" in panel.text_content()
+    inherit, opened = (
+        CHOICE_LABELS[MessagingFlag.INHERIT],
+        CHOICE_LABELS[MessagingFlag.OPEN],
+    )
+    assert choices == [inherit, opened, inherit]
+    assert any(
+        INHERITED_PLACES["settings"] in line.text_content()
+        and CHOICE_LABELS[MessagingFlag.CLOSED] in line.text_content()
+        for line in panel.cssselect("[data-default]")
+    )
 
 
 @pytest.mark.django_db
@@ -584,8 +610,21 @@ def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
 
     html = staff_client.get(_learner_url(learner, LEARNER_PANEL)).content.decode()
 
-    assert "Cohort &lt;A&gt;: Open (cohort)" in html
-    assert "Cohort B: Closed (cohort)" in html
+    assert "Cohort &lt;A&gt;" in html
+    assert "Cohort <A>" not in html
+    first, second = (
+        line.text_content()
+        for line in lxml.html.fromstring(html).cssselect(
+            "[data-messaging-flag=learner_to_cohort_peer] [data-default-lines] li"
+        )
+    )
+    for line, name, flag in (
+        (first, "Cohort <A>", MessagingFlag.OPEN),
+        (second, "Cohort B", MessagingFlag.CLOSED),
+    ):
+        assert name in line
+        assert CHOICE_LABELS[flag] in line
+        assert INHERITED_PLACES["cohort"] in line
 
 
 @pytest.mark.django_db
@@ -657,7 +696,11 @@ def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
     choices = [c.text_content() for c in document.cssselect("[data-current-choice]")]
-    assert choices == ["Use default", "Open", "Use default"]
+    inherit, opened = (
+        CHOICE_LABELS[MessagingFlag.INHERIT],
+        CHOICE_LABELS[MessagingFlag.OPEN],
+    )
+    assert choices == [inherit, opened, inherit]
 
 
 @pytest.mark.django_db
@@ -820,7 +863,7 @@ def test_a_cohort_registration_override_saves_and_shows_on_the_cohorts_history(
 
 
 @pytest.mark.django_db
-def test_use_default_on_a_cohort_registration_stores_inherit(
+def test_inherit_on_a_cohort_registration_stores_inherit(
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()

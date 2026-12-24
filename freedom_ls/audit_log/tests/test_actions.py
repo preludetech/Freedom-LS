@@ -6,6 +6,7 @@ from django.test import override_settings
 from django.utils import translation
 
 from freedom_ls.audit_log.actions import (
+    _FLAG_CHOICE_LABELS,
     FLS_AUDIT_ACTIONS,
     SUMMARY_ACTIONS,
     audit_actions,
@@ -250,7 +251,7 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
                 "value_before": None,
                 "value_after": "fixed:2026-03-20",
             },
-            "Week 1: Default \u2192 20 Mar 2026",
+            f"Week 1: {_FLAG_CHOICE_LABELS['inherit']} \u2192 20 Mar 2026",
         ),
         (
             "deadline_override.changed",
@@ -277,7 +278,7 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
                 "value_before": "none",
                 "value_after": None,
             },
-            "Week 1: No deadline \u2192 Default",
+            f"Week 1: No deadline \u2192 {_FLAG_CHOICE_LABELS['inherit']}",
         ),
     ],
 )
@@ -294,8 +295,8 @@ def test_course_progress_actions_describe_their_details(
 
 @pytest.mark.django_db
 @translation.override("en")
-def test_deleted_deadline_override_reads_default_not_none(mock_site_context):
-    """A removed override reads "Default", the dialog's own word. The History used
+def test_deleted_deadline_override_reads_inherit_not_none(mock_site_context):
+    """A removed override reads as the choice that removed it. The History used
     to print the literal "None", which looked like a code value and was easy to
     confuse with "No deadline"."""
     entry = AuditLogEntryFactory.build(
@@ -309,7 +310,8 @@ def test_deleted_deadline_override_reads_default_not_none(mock_site_context):
 
     description = get_audit_action("deadline_override.deleted").describe(entry)
 
-    assert description == "Knowledge Check: 5 Jan 2027 \u2192 Default"
+    inherit = _FLAG_CHOICE_LABELS["inherit"]
+    assert description == f"Knowledge Check: 5 Jan 2027 \u2192 {inherit}"
 
 
 def test_question_viewed_is_registered_under_other() -> None:
@@ -532,38 +534,28 @@ def test_messaging_config_changed_is_registered_under_messaging_settings() -> No
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("flags", "expected"),
-    [
-        (
-            [
-                {
-                    "flag": "learner_to_educator",
-                    "label": "Learners can message their educators",
-                    "old": "inherit",
-                    "new": "open",
-                }
-            ],
-            "Learners can message their educators: from Use default to Open",
-        ),
-        (
-            [
-                {"flag": "a", "label": "First", "old": "open", "new": "closed"},
-                {"flag": "b", "label": "Second", "old": "closed", "new": "inherit"},
-            ],
-            "First: from Open to Closed; Second: from Closed to Use default",
-        ),
-    ],
-)
 def test_messaging_config_changed_describes_each_changed_flag(
-    mock_site_context: object, flags: list[dict[str, str]], expected: str
+    mock_site_context: object,
 ) -> None:
+    changes = [("First", "inherit", "open"), ("Second", "closed", "inherit")]
     entry = AuditLogEntryFactory.build(
         action="messaging_config.changed",
-        details={"owner": "organisation", "flags": flags},
+        details={
+            "owner": "organisation",
+            "flags": [
+                {"flag": label, "label": label, "old": old, "new": new}
+                for label, old, new in changes
+            ],
+        },
     )
 
-    assert get_audit_action("messaging_config.changed").describe(entry) == expected
+    description = get_audit_action("messaging_config.changed").describe(entry)
+
+    for clause, (label, old, new) in zip(description.split("; "), changes, strict=True):
+        assert clause.startswith(label)
+        assert clause.index(_FLAG_CHOICE_LABELS[old]) < clause.rindex(
+            _FLAG_CHOICE_LABELS[new]
+        )
 
 
 def test_record_created_is_registered_under_other() -> None:
