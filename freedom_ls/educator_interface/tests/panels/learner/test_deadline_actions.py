@@ -1174,7 +1174,7 @@ def _post_set(
     )
 
 
-def test_the_set_deadline_dialog_shows_the_inherited_value_and_inherit_first(
+def test_the_set_deadline_dialog_opens_on_inherit_with_each_time_after_its_date(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
@@ -1190,6 +1190,12 @@ def test_the_set_deadline_dialog_shows_the_inherited_value_and_inherit_first(
     radios = dialog.cssselect("input[type=radio][name=choice]")
     assert radios[0].get("value") == "default"
     assert "Current setting" in dialog.text_content()
+    # The optional time used to sit above the required number of days.
+    assert [field.get("name") for field in dialog.cssselect("input[name^=due_]")] == [
+        "due_date",
+        "due_days_after_registration",
+        "due_time",
+    ]
 
 
 def test_the_time_limit_dialog_has_no_time_field_and_names_the_inherited_days(

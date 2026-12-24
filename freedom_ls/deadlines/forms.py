@@ -189,9 +189,6 @@ class DeadlineValueForm(forms.Form):
     due_date = forms.DateField(
         required=False, label="Date", widget=forms.DateInput(attrs={"type": "date"})
     )
-    due_time = forms.TimeField(
-        required=False, widget=forms.TimeInput(attrs={"type": "time"})
-    )
     due_days_after_registration = forms.IntegerField(
         required=False,
         min_value=0,
@@ -202,6 +199,9 @@ class DeadlineValueForm(forms.Form):
             "min_value": DAYS_RANGE_MESSAGE,
             "max_value": DAYS_RANGE_MESSAGE,
         },
+    )
+    due_time = forms.TimeField(
+        required=False, widget=forms.TimeInput(attrs={"type": "time"})
     )
 
     def __init__(
