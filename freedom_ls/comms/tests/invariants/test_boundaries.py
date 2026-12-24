@@ -42,8 +42,8 @@ def _runtime_files() -> list[Path]:
 
 @pytest.mark.parametrize("app", FORBIDDEN_APPS)
 def test_no_runtime_module_under_comms_imports(app: str) -> None:
-    # Import statements, not text: the MESSAGING_POLICY default is a dotted string
-    # that names the messaging_policy app without importing it.
+    # Import statements, not text: a docstring or a check hint may name an app
+    # without importing it.
     offenders = [
         str(path)
         for path in _runtime_files()

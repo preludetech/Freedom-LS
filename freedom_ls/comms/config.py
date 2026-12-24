@@ -12,7 +12,7 @@ class CommsConfig(AppSettings):
     NOTIFICATION_CATEGORIES: list[NotificationCategory]
     NOTIFICATION_DELIVERY_BACKENDS: list[str]
     NOTIFICATION_BADGE_POLL_SECONDS: int
-    MESSAGING_POLICY: str
+    MESSAGING_POLICY: str | None
     MESSAGING_ENABLED: bool
     MESSAGE_MAX_LENGTH: int
     MESSAGE_PAGE_SIZE: int
@@ -24,9 +24,7 @@ class CommsConfig(AppSettings):
         "NOTIFICATION_CATEGORIES": Setting(default=FLS_NOTIFICATION_CATEGORIES),
         "NOTIFICATION_DELIVERY_BACKENDS": Setting(default=[]),
         "NOTIFICATION_BADGE_POLL_SECONDS": Setting(default=45),
-        "MESSAGING_POLICY": Setting(
-            default="freedom_ls.messaging_policy.policy.LayeredMessagingPolicy"
-        ),
+        "MESSAGING_POLICY": Setting(default=None),
         "MESSAGING_ENABLED": Setting(default=False),
         "MESSAGE_MAX_LENGTH": Setting(default=2000),
         "MESSAGE_PAGE_SIZE": Setting(default=30),

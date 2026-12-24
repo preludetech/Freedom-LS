@@ -12,6 +12,7 @@ from freedom_ls.comms.checks import (
     check_notification_category_keys_are_unique,
     check_notification_delivery_backends_import,
 )
+from freedom_ls.comms.messaging_loader import use_messaging_policy
 
 
 def test_duplicate_category_keys_produce_an_error() -> None:
@@ -93,3 +94,19 @@ def test_a_messaging_policy_in_an_uninstalled_fls_app_produces_an_error() -> Non
 
 def test_the_default_messaging_policy_app_is_installed() -> None:
     assert check_messaging_policy_app_installed(None) == []
+
+
+def test_no_messaging_policy_at_all_is_reported_by_the_app_check_alone() -> None:
+    with use_messaging_policy(None):
+        import_errors = check_messaging_policy_imports(None)
+        app_errors = check_messaging_policy_app_installed(None)
+
+    assert import_errors == []
+    assert [error.id for error in app_errors] == ["freedom_ls_comms.E004"]
+
+
+def test_the_import_check_reads_the_registered_policy() -> None:
+    with use_messaging_policy("nowhere.Missing"):
+        errors = check_messaging_policy_imports(None)
+
+    assert [error.id for error in errors] == ["freedom_ls_comms.E003"]

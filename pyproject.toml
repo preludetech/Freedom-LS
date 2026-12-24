@@ -177,7 +177,6 @@ known_breaches = [
     "base/tests/test_checks.py -> google_tag",
     "base/tests/test_checks.py -> meta_pixel",
     "base/tests/test_checks.py -> tiktok_pixel",
-    "comms/config.py -> messaging_policy",
     "comms/factories.py -> content_engine",
     "comms/tests/invariants/test_boundaries.py -> learner_management",
     "comms/tests/invariants/test_boundaries.py -> messaging_policy",
