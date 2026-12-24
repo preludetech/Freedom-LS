@@ -7,6 +7,16 @@ registration, course, and refusal on a 422 re-render.
 {% block title %}Reactivate {{ learner.user.display_name }}'s registration for {{ course }}?{% endblock title %}
 
 {% block body %}
-    <p>They get access to {{ course }} again, with their earlier progress.</p>
-    <p>You can deactivate the registration again at any time.</p>
+    {% if learner.is_active %}
+        <p data-testid="reactivate-access">They get access to {{ course }} again.</p>
+    {% else %}
+        <p data-testid="reactivate-no-access">Their registration for {{ course }} is active again.</p>
+    {% endif %}
+    <ul>
+        {% if not learner.is_active %}
+            <li data-testid="reactivate-needs-learner">They get access when you reactivate them.</li>
+        {% endif %}
+        <li>Their earlier progress was kept.</li>
+        <li>You can deactivate the registration again at any time.</li>
+    </ul>
 {% endblock body %}

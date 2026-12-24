@@ -1858,14 +1858,14 @@ def test_unregister_fragment_names_the_cohort_keeping_access(staff_client: Clien
     CohortCourseRegistrationFactory(cohort=cohort, course=course)
     registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
 
-    text = _get_fragment(
-        staff_client,
+    response = staff_client.get(
         _learner_unregister_url(organisation, learner)
         + f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "They keep access through Year 10." in text
-    assert "Progress is kept." in text
+    (lead,) = _lines_by_testid(response)["deactivate-keeps-named"]
+    assert "Year 10" in lead
 
 
 @pytest.mark.django_db
@@ -1881,14 +1881,14 @@ def test_unregister_fragment_does_not_name_a_cohort_the_educator_cannot_see(
     registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
     educator = _cohort_admin_on(organisation, seen)
 
-    text = _get_fragment(
-        logged_in_client(educator),
+    response = logged_in_client(educator).get(
         _learner_unregister_url(organisation, learner)
         + f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "Staff Room" not in text
-    assert "They keep access through another cohort." in text
+    assert "Staff Room" not in response.content.decode()
+    assert "deactivate-keeps-other" in _lines_by_testid(response)
 
 
 @pytest.mark.django_db
@@ -1901,13 +1901,14 @@ def test_unregister_fragment_says_the_learner_loses_access_without_a_cohort(
         learner=learner, course=CourseFactory(title="Algebra")
     )
 
-    text = _get_fragment(
-        staff_client,
+    response = staff_client.get(
         _learner_unregister_url(organisation, learner)
         + f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "They lose access to Algebra." in text
+    (lead,) = _lines_by_testid(response)["deactivate-loses"]
+    assert "Algebra" in lead
 
 
 @pytest.mark.django_db
@@ -1918,12 +1919,12 @@ def test_unregister_fragment_names_self_registration_only_on_the_default_organis
     learner = cast(Learner, LearnerFactory(organisation=default))
     registration = LearnerCourseRegistrationFactory(learner=learner)
 
-    text = _get_fragment(
-        staff_client,
+    response = staff_client.get(
         _learner_unregister_url(default, learner) + f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "self-register" in text
+    assert "deactivate-self-register" in _lines_by_testid(response)
 
 
 @pytest.mark.django_db
@@ -1934,13 +1935,13 @@ def test_unregister_fragment_omits_self_registration_on_another_organisation(
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     registration = LearnerCourseRegistrationFactory(learner=learner)
 
-    text = _get_fragment(
-        staff_client,
+    response = staff_client.get(
         _learner_unregister_url(organisation, learner)
         + f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
     )
 
-    assert "self-register" not in text
+    assert "deactivate-self-register" not in _lines_by_testid(response)
 
 
 @pytest.mark.django_db
@@ -2866,71 +2867,60 @@ def test_restart_dialog_names_the_learner_and_the_course(staff_client: Client) -
     assert _dialog_title(dialog) == f"Restart {learner.user.display_name}'s Algebra?"
 
 
-@pytest.mark.django_db
-def test_restart_dialog_names_the_cohort_only_for_a_cohort_run(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    learner, course = _cohort_run(organisation)
-    solo, solo_course = _individual_run(organisation)
-
-    cohort_text = _get_fragment(
-        staff_client,
-        _restart_url(organisation, learner, course),
-    )
-    solo_text = _get_fragment(
-        staff_client,
-        _restart_url(organisation, solo, solo_course),
-    )
-
-    assert "and its other learners are not changed" in cohort_text
-    assert "and its other learners are not changed" not in solo_text
-
-
-@pytest.mark.django_db
-def test_restart_dialog_says_not_started_for_a_zero_percent_run_with_no_activity(
-    staff_client: Client,
-) -> None:
-    """A run whose progress record sits at 0% with nothing started used to read
-    "is 0% through this course" instead of "has not started this course"."""
-    organisation = OrganisationFactory()
-    learner, course = _individual_run(organisation)
+def _run_at(
+    organisation: Organisation,
+    make_run: Callable[[Organisation], tuple[Learner, Course]],
+    percentage: int,
+) -> tuple[Learner, Course]:
+    """A run whose progress record sits at `percentage`, never opened."""
+    learner, course = make_run(organisation)
     resolved = learner_for_course(learner.user, course)
     assert resolved is not None
-    CourseProgressFactory(
-        learner=learner,
-        course=course,
-        learner_registration=resolved.registration,
-        progress_percentage=0,
-    )
-
-    text = _get_fragment(
-        staff_client,
-        _restart_url(organisation, learner, course),
-    )
-
-    assert f"{learner.user.display_name} has not started this course." in text
-    assert "0% through this course" not in text
+    record = ensure_course_progress_record(learner, course, resolved.registration)
+    record.progress_percentage = percentage
+    record.save(update_fields=["progress_percentage"])
+    return learner, course
 
 
 @pytest.mark.django_db
-def test_restart_dialog_addresses_the_learners_own_user_as_you_and_sends_no_notification_line(
-    mock_site_context: Site,
+def test_restart_dialog_says_what_happens_to_this_run(
+    staff_client: Client,
     logged_in_client: Callable[[User], Client],
 ) -> None:
+    """A run at 0% with nothing opened counts as not started. Someone restarting
+    their own course is addressed directly and is told of no notification."""
     organisation = OrganisationFactory()
-    learner, course = _individual_run(organisation)
+
+    def lines(client: Client, run: tuple[Learner, Course]) -> dict[str, list[str]]:
+        url = _restart_url(organisation, *run)
+        return _lines_by_testid(client.get(url, HTTP_HX_REQUEST="true"))
+
+    unstarted_run = _run_at(organisation, _individual_run, 0)
+    unstarted = lines(staff_client, unstarted_run)
+    partial = lines(staff_client, _run_at(organisation, _cohort_run, 40))
+    complete = lines(staff_client, _run_at(organisation, _individual_run, 100))
+    own_run = _individual_run(organisation)
     assign_role(
-        UserFactory(superuser=True), learner.user, "organisation_admin", organisation
+        UserFactory(superuser=True),
+        own_run[0].user,
+        "organisation_admin",
+        organisation,
     )
+    own = lines(logged_in_client(own_run[0].user), own_run)
 
-    text = _get_fragment(
-        logged_in_client(learner.user),
-        _restart_url(organisation, learner, course),
-    )
-
-    assert "You have not started this course." in text
-    assert "is told their course was restarted" not in text
+    (lead,) = unstarted["restart-lead"]
+    assert unstarted_run[0].user.display_name in lead
+    assert unstarted_run[1].title in lead
+    assert "restart-not-started" in unstarted
+    assert "restart-progress-now" not in unstarted
+    assert "40%" in partial["restart-progress-now"][0]
+    assert "100%" in complete["restart-progress-now"][0]
+    assert "restart-cohort" in partial
+    assert "restart-cohort" not in unstarted
+    assert "restart-notified" in unstarted
+    assert "restart-lead-own" in own
+    assert "restart-lead" not in own
+    assert "restart-notified" not in own
 
 
 @pytest.mark.django_db

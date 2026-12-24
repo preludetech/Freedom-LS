@@ -37,6 +37,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     RoleHolderClient,
     _get_document,
     _interface_url,
+    _lines_by_testid,
     _post,
 )
 from freedom_ls.learner_management.factories import (
@@ -730,12 +731,40 @@ def test_the_deactivation_names_a_cohort_keeping_access_that_the_educator_sees(
         HTTP_HX_REQUEST="true",
     )
 
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
     assert response.status_code == 200
-    assert "They keep access through Cohort A." in text
-    assert "Staff Room" not in text
+    (lead,) = _lines_by_testid(response)["deactivate-keeps-named"]
+    assert "Cohort A" in lead
+    assert "Staff Room" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_reactivation_says_whether_the_learner_gets_access(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory(title="Algebra")
+    active = _direct(organisation, course, is_active=False)
+    deactivated = _direct(organisation, course, is_active=False, first_name="Bea")
+    deactivated.learner.is_active = False
+    deactivated.learner.save(update_fields=["is_active"])
+    client = role_holder_client(organisation)
+
+    def lines(registration: LearnerCourseRegistration) -> dict[str, list[str]]:
+        url = _learner_action_url(
+            organisation, course, "reactivate_registration", registration.pk
+        )
+        return _lines_by_testid(client.get(url, HTTP_HX_REQUEST="true"))
+
+    for_active = lines(active)
+    for_deactivated = lines(deactivated)
+
+    (lead,) = for_active["reactivate-access"]
+    assert "Algebra" in lead
+    assert "reactivate-needs-learner" not in for_active
+    (lead,) = for_deactivated["reactivate-no-access"]
+    assert "Algebra" in lead
+    assert "reactivate-needs-learner" in for_deactivated
+    assert "reactivate-access" not in for_deactivated
 
 
 @pytest.mark.django_db

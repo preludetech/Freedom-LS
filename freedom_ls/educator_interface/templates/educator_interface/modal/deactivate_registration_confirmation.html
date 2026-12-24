@@ -12,15 +12,17 @@ reactivates the registration).
 
 {% block body %}
     {% if keeping_cohorts %}
-        <p>They keep access through {{ keeping_cohorts }}.</p>
+        <p data-testid="deactivate-keeps-named">They keep access through {{ keeping_cohorts }}.</p>
     {% elif keeps_access %}
-        <p>They keep access through another cohort.</p>
+        <p data-testid="deactivate-keeps-other">They keep access through another cohort.</p>
     {% else %}
-        <p>They lose access to {{ course }}.</p>
+        <p data-testid="deactivate-loses">They lose access to {{ course }}.</p>
     {% endif %}
-    <p>Progress is kept.</p>
-    <p>You can reactivate the registration later.</p>
-    {% if on_default_organisation %}
-        <p>If they self-register for this course, the registration is reactivated.</p>
-    {% endif %}
+    <ul>
+        <li>Their progress is kept.</li>
+        <li>You can reactivate the registration later.</li>
+        {% if on_default_organisation %}
+            <li data-testid="deactivate-self-register">If they self-register for this course, the registration is reactivated.</li>
+        {% endif %}
+    </ul>
 {% endblock body %}

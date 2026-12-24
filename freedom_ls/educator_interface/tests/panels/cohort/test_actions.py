@@ -59,6 +59,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _dialog_title,
     _empty_picker_text,
     _get_fragment,
+    _lines_by_testid,
     _membership,
     _offered_options,
     _organisation_admin_on,
@@ -1223,11 +1224,13 @@ def test_unregister_fragment_counts_members_who_lose_access(
         learner=kept, course=registration.course, is_active=True
     )
 
-    text = _get_fragment(
-        staff_client, _unregister_url(organisation, cohort, registration)
+    response = staff_client.get(
+        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
     )
 
-    assert "2 learners lose access to Algebra." in text
+    (lead,) = _lines_by_testid(response)["deactivate-cohort-loses"]
+    assert "2 learners" in lead
+    assert "Algebra" in lead
 
 
 @pytest.mark.django_db
@@ -1241,11 +1244,12 @@ def test_unregister_fragment_names_a_member_kept_by_an_individual_registration(
         learner=kept, course=registration.course, is_active=True
     )
 
-    text = _get_fragment(
-        staff_client, _unregister_url(organisation, cohort, registration)
+    response = staff_client.get(
+        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
     )
 
-    assert "These learners keep access through another registration: Cy Lee." in text
+    (keepers,) = _lines_by_testid(response)["deactivate-cohort-keepers"]
+    assert "Cy Lee" in keepers
 
 
 @pytest.mark.django_db
@@ -1259,11 +1263,12 @@ def test_unregister_fragment_names_a_member_kept_by_another_cohort(
     CohortMembershipFactory(cohort=other, learner=kept)
     CohortCourseRegistrationFactory(cohort=other, course=registration.course)
 
-    text = _get_fragment(
-        staff_client, _unregister_url(organisation, cohort, registration)
+    response = staff_client.get(
+        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
     )
 
-    assert "keep access through another registration: Dee Lee." in text
+    (keepers,) = _lines_by_testid(response)["deactivate-cohort-keepers"]
+    assert "Dee Lee" in keepers
 
 
 @pytest.mark.django_db
@@ -1294,11 +1299,11 @@ def test_unregister_fragment_omits_the_keepers_sentence_when_nobody_keeps_access
     cohort, registration = _registered_cohort(organisation)
     _member(organisation, cohort)
 
-    text = _get_fragment(
-        staff_client, _unregister_url(organisation, cohort, registration)
+    response = staff_client.get(
+        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
     )
 
-    assert "keep access through another registration" not in text
+    assert "deactivate-cohort-keepers" not in _lines_by_testid(response)
 
 
 @pytest.mark.django_db

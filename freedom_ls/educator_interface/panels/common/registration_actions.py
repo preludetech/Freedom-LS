@@ -397,18 +397,21 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
             return resolved.registration, None
         return resolved.registration, entry.progress_percentage
 
-    def get_title(self, ctx: PanelContext) -> str:
+    def _course_label(self, ctx: PanelContext) -> str:
         request = cast(OrganisationScopedRequest, ctx.request)
         course = cast(Course, self.get_row_object(ctx))
+        return course.label_for(request.organisation)
+
+    def get_title(self, ctx: PanelContext) -> str:
         name = self.learner(ctx).user.display_name
-        return f"Restart {name}'s {course.label_for(request.organisation)}?"
+        return f"Restart {name}'s {self._course_label(ctx)}?"
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
         learner = self.learner(ctx)
         registration, percentage = self._current_run(ctx)
         return {
             "learner": learner,
-            "course": self.get_row_object(ctx),
+            "course_label": self._course_label(ctx),
             "cohort": (
                 registration.cohort
                 if isinstance(registration, CohortCourseRegistration)

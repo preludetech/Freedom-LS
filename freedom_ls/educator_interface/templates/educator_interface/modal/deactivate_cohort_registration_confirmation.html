@@ -8,10 +8,12 @@ keeping_names is empty when nobody keeps access.
 {% block title %}Deactivate {{ cohort }}'s registration for {{ course }}?{% endblock title %}
 
 {% block body %}
-    <p>{{ losing_phrase }} lose{{ losing_count|pluralize:"s," }} access to {{ course }}.</p>
-    {% if keeping_names %}
-        <p>These learners keep access through another registration: {{ keeping_names }}.</p>
-    {% endif %}
-    <p>Everyone keeps their progress.</p>
-    <p>You can reactivate the registration later.</p>
+    <p data-testid="deactivate-cohort-loses">{{ losing_phrase }} lose{{ losing_count|pluralize:"s," }} access to {{ course }}.</p>
+    <ul>
+        {% if keeping_names %}
+            <li data-testid="deactivate-cohort-keepers">These learners keep access through another registration: {{ keeping_names }}.</li>
+        {% endif %}
+        <li>Everyone keeps their progress.</li>
+        <li>You can reactivate the registration later.</li>
+    </ul>
 {% endblock body %}
