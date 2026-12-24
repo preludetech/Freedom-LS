@@ -125,6 +125,7 @@ explanations the task pages rely on.
 
 - [How to deactivate a learner](educator/deactivate-a-learner.md): Stop a learner's access to your organisation's courses, keep their cohorts, registrations, progress and quiz attempts, and reactivate them later.
 - [How to fix a learner's email](educator/fix-a-learners-email.md): Correct the email of a learner who has not set up their account yet, and find out who to ask when you can't.
+- [How to change a learner's or cohort's name](educator/change-a-learners-or-cohorts-name.md): Correct a learner's name or rename a cohort with **Edit** beside the name.
 - [About record retention](reference/about-record-retention.md): How long each kind of record is kept, what removes a record, and who can.
 
 #### Restart a learner's course

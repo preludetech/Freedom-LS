@@ -7,8 +7,9 @@ learners (active, nameless, pending, deactivated, cohort-less, default-org,
 other-site) with their course progress records, and the educator personas.
 
 Every persona except the pending one has its own email address as password and
-a verified primary EmailAddress. Idempotent: re-running reuses existing rows, and
-moves the pending learner back to the seeded address.
+a verified primary EmailAddress. Idempotent: re-running reuses existing rows,
+moves the pending learner back to the seeded address and gives a renamed cohort
+its seeded name back.
 
 Usage:
     uv run python manage.py qa_create_learner_administration_scenario
@@ -85,6 +86,8 @@ OTHER_COURSE = ("Warehouse Safety Induction", "warehouse-safety-induction")
 COHORT_A = "Morning Cohort"
 COHORT_B = "Weekend Cohort"
 COHORT_C = "Graduate Programme"
+# The name the user manual gives that cohort when it documents renaming one.
+COHORT_C_RENAMED = "Graduate Programme 2027"
 COHORT_OLD = "Autumn Intake"
 COHORT_S = "Depot Trainees"
 
@@ -165,6 +168,14 @@ def _restore_pending_email(org: Organisation) -> None:
     )
     if learner is not None and is_pending(learner.user):
         change_pending_email(learner.user, PENDING_EMAIL)
+
+
+def _restore_cohort_name(org: Organisation) -> None:
+    """Give the renamed cohort its seeded name back, so that the seed does not
+    create a second cohort beside it."""
+    cohorts = Cohort._base_manager.filter(organisation=org)
+    if not cohorts.filter(name=COHORT_C).exists():
+        cohorts.filter(name=COHORT_C_RENAMED).update(name=COHORT_C)
 
 
 def _ensure_individual_registration(
@@ -254,6 +265,7 @@ def _seed(site: Site) -> None:
 
     cohort_a = _ensure_cohort(site, north, COHORT_A)
     cohort_b = _ensure_cohort(site, north, COHORT_B)
+    _restore_cohort_name(north)
     cohort_c = _ensure_cohort(site, north, COHORT_C)
     cohort_old = _ensure_cohort(site, north, COHORT_OLD, is_active=False)
     cohort_s = _ensure_cohort(site, south, COHORT_S)

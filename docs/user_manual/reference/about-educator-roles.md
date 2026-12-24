@@ -204,6 +204,7 @@ walks through each one.
 - [About messaging settings](about-messaging-settings.md)
 - [About custom roles](about-custom-roles.md)
 - [How to fix a learner's email](../educator/fix-a-learners-email.md)
+- [How to change a learner's or cohort's name](../educator/change-a-learners-or-cohorts-name.md)
 - [How to message a learner](../educator/message-a-learner.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
 - [How to give a staff role](../educator/give-a-staff-role.md)

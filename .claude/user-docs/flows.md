@@ -751,3 +751,18 @@ with `TASKS` on the database backend so that **Running** shows. Use an empty dat
   - oliver | navigate-to-educator-interface
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
+
+## change-a-learners-or-cohorts-name
+
+- Topic: Learner administration
+- Focus: Change a learner's name or a cohort's name with Edit beside it; not changing an email.
+- Seed: uv run python manage.py qa_create_learner_administration_scenario
+- Start: /educator/organisations/your-brand/learners
+- Personas:
+  - oliver | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
+- Actors:
+  1. oliver -> educator/change-a-learners-or-cohorts-name.md
+- Uses:
+  - oliver | navigate-to-educator-interface
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles

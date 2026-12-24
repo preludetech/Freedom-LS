@@ -32,6 +32,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_learner_administration_
     COHORT_A,
     COHORT_B,
     COHORT_C,
+    COHORT_C_RENAMED,
     COHORT_OLD,
     COHORT_S,
     EMAIL_DOMAIN,
@@ -237,3 +238,17 @@ def test_a_rerun_restores_the_pending_learners_changed_email(
     )
     assert [(user.pk, user.email) for user in pauls] == [(paul.pk, PENDING_EMAIL)]
     assert is_pending(pauls[0])
+
+
+@pytest.mark.django_db
+def test_a_rerun_restores_the_renamed_cohort(mock_site_context) -> None:
+    SiteFactory(name="Away")
+    _seed(mock_site_context)
+    cohort = Cohort._base_manager.get(name=COHORT_C)
+    cohort.name = COHORT_C_RENAMED
+    cohort.save(update_fields=["name"])
+
+    _seed(mock_site_context)
+
+    cohorts = Cohort._base_manager.filter(name__in=[COHORT_C, COHORT_C_RENAMED])
+    assert [(row.pk, row.name) for row in cohorts] == [(cohort.pk, COHORT_C)]
