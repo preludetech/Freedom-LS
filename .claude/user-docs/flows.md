@@ -736,3 +736,18 @@ with `TASKS` on the database backend so that **Running** shows. Use an empty dat
   1. ada -> educator/set-deadlines-for-a-cohort.md
 - Uses:
   - ada | navigate-to-educator-interface
+
+## fix-a-learners-email
+
+- Topic: Learner administration
+- Focus: Correct the email of a learner who has not set up their account yet, and know who to ask when you can't; not changing their name.
+- Seed: uv run python manage.py qa_create_learner_administration_scenario
+- Start: /educator/organisations/your-brand/learners
+- Personas:
+  - oliver | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
+- Actors:
+  1. oliver -> educator/fix-a-learners-email.md
+- Uses:
+  - oliver | navigate-to-educator-interface
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles

@@ -222,6 +222,7 @@ EXPECTED_FLOWS = {
     "change-a-learners-deadlines": ["educator/change-a-learners-deadlines.md"],
     "pause-a-learners-course": ["educator/pause-a-learners-course.md"],
     "set-deadlines-for-a-cohort": ["educator/set-deadlines-for-a-cohort.md"],
+    "fix-a-learners-email": ["educator/fix-a-learners-email.md"],
 }
 
 

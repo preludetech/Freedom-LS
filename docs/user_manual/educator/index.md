@@ -28,6 +28,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to read the audit log](read-the-audit-log.md): Find who changed what in your organisation, when, and why.
 - [How to read a learner's history](read-a-learners-history.md): See who changed what about one learner, when, and why.
 - [How to deactivate a learner](deactivate-a-learner.md): Stop a learner's access to your organisation's courses without losing their cohorts, registrations, progress or quiz attempts, and reactivate them when they return.
+- [How to fix a learner's email](fix-a-learners-email.md): Correct the email of a learner who has not set up their account yet, and find out who to ask when you can't.
 - [How to restart a learner's course](restart-a-learners-course.md): Start a learner on a course again from zero, with a required reason, and keep their earlier run on record.
 - [How to read a learner's earlier course run](read-an-earlier-course-run.md): Open the run a learner had before a restart and read its progress, attempts and answers, which can't be changed.
 - [How to change a learner's deadlines](change-a-learners-deadlines.md): Give one learner more time, set them a different due date, or take an extension back.

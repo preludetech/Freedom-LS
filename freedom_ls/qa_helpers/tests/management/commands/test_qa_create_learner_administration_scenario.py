@@ -12,6 +12,7 @@ from django.test import override_settings
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
+from freedom_ls.accounts.account_setup import change_pending_email, is_pending
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.educator_interface.panels.learner.data_tables import (
@@ -35,6 +36,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_learner_administration_
     COHORT_S,
     EMAIL_DOMAIN,
     ORG_ADMIN_EMAIL,
+    PENDING_EMAIL,
     PUB_COURSE,
     _seed,
 )
@@ -217,3 +219,21 @@ def test_a_rerun_adds_no_topic_completions(seeded_site) -> None:
         call_command("qa_create_learner_administration_scenario")
 
     assert TopicProgress._base_manager.count() == before
+
+
+@pytest.mark.django_db
+def test_a_rerun_restores_the_pending_learners_changed_email(
+    mock_site_context,
+) -> None:
+    SiteFactory(name="Away")
+    _seed(mock_site_context)
+    paul = User._base_manager.get(email=PENDING_EMAIL)
+    change_pending_email(paul, "paulo.ferreira@yourbrand.test")
+
+    _seed(mock_site_context)
+
+    pauls = User._base_manager.filter(
+        first_name=paul.first_name, last_name=paul.last_name
+    )
+    assert [(user.pk, user.email) for user in pauls] == [(paul.pk, PENDING_EMAIL)]
+    assert is_pending(pauls[0])

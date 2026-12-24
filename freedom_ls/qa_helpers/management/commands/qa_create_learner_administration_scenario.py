@@ -7,7 +7,8 @@ learners (active, nameless, pending, deactivated, cohort-less, default-org,
 other-site) with their course progress records, and the educator personas.
 
 Every persona except the pending one has its own email address as password and
-a verified primary EmailAddress. Idempotent: re-running reuses existing rows.
+a verified primary EmailAddress. Idempotent: re-running reuses existing rows, and
+moves the pending learner back to the seeded address.
 
 Usage:
     uv run python manage.py qa_create_learner_administration_scenario
@@ -24,7 +25,11 @@ from allauth.account.models import EmailAddress
 from django.contrib.sites.models import Site
 from django.utils.text import slugify
 
-from freedom_ls.accounts.account_setup import match_or_create_user
+from freedom_ls.accounts.account_setup import (
+    change_pending_email,
+    is_pending,
+    match_or_create_user,
+)
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import SiteSignupPolicy, User
 from freedom_ls.content_engine.factories import (
@@ -84,6 +89,8 @@ COHORT_OLD = "Autumn Intake"
 COHORT_S = "Depot Trainees"
 
 ORG_ADMIN_EMAIL = "oliver.grant@yourbrand.test"
+PENDING_EMAIL = "paul.ferreira@yourbrand.test"
+PENDING_NAME = ("Paul", "Ferreira")
 EMAIL_DOMAIN = "@yourbrand.test"
 
 
@@ -142,6 +149,22 @@ def _ensure_user(site: Site, email: str, first_name: str, last_name: str) -> Use
         user=user, email=email, defaults={"verified": True, "primary": True}
     )
     return user
+
+
+def _restore_pending_email(org: Organisation) -> None:
+    """Put the pending learner back on the seeded address after a run changed it,
+    so that the address is not seeded a second time as a new person."""
+    first_name, last_name = PENDING_NAME
+    learner: Learner | None = (
+        Learner._base_manager.filter(
+            organisation=org, user__first_name=first_name, user__last_name=last_name
+        )
+        .exclude(user__email=PENDING_EMAIL)
+        .select_related("user")
+        .first()
+    )
+    if learner is not None and is_pending(learner.user):
+        change_pending_email(learner.user, PENDING_EMAIL)
 
 
 def _ensure_individual_registration(
@@ -244,9 +267,8 @@ def _seed(site: Site) -> None:
 
     ada = _ensure_user(site, "amara.nkosi@yourbrand.test", "Amara", "Nkosi")
     nameless = _ensure_user(site, "t.hughes@yourbrand.test", "", "")
-    pending, _ = match_or_create_user(
-        site, "paul.ferreira@yourbrand.test", "Paul", "Ferreira"
-    )
+    _restore_pending_email(north)
+    pending, _ = match_or_create_user(site, PENDING_EMAIL, *PENDING_NAME)
     ben = _ensure_user(site, "ben.carter@yourbrand.test", "Ben", "Carter")
     pick = _ensure_user(site, "patrick.lombard@yourbrand.test", "Patrick", "Lombard")
     old = _ensure_user(site, "olga.petrova@yourbrand.test", "Olga", "Petrova")
