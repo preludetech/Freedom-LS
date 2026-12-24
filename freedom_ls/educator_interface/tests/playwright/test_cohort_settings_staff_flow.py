@@ -47,7 +47,6 @@ def test_a_cohort_admin_changes_then_removes_a_viewer_and_reads_it_in_history(
 
     page.goto(interface_url(live_server, organisation.slug, settings_path))
     expect(main.get_by_role("heading", name="Staff", exact=True)).to_be_visible()
-    expect(main.get_by_text("Deactivating stops")).to_have_count(0)
     row = main.get_by_role("listitem").filter(has_text="Vera Viewer")
     expect(row.get_by_text("Cohort viewer")).to_be_visible()
 

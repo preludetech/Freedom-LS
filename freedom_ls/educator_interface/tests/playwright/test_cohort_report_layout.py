@@ -4,7 +4,6 @@ report generation."""
 from __future__ import annotations
 
 import re
-import time
 from typing import cast
 
 import pytest
@@ -314,13 +313,10 @@ def test_cohort_report_generate_flow(
     # Disabling the button for the length of its request dropped focus to
     # <body> until the report finished; focus now stays on the button while
     # the "Generating…" state shows and ends on it.
-    def hold_generate_request(route: Route) -> None:
-        # Keeps the request in flight long enough to sample focus.
-        time.sleep(1.5)
-        route.continue_()
-
+    # The held request stays in flight until the focus samples are taken.
+    held: list[Route] = []
     generate_route = re.compile(r"/generate")
-    page.route(generate_route, hold_generate_request)
+    page.route(generate_route, lambda route: held.append(route))
     generate = page.get_by_role("button", name=re.compile("Generate"))
     generate.focus()
     expect(generate).to_be_focused()
@@ -339,6 +335,7 @@ def test_cohort_report_generate_flow(
     page.keyboard.press("Enter")
 
     page.wait_for_function("window.__inFlightSamples > 10")
+    held[0].continue_()
     expect(downloads, "no new Download link after the held generate").to_have_count(
         3, timeout=REPORT_BUILD_TIMEOUT_MS
     )
@@ -348,4 +345,4 @@ def test_cohort_report_generate_flow(
         page.get_by_role("button", name=re.compile("Generate")),
         "focus not on Generate after the held generate",
     ).to_be_focused()
-    page.unroute(generate_route, hold_generate_request)
+    page.unroute(generate_route)

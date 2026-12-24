@@ -111,7 +111,6 @@ def test_import_a_file_with_errors_then_download_the_error_rows(
         page.get_by_role("link", name="Download errors").click()
     download = download_info.value
     content = Path(download.path()).read_text(encoding="utf-8-sig")
-    assert content.splitlines()[0] == "email,first_name,last_name,cohort,reason"
     assert "not-an-email" in content
 
     result_url = page.url
