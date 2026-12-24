@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 049c2a7bd
 ends_on: Report
 ---
 
@@ -31,7 +31,7 @@ ends_on: Report
 Make a cohort's PDF progress report, download it, and read it. The report records how every
 learner in the cohort stood at the moment it was made, so you can keep it or send it on. This
 example signs in as Nadia Hassan, an educator at Your Brand, and reports on the cohort
-Communication Report Cohort.
+Communication Skills March Intake.
 
 ## Who this is for
 
@@ -75,21 +75,21 @@ says what each role covers.
 3. On the **Cohorts** page, select the cohort's name. The eye icon beside it opens a quick view
    instead. The cohort's page opens with tabs under its name.
 
-   ![The Cohorts list. The cohort name Communication Report Cohort is outlined.](../images/educator-open-a-cohort-report-03.png)
+   ![The Cohorts list. The cohort name Communication Skills March Intake is outlined.](../images/educator-open-a-cohort-report-03.png)
 
-   *As Nadia Hassan: this example opens Communication Report Cohort, which has 6 learners.*
+   *As Nadia Hassan: this example opens Communication Skills March Intake, which has 6 learners.*
 
    On a phone: each cohort is a card instead of a table row. Select the cohort's name at the top
    of its card.
 
-   ![The Cohorts list on a phone, shown as cards. The name Communication Report Cohort on its card is outlined.](../images/educator-open-a-cohort-report-03-phone.png)
+   ![The Cohorts list on a phone, shown as cards. The name Communication Skills March Intake on its card is outlined.](../images/educator-open-a-cohort-report-03-phone.png)
 
    *As Nadia Hassan, on a phone: each card shows the cohort's status, learners and courses.*
 
 4. On the cohort's page, select the **Report** tab. It shows the cohort at a glance, the learners
    needing attention and a summary of learner progress for each course.
 
-   ![The Communication Report Cohort page on its Overview tab. The Report tab is outlined.](../images/educator-open-a-cohort-report-04.png)
+   ![The Communication Skills March Intake page on its Overview tab. The Report tab is outlined.](../images/educator-open-a-cohort-report-04.png)
 
    *As Nadia Hassan: the tabs sit under the cohort's name.*
 
@@ -103,7 +103,7 @@ says what each role covers.
 
 6. When the report is listed, select **Download** on its row. The PDF is saved to your device.
 
-   ![The Downloads card listing a report generated 16 Dec 2026 by Nadia Hassan. The Download button is outlined.](../images/educator-open-a-cohort-report-06.png)
+   ![The Downloads card listing a report generated 24 Dec 2026 by Nadia Hassan. The Download button is outlined.](../images/educator-open-a-cohort-report-06.png)
 
    *As Nadia Hassan: each report shows when it was made and by whom.*
 
@@ -117,9 +117,9 @@ carries the organisation's name and the cohort's name.
 The cover names the cohort, the courses the report covers, who made the report and when, and how
 many learners the cohort had. Its figures are a snapshot: they don't change when the cohort does.
 
-![The cover page: Your Brand's logo, Communication Report Cohort, the course Workplace Communication with 6 items and 2 quizzes, and who generated it.](../images/educator-open-a-cohort-report-07.png)
+![The cover page: Your Brand's logo, Communication Skills March Intake, the course Professional Communication with 6 items and 2 quizzes, and who generated it.](../images/educator-open-a-cohort-report-07.png)
 
-*As Nadia Hassan: the report made for Communication Report Cohort.*
+*As Nadia Hassan: the report made for Communication Skills March Intake.*
 
 ### Cohort at a glance
 
@@ -127,7 +127,7 @@ Four headline numbers: learners in the cohort, the median completion, how many h
 and how many have completed everything. Under them, **Learners needing attention** lists the
 learners the at-risk rules flagged, with the count flagged out of the cohort's size.
 
-![The Cohort at a glance page: 6 learners in cohort, 50% median completion, 1 not started, 1 completed everything, and No learners currently flagged.](../images/educator-open-a-cohort-report-08.png)
+![The Cohort at a glance page: 6 learners in cohort, 50% median completion, 0 not started, 1 completed everything, and No learners currently flagged.](../images/educator-open-a-cohort-report-08.png)
 
 *As Nadia Hassan: no learner in this cohort needed attention when the report was made.*
 
@@ -154,9 +154,9 @@ column for each quiz in course order. Quiz columns use short codes, explained ab
 such as MQ for Module quiz. A score is the latest attempt, and ×n under it is the number of
 attempts.
 
-![The Summary of learner progress table for Workplace Communication, with a row for each of the 6 learners and columns MQ and TATQ.](../images/educator-open-a-cohort-report-11.png)
+![The Summary of learner progress table for Professional Communication, with a row for each of the 6 learners and columns MQ and TATQ.](../images/educator-open-a-cohort-report-11.png)
 
-*As Nadia Hassan: Chidi Abara has completed everything; Amara Okonkwo hasn't started.*
+*As Nadia Hassan: Chidi Abara has completed everything; Amara Okonkwo is in progress at 0%.*
 
 ### Details per learner
 

@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 45d2fd8e1
+captured: 049c2a7bd
 ends_on: learner's course page
 ---
 
@@ -113,7 +113,7 @@ explains how each figure and each flag is worked out.
    The **Learners** page shows each learner's courses, a progress bar for each course and any
    at-risk flag above the bar.
 
-   ![The Learners page. Each learner's Courses column shows progress bars and flags such as Failed most recent quiz. Rowan Wainwright's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
+   ![The Learners page searched for Rowan. The row shows a progress bar and the flag Failed most recent quiz. Rowan Wainwright's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
 
    *As Amara Okafor: each course shows its progress bar, with any at-risk flag above it.*
 
@@ -135,7 +135,7 @@ explains how each figure and each flag is worked out.
    instead. The **Courses** tab lists each course with its status, at-risk flags, next deadline,
    progress, items completed and the last item completed.
 
-   ![The Courses tab for Warehouse Induction: In progress, Failed most recent quiz, 57%, next deadline 13 Jan 2027, 4 of 7 items. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
+   ![The Courses tab for Warehouse Induction: In progress, Failed most recent quiz, 57%, next deadline 14 Jan 2027, 4 of 7 items. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
 
    *As Amara Okafor: the course shows its status, flags, progress and items.*
 
@@ -145,7 +145,7 @@ explains how each figure and each flag is worked out.
    that. The page then shows whether the course is paused, and the learner's deadlines and
    extensions. **Quiz results**, further down, lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 21 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 22 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
    *As Amara Okafor: Rowan scored 67% on Knowledge Check against a pass mark of 80%.*
 
@@ -159,7 +159,7 @@ explains how each figure and each flag is worked out.
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 21 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 22 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 

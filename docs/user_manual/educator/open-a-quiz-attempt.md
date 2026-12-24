@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: fedef02ba
+captured: 049c2a7bd
 ends_on: attempt's quick view
 ---
 

@@ -33,7 +33,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 61c68409f
+captured: 049c2a7bd
 ---
 
 # How to restart a learner's course

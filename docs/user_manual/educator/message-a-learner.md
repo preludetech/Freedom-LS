@@ -43,7 +43,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 28c5997f9
+captured: 049c2a7bd
 ---
 
 # How to message a learner
@@ -82,7 +82,7 @@ conversation with.
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
 2. In the sidebar, select **Learners**. Then select the learner's name. The learner's page opens,
-   with the tabs **Overview**, **Courses** and **Messages**.
+   with the tabs **Overview**, **Courses**, **Messages** and **History**.
 
    ![The Learners page listing three learners. The name Lerato Molefe is outlined.](../images/educator-message-a-learner-02.png)
 
@@ -99,7 +99,7 @@ conversation with.
 3. On the learner's page, select the **Messages** tab. The tab holds your conversation with the
    learner and a message box.
 
-   ![Lerato Molefe's page with the tabs Overview, Courses and Messages. The Messages tab is outlined.](../images/educator-message-a-learner-03.png)
+   ![Lerato Molefe's page with the tabs Overview, Courses, Messages and History. The Messages tab is outlined.](../images/educator-message-a-learner-03.png)
 
    *As Elena Rossi: the tabs sit under the learner's name.*
 

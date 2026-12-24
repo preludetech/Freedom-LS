@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/history.html
-captured: ac3f554a6
+captured: 049c2a7bd
 ---
 
 # How to read a learner's history
@@ -103,7 +103,7 @@ organisation admins only.
    about this learner. Under the last row, **History starts on** gives the date of the oldest
    entry the log holds. The log has nothing from before that date.
 
-   ![Zinhle Dlamini's History tab with five rows, from Learner reactivated down to Learner added to cohort, then History starts on 23 Dec 2026. The table is outlined.](../images/educator-read-a-learners-history-05.png)
+   ![Zinhle Dlamini's History tab with five rows, from Learner reactivated down to Learner added to cohort, then History starts on 24 Dec 2026. The table is outlined.](../images/educator-read-a-learners-history-05.png)
 
    *As Amara Okafor: read from the bottom up for the learner's story.*
 

@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 28c5997f9
+captured: 049c2a7bd
 ---
 
 # About audit log entries
@@ -148,6 +148,7 @@ row's grey summary says, with example values.
 | --- | --- | --- |
 | **Learner added** | The learner | **Account created and setup email sent** or **Joined the organisation**, and the cohort when one was chosen. |
 | **Learner renamed** | The learner | **From** the old name **to** the new one. |
+| **Learner email changed** | The learner | **From** the old address **to** the new one. |
 | **Learner deactivated** | The learner | None. A reason may be given. |
 | **Learner force deleted** | The learner | **Erased:** and how many of each kind of record went. The reason is always given. |
 | **Learner reactivated** | The learner | **Added to** a cohort when that is what reactivated them. Entries written before self-registration stopped reactivating learners can show **Self-registered for** a course instead. |

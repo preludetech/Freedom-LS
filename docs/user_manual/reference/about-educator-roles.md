@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: 28c5997f9
+captured: 049c2a7bd
 ---
 
 # About educator roles
@@ -137,6 +137,22 @@ site, whichever organisation is open. They can also download that list as a CSV 
   organisation. **Content maintainer** does.
 
 Opening a course from this page shows a content maintainer no learners or cohorts.
+
+## Who can change a learner's name and email
+
+A learner's name and email belong to their account, which other organisations may share. So the
+role alone doesn't decide who can change them.
+
+| Change | Organisation admin | Site admin |
+| --- | --- | --- |
+| Name | Yes, unless the account is also used outside the organisation. | Yes |
+| Email, until the learner sets up their account | Yes, unless the account is also used outside the organisation, or belongs to someone who is or was on its staff. | Yes, unless the account has system access, such as the Admin Panel. Then only a superuser can. |
+| Email, once the account is set up | No | No, not on the learner's page. |
+
+When you can't make a change, its button doesn't show. If someone else can, the **Account** card on
+the learner's **Settings** tab says who to ask. **Cohort admin** and the other roles can't
+change a learner's name or email. Each change is recorded in the **Audit log**, as **Learner
+renamed** or **Learner email changed**.
 
 ## Who can change marks
 

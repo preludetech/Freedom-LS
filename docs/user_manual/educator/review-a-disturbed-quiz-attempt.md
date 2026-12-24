@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6398a203d
+captured: 049c2a7bd
 ---
 
 # How to review a disturbed quiz attempt

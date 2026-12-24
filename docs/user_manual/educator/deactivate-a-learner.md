@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 349696be4
+captured: 049c2a7bd
 ---
 
 # How to deactivate a learner
@@ -132,7 +132,9 @@ in the learner's history. Deactivating several learners at once asks for no reas
    *As Amara Okafor: the tabs sit under the learner's name.*
 
 6. On the **Settings** tab, in the **Account** card, select **Deactivate**. The **Settings** tab
-   holds the learner's name and their **Account** card.
+   holds the learner's **Account** card and their **Messaging settings**. If the learner hasn't set
+   up their account yet, or someone else must change their name or email, the card says that
+   instead of what deactivating does.
 
    ![The Settings tab. The Account card says deactivating stops access and keeps progress. Its Deactivate button is outlined.](../images/educator-deactivate-a-learner-06.png)
 

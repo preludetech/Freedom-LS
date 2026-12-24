@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 049c2a7bd
 ---
 
 # How to set who learners can message
@@ -182,7 +182,7 @@ This example lets the learners in Spring Intake message each other, for their st
 
    *As Oliver Grant, on a phone: Settings and History sit past the right edge until you swipe.*
 
-9. Scroll to the **Messaging settings** panel, below the cohort's name, staff and status. For
+9. Scroll to the **Messaging settings** panel, below the cohort's staff and status. For
    **Learners can message others in their cohort**, choose a **Current setting**. This example
    chooses **Open**, which beats the **Closed** the platform default gives.
 
