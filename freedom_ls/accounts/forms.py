@@ -11,7 +11,6 @@ from allauth.account.forms import (
     ResetPasswordKeyForm,
     SetPasswordForm,
     SignupForm,
-    default_token_generator,
 )
 from allauth.core import context as allauth_context
 from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
@@ -373,11 +372,12 @@ class AccountResetPasswordKeyForm(ShowHidePasswordFormMixin, ResetPasswordKeyFor
     def save(self) -> None:
         with transaction.atomic():
             # The account's email may have changed since the view checked the
-            # link. The link is checked again with the row locked, so whoever
-            # holds a link to the old address cannot set the password.
+            # link. It is read again with the row locked, so whoever holds a
+            # link to the old address cannot set the password.
+            checked_email = self.user.email
             User._base_manager.select_for_update().get(pk=self.user.pk)
             self.user.refresh_from_db()
-            if not default_token_generator.check_token(self.user, self.temp_key):
+            if self.user.email != checked_email:
                 raise PermissionDenied
             super().save()
 

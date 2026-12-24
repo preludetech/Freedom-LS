@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 
 import pytest
 import time_machine
-from allauth.account.forms import default_token_generator
 from allauth.account.models import EmailAddress
 from allauth.account.utils import filter_users_by_email
 from pytest_mock import MockerFixture
@@ -477,7 +476,6 @@ def test_a_password_sent_from_the_old_setup_link_is_refused_after_a_change(
     form = AccountResetPasswordKeyForm(
         data={"password1": new_password, "password2": new_password},
         user=user,
-        temp_key=default_token_generator.make_token(user),
     )
     assert form.is_valid()
     change_pending_email(user, "right@example.com")

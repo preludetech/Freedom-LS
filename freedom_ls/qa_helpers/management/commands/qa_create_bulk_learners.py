@@ -167,7 +167,7 @@ def command(
                 _add_to_cohort(cohort, learner)
     learners = Learner._base_manager.filter(organisation=org)
     ours = learners.filter(
-        user__email__startswith=prefix, user__email__endswith="@email.com"
+        user__email__istartswith=prefix, user__email__endswith="@email.com"
     )
     shown = learners.filter(
         learner_status_q(LearnerStatus.ACTIVE) | learner_status_q(LearnerStatus.PENDING)
