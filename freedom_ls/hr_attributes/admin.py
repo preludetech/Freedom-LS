@@ -9,7 +9,6 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils.translation import ngettext
 
-from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.hr_attributes.forms import ListEntryForm
 from freedom_ls.hr_attributes.models import (
     Department,
@@ -17,6 +16,7 @@ from freedom_ls.hr_attributes.models import (
     Location,
 )
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
+from freedom_ls.site_aware_models.audited_admin import audited_bulk_change
 
 
 @admin.register(JobTitle, Department, Location)

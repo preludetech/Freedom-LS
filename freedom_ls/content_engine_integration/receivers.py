@@ -11,8 +11,8 @@ from __future__ import annotations
 from django.dispatch import receiver
 
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.comms.notify import mark_notifications_read, raise_notification
 from freedom_ls.content_engine.models import ContentRepoSave
 from freedom_ls.content_engine.signals import (

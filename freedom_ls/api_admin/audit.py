@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from freedom_ls.api.models import ApiKey
-from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.base.json_types import JSONValue
 
 
 def key_details(api_key: ApiKey) -> dict[str, JSONValue]:

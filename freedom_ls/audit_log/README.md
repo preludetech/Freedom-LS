@@ -255,9 +255,10 @@ to run. It deletes through `prune_before(cutoff)`, the queryset's one delete pat
 
 ## Dependencies
 
-`audit_log` imports `accounts`, `base`, `organisations` and `site_aware_models` only.
-`role_based_permissions`, `learner_management` and `educator_interface` import it, and so do
-`site_aware_models` and `accounts`, for `AuditedAdminMixin` in `admin_hooks.py`. Those two edges
-close an app-level cycle, accepted: `admin_hooks.py` imports only `audit_log.writer`,
-`audit_log.actions` and models, never `audit_log.admin`, so no module cycle follows. The organisation
-an entry belongs to comes from `organisations.utils.organisation_of`.
+`audit_log` imports `accounts`, `base`, `organisations` and `site_aware_models` only. Nothing
+below it imports it for the admin. `site_aware_models.audited_admin` holds `AuditedAdminMixin` and
+`audited_bulk_change`, and hands every admin change, bulk run and export to the registered
+`AdminRecorder`. `AuditLogAppConfig.ready()` registers `AuditAdminRecorder` from `admin_hooks.py`
+with `register_admin_recorder`. With no recorder an admin change raises `ImproperlyConfigured`, and
+the system check `freedom_ls_site_aware_models.E002` reports it at start-up. The organisation an
+entry belongs to comes from `organisations.utils.organisation_of`.

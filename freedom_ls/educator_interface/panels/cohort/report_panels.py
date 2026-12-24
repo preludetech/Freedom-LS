@@ -22,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.educator_interface.avatars import learner_avatars
 from freedom_ls.educator_interface.events import (
     COHORT_CHANGED,

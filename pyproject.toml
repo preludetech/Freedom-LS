@@ -135,7 +135,6 @@ order = [
 ]
 # Links that point up the order, allowed for now. The list only shrinks.
 known_breaches = [
-    "accounts/admin.py -> audit_log",
     "accounts/tests/test_admin.py -> audit_log",
     "accounts/tests/test_views.py -> course_applications",
     "base/analytics_events.py -> google_tag",
@@ -305,7 +304,6 @@ known_breaches = [
     "role_based_permissions/tests/test_roles.py -> deadlines",
     "role_based_permissions/tests/test_roles.py -> learner_management",
     "role_based_permissions/tests/test_utils.py -> learner_management",
-    "site_aware_models/admin.py -> audit_log",
     "site_aware_models/tests/test_admin.py -> accounts",
     "site_aware_models/tests/test_admin.py -> learner_management",
     "site_aware_models/tests/test_admin_exports.py -> audit_log",
@@ -326,7 +324,6 @@ known_breaches = [
     "tiktok_pixel/tests/test_context_processors.py -> content_engine",
     "tiktok_pixel/tests/test_context_processors.py -> learner_interface",
     "tiktok_pixel/tests/test_context_processors.py -> learner_management",
-    "webhooks/admin.py -> audit_log",
     "webhooks/tests/test_admin.py -> audit_log",
     "webhooks/tests/test_views.py -> accounts",
 ]

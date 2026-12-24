@@ -9,7 +9,6 @@ from django.db.models import Model
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.organisations.models import Organisation
 
@@ -22,7 +21,7 @@ def assert_entry(
     target_label: str,
     organisation: Organisation | None,
     subjects: Iterable[Model] = (),
-    details: Mapping[str, JSONValue] | None = None,
+    details: Mapping[str, object] | None = None,
     reason: str = "",
 ) -> AuditLogEntry:
     """Assert the log holds exactly one entry and that it carries these values.

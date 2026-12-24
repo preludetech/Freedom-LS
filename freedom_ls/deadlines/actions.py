@@ -15,12 +15,12 @@ from django.utils.translation import gettext_lazy
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.base.date_display import (
     DATE_DISPLAY_FORMAT,
     days_text,
     zoned_text,
 )
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.models import (

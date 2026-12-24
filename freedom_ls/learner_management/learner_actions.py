@@ -23,8 +23,8 @@ from freedom_ls.accounts.account_setup import (
     send_account_setup_email,
 )
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_management.models import (
     Cohort,

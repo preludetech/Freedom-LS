@@ -19,7 +19,7 @@ from django.http import HttpRequest
 from django.urls import reverse
 
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.educator_interface.panels.common.question_detail import (
     question_detail_withheld_note,
 )

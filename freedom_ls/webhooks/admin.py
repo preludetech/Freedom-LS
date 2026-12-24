@@ -9,8 +9,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import URLPattern, reverse
 
-from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
+from freedom_ls.site_aware_models.audited_admin import audited_bulk_change
 from freedom_ls.webhooks.delivery import attempt_delivery
 from freedom_ls.webhooks.forms import WebhookEndpointForm, WebhookSecretForm
 from freedom_ls.webhooks.models import (

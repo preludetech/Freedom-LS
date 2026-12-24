@@ -19,15 +19,15 @@ from django.urls import URLPattern, path
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 
-from freedom_ls.audit_log.admin_hooks import (
+from freedom_ls.site_aware_models.admin import (
+    SiteAwareExportModelAdmin,
+    SiteAwareModelAdmin,
+)
+from freedom_ls.site_aware_models.audited_admin import (
     STASH_ATTR,
     AuditedAdminMixin,
     AuditStash,
     audited_bulk_change,
-)
-from freedom_ls.site_aware_models.admin import (
-    SiteAwareExportModelAdmin,
-    SiteAwareModelAdmin,
 )
 
 from .models import LegalConsent, SiteSignupPolicy, User

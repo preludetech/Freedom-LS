@@ -20,10 +20,12 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
-from freedom_ls.audit_log.admin_hooks import VIA_DJANGO_ADMIN, AuditedAdminMixin
-from freedom_ls.audit_log.types import JSONValue
-from freedom_ls.audit_log.writer import acting_user, record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.site_aware_models.admin_exports import FormulaSafeCSV
+from freedom_ls.site_aware_models.audited_admin import (
+    AuditedAdminMixin,
+    admin_recorder,
+)
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig, get_cached_site
 
@@ -114,20 +116,14 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
             ACTION_CHECKBOX_NAME in request.POST
             and request.POST.get("select_across") != "1"
         )
-        record_entry(
-            action="record.exported",
-            actor=acting_user(request),
-            target=site,
-            target_label=site.name,
-            organisation=None,
-            details={
-                "via": VIA_DJANGO_ADMIN,
-                "model": str(self.model._meta.verbose_name),
-                "count": queryset.count(),
-                "filters": {} if picked else self._declared_filter_values(request),
-                "filter_labels": [] if picked else self._active_filter_labels(request),
-                "search": not picked and bool(request.GET.get(SEARCH_VAR)),
-            },
+        admin_recorder().record_export(
+            request=request,
+            site=site,
+            model=self.model,
+            count=queryset.count(),
+            filters={} if picked else self._declared_filter_values(request),
+            filter_labels=[] if picked else self._active_filter_labels(request),
+            search=not picked and bool(request.GET.get(SEARCH_VAR)),
         )
         return response
 

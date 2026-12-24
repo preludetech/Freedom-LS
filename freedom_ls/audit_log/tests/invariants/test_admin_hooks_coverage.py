@@ -14,13 +14,13 @@ from django.test import RequestFactory
 
 from freedom_ls.accounts.admin import SiteAwareEmailAddressAdmin
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
 from freedom_ls.site_aware_models.admin import (
     GuardedSiteAwareModelAdmin,
     ReadOnlyAdminMixin,
     SiteAwareExportModelAdmin,
     SiteAwareModelAdmin,
 )
+from freedom_ls.site_aware_models.audited_admin import AuditedAdminMixin
 
 AUDITED_BASES = (
     SiteAwareModelAdmin,

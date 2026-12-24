@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from django.contrib.sites.models import Site
 
     from freedom_ls.accounts.models import User
-    from freedom_ls.audit_log.types import JSONValue
+    from freedom_ls.base.json_types import JSONValue
     from freedom_ls.content_engine.models import Course
     from freedom_ls.learner_management.models import (
         Cohort,

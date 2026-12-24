@@ -1,9 +1,5 @@
 from dataclasses import dataclass
 
-type JSONValue = (
-    str | int | float | bool | None | list[JSONValue] | dict[str, JSONValue]
-)
-
 
 @dataclass
 class PersonSubject:

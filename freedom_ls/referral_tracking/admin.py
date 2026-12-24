@@ -16,7 +16,6 @@ from django.urls import NoReverseMatch
 from django.utils.html import format_html
 
 from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
-from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.referral_tracking.codes import (
     absolute_code_url,
     build_redirect_url,
@@ -45,6 +44,7 @@ from freedom_ls.site_aware_models.admin import (
     ReadOnlyAdminMixin,
     SiteAwareExportModelAdmin,
 )
+from freedom_ls.site_aware_models.audited_admin import audited_bulk_change
 
 UNSAVED_MESSAGE = "Shown once the code is saved."
 UNREVERSABLE_CODE_MESSAGE = (

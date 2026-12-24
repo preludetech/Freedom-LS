@@ -17,8 +17,8 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts import admin as accounts_admin
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.learner_actions import record_learner_entry
 from freedom_ls.learner_management.models import Learner

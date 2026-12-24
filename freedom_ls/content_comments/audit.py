@@ -5,8 +5,8 @@ from __future__ import annotations
 from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.content_comments.models import (
     Anchor,
     ContentComment,

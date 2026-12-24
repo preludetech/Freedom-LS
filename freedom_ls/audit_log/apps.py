@@ -9,3 +9,7 @@ class AuditLogAppConfig(AppConfig):
 
     def ready(self) -> None:
         from freedom_ls.audit_log import checks  # noqa: F401
+        from freedom_ls.audit_log.admin_hooks import AuditAdminRecorder
+        from freedom_ls.site_aware_models.audited_admin import register_admin_recorder
+
+        register_admin_recorder(AuditAdminRecorder())

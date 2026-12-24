@@ -16,7 +16,7 @@ from django.http import HttpRequest
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.actions import SUMMARY_ACTIONS, validate_action
 from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
-from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.models import SiteAwareModelBase, site_of
 

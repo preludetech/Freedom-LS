@@ -22,8 +22,8 @@ from django.db.models import CharField, Exists, Model, OuterRef, Q, QuerySet
 from django.db.models.functions import Cast
 from django.http import HttpRequest
 
-from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.base.json_types import JSONValue
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
