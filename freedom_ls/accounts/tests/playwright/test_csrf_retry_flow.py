@@ -1,4 +1,4 @@
-"""Browser flow for the edges of the page's one retry of a CSRF refusal.
+"""Browser flows for the edges of the page's one retry of a CSRF refusal.
 
 The retry that succeeds, and the one that is refused again, are covered in the
 Personal details and messaging flows. Two cases here the page must refuse to
@@ -17,7 +17,7 @@ as the click would have.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, Request, Route, expect
+from playwright.sync_api import Error, Page, Request, Route, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.middleware import csrf
@@ -48,50 +48,17 @@ def _open_name_form(page: Page, live_server: LiveServer) -> None:
     page.evaluate("window.csrfRetryFlowMarker = true")
 
 
-def _token_requests(page: Page) -> list[Request]:
-    requests: list[Request] = []
-    page.on(
-        "request",
-        lambda request: (
-            requests.append(request)
-            if request.url.endswith("/accounts/csrf-token/")
-            else None
-        ),
-    )
-    return requests
-
-
-def test_a_refusal_after_someone_else_signs_in_is_not_retried(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+def _check_a_foreign_origin_refusal_is_not_retried(
+    page: Page, live_server: LiveServer, user: User
 ) -> None:
-    page = logged_in_page
     _open_name_form(page, live_server)
-    other = UserFactory(first_name="Someone")
+    token_requests: list[str] = []
 
-    # Signing in elsewhere in the browser changes the session and the token's
-    # secret, as a sign-in in another tab does.
-    sign_in(page, live_server, other)
-    page.context.add_cookies(
-        [{"name": "csrftoken", "value": get_random_string(32), "url": live_server.url}]
-    )
-    with page.expect_request(CSRF_REFRESH_URL_GLOB):
-        page.get_by_role("button", name="Save", exact=True).click()
+    def record_token_request(request: Request) -> None:
+        if request.url.endswith("/accounts/csrf-token/"):
+            token_requests.append(request.url)
 
-    callout = page.locator(CSRF_CALLOUT)
-    expect(callout).to_have_count(1)
-    expect(callout).to_contain_text("signed in or out in another tab")
-    expect(page.get_by_label("First name")).to_have_value("Augusta")
-    assert page.evaluate("window.csrfRetryFlowMarker") is True
-    assert User._base_manager.get(pk=other.pk).first_name == "Someone"
-    assert User._base_manager.get(pk=logged_in_user.pk).first_name != "Augusta"
-
-
-def test_a_refusal_for_a_foreign_origin_is_not_retried(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    page = logged_in_page
-    _open_name_form(page, live_server)
-    token_requests = _token_requests(page)
+    page.on("request", record_token_request)
     # Chromium will not let a route rewrite an XHR's Origin header, so the
     # server's own answer to a foreign origin is served in place of the save.
     refusal = csrf_failure(
@@ -110,11 +77,64 @@ def test_a_refusal_for_a_foreign_origin_is_not_retried(
     page.get_by_role("button", name="Save", exact=True).click()
 
     callout = page.locator(CSRF_CALLOUT)
-    expect(callout).to_contain_text("how this site is set up")
-    expect(callout).to_have_count(1)
-    assert token_requests == [], "a foreign-origin refusal fetched a fresh token"
-    assert page.evaluate("window.csrfRetryFlowMarker") is True
-    assert User._base_manager.get(pk=logged_in_user.pk).first_name != "Augusta"
+    expect(callout, "foreign origin: wrong callout").to_contain_text(
+        "how this site is set up"
+    )
+    expect(callout, "foreign origin: not exactly one callout").to_have_count(1)
+    assert token_requests == [], "foreign origin: a fresh token was fetched"
+    assert page.evaluate("window.csrfRetryFlowMarker") is True, (
+        "foreign origin: the page reloaded"
+    )
+    assert User._base_manager.get(pk=user.pk).first_name != "Augusta", (
+        "foreign origin: the name was saved"
+    )
+    page.remove_listener("request", record_token_request)
+    page.unroute(NAME_POST_GLOB)
+
+
+def _check_a_refusal_after_someone_else_signs_in_is_not_retried(
+    page: Page, live_server: LiveServer, user: User
+) -> None:
+    _open_name_form(page, live_server)
+    other = UserFactory(first_name="Someone")
+
+    # Signing in elsewhere in the browser changes the session and the token's
+    # secret, as a sign-in in another tab does.
+    sign_in(page, live_server, other)
+    page.context.add_cookies(
+        [{"name": "csrftoken", "value": get_random_string(32), "url": live_server.url}]
+    )
+    with page.expect_request(CSRF_REFRESH_URL_GLOB):
+        page.get_by_role("button", name="Save", exact=True).click()
+
+    callout = page.locator(CSRF_CALLOUT)
+    expect(callout, "other user: not exactly one callout").to_have_count(1)
+    expect(callout, "other user: wrong callout").to_contain_text(
+        "signed in or out in another tab"
+    )
+    expect(
+        page.get_by_label("First name"), "other user: typed name lost"
+    ).to_have_value("Augusta")
+    assert page.evaluate("window.csrfRetryFlowMarker") is True, (
+        "other user: the page reloaded"
+    )
+    assert User._base_manager.get(pk=other.pk).first_name == "Someone", (
+        "other user: their name was changed"
+    )
+    assert User._base_manager.get(pk=user.pk).first_name != "Augusta", (
+        "other user: the first user's name was saved"
+    )
+
+
+def test_a_refusal_the_page_must_not_retry_keeps_the_form_and_saves_nothing(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    page = logged_in_page
+    _check_a_foreign_origin_refusal_is_not_retried(page, live_server, logged_in_user)
+    # Last, because it replaces the browser's session.
+    _check_a_refusal_after_someone_else_signs_in_is_not_retried(
+        page, live_server, logged_in_user
+    )
 
 
 PROBE_POST_GLOB = "**/csrf-probe/"
@@ -173,56 +193,52 @@ def _answer_probe(page: Page, retry_status: int, retry_body: str) -> list[str]:
     return bodies
 
 
-def test_the_retry_sends_the_submit_button_that_was_clicked(
-    live_server: LiveServer, logged_in_page: Page
+def _check_the_retry_sends_the_clicked_button(
+    page: Page, live_server: LiveServer
 ) -> None:
-    page = logged_in_page
     # Focus leaving the button is what makes htmx forget which one was clicked.
     _place_probe(page, live_server, 'form.querySelector("[name=note]").focus();')
     bodies = _answer_probe(page, 200, "<p>Probe saved</p>")
 
     page.get_by_role("button", name="Publish probe").click()
 
-    expect(page.locator("#probe-out")).to_have_text("Probe saved")
-    assert len(bodies) == 2
-    assert "action=publish" in bodies[1], bodies[1]
-    assert "note=kept" in bodies[1], bodies[1]
+    expect(page.locator("#probe-out"), "clicked button: no retry").to_have_text(
+        "Probe saved"
+    )
+    assert len(bodies) == 2, f"clicked button: {len(bodies)} posts"
+    assert "action=publish" in bodies[1], f"clicked button: {bodies[1]}"
+    assert "note=kept" in bodies[1], f"clicked button: {bodies[1]}"
+    page.unroute(PROBE_POST_GLOB)
 
 
-def test_a_form_replaced_during_the_token_fetch_still_gets_a_callout(
-    live_server: LiveServer, logged_in_page: Page
+def _check_a_replaced_form_still_gets_a_callout(
+    page: Page, live_server: LiveServer
 ) -> None:
-    page = logged_in_page
     errors: list[str] = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def record_error(error: Error) -> None:
+        errors.append(str(error))
+
+    page.on("pageerror", record_error)
     _place_probe(page, live_server, "form.replaceWith(form.cloneNode(true));")
     _answer_probe(page, 200, "<p>Probe saved</p>")
 
     page.get_by_role("button", name="Save probe").click()
 
     callout = page.locator(CSRF_CALLOUT)
-    expect(callout).to_have_count(1)
-    expect(callout).to_be_visible()
-    assert errors == []
-    assert page.evaluate("window.csrfRetryFlowMarker") is True
+    expect(callout, "replaced form: not exactly one callout").to_have_count(1)
+    expect(callout, "replaced form: callout hidden").to_be_visible()
+    assert errors == [], f"replaced form: script errors {errors}"
+    assert page.evaluate("window.csrfRetryFlowMarker") is True, (
+        "replaced form: the page reloaded"
+    )
+    page.remove_listener("pageerror", record_error)
+    page.unroute(PROBE_POST_GLOB)
 
 
-def test_a_retry_refused_for_another_reason_reloads_the_page(
-    live_server: LiveServer, logged_in_page: Page
+def _check_the_retry_lands_in_a_replaced_target(
+    page: Page, live_server: LiveServer
 ) -> None:
-    page = logged_in_page
-    _place_probe(page, live_server, "")
-    _answer_probe(page, 403, "<html><body>Forbidden</body></html>")
-
-    page.get_by_role("button", name="Save probe").click()
-
-    page.wait_for_function("window.csrfRetryFlowMarker === undefined")
-
-
-def test_a_retry_lands_in_a_target_replaced_during_the_token_fetch(
-    live_server: LiveServer, logged_in_page: Page
-) -> None:
-    page = logged_in_page
     _place_probe(
         page,
         live_server,
@@ -233,15 +249,17 @@ def test_a_retry_lands_in_a_target_replaced_during_the_token_fetch(
 
     page.get_by_role("button", name="Save probe").click()
 
-    expect(page.locator("#probe-out")).to_have_text("Probe saved")
+    expect(page.locator("#probe-out"), "replaced target: no response").to_have_text(
+        "Probe saved"
+    )
+    page.unroute(PROBE_POST_GLOB)
 
 
-def test_a_refusal_of_a_course_player_form_is_retried_in_place(
-    live_server: LiveServer, logged_in_page: Page
+def _check_a_course_player_form_is_retried_in_place(
+    page: Page, live_server: LiveServer
 ) -> None:
     """The course player's own swap guard navigates away from a response without
     the player shell, which must not happen to a CSRF refusal."""
-    page = logged_in_page
     _place_probe(page, live_server, "")
     page.evaluate(
         """() => {
@@ -257,5 +275,33 @@ def test_a_refusal_of_a_course_player_form_is_retried_in_place(
 
     page.get_by_role("button", name="Save probe").click()
 
-    expect(page.get_by_text("Marked complete")).to_be_visible()
-    assert page.evaluate("window.csrfRetryFlowMarker") is True
+    expect(
+        page.get_by_text("Marked complete"), "course player: no response"
+    ).to_be_visible()
+    assert page.evaluate("window.csrfRetryFlowMarker") is True, (
+        "course player: the page navigated away"
+    )
+    page.unroute(PROBE_POST_GLOB)
+
+
+def _check_a_retry_refused_for_another_reason_reloads(
+    page: Page, live_server: LiveServer
+) -> None:
+    _place_probe(page, live_server, "")
+    _answer_probe(page, 403, "<html><body>Forbidden</body></html>")
+
+    page.get_by_role("button", name="Save probe").click()
+
+    # The marker goes only when the document does.
+    page.wait_for_function("window.csrfRetryFlowMarker === undefined")
+
+
+def test_the_one_retry_survives_changes_to_the_page(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    page = logged_in_page
+    _check_the_retry_sends_the_clicked_button(page, live_server)
+    _check_a_replaced_form_still_gets_a_callout(page, live_server)
+    _check_the_retry_lands_in_a_replaced_target(page, live_server)
+    _check_a_course_player_form_is_retried_in_place(page, live_server)
+    _check_a_retry_refused_for_another_reason_reloads(page, live_server)
