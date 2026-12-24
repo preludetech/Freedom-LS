@@ -67,7 +67,9 @@ roles = get_object_roles(user, cohort)  # e.g. {"cohort_admin"}
 
 ## Built-in roles
 
-Defined in `roles.py` as `BASE_ROLES`:
+The roles (`BASE_ROLES`, in [`base_roles/roles.py`](../base_roles/roles.py)) and the permission list (`PERMISSIONS`, in [`base_roles/registry.py`](../base_roles/registry.py)) live in the `freedom_ls.base_roles` app. They name permissions of many apps, so `base_roles` sits above all of those apps in `[tool.layers]` in `pyproject.toml`. One place above them keeps what a role may do from being spread over every app's files.
+
+`base_roles` registers both with this app at startup, and this app never imports it. Keep `freedom_ls.base_roles` in `INSTALLED_APPS`, or call `register_role_definitions()` in [`loader.py`](loader.py) with your own definitions. With neither, loading the base roles raises `ImproperlyConfigured`.
 
 | Role key | Display name | Description |
 |----------|-------------|-------------|
@@ -98,7 +100,7 @@ The referenced module must define a `ROLES` attribute (a `SiteRolesConfig`). Typ
 
 ```python
 # myproject/permissions.py
-from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.base_roles.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import Role, SCOPE_OBJECT
 
 ROLES = BASE_ROLES.extend({
@@ -133,18 +135,7 @@ Sites not listed in `FREEDOMLS_PERMISSIONS_MODULES` use `BASE_ROLES`.
 
 ## Permission registry
 
-All valid permission strings are declared in `registry.py`. Every permission referenced by a role must exist in the `PERMISSIONS` dict:
-
-```python
-# registry.py
-PERMISSIONS: dict[str, str] = {
-    "freedom_ls_learner_management.view_cohort": "Can view cohort",
-    "freedom_ls_learner_management.add_cohort": "Can add cohort",
-    # ...
-}
-```
-
-When adding new permissions, add them to `PERMISSIONS` first, then reference them in roles.
+Every permission a role names must be in `PERMISSIONS` in [`base_roles/registry.py`](../base_roles/registry.py). Add a new permission there first, then reference it in a role. `validate_role_permissions` reports any that is missing.
 
 ## Management commands
 
