@@ -20,6 +20,7 @@ instance pages that puts each action here:
 
 | Thing shown | Control beside it |
 |---|---|
+| A learner's or cohort's name, in the page header on every tab | Edit, straight after the name; not on an inactive cohort |
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
 | A learner's Courses tab | Register for a course (header). A row has no buttons except Reactivate on an inactive individual registration, and Deactivate on an active individual one with no course progress record, which has no page |
 | A learner course page's Registration panel | Restart course on the one current run the learner's work on that course is recorded under (not on another cohort's registration for the same course, an earlier run or a retired course); Messaging settings and Deactivate on an active individual registration; Reactivate on an inactive one, here and on its Courses tab row only while the learner's organisation may still use the course. Hidden from a viewer who may take none of them |
@@ -37,14 +38,20 @@ instance pages that puts each action here:
 | A learner course page's Form answers panel | The form's name opens the answers page for that sitting (full page only); one row per non-quiz sitting of this run, newest first |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
-| A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Edit roles and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
+| A cohort's Settings tab | Two panels: Staff (Add staff member in the header; Edit roles and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
 | A cohort's Learners tab | Add learners and Import learners (header), Remove, Move; the selection bar's bulk actions, the same as on the Learners list |
 | A cohort's Courses tab, Deadlines column | Edit deadlines and Extend for cohort, on an active registration |
 | The selection bar of the Learners list and of a cohort's Learners tab | Extend deadlines, after the actions that came before it, so under More where the bar is full |
-| A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
+| A learner's Settings tab | One panel, Account (Resend setup email, Change email, Deactivate / Reactivate): the actions with no home of their own |
+| A learner's Account card | Change email, only while the account is not set up. The email under the name in the page header has no button |
 | The Organisation settings page | Two tabs. Profile: Name (the name field, Save in the card footer), Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) and Registration rules (a checkbox, Save registration rules in the card footer), the switch for the organisation's registration rules, contributed by `hr_attributes` |
 | A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
 | A cohort's Courses panel | Messaging settings on each registration's row: that registration's own override |
+
+Two buttons are exceptions to the rule in `Skill(panel-framework:defining-a-panel)` that an empty
+state repeats no add button. Create cohort on the Dashboard and Register for a course on the cohort
+Overview sit in the empty state only. The Dashboard's Create cohort dialog has no "Add and add
+another", which would leave the empty state showing behind it.
 
 ## Deadline actions
 
@@ -452,7 +459,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - Every deadline, pause, granted and revoked time names the site's zone, never UTC unless that is
   the site's zone. Every other date-time, and every date of something that happened, reads in the
   viewer's zone, with no zone named, so one event shows the same day everywhere on a page.
-- A learner's Settings > Name opens with an Email row above the name fields.
+- On a learner or cohort page, Edit follows the name in the header on every tab, and the Settings
+  tab has no Name panel.
 - An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
   "Current setting" control, with no Override button and no explanatory paragraph.
 - A settings page mixing identity and behaviour shows them on separate tabs.
