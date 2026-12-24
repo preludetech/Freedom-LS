@@ -16,6 +16,7 @@ from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from lxml import html as lxml_html
 
 from django.conf import settings
+from django.contrib.auth import get_user
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.password_validation import (
@@ -33,7 +34,11 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.decorators import acquisition_login_required
-from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
+from freedom_ls.accounts.factories import (
+    EmailAddressFactory,
+    SiteSignupPolicyFactory,
+    UserFactory,
+)
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests._auth_page_helpers import (
     _alert_html,
@@ -443,11 +448,16 @@ def test_unusable_email_does_not_break_the_link(mock_site_context, apply_url):
 AXES_DEFAULT_BODY = "Account locked: too many login attempts"
 
 
-def _lock_out(client: Client, email: str) -> _MonkeyPatchedWSGIResponse:
+def _lock_out(
+    client: Client,
+    email: str,
+    url_name: str = "account_login",
+    email_field: str = "login",
+) -> _MonkeyPatchedWSGIResponse:
     """Submit failed logins until the pair is locked, and return that response."""
-    login_url = reverse("account_login")
+    login_url = reverse(url_name)
     credentials = {
-        "login": email,
+        email_field: email,
         "password": "wrong-password",  # pragma: allowlist secret
     }
     responses = [
@@ -503,6 +513,33 @@ def test_lockout_page_promises_the_configured_cool_off(
     response = _lock_out(Client(), user.email)
 
     assert "paused for about 2\xa0hours" in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("url_name", "email_field"),
+    [("admin:login", "username"), ("account_login", "login")],
+)
+def test_lockout_refuses_the_right_password_for_that_account_only(
+    mock_site_context, url_name: str, email_field: str
+) -> None:
+    login_url = reverse(url_name)
+    # UserFactory sets each password to the account's email address.
+    locked, other = UserFactory.create_batch(2, superuser=True)
+    EmailAddressFactory(user=locked)
+    EmailAddressFactory(user=other)
+    _lock_out(Client(), locked.email, url_name, email_field)
+    locked_client, other_client = Client(), Client()
+
+    # Sign-in ignores the address's case, so capitals must not get past the lockout.
+    refused = locked_client.post(
+        login_url, {email_field: locked.email.upper(), "password": locked.email}
+    )
+    other_client.post(login_url, {email_field: other.email, "password": other.email})
+
+    assert refused.status_code == 429
+    assert not get_user(locked_client).is_authenticated
+    assert get_user(other_client) == other
 
 
 # The signup page names itself and carries a button-weight switch to login.

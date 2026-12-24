@@ -77,6 +77,25 @@ def get_client_ip_or_none(request: HttpRequest) -> str | None:
     return ip or None
 
 
+def get_lockout_username(
+    request: HttpRequest, credentials: dict[str, str] | None
+) -> str | None:
+    """The email address django-axes counts a sign-in attempt against.
+
+    A failed admin login reports the address as "username", because Django's
+    AuthenticationForm names it that. allauth, and axes' own checks, use "email".
+    Reading only one of them records the other form's failures against nobody, so
+    the lockout never refuses the right password there.
+
+    Lowercased because sign-in ignores the address's case while axes compares
+    exactly, so each change of capitals would otherwise get a fresh count.
+    """
+    if not credentials:
+        return None
+    email = credentials.get("email") or credentials.get("username")
+    return email.lower() if email else None
+
+
 def _is_ip_address(value: str) -> bool:
     try:
         ipaddress.ip_address(value)
