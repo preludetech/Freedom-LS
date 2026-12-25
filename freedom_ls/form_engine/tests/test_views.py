@@ -79,13 +79,10 @@ def _png_upload() -> SimpleUploadedFile:
     return SimpleUploadedFile("id-scan.png", png_bytes())
 
 
-# ---------------------------------------------------------------------------
-# Upload
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_the_owner_can_attach_a_file(mock_site_context, client, sitting):
+def test_attaching_a_file_stores_it_and_draws_the_widget_for_it(
+    mock_site_context, client, sitting
+):
     form_progress, question = sitting
     client.force_login(form_progress.user)
 
@@ -96,23 +93,11 @@ def test_the_owner_can_attach_a_file(mock_site_context, client, sitting):
     )
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_attaching_a_file_stores_it_against_the_answer(
-    mock_site_context, client, sitting
-):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    answer = form_progress.answers.get(question=question)
-    assert answer.answer_file.original_filename == "id-scan.png"
+    stored = form_progress.answers.get(question=question).answer_file
+    assert stored.original_filename == "id-scan.png"
+    markup = response.content.decode()
+    assert "id-scan.png" in markup
+    assert _download_url(stored) in markup
 
 
 @pytest.mark.django_db
@@ -206,7 +191,7 @@ def test_an_upload_moves_an_existing_answer_to_the_latest_version(
 
 
 @pytest.mark.django_db
-def test_an_executable_named_png_is_refused_with_422(
+def test_an_executable_named_png_is_refused_with_422_and_stores_nothing(
     mock_site_context, client, sitting
 ):
     form_progress, question = sitting
@@ -219,6 +204,8 @@ def test_an_executable_named_png_is_refused_with_422(
     )
 
     assert response.status_code == 422
+    assert response.context["error"]
+    assert form_progress.answers.count() == 0
 
 
 UPLOAD_RATE_LIMIT = {"form_file_upload": "2/m/key"}
@@ -233,7 +220,7 @@ def _spend_the_upload_limit(client, form_progress, question) -> None:
 
 
 @pytest.mark.django_db
-def test_an_upload_past_the_sittings_limit_re_renders_the_widget_with_422(
+def test_an_upload_past_the_sittings_limit_is_refused_with_422_and_stores_nothing_new(
     mock_site_context, client, sitting
 ):
     """422 is the one error status the page swaps in, so the applicant sees why."""
@@ -245,10 +232,12 @@ def test_an_upload_past_the_sittings_limit_re_renders_the_widget_with_422(
 
         response = client.post(
             _upload_url(form_progress, question),
-            {"file": SimpleUploadedFile("id.png", png_bytes())},
+            {"file": SimpleUploadedFile("three.png", png_bytes())},
         )
 
     assert (response.status_code, response.context["error"]) == (422, TOO_MANY_UPLOADS)
+    answer_file = QuestionAnswerFile.objects.get(answer__form_progress=form_progress)
+    assert answer_file.original_filename == "two.png"
 
 
 @pytest.mark.django_db
@@ -290,43 +279,6 @@ def test_a_stranger_cannot_spend_a_sittings_upload_limit(
         )
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_an_upload_past_the_sittings_limit_stores_nothing_new(
-    mock_site_context, client, sitting
-):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-    with override_settings(ACCOUNT_RATE_LIMITS=UPLOAD_RATE_LIMIT):
-        cache.clear()
-        for name in ("one.png", "two.png"):
-            client.post(
-                _upload_url(form_progress, question),
-                {"file": SimpleUploadedFile(name, png_bytes())},
-            )
-
-        client.post(
-            _upload_url(form_progress, question),
-            {"file": SimpleUploadedFile("three.png", png_bytes())},
-        )
-
-    answer_file = QuestionAnswerFile.objects.get(answer__form_progress=form_progress)
-    assert answer_file.original_filename == "two.png"
-
-
-@pytest.mark.django_db
-def test_a_refused_upload_stores_nothing(mock_site_context, client, sitting):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    client.post(
-        _upload_url(form_progress, question),
-        {"file": SimpleUploadedFile("payload.png", b"\x7fELF" + b"\x00" * 64)},
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert form_progress.answers.count() == 0
 
 
 @pytest.mark.django_db
@@ -514,28 +466,8 @@ def test_a_completed_sitting_is_not_found_for_a_question_it_was_not_asked(
     assert response.status_code == 404
 
 
-# ---------------------------------------------------------------------------
-# Remove
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_removing_a_file_clears_the_answer_row(mock_site_context, client, sitting):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-    client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
-
-    assert form_progress.answers.filter(question=question).count() == 0
-
-
-@pytest.mark.django_db
-def test_removing_a_file_deletes_the_stored_object(
+def test_removing_a_required_file_deletes_it_and_says_one_is_still_needed(
     mock_site_context, client, sitting, django_capture_on_commit_callbacks
 ):
     form_progress, question = sitting
@@ -549,25 +481,12 @@ def test_removing_a_file_deletes_the_stored_object(
     storage, name = stored.file.storage, stored.file.name
 
     with django_capture_on_commit_callbacks(execute=True):
-        client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
+        response = client.post(
+            _remove_url(form_progress, question), HTTP_HX_REQUEST="true"
+        )
 
+    assert form_progress.answers.filter(question=question).count() == 0
     assert storage.exists(name) is False
-
-
-@pytest.mark.django_db
-def test_removing_a_required_file_says_one_is_still_needed(
-    mock_site_context, client, sitting
-):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-    client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    response = client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
-
     assert response.context["notice"] == FILE_REMOVED_REQUIRED
 
 
@@ -583,11 +502,6 @@ def test_another_user_cannot_remove_someone_elses_file(
     assert response.status_code == 404
 
 
-# ---------------------------------------------------------------------------
-# Download
-# ---------------------------------------------------------------------------
-
-
 def _download_url(answer_file: QuestionAnswerFile) -> str:
     return reverse(
         "form_engine:own_question_answer_file", kwargs={"file_pk": answer_file.pk}
@@ -595,17 +509,9 @@ def _download_url(answer_file: QuestionAnswerFile) -> str:
 
 
 @pytest.mark.django_db
-def test_the_owner_can_download_their_own_pending_file(mock_site_context, client):
-    answer_file: QuestionAnswerFile = QuestionAnswerFileFactory()
-    client.force_login(answer_file.answer.form_progress.user)
-
-    response = client.get(_download_url(answer_file))
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_download_is_served_as_an_attachment(mock_site_context, client):
+def test_the_owner_downloads_their_pending_file_as_an_uncached_attachment(
+    mock_site_context, client
+):
     answer_file: QuestionAnswerFile = QuestionAnswerFileFactory(
         original_filename="My Passport Page.png"
     )
@@ -613,18 +519,10 @@ def test_the_download_is_served_as_an_attachment(mock_site_context, client):
 
     response = client.get(_download_url(answer_file))
 
+    assert response.status_code == 200
     assert (
         response["Content-Disposition"] == 'attachment; filename="my-passport-page.jpg"'
     )
-
-
-@pytest.mark.django_db
-def test_the_download_is_never_cached(mock_site_context, client):
-    answer_file: QuestionAnswerFile = QuestionAnswerFileFactory()
-    client.force_login(answer_file.answer.form_progress.user)
-
-    response = client.get(_download_url(answer_file))
-
     assert response["Cache-Control"] == "private, no-store, must-revalidate"
 
 
@@ -649,56 +547,10 @@ def test_a_file_missing_from_storage_is_not_found(mock_site_context, client):
     assert response.status_code == 404
 
 
-# ---------------------------------------------------------------------------
-# The widget the two fragment views return
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_the_attached_widget_names_the_file_the_applicant_chose(
+def test_the_emptied_widget_offers_the_allowed_extensions_and_announces_its_changes(
     mock_site_context, client, sitting
 ):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    response = client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert "id-scan.png" in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_the_attached_widget_links_to_the_download(mock_site_context, client, sitting):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    response = client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    stored = QuestionAnswerFile.objects.get(answer__question=question)
-    assert _download_url(stored) in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_the_empty_widget_offers_a_picker_for_the_allowed_extensions(
-    mock_site_context, client, sitting
-):
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    response = client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
-
-    assert 'accept=".jpeg,.jpg,.pdf,.png"' in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_the_widget_announces_its_own_changes(mock_site_context, client, sitting):
     """Attaching and removing both happen without a page load, so the outcome
     has to be announced where it happened.
     """
@@ -707,7 +559,9 @@ def test_the_widget_announces_its_own_changes(mock_site_context, client, sitting
 
     response = client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
 
-    assert 'aria-live="polite"' in response.content.decode()
+    markup = response.content.decode()
+    assert 'accept=".jpeg,.jpg,.pdf,.png"' in markup
+    assert 'aria-live="polite"' in markup
 
 
 @pytest.mark.django_db
@@ -816,12 +670,13 @@ def test_no_errors_renders_nothing(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_a_missing_required_answer_is_announced(mock_site_context):
+def test_a_missing_required_answer_is_announced_on_its_own(mock_site_context):
     markup = _render_errors(required="Question 1 needs an answer.")
 
     assert 'data-testid="required-answers-error"' in markup
     assert 'role="alert"' in markup
     assert "Question 1 needs an answer." in markup
+    assert 'data-testid="rejected-answers-error"' not in markup
 
 
 @pytest.mark.django_db
@@ -834,13 +689,6 @@ def test_an_invalid_answer_is_announced(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_one_error_does_not_draw_the_other(mock_site_context):
-    markup = _render_errors(required="Question 1 needs an answer.")
-
-    assert 'data-testid="rejected-answers-error"' not in markup
-
-
-@pytest.mark.django_db
 def test_both_errors_are_reported_together(mock_site_context):
     markup = _render_errors(required="Needs an answer.", rejected="Needs a valid one.")
 
@@ -849,7 +697,9 @@ def test_both_errors_are_reported_together(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_children_render_in_the_order_the_page_lays_them_out(mock_site_context):
+def test_children_render_in_page_order_with_each_question_in_a_fieldset(
+    mock_site_context,
+):
     page: FormPage = FormPageFactory(order=0)
     FormContentFactory(form_page=page, content="Read this first.", order=0)
     question = FormQuestionFactory(
@@ -860,14 +710,7 @@ def test_children_render_in_the_order_the_page_lays_them_out(mock_site_context):
 
     assert markup.index("Read this first.") < markup.index("Then answer this.")
     assert f'name="question_{question.id}"' in markup
-
-
-@pytest.mark.django_db
-def test_a_question_renders_as_a_fieldset(mock_site_context):
-    page: FormPage = FormPageFactory(order=0)
-    FormQuestionFactory(form_page=page, type="short_text", order=0)
-
-    assert "<fieldset" in _render_children(page)
+    assert "<fieldset" in markup
 
 
 @pytest.mark.django_db
@@ -875,11 +718,6 @@ def test_a_page_with_no_children_renders_nothing(mock_site_context):
     page: FormPage = FormPageFactory(order=0)
 
     assert _render_children(page).strip() == ""
-
-
-# ---------------------------------------------------------------------------
-# Anonymous sittings
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -921,6 +759,7 @@ def test_an_allowed_anonymous_session_can_attach_a_file(
     )
 
     assert response.status_code == 200
+    assert QuestionAnswerFile.objects.filter(answer__question=question).exists()
 
 
 @pytest.mark.django_db
@@ -941,12 +780,15 @@ def test_an_allowed_anonymous_session_can_remove_its_file(
     mock_site_context, client, anonymous_sitting
 ):
     form_progress, question = anonymous_sitting
-    _anonymous_file(form_progress)
+    answer_file = QuestionAnswerFileFactory(
+        answer__form_progress=form_progress, answer__question=question
+    )
     _allow_session(client, form_progress)
 
     response = client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
 
     assert response.status_code == 200
+    assert not QuestionAnswerFile.objects.filter(pk=answer_file.pk).exists()
 
 
 @pytest.mark.django_db
@@ -1083,6 +925,7 @@ def test_a_retired_question_on_a_pinned_paper_still_accepts_a_file(
     )
 
     assert response.status_code == 200
+    assert QuestionAnswerFile.objects.filter(answer__question=question).exists()
 
 
 def _admin_download_url(answer_file: QuestionAnswerFile) -> str:

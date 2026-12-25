@@ -130,6 +130,8 @@ def test_no_answers_leaves_gated_pages_and_questions_off_path(
     assert [number for number, _ in path.numbered_pages()] == [1]
     assert not path.has_question(branching_form.gated_one.id)
     assert not path.has_question(branching_form.page_three_question.id)
+    assert path.first_page_number_at_or_after(2) is None
+    assert path.first_page_number_at_or_after(1) == 1
 
 
 def test_selecting_the_gate_option_puts_the_page_on_path_and_numbers_by_position(
@@ -143,6 +145,9 @@ def test_selecting_the_gate_option_puts_the_page_on_path_and_numbers_by_position
 
     assert path.page_position(2) == 2
     assert path.page_position(3) == 3
+    positions = path.question_positions()
+    assert positions[branching_form.gated_two.id] == 4
+    assert positions[branching_form.page_three_question.id] == 5
 
 
 def test_selecting_the_other_option_skips_the_gated_page(
@@ -161,7 +166,7 @@ def test_selecting_the_other_option_skips_the_gated_page(
     assert path.page_position(3) == 2
 
 
-def test_landing_on_a_page_past_the_last_on_path_page_goes_to_the_last(
+def test_opening_only_the_gated_page_ends_the_path_on_it(
     branching_form: BranchingForm,
 ) -> None:
     form_progress = FormProgressFactory(form=branching_form.form)
@@ -171,17 +176,19 @@ def test_landing_on_a_page_past_the_last_on_path_page_goes_to_the_last(
 
     assert path.landing_page_number(3) == 2
     assert path.last_page_number() == 2
-
-
-def test_first_page_number_at_or_after_skips_off_path_pages(
-    branching_form: BranchingForm,
-) -> None:
-    form_progress = FormProgressFactory(form=branching_form.form)
-
-    path = current_path(form_progress)
-
-    assert path.first_page_number_at_or_after(2) is None
-    assert path.first_page_number_at_or_after(1) == 1
+    assert path.questions_of(branching_form.page_two) == [
+        branching_form.gated_one,
+        branching_form.gated_two,
+    ]
+    assert branching_form.gated_content in path.children_of(branching_form.page_two)
+    asked = path.as_asked()
+    assert asked["pages"] == [
+        str(branching_form.page_one.id),
+        str(branching_form.page_two.id),
+    ]
+    assert str(branching_form.gated_one.id) in asked["questions"]
+    assert asked["content"] == [str(branching_form.gated_content.id)]
+    assert all(isinstance(value, str) for key in asked for value in asked[key])
 
 
 def test_checkbox_condition_holds_when_option_is_among_several_selected(
@@ -253,51 +260,6 @@ def test_an_open_page_with_no_children_is_on_path(
     path = current_path(form_progress)
 
     assert path.has_page_number(4)
-
-
-def test_question_positions_count_only_on_path_questions(
-    branching_form: BranchingForm,
-) -> None:
-    form_progress = FormProgressFactory(form=branching_form.form)
-    _select(form_progress, branching_form.choice, branching_form.yes)
-    _select(form_progress, branching_form.boxes, branching_form.box_a)
-
-    positions = current_path(form_progress).question_positions()
-
-    assert positions[branching_form.gated_two.id] == 4
-    assert positions[branching_form.page_three_question.id] == 5
-
-
-def test_questions_of_a_page_leave_out_content_blocks(
-    branching_form: BranchingForm,
-) -> None:
-    form_progress = FormProgressFactory(form=branching_form.form)
-    _select(form_progress, branching_form.choice, branching_form.yes)
-
-    path = current_path(form_progress)
-
-    assert path.questions_of(branching_form.page_two) == [
-        branching_form.gated_one,
-        branching_form.gated_two,
-    ]
-    assert branching_form.gated_content in path.children_of(branching_form.page_two)
-
-
-def test_as_asked_holds_string_uuids_under_pages_questions_and_content(
-    branching_form: BranchingForm,
-) -> None:
-    form_progress = FormProgressFactory(form=branching_form.form)
-    _select(form_progress, branching_form.choice, branching_form.yes)
-
-    asked = current_path(form_progress).as_asked()
-
-    assert asked["pages"] == [
-        str(branching_form.page_one.id),
-        str(branching_form.page_two.id),
-    ]
-    assert str(branching_form.gated_one.id) in asked["questions"]
-    assert asked["content"] == [str(branching_form.gated_content.id)]
-    assert all(isinstance(value, str) for key in asked for value in asked[key])
 
 
 def test_sitting_path_with_asked_ignores_answers_and_later_condition_edits(
@@ -477,7 +439,7 @@ def test_served_path_of_a_built_paper_is_the_authored_path(
     assert path.has_missing_served_items is False
 
 
-def test_served_path_follows_the_served_page_child_and_option_order(
+def test_a_served_paper_sets_the_order_numbering_and_navigation_of_the_path(
     served_form: ServedForm,
 ) -> None:
     sf = served_form
@@ -512,13 +474,7 @@ def test_served_path_follows_the_served_page_child_and_option_order(
         sf.one_a.id,
         sf.one_b.id,
     ]
-
-
-def test_navigation_over_a_served_order_follows_served_positions(
-    served_form: ServedForm,
-) -> None:
-    path = served_path(_fresh(served_form.form), _reordered_paper(served_form))
-
+    assert path.options_added_since(sf.q_one) == []
     assert path.next_page_number(3) == 1
     assert path.next_page_number(1) == 2
     assert path.next_page_number(2) is None
@@ -528,13 +484,19 @@ def test_navigation_over_a_served_order_follows_served_positions(
     assert path.first_page_number_at_or_after(2) == 2
     assert path.last_page_number() == 2
     assert path.landing_page_number(1) == 2
+    assert path.page_number_of(sf.page_three.id) == 3
+    assert path.page_number_of(None) is None
+    assert path.page_number_of(UUID(int=1)) is None
+    assert path.reached_position(3) == 1
+    assert path.reached_position(2) == 3
 
 
-def test_a_number_off_a_served_path_lands_on_the_first_greater_number_else_the_last(
+def test_a_page_off_a_served_path_keeps_its_number_and_lands_on_a_later_one_or_the_last(
     served_form: ServedForm,
 ) -> None:
     sf = served_form
     paper = served_paper_of([(sf.page_three, [sf.q_four]), (sf.page_one, [sf.q_one])])
+
     path = served_path(_fresh(sf.form), paper)
 
     assert path.first_page_number_at_or_after(2) == 3
@@ -542,33 +504,7 @@ def test_a_number_off_a_served_path_lands_on_the_first_greater_number_else_the_l
     assert path.next_page_number(2) == 3
     assert path.previous_page_number(2) == 1
     assert path.landing_page_number(4) == 1
-
-
-def test_page_number_of_an_on_path_page_is_its_authored_number(
-    served_form: ServedForm,
-) -> None:
-    path = served_path(_fresh(served_form.form), _reordered_paper(served_form))
-
-    assert path.page_number_of(served_form.page_three.id) == 3
-
-
-def test_page_number_of_an_off_path_page_is_its_authored_number(
-    served_form: ServedForm,
-) -> None:
-    sf = served_form
-    paper = served_paper_of([(sf.page_three, [sf.q_four]), (sf.page_one, [sf.q_one])])
-    path = served_path(_fresh(sf.form), paper)
-
     assert path.page_number_of(sf.page_two.id) == 2
-
-
-@pytest.mark.parametrize("page_id", [None, UUID(int=1)])
-def test_page_number_of_a_page_the_form_lacks_is_none(
-    served_form: ServedForm, page_id: UUID | None
-) -> None:
-    path = served_path(_fresh(served_form.form), _reordered_paper(served_form))
-
-    assert path.page_number_of(page_id) is None
 
 
 def test_a_served_paper_that_omits_a_page_and_a_question_leaves_them_off_the_path(
@@ -720,15 +656,6 @@ def test_a_question_moved_to_another_page_of_the_form_stays_under_its_served_pag
     assert path.has_missing_served_items is False
 
 
-def test_reached_position_of_a_number_on_the_path_is_its_position(
-    served_form: ServedForm,
-) -> None:
-    path = served_path(_fresh(served_form.form), _reordered_paper(served_form))
-
-    assert path.reached_position(3) == 1
-    assert path.reached_position(2) == 3
-
-
 def test_reached_position_of_a_number_off_the_path_counts_the_pages_before_its_landing(
     served_form: ServedForm,
 ) -> None:
@@ -741,19 +668,18 @@ def test_reached_position_of_a_number_off_the_path_counts_the_pages_before_its_l
     assert path.reached_position(9) == 2
 
 
-def test_options_of_a_path_with_no_served_paper_is_the_option_order(
+def test_a_path_with_no_served_paper_serves_every_option_in_order(
     served_form: ServedForm,
 ) -> None:
     path = compute_path(_fresh(served_form.form), {})
+
     question = path.questions()[0]
-
-    options = path.options_of(question)
-
-    assert [o.id for o in options] == [
+    assert [o.id for o in path.options_of(question)] == [
         served_form.one_a.id,
         served_form.one_b.id,
         served_form.one_c.id,
     ]
+    assert path.options_added_since(question) == []
 
 
 def test_an_option_added_after_serving_is_listed_as_added_and_never_served(
@@ -779,22 +705,6 @@ def test_a_retired_option_left_off_the_paper_is_not_listed_as_added(
     path = served_path(_fresh(sf.form), paper)
 
     assert path.options_added_since(sf.q_one) == []
-
-
-def test_a_question_whose_options_are_all_served_has_none_added_since(
-    served_form: ServedForm,
-) -> None:
-    path = served_path(_fresh(served_form.form), _reordered_paper(served_form))
-
-    assert path.options_added_since(served_form.q_one) == []
-
-
-def test_a_path_with_no_served_paper_has_no_options_added_since(
-    served_form: ServedForm,
-) -> None:
-    path = compute_path(_fresh(served_form.form), {})
-
-    assert path.options_added_since(path.questions()[0]) == []
 
 
 def _served_form_of_size(question_count: int) -> tuple[Form, ServedPaper]:
@@ -906,17 +816,7 @@ def test_compute_path_keeps_a_page_authored_with_no_children(
     assert (path.pages, path.children_of(page)) == ([page], [])
 
 
-def test_compute_path_leaves_out_a_retired_page(mock_site_context: object) -> None:
-    form: Form = FormFactory()
-    retire(cast("FormPage", FormPageFactory(form=form, order=0)))
-    kept_page = FormPageFactory(form=form, order=1)
-
-    path = compute_path(_fresh(form), {})
-
-    assert path.pages == [kept_page]
-
-
-def test_compute_path_keeps_the_page_numbers_after_a_retired_page(
+def test_compute_path_leaves_out_a_retired_page_and_keeps_the_later_page_numbers(
     mock_site_context: object,
 ) -> None:
     form: Form = FormFactory()
@@ -925,6 +825,7 @@ def test_compute_path_keeps_the_page_numbers_after_a_retired_page(
 
     path = compute_path(_fresh(form), {})
 
+    assert path.pages == [kept_page]
     assert path.page_number_of(kept_page.id) == 2
 
 

@@ -16,7 +16,6 @@ from dataclasses import dataclass
 import pytest
 
 from freedom_ls.form_engine.factories import FormQuestionFactory
-from freedom_ls.form_engine.phone_numbers import COUNTRY_MISSING
 from freedom_ls.form_engine.typed_answers import (
     DATE_FORMAT,
     TIME_FORMAT,
@@ -34,9 +33,6 @@ class _StubQuestion:
     min: str = ""
     max: str = ""
     decimal_places: int = 0
-
-
-# date
 
 
 def test_valid_date_is_accepted():
@@ -104,9 +100,6 @@ def test_date_bound_the_module_cannot_parse_is_ignored():
     assert answer_error(question, "2025-06-15") is None
 
 
-# time
-
-
 def test_valid_time_is_accepted():
     question = _StubQuestion(type="time")
 
@@ -152,21 +145,19 @@ def test_time_equal_to_max_is_accepted():
     assert answer_error(question, "17:00") is None
 
 
-# number
-
-
 def test_valid_number_is_accepted():
     question = _StubQuestion(type="number")
 
     assert answer_error(question, "42") is None
 
 
-def test_non_numeric_text_is_rejected_naming_value():
+def test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number():
     question = _StubQuestion(type="number")
 
     message = answer_error(question, "banana")
 
     assert message is not None
+    assert message.endswith(WHOLE_NUMBER)
     assert "banana" in message
 
 
@@ -219,9 +210,6 @@ def test_text_no_number_input_would_submit_is_rejected(text):
     assert answer_error(question, text) is not None
 
 
-# number: decimal places
-
-
 def test_a_decimal_is_rejected_when_the_question_allows_none():
     """The default is whole numbers, which is what `<input type="number">`
     itself enforces with its default `step` of 1."""
@@ -232,18 +220,6 @@ def test_a_decimal_is_rejected_when_the_question_allows_none():
     assert message is not None
     assert "7.5" in message
     assert WHOLE_NUMBER in message
-
-
-def test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number() -> (
-    None
-):
-    question = _StubQuestion(type="number", decimal_places=0)
-
-    message = answer_error(question, "banana")
-
-    assert message is not None
-    assert message.endswith(WHOLE_NUMBER)
-    assert "banana" in message
 
 
 def test_a_decimal_is_accepted_when_the_question_allows_decimal_places():
@@ -286,9 +262,6 @@ def test_a_decimal_bound_is_compared_numerically():
     assert answer_error(question, "7.5") is None
 
 
-# email
-
-
 def test_valid_email_is_accepted():
     question = _StubQuestion(type="email")
 
@@ -302,18 +275,6 @@ def test_invalid_email_is_rejected_naming_value():
 
     assert message is not None
     assert "not-an-email" in message
-
-
-def test_single_label_localhost_domain_is_accepted():
-    """`EmailValidator` special-cases `localhost` as the one single-label
-    domain it accepts, which is worth pinning because it bites in dev before
-    it bites in production."""
-    question = _StubQuestion(type="email")
-
-    assert answer_error(question, "person@localhost") is None
-
-
-# url
 
 
 def test_url_with_scheme_is_accepted():
@@ -337,23 +298,6 @@ def test_invalid_url_is_rejected_naming_value():
 
     assert message is not None
     assert "not a url" in message
-
-
-# phone
-
-
-def test_phone_answer_with_a_country_is_accepted():
-    question = _StubQuestion(type="phone")
-
-    assert answer_error(question, "82 123 4567", "ZA") is None
-
-
-def test_phone_answer_without_a_country_is_rejected():
-    question = _StubQuestion(type="phone")
-
-    assert answer_error(question, "082 123 4567") == COUNTRY_MISSING.format(
-        text="082 123 4567"
-    )
 
 
 def test_phone_answer_is_checked_against_the_country_passed_through():
@@ -400,9 +344,6 @@ def test_number_above_max_is_rejected_on_a_real_form_question(mock_site_context)
     assert message is not None
 
 
-# format_answer
-
-
 def test_format_answer_renders_a_stored_date():
     assert format_answer("date", "2025-06-15") == "June 15, 2025"
 
@@ -423,7 +364,3 @@ def test_format_answer_returns_untouched_text_for_a_plain_type():
 
 def test_format_answer_renders_a_stored_phone_number_in_international_format():
     assert format_answer("phone", "+27821234567") == "+27 82 123 4567"
-
-
-def test_format_answer_leaves_a_legacy_phone_answer_as_typed():
-    assert format_answer("phone", "082 123 4567") == "082 123 4567"

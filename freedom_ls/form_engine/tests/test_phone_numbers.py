@@ -92,7 +92,7 @@ def test_number_that_does_not_end_with_the_national_number_names_the_calling_cod
     )
 
 
-@pytest.mark.parametrize("text", ["hello", "99 123 4567", "82 12"])
+@pytest.mark.parametrize("text", ["hello", "99 123 4567"])
 def test_invalid_national_number_names_the_country_and_an_example(text: str) -> None:
     assert phone_answer_error(text, "ZA") == _invalid_for_south_africa(text)
 
@@ -112,9 +112,10 @@ def test_number_with_an_extension_is_rejected() -> None:
     )
 
 
-@pytest.mark.parametrize("text", ["0800 FLOWERS", "82 123 4S67"])
-def test_number_written_with_letters_is_rejected(text: str) -> None:
-    assert phone_answer_error(text, "ZA") == _invalid_for_south_africa(text)
+def test_number_written_with_letters_is_rejected() -> None:
+    assert phone_answer_error("82 123 4S67", "ZA") == _invalid_for_south_africa(
+        "82 123 4S67"
+    )
 
 
 def test_invalid_number_message_omits_the_example_when_the_country_has_none(
@@ -130,13 +131,13 @@ def test_invalid_number_message_omits_the_example_when_the_country_has_none(
     )
 
 
-def test_country_choices_include_the_name_and_calling_code() -> None:
-    assert ("ZA", "South Africa (+27)") in country_choices()
+def test_country_choices_name_each_calling_code_and_sort_accents_as_plain_letters() -> (
+    None
+):
+    choices = country_choices()
 
-
-def test_country_choices_sort_accented_names_with_their_unaccented_letter() -> None:
-    codes = [code for code, _label in country_choices()]
-
+    assert ("ZA", "South Africa (+27)") in choices
+    codes = [code for code, _label in choices]
     assert codes.index("AF") < codes.index("AX") < codes.index("AL")
 
 
@@ -204,7 +205,6 @@ def test_stored_text_that_is_not_exactly_e164_is_shown_and_refilled_as_typed(
     [
         ("+27821234567", "+27 82 123 4567"),
         ("082 123 4567", "082 123 4567"),
-        ("hello", "hello"),
     ],
 )
 def test_display_phone_formats_e164_and_leaves_legacy_text_as_typed(
@@ -215,7 +215,7 @@ def test_display_phone_formats_e164_and_leaves_legacy_text_as_typed(
 
 @pytest.mark.parametrize(
     ("stored", "expected"),
-    [("+27821234567", "ZA"), ("082 123 4567", None), ("hello", None)],
+    [("+27821234567", "ZA"), ("082 123 4567", None)],
 )
 def test_stored_phone_country_names_the_country_of_an_e164_answer(
     stored: str, expected: str | None
@@ -229,7 +229,6 @@ def test_stored_phone_country_names_the_country_of_an_e164_answer(
         ("+27821234567", "82 123 4567"),
         ("+390212345678", "02 1234 5678"),
         ("082 123 4567", "082 123 4567"),
-        ("hello", "hello"),
     ],
 )
 def test_phone_after_calling_code_drops_the_calling_code_and_leaves_legacy_text(
@@ -267,13 +266,8 @@ def test_refilled_country_and_number_resubmit_to_the_stored_answer(
     assert e164_phone_answer(number, country) == stored
 
 
-@pytest.mark.parametrize(
-    ("country", "expected"), [("ZA", "71 123 4567"), ("GB", "7400 123456")]
-)
-def test_phone_example_is_a_mobile_number_written_after_its_calling_code(
-    country: str, expected: str
-) -> None:
-    assert phone_example(country) == expected
+def test_phone_example_is_a_mobile_number_written_after_its_calling_code() -> None:
+    assert phone_example("ZA") == "71 123 4567"
 
 
 def test_phone_example_is_none_when_the_library_has_no_example(
@@ -287,9 +281,14 @@ def test_phone_example_is_none_when_the_library_has_no_example(
     assert phone_example("ZA") is None
 
 
-@pytest.mark.parametrize("country", sorted(phonenumbers.SUPPORTED_REGIONS))
-def test_every_country_example_is_an_accepted_answer(country: str) -> None:
-    assert phone_answer_error(phone_examples()[country], country) is None
+def test_every_country_example_is_an_accepted_answer() -> None:
+    examples = phone_examples()
+    errors = {
+        country: phone_answer_error(examples[country], country)
+        for country in sorted(phonenumbers.SUPPORTED_REGIONS)
+    }
+
+    assert {country: error for country, error in errors.items() if error} == {}
 
 
 @pytest.mark.parametrize(

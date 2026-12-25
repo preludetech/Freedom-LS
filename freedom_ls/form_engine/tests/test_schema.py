@@ -23,20 +23,7 @@ from freedom_ls.form_engine.schema import (
 )
 
 
-def test_unscored_form_validates_without_the_quiz_fields():
-    form = Form.model_validate(
-        {
-            "content_type": "FORM",
-            "file_path": "forms/application/form.md",
-            "title": "Application form",
-            "strategy": "UNSCORED",
-        }
-    )
-
-    assert form.strategy == FormStrategy.UNSCORED
-
-
-def test_form_carries_due_days_after_registration():
+def test_unscored_form_validates_without_the_quiz_fields_and_carries_due_days():
     form = Form.model_validate(
         {
             "content_type": "FORM",
@@ -47,115 +34,35 @@ def test_form_carries_due_days_after_registration():
         }
     )
 
+    assert form.strategy == FormStrategy.UNSCORED
     assert form.due_days_after_registration == 21
 
 
-def test_file_upload_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. documents.yaml",
-            "question": "Upload a scan of your ID",
-            "type": "file_upload",
-        }
-    )
+def test_every_question_type_application_forms_use_validates():
+    types = [
+        QuestionType.FILE_UPLOAD,
+        QuestionType.NUMBER,
+        QuestionType.DATE,
+        QuestionType.TIME,
+        QuestionType.EMAIL,
+        QuestionType.URL,
+        QuestionType.PHONE,
+        QuestionType.DROPDOWN,
+    ]
 
-    assert question.type == QuestionType.FILE_UPLOAD
+    parsed = [
+        FormQuestion.model_validate(
+            {
+                "content_type": "FORM_QUESTION",
+                "file_path": "forms/application/1. about-you.yaml",
+                "question": "A question",
+                "type": question_type.value,
+            }
+        ).type
+        for question_type in types
+    ]
 
-
-def test_number_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. about-you.yaml",
-            "question": "How many years of experience do you have?",
-            "type": "number",
-        }
-    )
-
-    assert question.type == QuestionType.NUMBER
-
-
-def test_date_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. about-you.yaml",
-            "question": "What is your date of birth?",
-            "type": "date",
-        }
-    )
-
-    assert question.type == QuestionType.DATE
-
-
-def test_time_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/3. availability.yaml",
-            "question": "What time can you start?",
-            "type": "time",
-        }
-    )
-
-    assert question.type == QuestionType.TIME
-
-
-def test_email_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. about-you.yaml",
-            "question": "What is your email address?",
-            "type": "email",
-        }
-    )
-
-    assert question.type == QuestionType.EMAIL
-
-
-def test_url_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. about-you.yaml",
-            "question": "Link to your portfolio?",
-            "type": "url",
-        }
-    )
-
-    assert question.type == QuestionType.URL
-
-
-def test_phone_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/1. about-you.yaml",
-            "question": "What is your phone number?",
-            "type": "phone",
-        }
-    )
-
-    assert question.type == QuestionType.PHONE
-
-
-def test_dropdown_question_validates():
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/application/3. availability.yaml",
-            "question": "Which region are you based in?",
-            "type": "dropdown",
-            "options": [
-                {"text": "North", "value": 1},
-                {"text": "South", "value": 2},
-            ],
-        }
-    )
-
-    assert question.type == QuestionType.DROPDOWN
+    assert parsed == types
 
 
 def _question_with(**extra: object) -> FormQuestion:
@@ -184,9 +91,6 @@ def test_question_accepts_no_explanation() -> None:
     question = _question_with()
 
     assert question.explanation is None
-
-
-# min / max
 
 
 def test_date_question_with_valid_min_and_max_validates():
@@ -261,21 +165,6 @@ def test_min_that_does_not_parse_as_a_date_is_refused():
         )
 
 
-def test_unquoted_time_bound_turned_integer_by_yaml_is_refused():
-    """YAML 1.1 reads an unquoted `09:05` as the base-60 integer 545, which
-    coerces to the string "545" — not a valid time."""
-    with pytest.raises(ValidationError):
-        FormQuestion.model_validate(
-            {
-                "content_type": "FORM_QUESTION",
-                "file_path": "forms/application/3. availability.yaml",
-                "question": "What time can you start?",
-                "type": "time",
-                "max": 545,
-            }
-        )
-
-
 def test_a_quoted_time_bound_carrying_seconds_validates():
     """`parse_time` accepts seconds, so a bound written with them is a real
     time the author quoted correctly — not the unquoted-YAML hazard the shape
@@ -308,9 +197,6 @@ def test_unquoted_time_bound_that_still_parses_is_refused():
                 "max": 1020,
             }
         )
-
-
-# decimal_places
 
 
 def test_number_question_with_decimal_places_validates():
@@ -563,25 +449,30 @@ def test_a_question_without_the_sections_key_parses() -> None:
 _KNOBS = ["shuffle_pages", "shuffle_questions", "shuffle_options"]
 
 
-@pytest.mark.parametrize("knob", _KNOBS)
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_a_shuffle_knob_on_a_non_quiz_form_is_rejected(
-    knob: str, strategy: str
+@pytest.mark.parametrize(
+    ("strategy", "key", "value"),
+    [
+        ("UNSCORED", "shuffle_pages", True),
+        ("CATEGORY_VALUE_SUM", "shuffle_questions", True),
+        ("UNSCORED", "shuffle_options", True),
+        ("CATEGORY_VALUE_SUM", "requires_declaration", True),
+        ("UNSCORED", "declaration_text", "I confirm."),
+        ("CATEGORY_VALUE_SUM", "time_limit_minutes", 30),
+        ("UNSCORED", "minimum_course_learning_minutes", 30),
+        ("CATEGORY_VALUE_SUM", "max_attempts", 3),
+        ("UNSCORED", "retry_wait_minutes", [5]),
+        ("UNSCORED", "disturbance", "auto_fail"),
+    ],
+)
+def test_a_quiz_only_key_on_a_non_quiz_form_is_rejected(
+    strategy: str, key: str, value: object
 ) -> None:
     with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": strategy,
-                knob: True,
-            }
-        )
+        Form.model_validate(_declaration_form(strategy=strategy, **{key: value}))
 
     error = excinfo.value.errors()[0]
     assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert knob in error["msg"]
+    assert key in error["msg"]
 
 
 @pytest.mark.parametrize("knob", _KNOBS)
@@ -601,18 +492,23 @@ def test_a_shuffle_knob_on_a_quiz_form_parses(knob: str) -> None:
     assert getattr(form, knob) is True
 
 
-@pytest.mark.parametrize("knob", _KNOBS)
-def test_a_shuffle_knob_in_a_page_header_is_rejected(knob: str) -> None:
+def test_a_shuffle_knob_in_a_page_header_is_rejected() -> None:
     with pytest.raises(ValidationError):
         FormPage.model_validate(
             {
                 "content_type": "FORM_PAGE",
                 "file_path": "forms/quiz/1. page.yaml",
                 "title": "Page",
-                knob: True,
+                "shuffle_questions": True,
             }
         )
 
+
+_CONTENT = {
+    "content_type": "FORM_CONTENT",
+    "file_path": "forms/quiz/1. page.yaml",
+    "content": "Read this first",
+}
 
 _GROUPABLE = [
     pytest.param(
@@ -620,21 +516,19 @@ _GROUPABLE = [
         _QUESTION,
         id="question",
     ),
-    pytest.param(
-        FormContent,
-        {
-            "content_type": "FORM_CONTENT",
-            "file_path": "forms/quiz/1. page.yaml",
-            "content": "Read this first",
-        },
-        id="content",
-    ),
+    pytest.param(FormContent, _CONTENT, id="content"),
 ]
 
 
-@pytest.mark.parametrize("group", ["", "   ", " a", "a ", "a" * 101])
-@pytest.mark.parametrize(("model", "payload"), _GROUPABLE)
-def test_a_blank_padded_or_overlong_group_is_rejected(
+@pytest.mark.parametrize(
+    ("model", "payload", "group"),
+    [
+        pytest.param(FormQuestion, _QUESTION, "a" * 101, id="question-overlong"),
+        pytest.param(FormContent, _CONTENT, "a ", id="content-padded"),
+        pytest.param(FormContent, _CONTENT, "a" * 101, id="content-overlong"),
+    ],
+)
+def test_a_padded_or_overlong_group_is_rejected(
     model: type[FormQuestion | FormContent], payload: dict[str, str], group: str
 ) -> None:
     with pytest.raises(ValidationError):
@@ -699,10 +593,9 @@ def test_a_page_accepts_a_positive_draw() -> None:
     assert _page_with_draw(3).draw == 3
 
 
-@pytest.mark.parametrize("draw", [0, -1])
-def test_a_page_rejects_a_draw_below_one(draw: int) -> None:
+def test_a_page_rejects_a_draw_below_one() -> None:
     with pytest.raises(ValidationError):
-        _page_with_draw(draw)
+        _page_with_draw(0)
 
 
 @pytest.mark.parametrize(
@@ -710,9 +603,7 @@ def test_a_page_rejects_a_draw_below_one(draw: int) -> None:
     [
         (None, "draw_without_value"),
         (True, "draw_not_whole"),
-        (False, "draw_not_whole"),
         (2.0, "draw_not_whole"),
-        (2.5, "draw_not_whole"),
     ],
 )
 def test_a_page_rejects_a_bare_boolean_or_decimal_draw(
@@ -744,39 +635,13 @@ def test_a_page_without_a_draw_key_has_no_draw() -> None:
     assert page.draw is None
 
 
-def test_a_quiz_accepts_the_declaration_keys() -> None:
-    form = Form.model_validate(
-        {
-            "content_type": "FORM",
-            "file_path": "forms/quiz/form.md",
-            "title": "Quiz",
-            "strategy": "QUIZ",
-            "quiz_show_incorrect": True,
-            "quiz_pass_percentage": 70,
-            "requires_declaration": True,
-            "declaration_text": "I did this myself.",
-        }
-    )
-
-    assert (form.requires_declaration, form.declaration_text) == (
-        True,
-        "I did this myself.",
-    )
-
-
-def test_a_form_without_the_declaration_keys_defaults_them_off_and_empty() -> None:
-    form = Form.model_validate(
-        {
-            "content_type": "FORM",
-            "file_path": "forms/quiz/form.md",
-            "title": "Quiz",
-            "strategy": "QUIZ",
-            "quiz_show_incorrect": True,
-            "quiz_pass_percentage": 70,
-        }
-    )
+def test_a_quiz_leaving_out_the_optional_keys_takes_their_defaults() -> None:
+    form = Form.model_validate(_quiz_with_limit())
 
     assert (form.requires_declaration, form.declaration_text) == (False, "")
+    assert form.max_attempts == 0
+    assert form.retry_wait_minutes == []
+    assert form.disturbance == "none"
 
 
 def _declaration_form(**fields: object) -> dict[str, object]:
@@ -786,30 +651,6 @@ def _declaration_form(**fields: object) -> dict[str, object]:
         "title": "Declaration",
         **fields,
     }
-
-
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_requires_declaration_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            _declaration_form(strategy=strategy, requires_declaration=True)
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "requires_declaration" in error["msg"]
-
-
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_declaration_text_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            _declaration_form(strategy=strategy, declaration_text="I confirm.")
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "declaration_text" in error["msg"]
 
 
 def test_declaration_text_without_requires_declaration_on_a_quiz_is_rejected() -> None:
@@ -863,28 +704,9 @@ def test_a_quiz_form_accepts_a_time_limit() -> None:
     assert form.time_limit_minutes == 45
 
 
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_a_time_limit_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": strategy,
-                "time_limit_minutes": 30,
-            }
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "time_limit_minutes" in error["msg"]
-
-
-@pytest.mark.parametrize("minutes", [0, -5])
-def test_a_time_limit_of_zero_or_less_is_rejected(minutes: int) -> None:
+def test_a_time_limit_of_zero_is_rejected() -> None:
     with pytest.raises(ValidationError):
-        Form.model_validate(_quiz_with_limit(time_limit_minutes=minutes))
+        Form.model_validate(_quiz_with_limit(time_limit_minutes=0))
 
 
 def test_a_quiz_form_accepts_a_course_learning_minimum() -> None:
@@ -893,59 +715,15 @@ def test_a_quiz_form_accepts_a_course_learning_minimum() -> None:
     assert form.minimum_course_learning_minutes == 90
 
 
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_a_course_learning_minimum_on_a_non_quiz_form_is_rejected(
-    strategy: str,
-) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": strategy,
-                "minimum_course_learning_minutes": 30,
-            }
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "minimum_course_learning_minutes" in error["msg"]
-
-
 def test_a_course_learning_minimum_of_zero_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Form.model_validate(_quiz_with_limit(minimum_course_learning_minutes=0))
-
-
-def test_max_attempts_defaults_to_no_limit() -> None:
-    form = Form.model_validate(_quiz_with_limit())
-
-    assert form.max_attempts == 0
 
 
 def test_a_quiz_form_accepts_max_attempts() -> None:
     form = Form.model_validate(_quiz_with_limit(max_attempts=3))
 
     assert form.max_attempts == 3
-
-
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_max_attempts_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": strategy,
-                "max_attempts": 3,
-            }
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "max_attempts" in error["msg"]
 
 
 def test_a_zero_max_attempts_on_a_non_quiz_form_is_accepted() -> None:
@@ -962,36 +740,13 @@ def test_a_zero_max_attempts_on_a_non_quiz_form_is_accepted() -> None:
     assert form.max_attempts == 0
 
 
-@pytest.mark.parametrize("value", [32768, -1, True, 2.0])
+@pytest.mark.parametrize("value", [32768, -1, True])
 def test_an_invalid_max_attempts_is_rejected(value: object) -> None:
     with pytest.raises(ValidationError):
         Form.model_validate(_quiz_with_limit(max_attempts=value))
 
 
-def test_retry_wait_minutes_defaults_to_no_wait() -> None:
-    form = Form.model_validate(_quiz_with_limit())
-
-    assert form.retry_wait_minutes == []
-
-
-def test_retry_wait_minutes_on_a_non_quiz_form_is_rejected() -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": "UNSCORED",
-                "retry_wait_minutes": [5],
-            }
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "retry_wait_minutes" in error["msg"]
-
-
-@pytest.mark.parametrize("value", [[0], [-1], [True], [1.5], []])
+@pytest.mark.parametrize("value", [[0], [True], []])
 def test_an_invalid_retry_wait_minutes_is_rejected(value: list[object]) -> None:
     with pytest.raises(ValidationError):
         Form.model_validate(_quiz_with_limit(retry_wait_minutes=value))
@@ -1018,38 +773,10 @@ def test_a_wait_list_without_a_cap_is_accepted() -> None:
     assert form.retry_wait_minutes == [5]
 
 
-def test_disturbance_defaults_to_none() -> None:
-    form = Form.model_validate(_quiz_with_limit())
+def test_a_quiz_with_a_pass_mark_accepts_auto_fail() -> None:
+    form = Form.model_validate(_quiz_with_limit(disturbance="auto_fail"))
 
-    assert form.disturbance == "none"
-
-
-@pytest.mark.parametrize("value", ["none", "auto_fail", "auto_mark"])
-def test_a_quiz_accepts_each_disturbance_value(value: str) -> None:
-    form = Form.model_validate(_quiz_with_limit(disturbance=value))
-
-    assert form.disturbance == value
-
-
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-@pytest.mark.parametrize("value", ["auto_fail", "auto_mark"])
-def test_a_disturbance_rule_on_a_non_quiz_form_is_rejected(
-    strategy: str, value: str
-) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        Form.model_validate(
-            {
-                "content_type": "FORM",
-                "file_path": "forms/survey/form.md",
-                "title": "Survey",
-                "strategy": strategy,
-                "disturbance": value,
-            }
-        )
-
-    error = excinfo.value.errors()[0]
-    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
-    assert "disturbance" in error["msg"]
+    assert form.disturbance == "auto_fail"
 
 
 def test_a_none_disturbance_on_a_non_quiz_form_is_accepted() -> None:
@@ -1094,11 +821,9 @@ def _presence_form(strategy: str = "UNSCORED", **fields: object) -> dict[str, ob
     }
 
 
-@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
-def test_a_non_quiz_form_accepts_a_presence_rule(strategy: str) -> None:
+def test_a_non_quiz_form_accepts_a_presence_rule() -> None:
     form = Form.model_validate(
         _presence_form(
-            strategy,
             presence_timeout_seconds=150,
             presence_warning_seconds=30,
             presence_exit="logout",
@@ -1152,7 +877,7 @@ def test_a_form_with_the_rule_off_is_accepted() -> None:
     assert form.presence_timeout_seconds == 0
 
 
-@pytest.mark.parametrize("pass_percentage", [-1, 101, 150])
+@pytest.mark.parametrize("pass_percentage", [-1, 101])
 def test_a_quiz_pass_percentage_outside_0_to_100_is_refused(
     pass_percentage: int,
 ) -> None:

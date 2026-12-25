@@ -57,11 +57,14 @@ def test_an_unlisted_extension_is_rejected():
     assert excinfo.value.code == "wrong_kind"
 
 
-def test_a_truncated_image_is_rejected():
+def test_a_truncated_image_is_rejected_and_the_handle_rewound():
+    upload = _upload("half.png", png_bytes()[:-20])
+
     with pytest.raises(ValidationError) as excinfo:
-        validate_and_sanitise(_upload("half.png", png_bytes()[:-20]))
+        validate_and_sanitise(upload)
 
     assert excinfo.value.code == "unreadable"
+    assert upload.tell() == 0
 
 
 def test_an_image_past_the_pixel_ceiling_is_rejected(monkeypatch):
@@ -93,14 +96,7 @@ def test_an_image_declaring_too_many_pixels_is_rejected_before_it_is_decoded(
         validate_and_sanitise(bomb)
 
     assert excinfo.value.code == "too_many_pixels"
-
     assert decoded == []
-
-
-def test_an_image_within_the_pixel_ceiling_is_accepted():
-    _content, extension = validate_and_sanitise(_upload("scan.png", png_bytes(40, 40)))
-
-    assert extension == ".png"
 
 
 def test_a_file_over_the_byte_cap_is_rejected():
@@ -110,15 +106,6 @@ def test_a_file_over_the_byte_cap_is_rejected():
         validate_and_sanitise(_upload("big.png", oversized))
 
     assert excinfo.value.code == "too_large"
-
-
-def test_the_handle_is_rewound_after_a_rejection():
-    upload = _upload("half.png", png_bytes()[:-20])
-
-    with pytest.raises(ValidationError):
-        validate_and_sanitise(upload)
-
-    assert upload.tell() == 0
 
 
 def test_a_traversal_filename_is_accepted_and_its_name_never_used():

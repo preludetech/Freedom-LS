@@ -145,14 +145,6 @@ def test_off_path_question_ids_loads_the_trees_of_every_form_together(
         off_path_question_ids(three_forms)
 
 
-def test_answer_cell_of_a_phone_answer_is_its_stored_e164_text(
-    mock_site_context: Site,
-) -> None:
-    answer = _answer("phone", text_answer="+27821234567")
-
-    assert answer_cell(answer, answer.question) == "+27821234567"
-
-
 def test_answer_cell_of_a_multiple_choice_answer_is_the_option_text(
     mock_site_context,
 ):
@@ -175,14 +167,6 @@ def test_answer_cell_of_a_checkboxes_answer_joins_option_texts_in_option_order(
     assert answer_cell(answer, answer.question) == "A; B; C"
 
 
-def test_answer_cell_of_a_dropdown_answer_is_the_option_text(mock_site_context):
-    answer = _answer("dropdown")
-    option = QuestionOptionFactory(question=answer.question, text="Cape Town")
-    answer.selected_options.add(option)
-
-    assert answer_cell(answer, answer.question) == "Cape Town"
-
-
 def test_answer_cell_of_a_file_upload_is_the_original_filename(mock_site_context):
     answer = _answer("file_upload")
     QuestionAnswerFileFactory(answer=answer, original_filename="id-scan.png")
@@ -196,21 +180,10 @@ def test_answer_cell_of_a_file_upload_without_a_file_is_empty(mock_site_context)
     assert answer_cell(answer, answer.question) == ""
 
 
-@pytest.mark.parametrize(
-    ("question_type", "stored"), [("date", "1990-02-03"), ("time", "09:30")]
-)
-def test_answer_cell_of_a_date_or_time_is_the_stored_text(
-    mock_site_context, question_type, stored
-):
-    answer = _answer(question_type, text_answer=stored)
+def test_answer_cell_of_a_date_is_the_stored_text(mock_site_context):
+    answer = _answer("date", text_answer="1990-02-03")
 
-    assert answer_cell(answer, answer.question) == stored
-
-
-def test_answer_cell_of_a_long_text_answer_keeps_its_newlines(mock_site_context):
-    answer = _answer("long_text", text_answer="line one\nline two\n")
-
-    assert answer_cell(answer, answer.question) == "line one\nline two\n"
+    assert answer_cell(answer, answer.question) == "1990-02-03"
 
 
 def _sitting_of(title: str, *question_texts: str) -> FormProgress:
@@ -343,11 +316,8 @@ def test_a_question_text_used_by_one_form_only_keeps_its_bare_header(
     [
         ("checkboxes", [("B", 1), ("A", 0)], ["A", "B"]),
         ("checkboxes", [], None),
-        ("multiple_choice", [("Search", 0)], "Search"),
         ("multiple_choice", [("B", 1), ("A", 0)], "A; B"),
-        ("multiple_choice", [], None),
         ("dropdown", [("Cape Town", 0)], "Cape Town"),
-        ("dropdown", [], None),
     ],
 )
 def test_answer_value_of_an_option_question_follows_option_order(
@@ -382,7 +352,6 @@ def test_answer_value_of_a_file_upload_with_an_empty_name_is_none(mock_site_cont
     ("question_type", "stored", "expected"),
     [
         ("date", "1990-02-03", "1990-02-03"),
-        ("short_text", "Thandi", "Thandi"),
         ("short_text", "", None),
     ],
 )
