@@ -34,8 +34,21 @@ class TestBaseRoles:
         }
         assert set(BASE_ROLES.keys()) == expected
 
-    def test_site_admin_can_change_users(self) -> None:
-        assert "freedom_ls_accounts.change_user" in BASE_ROLES["site_admin"].permissions
+    def test_site_admin_cohort_admin_and_cohort_viewer_hold_their_core_permissions(
+        self,
+    ) -> None:
+        site_admin = BASE_ROLES["site_admin"].permissions
+
+        assert "freedom_ls_accounts.change_user" in site_admin
+        assert "freedom_ls_content_comments.triage_content_comments" in site_admin
+        assert (
+            "freedom_ls_learner_management.view_cohort"
+            in BASE_ROLES["cohort_admin"].permissions
+        )
+        assert (
+            "freedom_ls_learner_management.view_cohort"
+            in BASE_ROLES["cohort_viewer"].permissions
+        )
 
     def test_cohort_viewer_permissions_are_subset_of_cohort_admin_permissions(
         self,
@@ -45,29 +58,15 @@ class TestBaseRoles:
             BASE_ROLES["cohort_admin"].permissions
         )
 
-    def test_system_admin_has_no_permissions_yet(self) -> None:
-        """system_admin has no permissions (placeholder)."""
-        assert len(BASE_ROLES["system_admin"].permissions) == 0
-
-    def test_learner_has_no_permissions_yet(self) -> None:
-        """learner has no permissions (placeholder)."""
-        assert len(BASE_ROLES["learner"].permissions) == 0
-
-    def test_observer_has_no_permissions_yet(self) -> None:
-        """observer has no permissions (placeholder)."""
-        assert len(BASE_ROLES["observer"].permissions) == 0
+    def test_the_placeholder_roles_hold_no_permissions_yet(self) -> None:
+        assert BASE_ROLES["system_admin"].permissions == frozenset()
+        assert BASE_ROLES["learner"].permissions == frozenset()
+        assert BASE_ROLES["observer"].permissions == frozenset()
 
     def test_all_lti_roles_are_none(self) -> None:
         """All roles have lti_role=None (placeholder for future LTI implementation)."""
         for name, role in BASE_ROLES.items():
             assert role.lti_role is None, f"Role '{name}' has unexpected lti_role"
-
-    def test_cohort_admin_has_view_cohort(self) -> None:
-        """cohort_admin includes view_cohort permission."""
-        assert (
-            "freedom_ls_learner_management.view_cohort"
-            in BASE_ROLES["cohort_admin"].permissions
-        )
 
     @pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
     def test_admin_roles_have_change_organisation_settings(self, role: str) -> None:
@@ -83,11 +82,6 @@ class TestBaseRoles:
             "freedom_ls_organisations.change_organisation_settings"
             not in BASE_ROLES["cohort_admin"].permissions
         )
-
-    def test_cohort_viewer_has_view_cohort(self) -> None:
-        """cohort_viewer includes view_cohort."""
-        cohort_viewer_perms = BASE_ROLES["cohort_viewer"].permissions
-        assert "freedom_ls_learner_management.view_cohort" in cohort_viewer_perms
 
     def test_site_admin_is_superset_of_cohort_admin(self) -> None:
         """site_admin permissions are a superset of cohort_admin permissions."""
@@ -112,11 +106,11 @@ def test_a_staff_viewer_role_holds_no_assign_permission(role: str) -> None:
     assert not [permission for permission in held if ".assign_" in permission]
 
 
-@pytest.mark.parametrize("codename", ["assign_cohort_admin", "assign_cohort_viewer"])
-def test_a_cohort_admin_may_grant_both_cohort_roles(codename: str) -> None:
+def test_a_cohort_admin_may_grant_both_cohort_roles() -> None:
     held = BASE_ROLES["cohort_admin"].permissions
 
-    assert f"freedom_ls_role_based_permissions.{codename}" in held
+    assert "freedom_ls_role_based_permissions.assign_cohort_admin" in held
+    assert "freedom_ls_role_based_permissions.assign_cohort_viewer" in held
 
 
 def test_only_the_question_bank_viewer_mark_moderator_and_content_maintainer_hold_the_view_course_questions_permission() -> (
@@ -160,24 +154,13 @@ def test_only_the_mark_moderator_holds_the_moderate_quiz_marks_permission() -> N
 
 
 @pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
-def test_admins_may_assign_the_mark_moderator_role(role: str) -> None:
+def test_admins_may_assign_the_mark_moderator_and_question_bank_viewer_roles(
+    role: str,
+) -> None:
     held = BASE_ROLES[role].permissions
 
     assert "freedom_ls_role_based_permissions.assign_mark_moderator" in held
-
-
-@pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
-def test_admins_may_grant_the_question_bank_viewer_role(role: str) -> None:
-    held = BASE_ROLES[role].permissions
-
     assert "freedom_ls_role_based_permissions.assign_question_bank_viewer" in held
-
-
-def test_the_deadline_permissions_are_in_the_registry() -> None:
-    assert {
-        "freedom_ls_deadlines.view_deadlines",
-        "freedom_ls_deadlines.change_deadlines",
-    } <= set(PERMISSIONS)
 
 
 @pytest.mark.parametrize(
@@ -196,6 +179,7 @@ def test_the_deadline_permissions_are_in_the_registry() -> None:
 def test_the_deadline_permissions_are_held_by_the_expected_roles(
     permission: str, holders: set[str]
 ) -> None:
+    assert permission in PERMISSIONS
     assert {
         key for key, role in BASE_ROLES.items() if permission in role.permissions
     } == holders
@@ -213,13 +197,6 @@ def test_the_content_maintainer_role_is_held_on_a_site_with_three_permissions() 
                 "freedom_ls_organisations.view_organisation",
             }
         ),
-    )
-
-
-def test_the_site_admin_role_holds_the_triage_content_comments_permission() -> None:
-    assert (
-        "freedom_ls_content_comments.triage_content_comments"
-        in BASE_ROLES["site_admin"].permissions
     )
 
 
