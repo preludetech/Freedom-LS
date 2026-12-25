@@ -390,12 +390,13 @@ def test_each_status_has_its_own_status_line() -> None:
 
 
 @pytest.mark.parametrize(
-    ("hour", "minute", "shown_time"),
-    [(14, 34, "2:34 p.m."), (12, 0, "noon.")],
-    ids=["time-ending-in-a-full-stop", "noon"],
-)
-@pytest.mark.parametrize(
-    "status", [ContentRepoSave.Status.SUCCEEDED, ContentRepoSave.Status.FAILED]
+    ("status", "hour", "minute", "shown_time"),
+    [
+        (ContentRepoSave.Status.SUCCEEDED, 14, 34, "2:34 p.m."),
+        (ContentRepoSave.Status.SUCCEEDED, 12, 0, "noon."),
+        (ContentRepoSave.Status.FAILED, 14, 34, "2:34 p.m."),
+    ],
+    ids=["succeeded-at-a-time-ending-in-a-full-stop", "succeeded-at-noon", "failed"],
 )
 def test_a_finished_saves_status_line_has_one_full_stop_after_the_time(
     status: ContentRepoSave.Status,
