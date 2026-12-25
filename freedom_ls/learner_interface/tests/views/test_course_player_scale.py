@@ -89,25 +89,19 @@ def _step(parts: int, topics_per_part: int) -> HttpResponse:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("parts", "topics_per_part"), [SHORT_COURSE, LONG_COURSE])
-def test_a_partial_step_stays_within_the_same_queries_on_any_course(
-    mock_site_context, django_assert_max_num_queries, parts: int, topics_per_part: int
+def test_a_partial_step_costs_the_same_on_a_long_course_as_on_a_short_one(
+    mock_site_context, django_assert_max_num_queries
 ) -> None:
-    client, headers, url = _step_client(parts, topics_per_part)
+    short_client, short_headers, short_url = _step_client(*SHORT_COURSE)
+    long_client, long_headers, long_url = _step_client(*LONG_COURSE)
 
     with django_assert_max_num_queries(STEP_QUERY_BUDGET):
-        response = client.get(url, headers=headers)
+        short = short_client.get(short_url, headers=short_headers)
+    with django_assert_max_num_queries(STEP_QUERY_BUDGET):
+        long = long_client.get(long_url, headers=long_headers)
 
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_a_partial_step_on_a_long_course_is_no_larger_than_on_a_short_one(
-    mock_site_context,
-) -> None:
-    short = _step(*SHORT_COURSE)
-    long = _step(*LONG_COURSE)
-
+    assert short.status_code == 200
+    assert long.status_code == 200
     assert len(long.content) - len(short.content) <= STEP_SIZE_GROWTH_BYTES
 
 

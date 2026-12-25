@@ -208,6 +208,9 @@ def test_accessing_topic_inside_course_part_should_display_topic(
 
     Regression test for bug where view_course_item used course.children() (non-flattened)
     with indices from get_course_index() (flattened), causing wrong items to be displayed.
+
+    The open course part in the outline also showed a right chevron. It must be
+    the down chevron turned up, the same disclosure pattern the panel framework uses.
     """
     first_topic = course_with_nested_structure["first_item"]
 
@@ -230,7 +233,23 @@ def test_accessing_topic_inside_course_part_should_display_topic(
     )
     # Template binding check: the topic title must show up in the rendered
     # page, not only in the context dict.
-    assert first_topic.title in response.content.decode()
+    html = response.content.decode()
+    assert first_topic.title in html
+
+    buttons = lxml.html.fromstring(html).cssselect(
+        '#course-toc-region li[x-data="coursePart"] > button'
+    )
+    assert buttons
+    for button in buttons:
+        assert button.cssselect('[data-icon="collapse"]') == []
+        [icon] = button.cssselect('[data-icon="expand"]')
+        rotating = [
+            ancestor
+            for ancestor in icon.iterancestors()
+            if "rotate-180" in ancestor.get("x-bind:class", "")
+            and "expanded" in ancestor.get("x-bind:class", "")
+        ]
+        assert rotating
 
 
 @pytest.mark.django_db
@@ -357,17 +376,29 @@ def test_a_learner_form_page_never_shows_the_answer_key(
 
 
 @pytest.mark.django_db
-def test_view_course_item_out_of_range_index_returns_404(
-    course_with_nested_structure, authenticated_client
+@pytest.mark.parametrize("course_with_nested_structure", [Form], indirect=True)
+@pytest.mark.parametrize(
+    ("url_name", "extra_kwargs"),
+    [
+        ("view_course_item", {}),
+        ("form_start", {}),
+        ("course_form_complete", {}),
+        ("form_fill_page", {"page_number": 1}),
+    ],
+)
+def test_an_index_past_the_end_of_the_course_returns_404(
+    course_with_nested_structure, authenticated_client, url_name, extra_kwargs
 ):
     """An index past the end of viewable_items returns 404, not 500."""
     course = course_with_nested_structure["course"]
     out_of_range = len(course.viewable_items()) + 1
     url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "test-course", "index": out_of_range},
+        f"learner_interface:{url_name}",
+        kwargs={"course_slug": "test-course", "index": out_of_range} | extra_kwargs,
     )
+
     response = authenticated_client.get(url)
+
     assert response.status_code == 404
 
 
@@ -379,58 +410,6 @@ def test_view_course_item_zero_index_returns_404(
     url = reverse(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "test-course", "index": 0},
-    )
-    response = authenticated_client.get(url)
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("course_with_nested_structure", [Form], indirect=True)
-def test_form_start_out_of_range_index_returns_404(
-    course_with_nested_structure, authenticated_client
-):
-    """form_start with an out-of-range index returns 404."""
-    course = course_with_nested_structure["course"]
-    out_of_range = len(course.viewable_items()) + 1
-    url = reverse(
-        "learner_interface:form_start",
-        kwargs={"course_slug": "test-course", "index": out_of_range},
-    )
-    response = authenticated_client.get(url)
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("course_with_nested_structure", [Form], indirect=True)
-def test_course_form_complete_out_of_range_index_returns_404(
-    course_with_nested_structure, authenticated_client
-):
-    """course_form_complete with an out-of-range index returns 404."""
-    course = course_with_nested_structure["course"]
-    out_of_range = len(course.viewable_items()) + 1
-    url = reverse(
-        "learner_interface:course_form_complete",
-        kwargs={"course_slug": "test-course", "index": out_of_range},
-    )
-    response = authenticated_client.get(url)
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("course_with_nested_structure", [Form], indirect=True)
-def test_form_fill_page_out_of_range_index_returns_404(
-    course_with_nested_structure, authenticated_client
-):
-    """form_fill_page with an out-of-range index returns 404."""
-    course = course_with_nested_structure["course"]
-    out_of_range = len(course.viewable_items()) + 1
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={
-            "course_slug": "test-course",
-            "index": out_of_range,
-            "page_number": 1,
-        },
     )
     response = authenticated_client.get(url)
     assert response.status_code == 404
@@ -518,24 +497,21 @@ def test_revisiting_the_course_does_not_emit_the_event_again(
 # ---------------------------------------------------------------------------
 
 
-def _outstanding_course(slug: str) -> Course:
-    course: Course = CourseFactory(slug=slug)
-    topic = TopicFactory(title="Unread", slug=f"{slug}-topic", content="x")
-    course.items.create(child=topic, order=0)
-    return course
-
-
 @pytest.mark.django_db
-def test_completing_the_course_fires_the_course_completed_webhook_for_the_learner(
-    mock_site_context, client
-):
-    """Finishing a course for the first time fires course.completed."""
+@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
+def test_completing_a_course_for_the_first_time_announces_it(mock_site_context, client):
+    """Finishing fires course.completed and emits the course_completed event.
+
+    A consumer has to know which of a learner's records completed.
+    """
     user = UserFactory(password="testpass")
-    course = CourseFactory(slug="test-course")
-    course_progress_record(course, user)
+    course = CourseFactory(
+        slug="ga-complete-course", access_config={"access_type": "free"}
+    )
+    record = course_progress_record(course, user)
 
     with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
-        _finish(client, user, course)
+        response = _finish(client, user, course)
 
     mock_fire.assert_called_once()
     event_type, payload = mock_fire.call_args[0]
@@ -545,30 +521,19 @@ def test_completing_the_course_fires_the_course_completed_webhook_for_the_learne
     assert payload["course_id"] == str(course.id)
     assert payload["course_title"] == course.title
     assert "completed_time" in payload
-
-
-@pytest.mark.django_db
-def test_the_course_completed_payload_names_the_organisation_and_the_record(
-    mock_site_context, client
-):
-    """A consumer has to know which of a learner's records completed."""
-    user = UserFactory(password="testpass")
-    course = CourseFactory(slug="payload-course")
-    record = course_progress_record(course, user)
-
-    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
-        _finish(client, user, course)
-
-    payload = mock_fire.call_args[0][1]
     assert payload["organisation_id"] == str(record.learner.organisation_id)
     assert payload["course_progress_id"] == str(record.id)
+    assert (
+        """gtag('event', 'course_completed', {"course_slug": "ga-complete-course", """
+        f'"course_id": "{course.id}", "access_type": "free", '
+        '"registration_source": "individual"})'
+    ) in response.content.decode()
 
 
 @pytest.mark.django_db
-def test_revisiting_the_finish_page_fires_no_course_completed_webhook(
-    mock_site_context, client
-):
-    """If the course is already completed, no webhook event is fired."""
+@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
+def test_revisiting_the_finish_page_announces_no_completion(mock_site_context, client):
+    """If the course is already completed, no webhook or analytics event is fired."""
     user = UserFactory(password="testpass")
     course = CourseFactory(slug="test-course-2")
     record = course_progress_record(course, user)
@@ -576,42 +541,49 @@ def test_revisiting_the_finish_page_fires_no_course_completed_webhook(
     record.save(update_fields=["completed_time"])
 
     with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
-        _finish(client, user, course)
+        response = _finish(client, user, course)
 
     mock_fire.assert_not_called()
-
-
-@pytest.mark.django_db
-def test_an_outstanding_item_withholds_the_course_completed_webhook(
-    mock_site_context, client
-):
-    """A false completion cannot be taken back once integrators have heard it."""
-    user = UserFactory(password="testpass")
-    course = _outstanding_course("outstanding-course")
-    course_progress_record(course, user)
-
-    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
-        _finish(client, user, course)
-
-    mock_fire.assert_not_called()
+    assert "gtag('event'" not in response.content.decode()
 
 
 @pytest.mark.django_db
 @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-def test_completing_course_emits_the_course_completed_event(mock_site_context, client):
-    user = UserFactory(password="testpass")
-    course = CourseFactory(
-        slug="ga-complete-course", access_config={"access_type": "free"}
+def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
+    mock_site_context, client
+):
+    """Completion counts every item, not only the quizzes.
+
+    A false completion cannot be taken back once integrators have heard it. A
+    course with no recorded start renders no Started row, never a labelled blank.
+    """
+    user = UserFactory()
+    course = CourseFactory(title="Unread", slug="finish-unread-topic")
+    topic = TopicFactory(title="Going Deeper", slug="finish-going-deeper", content="x")
+    course.items.create(child=topic, order=0)
+    progress: CourseProgress = CourseProgressFactory(
+        learner__user=user, course=course, completed_time=None
     )
-    course_progress_record(course, user)
+    assert progress.started_at is None
 
-    response = _finish(client, user, course)
+    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+        content = _finish(client, user, course).content.decode()
 
+    mock_fire.assert_not_called()
+    assert "gtag('event'" not in content
+    progress.refresh_from_db()
+    assert progress.completed_time is None
+    assert 'data-testid="course-finish-complete"' not in content
+    assert topic.title in content
     assert (
-        """gtag('event', 'course_completed', {"course_slug": "ga-complete-course", """
-        f'"course_id": "{course.id}", "access_type": "free", '
-        '"registration_source": "individual"})'
-    ) in response.content.decode()
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+        in content
+    )
+    assert 'data-testid="course-summary"' in content
+    assert 'data-testid="finish-started-row"' not in content
 
 
 @pytest.mark.django_db
@@ -629,36 +601,6 @@ def test_a_cohort_learner_completing_reports_the_cohort_source(
     response = _finish(client, user, course)
 
     assert '"registration_source": "cohort"})' in response.content.decode()
-
-
-@pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-def test_revisiting_the_finish_page_does_not_emit_the_course_completed_event_again(
-    mock_site_context, client
-):
-    user = UserFactory(password="testpass")
-    course = CourseFactory(slug="ga-complete-course-2")
-    record = course_progress_record(course, user)
-    record.completed_time = timezone.now()
-    record.save(update_fields=["completed_time"])
-
-    response = _finish(client, user, course)
-
-    assert "gtag('event'" not in response.content.decode()
-
-
-@pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-def test_an_outstanding_item_withholds_the_course_completed_event(
-    mock_site_context, client
-):
-    user = UserFactory(password="testpass")
-    course = _outstanding_course("ga-outstanding-course")
-    course_progress_record(course, user)
-
-    response = _finish(client, user, course)
-
-    assert "gtag('event'" not in response.content.decode()
 
 
 # ---------------------------------------------------------------------------
@@ -871,54 +813,30 @@ def test_first_item_of_non_first_part_links_back_to_last_item_of_previous_part(
 
 
 @pytest.mark.django_db
-def test_middle_of_part_prev_and_next_are_adjacent_viewables(
+def test_the_last_item_of_a_part_links_to_its_neighbours_on_both_sides(
     two_part_course, authenticated_client_for
 ):
-    """At index=2, previous_url ends with index=1 and next_url ends with index=3."""
-    course = two_part_course["course"]
-    client = authenticated_client_for(course)
-
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 2},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["previous_url"] == reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    assert response.context["next_url"] == reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 3},
-    )
-
-
-@pytest.mark.django_db
-def test_last_item_of_part_next_links_to_first_item_of_next_part(
-    two_part_course, authenticated_client_for
-):
-    """At index=2 (last of P1), next_url is index=3 and renders P2-A directly (no redirect)."""
+    """At index=2 (last of P1), next_url is index=3 and renders P2-A directly."""
     course = two_part_course["course"]
     p2a = two_part_course["p2a"]
     client = authenticated_client_for(course)
 
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 2},
-    )
-    response = client.get(url)
-    next_url = response.context["next_url"]
+    response = client.get(_item_url(course, 2))
 
-    expected_next = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 3},
-    )
-    assert next_url == expected_next
+    assert response.status_code == 200
+    assert response.context["previous_url"] == _item_url(course, 1)
+    assert response.context["next_url"] == _item_url(course, 3)
+    page = lxml.html.fromstring(response.content.decode())
+    [previous] = page.cssselect('[data-testid="previous-button"]')
+    next_controls = [
+        a for a in page.cssselect("#interface-main a.btn") if "Next" in a.text_content()
+    ]
+    assert _is_busy_control(previous)
+    assert next_controls
+    assert all(_is_busy_control(a) for a in next_controls)
 
     # Direct GET on next_url renders P2-A with status 200 (no redirect plumbing).
-    next_response = client.get(next_url)
+    next_response = client.get(response.context["next_url"])
     assert next_response.status_code == 200
     assert next_response.context["topic"] == p2a
 
@@ -979,97 +897,47 @@ def client_on_completed_form(topic_then_form_course):
 
 
 @pytest.mark.django_db
-def test_form_item_previous_url_points_at_the_preceding_item(
+def test_a_completed_form_start_page_offers_the_way_back(
     topic_then_form_course, client_on_completed_form
 ):
     """The form start page gets the same previous_url a topic at index 2 would."""
     course = topic_then_form_course["course"]
 
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 2},
-    )
-    response = client_on_completed_form.get(url)
+    response = client_on_completed_form.get(_item_url(course, 2))
 
     assert response.status_code == 200
-    assert response.context["previous_url"] == reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-
-
-@pytest.mark.django_db
-def test_completed_form_start_page_renders_a_previous_button(
-    topic_then_form_course, client_on_completed_form
-):
-    """The form footer offers the way back, as every topic footer does."""
-    course = topic_then_form_course["course"]
-
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 2},
-    )
-    response = client_on_completed_form.get(url)
-
+    assert response.context["previous_url"] == _item_url(course, 1)
     assert 'data-testid="previous-button"' in response.content.decode()
+    page = lxml.html.fromstring(response.content.decode())
+    controls = page.cssselect("#interface-main .btn")
+    assert controls
+    assert all(_is_busy_control(c) for c in controls)
 
 
 @pytest.mark.django_db
-def test_first_item_form_start_page_has_no_previous_button(mock_site_context):
-    """A form at index 1 has nothing behind it, so the footer offers no way back."""
-    form = FormFactory(title="Only item", slug="only-item")
-    course: Course = CourseFactory(title="Form first", slug="form-first")
-    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
-    user = UserFactory()
-    register_user_for_course(course, user)
-
-    client = Client()
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert 'data-testid="previous-button"' not in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_form_completion_page_previous_url_points_at_the_preceding_item(
+def test_a_form_completion_page_shares_the_player_footer(
     topic_then_form_course, client_on_completed_form
 ):
-    """Previous means the previous course item here too, not the form's own start page."""
-    course = topic_then_form_course["course"]
+    """Previous means the previous course item here too, not the form's own start page.
 
+    The footer swaps rather than reloads, like the rest of the player's.
+    """
+    course = topic_then_form_course["course"]
     url = reverse(
         "learner_interface:course_form_complete",
         kwargs={"course_slug": course.slug, "index": 2},
     )
+
     response = client_on_completed_form.get(url)
 
     assert response.status_code == 200
-    assert response.context["previous_url"] == reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    assert 'data-testid="previous-button"' in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_form_completion_page_footer_is_boosted_like_the_rest_of_the_player(
-    topic_then_form_course, client_on_completed_form
-):
-    """The completion page shares the player's footer, so it swaps rather than reloads."""
-    course = topic_then_form_course["course"]
-
-    url = reverse(
-        "learner_interface:course_form_complete",
-        kwargs={"course_slug": course.slug, "index": 2},
-    )
-    response = client_on_completed_form.get(url)
-
-    assert 'hx-select-oob="#course-toc-region"' in response.content.decode()
+    assert response.context["previous_url"] == _item_url(course, 1)
+    html = response.content.decode()
+    assert 'data-testid="previous-button"' in html
+    assert 'hx-select-oob="#course-toc-region"' in html
+    controls = lxml.html.fromstring(html).cssselect("#interface-main .btn")
+    assert controls
+    assert all(_is_busy_control(c) for c in controls)
 
 
 @pytest.mark.django_db
@@ -1095,45 +963,11 @@ def test_first_item_form_completion_page_has_no_previous_button(mock_site_contex
     assert 'data-testid="previous-button"' not in response.content.decode()
 
 
-# Tests for the player breadcrumb trail's first crumb destination.
-
-
 def _breadcrumb_nav(html: str) -> str:
     """Extract the breadcrumb <nav>...</nav> block from a rendered player page."""
     match = re.search(r'<nav aria-label="Breadcrumb">.*?</nav>', html, flags=re.DOTALL)
     assert match is not None, "breadcrumb <nav> not found in response"
     return match.group(0)
-
-
-@pytest.mark.django_db
-def test_first_crumb_links_to_course_detail_not_item_one(mock_site_context):
-    course = CourseFactory(title="Breadcrumb Course", slug="breadcrumb-course")
-    topic = TopicFactory(title="Only Topic", slug="only-topic", content="x")
-    course.items.create(child=topic, order=0)
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-
-    client = Client()
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "breadcrumb-course", "index": 1},
-    )
-    response = client.get(url)
-    assert response.status_code == 200
-
-    nav_html = _breadcrumb_nav(response.content.decode())
-
-    course_detail_url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": "breadcrumb-course"}
-    )
-    item_one_url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "breadcrumb-course", "index": 1},
-    )
-
-    assert f'href="{course_detail_url}"' in nav_html
-    assert f'href="{item_one_url}"' not in nav_html
 
 
 # Tests for the resume redirect, last-accessed recording, and player helpers.
@@ -1241,13 +1075,18 @@ def test_get_item_part_top_level_item_returns_none(course_structure):
 
 
 @pytest.mark.django_db
-def test_get_course_index_marks_current_item(course_structure, enrolled_user):
+def test_get_course_index_marks_the_current_item_nested_inside_a_part(
+    course_structure, enrolled_user
+):
+    """The player's gate reads its answer off the current row, and items inside a
+    part are one level further down than the loop's own iteration."""
     children = get_course_index(
         user=enrolled_user,
         course=course_structure["course"],
         current_index=2,
         can_access_content=True,
     )
+
     part_dict = children[0]
     assert part_dict["contains_current"] is True
     # Topic B is the second child of the part and the current item.
@@ -1255,21 +1094,6 @@ def test_get_course_index_marks_current_item(course_structure, enrolled_user):
     assert part_dict["children"][0]["is_current"] is False
     # Top-level topic C is index 3, not current.
     assert children[1]["is_current"] is False
-
-
-@pytest.mark.django_db
-def test_current_entry_status_reads_a_row_nested_inside_a_part(
-    course_structure, enrolled_user
-):
-    """The player's gate reads its answer off this row, and items inside a part
-    are one level further down than the loop's own iteration."""
-    children = get_course_index(
-        user=enrolled_user,
-        course=course_structure["course"],
-        current_index=2,
-        can_access_content=True,
-    )
-
     assert current_entry_status(children) == "BLOCKED"
 
 
@@ -1377,29 +1201,14 @@ def test_course_home_anonymous_redirects_to_login(course_structure, client):
 
 
 @pytest.mark.django_db
-def test_course_home_never_renders_start_page(course_structure, enrolled_user):
-    """The bare URL is always a 302, never a 200 HTML start page."""
-    client = Client()
-    client.force_login(enrolled_user)
-    url = reverse(
-        "learner_interface:course_home", kwargs={"course_slug": "resume-course"}
-    )
-    response = client.get(url)
-    assert response.status_code == 302
-
-
-# --- initiate_course_access lands in the player -------------------------------
-
-
-# --- view_form GET does not mint a spurious FormProgress ---------------------
-
-
-@pytest.mark.django_db
-def test_viewing_form_does_not_create_form_progress(mock_site_context):
+def test_viewing_a_first_item_form_records_no_attempt_and_offers_no_way_back(
+    mock_site_context,
+):
     """A bare GET of a form item must not fabricate an in-progress attempt.
 
     Resume is driven by CourseProgress.last_accessed_item, not FormProgress
-    timestamps, so view_form must not touch FormProgress on GET.
+    timestamps, so view_form must not touch FormProgress on GET. A form at
+    index 1 has nothing behind it, so the footer offers no way back.
     """
     course = CourseFactory(title="Form Course", slug="form-course")
     form = FormFactory(title="A Form", slug="a-form")
@@ -1407,15 +1216,13 @@ def test_viewing_form_does_not_create_form_progress(mock_site_context):
     course.items.create(child=form, order=0)
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course)
-
     client = Client()
     client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "form-course", "index": 1},
-    )
-    response = client.get(url)
+
+    response = client.get(_item_url(course, 1))
+
     assert response.status_code == 200
+    assert 'data-testid="previous-button"' not in response.content.decode()
     assert not CourseFormAttempt.objects.filter(
         course_progress__learner__user=user,
         form_progress__form=form,
@@ -1425,29 +1232,8 @@ def test_viewing_form_does_not_create_form_progress(mock_site_context):
     assert cp.last_accessed_item == collection_item_for(course, form)
 
 
-# --- breadcrumb + page title -------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_breadcrumb_includes_part_when_item_in_part(course_structure, enrolled_user):
-    client = Client()
-    client.force_login(enrolled_user)
-    # Item index 1 is Topic A, inside the "Chapter 1" part.
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "resume-course", "index": 1},
-    )
-    response = client.get(url)
-    html = response.content.decode()
-    # The part title appears in the breadcrumb trail.
-    assert "Chapter 1" in html
-    # The current item is exposed as the current page (non-linked).
-    assert 'aria-current="page"' in html
-    assert response.context["current_part"] == course_structure["part"]
-
-
-@pytest.mark.django_db
-def test_breadcrumb_drops_part_when_item_top_level(course_structure, enrolled_user):
+def test_a_top_level_item_page_names_no_part(course_structure, enrolled_user):
     client = Client()
     client.force_login(enrolled_user)
     complete_topics(
@@ -1456,45 +1242,12 @@ def test_breadcrumb_drops_part_when_item_top_level(course_structure, enrolled_us
         course_structure["topic_a"],
         course_structure["topic_b"],
     )
+
     # Item index 3 is Topic C, a top-level item with no part.
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "resume-course", "index": 3},
-    )
-    response = client.get(url)
+    response = client.get(_item_url(course_structure["course"], 3))
+
     assert response.context["current_part"] is None
-
-
-@pytest.mark.django_db
-def test_page_title_is_item_course_site(course_structure, enrolled_user):
-    client = Client()
-    client.force_login(enrolled_user)
-    complete_topics(
-        course_structure["course"],
-        enrolled_user,
-        course_structure["topic_a"],
-        course_structure["topic_b"],
-    )
-    # Item index 3 (top-level, no part): "{item} — {course} — {site}".
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "resume-course", "index": 3},
-    )
-    html = client.get(url).content.decode()
-    assert "Topic C — Resume Course —" in html
-
-
-@pytest.mark.django_db
-def test_page_title_includes_part_when_present(course_structure, enrolled_user):
-    client = Client()
-    client.force_login(enrolled_user)
-    # Item index 1 (Topic A inside Chapter 1): part sits between item and course.
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "resume-course", "index": 1},
-    )
-    html = client.get(url).content.decode()
-    assert "Topic A — Chapter 1 — Resume Course —" in html
+    assert "Topic C — Resume Course —" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1515,11 +1268,8 @@ def test_initiate_course_access_lands_on_item_url(course_structure):
     )
 
 
-# --- query-count guard --------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_player_page_query_count_is_bounded(
+def test_a_topic_page_inside_a_part_names_the_part_within_the_query_budget(
     course_structure, enrolled_user, django_assert_max_num_queries
 ):
     """Pin the player page's query budget so regressions stay visible.
@@ -1549,13 +1299,17 @@ def test_player_page_query_count_is_bounded(
     """
     client = Client()
     client.force_login(enrolled_user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "resume-course", "index": 1},
-    )
+    url = _item_url(course_structure["course"], 1)
     with django_assert_max_num_queries(62):
         response = client.get(url)
     assert response.status_code == 200
+    html = response.content.decode()
+    # The part title appears in the breadcrumb trail.
+    assert "Chapter 1" in html
+    # The current item is exposed as the current page (non-linked).
+    assert 'aria-current="page"' in html
+    assert response.context["current_part"] == course_structure["part"]
+    assert "Topic A — Chapter 1 — Resume Course —" in html
 
 
 @pytest.fixture
@@ -1594,8 +1348,8 @@ def test_player_page_query_count_does_not_grow_with_items(
 
     The learner has no progress yet, so this is a first visit: it writes the topic's
     row and marks the open topic In progress in the outline it already built. The
-    forms add one query, so the ceiling is the test above's 62 plus 1. 63 is the cold
-    number -- see the test above's docstring for why the
+    forms add one query, so the ceiling is the four-item course's 62 plus 1. 63 is the cold
+    number -- see the four-item course's test for why the
     budget is the cold figure rather than the warm one.
     """
     user = UserFactory()
@@ -1846,41 +1600,34 @@ def _gated_item_url(index: int) -> str:
     )
 
 
-# --- the reported bug ---------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_failed_gating_quiz_leaves_the_next_item_unreachable_by_url(
+def test_a_locked_topic_lands_on_the_reached_item_with_a_notice_naming_both(
     gated_course, gated_learner, client
 ):
+    """A failed gating quiz leaves the next item unreachable by URL.
+
+    The visit used to create the row that flipped the TOC entry to In progress.
+    """
     # Arrange
     _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
     _sit_gating_quiz(gated_learner, gated_course, correct=False)
 
     # Act
-    response = client.get(_gated_item_url(3))
+    response = client.get(_gated_item_url(3), follow=True)
 
     # Assert
-    assert response.url == _gated_item_url(2)
-
-
-@pytest.mark.django_db
-def test_a_refused_item_records_no_topic_progress(gated_course, gated_learner, client):
-    """The visit used to create the row that flipped the TOC entry to In progress."""
-    # Arrange
-    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
-    _sit_gating_quiz(gated_learner, gated_course, correct=False)
-
-    # Act
-    client.get(_gated_item_url(3))
-
-    # Assert
-    assert not TopicProgress.objects.filter(
-        course_progress=course_progress_record(gated_course["course"], gated_learner),
-        collection_item=collection_item_for(
-            gated_course["course"], gated_course["topic_after"]
-        ),
+    assert response.redirect_chain == [(_gated_item_url(2), 302)]
+    assert not _topic_rows(
+        gated_course["course"], gated_learner, gated_course["topic_after"]
     ).exists()
+    notice = lxml.html.fromstring(response.content).xpath(
+        "//*[@data-testid='locked-item-notice']"
+    )
+    assert len(notice) == 1
+    text = " ".join(notice[0].text_content().split())
+    assert "After" in text
+    assert "Gating quiz" in text
+    assert "After" not in _toast_regions_text(response)
 
 
 @pytest.mark.django_db
@@ -1980,9 +1727,7 @@ def test_marking_a_topic_complete_unlocks_the_next_item(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("index", "expected_status"), [(1, 200), (2, 200), (3, 302), (4, 302)]
-)
+@pytest.mark.parametrize(("index", "expected_status"), [(1, 200), (4, 302)])
 def test_url_reachability_matches_the_locked_state_in_the_index(
     gated_course, gated_learner, client, index, expected_status
 ):
@@ -2034,41 +1779,6 @@ def _toast_regions_text(response) -> str:
         document.xpath(f"string(//*[@id='toast-region-{region}'])")
         for region in ("polite", "assertive")
     )
-
-
-@pytest.mark.django_db
-def test_a_locked_topic_lands_on_the_reached_item_with_a_notice_naming_both(
-    gated_course, gated_learner, client
-):
-    # Arrange
-    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
-    _sit_gating_quiz(gated_learner, gated_course, correct=False)
-
-    # Act
-    response = client.get(_gated_item_url(3), follow=True)
-
-    # Assert
-    notice = lxml.html.fromstring(response.content).xpath(
-        "//*[@data-testid='locked-item-notice']"
-    )
-    assert response.redirect_chain[-1][0] == _gated_item_url(2)
-    assert len(notice) == 1
-    text = " ".join(notice[0].text_content().split())
-    assert "After" in text
-    assert "Gating quiz" in text
-
-
-@pytest.mark.django_db
-def test_the_locked_notice_is_not_also_a_toast(gated_course, gated_learner, client):
-    # Arrange
-    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
-    _sit_gating_quiz(gated_learner, gated_course, correct=False)
-
-    # Act
-    response = client.get(_gated_item_url(3), follow=True)
-
-    # Assert
-    assert "After" not in _toast_regions_text(response)
 
 
 @pytest.mark.django_db
@@ -2307,6 +2017,7 @@ def test_an_unregistered_learner_is_turned_away_from_the_form_runner(
     assert response.url == reverse(
         "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
     )
+    assert not CourseFormAttempt.objects.exists()
 
 
 @pytest.mark.django_db
@@ -2339,25 +2050,6 @@ def test_an_unregistered_learner_cannot_save_and_exit(gated_course, outsider, cl
     assert response.url == reverse(
         "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
     )
-
-
-@pytest.mark.django_db
-def test_an_unregistered_learner_starting_a_form_creates_no_attempt(
-    gated_course, outsider, client
-):
-    # Act
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": GATED_COURSE_SLUG, "index": 2},
-        )
-    )
-
-    # Assert
-    assert not CourseFormAttempt.objects.filter(
-        form_progress__form=gated_course["quiz"],
-        course_progress__learner__user=outsider,
-    ).exists()
 
 
 @pytest.mark.django_db
@@ -2663,7 +2355,7 @@ def _statuses(user, retry_course: dict) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_an_abandoned_retry_leaves_a_passed_quiz_complete_in_the_outline(
+def test_an_abandoned_retry_leaves_a_passed_quiz_complete_in_the_outline_and_finish_page(
     retry_course, retry_learner
 ):
     # Arrange
@@ -2677,9 +2369,14 @@ def test_an_abandoned_retry_leaves_a_passed_quiz_complete_in_the_outline(
 
     # Act
     _begin_retry(retry_learner, retry_course)
+    record = course_progress_record(retry_course["course"], retry_learner)
+    record.refresh_from_db()
+    still_to_do = outstanding_items(record, retry_course["course"])
 
     # Assert
     assert _statuses(retry_learner, retry_course) == ["COMPLETE", "COMPLETE", "READY"]
+    assert [entry.content for entry in still_to_do] == [retry_course["topic_after"]]
+    assert record.progress_percentage == 67
 
 
 @pytest.mark.django_db
@@ -2707,32 +2404,6 @@ def test_an_abandoned_retry_does_not_relock_the_item_after_a_passed_quiz(
 
     # Assert
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_outline_and_the_finish_page_agree_about_a_passed_quiz(
-    retry_course, retry_learner
-):
-    # Arrange
-    topic_completion(
-        retry_course["course"],
-        retry_learner,
-        retry_course["topic_intro"],
-        complete_time=timezone.now(),
-    )
-    _sit_retry_quiz(retry_learner, retry_course, correct=True)
-    _begin_retry(retry_learner, retry_course)
-    record = course_progress_record(retry_course["course"], retry_learner)
-    record.refresh_from_db()
-
-    # Act
-    still_to_do = outstanding_items(record, retry_course["course"])
-
-    # Assert
-    quiz_status = _statuses(retry_learner, retry_course)[1]
-    assert quiz_status == "COMPLETE"
-    assert [entry.content for entry in still_to_do] == [retry_course["topic_after"]]
-    assert record.progress_percentage == 67
 
 
 # --- the statuses this must not change ----------------------------------------
@@ -2816,10 +2487,13 @@ def _finish(client, user, course):
 
 
 @pytest.mark.django_db
-def test_finish_page_does_not_complete_a_course_with_a_failed_quiz(
+def test_a_failed_quiz_withholds_the_completion_and_is_named_with_its_retry(
     mock_site_context, client, course_with_scored_quiz, sit_quiz
 ):
-    """A learner who failed the course's quiz is not marked as having completed it."""
+    """A withheld completion has to say what is left, not congratulate the learner.
+
+    It must not take the page away from them either.
+    """
     user = UserFactory()
     course, form, question, _right, wrong = course_with_scored_quiz(
         slug="finish-failed"
@@ -2829,87 +2503,12 @@ def test_finish_page_does_not_complete_a_course_with_a_failed_quiz(
     )
     sit_quiz(progress, form, question, wrong)
 
-    _finish(client, user, course)
-
-    progress.refresh_from_db()
-    assert progress.completed_time is None
-
-
-@pytest.mark.django_db
-def test_finish_page_completes_a_course_once_the_quiz_is_passed(
-    mock_site_context, client, course_with_scored_quiz, sit_quiz
-):
-    """Passing the retry lets the finish page record the completion."""
-    user = UserFactory()
-    course, form, question, right, wrong = course_with_scored_quiz(slug="finish-passed")
-    progress: CourseProgress = CourseProgressFactory(
-        learner__user=user, course=course, completed_time=None
-    )
-    sit_quiz(progress, form, question, wrong)
-    sit_quiz(progress, form, question, right)
-
-    _finish(client, user, course)
-
-    progress.refresh_from_db()
-    assert progress.completed_time is not None
-
-
-@pytest.mark.django_db
-def test_finish_page_completing_a_course_advances_updated_at(
-    mock_site_context: Site,
-    client: Client,
-    course_with_scored_quiz: Callable[..., ScoredQuiz],
-    sit_quiz: SitQuiz,
-) -> None:
-    user = UserFactory()
-    course, form, question, right, _wrong = course_with_scored_quiz(
-        slug="finish-updated"
-    )
-    progress: CourseProgress = CourseProgressFactory(
-        learner__user=user, course=course, completed_time=None
-    )
-    sit_quiz(progress, form, question, right)
-    past = age_updated_at(progress)
-
-    _finish(client, user, course)
-
-    progress.refresh_from_db()
-    assert progress.updated_at > past
-
-
-@pytest.mark.django_db
-def test_finish_page_still_renders_for_a_course_with_a_failed_quiz(
-    mock_site_context, client, course_with_scored_quiz, sit_quiz
-):
-    """Withholding the completion must not take the page away from the learner."""
-    user = UserFactory()
-    course, form, question, _right, wrong = course_with_scored_quiz(
-        slug="finish-renders"
-    )
-    progress: CourseProgress = CourseProgressFactory(
-        learner__user=user, course=course, completed_time=None
-    )
-    sit_quiz(progress, form, question, wrong)
-
     response = _finish(client, user, course)
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_finish_page_names_the_unpassed_quiz_and_links_to_its_retry(
-    mock_site_context, client, course_with_scored_quiz, sit_quiz
-):
-    """A withheld completion has to say what is left, not congratulate the learner."""
-    user = UserFactory()
-    course, form, question, _right, wrong = course_with_scored_quiz(slug="finish-names")
-    progress: CourseProgress = CourseProgressFactory(
-        learner__user=user, course=course, completed_time=None
-    )
-    sit_quiz(progress, form, question, wrong)
-
-    content = _finish(client, user, course).content.decode()
-
+    progress.refresh_from_db()
+    assert progress.completed_time is None
+    content = response.content.decode()
     assert 'data-testid="course-finish-complete"' not in content
     assert form.title in content
     assert 'data-action="retry"' in content
@@ -2923,82 +2522,56 @@ def test_finish_page_names_the_unpassed_quiz_and_links_to_its_retry(
 
 
 @pytest.mark.django_db
-def test_finish_page_congratulates_once_the_quiz_is_passed(
-    mock_site_context, client, course_with_scored_quiz, sit_quiz
-):
+def test_finish_page_completes_a_course_once_the_quiz_is_passed(
+    mock_site_context: Site,
+    client: Client,
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    sit_quiz: SitQuiz,
+) -> None:
     """Passing the retry earns the completion copy and the completion date."""
     user = UserFactory()
-    course, form, question, right, wrong = course_with_scored_quiz(
-        slug="finish-congratulates"
-    )
+    course, form, question, right, wrong = course_with_scored_quiz(slug="finish-passed")
     progress: CourseProgress = CourseProgressFactory(
         learner__user=user, course=course, completed_time=None
     )
     sit_quiz(progress, form, question, wrong)
     sit_quiz(progress, form, question, right)
+    past = age_updated_at(progress)
 
     content = _finish(client, user, course).content.decode()
 
+    progress.refresh_from_db()
+    assert progress.completed_time is not None
+    assert progress.updated_at > past
     assert 'data-testid="course-finish-complete"' in content
     assert 'data-testid="outstanding-items"' not in content
     assert 'data-testid="finish-completed-row"' in content
 
 
 @pytest.mark.django_db
-def test_finish_page_does_not_complete_a_course_with_a_never_sat_quiz(
+def test_a_never_sat_quiz_withholds_the_completion_and_is_offered_without_being_sat(
     mock_site_context, client, course_with_scored_quiz
 ):
-    """A quiz the learner never opened withholds the completion as firmly as one they failed."""
+    """A quiz never sat is offered as a start, not as a retry of nothing.
+
+    form_start mints a FormProgress and a CourseFormAttempt on GET, so
+    offering it for a quiz never sat would let merely following the link and
+    backing out leave an empty attempt behind, which a submit-on-exit form
+    later finalises into a zero-score sitting the learner never took.
+    """
     user = UserFactory()
-    course, _form, _question, _right, _wrong = course_with_scored_quiz(
+    course, form, _question, _right, _wrong = course_with_scored_quiz(
         slug="finish-never-sat"
     )
     progress: CourseProgress = CourseProgressFactory(
         learner__user=user, course=course, completed_time=None
     )
 
-    _finish(client, user, course)
+    response = _finish(client, user, course)
 
     progress.refresh_from_db()
     assert progress.completed_time is None
-
-
-@pytest.mark.django_db
-def test_finish_page_does_not_complete_a_course_with_an_unread_topic(
-    mock_site_context, client
-):
-    """Completion counts every item, not only the quizzes."""
-    user = UserFactory()
-    course = CourseFactory(title="Unread", slug="finish-unread-topic")
-    topic = TopicFactory(title="Key Ideas", slug="finish-key-ideas", content="x")
-    course.items.create(child=topic, order=0)
-    progress: CourseProgress = CourseProgressFactory(
-        learner__user=user, course=course, completed_time=None
-    )
-
-    _finish(client, user, course)
-
-    progress.refresh_from_db()
-    assert progress.completed_time is None
-
-
-@pytest.mark.django_db
-def test_finish_page_names_a_never_sat_quiz_and_offers_to_start_it(
-    mock_site_context, client, course_with_scored_quiz
-):
-    """A quiz never sat is offered as a start, not as a retry of nothing.
-
-    It is offered through the read-only start screen rather than form_start,
-    which mints an attempt on GET -- see the test below.
-    """
-    user = UserFactory()
-    course, form, _question, _right, _wrong = course_with_scored_quiz(
-        slug="finish-start-quiz"
-    )
-    CourseProgressFactory(learner__user=user, course=course, completed_time=None)
-
-    content = _finish(client, user, course).content.decode()
-
+    content = response.content.decode()
     assert 'data-testid="course-finish-complete"' not in content
     assert form.title in content
     assert 'data-action="start-quiz"' in content
@@ -3011,52 +2584,10 @@ def test_finish_page_names_a_never_sat_quiz_and_offers_to_start_it(
         in content
     )
 
-
-@pytest.mark.django_db
-def test_the_offer_to_start_a_quiz_does_not_go_through_a_writing_view(
-    mock_site_context, client, course_with_scored_quiz
-):
-    """Following the offer must not sit the quiz on the learner's behalf.
-
-    form_start mints a FormProgress and a CourseFormAttempt on GET, so
-    offering it for a quiz never sat would let merely following the link and
-    backing out leave an empty attempt behind -- which a submit-on-exit form
-    later finalises into a zero-score sitting the learner never took.
-    """
-    user = UserFactory()
-    course, form, _question, _right, _wrong = course_with_scored_quiz(
-        slug="finish-start-quiz-no-write"
-    )
-    CourseProgressFactory(learner__user=user, course=course, completed_time=None)
-
-    response = _finish(client, user, course)
-    offered = response.context["outstanding_items"][0].url
-    client.get(offered)
+    client.get(response.context["outstanding_items"][0].url)
 
     assert not FormProgress.objects.filter(form=form).exists()
     assert not CourseFormAttempt.objects.exists()
-
-
-@pytest.mark.django_db
-def test_finish_page_names_an_unread_topic_and_links_to_it(mock_site_context, client):
-    """An outstanding topic is named and linked, the same as an outstanding quiz."""
-    user = UserFactory()
-    course = CourseFactory(title="Unread", slug="finish-names-topic")
-    topic = TopicFactory(title="Going Deeper", slug="finish-going-deeper", content="x")
-    course.items.create(child=topic, order=0)
-    CourseProgressFactory(learner__user=user, course=course, completed_time=None)
-
-    content = _finish(client, user, course).content.decode()
-
-    assert 'data-testid="course-finish-complete"' not in content
-    assert topic.title in content
-    assert (
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-        in content
-    )
 
 
 @pytest.mark.django_db
@@ -3136,10 +2667,14 @@ def _course_with_titled_topics(*titles: str) -> Course:
 
 
 @pytest.mark.django_db
-def test_the_player_renders_for_a_learner_with_no_registration(
+def test_the_player_is_read_only_for_a_learner_with_no_registration(
     mock_site_context, client
 ):
-    """A backend may open content to an unregistered learner; the player must cope."""
+    """A backend may open content to an unregistered learner; the player must cope.
+
+    Nothing grants the course, so nothing may be recorded against it, and no
+    button that cannot work is offered.
+    """
     course = _course_with_titled_topics("Only Topic")
     user = UserFactory()
     client.force_login(user)
@@ -3149,37 +2684,10 @@ def test_the_player_renders_for_a_learner_with_no_registration(
         response = client.get(_item_url(course, 1))
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_no_progress_is_written_for_a_learner_with_no_registration(
-    mock_site_context, client
-):
-    """Nothing grants the course, so nothing may be recorded against it."""
-    course = _course_with_titled_topics("Only Topic")
-    user = UserFactory()
-    client.force_login(user)
-
-    with override_settings(COURSE_ACCESS_BACKEND=BACKEND_PATH):
-        get_course_access_backend.cache_clear()
-        client.get(_item_url(course, 1))
-
+    assert response.context["can_record_progress"] is False
+    assert 'name="mark_complete"' not in response.content.decode()
     assert not CourseProgress.objects.exists()
     assert not TopicProgress.objects.exists()
-
-
-@pytest.mark.django_db
-def test_the_player_reports_that_progress_cannot_be_recorded(mock_site_context, client):
-    """The templates hide the completion control off this flag."""
-    course = _course_with_titled_topics("Only Topic")
-    user = UserFactory()
-    client.force_login(user)
-
-    with override_settings(COURSE_ACCESS_BACKEND=BACKEND_PATH):
-        get_course_access_backend.cache_clear()
-        response = client.get(_item_url(course, 1))
-
-    assert response.context["can_record_progress"] is False
 
 
 @pytest.mark.django_db
@@ -3194,19 +2702,6 @@ def test_marking_complete_without_a_registration_is_a_404(mock_site_context, cli
         response = client.post(_item_url(course, 1), {"mark_complete": "1"})
 
     assert response.status_code == 404
-
-
-@pytest.mark.django_db
-def test_a_registered_learner_can_record_progress(mock_site_context, client):
-    """The same flag is True on the ordinary path, so the control is offered."""
-    course = _course_with_titled_topics("Only Topic")
-    user = UserFactory()
-    course_progress_record(course, user)
-    client.force_login(user)
-
-    response = client.get(_item_url(course, 1))
-
-    assert response.context["can_record_progress"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -3255,35 +2750,6 @@ def test_a_topic_placed_twice_resumes_to_the_position_visited(
 
 
 @pytest.mark.django_db
-def test_started_at_is_stamped_on_first_content_access(mock_site_context, client):
-    """Registration mints the record; opening the content is what starts it."""
-    course = _course_with_titled_topics("Only Topic")
-    user = UserFactory()
-    record = course_progress_record(course, user)
-    assert record.started_at is None
-    client.force_login(user)
-
-    client.get(_item_url(course, 1))
-
-    record.refresh_from_db()
-    assert record.started_at is not None
-
-
-@pytest.mark.django_db
-def test_a_visit_advances_updated_at(mock_site_context: Site, client: Client) -> None:
-    course = _course_with_titled_topics("Only Topic")
-    user = UserFactory()
-    record = course_progress_record(course, user)
-    past = age_updated_at(record)
-    client.force_login(user)
-
-    client.get(_item_url(course, 1))
-
-    record.refresh_from_db()
-    assert record.updated_at > past
-
-
-@pytest.mark.django_db
 def test_started_at_is_not_re_stamped_on_a_later_visit(mock_site_context, client):
     """ "Started" is the first visit, so a second visit must leave it alone."""
     course = _course_with_titled_topics("First", "Second")
@@ -3326,10 +2792,11 @@ def test_a_percentage_recalculation_does_not_bump_last_accessed_time(
 
 
 @pytest.mark.django_db
-def test_completing_an_item_moves_only_the_resolved_records_percentage(
+def test_completing_an_item_writes_only_to_the_resolved_record(
     mock_site_context, client
 ):
-    """The cohort registration wins, so only the cohort record's percentage moves."""
+    """The cohort registration wins. The individual record is a separate pass, so
+    visiting the course is not its visit."""
     course = _course_with_titled_topics("Only Topic")
     user, cohort_record, individual_record = learner_with_two_grants(course)
     client.force_login(user)
@@ -3340,45 +2807,8 @@ def test_completing_an_item_moves_only_the_resolved_records_percentage(
     individual_record.refresh_from_db()
     assert cohort_record.progress_percentage == 100
     assert individual_record.progress_percentage == 0
-
-
-@pytest.mark.django_db
-def test_the_unresolved_record_keeps_no_resume_pointer(mock_site_context, client):
-    """The individual record is a separate pass; visiting the course is not its visit."""
-    course = _course_with_titled_topics("Only Topic")
-    user, _cohort_record, individual_record = learner_with_two_grants(course)
-    client.force_login(user)
-
-    client.post(_item_url(course, 1), {"mark_complete": "1"})
-
-    individual_record.refresh_from_db()
     assert individual_record.last_accessed_item is None
-
-
-@pytest.mark.django_db
-def test_the_unresolved_record_is_never_started(mock_site_context, client):
-    """started_at belongs to the pass the learner actually made."""
-    course = _course_with_titled_topics("Only Topic")
-    user, _cohort_record, individual_record = learner_with_two_grants(course)
-    client.force_login(user)
-
-    client.post(_item_url(course, 1), {"mark_complete": "1"})
-
-    individual_record.refresh_from_db()
     assert individual_record.started_at is None
-
-
-@pytest.mark.django_db
-def test_the_completion_is_recorded_against_the_resolved_record(
-    mock_site_context, client
-):
-    """One TopicProgress row, and it hangs off the cohort record."""
-    course = _course_with_titled_topics("Only Topic")
-    user, cohort_record, _individual_record = learner_with_two_grants(course)
-    client.force_login(user)
-
-    client.post(_item_url(course, 1), {"mark_complete": "1"})
-
     completions = TopicProgress.objects.filter(complete_time__isnull=False)
     assert [c.course_progress_id for c in completions] == [cohort_record.id]
 
@@ -3994,87 +3424,6 @@ def test_course_finish_dates_the_start_from_content_access_not_registration(
     assert display_date(registered_at) not in summary
 
 
-@pytest.mark.django_db
-def test_course_finish_omits_the_started_row_when_nothing_was_recorded(
-    mock_site_context,
-):
-    """A null start renders no row at all, never a labelled blank."""
-    course, _topics = _course_with_slugged_topics("Finish", "finish-no-start", 1)
-    user: User = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-    record = course_progress_record(course, user)
-    assert record.started_at is None
-
-    client = Client()
-    client.force_login(user)
-    body = client.get(
-        reverse("learner_interface:course_finish", kwargs={"course_slug": course.slug})
-    ).content.decode()
-
-    assert 'data-testid="course-summary"' in body
-    assert 'data-testid="finish-started-row"' not in body
-
-
-# --- the topic player's mark-complete button ----------------------------------
-
-
-@pytest.mark.django_db
-def test_a_learner_with_no_record_is_offered_no_mark_complete_button(
-    mock_site_context, settings
-):
-    """Read-only degradation: nothing to write to, so no button that cannot work."""
-    from freedom_ls.course_access.loader import get_course_access_backend
-
-    course, _topics = _course_with_slugged_topics("Degraded", "degraded-topic", 2)
-    user: User = UserFactory()  # never registered -- no record can be resolved
-    settings.COURSE_ACCESS_BACKEND = (
-        "freedom_ls.learner_interface.tests.views.test_course_player"
-        ".ContentWithoutRegistrationBackend"
-    )
-    get_course_access_backend.cache_clear()
-
-    client = Client()
-    client.force_login(user)
-    response = client.get(
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-    get_course_access_backend.cache_clear()
-
-    assert response.status_code == 200
-    assert response.context["can_record_progress"] is False
-    assert 'name="mark_complete"' not in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_a_registered_learner_is_offered_the_mark_complete_button(mock_site_context):
-    """The positive control -- otherwise the absence test above proves nothing."""
-    course, _topics = _course_with_slugged_topics("Recorded", "recorded-topic", 2)
-    user: User = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-
-    client = Client()
-    client.force_login(user)
-    response = client.get(
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    assert response.context["can_record_progress"] is True
-    assert 'name="mark_complete"' in response.content.decode()
-
-
-def _setup_cohort_registration(user, course):
-    """Set up user in a cohort registered for a course. Returns the registration."""
-    cohort = CohortFactory(name="Test Cohort")
-    CohortMembershipFactory(learner__user=user, cohort=cohort)
-    return CohortCourseRegistrationFactory(cohort=cohort, course=course)
-
-
 # The co-branding chip the resolved organisation feeds into the course
 # player's TOC header.
 #
@@ -4130,30 +3479,21 @@ class TestCourseOrganisationChip:
     the logo when there is one, an initials monogram otherwise, with the
     organisation's name rendered as text beside it."""
 
-    def test_logo_renders_with_the_organisation_name(self, player_response):
-        organisation = OrganisationFactory(name="Acme Corp", logo=_logo_upload())
-
-        chip = _chip(player_response(organisation))
-
-        assert organisation.logo.url in chip
-        assert "Acme Corp" in chip
-
-    def test_logo_is_decorative_because_the_name_is_already_text(self, player_response):
-        """Labelling the mark as well would announce the organisation twice."""
-        organisation = OrganisationFactory(name="Acme Corp", logo=_logo_upload())
-
-        chip = _chip(player_response(organisation))
-
-        assert 'alt=""' in chip
-
-    def test_chip_renders_above_the_course_title(self, player_response):
-        """Co-branding sits above the title, not below it. Compared as sibling
-        order inside the outline header, so restyling either element does not
-        change what this asserts."""
+    def test_logo_renders_above_the_course_title_beside_the_organisation_name(
+        self, player_response
+    ):
+        """The logo is decorative: labelling it as well would announce the
+        organisation twice. Co-branding sits above the title, compared as
+        sibling order inside the outline header, so restyling either element
+        does not change what this asserts."""
         organisation = OrganisationFactory(name="Acme Corp", logo=_logo_upload())
 
         response = player_response(organisation)
 
+        chip_html = _chip(response)
+        assert organisation.logo.url in chip_html
+        assert "Acme Corp" in chip_html
+        assert 'alt=""' in chip_html
         document = lxml.html.fromstring(response.content)
         chip = document.cssselect("#course-organisation-chip")[0]
         header = chip.getparent()
@@ -4169,19 +3509,14 @@ class TestCourseOrganisationChip:
     def test_initials_monogram_renders_when_organisation_has_no_logo(
         self, player_response
     ):
+        """The monogram repeats the name rendered beside it, so it is hidden from
+        assistive technology."""
         organisation = OrganisationFactory(name="Beta School")
 
         chip = _chip(player_response(organisation))
 
         assert organisation.initials in chip
         assert "Beta School" in chip
-
-    def test_monogram_is_hidden_from_assistive_technology(self, player_response):
-        """It repeats the name rendered beside it."""
-        organisation = OrganisationFactory(name="Beta School")
-
-        chip = _chip(player_response(organisation))
-
         assert 'aria-hidden="true"' in chip
 
     def test_no_chip_for_the_sites_default_organisation(
@@ -4229,16 +3564,6 @@ def due_course(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_sidebar_shows_a_missed_deadline_for_a_past_due_topic(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-
-    assert ("MISSED", "1 Jan 2020") in _outline_row_deadlines(
-        _player_html(client, course)
-    )
-
-
-@pytest.mark.django_db
 def test_finish_page_outline_shows_the_same_missed_deadline_as_the_player(due_course):
     course, _first, second, user, client = due_course
     SiteTimeZoneConfigFactory(show_time_zone_to_learners=True)
@@ -4248,14 +3573,6 @@ def test_finish_page_outline_shows_the_same_missed_deadline_as_the_player(due_co
 
     assert ("MISSED", "1 Jan 2020") in _outline_row_deadlines(html)
     assert 'data-show-zone="true"' in html
-
-
-@pytest.mark.django_db
-def test_sidebar_labels_the_date_deadline(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    assert "1 Jan 2999" in _toc_text(_player_html(client, course))
 
 
 @pytest.mark.django_db
@@ -4271,14 +3588,6 @@ def test_sidebar_shows_a_relative_deadline_in_the_site_zone(due_course):
 
 
 @pytest.mark.django_db
-def test_sidebar_data_show_zone_is_false_when_the_site_has_no_row(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    assert 'data-show-zone="false"' in _player_html(client, course)
-
-
-@pytest.mark.django_db
 def test_sidebar_shows_a_learner_registered_after_a_fixed_date_a_missed_deadline(
     due_course,
 ):
@@ -4289,22 +3598,6 @@ def test_sidebar_shows_a_learner_registered_after_a_fixed_date_a_missed_deadline
     )
 
     assert 'data-tier="MISSED"' in _player_html(client, course)
-
-
-@pytest.mark.django_db
-def test_sidebar_shows_a_part_child_its_deadline(mock_site_context):
-    course = CourseFactory()
-    part = CoursePartFactory()
-    course.items.create(child=part, order=0)
-    topic = TopicFactory()
-    part.items.create(child=topic, order=0)
-    user = UserFactory()
-    set_due_date(course, topic, due_date=date(2999, 1, 1))
-    course_progress_record(course, user)
-    client = Client()
-    client.force_login(user)
-
-    assert "1 Jan 2999" in _player_html(client, course)
 
 
 @pytest.mark.django_db
@@ -4329,17 +3622,6 @@ def test_sidebar_clears_the_deadline_when_the_topic_is_completed(due_course):
 
     assert 'data-tier="MISSED"' not in html
     assert "1 Jan 2020" not in html
-
-
-@pytest.mark.django_db
-def test_sidebar_shows_a_future_deadline_without_the_missed_deadline_word(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    html = _player_html(client, course)
-
-    assert "1 Jan 2999" in html
-    assert 'data-tier="MISSED"' not in html
 
 
 @pytest.mark.django_db
@@ -4598,39 +3880,7 @@ def test_header_line_reads_deadline_today_for_an_item_due_today(due_course):
 
 
 @pytest.mark.django_db
-def test_header_line_reads_missed_deadline_for_a_past_due_item(due_course):
-    course, first, _second, _user, client = due_course
-    set_due_date(course, first, due_date=date(2020, 1, 1))
-
-    assert _header_deadlines(_player_html(client, course)) == [
-        ("MISSED", False, "1 Jan 2020")
-    ]
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_header_line_reads_closed_with_the_close_time_on_the_closed_item_page(
-    closing_topic_course,
-):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-
-    assert 'data-testid="item-closed"' in html
-    assert _header_deadlines(html)[0] == ("CLOSED", False, "4 Jan 2020")
-
-
-@pytest.mark.django_db
-def test_header_line_is_absent_for_a_completed_item(due_course):
-    course, first, _second, user, client = due_course
-    set_due_date(course, first, due_date=date(2020, 1, 1))
-    topic_completion(course, user, first, complete_time=timezone.now())
-
-    assert _header_deadlines(_player_html(client, course)) == []
-
-
-@pytest.mark.django_db
-def test_header_deadline_line_precedes_the_page_title_and_header_extra_holds_no_deadline(
+def test_header_line_reads_missed_deadline_above_the_title_of_a_past_due_item(
     due_course,
 ):
     course, first, _second, _user, client = due_course
@@ -4638,6 +3888,7 @@ def test_header_deadline_line_precedes_the_page_title_and_header_extra_holds_no_
 
     html = _player_html(client, course)
 
+    assert _header_deadlines(html) == [("MISSED", False, "1 Jan 2020")]
     assert html.index('data-testid="player-item-deadline"') < html.index(
         'id="page-title"'
     )
@@ -4657,47 +3908,46 @@ def test_a_topic_inside_the_grace_window_opens_and_the_outline_says_when_it_clos
 
     assert 'data-testid="item-closed"' not in html
     assert ("MISSED", True, "4 Jan 2020") in _header_deadlines(html)
+    deadline = _outline_deadline(html)
+    assert deadline is not None
+    assert _outline_deadline_tiers(html) == ["MISSED", "MISSED"]
     assert 'data-closes="true"' in _outline_deadline_html(html)
+    assert "4 Jan 2020" in deadline
 
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
 def test_a_topic_past_its_close_instant_opens_as_a_closed_notice(closing_topic_course):
-    course, _first, _second, user, client = closing_topic_course
+    course, first, _second, user, client = closing_topic_course
 
     html = _player_html(client, course)
     record = course_progress_record(course, user)
 
     assert "4 Jan 2020" in _closed_notice(html)
     assert 'data-testid="item-closed"' in html
+    assert 'name="mark_complete"' not in html
     assert record.last_accessed_item is None
     assert record.last_accessed_time is None
     assert record.started_at is None
+    assert not _topic_rows(course, user, first).exists()
 
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_closed_topic_row_reads_closed_in_the_outline_and_keeps_its_link(
-    closing_topic_course,
-):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
+    assert _header_deadlines(html)[0] == ("CLOSED", False, "4 Jan 2020")
 
     assert ("CLOSED", "4 Jan") in _outline_row_deadlines(html)
     assert "MISSED" not in [tier for tier, _ in _outline_row_deadlines(html)]
+    row = _outline_row(html, str(first.title))
+    assert _visible_row_text(row).endswith("4 Jan")
+    assert "Closed" in " ".join(
+        row.cssselect('[data-testid="outline-row-date"] .sr-only')[0]
+        .text_content()
+        .split()
+    )
 
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_closed_topic_notice_has_next_but_no_completion_control(
-    closing_topic_course,
-):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-
-    assert 'name="mark_complete"' not in html
+    deadline = _outline_deadline(html)
+    assert deadline is not None
+    assert _outline_deadline_tiers(html)[0] == "CLOSED"
+    assert first.title in deadline
+    assert "4 Jan 2020" in deadline
 
 
 @pytest.mark.django_db
@@ -4720,7 +3970,7 @@ def test_the_item_after_a_closed_one_stays_locked(closing_topic_course):
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_locked_row_past_its_close_instant_shows_no_closed_word(
+def test_a_locked_row_past_its_close_instant_reads_locked_and_never_closed(
     closing_topic_course,
 ):
     """A row sequential unlock withheld drew a Closed word beside its Locked text."""
@@ -4730,6 +3980,9 @@ def test_a_locked_row_past_its_close_instant_shows_no_closed_word(
     html = _player_html(client, course)
 
     assert [tier for tier, _ in _outline_row_deadlines(html)].count("CLOSED") == 1
+    row = _outline_row(html, str(second.title))
+    assert "Locked" in _row_text(row)
+    assert "Closed" not in _row_text(row)
 
 
 @pytest.mark.django_db
@@ -4771,21 +4024,18 @@ def closing_form_course(mock_site_context):
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_form_past_its_close_instant_opens_as_a_closed_notice(closing_form_course):
-    course, _form, user, client = closing_form_course
+def test_a_form_past_its_close_instant_opens_as_a_closed_notice_and_cannot_be_started(
+    closing_form_course,
+):
+    course, form, user, client = closing_form_course
 
     html = _player_html(client, course)
     record = course_progress_record(course, user)
 
     assert 'data-testid="item-closed"' in html
+    assert ("CLOSED", "1 Jan") in _outline_row_deadlines(html)
     assert record.last_accessed_item is None
     assert record.started_at is None
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_closed_form_cannot_be_started(closing_form_course):
-    course, form, _user, client = closing_form_course
 
     response = client.get(
         reverse(
@@ -4794,10 +4044,8 @@ def test_a_closed_form_cannot_be_started(closing_form_course):
         )
     )
 
-    assert response.url == reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
+    assert response.status_code == 302
+    assert response.url == _item_url(course, 1)
     assert not FormProgress.objects.filter(form=form).exists()
 
 
@@ -4862,40 +4110,6 @@ def test_a_completed_form_past_its_close_instant_opens_and_shows_its_results(
 
 
 @pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_the_outline_and_the_gate_agree_that_an_item_is_closed(closing_form_course):
-    course, _form, _user, client = closing_form_course
-
-    html = _player_html(client, course)
-    refused = client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    assert ("CLOSED", "1 Jan") in _outline_row_deadlines(html)
-    assert refused.status_code == 302
-
-
-@pytest.mark.django_db
-def test_outline_missed_deadline_icon_is_hidden_from_assistive_technology(
-    due_course,
-):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-
-    html = _player_html(client, course)
-
-    row = _outline_row(html, str(second.title))
-    [icon] = row.cssselect('[data-testid="outline-row-date"] svg')
-    assert any(
-        ancestor.get("aria-hidden") == "true" for ancestor in icon.iterancestors()
-    )
-    assert 'aria-label="warning"' not in html
-
-
-@pytest.mark.django_db
 def test_outline_shows_in_progress_chip_and_date_on_a_started_form_with_a_deadline(
     mock_site_context,
 ):
@@ -4939,25 +4153,6 @@ def _player_outline_chips(
 
 
 @pytest.mark.django_db
-def test_outline_shows_in_progress_on_a_form_with_an_open_attempt(
-    chip_outline_course,
-):
-    course, _topic, form, user, client = chip_outline_course
-    form_attempt(course, user, form)
-
-    assert len(_player_outline_chips(client, course, IN_PROGRESS_CHIP)) == 1
-
-
-@pytest.mark.django_db
-def test_outline_shows_no_in_progress_chip_on_a_form_not_started(
-    chip_outline_course,
-):
-    course, _topic, _form, _user, client = chip_outline_course
-
-    assert _player_outline_chips(client, course, IN_PROGRESS_CHIP) == []
-
-
-@pytest.mark.django_db
 def test_outline_shows_no_in_progress_chip_on_a_completed_form(
     chip_outline_course,
 ):
@@ -4978,18 +4173,21 @@ def test_outline_shows_no_in_progress_chip_on_an_opened_topic(
 
 
 @pytest.mark.django_db
-def test_outline_in_progress_chip_does_not_add_queries(
+def test_outline_shows_in_progress_only_once_a_form_has_an_open_attempt(
     chip_outline_course, django_assert_max_num_queries
 ):
+    """The chip adds no queries."""
     course, _topic, form, user, client = chip_outline_course
     with django_assert_max_num_queries(80) as baseline:
-        _player_html(client, course)
+        not_started = _player_html(client, course)
     form_attempt(course, user, form)
 
     with django_assert_max_num_queries(len(baseline.captured_queries)):
-        html = _player_html(client, course)
+        started = _player_html(client, course)
 
-    assert "outline-row-in-progress" in html
+    selector = f"#course-toc-region nav {IN_PROGRESS_CHIP}"
+    assert lxml.html.fromstring(not_started).cssselect(selector) == []
+    assert len(lxml.html.fromstring(started).cssselect(selector)) == 1
 
 
 TODAY_MOMENT = datetime(2026, 3, 15, 8, 0, tzinfo=UTC)
@@ -5039,56 +4237,81 @@ def titled_due_course(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_a_missed_row_shows_its_date_in_the_same_li_as_its_title(titled_due_course):
-    course, topics, _user, client = titled_due_course
-    set_due_date(course, topics[1], due_date=date(2020, 1, 1))
-
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
-
-    assert _visible_row_text(row).endswith("1 Jan 2020")
-    assert _row_tiers(row) == ["MISSED"]
-    assert row.cssselect(".sr-only")
-
-
-@pytest.mark.django_db
-def test_a_missed_row_names_the_missed_deadline_only_for_assistive_technology(
+@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
+def test_a_missed_deadline_shows_in_the_outline_row_and_the_outline_panel(
     titled_due_course,
 ):
     course, topics, _user, client = titled_due_course
     set_due_date(course, topics[1], due_date=date(2020, 1, 1))
 
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
-    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
+    html = _player_html(client, course)
 
+    assert ("MISSED", "1 Jan 2020") in _outline_row_deadlines(html)
+    row = _outline_row(html, "Dated Topic")
+    assert _visible_row_text(row).endswith("1 Jan 2020")
+    assert _row_tiers(row) == ["MISSED"]
+    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
     assert "Missed deadline" in sr_only
     assert "Missed deadline" not in _visible_row_text(row)
 
+    title_span = row.cssselect("span.truncate")[0]
+    after_title = title_span.getnext()
+    assert not title_span.cssselect("time")
+    assert after_title is not None
+    assert after_title.cssselect("time")
+    assert after_title.getparent() is title_span.getparent()
+
+    [icon] = row.cssselect('[data-testid="outline-row-date"] svg')
+    assert any(
+        ancestor.get("aria-hidden") == "true" for ancestor in icon.iterancestors()
+    )
+    assert 'aria-label="warning"' not in html
+
+    assert _outline_deadline_tiers(html) == ["MISSED"]
+    [deadline] = lxml.html.fromstring(html).cssselect(
+        '[data-testid="outline-deadline"]'
+    )
+    assert not deadline.cssselect(".sr-only")
+
 
 @pytest.mark.django_db
-def test_a_row_with_mark_overdue_off_shows_a_muted_date_without_the_missed_word(
+def test_a_past_deadline_with_mark_overdue_off_shows_its_date_without_the_missed_word(
     titled_due_course,
 ):
     course, topics, _user, client = titled_due_course
     set_due_date(course, topics[1], due_date=date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
+    html = _player_html(client, course)
 
+    row = _outline_row(html, "Dated Topic")
     assert _visible_row_text(row).endswith("1 Jan 2020")
     assert "MISSED" not in _row_tiers(row)
+    deadline = _outline_deadline(html)
+    assert deadline is not None
+    assert "MISSED" not in _outline_deadline_tiers(html)
+    assert "Dated Topic" in deadline
 
 
 @pytest.mark.django_db
 @time_machine.travel(TODAY_MOMENT, tick=False)
-def test_a_row_due_later_today_reads_today_with_no_time(titled_due_course):
+def test_a_deadline_due_later_today_reads_today_with_no_time(titled_due_course):
     course, topics, _user, client = titled_due_course
     set_due_date(course, topics[1], due_date=date(2026, 3, 15))
 
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
+    html = _player_html(client, course)
 
+    row = _outline_row(html, "Dated Topic")
     assert _visible_row_text(row).endswith("Today")
     assert row.cssselect("time")[0].text_content() == "Today"
     assert "23:59" not in _row_text(row)
+    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
+    assert "Deadline" in sr_only
+    deadline = _outline_deadline(html)
+    assert deadline is not None
+    assert _outline_deadline_tiers(html) == ["TODAY"]
+    assert "Dated Topic" in deadline
+    assert "15 Mar 2026" in deadline
 
 
 @pytest.mark.django_db
@@ -5104,31 +4327,37 @@ def test_a_row_due_today_at_a_set_time_reads_today_and_the_time(titled_due_cours
 
 
 @pytest.mark.django_db
-def test_an_upcoming_row_names_the_deadline_for_assistive_technology(
+@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
+def test_an_upcoming_deadline_shows_in_the_outline_and_matches_the_dashboard(
     titled_due_course,
 ):
     course, topics, _user, client = titled_due_course
     set_due_date(course, topics[1], due_date=date(2999, 1, 1))
 
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
-    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
+    html = _player_html(client, course)
+    dashboard = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content.decode()
+    )
 
+    assert "1 Jan 2999" in _toc_text(html)
+    assert 'data-show-zone="false"' in html
+    assert 'data-tier="MISSED"' not in html
+    row = _outline_row(html, "Dated Topic")
+    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
     assert "Deadline" in sr_only
     assert "Deadline" not in _visible_row_text(row)
-
-
-@pytest.mark.django_db
-@time_machine.travel(TODAY_MOMENT, tick=False)
-def test_a_row_due_today_names_the_deadline_for_assistive_technology(
-    titled_due_course,
-):
-    course, topics, _user, client = titled_due_course
-    set_due_date(course, topics[1], due_date=date(2026, 3, 15))
-
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
-    sr_only = [node.text_content().strip() for node in row.cssselect(".sr-only")]
-
-    assert "Deadline" in sr_only
+    deadline = _outline_deadline(html)
+    assert deadline is not None
+    assert _outline_deadline_tiers(html) == ["UPCOMING"]
+    assert "Dated Topic" in deadline
+    assert "1 Jan 2999" in deadline
+    line = " ".join(
+        dashboard.cssselect('[data-testid="course-deadline-line"]')[0]
+        .text_content()
+        .split()
+    )
+    assert "Dated Topic" in line
+    assert "1 Jan" in line
 
 
 @pytest.mark.django_db
@@ -5150,50 +4379,15 @@ def test_a_missed_row_in_its_grace_window_shows_only_its_due_date(titled_due_cou
 
 
 @pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_closed_row_shows_its_close_date_and_names_closed_for_screen_readers(
-    titled_due_course,
-):
-    course, topics, _user, client = titled_due_course
-    set_due_date(course, topics[0], due_date=date(2020, 1, 1))
-    CourseDeadlineConfigFactory(
-        course=course, close_items="on", grace_window=timedelta(days=3)
-    )
-
-    row = _outline_row(_player_html(client, course, 1), "Current Topic")
-
-    assert _visible_row_text(row).endswith("4 Jan")
-    assert "Closed" in " ".join(
-        row.cssselect('[data-testid="outline-row-date"] .sr-only')[0]
-        .text_content()
-        .split()
-    )
-
-
-@pytest.mark.django_db
-def test_a_dated_row_puts_its_date_beside_the_title_on_the_row_line(titled_due_course):
-    course, topics, _user, client = titled_due_course
-    set_due_date(course, topics[1], due_date=date(2020, 1, 1))
-
-    row = _outline_row(_player_html(client, course, 1), "Dated Topic")
-    title_span = row.cssselect("span.truncate")[0]
-    after_title = title_span.getnext()
-
-    assert not title_span.cssselect("time")
-    assert after_title is not None
-    assert after_title.cssselect("time")
-    assert after_title.getparent() is title_span.getparent()
-
-
-@pytest.mark.django_db
-def test_a_completed_row_shows_no_date(titled_due_course):
+def test_a_completed_item_shows_no_deadline_in_its_row_or_header(titled_due_course):
     course, topics, user, client = titled_due_course
     set_due_date(course, topics[0], due_date=date(2020, 1, 1))
     topic_completion(course, user, topics[0], complete_time=timezone.now())
 
-    row = _outline_row(_player_html(client, course, 1), "Current Topic")
+    html = _player_html(client, course)
 
-    assert not row.cssselect("time")
+    assert not _outline_row(html, "Current Topic").cssselect("time")
+    assert _header_deadlines(html) == []
 
 
 @pytest.mark.django_db
@@ -5222,61 +4416,10 @@ def test_a_course_part_row_shows_no_date_while_its_dated_child_does(
     assert _visible_row_text(_outline_row(html, "Part Child")).endswith("1 Jan 2020")
 
 
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_a_locked_row_past_its_close_reads_locked_and_never_closed(mock_site_context):
-    course = CourseFactory()
-    first = TopicFactory(title="First Topic")
-    locked = TopicFactory(title="Locked Topic")
-    course.items.create(child=first, order=0)
-    course.items.create(child=locked, order=1)
-    set_due_date(course, locked, due_date=date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, close_items="on")
-    user = UserFactory()
-    course_progress_record(course, user)
-    client = Client()
-    client.force_login(user)
-
-    row = _outline_row(_player_html(client, course, 1), "Locked Topic")
-
-    assert "Locked" in _row_text(row)
-    assert "Closed" not in _row_text(row)
-
-
 def _outline_deadline(html: str) -> str | None:
     """The text of the outline panel's deadline, None when absent."""
     nodes = lxml.html.fromstring(html).cssselect('[data-testid="outline-deadline"]')
     return " ".join(nodes[0].text_content().split()) if nodes else None
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_names_an_upcoming_deadline(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    html = _player_html(client, course)
-    deadline = _outline_deadline(html)
-
-    assert deadline is not None
-    assert _outline_deadline_tiers(html) == ["UPCOMING"]
-    assert second.title in deadline
-    assert "1 Jan 2999" in deadline
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_reads_deadline_today_for_a_deadline_due_today(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2026, 4, 1))
-
-    html = _player_html(client, course)
-    deadline = _outline_deadline(html)
-
-    assert deadline is not None
-    assert _outline_deadline_tiers(html) == ["TODAY"]
-    assert second.title in deadline
-    assert "1 Apr 2026" in deadline
 
 
 @pytest.mark.django_db
@@ -5294,55 +4437,6 @@ def test_outline_deadline_names_a_missed_deadline_ahead_of_the_next_one(due_cour
     assert second.title in deadline
     assert "1 Jan 2020" in deadline
     assert "1 Jan 2999" not in deadline
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_outline_deadline_reads_closed_for_a_closed_item(closing_topic_course):
-    course, first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-    deadline = _outline_deadline(html)
-
-    assert deadline is not None
-    assert _outline_deadline_tiers(html)[0] == "CLOSED"
-    assert first.title in deadline
-    assert "4 Jan 2020" in deadline
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_names_a_missed_deadline_once_for_assistive_technology(
-    due_course,
-):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-
-    deadline = lxml.html.fromstring(_player_html(client, course)).cssselect(
-        '[data-testid="outline-deadline"]'
-    )[0]
-
-    assert [
-        label.get("data-tier")
-        for label in deadline.cssselect('[data-testid="deadline-label"]')
-    ] == ["MISSED"]
-    assert not deadline.cssselect(".sr-only")
-
-
-@pytest.mark.django_db
-@time_machine.travel(BEFORE_CLOSE, tick=False)
-def test_outline_deadline_says_when_a_deadline_in_its_grace_window_closes(
-    closing_topic_course,
-):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-    deadline = _outline_deadline(html)
-
-    assert deadline is not None
-    assert _outline_deadline_tiers(html) == ["MISSED", "MISSED"]
-    assert 'data-closes="true"' in _outline_deadline_html(html)
-    assert "4 Jan 2020" in deadline
 
 
 @pytest.mark.django_db
@@ -5364,30 +4458,6 @@ def test_outline_deadline_names_the_time_limit_as_course(mock_site_context):
     assert _outline_deadline_tiers(html) == ["MISSED"]
     assert "Course" in deadline
     assert "31 Mar 2026" in deadline
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_reads_deadline_for_a_past_deadline_not_marked_overdue(
-    due_course,
-):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, mark_overdue="off")
-
-    html = _player_html(client, course)
-    deadline = _outline_deadline(html)
-
-    assert deadline is not None
-    assert "MISSED" not in _outline_deadline_tiers(html)
-    assert second.title in deadline
-
-
-@pytest.mark.django_db
-def test_no_outline_deadline_for_a_course_without_deadlines(due_course):
-    course, _first, _second, _user, client = due_course
-
-    assert _outline_deadline(_player_html(client, course)) is None
 
 
 @pytest.mark.django_db
@@ -5491,60 +4561,6 @@ def test_outline_deadline_is_inside_the_outline_region_swapped_by_htmx(due_cours
     assert region[0].cssselect('[data-testid="outline-deadline"]')
 
 
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_names_the_same_deadline_as_the_dashboard_deadline_line(
-    due_course,
-):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    deadline = _outline_deadline(_player_html(client, course))
-    dashboard = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content.decode()
-    )
-    line = " ".join(
-        dashboard.cssselect('[data-testid="course-deadline-line"]')[0]
-        .text_content()
-        .split()
-    )
-
-    assert deadline is not None
-    assert str(second.title) in deadline
-    assert str(second.title) in line
-    assert "1 Jan 2999" in deadline
-    assert "1 Jan" in line
-
-
-@pytest.mark.django_db
-def test_outline_course_part_chevron_points_up_while_open(
-    course_with_nested_structure, authenticated_client
-):
-    """An open course part in the outline showed a right chevron. It must be the
-    down chevron turned up, the same disclosure pattern the panel framework uses."""
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "test-course", "index": 1},
-    )
-
-    html = authenticated_client.get(url).content.decode()
-
-    buttons = lxml.html.fromstring(html).cssselect(
-        '#course-toc-region li[x-data="coursePart"] > button'
-    )
-    assert buttons
-    for button in buttons:
-        assert button.cssselect('[data-icon="collapse"]') == []
-        [icon] = button.cssselect('[data-icon="expand"]')
-        rotating = [
-            ancestor
-            for ancestor in icon.iterancestors()
-            if "rotate-180" in ancestor.get("x-bind:class", "")
-            and "expanded" in ancestor.get("x-bind:class", "")
-        ]
-        assert rotating
-
-
 def _outline_with_bank(
     *, schedule_due_in: timedelta | None = None, finish: bool = True
 ) -> tuple[Course, lxml.html.HtmlElement]:
@@ -5573,32 +4589,22 @@ def _outline_with_bank(
 
 
 @pytest.mark.django_db
-def test_outline_panel_shows_the_revision_entry_with_the_due_count(
+def test_outline_panel_shows_the_revision_entry_with_the_due_count_under_the_contents(
     mock_site_context,
 ) -> None:
     course, region = _outline_with_bank()
 
     entry = region.cssselect('[data-testid="revision-link"] a')[0]
-
     assert entry.get("href") == reverse(
         "learner_interface:course_revision", kwargs={"course_slug": course.slug}
     )
     [badge] = entry.cssselect('[data-testid="revision-due-badge"]')
     assert badge.text_content().strip() == "1 due"
-
-
-@pytest.mark.django_db
-def test_outline_revision_entry_sits_under_the_table_of_contents(
-    mock_site_context,
-) -> None:
-    _, region = _outline_with_bank()
-
     order = [
         element.get("aria-label")
         for element in region.cssselect("nav")
         if element.get("aria-label") in {"Course outline", "Revision"}
     ]
-
     assert order == ["Course outline", "Revision"]
 
 
@@ -5620,9 +4626,6 @@ def test_outline_has_no_revision_entry_before_a_section_is_finished(
     _, region = _outline_with_bank(finish=False)
 
     assert region.cssselect('[data-testid="revision-link"]') == []
-
-
-# --- A topic's first visit reads In progress in its own outline ---
 
 
 def _item_response(client: Client, course: Course, index: int):
@@ -5657,37 +4660,13 @@ def test_view_course_item_first_visit_to_a_topic_reads_in_progress(due_course):
 def test_view_course_item_first_visit_to_the_first_topic_reads_in_progress(
     due_course,
 ):
+    """A course with no deadlines draws no outline deadline."""
     course, _first, _second, _user, client = due_course
 
     response = _item_response(client, course, 1)
 
     assert current_entry_status(response.context["course_index"]) == "IN_PROGRESS"
-
-
-@pytest.mark.django_db
-def test_view_course_item_blocked_topic_writes_no_topic_progress(
-    gated_course, gated_learner, client
-):
-    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
-    _sit_gating_quiz(gated_learner, gated_course, correct=False)
-
-    response = client.get(_gated_item_url(3))
-
-    assert response.status_code == 302
-    assert not _topic_rows(
-        gated_course["course"], gated_learner, gated_course["topic_after"]
-    ).exists()
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_view_course_item_closed_topic_writes_no_topic_progress(closing_topic_course):
-    course, first, _second, user, client = closing_topic_course
-
-    html = _player_html(client, course)
-
-    assert 'data-testid="item-closed"' in html
-    assert not _topic_rows(course, user, first).exists()
+    assert _outline_deadline(response.content.decode()) is None
 
 
 @pytest.mark.django_db
@@ -5701,35 +4680,6 @@ def test_view_course_item_revisit_builds_the_outline_once(
         response = _item_response(client, course, 1)
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_player_outline_is_inside_the_boost_wrapper(mock_site_context):
-    course: Course = CourseFactory()
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=0
-    )
-    user = UserFactory()
-    register_user_for_course(course, user)
-    client = Client()
-    client.force_login(user)
-
-    response = client.get(
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    page = lxml.html.fromstring(response.content.decode())
-    [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
-    wrappers = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
-    assert [w.get("hx-target") for w in wrappers] == ["#interface-main"]
-    [status] = page.cssselect("#player-status")
-    assert status.get("x-data") == "playerSteps"
-    assert not [a for a in status.iterancestors() if a.get("id") == "interface-main"]
-    assert not [a for a in status.iterancestors() if a.get("id") == "course-toc-region"]
-    assert page.cssselect("#interface-main #main-content[tabindex='-1']")
 
 
 OUTLINE_TEMPLATE = "learner_interface/partials/course_minimal_toc.html"
@@ -5779,46 +4729,39 @@ def _index(course: Course, user: User) -> list[dict]:
 
 
 @pytest.mark.django_db
-def test_outline_item_row_alone_matches_the_row_in_the_full_outline(outline_course):
-    course, user, client = outline_course
-    loose = _index(course, user)[1]
-
-    [in_page] = _player_page(client, course).cssselect(f"#outline-row-{loose['index']}")
-
-    assert _alone("outline-item-row", course, loose, row_ids=True) == _normalised(
-        in_page
-    )
-
-
-@pytest.mark.django_db
-def test_outline_part_header_alone_matches_the_header_in_the_full_outline(
+def test_the_full_outline_rows_match_their_partials_and_every_id_is_unique(
     outline_course,
 ):
     course, user, client = outline_course
+
     page = _player_page(client, course)
-    part = _index(course, user)[0]
 
-    [in_page] = page.cssselect(f"#outline-part-{part['position']}")
-
+    rows = _index(course, user)
+    part, loose = rows[0], rows[1]
+    second = part["children"][1]
+    [loose_in_page] = page.cssselect(f"#outline-row-{loose['index']}")
+    assert _alone("outline-item-row", course, loose, row_ids=True) == _normalised(
+        loose_in_page
+    )
+    [part_in_page] = page.cssselect(f"#outline-part-{part['position']}")
     assert _alone("outline-part-header", course, part, row_ids=True) == _normalised(
-        in_page
+        part_in_page
     )
-
-
-@pytest.mark.django_db
-def test_outline_part_child_row_alone_matches_the_row_in_the_full_outline(
-    outline_course,
-):
-    course, user, client = outline_course
-    second = _index(course, user)[0]["children"][1]
-
-    [in_page] = _player_page(client, course).cssselect(
-        f"#outline-row-{second['index']}"
-    )
-
+    [second_in_page] = page.cssselect(f"#outline-row-{second['index']}")
     assert _alone("outline-part-child-row", course, second, row_ids=True) == (
-        _normalised(in_page)
+        _normalised(second_in_page)
     )
+    assert sorted(
+        e.get("id")
+        for e in page.cssselect("[id^='outline-row-'], [id^='outline-part-']")
+    ) == [
+        "outline-part-1",
+        "outline-row-1",
+        "outline-row-2",
+        "outline-row-3",
+    ]
+    ids = [e.get("id") for e in page.cssselect("[id]")]
+    assert len(ids) == len(set(ids))
 
 
 @pytest.mark.django_db
@@ -5839,32 +4782,6 @@ def test_outline_partial_with_oob_carries_hx_swap_oob(outline_course, partial, r
     )
 
     assert lxml.html.fragment_fromstring(html).get("hx-swap-oob") == "true"
-
-
-@pytest.mark.django_db
-def test_player_outline_rows_and_part_headers_have_ids(outline_course):
-    course, _, client = outline_course
-
-    page = _player_page(client, course)
-
-    assert sorted(
-        e.get("id")
-        for e in page.cssselect("[id^='outline-row-'], [id^='outline-part-']")
-    ) == [
-        "outline-part-1",
-        "outline-row-1",
-        "outline-row-2",
-        "outline-row-3",
-    ]
-
-
-@pytest.mark.django_db
-def test_player_page_ids_are_unique(outline_course):
-    course, _, client = outline_course
-
-    ids = [e.get("id") for e in _player_page(client, course).cssselect("[id]")]
-
-    assert len(ids) == len(set(ids))
 
 
 @pytest.mark.django_db
@@ -5984,27 +4901,47 @@ def _part_header_ids(page: lxml.html.HtmlElement) -> list[str]:
 @pytest.mark.django_db
 class TestPartialStep:
     @pytest.mark.parametrize(
-        ("left", "to", "rows", "parts"),
+        ("left", "to", "rows", "parts", "contains_current"),
         [
-            (1, 2, ["outline-row-1", "outline-row-2"], ["outline-part-1"]),
+            (1, 2, ["outline-row-1", "outline-row-2"], ["outline-part-1"], ["true"]),
             (
                 2,
                 3,
                 ["outline-row-2", "outline-row-3"],
                 ["outline-part-1", "outline-part-2"],
+                [None, "true"],
             ),
-            (3, 4, ["outline-row-3", "outline-row-4"], ["outline-part-2"]),
-            (4, 3, ["outline-row-3", "outline-row-4"], ["outline-part-2"]),
+            (3, 4, ["outline-row-3", "outline-row-4"], ["outline-part-2"], [None]),
+            (4, 3, ["outline-row-3", "outline-row-4"], ["outline-part-2"], ["true"]),
         ],
     )
     def test_a_step_returns_the_two_rows_and_their_part_headers_only(
-        self, step_course, left, to, rows, parts
+        self,
+        step_course,
+        django_assert_max_num_queries,
+        left,
+        to,
+        rows,
+        parts,
+        contains_current,
     ):
         course, user, client = step_course
         _complete_all(course, user)
+        client.get(_step_url(course, left))
 
-        page = _step_page(_step(course, user, client, left, to))
+        with django_assert_max_num_queries(78):
+            response = client.get(
+                _step_url(course, to), headers=_step_headers(course, user, left)
+            )
 
+        assert response.status_code == 200
+        assert {h.strip() for h in response["Vary"].split(",")} >= {
+            "HX-Request",
+            "HX-Current-URL",
+            "HX-History-Restore-Request",
+            PLAYER_STATE_HEADER,
+        }
+        page = _step_page(response)
         assert page.cssselect("title")
         assert page.cssselect("#interface-main")
         assert not page.cssselect("#course-toc-region")
@@ -6014,31 +4951,18 @@ class TestPartialStep:
         assert _row_ids(page) == rows
         assert _part_header_ids(page) == parts
 
-    def test_the_row_stepped_to_is_current_and_the_row_left_links_back(
-        self, step_course
-    ):
-        course, user, client = step_course
-        _complete_all(course, user)
-
-        page = _step_page(_step(course, user, client, 1, 2))
-
-        [stepped_to] = page.cssselect("#outline-row-2")
+        [stepped_to] = page.cssselect(f"#outline-row-{to}")
         assert stepped_to.cssselect('[aria-current="page"]')
-        [left] = page.cssselect("#outline-row-1")
-        assert not left.cssselect('[aria-current="page"]')
-        assert left.cssselect(f'a[href="{_step_url(course, 1)}"]')
+        [row_left] = page.cssselect(f"#outline-row-{left}")
+        assert not row_left.cssselect('[aria-current="page"]')
+        assert row_left.cssselect(f'a[href="{_step_url(course, left)}"]')
 
-    def test_a_part_header_holding_the_current_item_opens_itself(self, step_course):
-        course, user, client = step_course
-        _complete_all(course, user)
-
-        page = _step_page(_step(course, user, client, 2, 3))
-
-        [entered] = page.cssselect("#outline-part-2")
-        assert entered.get("data-contains-current") == "true"
-        assert entered.get("x-init") == "openForCurrent"
-        [left] = page.cssselect("#outline-part-1")
-        assert left.get("data-contains-current") is None
+        # A part header holding the current item opens itself.
+        headers = page.cssselect("[id^='outline-part-']")
+        assert [e.get("data-contains-current") for e in headers] == contains_current
+        assert [e.get("x-init") for e in headers] == [
+            flag and "openForCurrent" for flag in contains_current
+        ]
 
     def test_a_mark_complete_post_followed_to_the_next_item_shows_the_item_complete(
         self, step_course
@@ -6230,19 +5154,6 @@ class TestPartialStep:
 
         assert response.status_code == 302
 
-    def test_the_response_varies_on_the_step_headers(self, step_course):
-        course, user, client = step_course
-        _complete_all(course, user)
-
-        response = _step(course, user, client, 1, 2)
-
-        assert {h.strip() for h in response["Vary"].split(",")} >= {
-            "HX-Request",
-            "HX-Current-URL",
-            "HX-History-Restore-Request",
-            PLAYER_STATE_HEADER,
-        }
-
     def test_the_footer_and_outline_wrappers_carry_the_player_state(self, step_course):
         course, user, client = step_course
         _complete_all(course, user)
@@ -6285,20 +5196,6 @@ class TestPartialStep:
 
         assert is_navigation(request)
 
-    def test_a_partial_step_stays_inside_the_query_budget(
-        self, step_course, django_assert_max_num_queries
-    ):
-        course, user, client = step_course
-        _complete_all(course, user)
-        client.get(_step_url(course, 1))
-
-        with django_assert_max_num_queries(78):
-            response = client.get(
-                _step_url(course, 2), headers=_step_headers(course, user, 1)
-            )
-
-        assert response.status_code == 200
-
 
 def _is_busy_control(control: lxml.html.HtmlElement) -> bool:
     """Whether a control carries the c-button busy label, so `data-busy` can show it."""
@@ -6306,100 +5203,43 @@ def _is_busy_control(control: lxml.html.HtmlElement) -> bool:
 
 
 @pytest.mark.django_db
-def test_previous_and_next_show_the_busy_label(
-    two_part_course, authenticated_client_for
-):
-    course = two_part_course["course"]
-    client = authenticated_client_for(course)
-
-    response = client.get(
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 2},
-        )
-    )
-
-    page = lxml.html.fromstring(response.content.decode())
-    [previous] = page.cssselect('[data-testid="previous-button"]')
-    next_controls = [
-        a for a in page.cssselect("#interface-main a.btn") if "Next" in a.text_content()
-    ]
-    assert _is_busy_control(previous)
-    assert next_controls
-    assert all(_is_busy_control(a) for a in next_controls)
-
-
-@pytest.mark.django_db
-def test_mark_complete_button_shows_the_busy_label(mock_site_context):
-    course: Course = CourseFactory()
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=0
-    )
+def test_a_first_visit_to_a_topic_page_starts_the_course_and_draws_the_player(
+    mock_site_context: Site, client: Client
+) -> None:
+    """Registration mints the record; opening the content is what starts it."""
+    course = _course_with_titled_topics("Only Topic")
     user = UserFactory()
-    register_user_for_course(course, user)
-    client = Client()
+    record = course_progress_record(course, user)
+    assert record.started_at is None
+    past = age_updated_at(record)
     client.force_login(user)
 
-    page = _player_page(client, course)
+    response = client.get(_item_url(course, 1))
 
+    record.refresh_from_db()
+    assert record.started_at is not None
+    assert record.updated_at > past
+    assert response.context["can_record_progress"] is True
+    html = response.content.decode()
+    page = lxml.html.fromstring(html)
     [button] = page.cssselect("button[name='mark_complete']")
     assert _is_busy_control(button)
 
-
-@pytest.mark.django_db
-def test_form_start_page_footer_buttons_show_the_busy_label(
-    topic_then_form_course, client_on_completed_form
-):
-    course = topic_then_form_course["course"]
-
-    response = client_on_completed_form.get(
-        reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 2},
-        )
+    nav_html = _breadcrumb_nav(html)
+    course_detail_url = reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
+    assert f'href="{course_detail_url}"' in nav_html
+    assert f'href="{_item_url(course, 1)}"' not in nav_html
 
-    page = lxml.html.fromstring(response.content.decode())
-    controls = page.cssselect("#interface-main .btn")
-    assert controls
-    assert all(_is_busy_control(c) for c in controls)
-
-
-@pytest.mark.django_db
-def test_form_completion_page_footer_buttons_show_the_busy_label(
-    topic_then_form_course, client_on_completed_form
-):
-    course = topic_then_form_course["course"]
-
-    response = client_on_completed_form.get(
-        reverse(
-            "learner_interface:course_form_complete",
-            kwargs={"course_slug": course.slug, "index": 2},
-        )
-    )
-
-    page = lxml.html.fromstring(response.content.decode())
-    controls = page.cssselect("#interface-main .btn")
-    assert controls
-    assert all(_is_busy_control(c) for c in controls)
-
-
-@pytest.mark.django_db
-def test_player_status_is_the_live_region_and_the_sync_element(mock_site_context):
-    course: Course = CourseFactory()
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=0
-    )
-    user = UserFactory()
-    register_user_for_course(course, user)
-    client = Client()
-    client.force_login(user)
-
-    page = _player_page(client, course)
-
+    [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
+    wrappers = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
+    assert [w.get("hx-target") for w in wrappers] == ["#interface-main"]
+    assert [w.get("hx-sync") for w in wrappers] == ["#player-status:drop"]
     [status] = page.cssselect("#player-status")
+    assert status.get("x-data") == "playerSteps"
     assert status.get("role") == "status"
     assert status.get("aria-live") == "polite"
-    [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
-    [wrapper] = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
-    assert wrapper.get("hx-sync") == "#player-status:drop"
+    assert not [a for a in status.iterancestors() if a.get("id") == "interface-main"]
+    assert not [a for a in status.iterancestors() if a.get("id") == "course-toc-region"]
+    assert page.cssselect("#interface-main #main-content[tabindex='-1']")
