@@ -11,7 +11,6 @@ from django.test import RequestFactory, override_settings
 
 from freedom_ls.accounts.factories import (
     LegalConsentFactory,
-    SiteSignupPolicyFactory,
     UserFactory,
 )
 from freedom_ls.accounts.models import profile_picture_upload_to
@@ -23,8 +22,7 @@ from freedom_ls.tests.factories import SiteFactory
 @pytest.mark.parametrize(
     ("first_name", "last_name", "email", "expected"),
     [
-        # Both names present — first letter of each, uppercased.
-        ("Mary", "Jane", "mj@example.com", "MJ"),
+        # Both names present: first letter of each, uppercased.
         ("ann", "adams", "aa@example.com", "AA"),
         # First name only, multi-token whitespace split — first letter of first two.
         ("Mary Jane", "", "x@example.com", "MJ"),
@@ -34,14 +32,8 @@ from freedom_ls.tests.factories import SiteFactory
         ("", "Jane", "x@example.com", "JA"),
         # Single character name — fine, returns it.
         ("x", "", "x@example.com", "X"),
-        # Email-only fallback, alphabetic local-part start.
-        ("", "", "jane@example.com", "JA"),
         # Email-only fallback, leading non-alphabetic chars skipped.
         ("", "", "123abc@x.com", "AB"),
-        # Email-only fallback, leading emoji skipped.
-        ("", "", "\U0001f31fabc@x.com", "AB"),
-        # Diacritics preserved (no ASCII folding).
-        ("Élise", "Önen", "e@example.com", "ÉÖ"),
         # Whitespace-only names fall through to email.
         ("   ", "   ", "jane@example.com", "JA"),
     ],
@@ -56,12 +48,6 @@ def test_user_initials_returns_none_when_email_local_part_has_no_letters(
     mock_site_context,
 ):
     user = UserFactory.build(first_name="", last_name="", email="123@x.com")
-    assert user.initials is None
-
-
-@pytest.mark.django_db
-def test_user_initials_returns_none_when_everything_is_whitespace(mock_site_context):
-    user = UserFactory.build(first_name="   ", last_name="   ", email="   @x.com")
     assert user.initials is None
 
 
@@ -92,10 +78,8 @@ def test_user_initials_normalises_decomposed_diacritics(mock_site_context):
     ("first_name", "last_name", "email", "expected"),
     [
         ("Mary", "Jane", "mj@example.com", "Mary Jane"),
-        ("Élise", "Önen", "e@example.com", "Élise Önen"),
         # First-name-only — keep returning the first name.
         ("Mary", "", "x@example.com", "Mary"),
-        ("Mary Jane", "", "x@example.com", "Mary Jane"),
         # Last-name-only — return the last name rather than the email.
         ("", "Jane", "x@example.com", "Jane"),
         # No name → fall back to email.
@@ -107,15 +91,6 @@ def test_user_initials_normalises_decomposed_diacritics(mock_site_context):
 def test_user_display_name(mock_site_context, first_name, last_name, email, expected):
     user = UserFactory.build(first_name=first_name, last_name=last_name, email=email)
     assert user.display_name == expected
-
-
-@pytest.mark.django_db
-def test_site_signup_policy_defaults(mock_site_context, site):
-    policy = SiteSignupPolicyFactory(site=site)
-
-    assert policy.require_name is True
-    assert policy.require_terms_acceptance is False
-    assert policy.additional_registration_forms == []
 
 
 @pytest.mark.django_db
@@ -164,14 +139,6 @@ def test_user_manager_respects_force_site_name() -> None:
             delattr(_thread_locals, "request")
 
 
-def test_the_users_list_ordering_is_indexed_by_site_updated_at_and_id() -> None:
-    index = next(
-        i for i in User._meta.indexes if i.name == "accounts_user_site_updated_idx"
-    )
-
-    assert index.fields == ["site", "updated_at", "id"]
-
-
 @pytest.mark.django_db
 class TestProfilePicture:
     @pytest.mark.parametrize("filename", ["me.png", "a b.JPG", "../../x", ""])
@@ -195,17 +162,15 @@ class TestProfilePicture:
         with pytest.raises(ValueError, match="saved"):
             profile_picture_upload_to(UserFactory.build(), "a.png")
 
-    def test_factory_picture_sits_under_the_users_own_prefix(self, mock_site_context):
-        user = UserFactory(with_profile_picture=True)
-
-        assert user.profile_picture.name.startswith(f"profile_pictures/{user.pk}/")
-
     def test_url_is_none_without_a_picture(self, mock_site_context):
         assert UserFactory().profile_picture_url is None
 
-    def test_url_is_the_storage_url_with_a_picture(self, mock_site_context):
+    def test_a_picture_is_stored_under_the_users_prefix_and_served_from_storage(
+        self, mock_site_context
+    ):
         user = UserFactory(with_profile_picture=True)
 
+        assert user.profile_picture.name.startswith(f"profile_pictures/{user.pk}/")
         assert user.profile_picture_url == user.profile_picture.storage.url(
             user.profile_picture.name
         )

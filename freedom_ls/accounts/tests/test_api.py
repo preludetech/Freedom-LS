@@ -50,32 +50,19 @@ def client() -> APIClient:
     return APIClient()
 
 
-def test_a_valid_key_lists_exactly_the_serialized_fields(client, auth):
-    UserFactory(email="ada@example.com")
+def test_a_valid_key_lists_the_serialized_fields_and_no_credentials(client, auth):
+    user = UserFactory(email="ada@example.com")
 
     body = client.get(reverse(LIST_URL_NAME), headers=auth).json()
 
-    assert set(body["results"][0]) == EXPECTED_FIELDS
-    assert body["next"] is None
-
-
-def test_the_list_never_carries_credentials_or_permissions(client, auth):
-    UserFactory()
-
-    row = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
-
+    row = body["results"][0]
+    assert set(row) == EXPECTED_FIELDS
     assert {"password", "is_superuser", "groups", "user_permissions"}.isdisjoint(row)
-
-
-def test_timestamps_carry_a_timezone_and_id_is_an_integer(client, auth):
-    user = UserFactory()
-
-    row = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["id"] == user.pk
     assert isinstance(row["id"], int)
     assert row["created_at"].endswith("Z")
     assert row["updated_at"].endswith("Z")
+    assert body["next"] is None
 
 
 def test_another_sites_users_are_absent_from_the_list_and_404_on_detail(
@@ -181,6 +168,7 @@ def test_email_verified_is_false_with_no_address(client, auth):
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
 def test_write_methods_are_405_json(client, auth, method):
     user = UserFactory()
+    stored = User._base_manager.values().get(pk=user.pk)
 
     response = getattr(client, method)(
         reverse(DETAIL_URL_NAME, args=[user.pk]), headers=auth
@@ -189,6 +177,7 @@ def test_write_methods_are_405_json(client, auth, method):
     assert response.status_code == 405
     assert response.json()["code"] == "method_not_allowed"
     assert method.upper() in response.json()["detail"]
+    assert User._base_manager.values().get(pk=user.pk) == stored
 
 
 def test_an_unknown_id_is_404_json(client, auth):

@@ -69,25 +69,12 @@ def test_user_with_no_incomplete_forms_passes_through(mock_site_context, site):
 
 
 @pytest.mark.django_db
-def test_user_with_incomplete_forms_redirected_to_completion(mock_site_context, site):
-    SiteSignupPolicyFactory(
-        site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
-    )
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-
-    profile_url = PERSONAL_DETAILS_URL
-    response = client.get(profile_url)
-    assert response.status_code == 302
-    completion_url = reverse("accounts:complete_registration")
-    assert response.url.startswith(completion_url)
-
-
-@pytest.mark.django_db
-def test_get_by_incomplete_user_carries_own_path_as_next(mock_site_context, site):
+def test_get_by_incomplete_user_redirects_to_completion_with_own_path_as_next(
+    mock_site_context, site
+):
     """A GET that gets bounced to completion carries its own path as `next`,
-    so the visitor lands back where they were once the form is done."""
+    so the visitor lands back where they were once the form is done. Exemption
+    matches whole view names, so `accounts:account_profile` is not exempt."""
     SiteSignupPolicyFactory(
         site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
     )
@@ -95,12 +82,11 @@ def test_get_by_incomplete_user_carries_own_path_as_next(mock_site_context, site
     client = Client()
     client.force_login(user)
 
-    profile_url = PERSONAL_DETAILS_URL
-    response = client.get(profile_url)
+    response = client.get(PERSONAL_DETAILS_URL)
 
     completion_url = reverse("accounts:complete_registration")
     assert response.status_code == 302
-    assert response.url == f"{completion_url}?next={profile_url}"
+    assert response.url == f"{completion_url}?next={PERSONAL_DETAILS_URL}"
 
 
 @pytest.mark.django_db
@@ -255,25 +241,6 @@ def test_health_path_exempt(mock_site_context, site):
 
 
 @pytest.mark.django_db
-def test_substring_match_does_not_exempt(mock_site_context, site):
-    """A path containing a substring of an exempt name is NOT exempt."""
-    SiteSignupPolicyFactory(
-        site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
-    )
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-
-    # `accounts:account_profile` is not in EXEMPT_URL_NAMES, so the user
-    # should be redirected to complete_registration.
-    profile_url = PERSONAL_DETAILS_URL
-    response = client.get(profile_url)
-    assert response.status_code == 302
-    completion_url = reverse("accounts:complete_registration")
-    assert response.url.startswith(completion_url)
-
-
-@pytest.mark.django_db
 def test_cache_short_circuits_second_request(mock_site_context, site):
     """Once a user has been marked complete, the cached verdict survives
     even when the underlying form state is invalidated — proving that the
@@ -369,13 +336,27 @@ def _stored_last_active(user: User) -> datetime | None:
 
 
 @pytest.mark.django_db
-def test_last_active_null_value_is_written(mock_site_context: Site) -> None:
+def test_last_active_null_value_is_written_without_other_changes_or_signals(
+    mock_site_context: Site,
+) -> None:
     user = UserFactory(last_active=None)
+    before = User._base_manager.values_list("updated_at", "last_login").get(pk=user.pk)
+    received: list[object] = []
 
-    _run_last_active(user)
+    def receiver(sender: object, **kwargs: object) -> None:
+        received.append(sender)
 
+    post_save.connect(receiver, sender=User)
+    try:
+        _run_last_active(user)
+    finally:
+        post_save.disconnect(receiver, sender=User)
+
+    after = User._base_manager.values_list("updated_at", "last_login").get(pk=user.pk)
     assert _stored_last_active(user) is not None
     assert user.last_active == _stored_last_active(user)
+    assert after == before
+    assert received == []
 
 
 @pytest.mark.django_db
@@ -420,36 +401,6 @@ def test_last_active_api_key_request_leaves_it_null(mock_site_context: Site) -> 
 
     assert response.status_code == 200
     assert _stored_last_active(user) is None
-
-
-@pytest.mark.django_db
-def test_last_active_write_leaves_updated_at_and_last_login_alone(
-    mock_site_context: Site,
-) -> None:
-    user = UserFactory(last_active=None)
-    before = User._base_manager.values_list("updated_at", "last_login").get(pk=user.pk)
-
-    _run_last_active(user)
-
-    after = User._base_manager.values_list("updated_at", "last_login").get(pk=user.pk)
-    assert after == before
-
-
-@pytest.mark.django_db
-def test_last_active_write_sends_no_post_save(mock_site_context: Site) -> None:
-    user = UserFactory(last_active=None)
-    received: list[object] = []
-
-    def receiver(sender: object, **kwargs: object) -> None:
-        received.append(sender)
-
-    post_save.connect(receiver, sender=User)
-    try:
-        _run_last_active(user)
-    finally:
-        post_save.disconnect(receiver, sender=User)
-
-    assert received == []
 
 
 @pytest.mark.django_db

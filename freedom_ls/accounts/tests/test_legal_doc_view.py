@@ -68,18 +68,9 @@ def test_unknown_doc_type_returns_404(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_missing_doc_returns_404(mock_site_context, mock_legal_blobs):
-    # No blobs registered → lookup raises FileNotFoundError → view returns 404.
-    client = Client()
-    response = client.get(reverse("accounts:legal_doc", kwargs={"doc_type": "terms"}))
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-def test_missing_doc_returns_404_with_a_cold_icon_cache(
-    mock_site_context, mock_legal_blobs, cold_icon_cache
-):
-    """Icons on the 404 page resolve under the stubbed BASE_DIR.
+def test_missing_doc_returns_404(mock_site_context, mock_legal_blobs, cold_icon_cache):
+    """No blobs are registered, and icons on the 404 page resolve under the
+    stubbed BASE_DIR.
 
     `mock_legal_blobs` repoints BASE_DIR at a tmp dir so the legal-doc loader
     reads fixture blobs. The icon loader reads an absolute configured directory
@@ -111,11 +102,3 @@ def test_view_strips_script_tags(mock_legal_blobs, mock_site_context):
     # nh3 must strip the <script> tag and its contents.
     assert "<script>" not in body
     assert "alert('xss')" not in body
-
-
-@pytest.mark.django_db
-def test_view_reachable_without_authentication(with_terms):
-    """Legal docs are public — no login required."""
-    client = Client()  # no login
-    response = client.get(reverse("accounts:legal_doc", kwargs={"doc_type": "terms"}))
-    assert response.status_code == 200

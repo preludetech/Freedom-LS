@@ -114,17 +114,23 @@ def test_a_login_does_not_move_updated_at(user):
 
 
 class TestProfilePictureDeletion:
-    def test_deleting_a_user_removes_the_file_on_commit(
+    def test_deleting_a_user_removes_every_file_under_their_prefix_on_commit(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         user = UserFactory(with_profile_picture=True)
+        other = UserFactory(with_profile_picture=True)
         storage, name = user.profile_picture.storage, user.profile_picture.name
+        stray = storage.save(
+            f"profile_pictures/{user.pk}/stray.webp", ContentFile(b"left behind")
+        )
         assert storage.exists(name)
 
         with django_capture_on_commit_callbacks(execute=True):
             user.delete()
 
         assert not storage.exists(name)
+        assert not storage.exists(stray)
+        assert other.profile_picture.storage.exists(other.profile_picture.name)
 
     def test_a_queryset_delete_removes_the_file(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -153,20 +159,6 @@ class TestProfilePictureDeletion:
         assert storage.exists(name)
         assert User._base_manager.filter(pk=pk).exists()
 
-    def test_deleting_a_user_removes_every_file_under_their_prefix(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        user = UserFactory(with_profile_picture=True)
-        storage = user.profile_picture.storage
-        stray = storage.save(
-            f"profile_pictures/{user.pk}/stray.webp", ContentFile(b"left behind")
-        )
-
-        with django_capture_on_commit_callbacks(execute=True):
-            user.delete()
-
-        assert not storage.exists(stray)
-
     def test_deleting_a_user_without_a_current_picture_still_sweeps_the_prefix(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
@@ -180,17 +172,6 @@ class TestProfilePictureDeletion:
             user.delete()
 
         assert not storage.exists(stray)
-
-    def test_deleting_a_user_leaves_other_users_pictures(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        user = UserFactory(with_profile_picture=True)
-        other = UserFactory(with_profile_picture=True)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            user.delete()
-
-        assert other.profile_picture.storage.exists(other.profile_picture.name)
 
     def test_deleting_a_user_who_never_had_a_picture_does_not_fail(
         self, mock_site_context, django_capture_on_commit_callbacks

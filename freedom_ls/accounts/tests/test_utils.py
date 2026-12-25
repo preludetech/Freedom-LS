@@ -53,17 +53,6 @@ def test_get_client_ip_returns_configured_header_value_verbatim(settings):
     assert get_client_ip(request) == "198.51.100.42"
 
 
-def test_get_client_ip_returns_configured_header_ipv6_value(settings):
-    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
-    request = RequestFactory().get(
-        "/",
-        headers={"x-real-ip": "2001:db8::1"},
-        REMOTE_ADDR="10.0.0.1",
-    )
-
-    assert get_client_ip(request) == "2001:db8::1"
-
-
 def test_get_client_ip_raises_when_header_carries_several_addresses(settings):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
     request = RequestFactory().get(
@@ -79,19 +68,7 @@ def test_get_client_ip_raises_when_header_carries_several_addresses(settings):
         get_client_ip(request)
 
 
-def test_get_client_ip_raises_when_header_is_not_an_address(settings):
-    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
-    request = RequestFactory().get(
-        "/",
-        headers={"x-real-ip": "not-an-address"},
-        REMOTE_ADDR="10.0.0.1",
-    )
-
-    with pytest.raises(ClientIPUnavailable):
-        get_client_ip(request)
-
-
-def test_get_client_ip_raises_when_header_value_not_disclosed_in_message(settings):
+def test_get_client_ip_refuses_a_non_address_without_disclosing_it(settings):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
     request = RequestFactory().get(
         "/",

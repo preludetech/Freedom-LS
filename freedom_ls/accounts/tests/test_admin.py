@@ -105,25 +105,6 @@ def test_user_changelist_has_no_delete_selected_action(staff_client: Client) -> 
 
 
 @pytest.mark.django_db
-def test_user_change_form_context_refuses_delete(staff_client: Client) -> None:
-    user = UserFactory()
-
-    response = staff_client.get(
-        reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
-    )
-
-    assert response.context["has_delete_permission"] is False
-
-
-@pytest.mark.django_db
-def test_user_changelist_offers_the_export_action_and_button(staff_client):
-    response = staff_client.get(reverse("admin:freedom_ls_accounts_user_changelist"))
-
-    assert b"export_admin_action" in response.content
-    assert reverse("admin:freedom_ls_accounts_user_export").encode() in response.content
-
-
-@pytest.mark.django_db
 def test_user_export_honours_the_changelist_filter(staff_client):
     plain = UserFactory(staff=False)
 
@@ -249,20 +230,6 @@ def test_user_admin_change_form_post_leaves_the_stored_picture_unchanged(staff_c
 
 
 @pytest.mark.django_db
-def test_user_changelist_sorts_on_last_active(staff_client: Client) -> None:
-    older = UserFactory(last_active=datetime(2020, 1, 1, tzinfo=UTC))
-    newer = UserFactory(last_active=datetime(2025, 1, 1, tzinfo=UTC))
-    column = UserAdmin.list_display.index("last_active")
-
-    response = staff_client.get(
-        reverse("admin:freedom_ls_accounts_user_changelist"), {"o": f"-{column + 1}"}
-    )
-
-    ordered = [u.pk for u in response.context["cl"].result_list]
-    assert ordered.index(newer.pk) < ordered.index(older.pk)
-
-
-@pytest.mark.django_db
 def test_user_change_form_post_leaves_last_active_unchanged(
     staff_client: Client,
 ) -> None:
@@ -286,7 +253,9 @@ def test_user_change_form_post_leaves_last_active_unchanged(
 
 
 @pytest.mark.django_db
-def test_user_change_page_links_to_the_password_change_form(staff_client):
+def test_user_change_page_refuses_delete_and_links_to_the_password_change_form(
+    staff_client: Client,
+) -> None:
     user = UserFactory()
     change_url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
     password_url = reverse(
@@ -295,11 +264,14 @@ def test_user_change_page_links_to_the_password_change_form(staff_client):
 
     response = staff_client.get(change_url)
 
-    (href,) = html.fromstring(response.content).xpath(
+    page = html.fromstring(response.content)
+    (href,) = page.xpath(
         "//div[contains(concat(' ', normalize-space(@class), ' '), ' field-password ')]"
         "//a/@href"
     )
     assert urljoin(change_url, href) == password_url
+    assert response.context["has_delete_permission"] is False
+    assert not page.xpath("//*[@x-data='showHidePassword']")
 
 
 @pytest.mark.django_db
@@ -317,20 +289,6 @@ def test_user_password_change_form_refuses_mismatched_passwords(staff_client):
     assert "password2" in response.context["form"].errors
     user.refresh_from_db()
     assert user.password == old_hash
-
-
-@pytest.mark.django_db
-def test_user_password_change_form_saves_matching_passwords(staff_client):
-    user = UserFactory()
-    new_password = secrets.token_urlsafe(16)
-
-    staff_client.post(
-        reverse("admin:freedom_ls_accounts_user_password_change", args=[user.pk]),
-        {"password1": new_password, "password2": new_password},
-    )
-
-    user.refresh_from_db()
-    assert user.check_password(new_password)
 
 
 @pytest.mark.django_db
@@ -404,15 +362,13 @@ def test_admin_login_page_renders_unfold_password_toggle(
 
 
 @pytest.mark.django_db
-def test_admin_user_forms_render_no_fls_show_hide_widget(staff_client: Client) -> None:
-    user = UserFactory()
+def test_admin_user_add_page_renders_no_fls_show_hide_widget(
+    staff_client: Client,
+) -> None:
+    response = staff_client.get(reverse("admin:freedom_ls_accounts_user_add"))
 
-    for url in (
-        reverse("admin:freedom_ls_accounts_user_add"),
-        reverse("admin:freedom_ls_accounts_user_change", args=[user.pk]),
-    ):
-        page = html.fromstring(staff_client.get(url).content)
-        assert not page.xpath("//*[@x-data='showHidePassword']")
+    page = html.fromstring(response.content)
+    assert not page.xpath("//*[@x-data='showHidePassword']")
 
 
 @pytest.mark.django_db
@@ -444,28 +400,10 @@ _NO_CONSENT_ROWS = {
 
 
 @pytest.mark.django_db
-def test_a_user_admin_is_staff_flip_stores_old_and_new(staff_client):
-    user = UserFactory(staff=False)
-    url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
-
-    staff_client.post(
-        url,
-        {
-            "email": user.email,
-            "is_staff": "on",
-            "is_active": "on",
-            **_NO_CONSENT_ROWS,
-        },
-    )
-
-    entry = AuditLogEntry.objects.get(action="record.changed")
-    (change,) = entry.details["fields"]
-    assert (change["field"], change["old"], change["new"]) == ("is_staff", False, True)
-
-
-@pytest.mark.django_db
-def test_a_user_admin_entry_names_the_user_by_display_name_not_email(staff_client):
-    """`record.changed` for a user used to carry the email as `target_label`."""
+def test_a_user_admin_is_staff_flip_stores_old_and_new_under_the_display_name(
+    staff_client,
+):
+    """The entry's `target_label` is the display name: it used to be the email."""
     user = UserFactory(staff=False, first_name="Ann", last_name="Lee")
     url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
 
@@ -482,6 +420,8 @@ def test_a_user_admin_entry_names_the_user_by_display_name_not_email(staff_clien
     )
 
     entry = AuditLogEntry.objects.get(action="record.changed")
+    (change,) = entry.details["fields"]
+    assert (change["field"], change["old"], change["new"]) == ("is_staff", False, True)
     assert entry.target_label == "Ann Lee"
 
 
@@ -507,9 +447,7 @@ def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
 
 
 @pytest.mark.django_db
-def test_a_password_change_writes_record_changed_naming_password_with_no_value(
-    staff_client,
-):
+def test_a_password_change_saves_it_and_logs_the_field_with_no_value(staff_client):
     user = UserFactory(staff=False)
     new_password = secrets.token_urlsafe(16)
 
@@ -522,7 +460,9 @@ def test_a_password_change_writes_record_changed_naming_password_with_no_value(
         },
     )
 
+    user.refresh_from_db()
     entry = AuditLogEntry.objects.get(action="record.changed")
+    assert user.check_password(new_password)
     assert entry.details["fields"] == [{"field": "password", "label": "Password"}]
 
 

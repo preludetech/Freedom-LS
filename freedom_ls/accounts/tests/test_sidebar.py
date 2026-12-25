@@ -30,20 +30,12 @@ def _request_on(rf: RequestFactory, view_name: str) -> HttpRequest:
     return request
 
 
-def test_personal_details_is_the_first_and_only_required_entry(rf):
-    urls = [
-        entry.url
-        for entry in sidebar_entries(_request_on(rf, "accounts:account_profile"))
-    ]
+def test_personal_details_is_the_only_required_entry_and_current_on_its_page(rf):
+    entries = sidebar_entries(_request_on(rf, "accounts:account_profile"))
 
     # Email and Password are panels on Personal details, not entries; the rest
     # are allauth's optional pages, absent unless their apps are installed.
-    assert urls == [reverse("accounts:account_profile")]
-
-
-def test_the_entry_for_the_page_is_current(rf):
-    entries = sidebar_entries(_request_on(rf, "accounts:account_profile"))
-
+    assert [e.url for e in entries] == [reverse("accounts:account_profile")]
     assert [e.url for e in entries if e.is_current] == [
         reverse("accounts:account_profile")
     ]

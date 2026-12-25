@@ -33,15 +33,6 @@ def staff_client(mock_site_context, db):
     return client
 
 
-@pytest.fixture
-def unprivileged_staff_client(mock_site_context, db):
-    """Staff user with no permission on any accounts model."""
-    user = UserFactory(staff=True)
-    client = Client()
-    client.force_login(user)
-    return client
-
-
 def _export_selected(
     client: Client, model_name: str, pks: list[str], query: str = ""
 ) -> HttpResponse:
@@ -74,24 +65,23 @@ def _export_user(client: Client, user: User) -> HttpResponse:
 
 
 @pytest.mark.django_db
-def test_export_header_is_the_whitelisted_columns_in_order(staff_client):
-    user = UserFactory()
+def test_export_of_a_new_user_has_the_whitelisted_columns_and_no_password(
+    staff_client: Client,
+) -> None:
+    user = UserFactory(last_login=None, last_active=None)
+    assert not EmailAddress.objects.filter(user=user).exists()
 
     response = _export_user(staff_client, user)
 
     header, _ = _rows(response)
-    assert header == list(USER_EXPORT_FIELDS)
-
-
-@pytest.mark.django_db
-def test_export_body_never_contains_the_password_or_its_hash(staff_client):
-    user = UserFactory()
-
-    response = _export_user(staff_client, user)
-
     body = response.content.decode("utf-8-sig")
+    assert header == list(USER_EXPORT_FIELDS)
     assert "password" not in body
     assert user.password not in body
+    assert _cell(response, user, "email_verified") == "FALSE"
+    assert _cell(response, user, "created_at") == user.created_at.isoformat()
+    assert _cell(response, user, "last_login") == ""
+    assert _cell(response, user, "last_active") == ""
 
 
 @pytest.mark.django_db
@@ -136,53 +126,17 @@ def test_email_verified_is_false_without_a_verified_matching_address(
 
 
 @pytest.mark.django_db
-def test_email_verified_is_false_for_a_user_with_no_address_rows(staff_client):
-    user = UserFactory()
-    assert not EmailAddress.objects.filter(user=user).exists()
+def test_boolean_columns_read_true_or_false(staff_client: Client) -> None:
+    active = UserFactory(is_active=True, is_staff=False)
+    staff = UserFactory(is_active=False, is_staff=True)
 
-    response = _export_user(staff_client, user)
+    response = _export_selected(staff_client, "user", [str(active.pk), str(staff.pk)])
 
-    assert _cell(response, user, "email_verified") == "FALSE"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("column", ["is_active", "is_staff"])
-@pytest.mark.parametrize(("flag", "expected"), [(True, "TRUE"), (False, "FALSE")])
-def test_boolean_columns_read_true_or_false(staff_client, column, flag, expected):
-    user = UserFactory(**{column: flag})
-
-    response = _export_user(staff_client, user)
-
-    assert _cell(response, user, column) == expected
-
-
-@pytest.mark.django_db
-def test_created_at_is_iso_8601(staff_client):
-    user = UserFactory()
-
-    response = _export_user(staff_client, user)
-
-    assert _cell(response, user, "created_at") == user.created_at.isoformat()
-
-
-@pytest.mark.django_db
-def test_last_login_is_empty_for_a_user_who_never_logged_in(staff_client):
-    user = UserFactory(last_login=None)
-
-    response = _export_user(staff_client, user)
-
-    assert _cell(response, user, "last_login") == ""
-
-
-@pytest.mark.django_db
-def test_last_active_is_empty_for_a_user_never_seen_signed_in(
-    staff_client: Client,
-) -> None:
-    user = UserFactory(last_active=None)
-
-    response = _export_user(staff_client, user)
-
-    assert _cell(response, user, "last_active") == ""
+    assert [
+        _cell(response, user, column)
+        for user in (active, staff)
+        for column in ("is_active", "is_staff")
+    ] == ["TRUE", "FALSE", "FALSE", "TRUE"]
 
 
 def test_last_active_follows_last_login_in_the_export_fields() -> None:

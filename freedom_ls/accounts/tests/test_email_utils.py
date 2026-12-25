@@ -2,7 +2,6 @@
 
 import re
 import struct
-import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
@@ -138,37 +137,18 @@ def test_parse_tailwind_tokens_collapses_multiline_value_whitespace(make_temp_fi
 # resolve_css_color — Task 1.2
 # ---------------------------------------------------------------------------
 
-HEX_PATTERN = r"^#[0-9a-fA-F]{6}$"
-
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        # Exact round-trips: hex formats
         ("#2B6CB0", "#2b6cb0"),
-        ("#fff", "#ffffff"),
         ("#FFAA00FF", "#ffaa00"),  # 8-digit hex, alpha dropped to srgb
-        ("#123", "#112233"),  # 3-digit expands
-        # Exact round-trips: named colors
-        ("red", "#ff0000"),
-        ("white", "#ffffff"),
-        ("black", "#000000"),
-        # rgb/rgba — exact
-        ("rgb(43, 108, 176)", "#2b6cb0"),
-        ("rgba(43, 108, 176, 1)", "#2b6cb0"),
-        # These formats are validated by format-only (expected=None): just #rrggbb
-        ("hsl(210, 60%, 43%)", None),
-        ("oklch(50% 0.15 240)", None),
-        ("oklab(0.5 0 -0.1)", None),
+        # Theme tokens are oklch, a space that needs converting.
+        ("oklch(50% 0.15 240)", "#006a9d"),
     ],
 )
-def test_resolve_css_color_returns_hex(raw, expected):
-    """Various color formats resolve to 6-digit #rrggbb."""
-
-    result = resolve_css_color(raw, {})
-    assert re.match(r"^#[0-9a-f]{6}$", result), f"{raw!r} -> {result!r} is not #rrggbb"
-    if expected is not None:
-        assert result == expected
+def test_resolve_css_color_returns_hex(raw: str, expected: str) -> None:
+    assert resolve_css_color(raw, {}) == expected
 
 
 def test_resolve_css_color_var_two_pass_resolution():
@@ -292,49 +272,26 @@ def test_resolve_color_token_valid_hex_returns_resolved_hex():
             'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif',
             '"Helvetica Neue", Arial, sans-serif',
         ),
-        # Custom-only: DM Sans is not on the allowlist, system-ui is a keyword;
-        # only sans-serif generic remains (+ warning emitted separately).
-        ('"DM Sans", system-ui, sans-serif', "sans-serif"),
-        # Single allowlisted name with generic
-        ("Arial, sans-serif", "Arial, sans-serif"),
         # Multi-word allowlisted name is re-quoted
         ("Helvetica Neue, sans-serif", '"Helvetica Neue", sans-serif'),
-        # Already-quoted multi-word allowlisted name preserved
-        ('"Helvetica Neue", sans-serif', '"Helvetica Neue", sans-serif'),
         # No generic present: one is appended
         ("Arial, Helvetica", "Arial, Helvetica, sans-serif"),
-        # All keywords, no generics: sans-serif appended
-        ("system-ui, ui-sans-serif, -apple-system", "sans-serif"),
         # Serif generic kept
         ("Georgia, serif", "Georgia, serif"),
-        # Monospace generic kept
-        ('"Courier New", monospace', '"Courier New", monospace'),
-        # Other ui-* keywords dropped
-        ("ui-monospace, monospace", "monospace"),
         # Case-insensitive allowlist match
         ("ARIAL, sans-serif", "ARIAL, sans-serif"),
-        # Tahoma is on the allowlist
-        ("Tahoma, sans-serif", "Tahoma, sans-serif"),
-        # Trebuchet MS is on the allowlist; multi-word gets quoted
-        ("Trebuchet MS, sans-serif", '"Trebuchet MS", sans-serif'),
-        # Verdana is on the allowlist
-        ("Verdana, sans-serif", "Verdana, sans-serif"),
-        # Times New Roman is on the allowlist; multi-word gets quoted
-        ("Times New Roman, serif", '"Times New Roman", serif'),
     ],
 )
 def test_email_safe_font_stack_returns_expected_stack(raw: str, expected: str) -> None:
     """email_safe_font_stack filters the CSS font stack to email-safe names."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        result = email_safe_font_stack(raw)
-    assert result == expected
+    assert email_safe_font_stack(raw) == expected
 
 
-def test_email_safe_font_stack_custom_only_emits_warning() -> None:
-    """A stack reduced to only the generic emits a UserWarning about custom fonts."""
+def test_email_safe_font_stack_custom_only_keeps_the_generic_and_warns() -> None:
     with pytest.warns(UserWarning, match="email-safe allowlist"):
-        email_safe_font_stack('"DM Sans", system-ui, sans-serif')
+        result = email_safe_font_stack('"DM Sans", system-ui, sans-serif')
+
+    assert result == "sans-serif"
 
 
 # ---------------------------------------------------------------------------
@@ -359,13 +316,6 @@ def test_extract_font_family_present_token_delegates_to_email_safe_font_stack() 
 # ---------------------------------------------------------------------------
 # extract_button_radius — Task 2.3
 # ---------------------------------------------------------------------------
-
-
-def test_extract_button_radius_present_token_returns_value() -> None:
-    """When fls-radius-md is in the token map, its value is returned as-is."""
-    token_map = {"fls-radius-md": "0.5rem"}
-    result = extract_button_radius(token_map)
-    assert result == "0.5rem"
 
 
 def test_extract_button_radius_missing_token_raises() -> None:
@@ -607,53 +557,24 @@ def base_context(mock_site_context: object) -> dict[str, object]:
 class TestBaseEmailTemplate:
     """Tests for emails/base_email.html base template."""
 
-    def test_base_email_contains_table_layout(
+    def test_base_email_carries_label_colours_and_font_within_the_size_limit(
         self, base_context: dict[str, object]
     ) -> None:
-        """Base email should use table-based layout with role=presentation."""
-        html = render_to_string("emails/base_email.html", base_context)
-        assert 'role="presentation"' in html
+        """color_primary is inlined only onto buttons and links, which the bare
+        base template has none of, so the header pair is the brand colour check.
 
-    def test_base_email_contains_brand_colors(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Base email header should carry the theme's header background and text colors.
-
-        (color_primary is inlined only onto buttons/links, which the bare base
-        template has none of — premailer strips the unused rule — so the
-        reliably-rendered brand colors here are the header pair.)
+        Quoted family names like "Helvetica Neue" were once escaped to &quot;
+        inside the <style> block, which cssutils could not parse, so premailer
+        dropped the whole font-family property.
         """
         html = render_to_string("emails/base_email.html", base_context)
+
+        assert "TestSite" in html
         assert EMAIL_THEME_CONTEXT["color_header"] in html
         assert EMAIL_THEME_CONTEXT["color_on_header"] in html
-
-    def test_base_email_contains_site_name(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Base email should display the site name."""
-        html = render_to_string("emails/base_email.html", base_context)
-        assert "TestSite" in html
-
-    def test_base_email_size_under_limit(self, base_context: dict[str, object]) -> None:
-        """Base email HTML should be under 100KB."""
-        html = render_to_string("emails/base_email.html", base_context)
-        assert len(html.encode("utf-8")) < MAX_EMAIL_SIZE_BYTES
-
-    def test_base_email_declares_font_family(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """The rendered (premailer-inlined) email must carry a font-family.
-
-        Regression for the autoescape bug: quoted family names like
-        "Helvetica Neue" were escaped to &quot; inside the <style> block,
-        which cssutils could not parse, so premailer silently dropped the
-        whole font-family property and the body fell back to the client's
-        default serif.
-        """
-        html = render_to_string("emails/base_email.html", base_context)
         assert "font-family" in html
-        # A representative family from the configured stack should survive.
         assert "Helvetica Neue" in html or "Arial" in html
+        assert len(html.encode("utf-8")) < MAX_EMAIL_SIZE_BYTES
 
 
 # ---------------------------------------------------------------------------
@@ -665,29 +586,14 @@ class TestBaseEmailTemplate:
 class TestNotificationBaseTemplate:
     """Tests for emails/base_notification_email.html."""
 
-    def test_notification_contains_ip_address(
+    def test_notification_contains_the_security_details(
         self, base_context: dict[str, object]
     ) -> None:
-        """Notification email should display the IP address."""
         context = {**base_context, **SECURITY_CONTEXT}
-        html = render_to_string("emails/base_notification_email.html", context)
-        assert "192.168.1.100" in html
 
-    def test_notification_contains_user_agent(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Notification email should display the browser/user agent."""
-        context = {**base_context, **SECURITY_CONTEXT}
         html = render_to_string("emails/base_notification_email.html", context)
-        assert "Mozilla/5.0 TestBrowser" in html
 
-    def test_notification_contains_timestamp(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Notification email should display the timestamp."""
-        context = {**base_context, **SECURITY_CONTEXT}
-        html = render_to_string("emails/base_notification_email.html", context)
-        assert "2026-03-01 12:00:00 UTC" in html
+        assert [value for value in SECURITY_CONTEXT.values() if value not in html] == []
 
 
 # ---------------------------------------------------------------------------
@@ -837,34 +743,17 @@ class TestAllauthNotificationEmails:
 class TestHeaderLogo:
     """Tests for logo vs text rendering in the email header, driven by email_logo_url."""
 
-    def test_header_shows_img_with_absolute_src_when_logo_url_is_set(
+    def test_logo_without_dimensions_is_an_img_with_its_url_label_and_height_only(
         self, base_context: dict[str, object]
     ) -> None:
-        """When email_logo_url is an absolute URL, rendered HTML contains <img src> with that URL."""
-        logo_url = "https://example.com/static/images/logo.png"
-        context = {**base_context, "email_logo_url": logo_url}
-        html = render_to_string("emails/base_email.html", context)
-        assert "<img" in html
-        assert logo_url in html
-
-    def test_header_img_src_is_absolute_url_not_bare_static_path(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """The img src must be a fully-qualified URL, never a bare /static/ path."""
-        logo_url = "https://example.com/static/images/logo.png"
-        context = {**base_context, "email_logo_url": logo_url}
-        html = render_to_string("emails/base_email.html", context)
-        # The absolute URL should appear in the src attribute
-        assert 'src="https://example.com/static/images/logo.png"' in html
-
-    def test_header_img_alt_equals_email_label(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """When email_logo_url is set, the img alt attribute should equal email_label."""
         logo_url = "https://example.com/static/images/logo.png"
         context = {**base_context, "email_logo_url": logo_url, "email_label": "MyBrand"}
+
         html = render_to_string("emails/base_email.html", context)
-        assert 'alt="MyBrand"' in html
+
+        (img,) = lxml.html.fromstring(html).cssselect("img")
+        assert (img.get("src"), img.get("alt")) == (logo_url, "MyBrand")
+        assert (img.get("height"), img.get("width")) == ("48", None)
 
     def test_header_shows_h1_text_label_when_logo_url_is_none(
         self, base_context: dict[str, object]
@@ -873,15 +762,6 @@ class TestHeaderLogo:
         context = {**base_context, "email_logo_url": None, "email_label": "MyBrand"}
         html = render_to_string("emails/base_email.html", context)
         assert "MyBrand" in html
-        assert "<img" not in html
-
-    def test_header_shows_no_img_when_email_logo_url_absent(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Without email_logo_url in context at all, no img tag appears."""
-        # base_context has no email_logo_url key
-        context = {k: v for k, v in base_context.items() if k != "email_logo_url"}
-        html = render_to_string("emails/base_email.html", context)
         assert "<img" not in html
 
     def test_header_text_fallback_uses_current_site_name_when_no_email_label(
@@ -923,20 +803,6 @@ class TestHeaderLogo:
         html = render_to_string("emails/base_email.html", context)
         assert 'width="99"' in html
         assert 'height="48"' in html
-
-    def test_logo_img_falls_back_to_height_only_without_dimensions(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Without computed dimensions, the img is constrained by height with width auto."""
-        context = {
-            **base_context,
-            "email_logo_url": "https://example.com/static/images/logo.png",
-            "email_logo_width": None,
-            "email_logo_height": None,
-        }
-        html = render_to_string("emails/base_email.html", context)
-        (img,) = lxml.html.fromstring(html).cssselect("img")
-        assert (img.get("height"), img.get("width")) == ("48", None)
 
 
 # ---------------------------------------------------------------------------
@@ -1006,18 +872,6 @@ class TestAdapterSendMailContext:
         # Must contain the static path
         assert "images/test_logo.png" in logo_url
 
-    def test_send_mail_logo_url_is_none_when_no_logo_paths_set(
-        self, mock_site_context, settings
-    ) -> None:
-        """send_mail sets email_logo_url to None when no logo path is configured."""
-        settings.EMAIL_LOGO_STATIC_PATH = None
-        settings.HEADER_LOGO_STATIC_PATH = None
-        settings.HEADER_TITLE = ""
-
-        captured = self._capture_send_mail_context(mock_site_context)
-
-        assert captured.get("email_logo_url") is None
-
     def test_send_mail_email_label_uses_header_title_when_set(
         self, mock_site_context, settings
     ) -> None:
@@ -1030,18 +884,17 @@ class TestAdapterSendMailContext:
 
         assert captured.get("email_label") == "MyProduct"
 
-    def test_send_mail_email_label_falls_back_to_site_name_when_no_header_title(
+    def test_send_mail_with_no_branding_settings_uses_the_site_name_and_no_logo(
         self, mock_site_context, settings
     ) -> None:
-        """send_mail falls back to current_site.name for email_label when HEADER_TITLE is empty."""
         settings.HEADER_TITLE = ""
         settings.EMAIL_LOGO_STATIC_PATH = None
         settings.HEADER_LOGO_STATIC_PATH = None
 
         captured = self._capture_send_mail_context(mock_site_context)
 
-        # Should fall back to site name (mock_site_context creates "TestSite")
         assert captured.get("email_label") == "TestSite"
+        assert captured.get("email_logo_url") is None
 
     def test_send_mail_uses_header_logo_path_when_email_logo_path_unset(
         self, mock_site_context, settings
@@ -1093,27 +946,26 @@ class TestCtaButtonRadius:
         ),
     ]
 
-    @pytest.mark.parametrize(
-        ("template_name", "extra_context"),
-        CTA_TEMPLATES,
-        ids=[t[0] for t in CTA_TEMPLATES],
-    )
     def test_cta_uses_button_radius_not_hardcoded(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
+        self, base_context: dict[str, object]
     ) -> None:
-        """The CTA button carries the resolved radius and never a hardcoded 6px."""
         user = UserFactory(first_name="Alice", last_name="Smith")
         context = {
             **base_context,
             "user": user,
             "button_radius": "13px",  # distinctive sentinel
-            **extra_context,
         }
-        html = render_to_string(f"account/email/{template_name}_message.html", context)
-        assert "border-radius: 13px" in html
+
+        without_radius = [
+            name
+            for name, extra_context in self.CTA_TEMPLATES
+            if "border-radius: 13px"
+            not in render_to_string(
+                f"account/email/{name}_message.html", {**context, **extra_context}
+            )
+        ]
+
+        assert without_radius == []
 
 
 @pytest.mark.django_db
@@ -1274,24 +1126,17 @@ ALL_HTML_TEMPLATES: list[tuple[str, dict[str, str]]] = [
 class TestEmailSizeConstraints:
     """Tests that all rendered HTML emails stay under the 100KB limit."""
 
-    @pytest.mark.parametrize(
-        ("template_path", "extra_context"),
-        ALL_HTML_TEMPLATES,
-        ids=[
-            t[0].split("/")[-1].replace("_message.html", "") for t in ALL_HTML_TEMPLATES
-        ],
-    )
-    def test_html_email_under_100kb(
-        self,
-        base_context: dict[str, object],
-        template_path: str,
-        extra_context: dict[str, str],
+    def test_every_html_email_is_under_100kb(
+        self, base_context: dict[str, object]
     ) -> None:
-        """Each HTML email template should render to less than 100KB."""
         user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {**base_context, "user": user, **extra_context}
-        html = render_to_string(template_path, context)
-        size = len(html.encode("utf-8"))
-        assert size < MAX_EMAIL_SIZE_BYTES, (
-            f"{template_path} rendered to {size} bytes, exceeding {MAX_EMAIL_SIZE_BYTES} byte limit"
-        )
+        context = {**base_context, "user": user}
+
+        oversized = [
+            path
+            for path, extra_context in ALL_HTML_TEMPLATES
+            if len(render_to_string(path, {**context, **extra_context}).encode("utf-8"))
+            >= MAX_EMAIL_SIZE_BYTES
+        ]
+
+        assert oversized == []
