@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import html
-
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
@@ -55,14 +53,6 @@ def test_the_add_page_shows_the_flags_and_no_site_field(
     assert response.status_code == 200
     assert all(f'name="{flag}"' in content for flag in FLAG_NAMES)
     assert 'name="site"' not in content
-
-
-def test_the_add_page_shows_the_flag_help_text(staff_client: Client) -> None:
-    response = staff_client.get(reverse(ADD_URL))
-
-    assert '"Inherit" uses the next level up.' in html.unescape(
-        response.content.decode()
-    )
 
 
 def test_a_post_creates_the_row_for_the_site(

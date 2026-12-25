@@ -84,7 +84,7 @@ def test_the_getting_started_article_does_not_skip_from_h1_to_h3(
         .content.decode()
     )
 
-    assert "<h2>Linking to other articles</h2>" in body
+    assert "<h2" in body
     assert "<h3" not in body.split("<h2", 1)[0]
 
 

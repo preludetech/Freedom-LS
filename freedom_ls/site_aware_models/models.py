@@ -191,7 +191,8 @@ def validate_time_zone(value: str) -> None:
         ZoneInfo(value)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValidationError(
-            "Not an IANA time zone name, e.g. Africa/Johannesburg."
+            "Not an IANA time zone name, e.g. Africa/Johannesburg.",
+            code="unknown_time_zone",
         ) from exc
 
 

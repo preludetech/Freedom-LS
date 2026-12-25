@@ -13,7 +13,14 @@ from freedom_ls.icons.svg import _validate_svg_body
 
 
 class UnknownIconError(LookupError):
-    """An icon name that no source has registered."""
+    """An icon name that no source has registered.
+
+    `suggestions` holds the registered names close to the one asked for.
+    """
+
+    def __init__(self, message: str, *, suggestions: list[str]) -> None:
+        super().__init__(message)
+        self.suggestions = suggestions
 
     @classmethod
     def for_name(
@@ -25,7 +32,7 @@ class UnknownIconError(LookupError):
         if matches:
             message += f" Did you mean: {', '.join(matches)}?"
         message += " Add it with SEMANTIC_ICONS_NAMES, or register_names() in an AppConfig.ready()."
-        return cls(message)
+        return cls(message, suggestions=matches)
 
 
 class IconBackend:

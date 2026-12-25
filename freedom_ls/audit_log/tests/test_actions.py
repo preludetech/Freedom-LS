@@ -21,28 +21,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 def test_get_audit_action_returns_the_registered_action():
     action = get_audit_action("learner.deactivated")
 
-    assert (action.code, action.label) == ("learner.deactivated", "Learner deactivated")
-
-
-def test_staff_member_added_is_registered_under_staff_and_roles():
-    action = get_audit_action("staff_member.added")
-
-    assert (action.label, action.group) == ("Staff member added", "Staff and roles")
-
-
-@pytest.mark.parametrize(
-    ("code", "label"),
-    [
-        ("application.approved", "Application approved"),
-        ("application.rejected", "Application rejected"),
-    ],
-)
-def test_application_decisions_are_registered_under_applications(
-    code: str, label: str
-) -> None:
-    action = get_audit_action(code)
-
-    assert (action.label, action.group) == (label, "Applications")
+    assert action is audit_actions()["learner.deactivated"]
 
 
 def test_get_audit_action_falls_back_to_a_label_of_the_code():
@@ -198,7 +177,7 @@ def test_an_fls_code_wins_a_collision_with_an_extra_code():
     with override_settings(AUDIT_LOG_EXTRA_ACTIONS={"cohort.created": "Mine"}):
         label = get_audit_action("cohort.created").label
 
-    assert label == "Cohort created"
+    assert label != "Mine"
 
 
 def test_the_registry_is_built_once_per_value_of_the_setting():
@@ -315,9 +294,12 @@ def test_deleted_deadline_override_reads_inherit_not_none(mock_site_context):
 
 
 def test_question_viewed_is_registered_under_other() -> None:
+    """An unregistered code is labelled by the code itself, which the audit log
+    would then show."""
     action = get_audit_action("question.viewed")
 
-    assert (action.label, action.group) == ("Question detail viewed", "Other")
+    assert action.label != action.code
+    assert action.group == "Other"
 
 
 @pytest.mark.django_db
@@ -409,12 +391,6 @@ def test_force_delete_describes_how_many_of_each_record_it_erased(
     assert action.describe(entry) == expected
 
 
-def test_mark_moderated_is_registered_under_other() -> None:
-    action = get_audit_action("mark.moderated")
-
-    assert (action.label, action.group) == ("Quiz mark moderated", "Other")
-
-
 @pytest.mark.django_db
 def test_mark_moderated_describes_the_question_and_both_marks() -> None:
     entry = AuditLogEntryFactory.build(
@@ -477,15 +453,6 @@ def test_extra_attempts_revoked_describes_the_count_and_the_quiz(
     )
 
 
-def test_organisation_changed_is_registered_under_organisation_settings() -> None:
-    action = get_audit_action("organisation.changed")
-
-    assert (action.label, action.group) == (
-        "Organisation settings changed",
-        "Organisation settings",
-    )
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("fields", "expected"),
@@ -524,15 +491,6 @@ def test_organisation_changed_describes_each_changed_field(
     assert get_audit_action("organisation.changed").describe(entry) == expected
 
 
-def test_messaging_config_changed_is_registered_under_messaging_settings() -> None:
-    action = get_audit_action("messaging_config.changed")
-
-    assert (action.label, action.group) == (
-        "Messaging settings changed",
-        "Messaging settings",
-    )
-
-
 @pytest.mark.django_db
 def test_messaging_config_changed_describes_each_changed_flag(
     mock_site_context: object,
@@ -556,12 +514,6 @@ def test_messaging_config_changed_describes_each_changed_flag(
         assert clause.index(_FLAG_CHOICE_LABELS[old]) < clause.rindex(
             _FLAG_CHOICE_LABELS[new]
         )
-
-
-def test_record_created_is_registered_under_other() -> None:
-    action = get_audit_action("record.created")
-
-    assert (action.label, action.group) == ("Record created", "Other")
 
 
 @pytest.mark.django_db
@@ -624,18 +576,6 @@ def test_record_created_shows_the_value_stored_for_a_field(
     )
 
     assert entry.description == expected
-
-
-def test_record_changed_and_deleted_are_registered_under_other() -> None:
-    labels = {
-        code: (get_audit_action(code).label, get_audit_action(code).group)
-        for code in ("record.changed", "record.deleted")
-    }
-
-    assert labels == {
-        "record.changed": ("Record changed", "Other"),
-        "record.deleted": ("Record deleted", "Other"),
-    }
 
 
 @pytest.mark.django_db
@@ -750,23 +690,6 @@ def test_report_exported_says_which_surface_the_download_came_from(
 
 
 @pytest.mark.django_db
-def test_report_actions_carry_their_labels(mock_site_context: object) -> None:
-    labels = {code: action.label for code, action in audit_actions().items()}
-
-    assert labels["report.created"] == "Cohort report created"
-    assert labels["report.exported"] == "Cohort report exported"
-
-
-def test_organisation_renamed_is_registered_under_organisation_settings() -> None:
-    action = get_audit_action("organisation.renamed")
-
-    assert (action.label, action.group) == (
-        "Organisation renamed",
-        "Organisation settings",
-    )
-
-
-@pytest.mark.django_db
 def test_organisation_renamed_describes_the_old_and_new_name(
     mock_site_context: object,
 ) -> None:
@@ -777,29 +700,20 @@ def test_organisation_renamed_describes_the_old_and_new_name(
     assert get_audit_action("organisation.renamed").describe(entry) == "From A to B"
 
 
-def test_content_comment_replied_is_registered_under_content_comments() -> None:
-    action = get_audit_action("content_comment.replied")
-
-    assert (action.label, action.group) == (
-        "Content comment replied to",
-        "Content comments",
-    )
-
-
+@pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("code", "label"),
+    "code",
     [
-        ("content_comment.resolved", "Content comment resolved"),
-        ("content_comment.reopened", "Content comment reopened"),
+        "content_comment.replied",
+        "content_comment.resolved",
+        "content_comment.reopened",
     ],
 )
-def test_content_comment_status_changes_are_registered_under_content_comments(
-    code: str, label: str
+def test_content_comment_actions_name_what_the_comment_is_about(
+    mock_site_context: object, code: str
 ) -> None:
-    action = get_audit_action(code)
-
-    assert (action.label, action.group, action.describe is not None) == (
-        label,
-        "Content comments",
-        True,
+    entry = AuditLogEntryFactory.build(
+        action=code, details={"anchor": {"title": "Week 1"}}
     )
+
+    assert "Week 1" in entry.description

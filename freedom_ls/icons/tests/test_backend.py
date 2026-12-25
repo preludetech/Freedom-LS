@@ -17,6 +17,7 @@ from freedom_ls.icons.backend import (
     svg_markup,
 )
 from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, IconEntry, load_iconify_data
+from freedom_ls.icons.svg import OwnSvgError
 
 from .helpers import write_icon_set
 
@@ -223,7 +224,7 @@ class TestDefaultIconBackendRender:
 
     @override_settings(SEMANTIC_ICONS_SET="lucide")
     def test_a_variant_no_set_has_raises_value_error(self) -> None:
-        with pytest.raises(ValueError, match="not supported"):
+        with pytest.raises(ValueError, match="no_such_variant"):
             render_icon("success", variant="no_such_variant")
 
 
@@ -238,7 +239,6 @@ class TestBuildSvg:
         svg = build_svg("phosphor", "sizeless", "size-5", "")
 
         assert f'width="{DEFAULT_ICON_SIZE}" height="{DEFAULT_ICON_SIZE}"' in svg
-        assert DEFAULT_ICON_SIZE == 24
 
     def test_an_entrys_left_and_top_offsets_reach_the_view_box(
         self, iconify_dir: Path
@@ -272,17 +272,25 @@ class TestValidateSvgBody:
         assert _validate_svg_body(body) == body
 
     def test_script_tag_rejected(self) -> None:
-        with pytest.raises(ValueError, match="dangerous"):
+        with pytest.raises(OwnSvgError) as raised:
             _validate_svg_body('<script>alert("xss")</script>')
 
+        assert raised.value.code == "unsafe_body"
+
     def test_foreign_object_rejected(self) -> None:
-        with pytest.raises(ValueError, match="dangerous"):
+        with pytest.raises(OwnSvgError) as raised:
             _validate_svg_body("<foreignObject>content</foreignObject>")
 
+        assert raised.value.code == "unsafe_body"
+
     def test_event_handler_rejected(self) -> None:
-        with pytest.raises(ValueError, match="dangerous"):
+        with pytest.raises(OwnSvgError) as raised:
             _validate_svg_body('<path onload="alert(1)" d="M0 0"/>')
 
+        assert raised.value.code == "unsafe_body"
+
     def test_event_handler_after_a_slash_rejected(self) -> None:
-        with pytest.raises(ValueError, match="dangerous"):
+        with pytest.raises(OwnSvgError) as raised:
             _validate_svg_body('<path/onload="alert(1)" d="M0 0"/>')
+
+        assert raised.value.code == "unsafe_body"

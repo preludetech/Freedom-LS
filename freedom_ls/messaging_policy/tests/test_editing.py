@@ -25,6 +25,7 @@ from freedom_ls.messaging_policy.factories import (
 )
 from freedom_ls.messaging_policy.inherited import inherited_values
 from freedom_ls.messaging_policy.models import (
+    FLAG_LABELS,
     FLAG_NAMES,
     CohortMessagingConfig,
     LearnerMessagingConfig,
@@ -148,13 +149,13 @@ def test_the_entry_records_its_code_and_details_and_names_no_subject_but_its_tar
 
     (entry,) = _entries()
     assert entry.organisation == organisation
-    assert entry.target_label == f"Messaging settings of {organisation.name}"
+    assert organisation.name in entry.target_label
     assert entry.details == {
         "owner": "organisation",
         "flags": [
             {
                 "flag": "learner_to_educator",
-                "label": "Learners can message their educators",
+                "label": str(FLAG_LABELS["learner_to_educator"]),
                 "old": "inherit",
                 "new": "open",
             }

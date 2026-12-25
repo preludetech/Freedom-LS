@@ -84,7 +84,7 @@ def test_a_constraint_error_lands_on_its_only_rendered_field(
     form.instance.organisation = organisation
 
     assert form.is_valid() is False
-    assert form.errors["name"] == ["Another cohort already has this name."]
+    assert form.has_error("name", code="unique")
     assert form.non_field_errors() == []
 
 
@@ -99,7 +99,5 @@ def test_a_constraint_error_spanning_rendered_fields_stays_form_level(
     )
 
     assert form.is_valid() is False
-    assert form.errors[NON_FIELD_ERRORS] == [
-        "Cohort with this Organisation and Name already exists."
-    ]
+    assert form.has_error(NON_FIELD_ERRORS, code="unique_together")
     assert "name" not in form.errors

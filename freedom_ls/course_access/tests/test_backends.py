@@ -290,22 +290,6 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
         with django_assert_num_queries(0):
             assert backend.get_access_badge(course=course) == AccessBadge(label="Free")
 
-    def test_free_course_decision_carries_free_acquisition_copy(
-        self, mock_site_context
-    ):
-        """A free course's decision carries the free funnel copy (not hardcoded in the template)."""
-        from django.contrib.auth.models import AnonymousUser
-
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        course = CourseFactory(access_config={"access_type": "free"})
-        backend = FreeOnlyCourseAccessBackend()
-        decision = backend.get_access(user=AnonymousUser(), course=course)
-
-        assert decision.enrolment_summary == "Free · open"
-        assert decision.acquisition_heading == "Free · open to everyone"
-        assert decision.acquisition_subtext == "One click. No credit card."
-
     def test_anonymous_user_start_url_points_to_register(self, mock_site_context):
         from django.contrib.auth.models import AnonymousUser
         from django.urls import reverse

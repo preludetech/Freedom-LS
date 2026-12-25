@@ -100,7 +100,7 @@ def test_unknown_name_raises_unknown_icon_error_with_suggestion() -> None:
     assert isinstance(error.value, LookupError)
     message = str(error.value)
     assert "'cuorse'" in message
-    assert "course" in message
+    assert "course" in error.value.suggestions
     assert "SEMANTIC_ICONS_NAMES" in message
     assert "register_names()" in message
 
@@ -109,7 +109,7 @@ def test_unknown_name_with_no_close_match_omits_suggestions() -> None:
     with pytest.raises(UnknownIconError) as error:
         registry.resolve("zzzzzzzzzz", "heroicons")
 
-    assert "Did you mean" not in str(error.value)
+    assert error.value.suggestions == []
 
 
 def test_suggest_returns_at_most_three_matches() -> None:
@@ -146,7 +146,7 @@ def test_register_names_rejects_a_built_in_name() -> None:
 
     message = str(error.value)
     assert "'home'" in message
-    assert "a built-in name" in message
+    assert "built-in" in message
     assert "acme_home" in message
 
 
@@ -156,7 +156,7 @@ def test_register_names_rejects_another_apps_name() -> None:
     with pytest.raises(ImproperlyConfigured) as error:
         registry.register_names("other", {"acme_badge": _badge_glyphs()})
 
-    assert "app 'acme'" in str(error.value)
+    assert "'acme'" in str(error.value)
 
 
 def test_register_names_rejects_the_same_app_with_different_glyphs() -> None:

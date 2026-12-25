@@ -138,9 +138,7 @@ class TestSiteRolesConfig:
         self, base_config: SiteRolesConfig
     ) -> None:
         """extend() with 'inherits' from an unknown role raises ValueError."""
-        with pytest.raises(
-            ValueError, match="Role 'new_role' inherits from unknown role 'ghost'"
-        ):
+        with pytest.raises(ValueError, match="ghost"):
             base_config.extend(
                 {
                     "new_role": {
@@ -263,14 +261,14 @@ class TestSiteRolesConfig:
         self, base_config: SiteRolesConfig
     ) -> None:
         """extend() raises TypeError when spec is neither Role nor dict."""
-        with pytest.raises(TypeError, match="must be a Role or dict, got str"):
+        with pytest.raises(TypeError, match="'editor'"):
             base_config.extend({"editor": "invalid"})  # type: ignore[dict-item]
 
     def test_extend_rejects_unknown_spec_keys(
         self, base_config: SiteRolesConfig
     ) -> None:
         """extend() raises ValueError for typos or unknown keys in spec dict."""
-        with pytest.raises(ValueError, match=r"Unknown keys.*ad_permissions"):
+        with pytest.raises(ValueError, match="ad_permissions"):
             base_config.extend({"editor": {"ad_permissions": {"content.publish"}}})
 
     @pytest.mark.parametrize("field", ["add_permissions", "remove_permissions"])
@@ -278,7 +276,7 @@ class TestSiteRolesConfig:
         self, base_config: SiteRolesConfig, field: str
     ) -> None:
         """extend() raises TypeError when add/remove_permissions is not a set."""
-        with pytest.raises(TypeError, match=f"{field} must be a set or frozenset"):
+        with pytest.raises(TypeError, match=field):
             base_config.extend({"editor": {field: "content.publish"}})
 
     @pytest.mark.parametrize("field", ["add_permissions", "remove_permissions"])
@@ -286,7 +284,7 @@ class TestSiteRolesConfig:
         self, base_config: SiteRolesConfig, field: str
     ) -> None:
         """extend() raises TypeError when add/remove_permissions is a list."""
-        with pytest.raises(TypeError, match=f"{field} must be a set or frozenset"):
+        with pytest.raises(TypeError, match=field):
             base_config.extend(
                 {"editor": {field: ["content.publish"]}}  # type: ignore[dict-item]
             )

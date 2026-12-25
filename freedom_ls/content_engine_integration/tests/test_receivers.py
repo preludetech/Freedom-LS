@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import timedelta
@@ -74,16 +75,18 @@ def test_a_succeeded_save_is_audited_and_notifies_the_person_who_started_it(
         "retired_count": 1,
         "unretired_count": 0,
     }
-    assert entry.description == (
-        "Succeeded: main at 4f2a9c1. 2 created, 37 updated, 1 retired, 0 un-retired."
-    )
+    assert save.branch in entry.description
+    assert "4f2a9c1" in entry.description
+    assert save.commit not in entry.description
+    assert re.findall(r"\b\d+\b", entry.description) == ["2", "37", "1", "0"]
     notification = Notification._base_manager.get(user=user)
     assert notification.category == "content_repo_save.finished"
     assert notification.url == _repo_page_url(save.content_repo)
-    assert notification.data["summary"] == (
-        f"{save.content_repo.name}: main was saved. 2 created, 37 updated, "
-        "1 retired, 0 un-retired."
-    )
+    summary = notification.data["summary"]
+    assert save.content_repo.name in summary
+    assert save.branch in summary
+    counts = summary.replace(save.content_repo.name, "")
+    assert re.findall(r"\b\d+\b", counts) == ["2", "37", "1", "0"]
 
 
 def test_a_failed_save_is_audited_and_notifies_without_the_error_text(
@@ -99,7 +102,8 @@ def test_a_failed_save_is_audited_and_notifies_without_the_error_text(
     # Assert
     [entry] = _entries()
     assert entry.details["outcome"] == "failed"
-    assert entry.description == "Failed: main."
+    assert "Failed" in entry.description
+    assert save.branch in entry.description
     assert ERROR not in json.dumps(entry.details)
     notification = Notification._base_manager.get(user=user)
     assert "failed" in notification.data["summary"]

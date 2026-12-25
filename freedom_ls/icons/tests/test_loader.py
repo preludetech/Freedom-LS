@@ -198,7 +198,7 @@ def test_a_repeat_read_under_the_same_setting_does_not_touch_the_disk(
 
 
 def test_an_unknown_set_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="Unknown icon set"):
+    with pytest.raises(ValueError, match="nonexistent"):
         load_iconify_data("nonexistent")
 
 
@@ -215,19 +215,21 @@ def test_a_relative_host_file_is_found_by_the_finders(fixture_static: Path) -> N
 
 
 @pytest.mark.parametrize(
-    ("value", "message"),
+    ("value", "code"),
     [
-        ("", "empty"),
-        ("  ", "empty"),
-        ("../x.svg", r"\.\."),
-        ("icons/missing.svg", "staticfiles finders"),
+        ("", "empty_path"),
+        ("  ", "empty_path"),
+        ("../x.svg", "parent_directory"),
+        ("icons/missing.svg", "not_in_finders"),
     ],
 )
 def test_an_unusable_host_file_raises(
-    fixture_static: Path, value: str, message: str
+    fixture_static: Path, value: str, code: str
 ) -> None:
-    with pytest.raises(HostFileError, match=message):
+    with pytest.raises(HostFileError) as raised:
         find_host_file(value)
+
+    assert raised.value.code == code
 
 
 def test_clear_cache_drops_the_loaded_own_svgs(tmp_path: Path) -> None:
@@ -307,7 +309,7 @@ def test_a_custom_set_file_that_is_not_iconify_json_raises_value_error(
     path.write_text(content)
     settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
 
-    with pytest.raises(ValueError, match="not Iconify JSON"):
+    with pytest.raises(ValueError, match=r"acme\.json"):
         load_iconify_data("acme")
 
 
@@ -326,5 +328,5 @@ def test_a_changed_data_path_is_not_served_from_the_cache(
 
 
 def test_an_unknown_set_still_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="Unknown icon set"):
+    with pytest.raises(ValueError, match="nope"):
         load_iconify_data("nope")

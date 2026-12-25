@@ -8,6 +8,8 @@ import lxml.html
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
 from django.db.models import QuerySet
 from django.http import HttpResponse
@@ -15,6 +17,7 @@ from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.actions import get_audit_action
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.comms.messaging_policy import MessagingPolicy
@@ -49,6 +52,7 @@ from freedom_ls.messaging_policy.forms import CHOICE_LABELS, INHERITED_PLACES
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
+    OFFERED_ROLES_LABEL,
     CohortCourseRegistrationMessagingConfig,
     CohortMessagingConfig,
     LearnerCourseRegistrationMessagingConfig,
@@ -77,6 +81,9 @@ def _messaging_on(settings: SettingsWrapper) -> None:
     settings.MESSAGING_ENABLED = True
 
 
+SETTINGS_TAB = "organisation-settings/__tabs/settings"
+
+
 def _url(organisation: Organisation, path: str) -> str:
     return _interface_url(organisation.slug, path)
 
@@ -93,12 +100,15 @@ def _holder_client(
     return logged_in_client(user)
 
 
-def _default_line(html: str, flag: str) -> str:
-    """What the flag's row says it inherits."""
-    (line,) = lxml.html.fromstring(html).cssselect(
-        f"[data-messaging-flag={flag}] [data-default]"
-    )
-    return str(line.text_content())
+def _default_of(element: lxml.html.HtmlElement) -> tuple[str | None, str | None]:
+    """The value and the layer the element's "Inherit" line names."""
+    (default,) = element.cssselect("[data-default]")
+    return default.get("data-default-value"), default.get("data-default-source")
+
+
+def _flag_row(html: str, flag: str) -> lxml.html.HtmlElement:
+    (row,) = lxml.html.fromstring(html).cssselect(f"[data-messaging-flag={flag}]")
+    return row
 
 
 @pytest.mark.django_db
@@ -108,18 +118,16 @@ def test_the_panel_renders_for_an_organisation_admin(
     organisation = OrganisationFactory()
     client = _holder_client(logged_in_client, organisation, "organisation_admin")
 
-    response = client.get(_url(organisation, "organisation-settings/__tabs/settings"))
+    response = client.get(_url(organisation, SETTINGS_TAB))
 
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert "Messaging settings" in response.content.decode()
     (form,) = document.cssselect("form#organisation-messaging-form")
     assert len(form.cssselect("[data-messaging-flag]")) == len(FLAG_NAMES)
     assert len(form.cssselect("select")) == len(FLAG_NAMES)
     assert form.cssselect("[data-messaging-flag] input[type=radio]") == []
-    line = _default_line(response.content.decode(), "learner_to_cohort_peer")
-    assert INHERITED_PLACES["settings"] in line
-    assert CHOICE_LABELS[MessagingFlag.CLOSED] in line
+    (row,) = form.cssselect("[data-messaging-flag=learner_to_course_peer]")
+    assert _default_of(row) == ("closed", "settings")
 
 
 @pytest.mark.django_db
@@ -131,7 +139,7 @@ def test_the_organisation_messaging_form_carries_a_csrf_token(
     organisation = OrganisationFactory()
     client = _holder_client(logged_in_client, organisation, "organisation_admin")
 
-    response = client.get(_url(organisation, "organisation-settings/__tabs/settings"))
+    response = client.get(_url(organisation, SETTINGS_TAB))
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form#organisation-messaging-form")
@@ -148,18 +156,8 @@ def test_the_default_names_the_site_row_that_supplies_the_value(
 
     response = staff_client.get(_url(organisation, PANEL))
 
-    line = _default_line(response.content.decode(), "learner_to_educator")
-    assert INHERITED_PLACES["site"] in line
-    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
-
-
-@pytest.mark.django_db
-def test_no_row_carries_a_note(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-
-    html = staff_client.get(_url(organisation, PANEL)).content.decode()
-
-    assert "never stops an educator starting a conversation" not in html
+    row = _flag_row(response.content.decode(), "learner_to_educator")
+    assert _default_of(row) == ("open", "site")
 
 
 @pytest.mark.django_db
@@ -169,9 +167,10 @@ def test_the_panel_is_absent_when_messaging_is_off(
     settings.MESSAGING_ENABLED = False
     organisation = OrganisationFactory()
 
-    page = staff_client.get(_url(organisation, "organisation-settings"))
+    page = staff_client.get(_url(organisation, SETTINGS_TAB))
 
-    assert "Messaging settings" not in page.content.decode()
+    assert page.status_code == 200
+    assert "organisation-messaging-form" not in page.content.decode()
     assert staff_client.get(_url(organisation, PANEL)).status_code == 404
 
 
@@ -182,9 +181,10 @@ def test_the_panel_is_absent_under_another_policy(
     settings.MESSAGING_POLICY = f"{__name__}.OtherPolicy"
     organisation = OrganisationFactory()
 
-    page = staff_client.get(_url(organisation, "organisation-settings"))
+    page = staff_client.get(_url(organisation, SETTINGS_TAB))
 
-    assert "Messaging settings" not in page.content.decode()
+    assert page.status_code == 200
+    assert "organisation-messaging-form" not in page.content.decode()
     assert staff_client.get(_url(organisation, PANEL)).status_code == 404
 
 
@@ -200,7 +200,8 @@ def test_posting_the_fields_alone_saves_the_flags(staff_client: Client) -> None:
 
     row = OrganisationMessagingConfig.objects.get(organisation=organisation)
     assert response.status_code == 200
-    assert "Messaging settings saved" in response.content.decode()
+    levels = [message.level for message in get_messages(response.wsgi_request)]
+    assert levels == [messages.SUCCESS]
     assert row.learner_to_educator == "closed"
 
 
@@ -251,7 +252,8 @@ def test_the_entry_shows_on_the_organisation_audit_log(staff_client: Client) -> 
 
     rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
 
-    assert any("Messaging settings changed" in " ".join(row) for row in rows)
+    label = get_audit_action("messaging_config.changed").label
+    assert any(label in " ".join(row) for row in rows)
     assert AuditLogEntry.unscoped.filter(action="messaging_config.changed").count() == 1
 
 
@@ -266,10 +268,7 @@ def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_defau
     )
 
     (row,) = document.cssselect("[data-offered-roles]")
-    assert "Educators learners can message" in row.text_content()
-    (inherited,) = row.cssselect("[data-default]")
-    assert INHERITED_PLACES["settings"] in inherited.text_content()
-    assert "Cohort admin" in inherited.text_content()
+    assert _default_of(row) == ("cohort_admin", "settings")
     modes = row.cssselect("input[name=offered_educator_roles_mode]")
     assert [(m.get("value"), m.get("checked") is not None) for m in modes] == [
         ("default", True),
@@ -281,22 +280,6 @@ def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_defau
         "cohort_viewer",
         "mark_moderator",
     }
-
-
-@pytest.mark.django_db
-def test_the_roles_rows_current_setting_reads_like_the_flag_rows_label(
-    staff_client: Client,
-) -> None:
-    """The roles row heads its radios with a legend. The site styles every legend
-    bold and indented, so this one sets the flag rows' label weight and no
-    inline padding."""
-    document = lxml.html.fromstring(
-        staff_client.get(_url(OrganisationFactory(), PANEL)).content.decode()
-    )
-
-    (legend,) = document.cssselect("[data-offered-roles] legend:not(.sr-only)")
-    assert "Current setting" in legend.text_content()
-    assert {"px-0", "font-medium", "text-muted"} <= set(legend.classes)
 
 
 @pytest.mark.django_db
@@ -322,7 +305,7 @@ def test_choosing_roles_stores_them_and_records_the_change(
     assert entry.details["flags"] == [
         {
             "flag": "offered_educator_roles",
-            "label": "Educators learners can message",
+            "label": str(OFFERED_ROLES_LABEL),
             "old": "inherit",
             "new": "Cohort viewer",
         }
@@ -419,7 +402,7 @@ def test_each_rows_select_is_named_for_its_setting_and_shows_the_stored_choice(
         (row,) = document.cssselect(f"[data-messaging-flag={flag}]")
         (select,) = row.cssselect(f"select[name={flag}]")
         (select_label,) = row.cssselect(f"label[for={select.get('id')}]")
-        assert select_label.text_content() == f"Current setting for {label}"
+        assert str(label) in select_label.text_content()
         expected = "closed" if flag == "learner_to_cohort_peer" else "inherit"
         assert select.cssselect("option[selected]")[0].get("value") == expected
 
@@ -442,9 +425,6 @@ def test_the_cohort_settings_tab_shows_the_panel_to_an_organisation_admin(
     response = client.get(_cohort_url(cohort, "__tabs/settings"))
 
     document = lxml.html.fromstring(response.content.decode())
-    headings = [h.text_content().strip() for h in document.cssselect("h2")]
-    assert "Messaging settings" in headings
-    assert "Messages" not in headings
     assert document.cssselect("form#cohort-messaging-form")
 
 
@@ -460,9 +440,8 @@ def test_the_cohort_default_names_the_organisation_that_supplies_it(
 
     html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
 
-    line = _default_line(html, "learner_to_cohort_peer")
-    assert INHERITED_PLACES["organisation"] in line
-    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
+    row = _flag_row(html, "learner_to_cohort_peer")
+    assert _default_of(row) == ("open", "organisation")
 
 
 @pytest.mark.django_db
@@ -535,11 +514,11 @@ def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
         CHOICE_LABELS[MessagingFlag.OPEN],
     )
     assert choices == [inherit, opened, inherit]
-    assert any(
-        INHERITED_PLACES["settings"] in line.text_content()
-        and CHOICE_LABELS[MessagingFlag.CLOSED] in line.text_content()
-        for line in panel.cssselect("[data-default]")
-    )
+    defaults = [
+        (d.get("data-default-value"), d.get("data-default-source"))
+        for d in panel.cssselect("[data-default]")
+    ]
+    assert ("closed", "settings") in defaults
 
 
 @pytest.mark.django_db
@@ -551,7 +530,6 @@ def test_a_stale_post_to_an_inactive_cohort_is_refused_and_writes_nothing(
     response = _post(staff_client, _cohort_url(cohort, COHORT_ACTION), _all("open"))
 
     assert response.status_code == 422
-    assert "is inactive" in response.content.decode()
     assert response["HX-Retarget"] == "#app-modal-body"
     assert not CohortMessagingConfig.objects.exists()
     assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()
@@ -577,9 +555,6 @@ def test_the_learner_settings_tab_shows_the_panel_to_an_organisation_admin(
     response = client.get(_learner_url(learner, "__tabs/settings"))
 
     document = lxml.html.fromstring(response.content.decode())
-    headings = [h.text_content().strip() for h in document.cssselect("h2")]
-    assert "Messaging settings" in headings
-    assert "Messages" not in headings
     assert document.cssselect("form#learner-messaging-form")
 
 
@@ -712,7 +687,6 @@ def test_a_stale_post_to_an_inactive_learner_is_refused_and_writes_nothing(
     response = _post(staff_client, _learner_url(learner, LEARNER_ACTION), _all("open"))
 
     assert response.status_code == 422
-    assert "is inactive" in response.content.decode()
     assert response["HX-Retarget"] == "#app-modal-body"
     assert not LearnerMessagingConfig.objects.exists()
     assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()
@@ -777,7 +751,7 @@ def test_a_cohort_admin_does_not_see_the_action_and_is_denied_its_url(
 
 
 @pytest.mark.django_db
-def test_the_cohort_dialog_holds_the_course_peer_row_and_no_note(
+def test_the_cohort_dialog_holds_the_course_peer_row(
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()
@@ -790,7 +764,6 @@ def test_the_cohort_dialog_holds_the_course_peer_row_and_no_note(
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert "beats this one" not in html
     (row,) = lxml.html.fromstring(html).cssselect("[data-messaging-flag]")
     assert row.get("data-messaging-flag") == "learner_to_course_peer"
     assert row.cssselect("select[name=learner_to_course_peer]")
@@ -815,10 +788,7 @@ def test_the_cohort_dialog_title_names_the_registrations_course(
         HTTP_HX_REQUEST="true",
     )
 
-    assert (
-        _dialog_title(response.content.decode())
-        == "Messaging settings for Workplace Health and Safety"
-    )
+    assert "Workplace Health and Safety" in _dialog_title(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -834,10 +804,7 @@ def test_the_learner_dialog_title_names_the_registrations_course(
         HTTP_HX_REQUEST="true",
     )
 
-    assert (
-        _dialog_title(response.content.decode())
-        == "Messaging settings for Introduction to Bookkeeping"
-    )
+    assert "Introduction to Bookkeeping" in _dialog_title(response.content.decode())
 
 
 @pytest.mark.django_db

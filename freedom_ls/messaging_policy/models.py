@@ -122,7 +122,11 @@ class SiteMessagingConfig(SiteAwareModel, TimestampedModel, MessagingFlags):
         stored = self.offered_educator_roles
         if stored is not None and not is_role_list(stored):
             raise ValidationError(
-                {"offered_educator_roles": "Must be a list of role keys."}
+                {
+                    "offered_educator_roles": ValidationError(
+                        "Must be a list of role keys.", code="not_a_role_list"
+                    )
+                }
             )
         unknown = unknown_offered_roles(stored, self.site)
         if unknown:

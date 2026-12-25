@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 import time_machine
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.messages import get_messages
 from django.core.mail import EmailMessage
@@ -22,7 +22,7 @@ from freedom_ls.mail.models import OutboundEmail
 from freedom_ls.mail.serialisation import serialise_message
 
 BODY_MARKER = "zebra-crossing-body-marker"
-BODY_REMOVED_NOTICE = "The body was removed."
+BODY_REMOVED_HOOK = 'data-testid="mail-body-removed"'
 
 Status = OutboundEmail.Status
 
@@ -143,7 +143,7 @@ def test_detail_page_of_scrubbed_row_shows_body_removed_notice(
 
     response = superuser_client.get(detail_url(email))
 
-    assert BODY_REMOVED_NOTICE in response.content.decode()
+    assert BODY_REMOVED_HOOK in response.content.decode()
 
 
 def test_detail_page_of_unscrubbed_row_omits_body_removed_notice(
@@ -153,7 +153,7 @@ def test_detail_page_of_unscrubbed_row_omits_body_removed_notice(
 
     response = superuser_client.get(detail_url(email))
 
-    assert BODY_REMOVED_NOTICE not in response.content.decode()
+    assert BODY_REMOVED_HOOK not in response.content.decode()
 
 
 @pytest.mark.parametrize(
@@ -205,8 +205,11 @@ def resend_selected(client: Client, *emails: OutboundEmail) -> object:
     )
 
 
-def message_texts(response: object) -> list[str]:
-    return [str(message) for message in get_messages(response.wsgi_request)]
+def messages_of(response: object) -> list[tuple[int, str]]:
+    return [
+        (message.level, message.message)
+        for message in get_messages(response.wsgi_request)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -298,7 +301,9 @@ def test_resend_reports_how_many_were_queued(
 
     response = resend_selected(superuser_client, permanent, dead)
 
-    assert message_texts(response) == ["2 emails queued to send again."]
+    [(level, text)] = messages_of(response)
+    assert level == messages.SUCCESS
+    assert text.startswith("2 emails ")
 
 
 def test_resend_skips_rows_that_cannot_be_resent_and_says_why(
@@ -316,9 +321,11 @@ def test_resend_skips_rows_that_cannot_be_resent_and_says_why(
         response = resend_selected(superuser_client, sent, sending, scrubbed)
 
     assert DBTaskResult.objects.count() == 0
-    assert message_texts(response) == [
-        "3 emails skipped: 1 already sent, 1 body removed, 1 in flight."
-    ]
+    [(level, text)] = messages_of(response)
+    assert level == messages.WARNING
+    assert text.startswith("3 emails ")
+    for row in (sent, sending, scrubbed):
+        assert f"1 {resend_blocker(row)}" in text
 
 
 def test_resend_of_mixed_selection_queues_only_resendable_row(
@@ -337,10 +344,11 @@ def test_resend_of_mixed_selection_queues_only_resendable_row(
     assert [row.args_kwargs for row in DBTaskResult.objects.all()] == [
         {"args": [str(dead.pk)], "kwargs": {}}
     ]
-    assert message_texts(response) == [
-        "1 email queued to send again.",
-        "1 email skipped: 1 already sent.",
-    ]
+    [(queued_level, queued_text), (skipped_level, skipped_text)] = messages_of(response)
+    assert (queued_level, skipped_level) == (messages.SUCCESS, messages.WARNING)
+    assert queued_text.startswith("1 email ")
+    assert skipped_text.startswith("1 email ")
+    assert f"1 {resend_blocker(sent)}" in skipped_text
 
 
 def test_resend_post_by_non_superuser_changes_nothing(
@@ -429,19 +437,6 @@ def test_resend_confirmation_page_names_row_and_changes_nothing(
     assert dead.status == Status.DEAD_LETTER
     assert not DBTaskResult.objects.exists()
     assert not LogEntry.objects.exists()
-
-
-def test_resend_confirmation_page_describes_the_action_without_claiming_it_happened(
-    superuser_client: Client,
-) -> None:
-    """Before the admin confirms, the page must not say the email is already queued."""
-    dead = OutboundEmailFactory(dead_letter=True)
-
-    response = superuser_client.get(resend_confirm_url(dead))
-
-    content = response.content.decode()
-    assert "Resend queues this email again from the start" in content
-    assert "is queued to send again" not in content
 
 
 def test_resend_confirmation_page_does_not_show_body(

@@ -50,7 +50,14 @@ PACKAGE_MAP: dict[str, str] = {
 
 
 class HostFileError(ValueError):
-    """A host-supplied file path that is empty, unsafe or not found."""
+    """A host-supplied file path that is empty, unsafe or not found.
+
+    `code` names the fault.
+    """
+
+    def __init__(self, message: str, *, code: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def find_host_file(value: str | Path) -> Path:
@@ -60,21 +67,23 @@ def find_host_file(value: str | Path) -> Path:
     """
     text = str(value).strip()
     if not text:
-        raise HostFileError("the path is empty")
+        raise HostFileError("the path is empty", code="empty_path")
     path = Path(text)
     if path.is_absolute():
         if not path.is_file():
-            raise HostFileError(f"{text!r} does not exist")
+            raise HostFileError(f"{text!r} does not exist", code="missing_file")
         return path
     if ".." in path.parts:
-        raise HostFileError(f"{text!r} may not contain '..'")
+        raise HostFileError(f"{text!r} may not contain '..'", code="parent_directory")
     found = finders.find(text)
     if not found:
-        raise HostFileError(f"{text!r} was not found by the staticfiles finders")
+        raise HostFileError(
+            f"{text!r} was not found by the staticfiles finders", code="not_in_finders"
+        )
     found_path = Path(found)
     # The finders also return directories.
     if not found_path.is_file():
-        raise HostFileError(f"{text!r} is not a file")
+        raise HostFileError(f"{text!r} is not a file", code="not_a_file")
     return found_path
 
 

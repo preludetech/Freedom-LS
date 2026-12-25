@@ -115,6 +115,21 @@ INHERITED_PLACES = {
 }
 
 
+class DefaultText(str):
+    """What "Inherit" gives, as text, with the stored value and the layer that
+    supplied it for the template to name. Either is empty when there is no
+    single one."""
+
+    value: str
+    source: str
+
+    def __new__(cls, text: str, value: str = "", source: str = "") -> DefaultText:
+        default = super().__new__(cls, text)
+        default.value = value
+        default.source = source
+        return default
+
+
 def _agree(values: list[InheritedValue]) -> bool:
     return len({value.value for value in values}) == 1
 
@@ -123,16 +138,19 @@ def _value_label(value: InheritedValue) -> str:
     return CHOICE_LABELS[MessagingFlag(value.value)]
 
 
-def describe_default(values: list[InheritedValue]) -> str:
+def describe_default(values: list[InheritedValue]) -> DefaultText:
     """What "Inherit" means for a flag. One value, or several contexts that
     agree, reads "Inherited from the site: Open"; contexts that agree from
     different kinds of place name none of them. Contexts that disagree give an
     empty string and are listed by `default_lines`."""
     if not _agree(values):
-        return ""
-    places = {INHERITED_PLACES[value.source] for value in values}
-    place = places.pop() if len(places) == 1 else "more than one place"
-    return f"Inherited from {place}: {_value_label(values[0])}"
+        return DefaultText("")
+    sources = {value.source for value in values}
+    source = sources.pop() if len(sources) == 1 else ""
+    place = INHERITED_PLACES[source] if source else "more than one place"
+    return DefaultText(
+        f"Inherited from {place}: {_value_label(values[0])}", values[0].value, source
+    )
 
 
 def default_lines(values: list[InheritedValue]) -> list[str]:
@@ -161,7 +179,7 @@ class MessagingSettingsForm(forms.Form):
     ) -> None:
         super().__init__(data, files)
         stored = stored_flags(owner, flags)
-        self.defaults: dict[str, str] = {}
+        self.defaults: dict[str, DefaultText] = {}
         self.default_lines: dict[str, list[str]] = {}
         for flag in flags:
             inherited = inherited_values(owner, flag)
@@ -180,7 +198,7 @@ ROLES_MODE_DEFAULT = "default"
 ROLES_MODE_CHOOSE = "choose"
 
 
-def default_offered_roles(organisation: Organisation) -> str:
+def default_offered_roles(organisation: Organisation) -> DefaultText:
     """What "Inherit" offers an organisation's learners, among the roles the
     organisation could choose, as "Inherited from the site: Cohort admin"."""
     site_config = SiteMessagingConfig.objects.filter(
@@ -196,7 +214,11 @@ def default_offered_roles(organisation: Organisation) -> str:
         else "settings"
     )
     names = role_names(site.name, sorted(offered))
-    return f"Inherited from {INHERITED_PLACES[source]}: {names}"
+    return DefaultText(
+        f"Inherited from {INHERITED_PLACES[source]}: {names}",
+        ",".join(sorted(offered)),
+        source,
+    )
 
 
 class OrganisationMessagingSettingsForm(MessagingSettingsForm):

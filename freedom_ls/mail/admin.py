@@ -20,6 +20,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from freedom_ls.mail.models import OutboundEmail
 from freedom_ls.mail.tasks import enqueue_send
@@ -232,8 +233,9 @@ class OutboundEmailAdmin(ModelAdmin):
     @admin.display(description="Body")
     def body_notice(self, obj: OutboundEmail) -> str:
         if obj.scrubbed_at is not None:
-            return (
+            return format_html(
+                '<span data-testid="mail-body-removed">{}</span>',
                 "The body was removed. To send this email again, repeat the "
-                "original action, such as a new password reset."
+                "original action, such as a new password reset.",
             )
         return "Stored until the email is sent or its retention period ends."

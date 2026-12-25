@@ -283,7 +283,7 @@ def test_unsupported_variant_raises_value_error(
     }
     _stub_iconify(monkeypatch, {"heroicons": fake_heroicons})
 
-    with pytest.raises(ValueError, match="not supported"):
+    with pytest.raises(ValueError, match="completely_unknown_variant"):
         render_icon(
             "widget", default_semantic="course", variant="completely_unknown_variant"
         )

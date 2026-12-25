@@ -233,12 +233,16 @@ def test_a_read_only_export_admin_writes_too(staff_client, rows):
     assert _entry().details["count"] == 3
 
 
-def test_the_description_gives_the_count_filters_search_and_where(staff_client, rows):
+def test_the_entry_gives_the_count_filters_search_and_where(staff_client, rows):
     staff_client.get(_export_url(), {"colour": "red", "q": "o"})
 
-    assert _entry().description == (
-        "2 rows, filtered by Colour: red, with a search in the Django admin"
-    )
+    details = _entry().details
+    assert (
+        details["count"],
+        details["filter_labels"],
+        details["search"],
+        details["via"],
+    ) == (2, [{"label": "Colour", "value": "red"}], True, "django_admin")
 
 
 class _FormOnlyFilter:

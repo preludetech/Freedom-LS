@@ -241,8 +241,10 @@ def test_validate_time_zone_accepts_iana_names(name: str) -> None:
 
 @pytest.mark.parametrize("name", ["Mars/Olympus", "", "../etc/passwd"])
 def test_validate_time_zone_rejects_other_names(name: str) -> None:
-    with pytest.raises(ValidationError, match="Not an IANA time zone name"):
+    with pytest.raises(ValidationError) as raised:
         validate_time_zone(name)
+
+    assert raised.value.code == "unknown_time_zone"
 
 
 @pytest.mark.django_db

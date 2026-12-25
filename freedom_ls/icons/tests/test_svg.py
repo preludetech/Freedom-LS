@@ -89,8 +89,10 @@ def test_the_output_has_no_namespace_prefix(tmp_path: Path) -> None:
 def test_a_file_with_no_size_fails(tmp_path: Path) -> None:
     path = write_svg(tmp_path / "a.svg", f"{SVG_OPEN}><g/></svg>")
 
-    with pytest.raises(svg.OwnSvgError, match="size"):
+    with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
+
+    assert raised.value.code == "no_size"
 
 
 @pytest.mark.parametrize("view_box", ["0 0 nan 8", "0 0 8 inf", "nan 0 8 8"])
@@ -99,29 +101,37 @@ def test_a_view_box_with_a_non_finite_number_fails(
 ) -> None:
     path = write_svg(tmp_path / "a.svg", f'{SVG_OPEN} viewBox="{view_box}"><g/></svg>')
 
-    with pytest.raises(svg.OwnSvgError, match="viewBox"):
+    with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
+
+    assert raised.value.code == "view_box_not_finite"
 
 
 def test_a_non_svg_root_fails(tmp_path: Path) -> None:
     path = write_svg(tmp_path / "a.svg", "<html><body/></html>")
 
-    with pytest.raises(svg.OwnSvgError, match="not an svg element"):
+    with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
 
+    assert raised.value.code == "not_svg_root"
 
-def test_an_svg_root_without_the_namespace_fails_naming_the_xmlns_attribute(
+
+def test_an_svg_root_without_the_namespace_fails_for_the_missing_namespace(
     tmp_path: Path,
 ) -> None:
     path = write_svg(tmp_path / "a.svg", '<svg viewBox="0 0 8 8"><g/></svg>')
 
-    with pytest.raises(svg.OwnSvgError, match="xmlns"):
+    with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
+
+    assert raised.value.code == "missing_namespace"
 
 
 def test_a_path_that_is_a_directory_fails(fixture_static: Path) -> None:
-    with pytest.raises(HostFileError, match="not a file"):
+    with pytest.raises(HostFileError) as raised:
         svg.load_own_svg("icons")
+
+    assert raised.value.code == "not_a_file"
 
 
 def test_a_file_that_is_not_xml_fails(tmp_path: Path) -> None:
@@ -133,23 +143,31 @@ def test_a_file_that_is_not_xml_fails(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("value", ["", "   "])
 def test_an_empty_value_fails(value: str) -> None:
-    with pytest.raises(HostFileError, match="empty"):
+    with pytest.raises(HostFileError) as raised:
         svg.load_own_svg(value)
+
+    assert raised.value.code == "empty_path"
 
 
 def test_a_parent_directory_path_fails(fixture_static: Path) -> None:
-    with pytest.raises(HostFileError, match=r"\.\."):
+    with pytest.raises(HostFileError) as raised:
         svg.load_own_svg("icons/../icons/outline.svg")
+
+    assert raised.value.code == "parent_directory"
 
 
 def test_a_missing_file_fails(fixture_static: Path) -> None:
-    with pytest.raises(HostFileError, match="staticfiles finders"):
+    with pytest.raises(HostFileError) as raised:
         svg.load_own_svg("icons/missing.svg")
+
+    assert raised.value.code == "not_in_finders"
 
 
 def test_a_missing_absolute_file_fails(tmp_path: Path) -> None:
-    with pytest.raises(HostFileError, match="does not exist"):
+    with pytest.raises(HostFileError) as raised:
         svg.load_own_svg(tmp_path / "missing.svg")
+
+    assert raised.value.code == "missing_file"
 
 
 def test_the_finders_and_the_file_are_read_once_across_many_renders(
@@ -374,5 +392,7 @@ def test_doctype_and_entity_declarations_fail_before_parsing(
         tmp_path / "a.svg", f'{prolog}{SVG_OPEN} viewBox="0 0 8 8"><g/></svg>'
     )
 
-    with pytest.raises(svg.OwnSvgError, match="DOCTYPE"):
+    with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
+
+    assert raised.value.code == "declaration"

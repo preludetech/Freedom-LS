@@ -56,7 +56,14 @@ _XLINK_DECLARATION_PATTERN = re.compile(r' xmlns:xlink="[^"]*"')
 
 
 class OwnSvgError(ValueError):
-    """A host SVG file that cannot be turned into an icon."""
+    """A host SVG file that cannot be turned into an icon.
+
+    `code` names the fault where a caller needs to tell it from the others.
+    """
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -77,7 +84,9 @@ def clear_cache() -> None:
 def _validate_svg_body(body: str) -> str:
     """Reject SVG bodies that contain potentially dangerous content."""
     if _DANGEROUS_SVG_PATTERN.search(body):
-        raise ValueError("SVG body contains potentially dangerous content")
+        raise OwnSvgError(
+            "SVG body contains potentially dangerous content", code="unsafe_body"
+        )
     return body
 
 
@@ -90,16 +99,24 @@ def _parse(path: Path) -> tuple[str, ET.Element]:
         raise OwnSvgError(f"the file cannot be read: {error}") from error
     # Declarations are refused before parsing so that no entity is ever expanded.
     if "<!DOCTYPE" in text or "<!ENTITY" in text:
-        raise OwnSvgError("DOCTYPE and ENTITY declarations are not allowed")
+        raise OwnSvgError(
+            "DOCTYPE and ENTITY declarations are not allowed", code="declaration"
+        )
     try:
         # Comments and processing instructions are dropped by the parser.
         root = ET.fromstring(text)  # noqa: S314  # nosec B314  # declarations were refused above
     except ET.ParseError as error:
         raise OwnSvgError(str(error)) from error
     if root.tag == "svg":
-        raise OwnSvgError(f'the svg element has no xmlns="{SVG_NS}" attribute')
+        raise OwnSvgError(
+            f'the svg element has no xmlns="{SVG_NS}" attribute',
+            code="missing_namespace",
+        )
     if root.tag != f"{{{SVG_NS}}}svg":
-        raise OwnSvgError(f"the root element is {root.tag!r}, not an svg element")
+        raise OwnSvgError(
+            f"the root element is {root.tag!r}, not an svg element",
+            code="not_svg_root",
+        )
     return text, root
 
 
@@ -118,7 +135,10 @@ def _view_box(root: ET.Element) -> tuple[float, float, float, float]:
         except ValueError:
             raise OwnSvgError(f"the viewBox {raw!r} is not four numbers") from None
         if not all(math.isfinite(part) for part in (left, top, width, height)):
-            raise OwnSvgError(f"the viewBox {raw!r} is not four finite numbers")
+            raise OwnSvgError(
+                f"the viewBox {raw!r} is not four finite numbers",
+                code="view_box_not_finite",
+            )
         if width <= 0 or height <= 0:
             raise OwnSvgError(f"the viewBox {raw!r} has no area")
         return left, top, width, height
@@ -126,7 +146,8 @@ def _view_box(root: ET.Element) -> tuple[float, float, float, float]:
     own_height = _number(root.get("height", ""))
     if own_width is None or own_height is None or own_width <= 0 or own_height <= 0:
         raise OwnSvgError(
-            "the file gives no size: add a viewBox, or a numeric width and height"
+            "the file gives no size: add a viewBox, or a numeric width and height",
+            code="no_size",
         )
     return 0.0, 0.0, own_width, own_height
 
@@ -241,10 +262,7 @@ def _read(path: Path) -> IconEntry:
     _rewrite_ids(container, f"si-{digest}-")
     children = [group] if group is not None else list(root)
     body = "".join(_serialise(child) for child in children)
-    try:
-        body = _validate_svg_body(body)
-    except ValueError as error:
-        raise OwnSvgError(str(error)) from error
+    body = _validate_svg_body(body)
     return {"body": body, "left": left, "top": top, "width": width, "height": height}
 
 

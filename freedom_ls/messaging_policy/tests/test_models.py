@@ -272,9 +272,8 @@ def test_full_clean_rejects_offered_roles_that_are_not_a_list(
     with pytest.raises(ValidationError) as raised:
         config.full_clean()
 
-    assert raised.value.message_dict == {
-        "offered_educator_roles": ["Must be a list of role keys."]
-    }
+    codes = [e.code for e in raised.value.error_dict["offered_educator_roles"]]
+    assert codes == ["not_a_role_list"]
 
 
 @pytest.mark.django_db

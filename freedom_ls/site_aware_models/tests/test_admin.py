@@ -117,7 +117,8 @@ class TestSiteTimeZoneConfigAdmin:
         )
 
         assert response.status_code == 200
-        assert "Not an IANA time zone name" in response.content.decode()
+        form = response.context["adminform"].form
+        assert form.has_error("time_zone", code="unknown_time_zone")
         assert not SiteTimeZoneConfig._base_manager.exists()
 
     def test_add_page_refuses_a_second_row_for_the_same_site(

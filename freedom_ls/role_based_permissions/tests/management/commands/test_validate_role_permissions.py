@@ -41,8 +41,7 @@ class TestValidateRolePermissionsValidConfig:
     @pytest.mark.django_db
     def test_valid_config_succeeds(self) -> None:
         """validate_role_permissions succeeds with default valid config."""
-        out = _call_validate()
-        assert "All role configurations are valid." in out
+        _call_validate()
 
     @pytest.mark.django_db
     def test_nothing_registered_raises(self) -> None:

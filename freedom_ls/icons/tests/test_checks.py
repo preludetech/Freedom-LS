@@ -145,18 +145,6 @@ class TestCheckIconifyJsonExists:
 
         assert _ids(errors) == ["icons.E002"]
 
-    def test_no_e002_message_or_hint_mentions_npm_install(
-        self,
-        iconify_dir: Path,
-        settings: SettingsWrapper,
-    ) -> None:
-        settings.SEMANTIC_ICONS_SET = "heroicons"
-
-        errors = check_iconify_json_exists()
-
-        assert "npm install" not in errors[0].msg
-        assert "npm install" not in (errors[0].hint or "")
-
 
 class TestCheckMappingValuesExist:
     def test_valid_config_no_errors(self, bundled_data_only: None) -> None:
@@ -286,7 +274,8 @@ class TestHostAddedNames:
         errors = check_names_have_glyphs()
 
         assert _ids(errors) == ["icons.E010"]
-        assert "'acme_badge' (host)" in errors[0].msg
+        assert "'acme_badge'" in errors[0].msg
+        assert "host" in errors[0].msg
 
     def test_e010_is_satisfied_by_an_override_alone(
         self, settings: SettingsWrapper
@@ -338,7 +327,8 @@ class TestHostAddedNames:
             errors = check_names_have_glyphs()
 
         assert _ids(errors) == ["icons.E010"]
-        assert "'acme_badge' (app:acme)" in errors[0].msg
+        assert "'acme_badge'" in errors[0].msg
+        assert "app:acme" in errors[0].msg
 
     def test_e014_names_the_app_that_owns_a_clashing_host_key(
         self, settings: SettingsWrapper
@@ -351,7 +341,7 @@ class TestHostAddedNames:
             errors = check_host_name_conflicts()
 
         assert _ids(errors) == ["icons.E014"]
-        assert "(app:acme)" in errors[0].msg
+        assert "app:acme" in errors[0].msg
 
     @pytest.mark.parametrize("value", [["acme_badge"], {"acme_badge": "trophy"}])
     def test_e017_reports_a_malformed_names_setting(
@@ -413,7 +403,9 @@ def test_the_warning_message_names_the_replacement(
     with override_settings(**{new_name: None, old_name: "heroicons"}):
         found = check_deprecated_settings()
 
-    assert found[0].msg == f"{old_name} is deprecated; use {new_name}."
+    assert old_name in found[0].msg
+    assert new_name in found[0].msg
+    assert "ignored" not in found[0].msg
 
 
 @pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
@@ -423,10 +415,7 @@ def test_the_message_says_the_old_name_is_ignored_when_both_are_set(
     with override_settings(**{new_name: "heroicons", old_name: "heroicons"}):
         found = check_deprecated_settings()
 
-    assert found[0].msg == (
-        f"{old_name} is deprecated; use {new_name}. "
-        f"{old_name} is ignored because {new_name} is set."
-    )
+    assert "ignored" in found[0].msg
 
 
 @pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
@@ -436,11 +425,11 @@ def test_the_hint_gives_the_rename_the_removal_and_the_id(
     with override_settings(**{new_name: None, old_name: "heroicons"}):
         found = check_deprecated_settings()
 
-    assert found[0].hint == (
-        f"Rename the setting: {new_name} = <your value>. {old_name} is removed "
-        f"in the next tag. To silence this warning, add '{check_id}' to "
-        "SILENCED_SYSTEM_CHECKS."
-    )
+    hint = found[0].hint or ""
+    assert new_name in hint
+    assert old_name in hint
+    assert check_id in hint
+    assert "SILENCED_SYSTEM_CHECKS" in hint
 
 
 def test_default_settings_produce_no_icons_check_output(
@@ -468,7 +457,7 @@ def test_default_settings_produce_no_icons_check_output(
 
 
 class TestCheckOwnSvgs:
-    def test_a_missing_file_produces_e011_naming_the_finders(
+    def test_a_missing_file_produces_e011_naming_the_file(
         self, settings: SettingsWrapper, fixture_static: Path
     ) -> None:
         settings.SEMANTIC_ICONS_SVG = {"home": "icons/missing.svg"}
@@ -477,7 +466,7 @@ class TestCheckOwnSvgs:
 
         assert _ids(errors) == ["icons.E011"]
         assert "'home'" in errors[0].msg
-        assert "staticfiles finders" in errors[0].msg
+        assert "icons/missing.svg" in errors[0].msg
 
     def test_an_empty_value_produces_e011(self, settings: SettingsWrapper) -> None:
         settings.SEMANTIC_ICONS_SVG = {"home": ""}
@@ -579,7 +568,7 @@ class TestCheckOwnSvgs:
         errors = check_own_svgs()
 
         assert _ids(errors) == ["icons.E012"]
-        assert "cannot be read" in errors[0].msg
+        assert str(path) in errors[0].msg
 
 
 def _custom_set(

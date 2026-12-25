@@ -154,7 +154,7 @@ def test_a_row_is_its_label_its_default_and_a_current_setting_select() -> None:
     assert "supplied default" in default.text_content()
     assert document.cssselect("[data-default-lines]") == []
     (label,) = document.cssselect("label[for=id_learner_to_educator]")
-    assert label.text_content() == "Current setting for Flag"
+    assert "Flag" in label.text_content()
     (select,) = document.cssselect("select#id_learner_to_educator")
     assert [option.text for option in select.cssselect("option")] == [
         "Inherit",
