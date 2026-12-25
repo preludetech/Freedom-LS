@@ -15,8 +15,12 @@ from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from freedom_ls.accounts import middleware
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
-from freedom_ls.accounts.middleware import LastActiveMiddleware
+from freedom_ls.accounts.middleware import (
+    LastActiveMiddleware,
+    exempt_from_registration_gate,
+)
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests import _completion_view_fixtures as fixtures
 from freedom_ls.api.scopes import ApiScope
@@ -237,6 +241,23 @@ def test_health_path_exempt(mock_site_context, site):
     client.force_login(user)
 
     response = client.get("/health/liveness/")
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_url_name_exempted_by_another_app_passes_the_gate(
+    mock_site_context, site, monkeypatch
+):
+    monkeypatch.setattr(middleware, "CONTRIBUTED_EXEMPT_URL_NAMES", set())
+    SiteSignupPolicyFactory(
+        site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
+    )
+    client = Client()
+    client.force_login(UserFactory())
+
+    exempt_from_registration_gate("accounts:account_profile")
+    response = client.get(PERSONAL_DETAILS_URL)
+
     assert response.status_code == 200
 
 

@@ -4,6 +4,7 @@ from django.test import Client, RequestFactory, override_settings
 from django.urls import ResolverMatch, resolve, reverse
 
 from freedom_ls.deployment.context_processors import analytics_enabled, posthog_config
+from freedom_ls.tests.app_guards import app_not_installed
 
 
 class TestPosthogConfig:
@@ -64,6 +65,20 @@ class TestAnalyticsEnabled:
             app_names=["course_applications"],
             namespaces=["course_applications"],
         )
+
+        result = analytics_enabled(request)
+
+        assert result["analytics_enabled"] is False
+
+    @pytest.mark.skipif(
+        app_not_installed("freedom_ls.public_profiles"),
+        reason="freedom_ls.public_profiles not installed",
+    )
+    def test_false_for_a_page_with_a_name_in_its_address(self) -> None:
+        factory = RequestFactory()
+        path = reverse("public_profiles:profile", kwargs={"handle": "jane-smith"})
+        request = factory.get(path)
+        request.resolver_match = resolve(path)
 
         result = analytics_enabled(request)
 

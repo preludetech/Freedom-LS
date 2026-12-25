@@ -8,6 +8,7 @@ from lxml import html
 from django.http import HttpResponse
 from django.urls import reverse
 
+from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileFactory,
@@ -111,3 +112,22 @@ def test_every_address_that_is_not_public_answers_with_the_same_404(
 
     assert len(answers) == 1
     assert answers.pop()[0] == 404
+
+
+@pytest.mark.django_db
+def test_a_signed_in_visitor_who_has_not_completed_signup_gets_the_page(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    SiteSignupPolicyFactory(
+        site=mock_site_context,
+        additional_registration_forms=[
+            "freedom_ls.public_profiles.tests.helpers.AlwaysIncompleteForm"
+        ],
+    )
+    handle = _public_handle()
+    client.force_login(UserFactory())
+
+    response = client.get(_url(handle.handle))
+
+    assert response.status_code == 200
