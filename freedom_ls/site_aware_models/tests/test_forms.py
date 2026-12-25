@@ -52,17 +52,15 @@ def test_django_excludes_the_unrendered_site_field_from_validation(
     assert "site" in form._get_validation_exclusions()
 
 
-def test_the_mixin_un_excludes_the_named_constraint_fields(mock_site_context) -> None:
-    form = _cleaned(_CohortFormWithoutSite, mock_site_context)
-
-    assert "site" not in form._get_validation_exclusions()
-
-
-def test_fields_the_subclass_does_not_name_stay_excluded(mock_site_context) -> None:
+def test_the_mixin_un_excludes_only_the_named_constraint_fields(
+    mock_site_context,
+) -> None:
     """Un-excluding switches on that field's own validation, so it is opt-in."""
     form = _cleaned(_CohortFormWithoutSite, mock_site_context)
 
-    assert "created_at" in form._get_validation_exclusions()
+    exclusions = form._get_validation_exclusions()
+    assert "site" not in exclusions
+    assert "created_at" in exclusions
 
 
 class _CohortNameOnlyForm(ConstraintValidationFormMixin):

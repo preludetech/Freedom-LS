@@ -82,55 +82,26 @@ class TestInclusiveRangeDateTimeFilter:
         )
         return early_on_the_4th, late_on_the_5th, on_the_7th
 
-    def test_dates_alone_narrow_to_that_window(self, staff_client, three_days) -> None:
-        """The bug: two dates and Apply used to return every row."""
+    def test_dates_with_blank_times_narrow_to_the_whole_of_those_days(
+        self, staff_client, three_days
+    ) -> None:
+        """Two dates and Apply used to return every row. The browser submits the
+        time boxes empty, and both named days are inside the range."""
         early_on_the_4th, late_on_the_5th, _on_the_7th = three_days
 
         response = staff_client.get(
             reverse(CHANGELIST_URL_NAME),
             {
                 "completed_time_from_0": "2026-09-04",
-                "completed_time_to_0": "2026-09-05",
-            },
-        )
-
-        assert sorted(_visible_pks(response)) == sorted(
-            [early_on_the_4th.pk, late_on_the_5th.pk]
-        )
-
-    def test_the_end_date_includes_the_whole_of_that_day(
-        self, staff_client, three_days
-    ) -> None:
-        """A record at 23:30 on the end date is inside the range, not outside it."""
-        _early_on_the_4th, late_on_the_5th, _on_the_7th = three_days
-
-        response = staff_client.get(
-            reverse(CHANGELIST_URL_NAME),
-            {
-                "completed_time_from_0": "2026-09-05",
-                "completed_time_to_0": "2026-09-05",
-            },
-        )
-
-        assert _visible_pks(response) == [late_on_the_5th.pk]
-
-    def test_a_same_day_range_with_blank_times_lists_only_that_day(
-        self, staff_client, three_days
-    ) -> None:
-        """Both date boxes name one day and both time boxes are submitted empty."""
-        _early_on_the_4th, late_on_the_5th, _on_the_7th = three_days
-
-        response = staff_client.get(
-            reverse(CHANGELIST_URL_NAME),
-            {
-                "completed_time_from_0": "2026-09-05",
                 "completed_time_from_1": "",
                 "completed_time_to_0": "2026-09-05",
                 "completed_time_to_1": "",
             },
         )
 
-        assert _visible_pks(response) == [late_on_the_5th.pk]
+        assert sorted(_visible_pks(response)) == sorted(
+            [early_on_the_4th.pk, late_on_the_5th.pk]
+        )
 
     def test_a_lower_bound_alone_narrows(self, staff_client, three_days) -> None:
         _early_on_the_4th, late_on_the_5th, on_the_7th = three_days

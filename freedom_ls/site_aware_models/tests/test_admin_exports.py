@@ -56,10 +56,18 @@ def _entry() -> AuditLogEntry:
     return AuditLogEntry.objects.get(action="record.exported")
 
 
-def test_export_button_writes_the_count_filter_and_search_flag(staff_client, rows):
-    staff_client.get(_export_url(), {"colour": "red", "q": "Sprocket"})
+def test_export_button_records_declared_filters_and_never_the_search_text(
+    staff_client, rows
+):
+    # `email` narrows the changelist but is not a declared filter.
+    StubExportRow.objects.filter(pk=rows[0].pk).update(email="a@example.com")
 
-    assert _entry().details == {
+    staff_client.get(
+        _export_url(), {"colour": "red", "q": "Sprocket", "email": "a@example.com"}
+    )
+
+    entry = _entry()
+    assert entry.details == {
         "via": "django_admin",
         "model": "stub export row",
         "count": 1,
@@ -67,25 +75,10 @@ def test_export_button_writes_the_count_filter_and_search_flag(staff_client, row
         "filter_labels": [{"label": "Colour", "value": "red"}],
         "search": True,
     }
+    assert "Sprocket" not in str([entry.target_label, entry.description])
 
 
-def test_the_search_text_appears_nowhere_in_the_entry(staff_client, rows):
-    staff_client.get(_export_url(), {"q": "Sprocket"})
-
-    entry = _entry()
-    stored = [entry.details, entry.target_label, entry.description]
-    assert "Sprocket" not in str(stored)
-
-
-def test_a_parameter_that_is_not_a_declared_filter_is_not_stored(staff_client, rows):
-    staff_client.get(_export_url(), {"colour": "red", "email": "a@example.com"})
-
-    assert _entry().details["filters"] == {"colour": "red"}
-
-
-def test_the_entry_belongs_to_the_site_and_has_no_organisation(
-    staff_client, rows, mock_site_context
-):
+def test_the_entry_names_the_site_and_actor_and_has_no_organisation(staff_client, rows):
     staff_client.get(_export_url())
 
     entry = _entry()
@@ -93,20 +86,17 @@ def test_the_entry_belongs_to_the_site_and_has_no_organisation(
         entry.site.name,
         None,
     )
+    assert entry.actor is not None
 
 
-def test_the_entry_names_the_acting_user(staff_client, rows):
-    staff_client.get(_export_url())
-
-    assert _entry().actor is not None
-
-
-def test_the_export_action_writes_the_selected_row_count(staff_client, rows):
+def test_the_export_action_on_picked_rows_stores_no_filters_or_search(
+    staff_client, rows
+):
     staff_client.post(
-        _changelist_url(),
+        f"{_changelist_url()}?colour=red&q=o",
         {
             "action": "export_admin_action",
-            "_selected_action": [str(rows[0].pk), str(rows[2].pk)],
+            "_selected_action": [str(rows[0].pk), str(rows[1].pk)],
         },
     )
 
@@ -118,25 +108,6 @@ def test_the_export_action_writes_the_selected_row_count(staff_client, rows):
         "filter_labels": [],
         "search": False,
     }
-
-
-def test_the_export_action_stores_no_filters_from_the_changelist_url(
-    staff_client, rows
-):
-    staff_client.post(
-        f"{_changelist_url()}?colour=red",
-        {
-            "action": "export_admin_action",
-            "_selected_action": [str(rows[0].pk)],
-        },
-    )
-
-    details = _entry().details
-    assert (details["count"], details["filters"], details["filter_labels"]) == (
-        1,
-        {},
-        [],
-    )
 
 
 def test_the_export_action_over_all_matching_rows_stores_the_filters(
@@ -158,18 +129,6 @@ def test_the_export_action_over_all_matching_rows_stores_the_filters(
         details["filter_labels"],
         details["search"],
     ) == (2, {"colour": "red"}, [{"label": "Colour", "value": "red"}], True)
-
-
-def test_the_export_action_on_picked_rows_stores_no_search(staff_client, rows):
-    staff_client.post(
-        f"{_changelist_url()}?q=o",
-        {
-            "action": "export_admin_action",
-            "_selected_action": [str(rows[0].pk)],
-        },
-    )
-
-    assert _entry().details["search"] is False
 
 
 class _RangeFilter:
@@ -233,18 +192,6 @@ def test_a_read_only_export_admin_writes_too(staff_client, rows):
     assert _entry().details["count"] == 3
 
 
-def test_the_entry_gives_the_count_filters_search_and_where(staff_client, rows):
-    staff_client.get(_export_url(), {"colour": "red", "q": "o"})
-
-    details = _entry().details
-    assert (
-        details["count"],
-        details["filter_labels"],
-        details["search"],
-        details["via"],
-    ) == (2, [{"label": "Colour", "value": "red"}], True, "django_admin")
-
-
 class _FormOnlyFilter:
     """A filter whose choices are one form and carry no ``selected`` flag, as
     Unfold's related dropdown filter yields them. Its parameter value is a
@@ -279,23 +226,28 @@ def _rows(body: str) -> list[list[str]]:
     return list(csv.reader(io.StringIO(body.removeprefix("\ufeff"))))
 
 
-@pytest.mark.parametrize("trigger", sorted(FORMULA_TRIGGERS))
-def test_formula_safe_csv_escapes_header_starting_with_trigger(trigger: str) -> None:
-    dataset = Dataset(headers=[f"{trigger}header", "count"])
-    dataset.append(["a", 2])
+def test_formula_safe_csv_escapes_a_header_starting_with_any_trigger() -> None:
+    triggers = sorted(FORMULA_TRIGGERS)
+    dataset = Dataset(headers=[f"{trigger}header" for trigger in triggers])
 
-    header, _ = _rows(FormulaSafeCSV().export_data(dataset))
+    header = _rows(FormulaSafeCSV().export_data(dataset))[0]
 
-    assert header == [f"'{trigger}header", "count"]
+    unescaped = [
+        trigger
+        for trigger, cell in zip(triggers, header, strict=True)
+        if cell != f"'{trigger}header"
+    ]
+    assert unescaped == []
 
 
-def test_formula_safe_csv_leaves_header_without_trigger_unchanged() -> None:
+def test_formula_safe_csv_starts_with_a_bom_and_keeps_a_plain_header() -> None:
     dataset = Dataset(headers=["name", "count"])
     dataset.append(["a", 2])
 
-    header, _ = _rows(FormulaSafeCSV().export_data(dataset))
+    body = FormulaSafeCSV().export_data(dataset)
 
-    assert header == ["name", "count"]
+    assert body.encode("utf-8").startswith(codecs.BOM_UTF8)
+    assert _rows(body)[0] == ["name", "count"]
 
 
 def test_formula_safe_csv_escapes_body_cell_when_header_is_plain() -> None:
@@ -314,15 +266,6 @@ def test_formula_safe_csv_escapes_body_cell_after_leading_whitespace() -> None:
     _, row = _rows(FormulaSafeCSV().export_data(dataset))
 
     assert row == ["' =1+1", "2"]
-
-
-def test_formula_safe_csv_starts_with_utf8_bom() -> None:
-    dataset = Dataset(headers=["a"])
-    dataset.append(["b"])
-
-    body = FormulaSafeCSV().export_data(dataset)
-
-    assert body.encode("utf-8").startswith(codecs.BOM_UTF8)
 
 
 def test_formula_safe_csv_leaves_non_string_cells_untouched() -> None:

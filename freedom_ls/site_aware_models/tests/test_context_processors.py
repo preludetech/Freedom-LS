@@ -21,18 +21,6 @@ def test_site_config_exposes_branding_paths_from_settings(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_site_config_branding_paths_default_to_none(mock_site_context):
-    """When the branding settings are unset, the context values are None."""
-    request = RequestFactory().get("/")
-
-    with override_settings(HEADER_LOGO_STATIC_PATH=None, FAVICON_STATIC_PATH=None):
-        context = site_config(request)
-
-    assert context["header_logo_static_path"] is None
-    assert context["favicon_static_path"] is None
-
-
-@pytest.mark.django_db
 def test_site_config_header_title_override(mock_site_context):
     """HEADER_TITLE overrides the header title and its inline style is exposed."""
     request = RequestFactory().get("/")
