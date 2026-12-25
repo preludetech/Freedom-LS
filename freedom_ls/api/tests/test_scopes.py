@@ -1,8 +1,14 @@
-import pytest
-
 from freedom_ls.api.scopes import ApiScope
 
 
-@pytest.mark.parametrize("scope", list(ApiScope))
-def test_every_api_scope_has_a_description(scope):
-    assert scope.description != ""
+def _has_description(scope: ApiScope) -> bool:
+    try:
+        return scope.description != ""
+    except KeyError:
+        return False
+
+
+def test_every_api_scope_has_a_description():
+    undescribed = [scope.value for scope in ApiScope if not _has_description(scope)]
+
+    assert undescribed == []

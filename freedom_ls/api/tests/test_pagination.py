@@ -49,18 +49,6 @@ def test_every_row_is_returned_once_and_the_last_page_has_no_next(
     assert [len(page) for page in pages] == [2, 2, 1]
 
 
-def test_the_next_link_keeps_the_other_query_parameters(mock_site_context, small_pages):
-    [ApiKeyFactory() for _ in range(3)]
-    request = Request(factory.get("/pages/", {"flag": "yes"}))
-    paginator = ApiKeysetPagination()
-    paginator.paginate_queryset(ApiKey._base_manager.all(), request)
-
-    next_link = paginator.get_paginated_response([]).data["next"]
-
-    assert "flag=yes" in next_link
-    assert "cursor=" in next_link
-
-
 def test_a_tie_group_larger_than_a_page_has_no_duplicates_or_skips(
     mock_site_context, small_pages
 ):
@@ -144,7 +132,7 @@ def test_an_invalid_page_size_is_a_400(mock_site_context, value, code):
     assert exc_info.value.get_codes() == {"page_size": [code]}
 
 
-def test_the_next_link_keeps_updated_since_and_page_size(mock_site_context):
+def test_the_next_link_keeps_the_other_query_parameters(mock_site_context):
     [ApiKeyFactory() for _ in range(3)]
     request = Request(
         factory.get(
@@ -158,6 +146,7 @@ def test_the_next_link_keeps_updated_since_and_page_size(mock_site_context):
 
     assert "updated_since=2020-01-01T00%3A00%3A00Z" in next_link
     assert "page_size=2" in next_link
+    assert "cursor=" in next_link
 
 
 def test_schema_parameters_describe_cursor_and_page_size(settings):

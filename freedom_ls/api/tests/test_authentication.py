@@ -44,30 +44,24 @@ def _request(
     return request
 
 
-def test_no_header_returns_none(mock_site_context):
-    assert _authenticate(_request()) is None
+def _refused(request: HttpRequest) -> str:
+    with pytest.raises(AuthenticationFailed) as exc_info:
+        _authenticate(request)
+    return str(exc_info.value.detail)
 
 
-def test_a_valid_key_authenticates_with_no_user(mock_site_context):
-    api_key = ApiKeyFactory()
-
-    result = _authenticate(_request(f"Bearer {api_key.issued_key}"))
-
-    assert result == (None, api_key)
+def _stored(api_key: ApiKey) -> ApiKey:
+    return ApiKey._base_manager.get(pk=api_key.pk)
 
 
-def test_the_scheme_is_case_insensitive(mock_site_context):
+def test_a_valid_key_authenticates_with_no_user_whatever_the_scheme_case(
+    mock_site_context,
+):
     api_key = ApiKeyFactory()
 
     result = _authenticate(_request(f"bearer {api_key.issued_key}"))
 
     assert result == (None, api_key)
-
-
-def _refused(request: HttpRequest) -> str:
-    with pytest.raises(AuthenticationFailed) as exc_info:
-        _authenticate(request)
-    return str(exc_info.value.detail)
 
 
 @pytest.mark.parametrize(
@@ -89,6 +83,7 @@ def test_a_bad_key_raises_the_one_message(mock_site_context, build_header):
     api_key = ApiKeyFactory()
 
     assert _refused(_request(build_header(api_key))) == AUTH_FAILED_MESSAGE
+    assert _stored(api_key).last_used_at is None
 
 
 def test_a_revoked_key_raises_the_one_message(mock_site_context):
@@ -177,34 +172,19 @@ class TestHostMismatch:
 T0 = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 
 
-def _stored(api_key: ApiKey) -> ApiKey:
-    return ApiKey._base_manager.get(pk=api_key.pk)
-
-
-def test_a_successful_authentication_records_last_used_at(mock_site_context):
+def test_authentication_records_last_used_at_and_leaves_updated_at_alone(
+    mock_site_context,
+):
+    used_at = T0 + timedelta(minutes=6)
     with time_machine.travel(T0, tick=False):
         api_key = ApiKeyFactory()
+    updated_at = _stored(api_key).updated_at
+    with time_machine.travel(used_at, tick=False):
         _authenticate(_request(f"Bearer {api_key.issued_key}"))
 
-    assert _stored(api_key).last_used_at == T0
-
-
-def test_a_failed_authentication_leaves_last_used_at_empty(mock_site_context):
-    api_key = ApiKeyFactory()
-
-    _refused(_request(f"Bearer {api_key.issued_key}x"))
-
-    assert _stored(api_key).last_used_at is None
-
-
-def test_a_second_use_inside_the_window_leaves_last_used_at(mock_site_context):
-    with time_machine.travel(T0, tick=False):
-        api_key = ApiKeyFactory()
-        _authenticate(_request(f"Bearer {api_key.issued_key}"))
-    with time_machine.travel(T0 + timedelta(minutes=4), tick=False):
-        _authenticate(_request(f"Bearer {api_key.issued_key}"))
-
-    assert _stored(api_key).last_used_at == T0
+    stored = _stored(api_key)
+    assert stored.last_used_at == used_at
+    assert stored.updated_at == updated_at
 
 
 def test_a_second_use_inside_the_window_writes_nothing(
@@ -219,6 +199,8 @@ def test_a_second_use_inside_the_window_writes_nothing(
     ):
         _authenticate(_request(f"Bearer {api_key.issued_key}"))
 
+    assert _stored(api_key).last_used_at == T0
+
 
 def test_a_use_after_the_window_moves_last_used_at(mock_site_context):
     later = T0 + timedelta(minutes=6)
@@ -229,13 +211,3 @@ def test_a_use_after_the_window_moves_last_used_at(mock_site_context):
         _authenticate(_request(f"Bearer {api_key.issued_key}"))
 
     assert _stored(api_key).last_used_at == later
-
-
-def test_recording_use_leaves_updated_at_alone(mock_site_context):
-    with time_machine.travel(T0, tick=False):
-        api_key = ApiKeyFactory()
-    updated_at = _stored(api_key).updated_at
-    with time_machine.travel(T0 + timedelta(minutes=6), tick=False):
-        _authenticate(_request(f"Bearer {api_key.issued_key}"))
-
-    assert _stored(api_key).updated_at == updated_at

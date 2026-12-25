@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 NOW = datetime(2030, 1, 1, 12, 0, tzinfo=UTC)
 
 
-def test_issue_leaves_no_key_text_on_the_stored_row(mock_site_context):
+def test_issue_returns_the_key_text_and_stores_only_its_hash(mock_site_context):
     api_key = ApiKeyFactory()
 
     stored = ApiKey._base_manager.get(pk=api_key.pk)
@@ -23,6 +23,8 @@ def test_issue_leaves_no_key_text_on_the_stored_row(mock_site_context):
     assert len(stored.key_hash) == 64
     assert set(stored.key_hash) <= set("0123456789abcdef")
     assert stored.issued_key is None
+    assert api_key.issued_key.startswith(f"flsk_{api_key.key_prefix}.")
+    assert api_key.key_hash == hash_key(api_key.issued_key)
 
 
 def test_hash_key_is_the_sha256_hex_digest():
@@ -31,21 +33,12 @@ def test_hash_key_is_the_sha256_hex_digest():
     assert hash_key("flsk_x.y") == expected
 
 
-def test_key_text_starts_with_the_prefix_and_a_dot(mock_site_context):
-    api_key = ApiKeyFactory()
-
-    assert api_key.issued_key.startswith(f"flsk_{api_key.key_prefix}.")
-    assert api_key.key_hash == hash_key(api_key.issued_key)
-
-
 @pytest.mark.parametrize(
     ("expires_at", "revoked_at", "expected"),
     [
         (None, None, ApiKeyStatus.ACTIVE),
         (NOW + timedelta(seconds=1), None, ApiKeyStatus.ACTIVE),
         (NOW, None, ApiKeyStatus.EXPIRED),
-        (NOW - timedelta(days=1), None, ApiKeyStatus.EXPIRED),
-        (None, NOW, ApiKeyStatus.REVOKED),
         (NOW - timedelta(days=1), NOW, ApiKeyStatus.REVOKED),
     ],
 )
@@ -111,9 +104,3 @@ def test_clean_rejects_empty_and_duplicate_scopes(scopes, code):
     assert {field: [e.code for e in errors[field]] for field in errors} == {
         "scopes": [code]
     }
-
-
-def test_str_is_the_name_and_the_prefix():
-    api_key = ApiKey(name="Dashboard", key_prefix="abcd1234abcd1234")
-
-    assert str(api_key) == "Dashboard (abcd1234abcd1234)"

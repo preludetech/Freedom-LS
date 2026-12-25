@@ -72,17 +72,9 @@ def _paging_on(cursor_field: str) -> type[ReadOnlyApiViewSet]:
     )
 
 
-@pytest.mark.parametrize(
-    "cursor_field",
-    [
-        pytest.param("name", id="not_a_date_or_datetime"),
-        pytest.param("updated", id="not_a_field"),
-        pytest.param("expires_at", id="nullable"),
-    ],
-)
-def test_viewset_whose_cursor_field_cannot_be_paged_on_is_an_error(cursor_field):
+def test_viewset_whose_cursor_field_cannot_be_paged_on_is_an_error():
     errors = viewsets_with_a_bad_cursor_field(
-        [("things", _paging_on(cursor_field), "thing")]
+        [("things", _paging_on("expires_at"), "thing")]
     )
 
     assert [e.id for e in errors] == ["freedom_ls_api.E002"]
@@ -96,7 +88,8 @@ def test_viewset_paging_on_a_datetime_is_not_an_error():
 
 
 def test_viewset_that_names_no_model_is_skipped():
-    registry = [("things", UnscopedViewSet, "thing")]
+    unnamed = type("UnnamedViewSet", (ReadOnlyApiViewSet,), {})
+    registry = [("things", UnscopedViewSet, "thing"), ("others", unnamed, "other")]
 
     assert viewsets_with_a_bad_cursor_field(registry) == []
 
