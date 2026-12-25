@@ -147,14 +147,18 @@ def test_add_reply_writes_one_reply_and_one_audit_entry(mock_site_context):
     assert "Fixed." not in str(entry.details)
 
 
-def test_add_reply_on_a_course_wide_comment_names_the_course(mock_site_context):
+def test_add_reply_on_a_course_wide_comment_names_the_course_and_moves_updated_at(
+    mock_site_context,
+):
     comment = ContentCommentFactory()
+    before = ContentComment.objects.get(pk=comment.pk).updated_at
 
     add_reply(comment=comment, text="Noted.", author=UserFactory(), organisation=None)
 
     entry = AuditLogEntry.objects.get(action="content_comment.replied")
     assert entry.details["anchor"]["type"] == "course"
     assert entry.details["anchor"]["id"] == str(comment.course.pk)
+    assert ContentComment.objects.get(pk=comment.pk).updated_at > before
 
 
 def test_add_reply_writes_nothing_when_a_field_is_invalid(mock_site_context):
@@ -257,15 +261,6 @@ def test_a_reply_to_a_resolved_comment_raises_and_writes_nothing(mock_site_conte
         ContentCommentReply.objects.count(),
         AuditLogEntry.objects.filter(action="content_comment.replied").count(),
     ] == [0, 0]
-
-
-def test_a_reply_moves_the_comments_updated_at(mock_site_context):
-    comment = ContentCommentFactory()
-    before = ContentComment.objects.get(pk=comment.pk).updated_at
-
-    add_reply(comment=comment, text="Noted.", author=UserFactory(), organisation=None)
-
-    assert ContentComment.objects.get(pk=comment.pk).updated_at > before
 
 
 def test_resolve_reopen_and_reply_work_with_no_request_and_no_site_context(

@@ -20,7 +20,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.management.commands.content_save import (
     save_content_to_db,
 )
-from freedom_ls.content_engine.models import Topic
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -31,8 +31,10 @@ from freedom_ls.form_engine.factories import (
 from freedom_ls.form_engine.models import (
     Form,
     FormContent,
+    FormPage,
     FormQuestion,
     FormStrategy,
+    QuestionOption,
 )
 from freedom_ls.tests.site_context import drop_ambient_request
 
@@ -56,22 +58,37 @@ def test_unchanged_content_hashes_the_same(mock_site_context, factory):
     assert content_hash(anchor) == first
 
 
-@pytest.mark.parametrize("field", ["title", "subtitle", "description", "content"])
-@pytest.mark.parametrize("factory", [TopicFactory, CourseFactory])
+def _unhashed_changes(
+    anchor: Course | Topic | Form, changes: list[tuple[str, object]]
+) -> list[str]:
+    """The fields whose new value, set in memory, leaves the hash as it was."""
+    unhashed = []
+    for field, value in changes:
+        before = content_hash(anchor)
+        setattr(anchor, field, value)
+        if content_hash(anchor) == before:
+            unhashed.append(f"{type(anchor).__name__}.{field}")
+    return unhashed
+
+
 def test_changing_a_hashed_field_of_a_topic_or_course_changes_the_hash(
-    mock_site_context, factory, field
+    mock_site_context,
 ):
-    anchor = factory()
-    before = content_hash(anchor)
+    changes: list[tuple[str, object]] = [
+        (field, "Something else entirely")
+        for field in ("title", "subtitle", "description", "content")
+    ]
 
-    setattr(anchor, field, "Something else entirely")
+    unhashed = _unhashed_changes(TopicFactory(), changes) + _unhashed_changes(
+        CourseFactory(), changes
+    )
 
-    assert content_hash(anchor) != before
+    assert unhashed == []
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
+def test_changing_a_detail_the_course_page_shows_changes_the_hash(mock_site_context):
+    changes: list[tuple[str, object]] = [
+        ("dashboard_category", CourseCategoryFactory()),
         ("learning_outcomes", ["Give feedback"]),
         ("difficulty", "advanced"),
         ("estimated_duration", timedelta(hours=9)),
@@ -84,26 +101,9 @@ def test_changing_a_hashed_field_of_a_topic_or_course_changes_the_hash(
         ("price_high_amount", Decimal("10.5")),
         ("price_currency", "ZAR"),
         ("price_tax_note", "Including VAT"),
-    ],
-)
-def test_changing_a_detail_the_course_page_shows_changes_the_hash(
-    mock_site_context, field, value
-):
-    course = CourseFactory()
-    before = content_hash(course)
+    ]
 
-    setattr(course, field, value)
-
-    assert content_hash(course) != before
-
-
-def test_changing_a_courses_dashboard_category_changes_the_hash(mock_site_context):
-    course = CourseFactory()
-    before = content_hash(course)
-
-    course.dashboard_category = CourseCategoryFactory()
-
-    assert content_hash(course) != before
+    assert _unhashed_changes(CourseFactory(), changes) == []
 
 
 def test_a_price_hashes_the_same_before_and_after_it_is_stored(mock_site_context):
@@ -153,41 +153,40 @@ def test_unchanged_form_content_hashes_the_same(mock_site_context, anchor_of):
     assert content_hash(_fresh(anchor_of(quiz))) == first
 
 
-@pytest.mark.parametrize(
-    ("model_index", "field", "value"),
-    [
-        (2, "question", "Which one?"),
-        (2, "explanation", "Because."),
-        (2, "type", "free_text"),
-        (2, "required", False),
-        (3, "text", "Beta"),
-        (3, "correct", False),
-    ],
-    ids=[
-        "question text",
-        "explanation",
-        "question type",
-        "required",
-        "option text",
-        "option correct",
-    ],
-)
+def _unhashed_saves(
+    anchor: Form | FormPage,
+    changes: list[tuple[FormQuestion | QuestionOption, str, object]],
+) -> list[str]:
+    """The saved changes that leave the anchor's hash as it was."""
+    unhashed = []
+    for changed, field, value in changes:
+        before = content_hash(_fresh(anchor))
+        setattr(changed, field, value)
+        changed.save()
+        if content_hash(_fresh(anchor)) == before:
+            unhashed.append(f"{type(changed).__name__}.{field}")
+    return unhashed
+
+
 @pytest.mark.parametrize("anchor_index", [0, 1], ids=["form", "page"])
 def test_changing_what_a_form_page_shows_changes_the_hash(
-    mock_site_context, anchor_index, model_index, field, value
+    mock_site_context, anchor_index
 ):
-    quiz = _quiz_page()
-    before = content_hash(quiz[anchor_index])
-    changed = quiz[model_index]
-    setattr(changed, field, value)
-    changed.save()
+    form, page, question, option = _quiz_page()
+    changes: list[tuple[FormQuestion | QuestionOption, str, object]] = [
+        (question, "question", "Which one?"),
+        (question, "explanation", "Because."),
+        (question, "type", "free_text"),
+        (question, "required", False),
+        (option, "text", "Beta"),
+        (option, "correct", False),
+    ]
 
-    assert content_hash(_fresh(quiz[anchor_index])) != before
+    assert _unhashed_saves((form, page)[anchor_index], changes) == []
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
+def test_changing_a_quiz_setting_changes_the_hash(mock_site_context):
+    changes: list[tuple[str, object]] = [
         ("quiz_pass_percentage", 99),
         ("time_limit_minutes", 99),
         ("max_attempts", 9),
@@ -198,15 +197,9 @@ def test_changing_what_a_form_page_shows_changes_the_hash(
         ("shuffle_pages", True),
         ("shuffle_questions", True),
         ("shuffle_options", True),
-    ],
-)
-def test_changing_a_quiz_setting_changes_the_hash(mock_site_context, field, value):
-    quiz = FormFactory(strategy=FormStrategy.QUIZ)
-    before = content_hash(quiz)
+    ]
 
-    setattr(quiz, field, value)
-
-    assert content_hash(quiz) != before
+    assert _unhashed_changes(FormFactory(strategy=FormStrategy.QUIZ), changes) == []
 
 
 @pytest.mark.parametrize("anchor_index", [0, 1], ids=["form", "page"])

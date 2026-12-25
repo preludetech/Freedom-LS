@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.actions import audit_actions
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_comments.audit import (
     record_comment_created,
@@ -24,7 +25,9 @@ from freedom_ls.organisations.factories import OrganisationFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_the_entry_targets_the_course_and_names_the_anchor(mock_site_context):
+def test_the_entry_targets_the_course_and_reads_as_a_line_naming_the_anchor(
+    mock_site_context,
+):
     topic = TopicFactory(title="Intro")
     comment = ContentCommentFactory(
         anchor=topic,
@@ -45,17 +48,6 @@ def test_the_entry_targets_the_course_and_names_the_anchor(mock_site_context):
         "tags": ["error"],
     }
     assert "Secret detail" not in str(entry.details)
-
-
-def test_the_entry_reads_as_a_line_naming_the_anchor(mock_site_context):
-    topic = TopicFactory(title="Intro")
-    comment = ContentCommentFactory(anchor=topic)
-
-    record_comment_created(comment, topic)
-
-    from freedom_ls.audit_log.actions import audit_actions
-
-    entry = AuditLogEntry.objects.get(action="content_comment.created")
     assert audit_actions()["content_comment.created"].describe(entry) == "On Intro"
 
 
@@ -147,13 +139,13 @@ def test_the_entry_for_a_comment_on_a_deleted_form_leaves_the_reason_empty(
     assert AuditLogEntry.objects.get(action="content_comment.resolved").reason == ""
 
 
-def test_the_export_entry_targets_the_site_and_names_no_organisation(
+def test_the_export_entry_targets_the_site_and_reads_as_a_count_and_the_filters(
     mock_site_context,
 ):
     actor = UserFactory()
 
     record_comments_exported(
-        actor=actor, site=mock_site_context, count=3, filters="Status: Open"
+        actor=actor, site=mock_site_context, count=1, filters="Status: Open"
     )
 
     entry = AuditLogEntry.objects.get(action="content_comment.exported")
@@ -168,18 +160,8 @@ def test_the_export_entry_targets_the_site_and_names_no_organisation(
         mock_site_context.name,
         None,
         actor,
-        {"count": 3, "filters": "Status: Open"},
+        {"count": 1, "filters": "Status: Open"},
     )
-
-
-def test_the_export_entry_reads_as_a_count_and_the_filters(mock_site_context):
-    from freedom_ls.audit_log.actions import audit_actions
-
-    record_comments_exported(
-        actor=UserFactory(), site=mock_site_context, count=1, filters="Status: Open"
-    )
-
-    entry = AuditLogEntry.objects.get(action="content_comment.exported")
     assert (
         audit_actions()["content_comment.exported"].describe(entry)
         == "1 comment, filtered by Status: Open"

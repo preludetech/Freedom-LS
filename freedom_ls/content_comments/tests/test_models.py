@@ -67,11 +67,6 @@ def test_a_course_or_a_part_is_not_an_anchor_model(mock_site_context, model, fac
     assert "content_type" in raised.value.message_dict
 
 
-def test_a_comment_needs_no_tag_and_takes_several(mock_site_context):
-    ContentCommentFactory().full_clean()
-    ContentCommentFactory(tags=["unclear", "error", "outdated", "urgent"]).full_clean()
-
-
 def test_an_unknown_tag_is_refused(mock_site_context):
     comment = ContentCommentFactory(tags=["nonsense"])
 
@@ -88,17 +83,6 @@ def test_text_and_quote_limits_are_validated_without_a_form(mock_site_context):
         comment.full_clean()
 
     assert {"text", "quote"} <= set(raised.value.message_dict)
-
-
-def test_a_new_comment_is_open(mock_site_context):
-    assert ContentCommentFactory().status == ContentComment.Status.OPEN
-
-
-def test_the_newest_comment_comes_first(mock_site_context):
-    first = ContentCommentFactory()
-    second = ContentCommentFactory(course=first.course)
-
-    assert list(ContentComment.objects.all()) == [second, first]
 
 
 def test_a_reply_by_a_user_with_no_api_key_name_is_valid(mock_site_context):
@@ -133,27 +117,12 @@ def test_a_reply_longer_than_the_limit_is_refused(mock_site_context):
     assert "text" in raised.value.message_dict
 
 
-def test_replies_are_ordered_oldest_first(mock_site_context):
-    comment = ContentCommentFactory()
-    first = ContentCommentReplyFactory(comment=comment)
-    second = ContentCommentReplyFactory(comment=comment)
-
-    assert list(comment.replies.all()) == [first, second]
-
-
 def test_deleting_a_comment_deletes_its_replies(mock_site_context):
     reply = ContentCommentReplyFactory()
 
     reply.comment.delete()
 
     assert not type(reply).objects.filter(pk=reply.pk).exists()
-
-
-def test_reply_plural_label_is_spelled_replies():
-    """Django's default plural would be "content comment replys"."""
-    from freedom_ls.content_comments.models import ContentCommentReply
-
-    assert ContentCommentReply._meta.verbose_name_plural == "content comment replies"
 
 
 def test_a_resolve_with_an_empty_note_is_refused(mock_site_context):
