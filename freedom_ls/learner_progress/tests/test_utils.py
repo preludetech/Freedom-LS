@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from django.contrib.sites.models import Site
@@ -23,6 +25,7 @@ from freedom_ls.learner_progress.tests.helpers import (
     make_move_world,
 )
 from freedom_ls.learner_progress.utils import (
+    OTHER_COURSE_REGISTRATION_MESSAGE,
     calculate_course_progress_percentage,
     completable_items,
     ensure_course_progress_record,
@@ -113,8 +116,12 @@ class TestEnsureCourseProgressRecord:
             learner=learner, course=other_course
         )
 
-        with pytest.raises(ValueError, match="must be for the course"):
+        with pytest.raises(
+            ValueError, match=re.escape(OTHER_COURSE_REGISTRATION_MESSAGE)
+        ):
             ensure_course_progress_record(learner, course, registration)
+
+        assert not CourseProgress.objects.filter(learner=learner).exists()
 
     def test_site_comes_from_learner_site_with_no_ambient_request(
         self, mock_site_context

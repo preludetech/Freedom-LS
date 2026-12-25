@@ -219,31 +219,38 @@ class CourseProgress(UpdatedAtInUpdateFieldsMixin, SiteAwareModel):
             return
 
         if learner.site_id != course.site_id:
-            raise ValidationError("Learner and course must belong to the same site.")
+            raise ValidationError(
+                "Learner and course must belong to the same site.",
+                code="course_other_site",
+            )
 
         learner_registration = self.learner_registration
         if learner_registration is not None:
             if learner_registration.course_id != self.course_id:
                 raise ValidationError(
-                    "The learner registration must be for this course."
+                    "The learner registration must be for this course.",
+                    code="registration_other_course",
                 )
             if learner_registration.learner_id != self.learner_id:
                 raise ValidationError(
-                    "The learner registration must belong to this learner."
+                    "The learner registration must belong to this learner.",
+                    code="registration_other_learner",
                 )
 
         cohort_registration = self.cohort_registration
         if cohort_registration is not None:
             if cohort_registration.course_id != self.course_id:
                 raise ValidationError(
-                    "The cohort registration must be for this course."
+                    "The cohort registration must be for this course.",
+                    code="registration_other_course",
                 )
             # Organisation grain, always: CohortMembership.clean() already
             # forbids a cross-organisation membership, so this half of the
             # pairing survives the learner being removed from the cohort.
             if learner.organisation_id != cohort_registration.cohort.organisation_id:
                 raise ValidationError(
-                    "Learner and cohort must belong to the same organisation."
+                    "Learner and cohort must belong to the same organisation.",
+                    code="cohort_other_organisation",
                 )
             # Membership, only while the record is new. A learner removed from
             # the cohort keeps this record, and an unconditional check would
@@ -256,7 +263,8 @@ class CourseProgress(UpdatedAtInUpdateFieldsMixin, SiteAwareModel):
                 ).exists()
             ):
                 raise ValidationError(
-                    "The learner is not a member of the registered cohort."
+                    "The learner is not a member of the registered cohort.",
+                    code="learner_not_in_cohort",
                 )
 
     def __str__(self):

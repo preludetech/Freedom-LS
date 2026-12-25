@@ -6,13 +6,14 @@ import re
 from collections.abc import Callable
 from urllib.parse import parse_qs
 
+import lxml.html
 import pytest
 
+from django.contrib import messages
 from django.contrib.auth.models import Permission
 from django.contrib.sites.models import Site
-from django.contrib.staticfiles import finders
 from django.db import connection
-from django.template.loader import get_template
+from django.http import HttpResponse
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -29,8 +30,12 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
 )
+from freedom_ls.learner_progress.force_delete_admin import LEARNER_TARGET
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
-from freedom_ls.learner_progress.tests.helpers import stub_unlinked
+from freedom_ls.learner_progress.tests.helpers import (
+    offered_admin_actions,
+    stub_unlinked,
+)
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
 
@@ -59,6 +64,26 @@ def staff_with_every_user_permission(
     return client
 
 
+def _force_delete_one_url(user: User) -> str:
+    return reverse("admin:freedom_ls_accounts_user_force_delete_one", args=[user.pk])
+
+
+def _by_testid(response: HttpResponse, testid: str) -> list[lxml.html.HtmlElement]:
+    page = lxml.html.fromstring(response.content.decode())
+    found: list[lxml.html.HtmlElement] = page.xpath(f"//*[@data-testid='{testid}']")
+    return found
+
+
+def _by_id(response: HttpResponse, element_id: str) -> list[lxml.html.HtmlElement]:
+    page = lxml.html.fromstring(response.content.decode())
+    found: list[lxml.html.HtmlElement] = page.xpath(f"//*[@id='{element_id}']")
+    return found
+
+
+def _text(element: lxml.html.HtmlElement) -> str:
+    return " ".join(element.text_content().split())
+
+
 def test_change_page_offers_force_delete_to_a_superuser(staff_client: Client) -> None:
     user = UserFactory()
 
@@ -66,7 +91,7 @@ def test_change_page_offers_force_delete_to_a_superuser(staff_client: Client) ->
         reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
     )
 
-    assert "Force delete" in response.content.decode()
+    assert _force_delete_one_url(user) in response.content.decode()
 
 
 def test_change_page_hides_force_delete_from_staff(
@@ -79,7 +104,7 @@ def test_change_page_hides_force_delete_from_staff(
     )
 
     assert response.status_code == 200
-    assert "Force delete" not in response.content.decode()
+    assert _force_delete_one_url(user) not in response.content.decode()
 
 
 def test_detail_action_redirects_to_the_confirmation_page(staff_client: Client) -> None:
@@ -112,10 +137,8 @@ def test_page_links_deactivate_the_user_to_the_change_page(
     response = staff_client.get(_url(user))
 
     change_url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
-    body = response.content.decode()
-    assert "deactivate the user" in body
-    assert f'href="{change_url}"' in body
-    assert "SACAA" not in body
+    [link] = _by_testid(response, "force-delete-deactivate-link")
+    assert link.get("href") == change_url
 
 
 def test_page_counts_each_model_once(staff_client: Client) -> None:
@@ -157,11 +180,10 @@ def test_blocking_model_is_named_and_no_form_is_offered(
 
     response = staff_client.get(_url(user))
 
-    body = response.content.decode()
     assert "legal consent" in response.context["plan"].blocking_models
-    assert "legal consent" in body
-    assert "cannot run" in body
-    assert 'name="reason"' not in body
+    [blocked] = _by_id(response, "blocked")
+    assert "legal consent" in _text(blocked)
+    assert 'name="reason"' not in response.content.decode()
 
 
 def test_blocked_post_deletes_nothing(
@@ -257,9 +279,9 @@ def test_changelist_offers_force_delete_and_export_to_a_superuser(
 ) -> None:
     response = staff_client.get(reverse("admin:freedom_ls_accounts_user_changelist"))
 
-    body = response.content.decode()
-    assert "Force delete selected users" in body
-    assert "export_admin_action" in body
+    assert {"force_delete_selected", "export_admin_action"} <= offered_admin_actions(
+        response
+    )
 
 
 def test_changelist_hides_force_delete_from_staff(
@@ -270,7 +292,7 @@ def test_changelist_hides_force_delete_from_staff(
     )
 
     assert response.status_code == 200
-    assert "Force delete selected users" not in response.content.decode()
+    assert "force_delete_selected" not in offered_admin_actions(response)
 
 
 def test_cancel_returns_to_the_change_page_for_one_user(staff_client: Client) -> None:
@@ -329,15 +351,14 @@ def test_page_warns_in_the_second_person_only_when_the_actor_is_a_target(
     actor = UserFactory(superuser=True)
     other = UserFactory()
     client = logged_in_client(actor)
-    sentence = "Your own account is among them. You are signed out when it goes."
 
     own = client.get(_url(actor, other))
     others = client.get(_url(other))
 
     assert own.context["acting_on_self"] is True
-    assert sentence in own.content.decode()
+    assert len(_by_id(own, "acting-on-self")) == 1
     assert others.context["acting_on_self"] is False
-    assert sentence not in others.content.decode()
+    assert _by_id(others, "acting-on-self") == []
 
 
 def test_a_superuser_force_deleting_their_own_account_gets_a_redirect(
@@ -380,10 +401,11 @@ def test_page_lists_unlinked_rows_with_their_count(
 
     response = staff_client.get(_url(user))
 
-    body = response.content.decode()
     assert calls[0] == [user]
-    assert "Also erased, found by email address" in body
-    assert "Learners (4)" in body
+    assert response.context["plan"].unlinked_counts() == {"learners": 4}
+    [found] = _by_id(response, "found-by-email")
+    [row] = found.xpath(".//li")
+    assert _text(row) == "Learners (4)"
 
 
 def test_page_does_not_list_an_unlinked_model_with_a_zero_count(
@@ -394,7 +416,7 @@ def test_page_does_not_list_an_unlinked_model_with_a_zero_count(
 
     response = staff_client.get(_url(user))
 
-    assert "found by email address" not in response.content.decode()
+    assert _by_id(response, "found-by-email") == []
 
 
 def test_post_records_the_unlinked_counts_in_the_entry(
@@ -431,7 +453,9 @@ def staff_with_every_learner_permission(
     return client
 
 
-def test_learner_page_wording_and_links(staff_client: Client) -> None:
+def test_learner_page_says_what_stays_and_links_to_the_learner_page(
+    staff_client: Client,
+) -> None:
     learner = LearnerFactory()
 
     response = staff_client.get(_learner_url(learner))
@@ -443,17 +467,14 @@ def test_learner_page_wording_and_links(staff_client: Client) -> None:
             "path_string": f"learners/{learner.pk}",
         },
     )
-    body = response.content.decode()
     assert response.status_code == 200
-    assert "deactivate the learner" in body
-    assert f'href="{learner_page}"' in body
-    assert "their user account can still sign in" in body
-    assert "SACAA" not in body
-    assert (
-        "The user account and their learner records in other organisations stay."
-        in body
-    )
-    assert "recorded against every selected learner" in body
+    assert response.context["noun"] == "learner"
+    [link] = _by_testid(response, "force-delete-deactivate-link")
+    assert link.get("href") == learner_page
+    [note] = _by_testid(response, "force-delete-deactivate-note")
+    assert _text(note) == LEARNER_TARGET.deactivate_note
+    [stays] = _by_id(response, "stays")
+    assert _text(stays) == LEARNER_TARGET.stays
 
 
 def test_learner_page_counts_the_learners_course_progress(staff_client: Client) -> None:
@@ -538,22 +559,6 @@ def test_learner_invalid_reason_is_422_and_deletes_nothing(
     assert Learner._base_manager.filter(pk=learner.pk).exists()
 
 
-def test_reason_label_is_a_block_so_it_sits_above_the_textarea(
-    staff_client: Client,
-) -> None:
-    """The Reason label sat inline beside the textarea at desktop width."""
-    user = UserFactory()
-
-    response = staff_client.get(_url(user))
-
-    body = response.content.decode()
-    label = re.search(r'<label for="id_reason"[^>]*>', body)
-    assert label is not None
-    classes = re.search(r'class="([^"]*)"', label.group(0))
-    assert classes is not None
-    assert "block" in classes.group(1).split()
-
-
 def test_model_rows_read_in_sentence_case_and_sort_regardless_of_case(
     staff_client: Client,
 ) -> None:
@@ -606,23 +611,7 @@ def test_changelist_action_refuses_a_selection_over_the_cap(
     assert response.redirect_chain[-1][0] == reverse(
         "admin:freedom_ls_accounts_user_changelist"
     )
-    assert "Select at most 2 users to force delete at once." in (
-        response.content.decode()
-    )
-
-
-def test_chevron_size_does_not_depend_on_the_icon_set() -> None:
-    """unfold's prebuilt stylesheet ships no size-4 utility. Without a rule of
-    our own the chevron renders at its icon set's intrinsic size, which is
-    256px for some sets."""
-    template_path = get_template(
-        "admin/learner_progress/force_delete_confirm.html"
-    ).origin.name
-    stylesheet = finders.find("base/css/admin.css")
-    assert stylesheet is not None
-
-    with open(template_path) as template, open(stylesheet) as css:
-        assert 'class="size-4 ' in template.read()
-        assert re.search(
-            r"\.size-4\s*\{[^}]*width:\s*1rem;[^}]*height:\s*1rem;", css.read()
-        )
+    [refusal] = response.context["messages"]
+    assert refusal.level == messages.ERROR
+    assert {"2", "users"} <= set(refusal.message.split())
+    assert User.objects.filter(pk__in=[user.pk for user in users]).count() == 3

@@ -14,6 +14,7 @@ import pytest
 
 from django.db import connection
 from django.db.models import Model
+from django.http import HttpResponse
 from django.utils import timezone
 
 from freedom_ls.accounts import admin as accounts_admin
@@ -257,3 +258,11 @@ def earlier_run_record(*, cohort: bool, course: Course | None = None) -> CourseP
         learner = record.learner
     restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
     return record
+
+
+def offered_admin_actions(response: HttpResponse) -> set[str]:
+    """The names of the actions an admin changelist offers."""
+    action_form = response.context["action_form"]
+    if action_form is None:
+        return set()
+    return {name for name, _ in action_form.fields["action"].choices if name}

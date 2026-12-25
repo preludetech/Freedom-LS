@@ -40,6 +40,7 @@ from freedom_ls.learner_progress.models import (
     CourseProgress,
     TopicProgress,
 )
+from freedom_ls.learner_progress.tests.helpers import offered_admin_actions
 
 pytestmark = pytest.mark.django_db
 
@@ -432,6 +433,13 @@ def test_learner_changelist_filters_by_organisation_and_status(
     assert list(by_status.context["cl"].result_list) == [inactive]
 
 
+def _force_delete_one_url(learner: Learner) -> str:
+    return reverse(
+        "admin:freedom_ls_learner_management_learner_force_delete_one",
+        args=[learner.pk],
+    )
+
+
 def test_learner_changelist_offers_force_delete_to_a_superuser(
     superuser_client: Client,
 ) -> None:
@@ -439,7 +447,7 @@ def test_learner_changelist_offers_force_delete_to_a_superuser(
 
     response = superuser_client.get(reverse(LEARNER_CHANGELIST))
 
-    assert "Force delete selected learners" in response.content.decode()
+    assert "force_delete_selected" in offered_admin_actions(response)
 
 
 def test_learner_change_page_offers_force_delete_to_a_superuser(
@@ -452,7 +460,7 @@ def test_learner_change_page_offers_force_delete_to_a_superuser(
     )
 
     assert response.status_code == 200
-    assert "Force delete" in response.content.decode()
+    assert _force_delete_one_url(learner) in response.content.decode()
 
 
 def test_learner_admin_hides_force_delete_from_staff(
@@ -474,5 +482,5 @@ def test_learner_admin_hides_force_delete_from_staff(
         reverse("admin:freedom_ls_learner_management_learner_change", args=[learner.pk])
     )
 
-    assert "Force delete" not in changelist.content.decode()
-    assert "Force delete" not in change.content.decode()
+    assert "force_delete_selected" not in offered_admin_actions(changelist)
+    assert _force_delete_one_url(learner) not in change.content.decode()

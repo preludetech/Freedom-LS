@@ -8,6 +8,7 @@ the rows and the audit log tell the same story in order.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
@@ -39,13 +40,48 @@ extra_attempts_changed = Signal()
 MAX_EXTRA_ATTEMPTS_PER_GIVE = 5
 
 
+OWN_GIVE_MESSAGE = "You cannot give yourself extra attempts."
+OWN_REVOKE_MESSAGE = "You cannot revoke your own extra attempts."
+NO_ATTEMPT_LIMIT_MESSAGE = "{title} no longer limits attempts."
+REASON_MISSING_MESSAGE = "Give a reason for the change."
+REASON_TOO_LONG_MESSAGE = "The reason must be at most {max_length} characters."
+COUNT_OUT_OF_RANGE_MESSAGE = "Give between 1 and {max_count} extra attempts."
+LEARNER_PASSED_MESSAGE = "{name} has passed this quiz."
+NO_RUNNING_WAIT_MESSAGE = "The wait before {name}'s next attempt has already ended."
+
+
+class ExtraAttemptsCode(StrEnum):
+    RUN_RESTARTED = "run_restarted"
+    NO_ATTEMPT_LIMIT = "no_attempt_limit"
+    OWN_RUN = "own_run"
+    REASON_MISSING = "reason_missing"
+    REASON_TOO_LONG = "reason_too_long"
+    COUNT_OUT_OF_RANGE = "count_out_of_range"
+    LEARNER_PASSED = "learner_passed"
+    NO_RUNNING_WAIT = "no_running_wait"
+    MORE_THAN_UNUSED = "more_than_unused"
+
+
 class ExtraAttemptsError(ValueError):
     """A give or a revoke was refused. The message is written for staff."""
+
+    def __init__(self, message: str, *, code: ExtraAttemptsCode) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def restarted_message(name: str, verb: str) -> str:
     """The refusal for a give or revoke (`verb`) on a run a restart closed."""
     return f"{name}'s course was restarted. Open the new run to {verb} extra attempts."
+
+
+def unused_message(name: str, unused: int) -> str:
+    """The refusal for a revoke of a number outside one to `unused`."""
+    return ngettext(
+        "%(name)s has only %(count)d unused extra attempt left.",
+        "%(name)s has only %(count)d unused extra attempts left.",
+        unused,
+    ) % {"name": name, "count": unused}
 
 
 def _require_open_for_change(
@@ -62,7 +98,10 @@ def _require_open_for_change(
     progress lock, with `reason` already stripped. `verb` is "give" or
     "revoke"."""
     learner = course_progress.learner
-    restarted = ExtraAttemptsError(restarted_message(learner.user.display_name, verb))
+    restarted = ExtraAttemptsError(
+        restarted_message(learner.user.display_name, verb),
+        code=ExtraAttemptsCode.RUN_RESTARTED,
+    )
     try:
         require_current_run(course_progress)
     except EarlierRunError:
@@ -72,14 +111,20 @@ def _require_open_for_change(
     form = cast("Form | None", collection_item.child if collection_item else None)
     if form is None or not form.max_attempts:
         title = form.title if form else "This quiz"
-        raise ExtraAttemptsError(f"{title} no longer limits attempts.")
+        raise ExtraAttemptsError(
+            NO_ATTEMPT_LIMIT_MESSAGE.format(title=title),
+            code=ExtraAttemptsCode.NO_ATTEMPT_LIMIT,
+        )
     if actor.pk == learner.user_id:
-        raise ExtraAttemptsError(own_run_message)
+        raise ExtraAttemptsError(own_run_message, code=ExtraAttemptsCode.OWN_RUN)
     if not reason:
-        raise ExtraAttemptsError("Give a reason for the change.")
+        raise ExtraAttemptsError(
+            REASON_MISSING_MESSAGE, code=ExtraAttemptsCode.REASON_MISSING
+        )
     if len(reason) > REASON_LENGTH:
         raise ExtraAttemptsError(
-            f"The reason must be at most {REASON_LENGTH} characters."
+            REASON_TOO_LONG_MESSAGE.format(max_length=REASON_LENGTH),
+            code=ExtraAttemptsCode.REASON_TOO_LONG,
         )
     return form
 
@@ -152,13 +197,16 @@ def give_extra_attempts(
             reason,
             expected_course_progress_id,
             "give",
-            "You cannot give yourself extra attempts.",
+            OWN_GIVE_MESSAGE,
         )
         # The checks above return a placement for a quiz with a cap.
         placement = cast("ContentCollectionItem", collection_item)
         if not 1 <= count <= MAX_EXTRA_ATTEMPTS_PER_GIVE:
             raise ExtraAttemptsError(
-                f"Give between 1 and {MAX_EXTRA_ATTEMPTS_PER_GIVE} extra attempts."
+                COUNT_OUT_OF_RANGE_MESSAGE.format(
+                    max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE
+                ),
+                code=ExtraAttemptsCode.COUNT_OUT_OF_RANGE,
             )
         # An expired open sitting is completed first, so the count below is the
         # one the learner sees.
@@ -166,11 +214,15 @@ def give_extra_attempts(
         before = attempt_decision(course_progress, placement, form, timezone.now())
         if before.refusal is AttemptRefusal.PASSED:
             name = course_progress.learner.user.display_name
-            raise ExtraAttemptsError(f"{name} has passed this quiz.")
+            raise ExtraAttemptsError(
+                LEARNER_PASSED_MESSAGE.format(name=name),
+                code=ExtraAttemptsCode.LEARNER_PASSED,
+            )
         if start_now and before.wait_ends is None:
             name = course_progress.learner.user.display_name
             raise ExtraAttemptsError(
-                f"The wait before {name}'s next attempt has already ended."
+                NO_RUNNING_WAIT_MESSAGE.format(name=name),
+                code=ExtraAttemptsCode.NO_RUNNING_WAIT,
             )
         entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
             site_id=course_progress.site_id,
@@ -227,7 +279,7 @@ def revoke_extra_attempts(
             reason,
             expected_course_progress_id,
             "revoke",
-            "You cannot revoke your own extra attempts.",
+            OWN_REVOKE_MESSAGE,
         )
         # The checks above return a placement for a quiz with a cap.
         placement = cast("ContentCollectionItem", collection_item)
@@ -238,12 +290,8 @@ def revoke_extra_attempts(
         if not 1 <= count <= standing.unused:
             name = course_progress.learner.user.display_name
             raise ExtraAttemptsError(
-                ngettext(
-                    "%(name)s has only %(count)d unused extra attempt left.",
-                    "%(name)s has only %(count)d unused extra attempts left.",
-                    standing.unused,
-                )
-                % {"name": name, "count": standing.unused}
+                unused_message(name, standing.unused),
+                code=ExtraAttemptsCode.MORE_THAN_UNUSED,
             )
         entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
             site_id=course_progress.site_id,

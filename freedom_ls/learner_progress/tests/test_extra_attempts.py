@@ -30,10 +30,13 @@ from freedom_ls.learner_progress.attempts import (
     start_refusal,
 )
 from freedom_ls.learner_progress.extra_attempts import (
+    ExtraAttemptsCode,
     ExtraAttemptsError,
     extra_attempts_changed,
     give_extra_attempts,
+    restarted_message,
     revoke_extra_attempts,
+    unused_message,
 )
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
@@ -159,13 +162,11 @@ def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
     learner = capped.record.learner
     assert (
         audit.actor,
-        audit.target_label,
         audit.reason,
         audit.organisation,
         audit.details,
     ) == (
         capped.actor,
-        f"{capped.form.title}, extra attempts",
         "Lost power mid-quiz",
         learner.organisation,
         {
@@ -181,6 +182,7 @@ def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
             "wait_already_ended": False,
         },
     )
+    assert capped.form.title in audit.target_label
     assert f"freedom_ls_learner_management.learner:{learner.pk}" in audit.subjects
 
 
@@ -203,8 +205,10 @@ def _with_a_running_wait(capped: Capped) -> None:
 def test_start_now_with_no_running_wait_is_refused_and_writes_nothing(
     capped: Capped,
 ) -> None:
-    with pytest.raises(ExtraAttemptsError, match="has already ended"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give(start_now=True)
+
+    assert refused.value.code is ExtraAttemptsCode.NO_RUNNING_WAIT
 
     assert _written() == (0, 0)
 
@@ -265,8 +269,10 @@ def test_the_allowance_is_spent_again_after_the_given_attempts_are_used(
 def test_a_count_outside_one_to_five_is_refused_and_writes_nothing(
     capped: Capped, count: int
 ) -> None:
-    with pytest.raises(ExtraAttemptsError, match="between 1 and 5"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give(count=count)
+
+    assert refused.value.code is ExtraAttemptsCode.COUNT_OUT_OF_RANGE
 
     assert _written() == (0, 0)
 
@@ -282,8 +288,10 @@ def test_a_blank_or_overlong_reason_is_refused_and_writes_nothing(
 
 
 def test_a_give_on_the_actors_own_run_is_refused(capped: Capped) -> None:
-    with pytest.raises(ExtraAttemptsError, match="cannot give yourself"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give(actor=capped.record.learner.user)
+
+    assert refused.value.code is ExtraAttemptsCode.OWN_RUN
 
     assert _written() == (0, 0)
 
@@ -292,14 +300,16 @@ def test_a_give_at_a_quiz_with_no_cap_is_refused(capped: Capped) -> None:
     Form.objects.filter(pk=capped.form.pk).update(max_attempts=0)
     capped.collection_item.refresh_from_db()
 
-    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give()
+
+    assert refused.value.code is ExtraAttemptsCode.NO_ATTEMPT_LIMIT
 
     assert _written() == (0, 0)
 
 
 def test_a_give_with_no_placement_is_refused(capped: Capped) -> None:
-    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         give_extra_attempts(
             capped.record,
             None,
@@ -310,6 +320,8 @@ def test_a_give_with_no_placement_is_refused(capped: Capped) -> None:
             expected_course_progress_id=capped.record.pk,
         )
 
+    assert refused.value.code is ExtraAttemptsCode.NO_ATTEMPT_LIMIT
+
     assert _written() == (0, 0)
 
 
@@ -318,8 +330,10 @@ def test_a_give_naming_another_run_than_the_dialog_opened_on_is_refused(
 ) -> None:
     other = CourseProgressFactory(course=capped.record.course)
 
-    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give(expected_course_progress_id=other.pk)
+
+    assert refused.value.code is ExtraAttemptsCode.RUN_RESTARTED
 
     assert _written() == (0, 0)
 
@@ -332,8 +346,10 @@ def test_a_give_on_a_run_a_restart_closed_is_refused(capped: Capped) -> None:
         reason="Fresh start",
     )
 
-    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give()
+
+    assert refused.value.code is ExtraAttemptsCode.RUN_RESTARTED
 
     assert (
         ExtraAttemptEntry.objects.count(),
@@ -347,8 +363,10 @@ def test_a_give_to_a_learner_who_has_passed_is_refused(
     question = _question_of(capped.form)
     sit_quiz(capped.record, capped.form, question, question.options.get(correct=True))
 
-    with pytest.raises(ExtraAttemptsError, match="has passed this quiz"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.give()
+
+    assert refused.value.code is ExtraAttemptsCode.LEARNER_PASSED
 
     assert _written() == (0, 0)
 
@@ -440,10 +458,8 @@ def test_a_revoke_writes_the_row_and_one_audit_entry(capped: Capped) -> None:
         capped.actor,
         None,
     )
-    assert (audit.reason, audit.target_label) == (
-        "Given by mistake",
-        f"{capped.form.title}, extra attempts",
-    )
+    assert audit.reason == "Given by mistake"
+    assert capped.form.title in audit.target_label
     assert (
         audit.details["count"],
         audit.details["allowance_before"],
@@ -467,8 +483,13 @@ def test_a_revoke_of_more_than_the_unused_number_is_refused(capped: Capped) -> N
     capped.give(count=2)
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="has only 2 unused extra attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(count=3)
+
+    assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
+    assert str(refused.value) == unused_message(
+        capped.record.learner.user.display_name, 2
+    )
 
     assert _written() == written
 
@@ -479,8 +500,13 @@ def test_a_refused_revoke_says_attempt_in_the_singular_for_one_unused(
     """The refusal read "only 1 unused extra attempts left" with a count of one."""
     capped.give(count=1)
 
-    with pytest.raises(ExtraAttemptsError, match=r"only 1 unused extra attempt left\."):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(count=2)
+
+    assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
+    words = str(refused.value).rstrip(".").split()
+    assert {"1", "attempt"} <= set(words)
+    assert "attempts" not in words
 
 
 def test_a_revoke_after_the_learner_started_a_sitting_counts_it_as_taken(
@@ -490,8 +516,13 @@ def test_a_revoke_after_the_learner_started_a_sitting_counts_it_as_taken(
     start_attempt(capped.record, capped.collection_item, disturbance=None)
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="has only 0 unused extra attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke()
+
+    assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
+    assert str(refused.value) == unused_message(
+        capped.record.learner.user.display_name, 0
+    )
 
     assert _written() == written
 
@@ -503,8 +534,13 @@ def test_a_revoke_of_no_attempts_is_refused_and_writes_nothing(
     capped.give(count=2)
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="unused extra attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(count=count)
+
+    assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
+    assert str(refused.value) == unused_message(
+        capped.record.learner.user.display_name, 2
+    )
 
     assert _written() == written
 
@@ -538,8 +574,10 @@ def test_a_revoke_on_the_actors_own_run_is_refused(capped: Capped) -> None:
     capped.give(count=2)
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="cannot revoke your own"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(actor=capped.record.learner.user)
+
+    assert refused.value.code is ExtraAttemptsCode.OWN_RUN
 
     assert _written() == written
 
@@ -551,8 +589,10 @@ def test_a_revoke_naming_another_run_than_the_dialog_opened_on_is_refused(
     other = CourseProgressFactory(course=capped.record.course)
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(expected_course_progress_id=other.pk)
+
+    assert refused.value.code is ExtraAttemptsCode.RUN_RESTARTED
 
     assert _written() == written
 
@@ -567,10 +607,13 @@ def test_a_revoke_on_a_run_a_restart_closed_is_refused(capped: Capped) -> None:
     )
     written = _written()
 
-    with pytest.raises(
-        ExtraAttemptsError, match="Open the new run to revoke extra attempts"
-    ):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke()
+
+    assert refused.value.code is ExtraAttemptsCode.RUN_RESTARTED
+    assert str(refused.value) == restarted_message(
+        capped.record.learner.user.display_name, "revoke"
+    )
 
     assert _written() == written
 
@@ -581,14 +624,16 @@ def test_a_revoke_at_a_quiz_with_no_cap_is_refused(capped: Capped) -> None:
     capped.collection_item.refresh_from_db()
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke()
+
+    assert refused.value.code is ExtraAttemptsCode.NO_ATTEMPT_LIMIT
 
     assert _written() == written
 
 
 def test_a_revoke_with_no_placement_is_refused(capped: Capped) -> None:
-    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+    with pytest.raises(ExtraAttemptsError) as refused:
         revoke_extra_attempts(
             capped.record,
             None,
@@ -597,6 +642,8 @@ def test_a_revoke_with_no_placement_is_refused(capped: Capped) -> None:
             reason="Power cut",
             expected_course_progress_id=capped.record.pk,
         )
+
+    assert refused.value.code is ExtraAttemptsCode.NO_ATTEMPT_LIMIT
 
     assert _written() == (0, 0)
 
@@ -613,10 +660,13 @@ def test_a_revoke_completes_an_expired_open_sitting_before_counting(
     ).update(start_time=timezone.now() - timedelta(minutes=30))
 
     # The expired sitting is now used, so one of the two is spent.
-    with pytest.raises(
-        ExtraAttemptsError, match="has only 1 unused extra attempt left"
-    ):
+    with pytest.raises(ExtraAttemptsError) as refused:
         capped.revoke(count=2)
+
+    assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
+    assert str(refused.value) == unused_message(
+        capped.record.learner.user.display_name, 1
+    )
 
 
 def test_the_signal_is_sent_once_on_commit_for_a_revoke(

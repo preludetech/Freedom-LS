@@ -44,7 +44,11 @@ from freedom_ls.learner_progress.attempts import (
     load_attempt_standings,
 )
 from freedom_ls.learner_progress.extra_attempts import (
+    COUNT_OUT_OF_RANGE_MESSAGE,
+    LEARNER_PASSED_MESSAGE,
     MAX_EXTRA_ATTEMPTS_PER_GIVE,
+    NO_ATTEMPT_LIMIT_MESSAGE,
+    ExtraAttemptsCode,
     ExtraAttemptsError,
     give_extra_attempts,
     restarted_message,
@@ -135,7 +139,7 @@ class ExtraAttemptsActionMixin(EducatorReasonMixin, ConfirmAction):
         when it is not offered."""
         if is_earlier_run(self.course_progress(ctx)):
             return self.restarted_message(ctx)
-        return f"{self.quiz_title(ctx)} no longer limits attempts."
+        return NO_ATTEMPT_LIMIT_MESSAGE.format(title=self.quiz_title(ctx))
 
     def refusal_on_open(self, ctx: PanelContext) -> str | None:
         """Why the dialog cannot open now, or None when it can. A button left
@@ -163,7 +167,10 @@ class ExtraAttemptsActionMixin(EducatorReasonMixin, ConfirmAction):
         expected = self.expected_course_progress_id(ctx)
         try:
             if expected is None:
-                raise ExtraAttemptsError(self.restarted_message(ctx))
+                raise ExtraAttemptsError(
+                    self.restarted_message(ctx),
+                    code=ExtraAttemptsCode.RUN_RESTARTED,
+                )
             self.apply_change(ctx, form.cleaned_data, expected)
         except ExtraAttemptsError as error:
             return refusal_response(ctx, title=self.refused_title, message=str(error))
@@ -204,7 +211,9 @@ class GiveExtraAttempts(ExtraAttemptsActionMixin):
             required=True,
             max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE,
             initial_count=1,
-            bound_message=f"Give between 1 and {MAX_EXTRA_ATTEMPTS_PER_GIVE} extra attempts.",
+            bound_message=COUNT_OUT_OF_RANGE_MESSAGE.format(
+                max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE
+            ),
             offer_start_now=self.has_running_wait(ctx),
         )
 
@@ -219,7 +228,9 @@ class GiveExtraAttempts(ExtraAttemptsActionMixin):
     def refusal_on_open(self, ctx: PanelContext) -> str | None:
         decision = self.decision(ctx)
         if decision is not None and decision.refusal is AttemptRefusal.PASSED:
-            return f"{self.learner(ctx).user.display_name} has passed this quiz."
+            return LEARNER_PASSED_MESSAGE.format(
+                name=self.learner(ctx).user.display_name
+            )
         return super().refusal_on_open(ctx)
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:

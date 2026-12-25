@@ -22,6 +22,10 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import closed_for_learner_expression
 from freedom_ls.learner_progress.models import CourseProgress
 
+OTHER_COURSE_REGISTRATION_MESSAGE = (
+    "The registration must be for the course passed to ensure_course_progress_record."
+)
+
 
 def completable_items(
     course: Course, *, include_retired: bool = False
@@ -99,10 +103,7 @@ def ensure_course_progress_record(
     documents the same trap.
     """
     if registration.course_id != course.id:
-        raise ValueError(
-            "The registration must be for the course passed to "
-            "ensure_course_progress_record."
-        )
+        raise ValueError(OTHER_COURSE_REGISTRATION_MESSAGE)
     record, _ = CourseProgress._base_manager.get_or_create(
         learner=learner,
         **_registration_kwargs(registration),

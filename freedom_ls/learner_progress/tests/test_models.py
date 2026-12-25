@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 
 from django.contrib.sites.models import Site
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, ProtectedError, Value, When
 from django.utils import timezone
@@ -632,14 +632,21 @@ class TestGrantIsProtected:
         assert record.learner_registration_id == registration.id
 
 
+def _refusal_codes(error: ValidationError) -> list[str]:
+    """The codes of the whole-record refusals `full_clean` collected."""
+    return [refusal.code for refusal in error.error_dict[NON_FIELD_ERRORS]]
+
+
 @pytest.mark.django_db
 class TestCleanGuardsThePairing:
     def test_a_registration_for_another_course_is_rejected(self, mock_site_context):
         record = CourseProgressFactory()
         record.course = CourseFactory()
 
-        with pytest.raises(ValidationError, match="for this course"):
+        with pytest.raises(ValidationError) as refused:
             record.full_clean()
+
+        assert _refusal_codes(refused.value) == ["registration_other_course"]
 
     def test_a_registration_belonging_to_another_learner_is_rejected(
         self, mock_site_context
@@ -648,8 +655,10 @@ class TestCleanGuardsThePairing:
         other = LearnerCourseRegistrationFactory(course=record.course)
         record.learner_registration = other
 
-        with pytest.raises(ValidationError, match="belong to this learner"):
+        with pytest.raises(ValidationError) as refused:
             record.full_clean()
+
+        assert _refusal_codes(refused.value) == ["registration_other_learner"]
 
     def test_a_cohort_granted_record_survives_the_learner_leaving_the_cohort(
         self, mock_site_context
@@ -684,8 +693,10 @@ class TestCleanGuardsThePairing:
             cohort_registration=registration,
         )
 
-        with pytest.raises(ValidationError, match="not a member"):
+        with pytest.raises(ValidationError) as refused:
             record.full_clean()
+
+        assert _refusal_codes(refused.value) == ["learner_not_in_cohort"]
 
     def test_a_cohort_in_another_organisation_is_rejected(self, mock_site_context):
         learner = LearnerFactory()
@@ -699,8 +710,10 @@ class TestCleanGuardsThePairing:
             cohort_registration=registration,
         )
 
-        with pytest.raises(ValidationError, match="same organisation"):
+        with pytest.raises(ValidationError) as refused:
             record.full_clean()
+
+        assert _refusal_codes(refused.value) == ["cohort_other_organisation"]
 
 
 PAST = timezone.now() - timedelta(days=30)

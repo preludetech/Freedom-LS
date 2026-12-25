@@ -11,8 +11,8 @@
     {% component "unfold/components/card.html" %}
         {% component "unfold/components/text.html" %}
             To keep their records,
-            {% if deactivate_url %}<a href="{{ deactivate_url }}" class="underline">deactivate the {{ noun }}</a>{% else %}deactivate the {{ noun }}{% endif %}
-            instead.{% if deactivate_note %} {{ deactivate_note }}{% endif %}
+            {% if deactivate_url %}<a href="{{ deactivate_url }}" class="underline" data-testid="force-delete-deactivate-link">deactivate the {{ noun }}</a>{% else %}deactivate the {{ noun }}{% endif %}
+            instead.{% if deactivate_note %} <span data-testid="force-delete-deactivate-note">{{ deactivate_note }}</span>{% endif %}
         {% endcomponent %}
 
         {% if stays %}<p class="mt-4" id="stays">{{ stays }}</p>{% endif %}
