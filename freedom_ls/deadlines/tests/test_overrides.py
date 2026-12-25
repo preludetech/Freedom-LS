@@ -175,19 +175,23 @@ def test_replaced_value_is_the_cohort_value_when_the_record_came_through_a_cohor
     assert LearnerDeadlineOverride.objects.get().replaced_value == "relative:10"
 
 
-def test_an_earlier_run_is_refused() -> None:
+def test_setting_an_override_on_an_earlier_run_is_refused() -> None:
     record = earlier_run_record(cohort=False)
 
-    with pytest.raises(DeadlineActionError) as set_refusal:
+    with pytest.raises(DeadlineActionError) as refusal:
         set_learner_deadline_override(record, None, FIXED, actor=UserFactory())
-    with pytest.raises(DeadlineActionError) as clear_refusal:
+
+    assert refusal.value.code == DeadlineActionCode.RESTARTED
+    assert not LearnerDeadlineOverride.objects.exists()
+
+
+def test_clearing_an_override_on_an_earlier_run_is_refused() -> None:
+    record = earlier_run_record(cohort=False)
+
+    with pytest.raises(DeadlineActionError) as refusal:
         clear_learner_deadline_override(record, None, actor=UserFactory())
 
-    assert (set_refusal.value.code, clear_refusal.value.code) == (
-        DeadlineActionCode.RESTARTED,
-        DeadlineActionCode.RESTARTED,
-    )
-    assert not LearnerDeadlineOverride.objects.exists()
+    assert refusal.value.code == DeadlineActionCode.RESTARTED
 
 
 def test_a_fixed_value_with_no_date_is_refused_with_the_validation_error() -> None:

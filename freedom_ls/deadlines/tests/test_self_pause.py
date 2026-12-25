@@ -279,8 +279,10 @@ class TestDecisionRefusals:
             str(OPEN_TIMED_SITTING_MESSAGE) if refused else "",
         )
 
-    def test_the_used_up_message_counts_only_above_one_pause(self) -> None:
+    def test_the_used_up_message_gives_the_count_above_one_pause(self) -> None:
         assert "4" in used_up_message(4)
+
+    def test_the_used_up_message_gives_no_count_for_one_pause(self) -> None:
         assert not any(char.isdigit() for char in used_up_message(1))
 
 
