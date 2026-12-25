@@ -13,7 +13,7 @@ Courses tab.
         {% for summary in cell.shown %}
             <li class="py-0">
                 <span class="flex items-center gap-2 min-w-0">
-                    <span class="block truncate" title="{{ summary.course.title }}">{{ summary.course.title }}</span>
+                    <span class="block truncate" title="{{ summary.course.title }}" data-testid="course-title">{{ summary.course.title }}</span>
                     {% course_retired_badge summary.course as retired %}{% if retired %}<c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
                 </span>
                 {% if summary.flags %}

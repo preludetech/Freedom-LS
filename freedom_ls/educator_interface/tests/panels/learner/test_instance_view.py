@@ -51,7 +51,7 @@ def _action_names(panel: lxml.html.HtmlElement) -> list[str]:
     """The actions the panel's header triggers open."""
     return [
         trigger_url(trigger).split("/__actions/")[-1]
-        for trigger in panel.cssselect("header .btn")
+        for trigger in panel.cssselect("header [hx-get]")
     ]
 
 
@@ -87,7 +87,7 @@ def test_an_active_learner_header_has_no_badge_and_only_edit(staff_client: Clien
         )
     )
 
-    assert not header.cssselect(".chip")
+    assert not header.cssselect("[data-tone]")
     (button,) = header.cssselect(".btn")
     assert button.get("aria-label") == "Edit learner name"
 
@@ -183,7 +183,7 @@ def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Clien
         )
     )
 
-    (badge,) = header.cssselect(".chip")
+    (badge,) = header.cssselect("[data-tone]")
     assert badge.text_content().strip() == LearnerStatus.INACTIVE.label
 
 
@@ -340,7 +340,7 @@ def test_the_learner_header_carries_the_email_subtitle_and_no_active_badge(
 
     (title,) = document.cssselect("#instance-title")
     header = title.xpath("ancestor::div[contains(@class, 'justify-between')][1]")[0]
-    assert not header.cssselect(".chip")
+    assert not header.cssselect("[data-tone]")
     assert "ada@example.com" in header.text_content()
 
 

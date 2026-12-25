@@ -931,8 +931,10 @@ def test_bulk_remove_from_cohort_confirmation_names_the_courses_lost(
     action = RemoveFromCohortBulkAction()
     wording = response.context["wording"]
     (lost,) = wording.consequences
-    for registration in cohort.course_registrations.all():
-        assert registration.course.title in lost
+    assert [
+        registration.course.title in lost
+        for registration in cohort.course_registrations.all()
+    ] == [True, True]
     assert wording.skip_lines == [_skip_line(action, action.unchanged_reason, 1)]
 
 
@@ -1321,11 +1323,8 @@ def test_bulk_resend_result_counts_the_learners_already_set_up(
         ("changed", ""): 1,
         ("skipped", action.unchanged_reason): set_up,
     }
-    assert any(
-        line.startswith(f"{count_noun(Learner, set_up)} ")
-        and line != f"{count_noun(Learner, set_up)} changed."
-        for line in response.context["result_lines"]
-    )
+    unchanged = BulkCount("skipped", action.unchanged_reason, set_up)
+    assert action.result_line(unchanged) in response.context["result_lines"]
 
 
 @pytest.mark.django_db

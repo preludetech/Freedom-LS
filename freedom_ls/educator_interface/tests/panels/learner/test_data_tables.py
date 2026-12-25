@@ -1496,7 +1496,7 @@ def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
 
     document = lxml.html.fromstring(response.content.decode())
     items = {
-        item.cssselect("span.truncate")[0].text_content(): item
+        item.cssselect("[data-testid='course-title']")[0].text_content(): item
         for item in document.cssselect("td ul li")
     }
     (badge,) = items["Spent course"].cssselect(SPENT_BADGE)
