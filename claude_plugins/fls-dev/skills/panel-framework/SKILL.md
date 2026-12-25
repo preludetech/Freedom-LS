@@ -180,8 +180,10 @@ Rule: `Skill(panel-framework:tables-and-filters)`.
 
 Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
 
-- FLS panel templates use `<c-panel-callout>`. `<c-callout>` is for the rest of the site and never
-  goes in an FLS panel template.
+- FLS panel templates use the framework's callout for the place
+  (`panel-framework:components-and-templates`, "Callouts by place") and FLS keeps the framework's
+  look: no `cotton/panel-callout*.html` override. `<c-callout>` is for the rest of the site
+  and never goes in an FLS panel template.
 - Content widgets (`<c-admonition>`, `<c-accordion>`, `<c-flashcard>` and the like) are for authored
   markdown: outside `content_engine`, no app template uses one (bylines, prices, article cards and
   grids are shared and allowed). Nor does an app template hand-build the admonition look
