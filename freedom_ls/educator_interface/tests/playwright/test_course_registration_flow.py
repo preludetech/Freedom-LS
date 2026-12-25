@@ -173,7 +173,7 @@ def _assert_deactivating_works_with_javascript_off(
 
     expect(dialog, "no JavaScript: long reason closed the dialog").to_be_visible()
     expect(
-        dialog.locator(".errorlist, [role='alert']").first,
+        dialog.locator("[data-error-summary]"),
         "no JavaScript: long reason shows no error",
     ).to_be_visible()
     expect(
