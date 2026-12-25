@@ -3,7 +3,9 @@
 #   1. Imports: the FLS `freedom_ls.content_base.schema`, `freedom_ls.content_engine.schema` and
 #      `freedom_ls.form_engine.schema` imports → one `from schema import (...)` block
 #      (same-directory import; Python puts the script's own dir on sys.path when run as a script
-#      via `uv run python .../validate.py`).
+#      via `uv run python .../validate.py`). `freedom_ls.form_engine.units` is not bundled:
+#      the local _shuffle_units and _question_count stand in for its shuffle_units and
+#      unit_question_counts, and _page_draw_errors calls them.
 #   2. Added `if __name__ == "__main__":` entry point: reads a path from sys.argv, calls
 #      validate(path), prints human-readable failures on ValueError, exits non-zero on error.
 #   3. Fixed stale docstring usage line to the real uv invocation (never bare python/python3).
@@ -37,6 +39,7 @@ import sys
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 import frontmatter
 import schema  # Patch 4: module imported so access_types override can rebind ALLOWED_ACCESS_TYPES
@@ -68,6 +71,25 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg", ".webp"}
 # Lines drawn around the problems in a validation report, for reading in a terminal.
 HEADER_RULE = "=" * 80
 PROBLEM_RULE = "-" * 80
+
+
+class ContentProblem(str):
+    """One problem's report text, with a `code` naming the fault."""
+
+    code: str
+
+    def __new__(cls, text: str, *, code: str) -> Self:
+        problem = super().__new__(cls, text)
+        problem.code = code
+        return problem
+
+
+class ContentValidationError(ValueError):
+    """Content that cannot be saved. `problems` holds each cross-file problem found."""
+
+    def __init__(self, report: str, problems: Sequence[ContentProblem] = ()) -> None:
+        super().__init__(report)
+        self.problems = list(problems)
 
 
 def without_terminal_decoration(report: str) -> str:
@@ -591,7 +613,9 @@ def _category_reference_error(
     declared: dict[str, Path],
     fix: str,
     list_label: str = "Categories declared in this repo",
-) -> str:
+    *,
+    code: str,
+) -> ContentProblem:
     """Build the course-side category error block.
 
     Shared by the four checks in `validate_category_references` that report a
@@ -618,10 +642,10 @@ def _category_reference_error(
 
     lines.append("")
     lines.append(f"    {fix}")
-    return "\n".join(lines)
+    return ContentProblem("\n".join(lines), code=code)
 
 
-def validate_category_references(all_parsed: list) -> list[str]:
+def validate_category_references(all_parsed: list) -> list[ContentProblem]:
     """Resolve every course's category references against the declared set.
 
     `validate()`'s per-file pass validates each file in isolation and can't
@@ -633,7 +657,7 @@ def validate_category_references(all_parsed: list) -> list[str]:
     Returns every error found, never just the first, so an author with five
     typos gets five lines rather than five runs.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
 
     declarations = [
         item
@@ -644,8 +668,11 @@ def validate_category_references(all_parsed: list) -> list[str]:
     if len(declarations) > 1:
         declaring_files = ", ".join(str(d.file_path) for d in declarations)
         errors.append(
-            f"\n❌ Multiple COURSE_CATEGORIES declarations found: {declaring_files}. "
-            "A content repo may declare its categories only once."
+            ContentProblem(
+                f"\n❌ Multiple COURSE_CATEGORIES declarations found: {declaring_files}. "
+                "A content repo may declare its categories only once.",
+                code="multiple_category_declarations",
+            )
         )
 
     declared: dict[str, Path] = {}
@@ -661,8 +688,11 @@ def validate_category_references(all_parsed: list) -> list[str]:
     for declaration in declarations:
         if set(declaration.file_path.parents) & collection_dirs:
             errors.append(
-                f"\n❌ COURSE_CATEGORIES declaration inside a course directory: "
-                f"{declaration.file_path}. Move it to the repo root."
+                ContentProblem(
+                    f"\n❌ COURSE_CATEGORIES declaration inside a course directory: "
+                    f"{declaration.file_path}. Move it to the repo root.",
+                    code="category_declaration_in_course",
+                )
             )
 
     unknown_fix = (
@@ -684,6 +714,7 @@ def validate_category_references(all_parsed: list) -> list[str]:
                         given_value=slug,
                         declared=declared,
                         fix=unknown_fix,
+                        code="unknown_category",
                     )
                 )
 
@@ -699,6 +730,7 @@ def validate_category_references(all_parsed: list) -> list[str]:
                         given_value=dashboard_category,
                         declared=declared,
                         fix=unknown_fix,
+                        code="unknown_dashboard_category",
                     )
                 )
             elif dashboard_category not in item.categories:
@@ -715,6 +747,7 @@ def validate_category_references(all_parsed: list) -> list[str]:
                         given_value=dashboard_category,
                         declared=declared,
                         fix="Add it to categories, or change dashboard_category to one already listed there.",
+                        code="dashboard_category_not_in_categories",
                     )
                 )
         elif len(item.categories) >= 2:
@@ -734,6 +767,7 @@ def validate_category_references(all_parsed: list) -> list[str]:
                     declared=candidates,
                     fix="Set dashboard_category to one of the candidates listed above.",
                     list_label="Candidates",
+                    code="dashboard_category_required",
                 )
             )
 
@@ -756,7 +790,9 @@ def _reference_error(
     fix: str,
     header: str = "Broken widget reference",
     resolved: Path | None = None,
-) -> str:
+    *,
+    code: str,
+) -> ContentProblem:
     """Build the error block for a path that does not resolve.
 
     Same header/field/problem/given-value/fix layout as
@@ -775,17 +811,17 @@ def _reference_error(
     if resolved is not None:
         lines.append(f"    Resolved to: {resolved}")
     lines += ["", f"    {fix}"]
-    return "\n".join(lines)
+    return ContentProblem("\n".join(lines), code=code)
 
 
-def validate_widget_references(all_parsed: list) -> list[str]:
+def validate_widget_references(all_parsed: list) -> list[ContentProblem]:
     """Check every widget `path` in a body against the parsed content files.
 
     Paths resolve relative to the file holding the widget. Also reports two
     article files, or two course files, that resolve to the same slug, since both
     would claim one URL.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     by_path = {os.path.normpath(item.file_path): item for item in all_parsed}
 
     for item in all_parsed:
@@ -804,6 +840,7 @@ def validate_widget_references(all_parsed: list) -> list[str]:
                         path,
                         problem="no content file at this path",
                         fix="Fix the path. It is relative to this file and must end in the target's file name.",
+                        code="widget_target_missing",
                     )
                 )
             elif (
@@ -818,6 +855,7 @@ def validate_widget_references(all_parsed: list) -> list[str]:
                         path,
                         problem=f"this file is a {target.content_type}, not an ARTICLE",
                         fix="Point the widget at an ARTICLE file.",
+                        code="widget_target_not_article",
                     )
                 )
             elif widget == "course-card" and target.content_type != ContentType.COURSE:
@@ -829,6 +867,7 @@ def validate_widget_references(all_parsed: list) -> list[str]:
                         path,
                         problem=f"this file is a {target.content_type}, not a COURSE",
                         fix="Point the widget at a COURSE file.",
+                        code="widget_target_not_course",
                     )
                 )
 
@@ -844,9 +883,12 @@ def validate_widget_references(all_parsed: list) -> list[str]:
         for slug, files in sorted(files_by_slug.items()):
             if len(files) > 1:
                 errors.append(
-                    f"\n❌ Duplicate {noun} slug '{slug}': "
-                    f"{', '.join(str(f) for f in files)}. "
-                    "Give one of them a different slug."
+                    ContentProblem(
+                        f"\n❌ Duplicate {noun} slug '{slug}': "
+                        f"{', '.join(str(f) for f in files)}. "
+                        "Give one of them a different slug.",
+                        code=f"duplicate_{noun}_slug",
+                    )
                 )
 
     return errors
@@ -860,7 +902,7 @@ _placement_error = functools.partial(
 
 def _direct_entry_errors(
     item: Course | CoursePart, index: int, entry: Child, target: BaseBaseContentModel
-) -> list[str]:
+) -> list[ContentProblem]:
     """A due date belongs to a topic or form placement."""
     if entry.holds_due_value() and target.content_type not in _DUE_DATE_CHILD_TYPES:
         return [
@@ -871,6 +913,7 @@ def _direct_entry_errors(
                 str(entry.path),
                 problem=f"a due date on a {target.content_type} placement",
                 fix="Only a TOPIC or FORM placement takes due keys or no_due_date.",
+                code="due_date_on_wrong_type",
             )
         ]
     return []
@@ -906,7 +949,11 @@ def _shown_relative_to(path: Path, directory: Path) -> str:
 
 
 # A child named twice in one children: list, top-level or nested.
-_NAMED_TWICE = {"problem": "this child is named twice", "fix": "Name each child once."}
+_NAMED_TWICE = {
+    "problem": "this child is named twice",
+    "fix": "Name each child once.",
+    "code": "child_repeated",
+}
 
 
 def _repeated_indices(paths: Sequence[Path]) -> set[int]:
@@ -973,7 +1020,7 @@ def _nested_list_errors(
     entry: Child,
     target: BaseBaseContentModel,
     by_path: _ParsedByPath,
-) -> list[str]:
+) -> list[ContentProblem]:
     """A nested children: list belongs on a course's placement of a part and names the
     part's topics and forms, each once."""
     field = f"children[{index}].children"
@@ -985,6 +1032,7 @@ def _nested_list_errors(
                 str(entry.path),
                 problem="a nested children: list in a part.yaml entry",
                 fix="Set the part's child dates in part.yaml's own children: list.",
+                code="nested_list_in_part",
             )
         ]
     if not isinstance(target, CoursePart):
@@ -994,6 +1042,7 @@ def _nested_list_errors(
                 str(entry.path),
                 problem=f"a nested children: list on a {target.content_type} placement",
                 fix="Only a placed part takes a nested children: list.",
+                code="nested_list_on_non_part",
             )
         ]
     # The part may sit outside the validated path, where the per-file pass never saw its
@@ -1007,13 +1056,14 @@ def _nested_list_errors(
                 str(entry.path),
                 problem=f"a file beside the part does not parse: {e}",
                 fix="Fix that file first.",
+                code="unparsable_file_beside_part",
             )
         ]
     known = set(part_children)
     listed = ", ".join(
         _shown_relative_to(p, target.file_path.parent) for p in part_children
     )
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     nested_entries = entry.children or []
     resolved_paths = [
         resolve_author_path(target.file_path, nested.path) for nested in nested_entries
@@ -1034,6 +1084,7 @@ def _nested_list_errors(
                         f"The part's children are: {listed}. "
                         "Paths are relative to the part's directory."
                     ),
+                    code="nested_child_unknown",
                 )
             )
         elif child is not None and child.content_type not in _DUE_DATE_CHILD_TYPES:
@@ -1043,6 +1094,7 @@ def _nested_list_errors(
                     str(nested.path),
                     problem=f"this child is a {child.content_type}",
                     fix="Name the part's topics and forms.",
+                    code="nested_child_wrong_type",
                 )
             )
         elif nested_index in repeated:
@@ -1054,7 +1106,7 @@ def validate_children_lists(
     all_parsed: Sequence[BaseBaseContentModel],
     *,
     ignore: frozenset[Path] = frozenset(),
-) -> list[str]:
+) -> list[ContentProblem]:
     """Check that no course or part names the same child twice in its children: list.
 
     The loader keeps one row per child of a collection, so a second entry would silently
@@ -1062,7 +1114,7 @@ def validate_children_lists(
     them, so two spellings of one file count as one child. An entry naming an ignored
     path is an error too: content_save would skip the file it names.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for item in all_parsed:
         if not isinstance(item, (Course, CoursePart)):
             continue
@@ -1079,6 +1131,7 @@ def validate_children_lists(
                 _NAMED_TWICE["problem"],
                 _NAMED_TWICE["fix"],
                 header="Invalid children list",
+                code=_NAMED_TWICE["code"],
             )
             for index in sorted(repeated)
         )
@@ -1091,6 +1144,7 @@ def validate_children_lists(
                 IGNORED_PROBLEM,
                 IGNORED_FIX,
                 header="Invalid children list",
+                code="child_ignored",
             )
             for index, entry in enumerate(entries)
             if is_ignored(resolve_author_path(item.file_path, entry.path), ignore)
@@ -1104,6 +1158,7 @@ _reference_list_error = functools.partial(
 _PART_NAMED_TWICE = {
     "problem": "this part is named twice",
     "fix": "Name each part once.",
+    "code": "part_repeated",
 }
 
 
@@ -1117,8 +1172,8 @@ def _learning_path_keys(course: Course, ignore: frozenset[Path]) -> set[Path]:
 
 
 def _reference_part_errors(
-    error: Callable[..., str], part: CoursePart, by_path: _ParsedByPath
-) -> list[str]:
+    error: Callable[..., ContentProblem], part: CoursePart, by_path: _ParsedByPath
+) -> list[ContentProblem]:
     """A reference part holds topics, and nothing in it carries a due date."""
     # The part may sit outside the validated path, where the per-file pass never saw its
     # siblings, so a file that does not parse is reported here rather than raised.
@@ -1129,9 +1184,10 @@ def _reference_part_errors(
             error(
                 problem=f"a file beside the part does not parse: {e}",
                 fix="Fix that file first.",
+                code="unparsable_file_beside_part",
             )
         ]
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for key in children:
         child = by_path.get(key)
         shown = _shown_relative_to(key, part.file_path.parent)
@@ -1143,6 +1199,7 @@ def _reference_part_errors(
                     error(
                         problem=f"the part's child {shown} is missing or does not parse",
                         fix="Fix the part's children: list or that file first.",
+                        code="reference_child_missing",
                     )
                 )
             continue
@@ -1151,6 +1208,7 @@ def _reference_part_errors(
                 error(
                     problem=f"the part's child {shown} is a {child.content_type}",
                     fix="A reference part holds topics only.",
+                    code="reference_child_not_topic",
                 )
             )
         elif isinstance(child, Topic) and child.sets_a_due_key():
@@ -1158,12 +1216,14 @@ def _reference_part_errors(
                 error(
                     problem=f"the part's topic {shown} sets a due date",
                     fix="Remove the due keys from the topic file; reference material has no deadline.",
+                    code="reference_topic_due_date",
                 )
             )
     errors.extend(
         error(
             problem=f"the part's children: entry {entry.path} sets a due date",
             fix="Remove the due keys from part.yaml; reference material has no deadline.",
+            code="reference_entry_due_date",
         )
         for entry in part.children or []
         if entry.sets_a_due_key()
@@ -1175,6 +1235,7 @@ def _reference_part_errors(
                 "which a reference part does not need"
             ),
             fix="Remove no_due_date from part.yaml; reference material has no deadline.",
+            code="reference_entry_no_due_date",
         )
         for entry in part.children or []
         if entry.no_due_date
@@ -1184,7 +1245,7 @@ def _reference_part_errors(
 
 def _unlisted_reference_part_errors(
     course: Course, attached: set[Path], ignore: frozenset[Path]
-) -> list[str]:
+) -> list[ContentProblem]:
     """Auto-discovery skips the course's reference directory, so a part there that
     neither list names is loaded but belongs to nothing, and nothing else would say
     so. `attached` holds the keys the course's reference: and children: lists name."""
@@ -1197,6 +1258,7 @@ def _unlisted_reference_part_errors(
             str(part_file.relative_to(course_dir)),
             problem="this part is in reference/ but not listed under reference:",
             fix="Add the part to the reference: list, or move it out of reference/.",
+            code="reference_part_unlisted",
         )
         for part_file in sorted((course_dir / REFERENCE_DIR_NAME).rglob("part.yaml"))
         if content_key(part_file) not in attached
@@ -1210,7 +1272,7 @@ def validate_reference_lists(
     *,
     ignore: frozenset[Path] = frozenset(),
     loaded_root: Path | None = None,
-) -> list[str]:
+) -> list[ContentProblem]:
     """Check every course's reference: list against the files it names.
 
     A reference part sits outside the learning path, so it may not also be a child of the
@@ -1219,7 +1281,7 @@ def validate_reference_lists(
     single-directory validate run needs. content_save passes the path it loads: it links
     only parts it loads with the course.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     # Reads from disk when a part sits outside the validated path, so validating one
     # course directory gives the same answer as loading the whole tree.
     by_path = _ParsedByPath(all_parsed, ignore=ignore)
@@ -1253,6 +1315,7 @@ def validate_reference_lists(
                             "Move the part into the reference/ directory beside "
                             "course.md, or write a children: list that leaves it out."
                         ),
+                        code="reference_part_auto_child",
                     )
                 )
             elif key in learning_path:
@@ -1260,6 +1323,7 @@ def validate_reference_lists(
                     error(
                         problem="this part is also one of the course's children",
                         fix="List the part under children: or under reference:, not both.",
+                        code="reference_part_listed_child",
                     )
                 )
             if not key.is_file():
@@ -1267,13 +1331,20 @@ def validate_reference_lists(
                     error(
                         problem="no file at this path",
                         fix="Point the entry at a part.yaml; paths are relative to course.md.",
+                        code="reference_no_file",
                     )
                 )
                 continue
             # The loader skips an ignored file, so the entry would name a part that is
             # never loaded.
             if is_ignored(key, ignore):
-                errors.append(error(problem=IGNORED_PROBLEM, fix=IGNORED_FIX))
+                errors.append(
+                    error(
+                        problem=IGNORED_PROBLEM,
+                        fix=IGNORED_FIX,
+                        code="reference_ignored",
+                    )
+                )
                 continue
             # The skip rule looks only at names below the directory content_save is
             # given, so the walk's base is the deepest directory holding both files.
@@ -1283,6 +1354,7 @@ def validate_reference_lists(
                     error(
                         problem="content_save skips this part: a name on its path starts with _ or .",
                         fix="Move the part to a folder content_save reads: no name on its path may start with _ or .",
+                        code="reference_skipped",
                     )
                 )
                 continue
@@ -1293,6 +1365,7 @@ def validate_reference_lists(
                     error(
                         problem="this part is not loaded with the course: it sits outside the directory content_save was given",
                         fix="Load a directory that holds both the course and the part.",
+                        code="reference_outside_loaded",
                     )
                 )
                 continue
@@ -1305,6 +1378,7 @@ def validate_reference_lists(
                     error(
                         problem=f"this file is a {target.content_type}, not a COURSE_PART",
                         fix="Point the entry at a part.yaml.",
+                        code="reference_not_a_part",
                     )
                 )
             elif index not in repeated:
@@ -1316,12 +1390,12 @@ def validate_due_date_placements(
     all_parsed: Sequence[BaseBaseContentModel],
     *,
     ignore: frozenset[Path] = frozenset(),
-) -> list[str]:
+) -> list[ContentProblem]:
     """Check every children: entry that sets a due date against the file it names.
 
     An entry whose path names nothing is left to the unknown-child check.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     # Keyed by content_key, not normpath: an entry's path is resolved the way the loader
     # resolves it, so the two agree on every file.
     by_path = _ParsedByPath(all_parsed, ignore=ignore)
@@ -1347,10 +1421,11 @@ def _disturbance_backed(form: Form, part: CoursePart | None) -> bool:
     return bool(part and part.presence_timeout_seconds)
 
 
-def _disturbance_error(form: Form, path: Path | str) -> str:
-    return (
+def _disturbance_error(form: Form, path: Path | str) -> ContentProblem:
+    return ContentProblem(
         f"{form.file_path}: disturbance is {form.disturbance.value} but no presence "
-        f"timeout applies at {path}; set presence_timeout_seconds on the form or its part"
+        f"timeout applies at {path}; set presence_timeout_seconds on the form or its part",
+        code="disturbance_without_timeout",
     )
 
 
@@ -1366,7 +1441,7 @@ def validate_disturbance_placements(
     all_parsed: Sequence[BaseBaseContentModel],
     *,
     ignore: frozenset[Path] = frozenset(),
-) -> list[str]:
+) -> list[ContentProblem]:
     """One error per placement of a quiz with a disturbance rule that no presence timeout
     backs: without a timeout nothing ever notices the learner has gone.
 
@@ -1375,7 +1450,7 @@ def validate_disturbance_placements(
     is walked in its own right. A ruled quiz placed nowhere is checked against its own
     value alone.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     by_path = _ParsedByPath(all_parsed, ignore=ignore)
     placed: set[Path] = set()
     reported: set[tuple[Path, Path]] = set()
@@ -1460,7 +1535,9 @@ def section_error(
     resolved: Path,
     problem: str,
     fix: str,
-) -> str:
+    *,
+    code: str,
+) -> ContentProblem:
     """The error block for one bad entry in a sections: list."""
     field = f"sections[{index}]"
     if isinstance(declarer, FormQuestion):
@@ -1474,6 +1551,7 @@ def section_error(
         fix,
         header="Invalid section reference",
         resolved=resolved,
+        code=code,
     )
 
 
@@ -1496,7 +1574,7 @@ def validate_question_sections(
     *,
     loaded_root: Path | None = None,
     ignore: frozenset[Path] = frozenset(),
-) -> list[str]:
+) -> list[ContentProblem]:
     """Check every sections: list, on a form and on each question that sets its own.
 
     Without loaded_root, a target beyond the validated path is read from disk,
@@ -1508,18 +1586,25 @@ def validate_question_sections(
         lookup = _ParsedByPath(all_parsed, ignore=ignore).get
     else:
         lookup = {content_key(item.file_path): item for item in all_parsed}.get
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for declarer in all_parsed:
         if not isinstance(declarer, (Form, FormQuestion)) or not declarer.sections:
             continue
         keys = [resolve_author_path(declarer.file_path, p) for p in declarer.sections]
         repeated = _repeated_indices(keys)
         for index, (given, key) in enumerate(zip(declarer.sections, keys, strict=True)):
-            problem_fix = _section_problem(declarer, key, lookup, loaded_root, ignore)
-            if problem_fix is None and index in repeated:
-                problem_fix = ("this section is named twice", SECTION_REPEATED_FIX)
-            if problem_fix is not None:
-                errors.append(section_error(declarer, index, given, key, *problem_fix))
+            fault = _section_problem(declarer, key, lookup, loaded_root, ignore)
+            if fault is None and index in repeated:
+                fault = (
+                    "section_repeated",
+                    "this section is named twice",
+                    SECTION_REPEATED_FIX,
+                )
+            if fault is not None:
+                code, problem, fix = fault
+                errors.append(
+                    section_error(declarer, index, given, key, problem, fix, code=code)
+                )
     return errors
 
 
@@ -1529,19 +1614,20 @@ def _section_problem(
     lookup: Callable[[Path], BaseBaseContentModel | None],
     loaded_root: Path | None,
     ignore: frozenset[Path] = frozenset(),
-) -> tuple[str, str] | None:
-    """The problem and fix for one sections: target, or None when it is a section."""
+) -> tuple[str, str, str] | None:
+    """The code, problem and fix for one sections: target, or None when it is a section."""
     if not key.is_file():
-        return ("no file at this path", SECTION_FILE_FIX)
+        return ("section_no_file", "no file at this path", SECTION_FILE_FIX)
     # Checked before is_loader_skipped, which is not given the ignore list: it would
     # report the name rule as the reason.
     if is_ignored(key, ignore):
-        return (IGNORED_PROBLEM, IGNORED_FIX)
+        return ("section_ignored", IGNORED_PROBLEM, IGNORED_FIX)
     # The walk's base is the deepest directory holding both files: the skip
     # rule looks only at names below the directory content_save is given.
     base = Path(os.path.commonpath([content_key(declarer.file_path).parent, key]))
     if is_loader_skipped(key, base):
         return (
+            "section_skipped",
             "content_save skips this file: a name on its path starts with _ or .",
             SECTION_SKIPPED_FIX,
         )
@@ -1552,14 +1638,20 @@ def _section_problem(
         and not key.is_relative_to(content_key(loaded_root))
     ):
         return (
+            "section_outside_loaded",
             "this file is not loaded with the form: it sits outside "
             "the directory content_save was given",
             SECTION_OUTSIDE_FIX,
         )
     if target is None:
-        return ("this file is not a part or topic file", SECTION_FILE_FIX)
+        return (
+            "section_not_section_file",
+            "this file is not a part or topic file",
+            SECTION_FILE_FIX,
+        )
     if target.content_type not in _SECTION_TYPES:
         return (
+            "section_wrong_type",
             f"its content_type is {target.content_type}, not TOPIC or COURSE_PART",
             SECTION_FILE_FIX,
         )
@@ -1573,21 +1665,26 @@ def _form_error(
     fix: str,
     field: str = "when",
     header: str = "Invalid condition",
-) -> str:
+    *,
+    code: str,
+) -> ContentProblem:
     """Build the error block for an invalid `when`, a duplicated `slug`, a
     bad shuffle setting or a bad draw.
 
     Same header/field/problem/fix layout as `_reference_error`.
     """
-    return "\n".join(
-        [
-            f"\n❌ {header} in {file_path}",
-            "",
-            f"  • Field: {target} → {field}",
-            f"    Problem: {problem}",
-            "",
-            f"    {fix}",
-        ]
+    return ContentProblem(
+        "\n".join(
+            [
+                f"\n❌ {header} in {file_path}",
+                "",
+                f"  • Field: {target} → {field}",
+                f"    Problem: {problem}",
+                "",
+                f"    {fix}",
+            ]
+        ),
+        code=code,
     )
 
 
@@ -1684,11 +1781,11 @@ def explanation_warnings(all_parsed: Sequence[BaseBaseContentModel]) -> list[str
 
 def _slug_owners(
     pages: list[_PageSections],
-) -> tuple[dict[str, tuple[int, FormQuestion]], list[str]]:
+) -> tuple[dict[str, tuple[int, FormQuestion]], list[ContentProblem]]:
     """Map each declared slug to its first question and page index, plus an
     error for every later question that reuses a slug."""
     owners: dict[str, tuple[int, FormQuestion]] = {}
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for page_index, page in enumerate(pages):
         for item, label in page.sections:
             if not isinstance(item, FormQuestion) or item.slug is None:
@@ -1703,6 +1800,7 @@ def _slug_owners(
                         f"and {item.file_path}.",
                         "Give each question its own slug.",
                         field="slug",
+                        code="question_slug_repeated",
                     )
                 )
             else:
@@ -1714,12 +1812,13 @@ def _condition_problem(
     condition: Condition,
     page_index: int,
     slug_owner: dict[str, tuple[int, FormQuestion]],
-) -> tuple[str, str] | None:
-    """The problem and fix for the first rule the condition breaks, or None."""
+) -> tuple[str, str, str] | None:
+    """The code, problem and fix for the first rule the condition breaks, or None."""
     source_slug = condition.question
     if source_slug not in slug_owner:
         declared = ", ".join(sorted(slug_owner)) or "none"
         return (
+            "condition_unknown_source",
             f'when.question names "{source_slug}", which no question in this '
             "form has as its slug.",
             f"Declared slugs: {declared}.",
@@ -1727,23 +1826,27 @@ def _condition_problem(
     source_index, source = slug_owner[source_slug]
     if source_index >= page_index:
         return (
+            "condition_source_not_earlier",
             f'when.question names "{source_slug}", which is on this page or a '
             "later one.",
             "A condition's source has to be on an earlier page.",
         )
     if source.type not in _CHOICE_QUESTION_TYPES:
         return (
+            "condition_source_not_choice",
             f'when.question names "{source_slug}", a {source.type} question.',
             "A source has to be a multiple_choice, dropdown or checkboxes question.",
         )
     is_checkboxes = source.type == QuestionType.CHECKBOXES
     if condition.equals is not None and is_checkboxes:
         return (
+            "condition_equals_on_checkboxes",
             f'when.equals cannot test "{source_slug}", a checkboxes question.',
             "Use includes.",
         )
     if condition.includes is not None and not is_checkboxes:
         return (
+            "condition_includes_on_single_choice",
             f'when.includes cannot test "{source_slug}", a {source.type} question.',
             "Use equals.",
         )
@@ -1751,6 +1854,7 @@ def _condition_problem(
     if condition.literal not in values:
         key = "equals" if condition.equals is not None else "includes"
         return (
+            "condition_unknown_value",
             f'when.{key} names "{condition.literal}", which is not a value of '
             f'"{source_slug}".',
             f"Its values: {', '.join(values)}.",
@@ -1760,7 +1864,7 @@ def _condition_problem(
 
 def validate_form_section_placement(
     all_parsed: Sequence[BaseBaseContentModel], *, check_form_folder: bool = True
-) -> list[str]:
+) -> list[ContentProblem]:
     """Flag form sections content_save would never save, one error per file.
 
     A page file is saved only from a folder that holds a FORM, and its content
@@ -1773,7 +1877,7 @@ def validate_form_section_placement(
     for item in all_parsed:
         if isinstance(item, (FormPage, FormContent, FormQuestion)):
             sections_by_file.setdefault(item.file_path, []).append(item)
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for file_path, sections in sections_by_file.items():
         first = sections[0]
         target = form_section_label(first, 1)
@@ -1786,6 +1890,7 @@ def validate_form_section_placement(
                     "Move the file into a form's folder, or add a FORM file to this folder.",
                     field="content_type",
                     header="Form section outside a form",
+                    code="section_outside_form",
                 )
             )
         elif not any(isinstance(section, FormPage) for section in sections):
@@ -1798,17 +1903,20 @@ def validate_form_section_placement(
                     "Add a FORM_PAGE section at the top of the file.",
                     field="content_type",
                     header="Form section outside a page",
+                    code="section_outside_page",
                 )
             )
     return errors
 
 
-def validate_form_conditions(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
+def validate_form_conditions(
+    all_parsed: Sequence[BaseBaseContentModel],
+) -> list[ContentProblem]:
     """Check every `when` against the questions the same form declares earlier.
 
     Every error is reported, never just the first.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for form_pages in _form_pages(all_parsed):
         form = form_pages.form
         gated: list[tuple[int, _FormSection, Condition, str]] = []
@@ -1825,21 +1933,31 @@ def validate_form_conditions(all_parsed: Sequence[BaseBaseContentModel]) -> list
                         target,
                         "when is not allowed in a QUIZ form.",
                         "Remove it, or change the form's strategy.",
+                        code="condition_in_quiz",
                     )
                 )
             continue
         slug_owner, duplicate_errors = _slug_owners(form_pages.pages)
         errors.extend(duplicate_errors)
         for page_index, item, condition, target in gated:
-            problem = _condition_problem(condition, page_index, slug_owner)
-            if problem is not None:
-                errors.append(_form_error(item.file_path, target, *problem))
+            fault = _condition_problem(condition, page_index, slug_owner)
+            if fault is not None:
+                code, problem, fix = fault
+                errors.append(
+                    _form_error(item.file_path, target, problem, fix, code=code)
+                )
     return errors
 
 
 def _shuffle_error(
-    item: _FormChildSection, label: str, problem: str, fix: str, field: str
-) -> str:
+    item: _FormChildSection,
+    label: str,
+    problem: str,
+    fix: str,
+    field: str,
+    *,
+    code: str,
+) -> ContentProblem:
     return _form_error(
         item.file_path,
         label,
@@ -1847,12 +1965,13 @@ def _shuffle_error(
         fix,
         field=field,
         header="Invalid shuffle setting",
+        code=code,
     )
 
 
 def _locked_option_errors(
     child: _FormChildSection, label: str, form: Form
-) -> list[str]:
+) -> list[ContentProblem]:
     """One error per locked option on a question of a form that never shuffles
     its options. A content block has no options.
 
@@ -1864,9 +1983,11 @@ def _locked_option_errors(
     if form.strategy == FormStrategy.QUIZ:
         reason = "shuffle_options is off for this form, so it never moves."
         fix = "Set shuffle_options: true in the form front matter, or remove locked."
+        code = "locked_option_shuffle_off"
     else:
         reason = f"options only shuffle on QUIZ forms (this form is {form.strategy})."
         fix = "Remove locked."
+        code = "locked_option_not_quiz"
     return [
         _shuffle_error(
             child,
@@ -1874,6 +1995,7 @@ def _locked_option_errors(
             f'option "{option.text}" is locked, but {reason}',
             fix,
             "options",
+            code=code,
         )
         for option in child.options or []
         if option.locked
@@ -1891,10 +2013,12 @@ def _first_member_of_each_group(
     return first
 
 
-def _split_group_errors(children: list[tuple[_FormChildSection, str]]) -> list[str]:
+def _split_group_errors(
+    children: list[tuple[_FormChildSection, str]],
+) -> list[ContentProblem]:
     """One error per group that opens a second run on this page, naming the
     first child after its first run."""
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     ended_by: dict[
         str, str
     ] = {}  # group -> label of the child that ended its first run
@@ -1920,13 +2044,14 @@ def _split_group_errors(children: list[tuple[_FormChildSection, str]]) -> list[s
                     f"Move the members together, or give {ended_by[group]} the "
                     "same group.",
                     "group",
+                    code="group_split",
                 )
             )
             reported.add(group)
     return errors
 
 
-def _group_layout_errors(form_pages: _FormPages) -> list[list[str]]:
+def _group_layout_errors(form_pages: _FormPages) -> list[list[ContentProblem]]:
     """Per page, in page order, the errors that make its groups malformed: a
     group split by another child, or a group used on an earlier page.
 
@@ -1937,9 +2062,9 @@ def _group_layout_errors(form_pages: _FormPages) -> list[list[str]]:
     """
     is_quiz = form_pages.form.strategy == FormStrategy.QUIZ
     first_page_of_group: dict[str, tuple[int, str]] = {}  # group -> (index, title)
-    result: list[list[str]] = []
+    result: list[list[ContentProblem]] = []
     for page_index, page in enumerate(form_pages.pages):
-        page_errors: list[str] = []
+        page_errors: list[ContentProblem] = []
         result.append(page_errors)
         if not is_quiz or page.page is None:
             continue
@@ -1959,17 +2084,20 @@ def _group_layout_errors(form_pages: _FormPages) -> list[list[str]]:
                         f'and page "{page.page.title}". A group stays on one page.',
                         "Rename one of the groups, or move its members onto one page.",
                         "group",
+                        code="group_on_two_pages",
                     )
                 )
     return result
 
 
-def validate_form_shuffle(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
+def validate_form_shuffle(
+    all_parsed: Sequence[BaseBaseContentModel],
+) -> list[ContentProblem]:
     """Check group and locked against the form's strategy and shuffle knobs.
 
     Every error is reported, never just the first.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for form_pages in _form_pages(all_parsed):
         form = form_pages.form
         is_quiz = form.strategy == FormStrategy.QUIZ
@@ -1986,6 +2114,7 @@ def validate_form_shuffle(all_parsed: Sequence[BaseBaseContentModel]) -> list[st
                             f"{form.strategy}).",
                             "Remove group, or change the form's strategy to QUIZ.",
                             "group",
+                            code="group_not_quiz",
                         )
                     )
             errors.extend(page_layout_errors)
@@ -2005,7 +2134,7 @@ def _shuffle_units(
 
 def validate_application_form_declarations(
     all_parsed: Sequence[BaseBaseContentModel],
-) -> list[str]:
+) -> list[ContentProblem]:
     """A form a course names as its application_form cannot ask for a declaration:
     the application flow mints its own sittings, anonymous applicants included,
     so no signature step would run."""
@@ -2014,7 +2143,7 @@ def validate_application_form_declarations(
         for item in all_parsed
         if isinstance(item, Form)
     }
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for course in all_parsed:
         if not isinstance(course, Course):
             continue
@@ -2025,19 +2154,34 @@ def validate_application_form_declarations(
         form = forms_by_path.get(form_path)
         if form is not None and form.requires_declaration:
             errors.append(
-                f"{course.file_path}: application_form {author_path} names a form "
-                f"({form.file_path}) with requires_declaration: true. The application "
-                "flow never shows a declaration page. Name a form without "
-                "requires_declaration, or remove requires_declaration from that form."
+                ContentProblem(
+                    f"{course.file_path}: application_form {author_path} names a form "
+                    f"({form.file_path}) with requires_declaration: true. The application "
+                    "flow never shows a declaration page. Name a form without "
+                    "requires_declaration, or remove requires_declaration from that form.",
+                    code="application_form_requires_declaration",
+                )
             )
     return errors
 
 
 def _draw_error(
-    item: _FormSection, label: str, problem: str, fix: str, field: str
-) -> str:
+    item: _FormSection,
+    label: str,
+    problem: str,
+    fix: str,
+    field: str,
+    *,
+    code: str,
+) -> ContentProblem:
     return _form_error(
-        item.file_path, label, problem, fix, field=field, header="Invalid draw"
+        item.file_path,
+        label,
+        problem,
+        fix,
+        field=field,
+        header="Invalid draw",
+        code=code,
     )
 
 
@@ -2045,7 +2189,7 @@ def _question_count(unit: list[tuple[_FormChildSection, str]]) -> int:
     return sum(isinstance(child, FormQuestion) for child, _ in unit)
 
 
-def _page_draw_errors(page: _PageSections, form: Form) -> list[str]:
+def _page_draw_errors(page: _PageSections, form: Form) -> list[ContentProblem]:
     """The draw errors of one page that has a draw and well-formed groups."""
     draw_page = page.page
     if draw_page is None or draw_page.draw is None:
@@ -2059,9 +2203,10 @@ def _page_draw_errors(page: _PageSections, form: Form) -> list[str]:
                 f"draw is only allowed on QUIZ forms (this form is {form.strategy}).",
                 "Remove draw, or change the form's strategy to QUIZ.",
                 "draw",
+                code="draw_not_quiz",
             )
         ]
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     units = _shuffle_units(page.children)
     if draw_page.draw > len(units):
         errors.append(
@@ -2072,6 +2217,7 @@ def _page_draw_errors(page: _PageSections, form: Form) -> list[str]:
                 "questions or groups to draw from.",
                 f"Lower draw to {len(units)} or less, or add questions to the page.",
                 "draw",
+                code="draw_above_unit_count",
             )
         )
     for unit in units:
@@ -2084,6 +2230,7 @@ def _page_draw_errors(page: _PageSections, form: Form) -> list[str]:
                     f"{label} has no question to travel with on a drawing page.",
                     "Put it in a group with the questions it introduces.",
                     "group",
+                    code="draw_unit_without_question",
                 )
             )
     with_questions = [unit for unit in units if _question_count(unit) > 0]
@@ -2105,19 +2252,22 @@ def _page_draw_errors(page: _PageSections, form: Form) -> list[str]:
                     "Split the page so each page's questions or groups are the "
                     "same size.",
                     "draw",
+                    code="draw_uneven_units",
                 )
             )
     return errors
 
 
-def validate_form_draw(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
+def validate_form_draw(
+    all_parsed: Sequence[BaseBaseContentModel],
+) -> list[ContentProblem]:
     """Check each drawing page against its form's strategy and its units.
 
     Every error is reported, never just the first. A page whose groups are
     malformed is skipped: the shuffle pass reports it, and its units cannot
     be counted.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     for form_pages in _form_pages(all_parsed):
         form = form_pages.form
         layout = _group_layout_errors(form_pages)
@@ -2128,7 +2278,9 @@ def validate_form_draw(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
     return errors
 
 
-def validate_article_images(all_parsed: list, all_file_paths: list[Path]) -> list[str]:
+def validate_article_images(
+    all_parsed: list, all_file_paths: list[Path]
+) -> list[ContentProblem]:
     """Check every article's `image` against the files the loader would save.
 
     The path is relative to the article file. Files under `_` and `.` directories
@@ -2136,15 +2288,17 @@ def validate_article_images(all_parsed: list, all_file_paths: list[Path]) -> lis
     A path without an image extension is reported too: the loader would not save
     it as an image, so the article would show none.
     """
-    errors: list[str] = []
+    errors: list[ContentProblem] = []
     saved = {os.path.normpath(path) for path in all_file_paths}
     for item in all_parsed:
         if item.content_type != ContentType.ARTICLE or not item.image:
             continue
         if Path(item.image).suffix.lower() not in IMAGE_EXTENSIONS:
+            code = "image_not_an_image"
             problem = "this file is not an image"
             fix = "Point it at an image file (.jpg, .png, .webp, ...)."
         elif os.path.normpath(item.file_path.parent / item.image) not in saved:
+            code = "image_not_found"
             problem = "no file at this path"
             fix = "Fix the path. It is relative to this article's file."
         else:
@@ -2158,6 +2312,7 @@ def validate_article_images(all_parsed: list, all_file_paths: list[Path]) -> lis
                 problem=problem,
                 fix=fix,
                 header="Broken image reference",
+                code=code,
             )
         )
     return errors
@@ -2171,7 +2326,8 @@ def validate(path):
         path: Path to a file or directory to validate
 
     Raises:
-        ValueError: If validation fails with detailed error messages
+        ContentValidationError: If a file or a cross-file rule fails
+        ValueError: If the path does not exist or cannot be scanned
     """
     path = Path(path)
 
@@ -2200,7 +2356,7 @@ def validate(path):
     # 3. validate each file path (only .md and .yaml files), keeping every
     # parsed item so validate_category_references can resolve references
     # across files regardless of the order the walk visited them in.
-    failed_files = []
+    parse_errors: list[str] = []
     all_parsed = []
     for file_path in all_file_paths:
         if file_path.suffix in [".md", ".yaml", ".yml"]:
@@ -2208,7 +2364,7 @@ def validate(path):
                 items = parse_single_file(file_path)
             except ValueError as e:
                 # Collect errors but continue validating other files
-                failed_files.append((file_path, str(e)))
+                parse_errors.append(str(e))
                 continue
 
             all_parsed.extend(items)
@@ -2222,36 +2378,23 @@ def validate(path):
 
     # 4. cross-file pass: resolve every course's category references now
     # that every file's parsed items are available
-    for message in validate_category_references(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_widget_references(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_children_lists(all_parsed, ignore=ignore):
-        failed_files.append((path, message))
-    for message in validate_reference_lists(all_parsed, ignore=ignore):
-        failed_files.append((path, message))
-    for message in validate_due_date_placements(all_parsed, ignore=ignore):
-        failed_files.append((path, message))
-    for message in validate_disturbance_placements(all_parsed, ignore=ignore):
-        failed_files.append((path, message))
-    for message in validate_form_conditions(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_form_shuffle(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_application_form_declarations(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_form_section_placement(
-        all_parsed, check_form_folder=path.is_dir()
-    ):
-        failed_files.append((path, message))
-    for message in validate_form_draw(all_parsed):
-        failed_files.append((path, message))
-    for message in validate_question_sections(all_parsed, ignore=ignore):
-        failed_files.append((path, message))
+    problems: list[ContentProblem] = [
+        *validate_category_references(all_parsed),
+        *validate_widget_references(all_parsed),
+        *validate_children_lists(all_parsed, ignore=ignore),
+        *validate_reference_lists(all_parsed, ignore=ignore),
+        *validate_due_date_placements(all_parsed, ignore=ignore),
+        *validate_disturbance_placements(all_parsed, ignore=ignore),
+        *validate_form_conditions(all_parsed),
+        *validate_form_shuffle(all_parsed),
+        *validate_application_form_declarations(all_parsed),
+        *validate_form_section_placement(all_parsed, check_form_folder=path.is_dir()),
+        *validate_form_draw(all_parsed),
+        *validate_question_sections(all_parsed, ignore=ignore),
+    ]
     # A single-file run has no sibling files to resolve an image against.
     if path.is_dir():
-        for message in validate_article_images(all_parsed, all_file_paths):
-            failed_files.append((path, message))
+        problems.extend(validate_article_images(all_parsed, all_file_paths))
 
     for message in explanation_warnings(all_parsed):
         logger.warning(message)
@@ -2259,18 +2402,19 @@ def validate(path):
         logger.warning(message)
 
     # Report all failures at the end
-    if failed_files:
+    failures = [*parse_errors, *problems]
+    if failures:
         error_report = ["\n" + HEADER_RULE]
-        count = len(failed_files)
-        problems = "problem" if count == 1 else "problems"
-        error_report.append(f"❌ Validation failed: {count} {problems}:")
+        count = len(failures)
+        plural = "problem" if count == 1 else "problems"
+        error_report.append(f"❌ Validation failed: {count} {plural}:")
         error_report.append(HEADER_RULE)
 
-        for _file_path, error_msg in failed_files:
+        for error_msg in failures:
             error_report.append(error_msg)
             error_report.append(PROBLEM_RULE)
 
-        raise ValueError("\n".join(error_report))
+        raise ContentValidationError("\n".join(error_report), problems)
 
 
 # Patch 2: standalone CLI entry point.

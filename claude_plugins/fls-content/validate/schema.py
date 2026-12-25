@@ -26,7 +26,7 @@
 #      date.fromisoformat) rejects bounds that content_save accepts, e.g. `2010-1-1`. Without
 #      this patch the validator PASSES content that content_save rejects. Re-apply on every
 #      re-sync, and re-check the transcription when Django's dateparse changes.
-#   4. Course.price and its rules. KIND_FIELDS and price_errors are a fifth bundled source --
+#   4. Course.price and its rules. KIND_FIELDS, PriceError and price_errors are a fifth bundled source --
 #      freedom_ls/content_engine/prices.py, not content_engine/schema.py -- copied verbatim
 #      apart from importing list_currencies/get_currency_precision from babel.numbers
 #      directly instead of through that module. _default_currency() is stubbed to always
@@ -58,6 +58,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 
 class ContentType(StrEnum):
@@ -137,6 +138,15 @@ class CourseVisibility(StrEnum):
     PUBLISHED = "published"
     COMING_SOON = "coming_soon"
     HIDDEN = "hidden"
+
+
+def schema_refusal(code: str, message: str) -> PydanticCustomError:
+    """A refusal whose error type is `code`.
+
+    Pydantic puts "Value error, " before a plain ValueError's message and nothing
+    before a custom error's, so it is added here to keep every report's wording.
+    """
+    return PydanticCustomError(code, f"Value error, {message}")
 
 
 class BaseBaseContentModel(BaseModel):
@@ -228,16 +238,18 @@ class DueDateFields(BaseModel):
     def _one_kind_of_due_date(self) -> Self:
         file_path = self._due_date_subject()
         if self.due_date is not None and self.due_days_after_registration is not None:
-            raise ValueError(
-                f"{file_path}: set due_date or due_days_after_registration, not both"
+            raise schema_refusal(
+                "due_date_and_days_after",
+                f"{file_path}: set due_date or due_days_after_registration, not both",
             )
         if (
             self.due_time is not None
             and self.due_date is None
             and self.due_days_after_registration is None
         ):
-            raise ValueError(
-                f"{file_path}: due_time needs due_date or due_days_after_registration"
+            raise schema_refusal(
+                "due_time_without_date",
+                f"{file_path}: due_time needs due_date or due_days_after_registration",
             )
         return self
 
@@ -266,7 +278,10 @@ class PlacementDueDate(DueDateFields):
     def _no_due_date_stands_alone(self) -> Self:
         # no_due_date says there is no deadline here; a due key beside it says the opposite.
         if self.no_due_date and self.sets_a_due_key():
-            raise ValueError(f"{self.path}: no_due_date takes no due keys")
+            raise schema_refusal(
+                "no_due_date_with_due_keys",
+                f"{self.path}: no_due_date takes no due keys",
+            )
         return self
 
 
@@ -321,27 +336,31 @@ class PresenceRuleFields(BaseModel):
             self.presence_warning_seconds is not None or self.presence_exit is not None
         )
         if timeout is None and extras:
-            raise ValueError(
+            raise schema_refusal(
+                "presence_rule_without_timeout",
                 f"{file_path}: presence_warning_seconds and presence_exit need "
-                "presence_timeout_seconds; set it, or remove them"
+                "presence_timeout_seconds; set it, or remove them",
             )
         if timeout == 0 and extras:
-            raise ValueError(
+            raise schema_refusal(
+                "presence_rule_while_off",
                 f"{file_path}: presence_timeout_seconds is 0 (off), so remove "
-                "presence_warning_seconds and presence_exit"
+                "presence_warning_seconds and presence_exit",
             )
         if timeout:
             warning = self.presence_warning_seconds or DEFAULT_PRESENCE_WARNING_SECONDS
             if warning < MIN_PRESENCE_WARNING_SECONDS:
-                raise ValueError(
+                raise schema_refusal(
+                    "presence_warning_too_short",
                     f"{file_path}: presence_warning_seconds is {warning}, so set it to "
-                    f"at least {MIN_PRESENCE_WARNING_SECONDS}"
+                    f"at least {MIN_PRESENCE_WARNING_SECONDS}",
                 )
             if warning >= timeout:
-                raise ValueError(
+                raise schema_refusal(
+                    "presence_warning_not_below_timeout",
                     f"{file_path}: presence_timeout_seconds is {timeout}, so set "
                     f"presence_warning_seconds below {timeout} (and at least "
-                    f"{MIN_PRESENCE_WARNING_SECONDS})"
+                    f"{MIN_PRESENCE_WARNING_SECONDS})",
                 )
         return self
 
@@ -376,10 +395,11 @@ class MinimumLearningTimeFields(BaseModel):
             self.minimum_learning_minutes is not None
             and self.minimum_learning_estimated
         ):
-            raise ValueError(
+            raise schema_refusal(
+                "two_minimum_learning_rules",
                 f"{getattr(self, 'file_path', None)}: minimum_learning_minutes and "
                 "minimum_learning_estimated are both set; set minimum_learning_minutes "
-                "or minimum_learning_estimated, not both"
+                "or minimum_learning_estimated, not both",
             )
         return self
 
@@ -465,9 +485,10 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
         # An image without alt text is invisible to a screen reader. An explicit
         # empty string is the author saying the image is decorative.
         if self.image and self.image_alt is None:
-            raise ValueError(
+            raise schema_refusal(
+                "image_without_alt",
                 f"Article {self.file_path} has an image but no image_alt. "
-                'Describe the image, or write image_alt: "" if it is decorative.'
+                'Describe the image, or write image_alt: "" if it is decorative.',
             )
         return self
 
@@ -481,8 +502,9 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
             )
             self.slug = slugify(name_source)
         if not SLUG_PATTERN.fullmatch(self.slug):
-            raise ValueError(
-                _invalid_slug_message("article", self.slug, self.file_path)
+            raise schema_refusal(
+                "invalid_derived_slug",
+                _invalid_slug_message("article", self.slug, self.file_path),
             )
         return self
 
@@ -494,8 +516,9 @@ class PartChildDueDate(PlacementDueDate):
     @model_validator(mode="after")
     def _carries_one_value(self) -> Self:
         if not self.holds_due_value():
-            raise ValueError(
-                f"{self.path}: set a due key or no_due_date; an entry without either does nothing"
+            raise schema_refusal(
+                "empty_part_child_entry",
+                f"{self.path}: set a due key or no_due_date; an entry without either does nothing",
             )
         return self
 
@@ -542,14 +565,17 @@ class CourseCategories(
 
     @model_validator(mode="after")
     def _validate_entries(self) -> "CourseCategories":
-        errors: list[str] = []
+        errors: list[tuple[str, str]] = []  # (code, message)
 
         slug_counts = Counter(entry.slug for entry in self.categories)
         for slug, count in slug_counts.items():
             if count > 1:
                 errors.append(
-                    f"Duplicate category slug '{slug}' in {self.file_path}: "
-                    "every entry needs its own slug."
+                    (
+                        "duplicate_category_slug",
+                        f"Duplicate category slug '{slug}' in {self.file_path}: "
+                        "every entry needs its own slug.",
+                    )
                 )
 
         uuid_slugs: dict[str, list[str]] = defaultdict(list)
@@ -559,25 +585,37 @@ class CourseCategories(
         for entry_uuid, slugs in uuid_slugs.items():
             if len(slugs) > 1:
                 errors.append(
-                    f"Duplicate category uuid '{entry_uuid}' in {self.file_path}, "
-                    f"shared by slugs {slugs}: an entry copied without clearing "
-                    "its uuid loads as one row overwriting the other."
+                    (
+                        "duplicate_category_uuid",
+                        f"Duplicate category uuid '{entry_uuid}' in {self.file_path}, "
+                        f"shared by slugs {slugs}: an entry copied without clearing "
+                        "its uuid loads as one row overwriting the other.",
+                    )
                 )
 
         for entry in self.categories:
             if not SLUG_PATTERN.fullmatch(entry.slug):
                 errors.append(
-                    f"Invalid category slug '{entry.slug}' in {self.file_path}: "
-                    "a slug may only contain letters, digits, hyphens and underscores."
+                    (
+                        "invalid_category_slug",
+                        f"Invalid category slug '{entry.slug}' in {self.file_path}: "
+                        "a slug may only contain letters, digits, hyphens and underscores.",
+                    )
                 )
             if entry.slug in RESERVED_SECTION_SLUGS:
                 errors.append(
-                    f"Category slug '{entry.slug}' in {self.file_path} is reserved "
-                    f"for the dashboard's built-in sections: {sorted(RESERVED_SECTION_SLUGS)}."
+                    (
+                        "reserved_category_slug",
+                        f"Category slug '{entry.slug}' in {self.file_path} is reserved "
+                        f"for the dashboard's built-in sections: {sorted(RESERVED_SECTION_SLUGS)}.",
+                    )
                 )
 
         if errors:
-            raise ValueError("\n".join(errors))
+            # Every fault is reported at once; the error's type is the first one's code.
+            raise schema_refusal(
+                errors[0][0], "\n".join(message for _, message in errors)
+            )
         return self
 
 
@@ -624,6 +662,17 @@ AMOUNT_MAX_DIGITS = 12
 AMOUNT_DECIMAL_PLACES = 3
 
 
+class PriceError(str):
+    """One price field's error message, with a `code` naming the fault."""
+
+    code: str
+
+    def __new__(cls, text: str, *, code: str) -> Self:
+        error = super().__new__(cls, text)
+        error.code = code
+        return error
+
+
 def price_errors(
     kind: str,
     *,
@@ -634,7 +683,7 @@ def price_errors(
     high_amount: Decimal | None = None,
     currency: str = "",
     tax_note: str = "",
-) -> dict[str, str]:
+) -> dict[str, PriceError]:
     """Patch 4: bundled verbatim from freedom_ls/content_engine/prices.py.
 
     Every price rule, keyed by the author-facing field name it belongs to.
@@ -655,21 +704,30 @@ def price_errors(
     }
     required, optional = KIND_FIELDS[kind]
     allowed = required | optional
-    errors: dict[str, str] = {}
+    errors: dict[str, PriceError] = {}
 
     for field in required:
         if values[field] is None:
-            errors.setdefault(field, f"Required for {KIND_PHRASES[kind]}.")
+            errors.setdefault(
+                field,
+                PriceError(f"Required for {KIND_PHRASES[kind]}.", code="required"),
+            )
 
     for field, value in values.items():
         if field in allowed or value in (None, ""):
             continue
-        errors.setdefault(field, f"Not used by {KIND_PHRASES[kind]}.")
+        errors.setdefault(
+            field, PriceError(f"Not used by {KIND_PHRASES[kind]}.", code="not_used")
+        )
 
     currency_valid = bool(currency) and currency in list_currencies()
     if currency and not currency_valid:
         errors.setdefault(
-            "currency", f"{currency!r} is not a recognised currency code."
+            "currency",
+            PriceError(
+                f"{currency!r} is not a recognised currency code.",
+                code="unknown_currency",
+            ),
         )
 
     # Collect the amounts that pass finiteness and positivity, so the
@@ -681,38 +739,61 @@ def price_errors(
         if not isinstance(value, Decimal):
             continue
         if not value.is_finite():
-            errors.setdefault(field, "Must be a finite number.")
+            errors.setdefault(
+                field, PriceError("Must be a finite number.", code="not_finite")
+            )
             continue
         if value <= 0:
-            errors.setdefault(field, "Must be greater than zero.")
+            errors.setdefault(
+                field, PriceError("Must be greater than zero.", code="not_positive")
+            )
             continue
         if value >= Decimal(10) ** (AMOUNT_MAX_DIGITS - AMOUNT_DECIMAL_PLACES):
-            errors.setdefault(field, "Too large.")
+            errors.setdefault(field, PriceError("Too large.", code="too_large"))
             continue
         if decimal_places_used(value) > AMOUNT_DECIMAL_PLACES:
             errors.setdefault(
                 field,
-                f"Can have at most {AMOUNT_DECIMAL_PLACES} decimal places.",
+                PriceError(
+                    f"Can have at most {AMOUNT_DECIMAL_PLACES} decimal places.",
+                    code="too_many_decimal_places",
+                ),
             )
             continue
         finite_amounts[field] = value
         if currency_valid and decimal_places_used(value) > get_currency_precision(
             currency
         ):
-            errors.setdefault(field, f"Has more decimal places than {currency} allows.")
+            errors.setdefault(
+                field,
+                PriceError(
+                    f"Has more decimal places than {currency} allows.",
+                    code="currency_precision",
+                ),
+            )
 
     if (
         "sale_amount" in finite_amounts
         and "amount" in finite_amounts
         and finite_amounts["sale_amount"] >= finite_amounts["amount"]
     ):
-        errors.setdefault("sale_amount", "Must be less than the full amount.")
+        errors.setdefault(
+            "sale_amount",
+            PriceError(
+                "Must be less than the full amount.", code="sale_not_below_amount"
+            ),
+        )
     if (
         "low_amount" in finite_amounts
         and "high_amount" in finite_amounts
         and finite_amounts["low_amount"] >= finite_amounts["high_amount"]
     ):
-        errors.setdefault("high_amount", "Must be greater than the low amount.")
+        errors.setdefault(
+            "high_amount",
+            PriceError(
+                "Must be greater than the low amount.", code="high_not_above_low"
+            ),
+        )
 
     return errors
 
@@ -998,25 +1079,28 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
         if not self.shared_with:
             return self
         if not self.organisations:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_without_organisations",
                 f"shared_with in {self.file_path} needs organisations: a course "
                 "with no owning organisation is already available to every "
-                "organisation. Remove shared_with or add organisations:."
+                "organisation. Remove shared_with or add organisations:.",
             )
         owners = sorted(set(self.shared_with) & set(self.organisations))
         if owners:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_names_owner",
                 f"shared_with in {self.file_path} names owning organisations "
                 f"{owners}; an owning organisation already reaches its own "
-                f"course. Remove {owners} from shared_with."
+                f"course. Remove {owners} from shared_with.",
             )
         repeated = sorted(
             slug for slug, count in Counter(self.shared_with).items() if count > 1
         )
         if repeated:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_repeats",
                 f"shared_with in {self.file_path} names {repeated} more than "
-                "once. List each organisation once."
+                "once. List each organisation once.",
             )
         return self
 
@@ -1143,10 +1227,14 @@ def _check_group(value: str | None) -> str | None:
     if value is None:
         return None
     if not value.strip():
-        raise ValueError("group is empty. Give it a name, or remove the key.")
+        raise schema_refusal(
+            "empty_group",
+            "group is empty. Give it a name, or remove the key.",
+        )
     if value != value.strip():
-        raise ValueError(
-            f'group "{value}" has leading or trailing spaces. Remove them.'
+        raise schema_refusal(
+            "padded_group",
+            f'group "{value}" has leading or trailing spaces. Remove them.',
         )
     return value
 
@@ -1272,8 +1360,9 @@ class Form(
             if self.disturbance == Disturbance.AUTO_FAIL and not (
                 self.quiz_pass_percentage
             ):
-                raise ValueError(
-                    f"disturbance is auto_fail, so set quiz_pass_percentage above 0 (in {self.file_path})"
+                raise schema_refusal(
+                    "auto_fail_without_pass_mark",
+                    f"disturbance is auto_fail, so set quiz_pass_percentage above 0 (in {self.file_path})",
                 )
         else:
             # If not QUIZ strategy, these fields should not be set
@@ -1299,16 +1388,18 @@ class Form(
             }
             for name, is_on in knobs.items():
                 if is_on:
-                    raise ValueError(
-                        f"{name} should only be set when strategy is QUIZ (in {self.file_path})"
+                    raise schema_refusal(
+                        "quiz_only_key",
+                        f"{name} should only be set when strategy is QUIZ (in {self.file_path})",
                     )
         if any(wait < 1 for wait in self.retry_wait_minutes):
             raise ValueError(
                 f"retry_wait_minutes entries must be at least 1 (in {self.file_path})"
             )
         if any(wait > MAX_RETRY_WAIT_MINUTES for wait in self.retry_wait_minutes):
-            raise ValueError(
-                f"retry_wait_minutes entries must be at most {MAX_RETRY_WAIT_MINUTES} (one year) (in {self.file_path})"
+            raise schema_refusal(
+                "retry_wait_too_long",
+                f"retry_wait_minutes entries must be at most {MAX_RETRY_WAIT_MINUTES} (one year) (in {self.file_path})",
             )
         if (
             "retry_wait_minutes" in self.model_fields_set
@@ -1318,8 +1409,9 @@ class Form(
                 f"retry_wait_minutes must not be an empty list; remove the key for no wait (in {self.file_path})"
             )
         if self.declaration_text and not self.requires_declaration:
-            raise ValueError(
-                f"declaration_text should only be set when requires_declaration is true (in {self.file_path})"
+            raise schema_refusal(
+                "declaration_text_without_declaration",
+                f"declaration_text should only be set when requires_declaration is true (in {self.file_path})",
             )
         return self
 
@@ -1396,13 +1488,15 @@ class FormPage(BaseContentModel, content_type=ContentType.FORM_PAGE):
         # which would otherwise switch the draw off without saying so. YAML reads
         # `true` as a bool and `2.0` as a float, and lax int parsing accepts both.
         if value is None:
-            raise ValueError(
+            raise schema_refusal(
+                "draw_without_value",
                 "draw: has no value. Write the number of questions or groups to draw, "
-                "or remove the key to serve them all."
+                "or remove the key to serve them all.",
             )
         if isinstance(value, bool | float):
-            raise ValueError(
-                "draw must be a whole number of questions or groups, such as draw: 5."
+            raise schema_refusal(
+                "draw_not_whole",
+                "draw must be a whole number of questions or groups, such as draw: 5.",
             )
         return value
 
