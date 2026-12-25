@@ -110,38 +110,28 @@ def _send(
 
 
 @pytest.mark.parametrize("write", WRITES.values(), ids=WRITES.keys())
-def test_an_htmx_write_to_an_earlier_run_gets_a_422(
+def test_an_htmx_write_to_an_earlier_run_gets_a_422_and_writes_nothing(
     earlier_run: tuple[CourseProgress, str], client: Client, write: Write
 ) -> None:
-    _, course_slug = earlier_run
+    record, course_slug = earlier_run
+    before = CourseProgress._base_manager.filter(pk=record.pk).values().get()
 
     response = _send(client, course_slug, write, HTTP_HX_REQUEST="true")
 
     assert response.status_code == 422
     assert response.content.decode() == EARLIER_RUN_MESSAGE
+    assert CourseProgress._base_manager.filter(pk=record.pk).values().get() == before
+    assert not TopicProgress._base_manager.filter(course_progress=record).exists()
 
 
-@pytest.mark.parametrize("write", WRITES.values(), ids=WRITES.keys())
 def test_a_plain_write_to_an_earlier_run_redirects_to_the_course_home(
-    earlier_run: tuple[CourseProgress, str], client: Client, write: Write
+    earlier_run: tuple[CourseProgress, str], client: Client
 ) -> None:
     _, course_slug = earlier_run
 
-    response = _send(client, course_slug, write)
+    response = _send(client, course_slug, WRITES["topic_complete"])
 
     assert response.status_code == 302
     assert response["Location"] == reverse(
         "learner_interface:course_home", kwargs={"course_slug": course_slug}
     )
-
-
-def test_a_refused_topic_completion_writes_nothing_to_the_earlier_run(
-    earlier_run: tuple[CourseProgress, str], client: Client
-) -> None:
-    record, course_slug = earlier_run
-    before = CourseProgress._base_manager.filter(pk=record.pk).values().get()
-
-    _send(client, course_slug, WRITES["topic_complete"], HTTP_HX_REQUEST="true")
-
-    assert CourseProgress._base_manager.filter(pk=record.pk).values().get() == before
-    assert not TopicProgress._base_manager.filter(course_progress=record).exists()

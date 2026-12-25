@@ -69,6 +69,12 @@ def _home_url(course: Course) -> str:
     return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
 
 
+def _resume_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:course_resume", kwargs={"course_slug": course.slug}
+    )
+
+
 def _text(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
@@ -327,16 +333,17 @@ def test_the_paused_panel_lists_completed_results_with_their_scores(
 
 
 @pytest.mark.django_db
-def test_the_paused_panel_lists_no_results_when_nothing_is_complete(
+def test_a_paused_learner_with_nothing_complete_sees_no_results_and_starts_no_topic(
     mock_site_context: Site,
 ) -> None:
     course, form = _paused_course()
-    user, _record, client = _paused_learner(course)
+    user, record, client = _paused_learner(course)
     form_attempt(course, user, form)
 
     response = client.get(_urls(course)["view_course_item"])
 
     assert b'data-testid="paused-results"' not in response.content
+    assert not TopicProgress.objects.filter(course_progress=record).exists()
 
 
 @pytest.mark.django_db
@@ -378,6 +385,7 @@ def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resu
     assert ("5 Jan 2099" in text) is planned
     assert 'data-testid="paused-by-educator"' in html
     assert ('data-testid="paused-waits-for-educator"' in html) is not planned
+    assert f'hx-post="{_resume_url(course)}"' not in html
     assert 'id="course-resume-error"' not in html
     assert "private staff reason" not in html
 
@@ -484,13 +492,3 @@ def test_a_submit_on_exit_sitting_left_after_resume_is_finalised(mock_site_conte
 
     sitting.refresh_from_db()
     assert sitting.completed_time is not None
-
-
-@pytest.mark.django_db
-def test_view_course_item_paused_learner_writes_no_topic_progress(mock_site_context):
-    course, _form = _paused_course()
-    _user, record, client = _paused_learner(course)
-
-    client.get(_urls(course)["view_course_item"])
-
-    assert not TopicProgress.objects.filter(course_progress=record).exists()

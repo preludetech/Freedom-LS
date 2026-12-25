@@ -46,37 +46,7 @@ def _topic_url(course: Course) -> str:
 
 
 @pytest.mark.django_db
-def test_a_course_topic_page_renders_one_shell(
-    course_and_learner: tuple[Course, User],
-) -> None:
-    course, user = course_and_learner
-    client = Client()
-    client.force_login(user)
-
-    html = client.get(_topic_url(course)).content.decode()
-
-    assert_renders_one_shell(html)
-
-
-@pytest.mark.django_db
-def test_a_course_topic_page_names_the_outline_and_its_toggle(
-    course_and_learner: tuple[Course, User],
-) -> None:
-    course, user = course_and_learner
-    client = Client()
-    client.force_login(user)
-
-    page = lxml.html.fromstring(client.get(_topic_url(course)).content.decode())
-
-    wrapper = page.cssselect('[data-storage-key="sidebar-course-toc"]')
-    assert len(wrapper) == 1
-    assert wrapper[0].get("data-mobile-only") is None
-    assert len(page.cssselect('dialog[aria-label="Course outline"]')) == 1
-    assert len(page.cssselect('button[aria-label="Open course outline"]')) == 1
-
-
-@pytest.mark.django_db
-def test_a_course_topic_page_keeps_the_page_on_a_403_or_404(
+def test_a_course_topic_page_renders_one_shell_with_a_named_outline(
     course_and_learner: tuple[Course, User],
 ) -> None:
     """The shell wrapper carries data-htmx-no-reload, so a learner's request
@@ -86,10 +56,16 @@ def test_a_course_topic_page_keeps_the_page_on_a_403_or_404(
     client = Client()
     client.force_login(user)
 
-    page = lxml.html.fromstring(client.get(_topic_url(course)).content.decode())
+    html = client.get(_topic_url(course)).content.decode()
 
+    assert_renders_one_shell(html)
+    page = lxml.html.fromstring(html)
     wrapper = page.cssselect('[data-storage-key="sidebar-course-toc"]')
-    assert [element.get("data-htmx-no-reload") for element in wrapper] == [""]
+    assert len(wrapper) == 1
+    assert wrapper[0].get("data-mobile-only") is None
+    assert wrapper[0].get("data-htmx-no-reload") == ""
+    assert len(page.cssselect('dialog[aria-label="Course outline"]')) == 1
+    assert len(page.cssselect('button[aria-label="Open course outline"]')) == 1
 
 
 @pytest.mark.django_db

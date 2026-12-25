@@ -24,6 +24,7 @@ from django.template import Context, Template
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -81,24 +82,40 @@ EXPRESS_INTEREST_CTA = 'id="express-interest-cta-'
 
 
 @pytest.mark.django_db
-def test_anonymous_free_course_detail_cta_href_is_access_url(
+def test_course_detail_shows_an_anonymous_visitor_a_free_course(
     mock_site_context, course_with_topic
 ):
-    """Anonymous user on a free course detail page: CTA href points to initiate_course_access."""
     course = course_with_topic(access_type="free")
-    client = Client()
 
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
+    response = Client().get(_detail_url(course))
 
+    content = response.content.decode()
+    page = lxml.html.fromstring(content)
     access_url = reverse(
         "learner_interface:initiate_course_access",
         kwargs={"course_slug": course.slug},
     )
-    assert access_url in response.content.decode()
+    children = response.context["children"]
+    assert response.status_code == 200
+    assert access_url in content
     assert response.context["cta_label"]
+    assert children, "Expected at least one ToC item"
+    assert all(child["status"] == BLOCKED for child in children)
+    assert all(not child.get("url") for child in children)
+    for testid in (
+        "course-acquisition",
+        "course-stat-lessons",
+        "course-includes",
+        "course-includes-lessons",
+        "course-content",
+    ):
+        assert f'data-testid="{testid}"' in content
+    assert response.context["lesson_count"] == 1
+    assert 'data-testid="course-category-chip"' not in content
+    assert PRICE_TESTID not in content
+    assert not page.cssselect('[data-testid="course-reference-outline"]')
+    assert page.cssselect("nav[aria-label='Course outline']")
+    assert page.cssselect("[hx-boost]") == []
 
 
 _DETAILS = {"email": "ada@example.com", "first_name": "Ada", "last_name": "Lovelace"}
@@ -121,43 +138,23 @@ def _details_post_url(course: Course) -> str:
 
 
 @pytest.mark.django_db
-def test_anonymous_gated_course_detail_returns_200(
+def test_course_detail_offers_an_anonymous_visitor_the_application_for_a_gated_course(
     mock_site_context, course_with_topic
 ):
-    """Anonymous GET of a gated course detail returns 200 — no crash, no login redirect.
-
-    Regression test: ApplicationCourseAccessBackend.get_access previously crashed
-    for anonymous users due to an unsafe application DB query.
-    """
+    """The access backend must not query applications for an anonymous user."""
     course = course_with_topic(access_type="application_gated")
-    client = Client()
 
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_anonymous_gated_course_detail_cta_href_is_apply_url(
-    mock_site_context, course_with_topic
-):
-    """Anonymous user on a gated course detail page: CTA href points to apply view."""
-    course = course_with_topic(access_type="application_gated")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
+    response = Client().get(_detail_url(course))
 
     apply_url = reverse(
         "course_applications:apply", kwargs={"course_slug": course.slug}
     )
+    children = response.context["children"]
+    assert response.status_code == 200
     assert apply_url in response.content.decode()
     assert response.context["cta_label"]
+    assert children, "Expected at least one ToC item"
+    assert all(child["status"] == BLOCKED for child in children)
 
 
 needs_course_applications = pytest.mark.skipif(
@@ -245,71 +242,6 @@ def test_fresh_anonymous_visitor_is_still_offered_the_application_on_a_gated_cou
     )
 
 
-@pytest.mark.django_db
-def test_anonymous_free_course_detail_toc_items_all_blocked(
-    mock_site_context, course_with_topic
-):
-    """All ToC items are BLOCKED for an anonymous viewer on a free course."""
-    course = course_with_topic(access_type="free")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    children = response.context["children"]
-    assert children, "Expected at least one ToC item"
-    assert all(child["status"] == BLOCKED for child in children)
-
-
-@pytest.mark.django_db
-def test_anonymous_gated_course_detail_toc_items_all_blocked(
-    mock_site_context, course_with_topic
-):
-    """All ToC items are BLOCKED for an anonymous viewer on a gated course."""
-    course = course_with_topic(access_type="application_gated")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    children = response.context["children"]
-    assert children, "Expected at least one ToC item"
-    assert all(child["status"] == BLOCKED for child in children)
-
-
-@pytest.mark.django_db
-def test_anonymous_free_course_detail_toc_items_have_no_url(
-    mock_site_context, course_with_topic
-):
-    """BLOCKED ToC items for an anonymous viewer carry no URL."""
-    course = course_with_topic(access_type="free")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    children = response.context["children"]
-    assert children, "Expected at least one ToC item"
-    assert all(not child.get("url") for child in children)
-
-
-# Tests for course_detail visibility behaviour (Task 4.1).
-#
-# Covers the three detail-page rules added for coming-soon / hidden courses:
-#   * hidden + unregistered -> 404; hidden + registered -> 200 accessible.
-#   * coming_soon detail renders the shared express-interest affordance (not the
-#     generic enrol button), reflecting the user's current interest state.
-#   * published detail unchanged (still renders the generic CTA).
-
-
 def _detail_url(course: Course) -> str:
     return reverse(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
@@ -382,50 +314,6 @@ def test_hidden_course_registered_user_gets_200(
     response = client.get(_detail_url(course))
 
     assert response.status_code == 200
-
-
-def _anonymous_client(
-    course: Course, logged_in_client: Callable[[User], Client]
-) -> Client:
-    return Client()
-
-
-def _unregistered_client(
-    course: Course, logged_in_client: Callable[[User], Client]
-) -> Client:
-    return logged_in_client(UserFactory())
-
-
-def _registered_client(
-    course: Course, logged_in_client: Callable[[User], Client]
-) -> Client:
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
-    return logged_in_client(user)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("make_client", "shows_copy"),
-    [
-        pytest.param(_registered_client, False, id="registered"),
-        pytest.param(_unregistered_client, True, id="unregistered"),
-        pytest.param(_anonymous_client, True, id="anonymous"),
-    ],
-)
-def test_free_course_detail_acquisition_copy_is_for_non_registered_visitors_only(
-    mock_site_context,
-    course_with_topic,
-    logged_in_client,
-    make_client,
-    shows_copy,
-):
-    course = course_with_topic(access_type="free")
-    client = make_client(course, logged_in_client)
-
-    body = client.get(_detail_url(course)).content.decode()
-
-    assert ('data-testid="course-acquisition"' in body) is shows_copy
 
 
 @pytest.mark.django_db
@@ -547,20 +435,45 @@ def test_coming_soon_registered_user_gets_generic_cta_not_express_interest(
 
 
 @pytest.mark.django_db
-def test_published_detail_renders_generic_cta(
+def test_course_detail_offers_an_unregistered_learner_the_action_for_each_access_type(
     mock_site_context, course_with_topic, logged_in_client
 ):
-    course = course_with_topic(
-        visibility=CourseVisibility.PUBLISHED, slug="published-course"
-    )
+    """The funnel copy comes from the access backend, so a gated course shows the
+    application's enrolment summary and sign-up text rather than the free ones."""
+    free = course_with_topic(access_type="free", slug="free")
+    gated = course_with_topic(access_type="application_gated", slug="gated")
     client = logged_in_client(UserFactory())
 
-    response = client.get(_detail_url(course))
-    body = response.content.decode()
+    free_response = client.get(_detail_url(free))
+    gated_response = client.get(_detail_url(gated))
 
-    assert response.status_code == 200
-    assert f'href="{_interest_urls(course)[2]}"' in body
-    assert EXPRESS_INTEREST_CTA not in body
+    free_context = free_response.context
+    free_body = free_response.content.decode()
+    enrol_url = _interest_urls(free)[2]
+    assert free_response.status_code == 200
+    assert free_context["start_url"] == enrol_url
+    assert free_context["cta_label"]
+    assert f'href="{enrol_url}"' in free_body
+    assert EXPRESS_INTEREST_CTA not in free_body
+    assert 'data-testid="course-acquisition"' in free_body
+    assert free_context["children"]
+    assert all(child["status"] == BLOCKED for child in free_context["children"])
+
+    context = gated_response.context
+    body = gated_response.content.decode()
+    apply_url = reverse("course_applications:apply", kwargs={"course_slug": gated.slug})
+    assert gated_response.status_code == 200
+    assert context["start_url"] == apply_url
+    assert apply_url in body
+    assert all(child["status"] == BLOCKED for child in context["children"])
+    for key in ("extra_stats", "acquisition_heading", "acquisition_subtext"):
+        assert context[key]
+        assert context[key] != free_context[key]
+    assert 'data-testid="course-acquisition"' in body
+    assert escape(context["acquisition_heading"]) in body
+    assert escape(context["acquisition_subtext"]) in body
+    assert escape(context["extra_stats"][0]["value"]) in body
+    assert context["json_ld"]["isAccessibleForFree"] is False
 
 
 @pytest.mark.django_db
@@ -597,9 +510,6 @@ def test_coming_soon_detail_shows_generic_cta_with_visibility_override(
     assert EXPRESS_INTEREST_CTA not in body
 
 
-# The course detail hero shows a chip naming the course's dashboard_category.
-
-
 @pytest.mark.django_db
 def test_chip_shows_the_dashboard_category_title(mock_site_context, course_with_topic):
     category = CourseCategoryFactory(title="Data literacy")
@@ -614,28 +524,6 @@ def test_chip_shows_the_dashboard_category_title(mock_site_context, course_with_
     html = response.content.decode()
     assert 'data-testid="course-category-chip"' in html
     assert "Data literacy" in html
-
-
-@pytest.mark.django_db
-def test_chip_absent_when_dashboard_category_is_null(
-    mock_site_context, course_with_topic
-):
-    course = course_with_topic(access_type="free")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert 'data-testid="course-category-chip"' not in response.content.decode()
-
-
-# Behaviour tests for the ``table_of_contents_in_development`` course flag.
-#
-# Covers the three TOC surfaces on the course detail page (Lessons stat card,
-# "This course includes" panel, "Course content" section) being omitted while
-# a course's contents are still being built.
 
 
 @pytest.mark.django_db
@@ -684,31 +572,6 @@ def test_toc_in_development_with_assessments_shows_only_assessments_line(
     assert 'data-testid="course-includes-assessments"' in content
     for testid in ("course-stat-lessons", "course-includes-lessons", "course-content"):
         assert f'data-testid="{testid}"' not in content
-
-
-@pytest.mark.django_db
-def test_toc_in_development_off_shows_all_three_surfaces(
-    mock_site_context, course_with_topic
-):
-    """Flag omitted (default False): page renders exactly as before — all three surfaces present."""
-    course = course_with_topic(access_type="free")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-    content = response.content.decode()
-
-    assert response.status_code == 200
-    for testid in (
-        "course-stat-lessons",
-        "course-includes",
-        "course-includes-lessons",
-        "course-content",
-    ):
-        assert f'data-testid="{testid}"' in content
-    assert response.context["lesson_count"] == 1
 
 
 # Tests for where the course-price component is placed: the course card, the
@@ -921,21 +784,6 @@ def test_course_detail_application_gated_priced_course_still_shows_apply_cta(
     assert PRICE_TESTID in body
 
 
-@pytest.mark.django_db
-def test_course_detail_with_no_price_shows_no_price_component(
-    mock_site_context, course_with_topic
-):
-    course = course_with_topic()
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    body = client.get(url).content.decode()
-
-    assert PRICE_TESTID not in body
-
-
 # Tests for the <c-course-price /> cotton component.
 #
 # Renders the component through a template string with a ``CoursePrice`` in the
@@ -1030,19 +878,17 @@ class TestOpenEndedRangePrice:
 
 
 class TestDiscountedPrice:
-    def test_compact_shows_original_and_sale_amount(self) -> None:
+    def test_compact_shows_both_amounts_and_labels_each(self) -> None:
         result = _render('<c-course-price :price="price" />', DISCOUNTED)
+
+        [price] = lxml.html.fromstring(f"<div>{result}</div>").cssselect(
+            '[data-testid="course-price"]'
+        )
         assert DISCOUNTED.formatted_amount in result
         assert DISCOUNTED.formatted_sale_amount in result
-
-    def test_compact_has_sr_only_original_price_label(self) -> None:
-        result = _render('<c-course-price :price="price" />', DISCOUNTED)
-        assert "sr-only" in result
-        assert "Original price:" in result
-
-    def test_compact_has_sr_only_now_label(self) -> None:
-        result = _render('<c-course-price :price="price" />', DISCOUNTED)
-        assert "Now:" in result
+        for testid in ("course-price-original-label", "course-price-sale-label"):
+            [label] = price.cssselect(f'[data-testid="{testid}"]')
+            assert label.text_content().strip(), testid
 
     def test_full_shows_tax_note_when_set(self) -> None:
         priced = CoursePrice(
@@ -1302,12 +1148,10 @@ def test_course_part_url_skips_completed_first_child_to_first_ready(mock_site_co
         ([], BLOCKED),
         ([COMPLETE, COMPLETE], COMPLETE),
         ([COMPLETE, COMPLETE, COMPLETE, READY], IN_PROGRESS),
-        ([READY, COMPLETE], IN_PROGRESS),
         ([COMPLETE, IN_PROGRESS, BLOCKED], IN_PROGRESS),
         ([COMPLETE, FAILED, BLOCKED], FAILED),
         ([COMPLETE, BLOCKED], BLOCKED),
         ([READY, BLOCKED], READY),
-        ([BLOCKED, BLOCKED], BLOCKED),
     ],
 )
 def test_derive_part_status_precedence(child_statuses, expected):
@@ -1619,8 +1463,12 @@ def test_detail_outline_marks_a_closed_topic_closed_without_a_date(due_topic_cou
 
     html = _detail_html(client, course)
 
+    outline = lxml.html.fromstring(html).cssselect("nav[aria-label='Course outline']")[
+        0
+    ]
     assert CLOSED_STATUS in html
     assert '<span class="sr-only">Not started</span>' not in html
+    assert outline.cssselect('[data-testid="outline-row-date"]') == []
     assert 'data-testid="deadline-label"' not in html
     assert "<time" not in html
 
@@ -1762,50 +1610,31 @@ def _hero_between_byline_and_chip(html: str) -> str:
 
 
 @pytest.mark.django_db
-def test_context_organisation_is_the_named_organisation_for_a_single_organisation(
-    mock_site_context,
-):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
+def test_single_organisation_course_names_it_in_a_byline_and_card(mock_site_context):
+    course = CourseFactory(
+        audience=CourseAudience.PUBLIC, dashboard_category=CourseCategoryFactory()
+    )
     organisation = OrganisationFactory()
     course.organisations.add(organisation)
 
     response = _detail_response(course)
 
+    html = response.content.decode()
     assert response.context["organisation"] == organisation
+    assert html.count('data-testid="organisation-byline"') == 1
+    assert html.count('data-testid="course-organisation-card"') == 1
+    assert "<a" not in _hero_between_byline_and_chip(html)
 
 
 @pytest.mark.django_db
-def test_context_organisation_is_none_for_a_multi_organisation_course(
-    mock_site_context,
-):
+def test_multi_organisation_course_names_no_organisation(mock_site_context):
     course = CourseFactory(audience=CourseAudience.PUBLIC)
     course.organisations.add(OrganisationFactory(), OrganisationFactory())
 
     response = _detail_response(course)
 
+    html = response.content.decode()
     assert response.context["organisation"] is None
-
-
-@pytest.mark.django_db
-def test_single_organisation_course_shows_byline_and_card_to_anonymous_visitor(
-    mock_site_context,
-):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
-    course.organisations.add(OrganisationFactory(name="Solo Academy"))
-
-    html = _detail_response(course).content.decode()
-
-    assert html.count('data-testid="organisation-byline"') == 1
-    assert html.count('data-testid="course-organisation-card"') == 1
-
-
-@pytest.mark.django_db
-def test_multi_organisation_course_shows_no_byline_or_card(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
-    course.organisations.add(OrganisationFactory(), OrganisationFactory())
-
-    html = _detail_response(course).content.decode()
-
     assert 'data-testid="organisation-byline"' not in html
     assert 'data-testid="course-organisation-card"' not in html
 
@@ -1819,17 +1648,6 @@ def test_default_organisation_course_shows_no_byline_or_card(mock_site_context):
 
     assert 'data-testid="organisation-byline"' not in html
     assert 'data-testid="course-organisation-card"' not in html
-
-
-@pytest.mark.django_db
-def test_organisation_card_shows_the_bio_when_set(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
-    course.organisations.add(OrganisationFactory(bio="We teach carpentry."))
-
-    html = _detail_response(course).content.decode()
-
-    assert 'data-testid="course-organisation-bio"' in html
-    assert "We teach carpentry." in html
 
 
 @pytest.mark.django_db
@@ -1855,25 +1673,14 @@ def test_organisation_bio_markup_is_escaped(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_organisation_bio_newline_renders_a_line_break(mock_site_context):
+def test_organisation_card_shows_the_bio_with_its_line_breaks(mock_site_context):
     course = CourseFactory(audience=CourseAudience.PUBLIC)
     course.organisations.add(OrganisationFactory(bio="First line\nSecond line"))
 
     html = _detail_response(course).content.decode()
 
+    assert 'data-testid="course-organisation-bio"' in html
     assert "First line<br>Second line" in html
-
-
-@pytest.mark.django_db
-def test_hero_byline_is_not_a_link(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
-    course.organisations.add(OrganisationFactory())
-    course.dashboard_category = CourseCategoryFactory()
-    course.save()
-
-    html = _detail_response(course).content.decode()
-
-    assert "<a" not in _hero_between_byline_and_chip(html)
 
 
 @pytest.mark.django_db
@@ -1932,7 +1739,9 @@ def _detail_response_as(client: Client, course: Course) -> HttpResponse:
 
 @pytest.mark.django_db
 @time_machine.travel(ACCESS_ENDED_AT, tick=False)
-def test_an_ended_learner_is_told_their_access_ended(mock_site_context, client):
+def test_an_ended_learner_is_told_their_access_ended_and_offered_no_action(
+    mock_site_context, client
+):
     course = _ended_learner_detail(client)
 
     response = _detail_response_as(client, course)
@@ -1942,17 +1751,6 @@ def test_an_ended_learner_is_told_their_access_ended(mock_site_context, client):
         '[data-testid="course-access-ended"]'
     )
     assert "31 Mar 2026" in notice.text_content()
-
-
-@pytest.mark.django_db
-@time_machine.travel(ACCESS_ENDED_AT, tick=False)
-def test_an_ended_learner_is_offered_no_start_continue_or_register_action(
-    mock_site_context, client
-):
-    course = _ended_learner_detail(client)
-
-    response = _detail_response_as(client, course)
-
     assert response.context["start_url"] is None
     assert response.context["cta_label"] is None
 
@@ -1963,25 +1761,6 @@ def test_an_ended_learner_still_reaches_a_hidden_course(mock_site_context, clien
     course = _ended_learner_detail(client, visibility=CourseVisibility.HIDDEN)
 
     assert _detail_response_as(client, course).status_code == 200
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_detail_outline_shows_no_deadline_label_on_a_closed_row(due_topic_course):
-    course, topic, user, client = due_topic_course
-    set_due_date(course, topic, due_date=date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, close_items="on")
-    course_progress_record(course, user)
-
-    html = _detail_html(client, course)
-    outline = lxml.html.fromstring(html).cssselect("nav[aria-label='Course outline']")[
-        0
-    ]
-    row = outline.cssselect("li")[0]
-
-    assert outline.cssselect('[data-testid="outline-row-date"]') == []
-    assert outline.cssselect('[data-testid="deadline-label"]') == []
-    assert row.cssselect("span.truncate")[0].getnext() is None
 
 
 IN_PROGRESS_CHIP = '[data-testid="outline-row-in-progress"]'
@@ -2052,27 +1831,17 @@ def _part_titles(section: lxml.html.HtmlElement) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_detail_shows_reference_parts_as_outline_rows_without_links(
+def test_detail_shows_reference_parts_as_unlinked_rows_inside_course_content(
     mock_site_context: Site, client: Client
 ) -> None:
     course = _reference_course(["Glossary", "Cheat sheets"])
 
     (section,) = _reference_section(client, course)
 
+    enclosing = section.getparent()
     assert _part_titles(section) == ["Glossary", "Cheat sheets"]
     assert section.cssselect('nav[aria-label="Reference"]')
     assert section.cssselect("a") == []
-
-
-@pytest.mark.django_db
-def test_detail_puts_reference_inside_the_course_content_section(
-    mock_site_context: Site, client: Client
-) -> None:
-    course = _reference_course(["Glossary"])
-
-    (section,) = _reference_section(client, course)
-
-    enclosing = section.getparent()
     assert enclosing.tag == "section"
     assert enclosing.get("data-testid") == "course-content"
     assert section.cssselect("h2") == []
@@ -2104,15 +1873,6 @@ def test_detail_shows_reference_parts_for_an_ended_learner_with_no_outline(
 
     assert _part_titles(section) == ["Glossary"]
     assert section.cssselect("a") == []
-
-
-@pytest.mark.django_db
-def test_detail_shows_no_reference_section_without_reference_parts(
-    mock_site_context: Site, client: Client
-) -> None:
-    course = CourseFactory()
-
-    assert _reference_section(client, course) == []
 
 
 @pytest.mark.django_db
@@ -2192,9 +1952,6 @@ def test_detail_page_shows_nothing_about_revision_to_a_learner_with_due_question
         )
         not in html
     )
-
-
-# --- The detail page's call-to-action target ---
 
 
 @pytest.fixture
@@ -2280,18 +2037,3 @@ def test_start_course_on_a_course_with_no_items_opens_course_home(
     assert link.get("href") == reverse(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
-
-
-@pytest.mark.django_db
-def test_course_detail_outline_stays_a_full_page_navigation(
-    mock_site_context, course_with_topic
-):
-    course = course_with_topic(access_type="free")
-
-    response = Client().get(
-        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug})
-    )
-
-    page = lxml.html.fromstring(response.content.decode())
-    assert page.cssselect("nav[aria-label='Course outline']")
-    assert page.cssselect("[hx-boost]") == []

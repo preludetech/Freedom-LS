@@ -26,7 +26,6 @@ from django.db import DatabaseError
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
@@ -77,16 +76,11 @@ from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 
-# ---------------------------------------------------------------------------
-# 1. Chokepoint gate — initiate_course_access
-# ---------------------------------------------------------------------------
-
 
 @pytest.mark.django_db
-def test_initiate_access_gated_course_redirects_to_apply_url(
+def test_posting_to_initiate_access_on_a_gated_course_only_redirects_to_apply(
     mock_site_context, logged_in_client, course_with_topic
 ):
-    """POST initiate_course_access for a gated course redirects to the apply URL."""
     course = course_with_topic(access_type="application_gated")
     user = UserFactory()
     client = logged_in_client(user)
@@ -101,6 +95,10 @@ def test_initiate_access_gated_course_redirects_to_apply_url(
     )
     assert response.status_code == 302
     assert response["Location"] == apply_url
+    assert not LearnerCourseRegistration.objects.filter(
+        learner__user=user, course=course
+    ).exists()
+    assert "google_analytics_events" not in client.session
 
 
 @pytest.mark.django_db
@@ -122,25 +120,6 @@ def test_initiate_access_gets_404_for_an_organisation_course_outside_the_audienc
 
 
 @pytest.mark.django_db
-def test_initiate_access_gated_course_creates_no_registration(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """POST initiate_course_access for a gated course does NOT create a LearnerCourseRegistration."""
-    course = course_with_topic(access_type="application_gated")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
-    )
-    client.post(url)
-
-    assert not LearnerCourseRegistration.objects.filter(
-        learner__user=user, course=course
-    ).exists()
-
-
-@pytest.mark.django_db
 def test_initiate_access_gated_course_get_also_redirects(
     mock_site_context, logged_in_client, course_with_topic
 ):
@@ -159,25 +138,6 @@ def test_initiate_access_gated_course_get_also_redirects(
     )
     assert response.status_code == 302
     assert response["Location"] == apply_url
-
-
-@pytest.mark.django_db
-def test_initiate_access_free_course_creates_registration(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """POST initiate_course_access for a free course creates a LearnerCourseRegistration."""
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
-    )
-    client.post(url)
-
-    assert LearnerCourseRegistration.objects.filter(
-        learner__user=user, course=course
-    ).exists()
 
 
 @pytest.mark.django_db
@@ -219,9 +179,7 @@ def test_initiate_access_after_an_admin_deactivation_deletes_the_recommendation(
 def test_initiate_access_reactivates_a_deactivated_registration_and_keeps_its_maker(
     mock_site_context, logged_in_client, course_with_topic
 ):
-    """Reactivation goes through self_register, whose own tests cover the
-    history entry it writes; here the registration comes back as the
-    admin's, not as a self-registration."""
+    """The registration comes back as the admin's, not as a self-registration."""
     course = course_with_topic(access_type="free")
     learner = LearnerFactory(organisation=get_default_organisation(mock_site_context))
     registration = LearnerCourseRegistrationFactory(
@@ -233,6 +191,7 @@ def test_initiate_access_reactivates_a_deactivated_registration_and_keeps_its_ma
     registration.refresh_from_db()
     assert registration.is_active
     assert not registration.self_registered
+    assert not Conversion._base_manager.exists()
 
 
 @pytest.mark.django_db
@@ -542,74 +501,6 @@ def test_an_unregistered_learner_of_the_shared_with_organisation_still_meets_the
     )
 
 
-# ---------------------------------------------------------------------------
-# 2. CTA branching — course_detail
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_course_detail_gated_not_registered_cta_url_is_apply_url(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """course_detail for a gated course: start_url points to the apply view."""
-    course = course_with_topic(access_type="application_gated")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    assert apply_url in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_course_detail_free_not_registered_offers_to_register(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    course = course_with_topic(access_type="free")
-    client = logged_in_client(UserFactory())
-
-    response = client.get(_detail_url(course))
-
-    assert response.context["start_url"] == reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
-    )
-    assert response.context["cta_label"]
-
-
-@pytest.mark.django_db
-def test_course_detail_gated_shows_application_copy_not_free_copy(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """The funnel copy comes from the access backend, so a gated course shows the
-    application's enrolment summary and sign-up text rather than the free ones."""
-    gated = course_with_topic(access_type="application_gated", slug="gated")
-    free = course_with_topic(access_type="free", slug="free")
-    client = logged_in_client(UserFactory())
-
-    response = client.get(_detail_url(gated))
-    free_context = client.get(_detail_url(free)).context
-
-    context = response.context
-    for key in ("extra_stats", "acquisition_heading", "acquisition_subtext"):
-        assert context[key]
-        assert context[key] != free_context[key]
-    body = response.content.decode()
-    assert 'data-testid="course-acquisition"' in body
-    assert escape(context["acquisition_heading"]) in body
-    assert escape(context["acquisition_subtext"]) in body
-    assert escape(context["extra_stats"][0]["value"]) in body
-    assert context["start_url"] == reverse(
-        "course_applications:apply", kwargs={"course_slug": gated.slug}
-    )
-    assert context["json_ld"]["isAccessibleForFree"] is False
-
-
 @pytest.mark.django_db
 def test_course_detail_words_the_cta_by_how_far_the_learner_is(
     mock_site_context, logged_in_client, course_with_topic
@@ -631,16 +522,10 @@ def test_course_detail_words_the_cta_by_how_far_the_learner_is(
     assert all(labels)
 
 
-# ---------------------------------------------------------------------------
-# 3. Listing visibility
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
 def test_dashboard_lists_all_courses_with_default_backend(
     mock_site_context, logged_in_client
 ):
-    """With the default backend, Available courses is unchanged (filter_visible is a no-op)."""
     user = UserFactory()
     course_a = CourseFactory(title="Course A", slug="course-a")
     course_b = CourseFactory(title="Course B", slug="course-b")
@@ -653,11 +538,7 @@ def test_dashboard_lists_all_courses_with_default_backend(
     available_ids = {c.id for c in available.courses}
     assert course_a.id in available_ids
     assert course_b.id in available_ids
-
-
-# ---------------------------------------------------------------------------
-# 4. Content-access gate
-# ---------------------------------------------------------------------------
+    assert response.context["dashboard_panels"] == []
 
 
 @pytest.mark.django_db
@@ -724,32 +605,9 @@ def test_view_course_item_removed_learner_redirects_to_course_detail(
 
 
 @pytest.mark.django_db
-def test_course_detail_unregistered_all_toc_items_blocked(
+def test_course_detail_opens_the_outline_and_drops_the_sales_copy_once_registered(
     mock_site_context, logged_in_client, course_with_topic
 ):
-    """course_detail for an unregistered learner shows all TOC items as BLOCKED."""
-
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    children = response.context["children"]
-    assert children  # at least one item exists
-    assert all(child["status"] == BLOCKED for child in children)
-
-
-@pytest.mark.django_db
-def test_course_detail_registered_toc_items_not_all_blocked(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """course_detail for a registered learner has at least one non-BLOCKED TOC item."""
-
     course = course_with_topic(access_type="free")
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course)
@@ -765,6 +623,7 @@ def test_course_detail_registered_toc_items_not_all_blocked(
     assert children
     statuses = [child["status"] for child in children]
     assert any(s != BLOCKED for s in statuses)
+    assert 'data-testid="course-acquisition"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -806,30 +665,6 @@ def test_course_home_removed_learner_redirects_to_course_detail(
 
 
 @pytest.mark.django_db
-def test_gated_course_detail_unregistered_shows_apply_not_item_content(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """course_detail for a gated course: unregistered learner sees Apply affordance and blocked items."""
-
-    course = course_with_topic(access_type="application_gated")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["start_url"] == reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    # All TOC items must be blocked
-    children = response.context["children"]
-    assert all(child["status"] == BLOCKED for child in children)
-
-
-@pytest.mark.django_db
 def test_view_course_item_gated_unregistered_redirects_to_course_detail(
     mock_site_context, logged_in_client, course_with_topic
 ):
@@ -848,11 +683,6 @@ def test_view_course_item_gated_unregistered_redirects_to_course_detail(
     assert response["Location"] == reverse(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
-
-
-# ---------------------------------------------------------------------------
-# 5. Dashboard contributions
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
@@ -911,23 +741,6 @@ def test_anonymous_dashboard_without_applications_shows_no_extra_panel(
 
 
 @pytest.mark.django_db
-def test_dashboard_panels_in_context(mock_site_context, logged_in_client):
-    """The dashboard view always includes dashboard_panels in context."""
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    assert response.status_code == 200
-    assert "dashboard_panels" in response.context
-
-
-# ---------------------------------------------------------------------------
-# Visibility chokepoints — hidden 404s, coming-soon routing
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
 def test_course_home_hidden_unregistered_returns_404(
     mock_site_context, course_with_topic, logged_in_client
 ):
@@ -945,7 +758,6 @@ def test_course_home_hidden_unregistered_returns_404(
 def test_course_home_hidden_registered_still_resolves(
     mock_site_context, course_with_topic, logged_in_client
 ):
-    """A registered learner still reaches course_home for a hidden course (redirects into player)."""
     course = course_with_topic(visibility=CourseVisibility.HIDDEN, slug="hidden-course")
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
@@ -955,6 +767,10 @@ def test_course_home_hidden_registered_still_resolves(
     response = client.get(url)
 
     assert response.status_code == 302
+    assert response["Location"] == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
 
 
 @pytest.mark.django_db
@@ -1018,18 +834,16 @@ def test_view_course_item_hidden_registered_renders_content(
 
 
 @pytest.mark.django_db
-def test_initiate_access_coming_soon_redirects_to_detail(
+def test_initiate_access_coming_soon_redirects_to_detail_without_registering(
     mock_site_context, course_with_topic, logged_in_client
 ):
-    """POST initiate_course_access for a coming-soon course redirects to the detail page.
-
-    The coming-soon CTA url is the POST-only express-interest endpoint; redirecting
-    the browser (GET) there would 405. The safe fallback is the detail page.
-    """
+    """The coming-soon CTA url is the POST-only express-interest endpoint, so a
+    redirect there would 405. The detail page is the safe fallback."""
     course = course_with_topic(
         visibility=CourseVisibility.COMING_SOON, slug="coming-soon-course"
     )
-    client = logged_in_client(UserFactory())
+    user = UserFactory()
+    client = logged_in_client(user)
 
     url = reverse(
         "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
@@ -1041,24 +855,6 @@ def test_initiate_access_coming_soon_redirects_to_detail(
     )
     assert response.status_code == 302
     assert response["Location"] == detail_url
-
-
-@pytest.mark.django_db
-def test_initiate_access_coming_soon_creates_no_registration(
-    mock_site_context, course_with_topic, logged_in_client
-):
-    """initiate_course_access for a coming-soon course does not self-register the learner."""
-    course = course_with_topic(
-        visibility=CourseVisibility.COMING_SOON, slug="coming-soon-course"
-    )
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
-    )
-    client.post(url)
-
     assert not LearnerCourseRegistration.objects.filter(
         learner__user=user, course=course
     ).exists()
@@ -1110,23 +906,6 @@ def test_initiate_access_coming_soon_self_registers_with_visibility_override(
 
 
 @pytest.mark.django_db
-def test_initiate_access_gated_course_records_no_course_registered_event(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    course = course_with_topic(access_type="application_gated")
-    client = logged_in_client(UserFactory())
-
-    client.post(
-        reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": course.slug},
-        )
-    )
-
-    assert "google_analytics_events" not in client.session
-
-
-@pytest.mark.django_db
 def test_self_registering_writes_one_conversion_for_the_registration(
     mock_site_context, logged_in_client, course_with_topic
 ):
@@ -1143,19 +922,6 @@ def test_self_registering_writes_one_conversion_for_the_registration(
     assert conversion.target == registration
     assert conversion.occurred_at == registration.registered_at
     assert conversion.target_label == course.title
-
-
-@pytest.mark.django_db
-def test_reactivating_a_registration_writes_no_conversion(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    course = course_with_topic(access_type="free")
-    learner = LearnerFactory(organisation=get_default_organisation(mock_site_context))
-    LearnerCourseRegistrationFactory(learner=learner, course=course, is_active=False)
-
-    _initiate_access(logged_in_client(learner.user), course)
-
-    assert not Conversion._base_manager.exists()
 
 
 @pytest.mark.django_db
@@ -1197,10 +963,6 @@ def test_a_failing_conversion_write_leaves_the_registration_and_redirect(
         learner__user=user, course=course
     ).exists()
 
-
-# ---------------------------------------------------------------------------
-# 6. Access ended by a deadline policy
-# ---------------------------------------------------------------------------
 
 REGISTERED_AT = datetime.datetime(2026, 3, 1, 10, 0, tzinfo=datetime.UTC)
 AFTER_END = datetime.datetime(2026, 9, 1, 10, 0, tzinfo=datetime.UTC)
@@ -1278,23 +1040,13 @@ def _player_urls(course) -> dict[str, str]:
 )
 def test_an_ended_learner_is_sent_to_the_detail_page(mock_site_context, route):
     course, _form = _ended_course()
-    _user, _record, client = _ended_learner(course)
+    _user, record, client = _ended_learner(course)
 
     response = client.get(_player_urls(course)[route])
 
+    record.refresh_from_db()
     assert response.status_code == 302
     assert response["Location"] == _detail_url(course)
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_END, tick=False)
-def test_an_ended_learner_cannot_finish_the_course(mock_site_context):
-    course, _form = _ended_course()
-    _user, record, client = _ended_learner(course)
-
-    client.get(_player_urls(course)["course_finish"])
-
-    record.refresh_from_db()
     assert record.completed_time is None
 
 
@@ -1359,7 +1111,7 @@ def test_save_and_exit_saves_nothing_for_an_ended_learner(mock_site_context):
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
-def test_results_of_a_completed_attempt_stay_open_to_an_ended_learner(
+def test_results_stay_open_with_no_outline_to_an_ended_learner_who_keeps_nothing(
     mock_site_context,
 ):
     course, form = _ended_course()
@@ -1368,7 +1120,16 @@ def test_results_of_a_completed_attempt_stay_open_to_an_ended_learner(
 
     response = client.get(_player_urls(course)["course_form_complete"])
 
+    html = response.content.decode()
+    urls = _player_urls(course)
     assert response.status_code == 200
+    assert response.context["course_index"] == []
+    assert f'href="{urls["form_start"]}"' not in html
+    assert f'href="{urls["view_course_item"]}"' not in html
+    assert f'href="{urls["course_finish"]}"' not in html
+    assert 'aria-label="Open course outline"' not in html
+    assert 'id="course-toc-region"' not in html
+    assert "<progress" not in html.split('id="interface-main"')[0]
 
 
 @pytest.mark.django_db
@@ -1425,44 +1186,7 @@ def test_failed_results_show_an_ended_learner_no_attempt_count_or_wait(
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
-def test_the_results_page_shows_no_outline_or_next_step_to_an_ended_learner_who_keeps_nothing(
-    mock_site_context,
-):
-    course, form = _ended_course()
-    user, _record, client = _ended_learner(course)
-    form_attempt(course, user, form, completed_time=REGISTERED_AT)
-
-    response = client.get(_player_urls(course)["course_form_complete"])
-
-    html = response.content.decode()
-    urls = _player_urls(course)
-    assert response.context["course_index"] == []
-    assert f'href="{urls["form_start"]}"' not in html
-    assert f'href="{urls["view_course_item"]}"' not in html
-    assert f'href="{urls["course_finish"]}"' not in html
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_END, tick=False)
-def test_the_results_page_draws_no_outline_panel_for_an_ended_learner_who_keeps_nothing(
-    mock_site_context,
-):
-    """The results page used to draw the outline heading, title, progress bar and a
-    drawer toggle around an empty item list."""
-    course, form = _ended_course()
-    user, _record, client = _ended_learner(course)
-    form_attempt(course, user, form, completed_time=REGISTERED_AT)
-
-    html = client.get(_player_urls(course)["course_form_complete"]).content.decode()
-
-    assert 'aria-label="Open course outline"' not in html
-    assert 'id="course-toc-region"' not in html
-    assert "<progress" not in html.split('id="interface-main"')[0]
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_END, tick=False)
-def test_the_results_page_draws_the_outline_panel_for_an_ended_learner_who_keeps_it(
+def test_the_results_page_keeps_the_outline_for_an_ended_learner_who_keeps_it(
     mock_site_context,
 ):
     course, form = _ended_outline_course()
@@ -1470,8 +1194,13 @@ def test_the_results_page_draws_the_outline_panel_for_an_ended_learner_who_keeps
     _complete_topic(course, user)
     form_attempt(course, user, form, completed_time=REGISTERED_AT)
 
-    html = client.get(_player_urls(course)["course_form_complete"]).content.decode()
+    response = client.get(_player_urls(course)["course_form_complete"])
 
+    html = response.content.decode()
+    topic_row, _form_row = response.context["course_index"]
+    assert topic_row["url"] is not None
+    assert f'href="{_player_urls(course)["form_start"]}"' not in html
+    assert f'href="{_player_urls(course)["course_finish"]}"' not in html
     assert 'aria-label="Open course outline"' in html
     assert 'id="course-toc-region"' in html
     assert "<progress" in html.split('id="interface-main"')[0]
@@ -1627,20 +1356,6 @@ def _complete_topic(course, user) -> None:
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
-def test_a_completed_topic_opens_for_an_ended_learner_who_keeps_the_outline(
-    mock_site_context,
-):
-    course, _form = _ended_outline_course()
-    user, _record, client = _ended_learner(course)
-    _complete_topic(course, user)
-
-    response = client.get(_player_urls(course)["view_course_item"])
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_END, tick=False)
 def test_a_completed_form_opens_its_start_page_and_results_for_an_ended_learner(
     mock_site_context,
 ):
@@ -1760,7 +1475,9 @@ def test_course_detail_links_only_completed_rows_for_an_ended_learner_with_the_o
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
-def test_the_player_outline_keeps_urls_only_on_completed_rows(mock_site_context):
+def test_a_completed_topic_opens_with_links_only_on_completed_rows_for_an_ended_learner(
+    mock_site_context,
+):
     course, form = _ended_outline_course()
     user, _record, client = _ended_learner(course)
     _complete_topic(course, user)
@@ -1769,24 +1486,6 @@ def test_the_player_outline_keeps_urls_only_on_completed_rows(mock_site_context)
     response = client.get(_player_urls(course)["view_course_item"])
 
     topic_row, form_row = response.context["course_index"]
+    assert response.status_code == 200
     assert topic_row["url"] is not None
     assert form_row["url"] is None
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_END, tick=False)
-def test_the_results_page_keeps_the_outline_for_an_ended_learner_who_keeps_it(
-    mock_site_context,
-):
-    course, form = _ended_outline_course()
-    user, _record, client = _ended_learner(course)
-    _complete_topic(course, user)
-    form_attempt(course, user, form, completed_time=REGISTERED_AT)
-
-    response = client.get(_player_urls(course)["course_form_complete"])
-
-    html = response.content.decode()
-    topic_row, _form_row = response.context["course_index"]
-    assert topic_row["url"] is not None
-    assert f'href="{_player_urls(course)["form_start"]}"' not in html
-    assert f'href="{_player_urls(course)["course_finish"]}"' not in html

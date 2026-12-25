@@ -64,8 +64,13 @@ def test_view_course_item_serves_the_next_topic_at_a_retired_topics_old_index(
 
     response = learner_client.get(_item_url(1))
 
+    rows = response.context["course_index"]
     assert response.status_code == 200
     assert response.context["topic"] == second
+    assert [(row["title"], row["url"]) for row in rows if row["url"]][:1] == [
+        (second.title, _item_url(1))
+    ]
+    assert first.title not in [row["title"] for row in rows]
 
 
 @pytest.mark.django_db
@@ -140,22 +145,6 @@ def test_view_course_item_is_last_after_the_final_live_topic(
     response = learner_client.get(_item_url(2))
 
     assert response.context["is_last_item"] is True
-
-
-@pytest.mark.django_db
-def test_view_course_item_sidebar_numbers_the_child_after_a_retired_topic_from_one(
-    three_topic_course: tuple[Course, list[Topic]], learner_client: Client
-) -> None:
-    _, (first, second, _) = three_topic_course
-    retire(first)
-
-    response = learner_client.get(_item_url(1))
-
-    rows = response.context["course_index"]
-    assert [(row["title"], row["url"]) for row in rows if row["url"]][:1] == [
-        (second.title, _item_url(1))
-    ]
-    assert first.title not in [row["title"] for row in rows]
 
 
 @pytest.fixture
