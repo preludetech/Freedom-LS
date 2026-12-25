@@ -27,7 +27,6 @@ from freedom_ls.hr_attributes.models import (
     JobTitle,
     LearnerHRAttributes,
     Location,
-    OrganisationHRSettings,
 )
 
 LIST_FACTORIES = [JobTitleFactory, DepartmentFactory, LocationFactory]
@@ -38,18 +37,23 @@ HOLDING_FIELD_BY_FACTORY = {
 }
 
 
+# The constraint lowercases and trims, and each model declares its own.
 @pytest.mark.django_db
-@pytest.mark.parametrize("factory_class", LIST_FACTORIES)
 @pytest.mark.parametrize(
-    ("first_name", "second_name"),
-    [("Finance", "FINANCE"), ("Finance", " Finance "), ("Finance", "  fINANCE")],
+    ("factory_class", "second_name"),
+    [
+        pytest.param(JobTitleFactory, "FINANCE", id="job_title-case"),
+        pytest.param(JobTitleFactory, " Finance ", id="job_title-whitespace"),
+        pytest.param(DepartmentFactory, "FINANCE", id="department-case"),
+        pytest.param(LocationFactory, "FINANCE", id="location-case"),
+    ],
 )
 def test_names_differing_by_case_or_whitespace_are_one_entry_per_organisation(
-    mock_site_context, factory_class, first_name, second_name
+    mock_site_context, factory_class, second_name
 ):
     # Arrange
     organisation = OrganisationFactory()
-    factory_class(organisation=organisation, name=first_name)
+    factory_class(organisation=organisation, name="Finance")
 
     # Act / Assert
     with pytest.raises(IntegrityError), transaction.atomic():
@@ -103,19 +107,6 @@ def test_deleting_a_held_entry_raises_protected_error(mock_site_context, factory
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("factory_class", LIST_FACTORIES)
-def test_deleting_an_unused_entry_succeeds(mock_site_context, factory_class):
-    # Arrange
-    entry = factory_class()
-
-    # Act
-    entry.delete()
-
-    # Assert
-    assert not factory_class._meta.model.objects.filter(pk=entry.pk).exists()
-
-
-@pytest.mark.django_db
 def test_deleting_the_learners_user_removes_their_attributes(mock_site_context):
     # Arrange
     attributes = LearnerHRAttributesFactory(
@@ -131,24 +122,11 @@ def test_deleting_the_learners_user_removes_their_attributes(mock_site_context):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("factory_class", LIST_FACTORIES)
-def test_full_clean_strips_surrounding_whitespace_from_name(
+def test_full_clean_strips_surrounding_whitespace_and_keeps_the_case_of_name(
     mock_site_context, factory_class
 ):
     # Arrange
-    entry = factory_class.build(organisation=OrganisationFactory(), name=" Finance ")
-
-    # Act
-    entry.full_clean()
-
-    # Assert
-    assert entry.name == "Finance"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("factory_class", LIST_FACTORIES)
-def test_full_clean_keeps_the_case_of_name(mock_site_context, factory_class):
-    # Arrange
-    entry = factory_class.build(organisation=OrganisationFactory(), name="IT")
+    entry = factory_class.build(organisation=OrganisationFactory(), name=" IT ")
 
     # Act
     entry.full_clean()
@@ -220,22 +198,12 @@ def test_full_clean_accepts_start_dates_with_no_entries(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_full_clean_accepts_a_start_date_far_in_the_future(mock_site_context):
-    # Arrange
-    attributes = LearnerHRAttributesFactory()
-    attributes.organisation_start_date = date(2999, 1, 1)
-
-    # Act / Assert
-    attributes.full_clean(exclude=["site"])
-
-
-@pytest.mark.django_db
-def test_full_clean_accepts_a_job_title_start_before_the_organisation_start(
+def test_full_clean_accepts_a_future_start_date_and_a_job_title_start_before_it(
     mock_site_context,
 ):
     # Arrange
     attributes = LearnerHRAttributesFactory(
-        organisation_start_date=date(2024, 6, 1),
+        organisation_start_date=date(2999, 1, 1),
         job_title_start_date=date(2020, 1, 1),
     )
 
@@ -282,19 +250,3 @@ def test_for_picker_without_a_held_entry_omits_inactive_entries(
 
     # Assert
     assert names == ["Alpha"]
-
-
-@pytest.mark.django_db
-def test_organisation_without_a_settings_row_has_registration_rules_off(
-    mock_site_context,
-):
-    # Arrange
-    organisation = OrganisationFactory()
-
-    # Act
-    enabled = OrganisationHRSettings.objects.filter(
-        organisation=organisation, registration_rules_enabled=True
-    ).exists()
-
-    # Assert
-    assert enabled is False

@@ -34,14 +34,38 @@ CASES = [
     (LocationFactory, _form_class(LocationFactory)),
 ]
 
+# Case and surrounding whitespace are each normalised away; each list's form is
+# built separately, so each needs a case of its own.
+DUPLICATE_CASES = [
+    pytest.param(
+        JobTitleFactory, _form_class(JobTitleFactory), "FINANCE", id="job_title-case"
+    ),
+    pytest.param(
+        JobTitleFactory,
+        _form_class(JobTitleFactory),
+        " Finance ",
+        id="job_title-whitespace",
+    ),
+    pytest.param(
+        DepartmentFactory,
+        _form_class(DepartmentFactory),
+        "FINANCE",
+        id="department-case",
+    ),
+    pytest.param(
+        LocationFactory, _form_class(LocationFactory), "FINANCE", id="location-case"
+    ),
+]
+
 
 def _data(organisation, name):
     return {"organisation": organisation.pk, "name": name, "is_active": "on"}
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("factory_class", "form_class"), CASES)
-@pytest.mark.parametrize("duplicate_name", ["FINANCE", " Finance ", "  fINANCE"])
+@pytest.mark.parametrize(
+    ("factory_class", "form_class", "duplicate_name"), DUPLICATE_CASES
+)
 def test_name_matching_an_existing_entry_errors_on_name(
     mock_site_context, factory_class, form_class, duplicate_name
 ):
