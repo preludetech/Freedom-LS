@@ -2,10 +2,10 @@
 # NOTE: the form classes below (QuestionType, FormStrategy, Form, Condition, FormPage, QuestionOption,
 #   FormContent, FormQuestion) mirror freedom_ls/form_engine/schema.py, NOT content_engine,
 #   and the bounds helpers above FormQuestion mirror freedom_ls/form_engine/typed_answers.py.
-#   This file bundles FOUR sources: content_base/schema.py, content_engine/schema.py,
-#   form_engine/schema.py and form_engine/typed_answers.py. Check every one on re-sync — a
-#   form_engine-only change still makes this file stale, and a stale QuestionType or
-#   FormQuestion rejects valid content (extra="forbid").
+#   This file bundles FIVE sources: content_base/schema.py, content_engine/schema.py,
+#   content_engine/prices.py, form_engine/schema.py and form_engine/typed_answers.py. Check
+#   every one on re-sync — a form_engine-only change still makes this file stale, and a
+#   stale QuestionType or FormQuestion rejects valid content (extra="forbid").
 # Patches applied:
 #   1. Course._validate_icon_fields: body replaced with `return self` to drop the deferred
 #      Django/icon import (from django.core.exceptions and from freedom_ls...icon_validation).
