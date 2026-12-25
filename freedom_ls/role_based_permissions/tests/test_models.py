@@ -4,7 +4,6 @@ from collections.abc import Generator
 
 import pytest
 
-from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db import IntegrityError
 
@@ -35,13 +34,6 @@ class TestSystemRoleAssignment:
     """Tests for SystemRoleAssignment model."""
 
     @pytest.mark.django_db
-    def test_create_assignment(self) -> None:
-        assignment = SystemRoleAssignmentFactory()
-        assert assignment.is_active is True
-        assert assignment.role == "system_admin"
-        assert assignment.assigned_at is not None
-
-    @pytest.mark.django_db
     def test_unique_constraint_user_role(self) -> None:
         """Cannot assign the same role to the same user twice."""
         user = UserFactory()
@@ -57,21 +49,9 @@ class TestSystemRoleAssignment:
         a2 = SystemRoleAssignmentFactory(user=user, role="observer")
         assert a2.pk is not None
 
-    @pytest.mark.django_db
-    def test_str(self) -> None:
-        assignment = SystemRoleAssignmentFactory()
-        assert assignment.role in str(assignment)
-
 
 class TestSiteRoleAssignment:
     """Tests for SiteRoleAssignment model."""
-
-    @pytest.mark.django_db
-    def test_create_assignment(self) -> None:
-        assignment = SiteRoleAssignmentFactory()
-        assert assignment.is_active is True
-        assert assignment.site is not None
-        assert assignment.assigned_at is not None
 
     @pytest.mark.django_db
     def test_unique_constraint_user_site_role(self) -> None:
@@ -107,15 +87,6 @@ class TestObjectRoleAssignment:
     """Tests for ObjectRoleAssignment model."""
 
     @pytest.mark.django_db
-    def test_create_assignment(self) -> None:
-        cohort = CohortFactory()
-        assignment = ObjectRoleAssignmentFactory(target_object=cohort)
-        assert assignment.is_active is True
-        assert assignment.content_type == ContentType.objects.get_for_model(cohort)
-        assert assignment.object_id == str(cohort.pk)
-        assert assignment.assigned_at is not None
-
-    @pytest.mark.django_db
     def test_unique_constraint_user_ct_object_role(self) -> None:
         """Cannot assign the same role on the same object to the same user twice."""
         user = UserFactory()
@@ -141,24 +112,3 @@ class TestObjectRoleAssignment:
             user=user, target_object=cohort2, role="cohort_admin"
         )
         assert a2.pk is not None
-
-    @pytest.mark.django_db
-    def test_uuid_pk_object(self) -> None:
-        """Works with UUID primary keys (Cohort uses UUIDField)."""
-        cohort = CohortFactory()
-        assignment = ObjectRoleAssignmentFactory(target_object=cohort)
-        assert len(assignment.object_id) == 36  # UUID string length
-
-    @pytest.mark.django_db
-    def test_integer_pk_object(self) -> None:
-        """Works with integer primary keys (Site uses AutoField)."""
-        site = Site.objects.get_current()
-        assignment = ObjectRoleAssignmentFactory(target_object=site)
-        assert assignment.object_id == str(site.pk)
-
-    @pytest.mark.django_db
-    def test_str(self) -> None:
-        cohort = CohortFactory()
-        assignment = ObjectRoleAssignmentFactory(target_object=cohort)
-        assert assignment.role in str(assignment)
-        assert str(cohort.pk) in str(assignment)

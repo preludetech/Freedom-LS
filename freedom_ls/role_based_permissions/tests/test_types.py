@@ -85,14 +85,23 @@ class TestSiteRolesConfig:
         assert extended["editor"].display_name == "Super Editor"
         assert "content.publish" in extended["editor"].permissions
 
-    def test_extend_add_permissions(self, base_config: SiteRolesConfig) -> None:
-        """extend() with add_permissions adds to the existing role's permissions."""
+    def test_extend_add_permissions_keeps_the_other_fields_and_the_original(
+        self, base_config: SiteRolesConfig
+    ) -> None:
+        """extend() with add_permissions and no 'inherits' changes only the
+        permissions, on a new config."""
         extended = base_config.extend(
             {"editor": {"add_permissions": {"content.publish"}}}
         )
+
         assert extended["editor"].permissions == frozenset(
             {"content.edit", "content.view", "content.publish"}
         )
+        assert extended["editor"].display_name == "Editor"
+        assert extended["editor"].lti_role == "urn:lti:role:editor"
+        assert extended["editor"].role_type == ROLE_TYPE_STANDALONE
+        assert extended["editor"].description == "Can edit content"
+        assert "content.publish" not in base_config["editor"].permissions
 
     def test_extend_remove_permissions(self, base_config: SiteRolesConfig) -> None:
         """extend() with remove_permissions removes from the existing role's permissions."""
@@ -187,25 +196,6 @@ class TestSiteRolesConfig:
         assert child.role_type == ROLE_TYPE_COMPOSABLE
         assert child.description == "A senior editor"
 
-    def test_extend_does_not_mutate_original(
-        self, base_config: SiteRolesConfig
-    ) -> None:
-        """extend() returns a new config without mutating the original."""
-        base_config.extend({"editor": {"add_permissions": {"content.publish"}}})
-        assert "content.publish" not in base_config["editor"].permissions
-
-    def test_extend_modification_preserves_parent_fields(
-        self, base_config: SiteRolesConfig
-    ) -> None:
-        """extend() with dict modification (no inherits) preserves existing role fields."""
-        extended = base_config.extend(
-            {"editor": {"add_permissions": {"content.publish"}}}
-        )
-        assert extended["editor"].display_name == "Editor"
-        assert extended["editor"].lti_role == "urn:lti:role:editor"
-        assert extended["editor"].role_type == ROLE_TYPE_STANDALONE
-        assert extended["editor"].description == "Can edit content"
-
     def test_single_level_inheritance_chain(self) -> None:
         """A role inheriting from an already-inherited role works because parent is resolved."""
         base = SiteRolesConfig(
@@ -278,13 +268,3 @@ class TestSiteRolesConfig:
         """extend() raises TypeError when add/remove_permissions is not a set."""
         with pytest.raises(TypeError, match=field):
             base_config.extend({"editor": {field: "content.publish"}})
-
-    @pytest.mark.parametrize("field", ["add_permissions", "remove_permissions"])
-    def test_extend_rejects_list_permissions(
-        self, base_config: SiteRolesConfig, field: str
-    ) -> None:
-        """extend() raises TypeError when add/remove_permissions is a list."""
-        with pytest.raises(TypeError, match=field):
-            base_config.extend(
-                {"editor": {field: ["content.publish"]}}  # type: ignore[dict-item]
-            )

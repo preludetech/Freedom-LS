@@ -7,6 +7,7 @@ import pytest
 import time_machine
 from guardian.models import UserObjectPermission
 from guardian.shortcuts import get_objects_for_user, get_perms
+from pytest_django import DjangoCaptureOnCommitCallbacks
 from pytest_mock import MockerFixture
 
 from django.contrib.contenttypes.models import ContentType
@@ -53,6 +54,10 @@ from freedom_ls.role_based_permissions.utils import (
     sync_user_object_permissions,
 )
 from freedom_ls.tests.audit_assertions import assert_entry
+
+_JANUARY = datetime(2026, 1, 1, tzinfo=UTC)
+_MID_JANUARY = datetime(2026, 1, 15, tzinfo=UTC)
+_FEBRUARY = datetime(2026, 2, 1, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -208,42 +213,28 @@ class TestAssignObjectRole:
             user=user, content_type=ct, object_id=str(cohort.pk)
         ).exists()
 
-    @pytest.mark.django_db
-    def test_reassigning_active_role_updates_assigned_by(self) -> None:
-        """Re-assigning an already-active role updates the assigned_by field."""
-        user = UserFactory()
-        original_assigner = UserFactory()
-        new_assigner = UserFactory()
-        cohort = CohortFactory()
-
-        assignment = assign_object_role(
-            user, cohort, "cohort_admin", assigned_by=original_assigner
-        )
-        assert assignment.assigned_by == original_assigner
-
-        assignment = assign_object_role(
-            user, cohort, "cohort_admin", assigned_by=new_assigner
-        )
-        assert assignment.assigned_by == new_assigner
-
 
 class TestRemoveObjectRole:
     """Tests for deactivate_object_role."""
 
     @pytest.mark.django_db
     def test_deactivates_assignment_and_removes_guardian_permissions(self) -> None:
-        """Removing a role deactivates the assignment and removes guardian perms."""
+        """Removing a role deactivates the assignment, removes its guardian perms
+        and moves updated_at."""
         user = UserFactory()
         cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
+        with time_machine.travel(_JANUARY, tick=False):
+            assign_object_role(user, cohort, "cohort_admin")
 
-        deactivate_object_role(user, cohort, "cohort_admin")
+        with time_machine.travel(_FEBRUARY, tick=False):
+            deactivate_object_role(user, cohort, "cohort_admin")
 
         ct = ContentType.objects.get_for_model(cohort)
         assignment = ObjectRoleAssignment.objects.get(
             user=user, content_type=ct, object_id=str(cohort.pk), role="cohort_admin"
         )
         assert assignment.is_active is False
+        assert assignment.updated_at == _FEBRUARY
         assert get_perms(user, cohort) == []
 
     @pytest.mark.django_db
@@ -261,23 +252,6 @@ class TestRemoveObjectRole:
 
         perms = get_perms(user, cohort)
         assert "view_cohort" in perms
-
-    @pytest.mark.django_db
-    def test_removing_role_advances_updated_at(self) -> None:
-        """Removing a role is a write: the assignment's updated_at moves with it."""
-        user = UserFactory()
-        cohort = CohortFactory()
-        with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
-            assign_object_role(user, cohort, "cohort_admin")
-
-        with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
-            deactivate_object_role(user, cohort, "cohort_admin")
-
-        ct = ContentType.objects.get_for_model(cohort)
-        assignment = ObjectRoleAssignment.objects.get(
-            user=user, content_type=ct, object_id=str(cohort.pk), role="cohort_admin"
-        )
-        assert assignment.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
 
 
 class TestSyncUserObjectPermissions:
@@ -390,46 +364,18 @@ class TestSiteRoleFunctions:
     def test_remove_site_role_deactivates_assignment(
         self, mock_site_context: Site
     ) -> None:
-        """deactivate_site_role deactivates the assignment."""
+        """deactivate_site_role deactivates the assignment and moves updated_at."""
         user = UserFactory()
-        assign_site_role(user, "site_admin")
-        assign_site_role(UserFactory(), "site_admin")
-        deactivate_site_role(user, "site_admin")
-
-        assert not SiteRoleAssignment.objects.filter(
-            user=user, role="site_admin", is_active=True
-        ).exists()
-
-    @pytest.mark.django_db
-    def test_removing_site_role_advances_updated_at(
-        self, mock_site_context: Site
-    ) -> None:
-        """Removing a role is a write: the assignment's updated_at moves with it."""
-        user = UserFactory()
-        with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+        with time_machine.travel(_JANUARY, tick=False):
             assign_site_role(user, "site_admin")
             assign_site_role(UserFactory(), "site_admin")
 
-        with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
+        with time_machine.travel(_FEBRUARY, tick=False):
             deactivate_site_role(user, "site_admin")
 
         assignment = SiteRoleAssignment.objects.get(user=user, role="site_admin")
-        assert assignment.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
-
-    @pytest.mark.django_db
-    def test_reassigning_active_site_role_updates_assigned_by(
-        self, mock_site_context: Site
-    ) -> None:
-        """Re-assigning an already-active site role updates the assigned_by field."""
-        user = UserFactory()
-        original_assigner = UserFactory()
-        new_assigner = UserFactory()
-
-        assignment = assign_site_role(user, "site_admin", assigned_by=original_assigner)
-        assert assignment.assigned_by == original_assigner
-
-        assignment = assign_site_role(user, "site_admin", assigned_by=new_assigner)
-        assert assignment.assigned_by == new_assigner
+        assert assignment.is_active is False
+        assert assignment.updated_at == _FEBRUARY
 
     @pytest.mark.django_db
     def test_remove_site_role_preserves_other_active_roles(
@@ -461,6 +407,7 @@ class TestSiteRoleFunctions:
         """Removing the site's only active site_admin is refused and changes nothing."""
         user = UserFactory()
         assign_site_role(user, "site_admin")
+        entries_before = AuditLogEntry.unscoped.count()
 
         with pytest.raises(RoleChangeRefused) as exc_info:
             deactivate_site_role(user, "site_admin")
@@ -469,6 +416,7 @@ class TestSiteRoleFunctions:
         assert SiteRoleAssignment.objects.filter(
             user=user, role="site_admin", is_active=True
         ).exists()
+        assert AuditLogEntry.unscoped.count() == entries_before
 
     @pytest.mark.django_db
     def test_removing_site_admin_ignores_an_inactive_users_assignment(
@@ -550,29 +498,17 @@ class TestSystemRoleFunctions:
 
     @pytest.mark.django_db
     def test_remove_system_role_deactivates_assignment(self) -> None:
-        """deactivate_system_role deactivates the assignment."""
+        """deactivate_system_role deactivates the assignment and moves updated_at."""
         user = UserFactory()
-        assign_system_role(user, "system_admin")
-        deactivate_system_role(user, "system_admin")
-
-        assert not SystemRoleAssignment.objects.filter(
-            user=user, role="system_admin", is_active=True
-        ).exists()
-        assignment = SystemRoleAssignment.objects.get(user=user, role="system_admin")
-        assert assignment.is_active is False
-
-    @pytest.mark.django_db
-    def test_removing_system_role_advances_updated_at(self) -> None:
-        """Removing a role is a write: the assignment's updated_at moves with it."""
-        user = UserFactory()
-        with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+        with time_machine.travel(_JANUARY, tick=False):
             assign_system_role(user, "system_admin")
 
-        with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
+        with time_machine.travel(_FEBRUARY, tick=False):
             deactivate_system_role(user, "system_admin")
 
         assignment = SystemRoleAssignment.objects.get(user=user, role="system_admin")
-        assert assignment.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
+        assert assignment.is_active is False
+        assert assignment.updated_at == _FEBRUARY
 
 
 class TestSystemRoleAuditEntries:
@@ -614,20 +550,6 @@ class TestSystemRoleAuditEntries:
         assign_system_role(user, "system_admin", assigned_by=assigner)
 
         assert self._entries(user).count() == 1
-
-    @pytest.mark.django_db
-    def test_reactivating_writes_an_entry(self) -> None:
-        user = UserFactory()
-        assign_system_role(user, "system_admin")
-        deactivate_system_role(user, "system_admin")
-
-        assign_system_role(user, "system_admin")
-
-        assert list(self._entries(user).values_list("action", flat=True)) == [
-            "role.assigned",
-            "role.deactivated",
-            "role.assigned",
-        ]
 
     @pytest.mark.django_db
     def test_deactivating_writes_one_entry_by_the_deactivator(self) -> None:
@@ -882,44 +804,65 @@ class TestConvenienceRoleQueries:
         assert get_cohort_roles(user, cohort) == get_object_roles(user, cohort)
 
 
-_JANUARY = datetime(2026, 1, 1, tzinfo=UTC)
-_FEBRUARY = datetime(2026, 2, 1, tzinfo=UTC)
-
-
 class TestAssignedAt:
-    """assigned_at is the time of the grant that set assigned_by."""
+    """assigned_at is the time of the grant that set assigned_by, and the audit
+    log records each grant that changed the assignment."""
 
     @pytest.mark.django_db
-    def test_reactivating_an_object_assignment_moves_assigned_at(self) -> None:
+    def test_reactivating_an_object_assignment_moves_assigned_at_and_is_logged(
+        self,
+    ) -> None:
         user = UserFactory()
         cohort = CohortFactory()
         with time_machine.travel(_JANUARY, tick=False):
             assign_object_role(user, cohort, "cohort_admin")
-        deactivate_object_role(user, cohort, "cohort_admin")
+        with time_machine.travel(_MID_JANUARY, tick=False):
+            deactivate_object_role(user, cohort, "cohort_admin")
 
         with time_machine.travel(_FEBRUARY, tick=False):
             assignment = assign_object_role(user, cohort, "cohort_admin")
 
         assignment.refresh_from_db()
         assert assignment.assigned_at == _FEBRUARY
+        actions = list(
+            AuditLogEntry.unscoped.order_by("created_at").values_list(
+                "action", flat=True
+            )
+        )
+        assert actions == ["role.assigned", "role.deactivated", "role.assigned"]
 
     @pytest.mark.django_db
-    def test_changing_the_grantor_of_an_object_assignment_moves_assigned_at(
+    def test_a_new_grantor_of_an_object_assignment_is_recorded_and_logged(
         self,
     ) -> None:
+        """The re-grant moves "added by" to the new grantor, so the log says who."""
         user = UserFactory()
         cohort = CohortFactory()
+        first_grantor = UserFactory()
+        second_grantor = UserFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assign_object_role(user, cohort, "cohort_admin", UserFactory())
+            assignment = assign_object_role(user, cohort, "cohort_admin", first_grantor)
+        assert assignment.assigned_by == first_grantor
 
         with time_machine.travel(_FEBRUARY, tick=False):
-            assignment = assign_object_role(user, cohort, "cohort_admin", UserFactory())
+            assignment = assign_object_role(
+                user, cohort, "cohort_admin", second_grantor
+            )
 
+        assert assignment.assigned_by == second_grantor
         assignment.refresh_from_db()
         assert assignment.assigned_at == _FEBRUARY
+        actors = list(
+            AuditLogEntry.unscoped.filter(action="role.assigned")
+            .order_by("created_at")
+            .values_list("actor", flat=True)
+        )
+        assert actors == [first_grantor.pk, second_grantor.pk]
 
     @pytest.mark.django_db
-    def test_an_unchanged_object_assignment_keeps_assigned_at(self) -> None:
+    def test_an_unchanged_object_assignment_keeps_assigned_at_and_logs_nothing(
+        self,
+    ) -> None:
         user = UserFactory()
         cohort = CohortFactory()
         grantor = UserFactory()
@@ -931,6 +874,7 @@ class TestAssignedAt:
 
         assignment.refresh_from_db()
         assert assignment.assigned_at == _JANUARY
+        assert AuditLogEntry.unscoped.count() == 1
 
     @pytest.mark.django_db
     def test_reactivating_a_site_assignment_moves_assigned_at(
@@ -949,16 +893,20 @@ class TestAssignedAt:
         assert assignment.assigned_at == _FEBRUARY
 
     @pytest.mark.django_db
-    def test_changing_the_grantor_of_a_site_assignment_moves_assigned_at(
+    def test_a_new_grantor_of_a_site_assignment_is_recorded(
         self, mock_site_context: Site
     ) -> None:
         user = UserFactory()
+        first_grantor = UserFactory()
+        second_grantor = UserFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assign_site_role(user, "site_admin", UserFactory())
+            assignment = assign_site_role(user, "site_admin", first_grantor)
+        assert assignment.assigned_by == first_grantor
 
         with time_machine.travel(_FEBRUARY, tick=False):
-            assignment = assign_site_role(user, "site_admin", UserFactory())
+            assignment = assign_site_role(user, "site_admin", second_grantor)
 
+        assert assignment.assigned_by == second_grantor
         assignment.refresh_from_db()
         assert assignment.assigned_at == _FEBRUARY
 
@@ -978,11 +926,14 @@ class TestAssignedAt:
         assert assignment.assigned_at == _JANUARY
 
     @pytest.mark.django_db
-    def test_reactivating_a_system_assignment_keeps_assigned_at(self) -> None:
+    def test_reactivating_a_system_assignment_keeps_assigned_at_and_is_logged(
+        self,
+    ) -> None:
         user = UserFactory()
         with time_machine.travel(_JANUARY, tick=False):
             assign_system_role(user, "system_admin")
-        deactivate_system_role(user, "system_admin")
+        with time_machine.travel(_MID_JANUARY, tick=False):
+            deactivate_system_role(user, "system_admin")
 
         with time_machine.travel(_FEBRUARY, tick=False):
             assignment = assign_system_role(user, "system_admin")
@@ -990,6 +941,12 @@ class TestAssignedAt:
         assignment.refresh_from_db()
         assert assignment.is_active is True
         assert assignment.assigned_at == _JANUARY
+        actions = list(
+            AuditLogEntry.unscoped.order_by("created_at").values_list(
+                "action", flat=True
+            )
+        )
+        assert actions == ["role.assigned", "role.deactivated", "role.assigned"]
 
 
 def _change_then_fail(change: Callable[[], object]) -> None:
@@ -1050,54 +1007,6 @@ class TestRoleAuditEntries:
         entry = AuditLogEntry.unscoped.get()
         assert entry.organisation is None
         assert entry.details["scope"] == "Algebra"
-
-    def test_regranting_an_active_role_by_another_grantor_writes_a_second_grant(
-        self, mock_site_context: Site
-    ) -> None:
-        """The re-grant moves "added by" to the new grantor, so the log says who."""
-        cohort = CohortFactory()
-        user = UserFactory()
-        second_grantor = UserFactory()
-        assign_object_role(user, cohort, "cohort_admin", assigned_by=UserFactory())
-
-        assign_object_role(user, cohort, "cohort_admin", assigned_by=second_grantor)
-
-        actors = list(
-            AuditLogEntry.unscoped.filter(action="role.assigned")
-            .order_by("created_at")
-            .values_list("actor", flat=True)
-        )
-        assert actors[1:] == [second_grantor.pk]
-        assert len(actors) == 2
-
-    def test_regranting_an_active_role_by_the_same_grantor_writes_nothing(
-        self, mock_site_context: Site
-    ) -> None:
-        cohort = CohortFactory()
-        user = UserFactory()
-        grantor = UserFactory()
-        assign_object_role(user, cohort, "cohort_admin", assigned_by=grantor)
-
-        assign_object_role(user, cohort, "cohort_admin", assigned_by=grantor)
-
-        assert AuditLogEntry.unscoped.count() == 1
-
-    def test_reactivating_an_inactive_role_writes_an_entry(
-        self, mock_site_context: Site
-    ) -> None:
-        cohort = CohortFactory()
-        user = UserFactory()
-        assign_object_role(user, cohort, "cohort_admin")
-        deactivate_object_role(user, cohort, "cohort_admin")
-
-        assign_object_role(user, cohort, "cohort_admin")
-
-        actions = list(
-            AuditLogEntry.unscoped.order_by("created_at").values_list(
-                "action", flat=True
-            )
-        )
-        assert actions == ["role.assigned", "role.deactivated", "role.assigned"]
 
     def test_removing_an_object_role_writes_once_with_the_reason(
         self, mock_site_context: Site
@@ -1169,22 +1078,12 @@ class TestRoleAuditEntries:
 
         assert AuditLogEntry.unscoped.filter(action="role.deactivated").count() == 1
 
-    def test_a_refused_last_site_admin_removal_writes_nothing(
-        self, mock_site_context: Site
-    ) -> None:
-        user = UserFactory()
-        assign_site_role(user, "site_admin")
-        before = AuditLogEntry.unscoped.count()
-
-        with pytest.raises(RoleChangeRefused):
-            deactivate_site_role(user, "site_admin")
-
-        assert AuditLogEntry.unscoped.count() == before
-
-    @pytest.mark.django_db(transaction=True)
     @pytest.mark.parametrize("utility", ["assign_object", "assign_site"])
     def test_a_grant_rolled_back_by_the_caller_leaves_no_entry(
-        self, mock_site_context: Site, utility: str
+        self,
+        mock_site_context: Site,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+        utility: str,
     ) -> None:
         user = UserFactory()
         cohort = CohortFactory()
@@ -1195,15 +1094,20 @@ class TestRoleAuditEntries:
             else (lambda: assign_site_role(user, "site_admin"))
         )
 
-        with pytest.raises(RuntimeError):
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(RuntimeError),
+        ):
             _change_then_fail(change)
 
         assert AuditLogEntry.unscoped.count() == 0
 
-    @pytest.mark.django_db(transaction=True)
     @pytest.mark.parametrize("utility", ["remove_object", "remove_site"])
     def test_a_removal_rolled_back_by_the_caller_leaves_no_new_entry(
-        self, mock_site_context: Site, utility: str
+        self,
+        mock_site_context: Site,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+        utility: str,
     ) -> None:
         user = UserFactory()
         cohort = CohortFactory()
@@ -1218,7 +1122,10 @@ class TestRoleAuditEntries:
             else (lambda: deactivate_site_role(user, "site_admin"))
         )
 
-        with pytest.raises(RuntimeError):
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(RuntimeError),
+        ):
             _change_then_fail(change)
 
         assert AuditLogEntry.unscoped.count() == before
