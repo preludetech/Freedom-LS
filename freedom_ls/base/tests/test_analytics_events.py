@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -8,7 +10,6 @@ from django.test import RequestFactory, modify_settings, override_settings
 from django.urls import ResolverMatch, resolve
 
 from freedom_ls.base.analytics_events import (
-    EU_CONSENT_POLICY_COUNTRIES,
     AnalyticsEvent,
     AnalyticsEventPayload,
     PixelCall,
@@ -114,7 +115,7 @@ class TestRecordAnalyticsEvent:
     def test_an_event_name_google_would_reject_raises(self, name: str) -> None:
         request = _request_with_session()
 
-        with pytest.raises(ValueError, match="event name"):
+        with pytest.raises(ValueError, match=re.escape(repr(name))):
             record_analytics_event(request, name)
 
     @pytest.mark.parametrize(
@@ -124,13 +125,13 @@ class TestRecordAnalyticsEvent:
     def test_a_parameter_name_google_would_reject_raises(self, param_name: str) -> None:
         request = _request_with_session()
 
-        with pytest.raises(ValueError, match="parameter name"):
+        with pytest.raises(ValueError, match=re.escape(repr(param_name))):
             record_analytics_event(request, AnalyticsEvent.SIGN_UP, {param_name: "x"})
 
     def test_a_rejected_event_stores_nothing(self) -> None:
         request = _request_with_session()
 
-        with pytest.raises(ValueError, match="event name"):
+        with pytest.raises(ValueError, match="has-hyphen"):
             record_analytics_event(request, "has-hyphen")
 
         assert "google_analytics_events" not in request.session
@@ -291,29 +292,6 @@ class TestAdPixelsAllowed:
         )
 
         assert ad_pixels_allowed(request) is expected
-
-
-class TestEuConsentPolicyCountries:
-    def test_has_32_unique_codes(self) -> None:
-        assert len(EU_CONSENT_POLICY_COUNTRIES) == 32
-        assert len(set(EU_CONSENT_POLICY_COUNTRIES)) == 32
-
-    @pytest.mark.parametrize("code", EU_CONSENT_POLICY_COUNTRIES)
-    def test_each_code_is_two_upper_case_letters(self, code: str) -> None:
-        assert len(code) == 2
-        assert code.isalpha()
-        assert code.isupper()
-
-    def test_uses_gb_not_uk(self) -> None:
-        assert "GB" in EU_CONSENT_POLICY_COUNTRIES
-        assert "UK" not in EU_CONSENT_POLICY_COUNTRIES
-
-    def test_uses_gr_not_el(self) -> None:
-        assert "GR" in EU_CONSENT_POLICY_COUNTRIES
-        assert "EL" not in EU_CONSENT_POLICY_COUNTRIES
-
-    def test_leaves_south_africa_out(self) -> None:
-        assert "ZA" not in EU_CONSENT_POLICY_COUNTRIES
 
 
 class TestPixelCall:

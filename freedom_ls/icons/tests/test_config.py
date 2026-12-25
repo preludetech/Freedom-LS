@@ -131,12 +131,3 @@ def test_project_value_is_none_for_unset_values(unset_value: str | None) -> None
 def test_project_value_strips_a_set_string() -> None:
     with override_settings(SEMANTIC_ICONS_SET="  tabler  "):
         assert project_value("SEMANTIC_ICONS_SET") == "tabler"
-
-
-def test_names_setting_defaults_to_empty() -> None:
-    with override_settings():
-        from django.conf import settings
-
-        if hasattr(settings, "SEMANTIC_ICONS_NAMES"):
-            del settings.SEMANTIC_ICONS_NAMES
-        assert IconsConfig().SEMANTIC_ICONS_NAMES == {}

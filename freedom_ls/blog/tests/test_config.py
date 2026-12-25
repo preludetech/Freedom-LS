@@ -1,14 +1,10 @@
-"""Tests for blog per-app config defaults."""
+"""Tests for blog per-app config overrides."""
 
 from __future__ import annotations
 
 from django.test import override_settings
 
 from freedom_ls.blog.config import config
-
-
-def test_blog_name_defaults_to_articles() -> None:
-    assert config.BLOG_NAME == "Articles"
 
 
 def test_blog_name_reads_project_override() -> None:

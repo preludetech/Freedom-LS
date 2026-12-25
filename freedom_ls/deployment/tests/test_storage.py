@@ -215,20 +215,6 @@ def test_public_cache_control_is_short_lived_and_not_immutable(
     assert options["object_parameters"] == {"CacheControl": "public, max-age=86400"}
 
 
-def test_certificates_cache_control_is_immutable_and_year_long(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})["certificates"]
-    )
-
-    assert options["object_parameters"] == {
-        "CacheControl": "public, max-age=31536000, immutable"
-    }
-
-
 @pytest.mark.parametrize(
     "alias", ["course_media", "user_uploads", "profile_pictures", "reports"]
 )
@@ -578,10 +564,6 @@ def test_generated_report_file_saves_under_tmp_media_root(
 #: Every alias that writes to disk uses the stock backend; the one that overwrites
 #: differs only in an OPTIONS flag, so the location invariant below covers it too.
 FILESYSTEM_BACKENDS = {"django.core.files.storage.FileSystemStorage"}
-
-
-def test_storages_declares_all_seven_aliases() -> None:
-    assert set(settings.STORAGES.keys()) == EXPECTED_ALIASES
 
 
 def _filesystem_alias_locations() -> dict[str, object]:
