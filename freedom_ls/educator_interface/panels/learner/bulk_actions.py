@@ -92,6 +92,11 @@ from freedom_ls.learner_progress.queries import (
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
+    "FINISHED_SKIP_REASON",
+    "INACTIVE_SKIP_REASON",
+    "NOT_REGISTERED_SKIP_REASON",
+    "NO_DEADLINE_SKIP_REASON",
+    "OWN_LEARNER_SKIP_REASON",
     "AddToCohortBulkAction",
     "CohortMembershipBulkAction",
     "CourseRegistrationBulkAction",
@@ -105,6 +110,14 @@ __all__ = [
     "RemoveFromCohortBulkAction",
     "ResendSetupEmailBulkAction",
 ]
+
+
+#: Why a deadline extension skips a learner: each follows "is" or "was".
+INACTIVE_SKIP_REASON = "inactive"
+OWN_LEARNER_SKIP_REASON = "your own learner"
+NOT_REGISTERED_SKIP_REASON = "not registered for this course"
+FINISHED_SKIP_REASON = "already finished with this course"
+NO_DEADLINE_SKIP_REASON = "without a deadline to extend"
 
 
 class LearnerBulkAction(EducatorBulkAction):
@@ -594,16 +607,16 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
         completed: dict[UUID, set[UUID]],
     ) -> str | None:
         if not learner.is_active:
-            return "inactive"
+            return INACTIVE_SKIP_REASON
         if learner.user_id == actor_id:
-            return "your own learner"
+            return OWN_LEARNER_SKIP_REASON
         if record is None or record.learner_id != learner.pk:
-            return "not registered for this course"
+            return NOT_REGISTERED_SKIP_REASON
         registration = record.learner_registration or record.cohort_registration
         if registration is None or not registration.is_active:
-            return "inactive"
+            return INACTIVE_SKIP_REASON
         if record.completed_time is not None:
-            return "already finished with this course"
+            return FINISHED_SKIP_REASON
         resolved = deadlines[record.pk]
         has_deadline = resolved.time_limit.due_at is not None or (
             whole_course
@@ -613,7 +626,7 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
                 for item_id, item in resolved.items.items()
             )
         )
-        return None if has_deadline else "without a deadline to extend"
+        return None if has_deadline else NO_DEADLINE_SKIP_REASON
 
     def skip_reason(self, obj: Model, cleaned_data: dict[str, object]) -> str | None:
         return self.skip_reasons.get(obj.pk)

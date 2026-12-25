@@ -118,6 +118,10 @@ __all__ = [
     "ASK_SITE_ADMIN",
     "ASK_SUPERUSER",
     "LEARNER_ALREADY_CHANGED_MESSAGE",
+    "NOT_A_MEMBER_MESSAGE",
+    "NO_COHORT_TO_ADD_MESSAGE",
+    "NO_COHORT_TO_MOVE_MESSAGE",
+    "NO_COURSE_TO_REGISTER_MESSAGE",
     "SETUP_EMAIL_SENT_RECENTLY_MESSAGE",
     "AddLearnerAction",
     "AddToCohortAction",
@@ -153,6 +157,18 @@ SETUP_EMAIL_SENT_RECENTLY_MESSAGE = (
 )
 ACCOUNT_ALREADY_SET_UP_MESSAGE = (
     "Nothing was sent. {name} has signed in or set a password since this page loaded."
+)
+
+NOT_A_MEMBER_MESSAGE = (
+    "Nothing changed. {name} is no longer a member of {cohort}, "
+    "so they cannot be moved from it."
+)
+NO_COHORT_TO_ADD_MESSAGE = (
+    "{name} is already in every active cohort you can add learners to."
+)
+NO_COHORT_TO_MOVE_MESSAGE = "There is no other active cohort you can move {name} to."
+NO_COURSE_TO_REGISTER_MESSAGE = (
+    "There is no course {name} can be registered for right now."
 )
 
 #: Who a refused account change sends the viewer to.
@@ -486,7 +502,7 @@ class RegisterLearnerForCourseAction(FormPanelAction):
         return _empty_message(
             form,
             "course",
-            f"There is no course {name} can be registered for right now.",
+            NO_COURSE_TO_REGISTER_MESSAGE.format(name=name),
         )
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
@@ -685,6 +701,7 @@ class MoveToCohortAction(MembershipAction):
 
     label = "Move to another cohort"
     action_name = "move"
+    blocked_phrase = "move learners into or out of it"
     capability = "freedom_ls_learner_management.delete_cohortmembership"
     template_name = "educator_interface/modal/move_confirmation.html"
 
@@ -710,8 +727,7 @@ class MoveToCohortAction(MembershipAction):
         return refusal_response(
             ctx,
             title=f"{name} is no longer in {source}",
-            message=f"Nothing changed. {name} is no longer a member of {source}, "
-            "so they cannot be moved from it.",
+            message=NOT_A_MEMBER_MESSAGE.format(name=name, cohort=source),
         )
 
     def _is_member(self, learner: Learner, source: Cohort) -> bool:
@@ -731,8 +747,7 @@ class MoveToCohortAction(MembershipAction):
             context.update(
                 {
                     "form_title": f"Move {name} from {source}",
-                    "empty_message": "There is no other active cohort you can "
-                    f"move {name} to.",
+                    "empty_message": NO_COHORT_TO_MOVE_MESSAGE.format(name=name),
                 }
             )
             return context
@@ -792,9 +807,7 @@ class MoveToCohortAction(MembershipAction):
             return denied_response(ctx, self)
         for cohort in (source, destination):
             if not cohort.is_active:
-                return inactive_cohort_response(
-                    ctx, cohort, "move learners into or out of it"
-                )
+                return inactive_cohort_response(ctx, cohort, self.blocked_phrase)
         try:
             move_between_cohorts(
                 learner, source, destination, actor=cast("User", ctx.request.user)
@@ -856,7 +869,7 @@ class AddToCohortAction(FormPanelAction):
         return _empty_message(
             form,
             "cohort",
-            f"{name} is already in every active cohort you can add learners to.",
+            NO_COHORT_TO_ADD_MESSAGE.format(name=name),
         )
 
     def form_invalid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:

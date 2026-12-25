@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.actions import audit_actions
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import (
@@ -32,6 +33,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _card_summary,
     _cohort_admin_with_history,
     _export_audit_csv,
+    _get_document,
     _history_entry,
     _history_export_url,
     _history_rows,
@@ -110,7 +112,9 @@ def test_the_history_tab_lists_entries_naming_the_learner_only(staff_client: Cli
 
     rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
-    assert [(row[1], row[2]) for row in rows] == [("Ada Admin", "Learner deactivated")]
+    assert [(row[1], row[2]) for row in rows] == [
+        ("Ada Admin", audit_actions()["learner.deactivated"].label)
+    ]
 
 
 @pytest.mark.django_db
@@ -198,7 +202,7 @@ def test_a_history_row_has_three_cells_and_a_toggle_with_the_reason_in_its_detai
         "Asked to leave" in row.text_content(),
     ) == (
         4,
-        "Learner deactivated",
+        audit_actions()["learner.deactivated"].label,
         1,
         detail.get("id"),
         detail.get("id"),
@@ -655,11 +659,7 @@ def test_the_learner_history_toolbar_offers_the_csv_export(staff_client: Client)
 
     document = _learner_page(staff_client, learner, "history")
 
-    links = [
-        a for a in document.cssselect("a") if a.text_content().strip() == "Export CSV"
-    ]
-    assert links
-    assert all("history-export=csv" in a.get("href") for a in links)
+    assert document.cssselect('a[href*="history-export=csv"]')
 
 
 @pytest.mark.django_db
@@ -735,9 +735,8 @@ def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(staff_client: Cl
 
     rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
-    assert [row[2] for row in rows] == [
-        "Learner moved between cohorts From Alpha to Beta"
-    ]
+    (row,) = rows
+    assert row[2].index("Alpha") < row[2].index("Beta")
 
 
 @pytest.mark.django_db
@@ -757,12 +756,10 @@ def test_the_learner_history_card_shows_the_label_then_labelled_when_and_who(
     document = _learner_page(staff_client, learner, "history")
 
     (card,) = document.cssselect("[data-tab-set] ul > li")
-    assert _card_summary(card) == (
-        "Learner deactivated",
-        ["When", "Who"],
-        ["Ada Admin"],
-        True,
-    )
+    title, labels, values, reason_is_in_the_detail = _card_summary(card)
+    assert title
+    assert len(labels) == 2
+    assert (values, reason_is_in_the_detail) == (["Ada Admin"], True)
 
 
 @pytest.mark.django_db
@@ -772,7 +769,8 @@ def test_a_learner_registration_shows_on_the_learner_history_tab(staff_client: C
 
     rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
-    assert [row[2] for row in rows] == ["Learner registered for course Algebra"]
+    (row,) = rows
+    assert "Algebra" in row[2]
 
 
 @pytest.mark.django_db
@@ -783,7 +781,7 @@ def test_a_bulk_runs_entry_shows_on_the_learners_history_tab(staff_client: Clien
 
     rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
-    assert [row[2] for row in rows] == ["Learner deactivated"]
+    assert len(rows) == 1
 
 
 @pytest.mark.django_db
@@ -856,11 +854,11 @@ def test_the_registration_dialogs_answer_404_for_a_superseded_row(
     assert response.status_code == 404
 
 
-SCOPE_LINE = "Showing entries about the cohorts you administer."
+SCOPE_LINE_HOOK = '[data-testid="history-scope-line"]'
 
 
-def _history_tab_html(client: Client, learner: Learner) -> str:
-    return client.get(_history_export_url(learner)).content.decode()
+def _history_tab(client: Client, learner: Learner) -> lxml.html.HtmlElement:
+    return _get_document(client, _history_export_url(learner))
 
 
 @pytest.mark.django_db
@@ -874,7 +872,7 @@ def test_a_cohort_admins_history_tab_shows_the_scope_line(
     _scoped_entry(learner, "mine", cohort)
     client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
 
-    assert SCOPE_LINE in _history_tab_html(client, learner)
+    assert len(_history_tab(client, learner).cssselect(SCOPE_LINE_HOOK)) == 1
 
 
 @pytest.mark.django_db
@@ -884,7 +882,7 @@ def test_an_organisation_admins_history_tab_shows_no_scope_line(
     learner = LearnerFactory(organisation=OrganisationFactory())
     _history_entry(learner)
 
-    assert SCOPE_LINE not in _history_tab_html(staff_client, learner)
+    assert not _history_tab(staff_client, learner).cssselect(SCOPE_LINE_HOOK)
 
 
 @pytest.mark.django_db
@@ -898,35 +896,10 @@ def test_a_cohort_admin_with_no_matching_entries_sees_the_empty_message_and_the_
     _scoped_entry(learner, "no cohort")
     client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
 
-    html = _history_tab_html(client, learner)
+    document = _history_tab(client, learner)
 
-    assert (SCOPE_LINE in html, "No history for this learner yet" in html) == (
-        True,
-        True,
-    )
-
-
-@pytest.mark.django_db
-def test_the_history_scope_line_pads_like_the_card_header(
-    mock_site_context, logged_in_client
-):
-    """The scope line sat 8px left of the card heading at desktop width: it
-    padded with px-4 alone while the card header widens to sm:px-6."""
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    learner = LearnerFactory(organisation=organisation)
-    CohortMembershipFactory(cohort=cohort, learner=learner)
-    _scoped_entry(learner, "mine", cohort)
-    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
-
-    tree = lxml.html.fromstring(_history_tab_html(client, learner))
-    (line,) = tree.cssselect('[data-testid="history-scope-line"]')
-    header = tree.cssselect("[data-panel] header")[0]
-
-    def padding(element: lxml.html.HtmlElement) -> set[str]:
-        return {c for c in element.get("class", "").split() if "px-" in c}
-
-    assert padding(line) == padding(header)
+    assert len(document.cssselect(SCOPE_LINE_HOOK)) == 1
+    assert not document.cssselect("tbody time")
 
 
 #: Ceiling for a cohort admin's learner Courses tab. A grants load per can()

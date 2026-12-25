@@ -68,6 +68,7 @@ __all__ = [
     "ALREADY_DEACTIVATED_TITLE",
     "ALREADY_REACTIVATED_MESSAGE",
     "ALREADY_REACTIVATED_TITLE",
+    "ALREADY_RESTARTED_MESSAGE",
     "CHANGE_COHORT_REGISTRATION",
     "CHANGE_LEARNER_REGISTRATION",
     "KEEPING_NAMES_SHOWN",
@@ -97,6 +98,7 @@ ALREADY_DEACTIVATED_MESSAGE = (
 ALREADY_REACTIVATED_MESSAGE = (
     "Someone else already reactivated this registration, so nothing was changed."
 )
+ALREADY_RESTARTED_MESSAGE = "This course was already restarted."
 
 
 def _refuse_already_deactivated(
@@ -444,7 +446,7 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
 
     def _refuse_already_restarted(self, ctx: PanelContext) -> HttpResponse:
         return self.refuse(
-            ctx, "This course was already restarted.", title="Course already restarted"
+            ctx, ALREADY_RESTARTED_MESSAGE, title="Course already restarted"
         )
 
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:

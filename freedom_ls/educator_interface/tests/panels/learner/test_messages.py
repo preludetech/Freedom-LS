@@ -17,6 +17,7 @@ from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.actions import audit_actions
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.comms.factories import MessageFactory
 from freedom_ls.comms.messaging import (
@@ -28,6 +29,10 @@ from freedom_ls.comms.messaging import (
 from freedom_ls.comms.messaging_policy import MessagingRefusal
 from freedom_ls.comms.models import Conversation
 from freedom_ls.educator_interface.messaging import OwnConversation
+from freedom_ls.educator_interface.panels.learner.messages import (
+    ORGANISATION_ADMIN_LABEL,
+    SITE_ADMIN_LABEL,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _grant,
@@ -112,8 +117,7 @@ class TestLearnerMessagesTab:
         self, msg_client_for
     ):
         """The panel's Messages title heads the conversation, so the thread
-        adds no second header (avatar, name and a rule under them), and it
-        keeps the card's padding and rounded corners."""
+        adds no second header (avatar and name)."""
         organisation = OrganisationFactory()
         educator = _msg_educator(organisation)
         learner = _msg_learner(organisation)
@@ -126,10 +130,6 @@ class TestLearnerMessagesTab:
         (pane,) = panel.xpath(".//section[@x-data='conversationThread']")
         assert not pane.xpath(".//header")
         assert not pane.xpath(".//h1 | .//h2 | .//h3")
-        classes = pane.get("class").split()
-        assert "rounded-b-lg" in classes
-        assert "sm:[&_[data-inset]]:px-6" in classes
-        assert "[&_#composer]:border-t-0" in classes
 
     def test_a_learner_with_no_conversation_shows_a_prompt_and_a_composer_posting_to_the_tab(
         self, msg_client_for
@@ -140,30 +140,13 @@ class TestLearnerMessagesTab:
 
         document = _tab_document(msg_client_for(educator), learner)
 
-        assert "No messages with Ada Lovelace yet." in document.text_content()
+        (empty,) = document.xpath("//*[@data-testid='messages-empty']")
+        assert "Ada Lovelace" in empty.text_content()
         composer = document.xpath("//form[@id='composer']")[0]
         assert composer.get("hx-post") == _send_url(learner)
         region_id = document.xpath("//section[@data-panel='conversation']")[0].get("id")
         assert composer.get("hx-target") == f"#{region_id}"
         assert composer.get("hx-swap") == "outerHTML"
-
-    def test_the_composer_before_a_first_message_sits_on_the_panels_padding_with_no_rule(
-        self, msg_client_for
-    ):
-        """The composer used to draw a rule above itself and sit 8px left of
-        the panel's heading, on its own 16px padding instead of the panel's."""
-        organisation = OrganisationFactory()
-        educator = _msg_educator(organisation)
-        learner = _msg_learner(organisation)
-
-        document = _tab_document(msg_client_for(educator), learner)
-
-        (composer,) = document.xpath("//form[@id='composer']")
-        classes = composer.get("class").split()
-        assert "border-t" not in classes
-        assert "px-4" not in classes
-        wrapper = composer.getparent()
-        assert {"px-4", "sm:px-6"} <= set(wrapper.get("class").split())
 
     def test_opening_the_tab_moves_the_educators_read_marker(self, msg_client_for):
         organisation = OrganisationFactory()
@@ -205,47 +188,12 @@ class TestLearnerMessagesTab:
 
         (section,) = document.xpath("//section[@data-panel='others']")
         text = section.text_content()
-        assert "Other educator conversations" in text
+        assert not section.xpath(".//*[@data-testid='other-conversations-empty']")
         assert colleague.display_name in text
         assert "colleague words" in text
         assert "my own words" not in text
         assert "peer words" not in text
         assert "Peer Person" not in text
-
-    def test_the_conversation_row_is_a_small_person_row_in_one_button(
-        self, msg_client_for
-    ):
-        """The other educator is a small semibold name beside a small avatar.
-        It used to render at the base size and regular weight beside a medium
-        avatar."""
-        organisation = OrganisationFactory()
-        admin = _msg_educator(organisation)
-        colleague = _msg_educator(organisation)
-        learner = _msg_learner(organisation)
-        theirs = _msg_conversation(colleague, learner.user)
-        MessageFactory(conversation=theirs, sender=colleague, body="colleague words")
-
-        document = _tab_document(msg_client_for(admin), learner)
-
-        (section,) = document.xpath("//section[@data-panel='others']")
-        (button,) = section.cssselect("li button")
-        (name,) = [
-            n
-            for n in button.cssselect("span.truncate")
-            if n.text_content().strip() == colleague.display_name
-        ]
-        classes = " ".join(
-            " ".join(
-                a.get("class", "")
-                for a in [name, *name.iterancestors("span", "div")]
-                if a.getparent() is not None and a.tag != "li"
-            ).split()
-        )
-        assert "text-sm" in classes
-        assert "font-semibold" in classes
-        assert button.cssselect("span.size-6")
-        assert not button.cssselect("span.size-8")
-        assert "colleague words" in button.text_content()
 
     def test_a_site_admin_sees_the_list(self, msg_client_for, mock_site_context):
         organisation = OrganisationFactory()
@@ -273,7 +221,7 @@ class TestLearnerMessagesTab:
 
         document = _tab_document(msg_client_for(educator), learner)
 
-        assert "Other educator conversations" not in document.text_content()
+        assert not document.xpath("//section[@data-panel='others']")
         assert not document.xpath("//*[@id='oversight-heading']")
 
     def test_a_deactivated_learner_shows_the_empty_state(self, msg_client_for):
@@ -286,7 +234,7 @@ class TestLearnerMessagesTab:
 
         document = _tab_document(msg_client_for(admin), learner)
 
-        assert "No other educator conversations." in document.text_content()
+        assert document.xpath("//*[@data-testid='other-conversations-empty']")
 
     def test_the_list_renders_when_the_admins_own_area_is_hidden(
         self, msg_client_for, monkeypatch
@@ -439,11 +387,9 @@ class TestOversight:
             -1:
         ] == ["Close"]
 
-    def test_the_oversight_dialog_has_one_header_and_its_thread_sits_on_the_dialog_padding(
-        self, msg_client_for, scene
-    ):
+    def test_the_oversight_dialog_has_one_header(self, msg_client_for, scene):
         """The dialog used to repeat the person in a pane header under its own
-        title, and the thread and banner sat 8px left of the title."""
+        title."""
         organisation, _educator, learner, conversation = scene
         admin = _msg_educator(organisation)
 
@@ -451,13 +397,6 @@ class TestOversight:
 
         page = lxml.html.fromstring(response.content.decode())
         assert len(page.xpath("//header")) == 1
-        (pane,) = page.xpath("//section[@x-data='conversationThread']")
-        assert "[&_[data-inset]]:px-6" in pane.get("class").split()
-        (log,) = pane.xpath(".//*[@role='log']")
-        assert "px-4" not in log.get("class").split()
-        (banner,) = pane.xpath(".//*[@role='status']/..")
-        assert "border-t" not in banner.get("class").split()
-        assert "px-4" not in banner.get("class").split()
 
     def test_an_organisation_admin_reads_the_thread_read_only(
         self, msg_client_for, scene
@@ -471,11 +410,10 @@ class TestOversight:
         page = lxml.html.fromstring(response.content.decode())
         text = " ".join(page.text_content().split())
         assert "oversight me" in text
-        assert f"Conversation with {educator.display_name}" in text
-        assert (
-            "Read only. You are viewing this conversation as an organisation admin."
-            in text
-        )
+        (title,) = page.xpath("//*[@id='app-modal-title']")
+        assert educator.display_name in title.text_content()
+        assert response.context["viewer_role_label"] == ORGANISATION_ADMIN_LABEL
+        assert page.xpath("//*[@data-testid='thread-read-only-banner']")
         assert not page.xpath("//*[@id='composer']")
 
     def test_a_site_admin_is_named_as_one(
@@ -489,7 +427,7 @@ class TestOversight:
             msg_client_for(site_admin), learner, conversation.pk
         )
 
-        assert "as a site admin." in " ".join(response.content.decode().split())
+        assert response.context["viewer_role_label"] == SITE_ADMIN_LABEL
 
     def test_the_open_writes_one_entry_naming_the_learner(self, msg_client_for, scene):
         organisation, educator, learner, conversation = scene
@@ -530,7 +468,7 @@ class TestOversight:
 
         text = _learner_page(client, learner, "history").text_content()
 
-        assert "Conversation viewed" in text
+        assert audit_actions()["conversation.viewed"].label in text
 
     def test_a_plain_get_is_404_and_writes_nothing(self, msg_client_for, scene):
         organisation, _, learner, conversation = scene

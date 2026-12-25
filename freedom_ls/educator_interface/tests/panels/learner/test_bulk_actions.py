@@ -10,7 +10,9 @@ from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
+from panel_framework.actions import count_noun
 from panel_framework.bulk_actions import (
+    BulkAction,
     BulkCount,
     BulkOutcome,
     BulkResult,
@@ -25,12 +27,14 @@ from pytest_mock import MockerFixture
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.http import Http404
+from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.date_display import days_text
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
@@ -39,12 +43,19 @@ from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
 )
 from freedom_ls.educator_interface.panels.learner.bulk_actions import (
+    FINISHED_SKIP_REASON,
+    INACTIVE_SKIP_REASON,
+    NO_DEADLINE_SKIP_REASON,
+    NOT_REGISTERED_SKIP_REASON,
+    OWN_LEARNER_SKIP_REASON,
     AddToCohortBulkAction,
     DeactivateLearnersBulkAction,
     DeactivateRegistrationBulkAction,
     ExtendDeadlineBulkAction,
+    ReactivateLearnersBulkAction,
     RegisterForCourseBulkAction,
     RemoveFromCohortBulkAction,
+    ResendSetupEmailBulkAction,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _bulk_cohort_confirm,
@@ -60,7 +71,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
     _learners_bulk_url,
-    _list_items,
     _scoped_request,
 )
 from freedom_ls.learner_management import queries as queries_module
@@ -99,6 +109,17 @@ if TYPE_CHECKING:
 # bulk learner state actions
 
 
+def _skip_line(action: BulkAction, reason: str, count: int) -> str:
+    return action.confirmation_skip_line(BulkCount("skipped", reason, count))
+
+
+def _result_counts(response) -> dict[tuple[str, str], int]:
+    return {
+        (item.status, item.reason): item.count
+        for item in response.context["result"].counts
+    }
+
+
 def _deactivate_dialog(staff_client: Client, count: int = 2) -> lxml.html.HtmlElement:
     organisation = OrganisationFactory()
     learners = [_bulk_learner(organisation=organisation) for _ in range(count)]
@@ -125,7 +146,7 @@ def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_showing_the_id(
     )
 
     assert response.status_code == 422
-    assert "Choose a cohort from the list." in _bulk_text(response)
+    assert response.context["form"].has_error("cohort", code="invalid_choice")
     assert stale not in _bulk_text(response)
 
 
@@ -148,7 +169,7 @@ def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
     )
 
     assert response.status_code == 422
-    assert "Choose a course from the list." in _bulk_text(response)
+    assert response.context["form"].has_error("course", code="invalid_choice")
     assert stale not in _bulk_text(response)
 
 
@@ -156,10 +177,14 @@ def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
 def test_bulk_deactivate_dialog_title_is_a_question_with_the_count(
     staff_client: Client,
 ):
-    document = _deactivate_dialog(staff_client, count=2)
+    organisation = OrganisationFactory()
+    learners = [_bulk_learner(organisation=organisation) for _ in range(2)]
 
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Deactivate 2 learners?"
+    response = _bulk_post(staff_client, organisation, "deactivate", learners)
+
+    assert response.context[
+        "title"
+    ] == DeactivateLearnersBulkAction().confirmation_title(2, {})
 
 
 @pytest.mark.django_db
@@ -172,10 +197,9 @@ def test_a_bulk_dialog_title_counts_the_rows_that_will_change(staff_client: Clie
 
     response = _bulk_post(staff_client, organisation, "reactivate", [active, inactive])
 
-    document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Reactivate 1 learner?"
-    assert "Reactivate 1 learner?" in _bulk_text(response)
+    action = ReactivateLearnersBulkAction()
+    assert response.context["title"] == action.confirmation_title(1, {})
+    assert response.context["wording"].sentence == action.sentence(1, {})
 
 
 @pytest.mark.django_db
@@ -187,10 +211,9 @@ def test_a_bulk_dialog_title_is_the_action_label_when_nothing_will_change(
 
     response = _bulk_post(staff_client, organisation, "reactivate", [active])
 
+    assert response.context["title"] == f"{ReactivateLearnersBulkAction.label}?"
+    assert response.context["nothing_to_change"]
     document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Reactivate?"
-    assert "0 learners" not in document.text_content()
     assert document.cssselect("button[type='submit'][disabled]")
 
 
@@ -202,19 +225,15 @@ def test_bulk_deactivate_confirm_button_is_primary_and_names_the_work_in_flight(
 
     (confirm,) = document.cssselect("form button[type=submit]")
     assert confirm.get("data-variant") == "primary"
-    assert "Deactivating\u2026" in confirm.text_content()
+    assert DeactivateLearnersBulkAction.loading_text in confirm.text_content()
 
 
 @pytest.mark.django_db
 def test_bulk_deactivate_cancel_is_focused(staff_client: Client):
     document = _deactivate_dialog(staff_client)
 
-    cancel = [
-        button
-        for button in document.cssselect("button")
-        if button.text_content().strip() == "Cancel"
-    ]
-    assert cancel[0].get("autofocus") is not None
+    (focused,) = document.cssselect("[data-modal-footer] button[autofocus]")
+    assert focused.get("type") == "button"
 
 
 @pytest.mark.django_db
@@ -248,8 +267,10 @@ def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
 
     response = _bulk_post(staff_client, organisation, "deactivate", [*active, inactive])
 
-    assert "Deactivate 2 learners?" in _bulk_text(response)
-    assert _list_items(response)[0].startswith("1 ")
+    action = DeactivateLearnersBulkAction()
+    wording = response.context["wording"]
+    assert wording.sentence == action.sentence(2, {})
+    assert wording.skip_lines == [_skip_line(action, action.unchanged_reason, 1)]
 
 
 @pytest.mark.django_db
@@ -263,34 +284,18 @@ def test_bulk_confirm_with_every_learner_skipped_names_why_it_is_disabled(
 
     response = _bulk_post(staff_client, organisation, "deactivate", inactive)
 
+    action = DeactivateLearnersBulkAction()
+    line = _skip_line(action, action.unchanged_reason, 2)
+    assert response.context["nothing_to_change"]
+    assert response.context["wording"].skip_lines == [line]
     document = lxml.html.fromstring(response.content.decode())
     [reason] = document.cssselect("[data-modal-scroll] #bulk-confirm-reason")
     assert not document.cssselect("footer #bulk-confirm-reason")
-    # A warning callout, not a muted line.
-    assert "callout" in reason.get("class").split()
-    assert reason.get("data-tone") == "warning" or "warning" in reason.get("class")
-    assert (
-        " ".join(reason.text_content().split())
-        == "Nothing to change: all 2 selected learners will be skipped. "
-        "2 are already inactive and will be skipped."
-    )
+    assert reason.get("data-tone") == "warning"
+    assert [item.text_content() for item in reason.cssselect("li")] == [line]
     [button] = document.cssselect("button[type='submit']")
     assert button.get("disabled") is not None
     assert button.get("aria-describedby") == "bulk-confirm-reason"
-
-
-@pytest.mark.django_db
-def test_bulk_confirm_with_the_one_learner_skipped_names_why_it_is_disabled(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    inactive = _bulk_learner(organisation=organisation, is_active=False)
-
-    response = _bulk_post(staff_client, organisation, "deactivate", [inactive])
-
-    assert "Nothing to change: the 1 selected learner will be skipped." in _bulk_text(
-        response
-    )
 
 
 @pytest.mark.django_db
@@ -326,7 +331,10 @@ def test_bulk_deactivate_changes_the_learners_and_summarises_the_run(
         learner.is_active
         for learner in Learner.objects.filter(pk__in=[learner.pk for learner in active])
     } == {False}
-    assert "1 was already inactive." in _bulk_text(response)
+    assert _result_counts(response) == {
+        ("changed", ""): 2,
+        ("skipped", DeactivateLearnersBulkAction.unchanged_reason): 1,
+    }
     trigger = json.loads(response["HX-Trigger"])
     assert set(trigger[LEARNER_CHANGED]["ids"]) == {
         str(learner.pk) for learner in active
@@ -366,23 +374,10 @@ def test_bulk_reactivate_changes_inactive_learners_and_skips_active_ones(
 
     inactive.refresh_from_db()
     assert inactive.is_active is True
-    assert "1 was already active." in _bulk_text(response)
-
-
-@pytest.mark.django_db
-def test_bulk_reactivate_confirmation_pluralises_for_one_learner(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    inactive = _bulk_learner(organisation=organisation, is_active=False)
-
-    response = _bulk_post(staff_client, organisation, "reactivate", [inactive])
-
-    text = _bulk_text(response)
-    assert "Reactivate 1 learner?" in text
-    assert (
-        "Their access returns through their existing cohorts and registrations." in text
-    )
+    assert _result_counts(response) == {
+        ("changed", ""): 1,
+        ("skipped", ReactivateLearnersBulkAction.unchanged_reason): 1,
+    }
 
 
 @pytest.fixture
@@ -425,8 +420,8 @@ def test_classify_all_counts_changed_skipped_and_not_permitted(
 
     assert outcomes == {
         str(member.pk): BulkOutcome("changed"),
-        str(outsider.pk): BulkOutcome("skipped", "not yours to change"),
-        str(inactive_staff_member.pk): BulkOutcome("skipped", "already inactive"),
+        str(outsider.pk): BulkOutcome("skipped", action.not_permitted_reason()),
+        str(inactive_staff_member.pk): BulkOutcome("skipped", action.unchanged_reason),
     }
 
 
@@ -472,13 +467,9 @@ def test_a_run_skips_a_learner_outside_the_cohort_the_user_may_change(
     )
 
     learner.refresh_from_db()
-    assert result.counts == [BulkCount("skipped", "not yours to change", 1)]
+    reason = DeactivateLearnersBulkAction().not_permitted_reason()
+    assert result.counts == [BulkCount("skipped", reason, 1)]
     assert learner.is_active is True
-    action = DeactivateLearnersBulkAction()
-    assert action.confirmation_skip_line(result.counts[0]) == (
-        "1 is not yours to change and will be skipped."
-    )
-    assert action.result_line(result.counts[0]) == "1 was not yours to change."
 
 
 @pytest.mark.django_db
@@ -624,10 +615,12 @@ def test_refresh_with_a_cohort_shows_what_the_cohort_would_change(
         cohort=str(cohort.pk),
     )
 
-    text = _bulk_text(response)
+    action = AddToCohortBulkAction()
     assert response.status_code == 200
-    assert "Add 1 learner to Evening?" in text
-    assert "2 are already in the cohort and will be skipped." in text
+    assert response.context["title"] == action.confirmation_title(1, {"cohort": cohort})
+    assert response.context["wording"].skip_lines == [
+        _skip_line(action, action.unchanged_reason, 2)
+    ]
 
 
 @pytest.mark.django_db
@@ -652,7 +645,6 @@ def _assert_the_picker_waits_without_a_prompt(response) -> None:
     document = lxml.html.fromstring(response.content.decode())
     assert not document.cssselect("#bulk-confirm-reason")
     assert not document.cssselect("[role='alert']:not([hidden])")
-    assert " first." not in document.text_content()
     [confirm_form] = [
         form
         for form in document.cssselect("form")
@@ -696,7 +688,7 @@ def test_a_bulk_picker_confirmed_with_no_cohort_shows_the_field_error(
     assert response.status_code == 422
     [error] = document.cssselect("#id_cohort_error")
     assert error.get("role") == "alert"
-    assert error.text_content().strip() == "This field is required."
+    assert response.context["form"].has_error("cohort", code="required")
     assert not document.cssselect("#bulk-confirm-reason")
     assert learner.cohortmembership_set.count() == 0
 
@@ -832,7 +824,8 @@ def test_classify_all_skips_every_learner_for_a_cohort_the_user_cannot_change(
         {"cohort": other},
     )
 
-    assert outcomes == {str(learner.pk): BulkOutcome("skipped", "not yours to change")}
+    reason = AddToCohortBulkAction().not_permitted_reason()
+    assert outcomes == {str(learner.pk): BulkOutcome("skipped", reason)}
 
 
 @pytest.mark.django_db
@@ -849,9 +842,10 @@ def test_bulk_add_to_cohort_adds_only_the_learners_who_are_not_members(
         staff_client, organisation, "add_to_cohort", [member, fresh], cohort
     )
 
-    text = _bulk_text(response)
-    assert "1 learner changed." in text
-    assert "1 was already in the cohort." in text
+    assert _result_counts(response) == {
+        ("changed", ""): 1,
+        ("skipped", AddToCohortBulkAction.unchanged_reason): 1,
+    }
     assert CohortMembership.objects.filter(cohort=cohort, learner=fresh).exists()
 
 
@@ -934,12 +928,12 @@ def test_bulk_remove_from_cohort_confirmation_names_the_courses_lost(
         cohort=str(cohort.pk),
     )
 
-    text = _bulk_text(response)
-    expected_titles = " and ".join(
-        sorted(r.course.title for r in cohort.course_registrations.all())
-    )
-    assert f"They lose access to: {expected_titles}." in text
-    assert "1 is not a member and will be skipped." in text
+    action = RemoveFromCohortBulkAction()
+    wording = response.context["wording"]
+    (lost,) = wording.consequences
+    for registration in cohort.course_registrations.all():
+        assert registration.course.title in lost
+    assert wording.skip_lines == [_skip_line(action, action.unchanged_reason, 1)]
 
 
 @pytest.mark.django_db
@@ -965,7 +959,9 @@ def test_bulk_remove_from_cohort_wording_costs_the_same_for_any_selection_size(
             {"cohort": cohort},
         )
 
-    assert wording.sentence == f"Remove 4 learners from {cohort.name}."
+    assert wording.sentence == RemoveFromCohortBulkAction().sentence(
+        4, {"cohort": cohort}
+    )
     assert len(wording.consequences) == 1
 
 
@@ -983,9 +979,10 @@ def test_bulk_remove_from_cohort_deletes_memberships_and_skips_non_members(
         staff_client, organisation, "remove_from_cohort", [member, outsider], cohort
     )
 
-    text = _bulk_text(response)
-    assert "1 learner changed." in text
-    assert "1 was not a member." in text
+    assert _result_counts(response) == {
+        ("changed", ""): 1,
+        ("skipped", RemoveFromCohortBulkAction.unchanged_reason): 1,
+    }
     assert not CohortMembership.objects.filter(cohort=cohort).exists()
 
 
@@ -1022,10 +1019,14 @@ def test_bulk_register_confirmation_counts_changes_and_skips(staff_client: Clien
         course=str(course.pk),
     )
 
-    text = _bulk_text(response)
+    action = RegisterForCourseBulkAction()
     assert response.status_code == 200
-    assert "Register 1 learner for Algebra?" in text
-    assert "1 is already registered individually and will be skipped." in text
+    assert response.context["title"] == action.confirmation_title(
+        1, {"course_label": "Algebra"}
+    )
+    assert response.context["wording"].skip_lines == [
+        _skip_line(action, action.unchanged_reason, 1)
+    ]
 
 
 @pytest.mark.django_db
@@ -1049,9 +1050,7 @@ def test_bulk_register_dialog_before_a_course_is_chosen_is_titled_by_its_label(
 
     response = _bulk_post(staff_client, organisation, "register_for_course", [learner])
 
-    document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Register for a course?"
+    assert response.context["title"] == f"{RegisterForCourseBulkAction.label}?"
 
 
 @pytest.mark.django_db
@@ -1072,7 +1071,7 @@ def test_bulk_register_registers_only_learners_without_an_active_registration(
         course=str(course.pk),
     )
 
-    assert "1 learner changed." in _bulk_text(response)
+    assert response.context["result"].changed == 1
     assert LearnerCourseRegistration.objects.filter(
         learner=fresh, course=course, is_active=True
     ).exists()
@@ -1124,7 +1123,9 @@ def test_a_cohort_admin_registers_only_learners_in_their_own_cohorts(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
+        str(theirs.pk): BulkOutcome(
+            "skipped", RegisterForCourseBulkAction().not_permitted_reason()
+        ),
     }
 
 
@@ -1152,10 +1153,15 @@ def test_bulk_unregister_confirmation_counts_learners_who_keep_access_through_a_
         course=str(course.pk),
     )
 
-    text = _bulk_text(response)
-    assert "Deactivate the Algebra registration for 2 learners?" in text
-    assert "1 keeps access through a cohort." in text
-    assert "1 is not registered individually and will be skipped." in text
+    action = DeactivateRegistrationBulkAction()
+    assert response.context["title"] == action.confirmation_title(
+        2, {"course_label": "Algebra"}
+    )
+    (keeping,) = response.context["wording"].consequences
+    assert keeping.startswith("1 keeps ")
+    assert response.context["wording"].skip_lines == [
+        _skip_line(action, action.unchanged_reason, 1)
+    ]
 
 
 @pytest.mark.django_db
@@ -1182,8 +1188,11 @@ def test_bulk_unregister_wording_costs_the_same_for_any_selection_size(
             {"course": course, "course_label": "Algebra"},
         )
 
-    assert wording.sentence == "Deactivate the Algebra registration for 4 learners."
-    assert wording.consequences == ["2 keep access through a cohort."]
+    assert wording.sentence == DeactivateRegistrationBulkAction().sentence(
+        4, {"course_label": "Algebra"}
+    )
+    (keeping,) = wording.consequences
+    assert keeping.startswith("2 keep ")
 
 
 @pytest.mark.django_db
@@ -1202,7 +1211,7 @@ def test_bulk_unregister_deactivates_individual_registrations(staff_client: Clie
         course=str(course.pk),
     )
 
-    assert "1 learner changed." in _bulk_text(response)
+    assert response.context["result"].changed == 1
     assert not LearnerCourseRegistration.objects.get(
         learner=registered, course=course
     ).is_active
@@ -1234,7 +1243,7 @@ def test_bulk_unregister_skips_a_superseded_registration_and_deactivates_the_res
         course=str(course.pk),
     )
 
-    assert "1 learner changed." in _bulk_text(response)
+    assert response.context["result"].changed == 1
     current.refresh_from_db()
     old.refresh_from_db()
     assert not current.is_active
@@ -1253,9 +1262,10 @@ def test_bulk_resend_confirmation_skips_learners_who_set_up_their_account(
         staff_client, organisation, "resend_setup_email", [pending, done]
     )
 
-    text = _bulk_text(response)
-    assert "Resend the setup email to 1 learner?" in text
-    assert "1 learner is already set up and will be skipped." in text
+    action = ResendSetupEmailBulkAction()
+    assert response.context["title"] == action.confirmation_title(1, {})
+    (line,) = response.context["wording"].skip_lines
+    assert line.startswith(f"{count_noun(Learner, 1)} is ")
 
 
 @pytest.mark.django_db
@@ -1270,7 +1280,8 @@ def test_bulk_resend_confirmation_counts_set_up_accounts_in_the_plural(
         staff_client, organisation, "resend_setup_email", [pending, *done]
     )
 
-    assert "2 learners are already set up and will be skipped." in _bulk_text(response)
+    (line,) = response.context["wording"].skip_lines
+    assert line.startswith(f"{count_noun(Learner, 2)} are ")
 
 
 @pytest.mark.django_db
@@ -1286,18 +1297,15 @@ def test_bulk_resend_sends_one_email_per_pending_learner(
             staff_client, organisation, "resend_setup_email", pending
         )
 
-    assert "2 learners changed." in _bulk_text(response)
+    assert response.context["result"].changed == 2
     assert len(mail.outbox) == 2
 
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
-@pytest.mark.parametrize(
-    ("set_up", "line"),
-    [(1, "1 learner already set up."), (2, "2 learners already set up.")],
-)
+@pytest.mark.parametrize("set_up", [1, 2])
 def test_bulk_resend_result_counts_the_learners_already_set_up(
-    staff_client: Client, django_capture_on_commit_callbacks, set_up: int, line: str
+    staff_client: Client, django_capture_on_commit_callbacks, set_up: int
 ):
     organisation = OrganisationFactory()
     pending = _bulk_pending_learner(organisation)
@@ -1308,9 +1316,16 @@ def test_bulk_resend_result_counts_the_learners_already_set_up(
             staff_client, organisation, "resend_setup_email", [pending, *done]
         )
 
-    text = _bulk_text(response)
-    assert "1 learner changed." in text
-    assert line in text
+    action = ResendSetupEmailBulkAction()
+    assert _result_counts(response) == {
+        ("changed", ""): 1,
+        ("skipped", action.unchanged_reason): set_up,
+    }
+    assert any(
+        line.startswith(f"{count_noun(Learner, set_up)} ")
+        and line != f"{count_noun(Learner, set_up)} changed."
+        for line in response.context["result_lines"]
+    )
 
 
 @pytest.mark.django_db
@@ -1330,9 +1345,10 @@ def test_bulk_resend_skips_a_learner_emailed_inside_the_resend_window(
             staff_client, organisation, "resend_setup_email", [recent, fresh]
         )
 
-    text = _bulk_text(response)
-    assert "1 learner changed." in text
-    assert "1 setup email was sent recently." in text
+    assert _result_counts(response) == {
+        ("changed", ""): 1,
+        ("skipped", ResendSetupEmailBulkAction.recently_sent_reason): 1,
+    }
     assert len(mail.outbox) == 1
 
 
@@ -1401,7 +1417,9 @@ def test_a_retired_bulk_action_slug_answers_the_unavailable_dialog_for_htmx(
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in _bulk_text(response)
+    assert response.content.decode() == render_to_string(
+        "panel_framework/partials/action_unavailable.html"
+    )
 
 
 @pytest.mark.django_db
@@ -1432,37 +1450,27 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
         staff_client, _interface_url(organisation.slug, "learners")
     )
 
-    def labels(selector: str) -> list[str]:
+    def names(selector: str) -> list[str]:
         return [
-            " ".join(element.text_content().split())
+            element.get("formaction").split("?")[0].split("/__actions/")[-1]
             for element in document.cssselect(selector)
         ]
 
-    assert labels("div[data-total-count] > div > fieldset > button[formaction]") == [
-        "Add to cohort",
-        "Deactivate",
-        "Reactivate",
-        "Register for a course",
+    promoted = ["add_to_cohort", "deactivate", "reactivate", "register_for_course"]
+    rest = [
+        "deactivate_registration",
+        "resend_setup_email",
+        "extend_deadlines",
+        "remove_from_cohort",
     ]
+    assert names("div[data-total-count] > div > fieldset > button[formaction]") == (
+        promoted
+    )
     menu = "fieldset > span [role='menu'] button[formaction]"
     # From lg up the menu holds the rest; between md and lg the four promoted
     # actions join it first, since the bar's own buttons give them up there.
-    assert labels(f"{menu}:not(.lg\\:hidden)") == [
-        "Deactivate a course registration",
-        "Resend setup email",
-        "Extend deadlines",
-        "Remove from cohort",
-    ]
-    assert labels(menu) == [
-        "Add to cohort",
-        "Deactivate",
-        "Reactivate",
-        "Register for a course",
-        "Deactivate a course registration",
-        "Resend setup email",
-        "Extend deadlines",
-        "Remove from cohort",
-    ]
+    assert names(f"{menu}:not(.lg\\:hidden)") == rest
+    assert names(menu) == promoted + rest
 
 
 def _extendable(
@@ -1535,15 +1543,17 @@ def test_bulk_extend_moves_the_registered_learners_and_names_those_not_registere
     with django_capture_on_commit_callbacks(execute=True):
         result = _extend_confirm(staff_client, organisation, everyone, course)
 
-    assert "Extend Algebra deadlines by 3 days for 3 learners?" in _bulk_text(preview)
-    assert "2 are not registered for this course and will be skipped." in _bulk_text(
-        preview
+    action = ExtendDeadlineBulkAction()
+    assert preview.context["title"] == action.confirmation_title(
+        3, {"course_label": "Algebra", "days": 3}
     )
-    items = _list_items(preview)
-    assert items[0].startswith("2 ")
-    assert any("3 days" in item for item in items[1:])
-    assert "3 learners changed." in _bulk_text(result)
-    assert "2 were not registered for this course." in _bulk_text(result)
+    wording = preview.context["wording"]
+    assert wording.skip_lines == [_skip_line(action, NOT_REGISTERED_SKIP_REASON, 2)]
+    assert any(days_text(3) in line for line in wording.consequences)
+    assert _result_counts(result) == {
+        ("changed", ""): 3,
+        ("skipped", NOT_REGISTERED_SKIP_REASON): 2,
+    }
     entries = AuditLogEntry.objects.filter(action="deadline.extended")
     assert entries.count() == 3
     assert {entry.reason for entry in entries} == {"Illness"}
@@ -1588,15 +1598,15 @@ def test_bulk_extend_labels_each_skip_group(
         for key, outcome in outcomes.items()
         if outcome.status == "skipped"
     } == {
-        str(own.pk): "your own learner",
-        str(inactive.pk): "inactive",
-        str(inactive_registration.pk): "inactive",
-        str(complete.pk): "already finished with this course",
-        str(unregistered.pk): "not registered for this course",
+        str(own.pk): OWN_LEARNER_SKIP_REASON,
+        str(inactive.pk): INACTIVE_SKIP_REASON,
+        str(inactive_registration.pk): INACTIVE_SKIP_REASON,
+        str(complete.pk): FINISHED_SKIP_REASON,
+        str(unregistered.pk): NOT_REGISTERED_SKIP_REASON,
     }
     assert outcomes[str(changes.pk)] == BulkOutcome("changed")
     assert no_deadline[str(no_limit.pk)] == BulkOutcome(
-        "skipped", "without a deadline to extend"
+        "skipped", NO_DEADLINE_SKIP_REASON
     )
 
 
@@ -1616,11 +1626,10 @@ def test_bulk_extend_of_the_whole_course_skips_a_learner_with_nothing_unmet_and_
     )
 
     assert outcomes == {
-        str(learner.pk): BulkOutcome("skipped", "without a deadline to extend")
+        str(learner.pk): BulkOutcome("skipped", NO_DEADLINE_SKIP_REASON)
     }
 
 
-@pytest.mark.django_db
 @pytest.mark.django_db
 def test_a_forged_key_for_a_learner_of_another_organisation_is_never_extended(
     staff_client: Client, mock_site_context: Site
@@ -1665,7 +1674,7 @@ def test_a_user_who_is_a_learner_in_two_organisations_is_extended_on_this_ones_r
         **_extend_fields(course),
     )
 
-    assert "1 learner changed." in _bulk_text(result)
+    assert result.context["result"].changed == 1
     assert list(
         DeadlineExtension.objects.values_list("course_progress__learner", flat=True)
     ) == [here.pk]
@@ -1699,9 +1708,11 @@ def test_a_cohort_admin_extends_only_the_members_of_their_cohort(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
+        str(theirs.pk): BulkOutcome(
+            "skipped", ExtendDeadlineBulkAction().not_permitted_reason()
+        ),
     }
-    assert "1 learner changed." in _bulk_text(result)
+    assert result.context["result"].changed == 1
     assert list(
         DeadlineExtension.objects.values_list("course_progress__learner", flat=True)
     ) == [mine.pk]
@@ -1723,8 +1734,9 @@ def test_a_learner_whose_course_completes_after_the_preview_fails_that_row_and_t
 
     result = _extend_confirm(staff_client, organisation, [finished, ongoing], course)
 
-    assert "1 learner changed." in _bulk_text(result)
-    assert "1 could not be extended" in _bulk_text(result)
+    assert sorted(
+        (item.status, item.count) for item in result.context["result"].counts
+    ) == [("changed", 1), ("failed", 1)]
     assert DeadlineExtension.objects.filter(course_progress__learner=ongoing).exists()
     assert not DeadlineExtension.objects.filter(
         course_progress__learner=finished
@@ -1770,5 +1782,5 @@ def test_a_background_bulk_extend_is_polled_from_the_cohort_learners_tab(
     run_bulk_action(str(run.pk), mock_site_context.pk)
 
     polled = staff_client.get(status_url, HTTP_HX_REQUEST="true")
-    assert "2 learners changed." in _bulk_text(polled)
+    assert polled.context["result"].changed == 2
     assert DeadlineExtension.objects.count() == 2

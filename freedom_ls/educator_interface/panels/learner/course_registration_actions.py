@@ -20,6 +20,7 @@ from freedom_ls.educator_interface.panels.common.actions import (
     EducatorReasonMixin,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
+    ALREADY_RESTARTED_MESSAGE,
     LearnerRegistrationDeactivation,
     LearnerRegistrationReactivation,
     LearnerRestart,
@@ -75,7 +76,7 @@ def _already_restarted(ctx: PanelContext) -> HttpResponse:
     return refusal_response(
         ctx,
         title="Course already restarted",
-        message="This course was already restarted.",
+        message=ALREADY_RESTARTED_MESSAGE,
     )
 
 

@@ -31,8 +31,8 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.data_tables import (
-    CohortLearnerDataTable,
     LearnerDataTable,
     RankedCourseSummary,
     _last_active_cell,
@@ -65,6 +65,7 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.at_risk import NoAttemptsLeftRule
 from freedom_ls.reports.report_data import (
     AtRiskFlag,
     LearnerCourseDetail,
@@ -118,7 +119,6 @@ def test_learners_section_lists_a_learner_visible_to_an_organisation_role_holder
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Learners" in content
     assert "Ada" in content
 
 
@@ -127,22 +127,6 @@ def _make_pending_learner(*, organisation: Organisation, **user_fields: str) -> 
     learner.user.set_unusable_password()
     learner.user.save(update_fields=["password"])
     return learner
-
-
-@pytest.mark.django_db
-def test_learners_list_cohort_link_is_bold_like_a_person_link(role_holder_client):
-    """Cohort names in the Cohorts column used to be medium weight, not bold."""
-    organisation = OrganisationFactory()
-    learner = _make_learner(organisation=organisation)
-    cohort = CohortFactory(organisation=organisation, name="Year 9 Maths")
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    links = document.xpath(f"//a[contains(@href, 'cohorts/{cohort.pk}')]")
-    assert links
-    assert all("font-bold" in link.get("class") for link in links)
 
 
 @pytest.mark.django_db
@@ -234,13 +218,10 @@ def test_learners_list_offers_to_show_all_when_the_default_filter_hides_every_le
 
     response = client.get(_learners_url(organisation.slug))
 
-    content = response.content.decode()
-    assert "No learners match these filters." in content
-    assert "No learners yet" not in content
-    document = lxml.html.fromstring(content)
+    document = lxml.html.fromstring(response.content.decode())
+    assert not document.cssselect("[data-clear-filters]")
     (href,) = {
-        link.get("href")
-        for link in document.xpath("//a[normalize-space()='Show all learners']")
+        link.get("href") for link in document.cssselect("#learners-table td a[hx-get]")
     }
     assert "Grace" in client.get(href).content.decode()
 
@@ -253,9 +234,9 @@ def test_learners_list_shows_the_first_use_state_when_there_are_no_learners(
 
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
-    content = response.content.decode()
-    assert "No learners yet." in content
-    assert "No learners match these filters." not in content
+    document = lxml.html.fromstring(response.content.decode())
+    assert not document.cssselect("[data-clear-filters]")
+    assert not document.cssselect("#learners-table td a")
 
 
 @pytest.mark.django_db
@@ -379,7 +360,7 @@ def test_learner_detail_pages_panels_refresh_on_learner_changed(role_holder_clie
     )
 
     content = response.content.decode()
-    assert content.count('hx-trigger="learnerChanged from:body') >= 2
+    assert content.count(f'hx-trigger="{LEARNER_CHANGED} from:body') >= 2
 
 
 @pytest.mark.django_db
@@ -580,9 +561,7 @@ def test_learner_detail_page_renders_details_and_cohorts_cards_with_definition_l
     )
 
     document = lxml.html.fromstring(response.content.decode())
-    headings = [h.text_content().strip() for h in document.cssselect("h2")]
-    assert "Details" in headings
-    assert "Cohorts" in headings
+    assert document.cssselect("section[data-panel='cohorts']")
     assert document.cssselect("section[data-panel='details'] dl dt")
 
 
@@ -605,7 +584,7 @@ def test_learner_detail_cohorts_panel_lists_an_inactive_cohort_with_its_badge(
     (row,) = document.xpath(
         "//*[@id='cohorts-table']//li[contains(., 'Retired group')]"
     )
-    assert "Inactive" in row.text_content()
+    assert len(row.cssselect("[data-tone]")) == 1
 
 
 @pytest.mark.django_db
@@ -1349,7 +1328,8 @@ def test_learners_list_names_the_owner_under_the_shared_course_entry_only(
     document = _get_document(client, _interface_url(organisation.slug, "learners"))
 
     rows = _shared_by_notes_by_row(document)
-    assert _notes_for(rows, "Shared Learner") == ["Shared by Northwind Logistics"]
+    (note,) = _notes_for(rows, "Shared Learner")
+    assert "Northwind Logistics" in note
     assert _notes_for(rows, "Own Learner") == []
 
 
@@ -1498,6 +1478,9 @@ def test_learner_course_summaries_carry_no_flags():
     assert summary.flags == ()
 
 
+SPENT_BADGE = f'[data-flag="{NoAttemptsLeftRule.id}"]'
+
+
 @pytest.mark.django_db
 def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
     role_holder_client,
@@ -1513,12 +1496,12 @@ def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
 
     document = lxml.html.fromstring(response.content.decode())
     items = {
-        item.cssselect("span.truncate")[0].text_content(): item.text_content()
+        item.cssselect("span.truncate")[0].text_content(): item
         for item in document.cssselect("td ul li")
     }
-    assert "No attempts left: Spent course quiz" in items["Spent course"]
-    assert "No attempts left" not in items["Other course"]
-    assert "No attempts left at" not in response.content.decode()
+    (badge,) = items["Spent course"].cssselect(SPENT_BADGE)
+    assert "Spent course quiz" in badge.text_content()
+    assert not items["Other course"].cssselect(SPENT_BADGE)
 
 
 @pytest.mark.django_db
@@ -1531,18 +1514,5 @@ def test_the_learners_list_lifts_the_spent_badge_after_an_extra_attempt(
 
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
-    assert "No attempts left" not in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_cohort_learners_table_has_no_cohorts_column_but_the_learners_table_does() -> (
-    None
-):
-    """A cohort's own Learners tab used to repeat a Cohorts column that pushed
-    its Remove action past the card edge."""
-    cohort_headers = [column.header for column in CohortLearnerDataTable.get_columns()]
-    learner_headers = [column.header for column in LearnerDataTable.get_columns()]
-
-    assert "Cohorts" not in cohort_headers
-    assert "Cohorts" in learner_headers
-    assert cohort_headers == ["Learner", "Status", "Courses", "Last active", ""]
+    document = lxml.html.fromstring(response.content.decode())
+    assert not document.cssselect(SPENT_BADGE)

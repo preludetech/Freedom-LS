@@ -30,6 +30,6 @@ modal. Context: oversight_rows ((conversation, educator) pairs).
             {% endfor %}
         </ul>
     {% else %}
-        <c-panel-empty-state size="compact" message="No other educator conversations." />
+        <c-panel-empty-state size="compact" data-testid="other-conversations-empty" message="No other educator conversations." />
     {% endif %}
 {% endblock panel_body %}

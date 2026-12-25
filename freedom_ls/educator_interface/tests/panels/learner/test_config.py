@@ -21,21 +21,6 @@ from freedom_ls.organisations.factories import OrganisationFactory
 
 
 @pytest.mark.django_db
-def test_a_table_fragment_of_a_learner_from_another_organisation_answers_the_dialog(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    elsewhere = LearnerFactory(organisation=OrganisationFactory())
-
-    response = _get_table_fragment(
-        staff_client, _interface_url(organisation.slug, f"learners/{elsewhere.pk}")
-    )
-
-    assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
-
-
-@pytest.mark.django_db
 def test_a_table_fragment_of_an_unknown_learner_answers_the_dialog(
     staff_client: Client,
 ):
@@ -46,7 +31,9 @@ def test_a_table_fragment_of_an_unknown_learner_answers_the_dialog(
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assert response.content.decode() == render_to_string(
+        "panel_framework/partials/action_unavailable.html"
+    )
 
 
 @pytest.mark.django_db
@@ -60,6 +47,7 @@ def test_the_out_of_scope_dialog_is_byte_equal_to_the_unavailable_template(
         staff_client, _interface_url(organisation.slug, f"learners/{elsewhere.pk}")
     )
 
+    assert response.status_code == 404
     assert response.content.decode() == render_to_string(
         "panel_framework/partials/action_unavailable.html"
     )

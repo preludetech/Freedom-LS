@@ -38,12 +38,21 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.queries import LearnerStatus
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.panel_triggers import trigger_url
 
 if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper
+
+
+def _action_names(panel: lxml.html.HtmlElement) -> list[str]:
+    """The actions the panel's header triggers open."""
+    return [
+        trigger_url(trigger).split("/__actions/")[-1]
+        for trigger in panel.cssselect("header .btn")
+    ]
 
 
 @pytest.mark.django_db
@@ -64,9 +73,7 @@ def test_learner_detail_page_is_titled_with_the_learners_name_not_the_user_str(
 
     (heading,) = document.cssselect("#instance-title")
     assert heading.text_content().strip() == "Ada Lovelace"
-    assert "ada@example.com - Northside" not in lxml.html.tostring(
-        document, encoding="unicode"
-    )
+    assert str(learner) not in lxml.html.tostring(document, encoding="unicode")
 
 
 @pytest.mark.django_db
@@ -177,7 +184,7 @@ def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Clien
     )
 
     (badge,) = header.cssselect(".chip")
-    assert badge.text_content().strip() == "Inactive"
+    assert badge.text_content().strip() == LearnerStatus.INACTIVE.label
 
 
 @pytest.mark.django_db
@@ -189,10 +196,7 @@ def test_add_to_cohort_sits_in_the_learners_cohorts_panel_header(staff_client: C
     document = _get_document(staff_client, page_url)
 
     (panel,) = document.cssselect("section[data-panel='cohorts']")
-    labels = [
-        button.text_content().strip() for button in panel.cssselect("header .btn")
-    ]
-    assert labels == ["Add to cohort"]
+    assert _action_names(panel) == ["add_to_cohort"]
     assert panel.cssselect("footer .btn") == []
 
 
@@ -235,13 +239,9 @@ def test_a_cohort_admin_gets_the_cohort_and_course_actions_but_no_settings_tab(
     courses = _get_document(client, f"{page_url}/__tabs/courses")
 
     (cohorts_panel,) = overview.cssselect("section[data-panel='cohorts']")
-    assert [
-        b.text_content().strip() for b in cohorts_panel.cssselect("header .btn")
-    ] == ["Add to cohort"]
+    assert _action_names(cohorts_panel) == ["add_to_cohort"]
     (courses_panel,) = courses.cssselect("section[data-panel='courses']")
-    assert [
-        b.text_content().strip() for b in courses_panel.cssselect("header .btn")
-    ] == ["Register for a course"]
+    assert _action_names(courses_panel) == ["register_for_course"]
     assert not overview.cssselect("a[href$='/__tabs/settings']")
 
 
@@ -261,7 +261,7 @@ def test_the_learner_settings_tab_is_hidden_from_a_cohort_viewer(
     document = _get_document(client, page_url)
 
     (nav,) = document.cssselect("nav[aria-label='Learner sections']")
-    assert "Settings" not in [a.text_content().split()[0] for a in nav.cssselect("a")]
+    assert not nav.cssselect("a[href$='/__tabs/settings']")
     assert client.get(f"{page_url}/__tabs/settings").status_code == 404
 
 
@@ -325,7 +325,7 @@ def test_the_learner_page_opens_on_the_overview_tab(staff_client: Client):
 
     (nav,) = document.cssselect("nav[aria-label='Learner sections']")
     (active,) = [a for a in nav.cssselect("a") if a.get("aria-current") == "page"]
-    assert active.text_content().split()[0] == "Overview"
+    assert active.get("href").endswith("/__tabs/overview")
 
 
 @pytest.mark.django_db
@@ -340,7 +340,7 @@ def test_the_learner_header_carries_the_email_subtitle_and_no_active_badge(
 
     (title,) = document.cssselect("#instance-title")
     header = title.xpath("ancestor::div[contains(@class, 'justify-between')][1]")[0]
-    assert "Active" not in header.text_content()
+    assert not header.cssselect(".chip")
     assert "ada@example.com" in header.text_content()
 
 

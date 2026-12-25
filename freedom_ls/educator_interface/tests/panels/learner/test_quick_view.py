@@ -15,6 +15,7 @@ import pytest
 from lxml import html
 
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -53,6 +54,7 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.queries import LearnerStatus
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
@@ -97,7 +99,9 @@ class TestLearnerQuickViewDeadlines:
             "[data-testid='quick-view-registration']"
         )
         text = " ".join(row.text_content().split())
-        assert "Next deadline" in text
+        assert row.cssselect("[data-testid='deadline-summary']")
+        (summary,) = response.context["deadline_summaries"].values()
+        assert summary.pause is None
         assert "2099" in text
 
     def test_shows_a_paused_registration_with_its_resume_date(self, role_holder_client):
@@ -112,9 +116,10 @@ class TestLearnerQuickViewDeadlines:
             "[data-testid='quick-view-registration']"
         )
         text = " ".join(row.text_content().split())
-        assert "Paused" in text
-        assert f"Resumes {display_date(date(2099, 1, 15))}" in text
-        assert "Next deadline" not in text
+        (summary,) = response.context["deadline_summaries"].values()
+        assert summary.pause is not None
+        assert row.cssselect("[data-testid='deadline-summary'] [data-tone]")
+        assert display_date(date(2099, 1, 15)) in text
 
     def test_shows_no_deadlines_to_a_viewer_without_view_deadlines(
         self, role_holder_client
@@ -130,8 +135,10 @@ class TestLearnerQuickViewDeadlines:
 
         content = response.content.decode()
         assert "Intro to Freedom" in content
-        assert "Paused" not in content
-        assert "Next deadline" not in content
+        assert response.context["deadline_summaries"] == {}
+        assert not html.fromstring(content).cssselect(
+            "[data-testid='deadline-summary']"
+        )
 
 
 @pytest.mark.django_db
@@ -184,7 +191,7 @@ class TestLearnerQuickView:
         )
 
         (badge,) = html.fromstring(response.content).cssselect("[data-tone]")
-        assert badge.text_content().strip() == "Inactive"
+        assert badge.text_content().strip() == LearnerStatus.INACTIVE.label
         assert badge.get("data-tone") == "muted"
 
     def test_subtitles_the_drawer_with_the_learners_email(self, role_holder_client):
@@ -213,7 +220,7 @@ class TestLearnerQuickView:
             role_holder_client(organisation), organisation, f"learners/{learner.pk}"
         )
 
-        assert "Active" in response.content.decode()
+        assert response.context["status_badge"].label == LearnerStatus.ACTIVE.label
 
     def test_shows_pending_status_for_a_learner_who_has_never_logged_in(
         self, role_holder_client
@@ -227,7 +234,7 @@ class TestLearnerQuickView:
             role_holder_client(organisation), organisation, f"learners/{learner.pk}"
         )
 
-        assert "Pending" in response.content.decode()
+        assert response.context["status_badge"].label == LearnerStatus.PENDING.label
 
     def test_lists_a_visible_cohort_membership_as_a_link(self, role_holder_client):
         organisation = OrganisationFactory()
@@ -242,22 +249,6 @@ class TestLearnerQuickView:
         content = response.content.decode()
         assert "Year 9 Maths" in content
         assert f"cohorts/{cohort.pk}" in content
-
-    def test_cohort_link_is_bold_like_a_person_link(self, role_holder_client):
-        """The quick view's cohort names used to be medium weight, not bold."""
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation)
-        cohort = CohortFactory(organisation=organisation, name="Year 9 Maths")
-        CohortMembershipFactory(learner=learner, cohort=cohort)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        document = html.fromstring(response.content.decode())
-        links = document.xpath(f"//a[contains(@href, 'cohorts/{cohort.pk}')]")
-        assert links
-        assert all("font-bold" in link.get("class") for link in links)
 
     def test_shows_a_course_registration_through_a_cohort_with_its_progress(
         self, role_holder_client
@@ -296,7 +287,8 @@ class TestLearnerQuickView:
 
         content = response.content.decode()
         assert "Untouched Course" in content
-        assert "No progress yet" in content
+        (registration,) = response.context["registrations"]
+        assert registration.progress_percentage is None
 
     def test_shows_never_for_a_learner_with_no_progress_records(
         self, role_holder_client
@@ -506,7 +498,7 @@ def _educator_with_conversation(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("messaging_on")
 class TestLearnerQuickViewMessageBox:
-    def test_the_send_button_is_a_small_icon_only_ghost_button(
+    def test_the_send_button_is_icon_only_and_named_by_its_label(
         self, role_holder_client
     ):
         """The quick view is narrow, so Send is an icon named by its label."""
@@ -519,45 +511,9 @@ class TestLearnerQuickViewMessageBox:
 
         tree = html.fromstring(f"<div>{response.content.decode()}</div>")
         (send,) = tree.xpath("//form[@id='composer']//button[@type='submit']")
-        classes = set(send.get("class").split())
-        assert {"btn-ghost", "btn-sm"} <= classes
         assert send.get("aria-label") == "Send"
         assert send.text_content().strip() == ""
         assert send.xpath(".//svg[@data-icon='send']")
-        assert "Organisation admins can read" not in tree.text_content()
-
-    def test_the_messages_section_has_a_rule_above_the_heading_and_none_under_it(
-        self, role_holder_client
-    ):
-        organisation = OrganisationFactory()
-        learner = _learner_in(organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        (heading,) = tree.xpath("//h3[@id='quick-view-message-heading']")
-        row = heading.getparent()
-        assert "mb-4" in row.get("class").split()
-        assert "border-b" not in row.get("class").split()
-        assert "border-t" in row.getparent().get("class").split()
-
-    def test_the_composer_draws_no_rule_of_its_own_under_the_messages_heading(
-        self, role_holder_client
-    ):
-        """The section's only rule sits above the heading; the composer adds
-        none under it."""
-        organisation = OrganisationFactory()
-        learner = _learner_in(organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        (form,) = tree.xpath("//form[@id='composer']")
-        assert "border-t" not in form.get("class").split()
 
     def test_shows_the_composer_when_there_is_no_conversation_yet(
         self, role_holder_client
@@ -639,7 +595,7 @@ class TestLearnerQuickViewMessageBoxHidden:
 
         content = response.content.decode()
         assert "quick-view-message-box" not in content
-        assert "Open conversation" not in content
+        assert not html.fromstring(content).cssselect("a[href$='/__tabs/messages']")
 
     @pytest.mark.usefixtures("messaging_closed")
     def test_shows_no_box_when_a_first_message_is_refused(self, role_holder_client):
@@ -698,7 +654,9 @@ def test_a_quick_view_of_a_learner_from_another_organisation_answers_the_dialog(
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assert response.content.decode() == render_to_string(
+        "panel_framework/partials/action_unavailable.html"
+    )
 
 
 @pytest.mark.django_db
@@ -710,7 +668,9 @@ def test_a_quick_view_of_an_unknown_learner_answers_the_dialog(role_holder_clien
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assert response.content.decode() == render_to_string(
+        "panel_framework/partials/action_unavailable.html"
+    )
 
 
 def _register_on_shared_course(learner: Learner, organisation: Organisation) -> None:

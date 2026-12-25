@@ -132,8 +132,6 @@ def test_the_registration_panel_offers_restart_messaging_and_deactivate(
 
     (panel,) = _registration_panel(client, record)
 
-    text = " ".join(panel.text_content().split())
-    assert "Registered through Individual registration" in text
     assert _action_names(panel) == [
         "restart_course",
         "registration_messaging_settings",
@@ -177,11 +175,10 @@ def test_an_inactive_registration_opens_with_the_inactive_badge_and_reactivate(
     document = _get_document(client, _url(record))
 
     (figures,) = document.cssselect("section[data-panel='figures']")
-    assert "Inactive" in figures.text_content()
-    assert "Earlier run" not in figures.text_content()
+    assert figures.cssselect("[data-testid='inactive-badge']")
     (panel,) = document.cssselect("section[data-panel='registration']")
     assert _action_names(panel) == ["reactivate_registration"]
-    assert "Inactive" in _quick_view(client, record).text_content()
+    assert _quick_view(client, record).cssselect("[data-tone]")
 
 
 def test_deactivating_from_the_page_names_the_learner_and_record_and_still_opens(

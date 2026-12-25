@@ -44,6 +44,8 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.site_aware_models.models import get_cached_site
 
 __all__ = [
+    "ORGANISATION_ADMIN_LABEL",
+    "SITE_ADMIN_LABEL",
     "LearnerMessagesPanel",
     "LearnerMessagesStack",
     "LearnerOtherConversationsPanel",
@@ -51,6 +53,11 @@ __all__ = [
     "ViewConversationAction",
     "_oversight_role_label",
 ]
+
+
+#: How the read-only banner names the viewer's access.
+SITE_ADMIN_LABEL = "a site admin"
+ORGANISATION_ADMIN_LABEL = "an organisation admin"
 
 
 class LearnerMessagesPanel(Panel):
@@ -262,5 +269,5 @@ def _oversight_role_label(viewer: User, learner: Learner) -> str:
     through the site grant, anyone else holding the permission is an
     organisation admin of the learner's organisation."""
     if site_level_admins(learner.site).filter(pk=viewer.pk).exists():
-        return "a site admin"
-    return "an organisation admin"
+        return SITE_ADMIN_LABEL
+    return ORGANISATION_ADMIN_LABEL
