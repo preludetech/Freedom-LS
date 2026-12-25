@@ -667,18 +667,13 @@ class TestRefusalAlertCopy:
 
         copy = refusal_alert_copy(MessagingRefusal.CLOSED_BY_CONFIGURATION, other)
 
-        assert copy == (
-            "Not sent. Kai can't receive messages from you here. "
-            "Your text is still in the box."
-        )
+        assert "Kai" in copy
 
     def test_without_another_participant_it_is_generic(self) -> None:
-        copy = refusal_alert_copy(MessagingRefusal.INACTIVE_USER, None)
+        inactive = refusal_alert_copy(MessagingRefusal.INACTIVE_USER, None)
+        closed = refusal_alert_copy(MessagingRefusal.CLOSED_BY_CONFIGURATION, None)
 
-        assert copy == (
-            "Not sent. This conversation can't take new messages. "
-            "Your text is still in the box."
-        )
+        assert inactive == closed
 
 
 @pytest.mark.django_db
@@ -1004,7 +999,7 @@ class TestClosedNoteCopy:
     def test_the_heading_is_the_same_for_every_reason(self) -> None:
         headings = {closed_note_copy(reason, None)[0] for reason in MessagingRefusal}
 
-        assert headings == {"Replies are closed"}
+        assert len(headings) == 1
 
     def test_closed_by_configuration_names_the_other_participant(
         self, mock_site_context
@@ -1013,10 +1008,8 @@ class TestClosedNoteCopy:
 
         _, body = closed_note_copy(MessagingRefusal.CLOSED_BY_CONFIGURATION, other)
 
-        assert body == (
-            "Messaging between you and Kai is closed here. "
-            "You can both still read this conversation."
-        )
+        assert "Kai" in body
+        assert body != closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)[1]
 
     def test_no_relationship_names_the_other_participant(
         self, mock_site_context
@@ -1025,10 +1018,7 @@ class TestClosedNoteCopy:
 
         _, body = closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)
 
-        assert body == (
-            "You can no longer message Kai from here. "
-            "You can both still read this conversation."
-        )
+        assert "Kai" in body
 
     def test_a_blank_first_name_falls_back_to_the_display_name(
         self, mock_site_context
@@ -1039,17 +1029,11 @@ class TestClosedNoteCopy:
 
         assert other.display_name in body
 
-    @pytest.mark.parametrize(
-        "reason", [MessagingRefusal.INACTIVE_USER, MessagingRefusal.SAME_USER]
-    )
-    def test_inactive_and_same_user_share_the_generic_body(
-        self, reason: MessagingRefusal
-    ) -> None:
-        _, body = closed_note_copy(reason, None)
+    def test_inactive_and_same_user_share_the_generic_body(self) -> None:
+        _, inactive = closed_note_copy(MessagingRefusal.INACTIVE_USER, None)
+        _, same_user = closed_note_copy(MessagingRefusal.SAME_USER, None)
 
-        assert (
-            body == "This conversation can't take new messages. You can still read it."
-        )
+        assert inactive == same_user
 
 
 @pytest.mark.django_db

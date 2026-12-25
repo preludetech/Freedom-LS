@@ -45,13 +45,13 @@ state into the messages page's #thread-pane instead of navigating.
                 </div>
             {% empty %}
                 {% if term %}
-                    <c-panel-empty-state size="compact" message="No one you can message matches '{{ term }}'" />
+                    <c-panel-empty-state size="compact" message="No one you can message matches '{{ term }}'" data-testid="recipient-search-empty" data-variant="no-match" />
                 {% else %}
-                    <c-panel-empty-state size="compact" message="There's no one you can message here." />
+                    <c-panel-empty-state size="compact" message="There's no one you can message here." data-testid="recipient-search-empty" data-variant="no-recipients" />
                 {% endif %}
             {% endfor %}
             {% if search.truncated %}
-                <p class="text-muted">Keep typing to narrow the list.</p>
+                <p class="text-muted" data-testid="recipient-search-truncated">Keep typing to narrow the list.</p>
             {% endif %}
         {% endif %}
         <p role="status" aria-live="polite" class="sr-only">

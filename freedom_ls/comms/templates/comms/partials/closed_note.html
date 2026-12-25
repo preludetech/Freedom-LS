@@ -5,6 +5,8 @@ the id #composer so the thread has one place for "what happens next".
 <div id="composer"
      {% if oob %}hx-swap-oob="outerHTML:#composer"{% endif %}
      role="status"
+     data-testid="thread-closed-note"
+     {% if closed_refusal %}data-refusal="{{ closed_refusal }}"{% endif %}
      class="flex items-start gap-3 border-t border-border bg-surface-2 px-4 py-3 text-on-surface">
     <input type="hidden" name="composer" value="closed" id="composer-state">
     <input type="hidden" name="draft" value="0" id="composer-draft">

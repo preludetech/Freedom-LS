@@ -7,7 +7,8 @@
             class="text-base font-semibold text-on-surface focus:outline-none">
             Notifications
             {% if unread_count %}
-                <span class="ml-2 text-sm font-medium text-muted">{{ unread_count }} unread</span>
+                <span class="ml-2 text-sm font-medium text-muted"
+                      data-testid="notification-panel-unread-count">{{ unread_count }} unread</span>
             {% endif %}
         </h2>
         <button type="button"
@@ -25,13 +26,15 @@
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="px-4 py-8 text-center text-sm text-muted">Nothing yet.</p>
+            <p class="px-4 py-8 text-center text-sm text-muted"
+               data-testid="notification-panel-empty">Nothing yet.</p>
         {% endif %}
     </div>
     <div class="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-3">
         <c-button variant="ghost"
                   size="small"
                   icon_left="check_all"
+                  data-testid="notification-mark-all-read"
                   disabled="{% if not unread_count %}disabled{% endif %}"
                   hx-post="{% url 'comms:notification_mark_all_read' %}"
                   hx-target="#notification-panel"

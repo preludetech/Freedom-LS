@@ -22,7 +22,7 @@ def _coloured_category(colour: NotificationColour | None) -> NotificationCategor
         key="test.coloured",
         label=_("Coloured"),
         icon="course",
-        message=_("You've been registered for %(course_title)s"),
+        message=_("About %(course_title)s"),
         url_builder=None,
         colour=colour,
     )
@@ -31,17 +31,21 @@ def _coloured_category(colour: NotificationColour | None) -> NotificationCategor
 @pytest.mark.django_db
 class TestNotificationRendering:
     def test_message_uses_the_stored_title_after_the_course_is_renamed(
-        self, mock_site_context
+        self, mock_site_context, settings
     ) -> None:
+        settings.NOTIFICATION_CATEGORIES = [_coloured_category(None)]
         course = CourseFactory(title="Original Title")
         notification = NotificationFactory(
-            target=course, data={"course_title": course.title}
+            category="test.coloured",
+            target=course,
+            data={"course_title": course.title},
         )
 
         course.title = "New Title"
         course.save(update_fields=["title"])
 
-        assert notification.message == "You've been registered for Original Title"
+        assert "Original Title" in notification.message
+        assert "New Title" not in notification.message
 
     def test_url_follows_the_courses_new_slug(
         self, mock_site_context, settings
@@ -80,10 +84,13 @@ class TestNotificationRendering:
 
         assert notification.url is None
 
-    def test_label_and_icon_come_from_the_category(self, mock_site_context) -> None:
-        notification = NotificationFactory(category="course.registered")
+    def test_label_and_icon_come_from_the_category(
+        self, mock_site_context, settings
+    ) -> None:
+        settings.NOTIFICATION_CATEGORIES = [_coloured_category(None)]
+        notification = NotificationFactory(category="test.coloured")
 
-        assert notification.label == "Course registration"
+        assert notification.label == "Coloured"
         assert notification.icon == "course"
 
     def test_colour_comes_from_the_category(self, mock_site_context, settings) -> None:

@@ -17,7 +17,7 @@ above it changes. `oob` swaps it over the entry already on screen.
         {% endif %}
         {% if entry.show_sender %}
             <p class="m-0 mb-1 text-sm text-muted">
-                {% if message.sender_id == request.user.pk %}You{% elif message.sender %}{{ message.sender.display_name }}{% else %}Deleted user{% endif %}
+                {% if message.sender_id == request.user.pk %}You{% elif message.sender %}{{ message.sender.display_name }}{% else %}<span data-testid="message-deleted-sender">Deleted user</span>{% endif %}
                 &middot;
                 <time datetime="{{ message.created_at|date:'c' }}"
                       title="{{ message.created_at }}">{{ message.created_at|relative_time }}</time>

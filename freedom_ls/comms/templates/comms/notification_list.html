@@ -38,6 +38,7 @@
                         <c-button variant="ghost"
                                   size="small"
                                   icon_left="check_all"
+                                  data-testid="notification-mark-all-read"
                                   disabled="{% if not unread_count %}disabled{% endif %}"
                                   hx-post="{% url 'comms:notification_mark_all_read' %}{{ mark_query }}"
                                   hx-target="#notification-list"
@@ -48,7 +49,9 @@
                 </div>
 
                 {% if not page_obj.paginator.count %}
-                    <div class="mt-6 rounded-lg border border-border bg-surface px-6 py-16 text-center">
+                    <div class="mt-6 rounded-lg border border-border bg-surface px-6 py-16 text-center"
+                         data-testid="notification-list-empty"
+                         data-variant="{% if filter == "unread" %}unread{% else %}all{% endif %}">
                         <span class="mx-auto grid size-14 place-items-center rounded-lg bg-surface-2 text-muted">
                             <c-icon name="notifications" class="size-7" />
                         </span>

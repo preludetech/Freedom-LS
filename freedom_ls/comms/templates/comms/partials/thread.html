@@ -37,7 +37,7 @@ container pads 24px at every width (a dialog) passes inset_fixed.
         {% endif %}
         {% include "comms/partials/participant_avatar.html" %}
         <{% firstof heading_tag 'h1' %} class="m-0 min-w-0 truncate text-lg font-semibold">
-            {% if other %}{{ other.display_name }}{% else %}Deleted user{% endif %}
+            {% if other %}{{ other.display_name }}{% else %}<span data-testid="thread-deleted-participant">Deleted user</span>{% endif %}
         </{% firstof heading_tag 'h1' %}>
     </header>
     {% endif %}
@@ -69,6 +69,7 @@ container pads 24px at every width (a dialog) passes inset_fixed.
     </div>
     {% if read_only %}
         <div {% if embedded %}data-inset{% endif %}
+             data-testid="thread-read-only-banner"
              class="bg-surface-2 py-3{% if not embedded %} border-t border-border px-4{% endif %}">
             <p role="status" class="m-0 flex items-start gap-2 text-sm">
                 <c-icon name="locked" class="size-5 shrink-0" />

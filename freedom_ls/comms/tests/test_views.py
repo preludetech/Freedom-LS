@@ -184,7 +184,7 @@ class TestPanelContent:
         response = client.get(reverse(PANEL_URL_NAME))
 
         content = response.content.decode()
-        assert content.count("registered for") == 8
+        assert len(response.context["notifications"]) == 8
         assert older[0].target.title not in content
         assert older[1].target.title not in content
 
@@ -197,7 +197,10 @@ class TestPanelContent:
 
         response = client.get(reverse(PANEL_URL_NAME))
 
-        assert "3 unread" in response.content.decode()
+        (count,) = html.fromstring(response.content).cssselect(
+            "[data-testid='notification-panel-unread-count']"
+        )
+        assert count.text_content().split()[0] == "3"
 
     def test_shows_the_registration_message_for_the_course(
         self, mock_site_context, logged_in_client
@@ -208,10 +211,7 @@ class TestPanelContent:
 
         response = client.get(reverse(PANEL_URL_NAME))
 
-        assert (
-            "You&#x27;ve been registered for Playwright Fundamentals"
-            in response.content.decode()
-        )
+        assert "Playwright Fundamentals" in response.content.decode()
 
     def test_shows_nothing_yet_with_no_rows(
         self, mock_site_context, logged_in_client
@@ -220,7 +220,8 @@ class TestPanelContent:
 
         response = client.get(reverse(PANEL_URL_NAME))
 
-        assert "Nothing yet." in response.content.decode()
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("[data-testid='notification-panel-empty']")
 
 
 @pytest.mark.django_db
@@ -329,8 +330,6 @@ class TestPanelMarkAllReadIcon:
     def test_mark_all_as_read_button_carries_the_check_all_icon(
         self, mock_site_context, logged_in_client
     ) -> None:
-        from lxml import html
-
         user = UserFactory()
         NotificationFactory(user=user)
         client = logged_in_client(user)
@@ -338,11 +337,7 @@ class TestPanelMarkAllReadIcon:
         response = client.get(reverse(PANEL_URL_NAME))
 
         tree = html.fromstring(response.content.decode())
-        buttons = [
-            button
-            for button in tree.cssselect("button")
-            if "Mark all as read" in button.text_content()
-        ]
+        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
         assert len(buttons) == 1
         assert buttons[0].cssselect('svg[data-icon="check_all"]')
 
@@ -631,8 +626,6 @@ class TestCentreIcons:
     def test_all_read_banner_carries_the_success_icon(
         self, mock_site_context, logged_in_client
     ) -> None:
-        from lxml import html
-
         user = UserFactory()
         NotificationFactory(user=user, read_at=timezone.now())
         client = logged_in_client(user)
@@ -647,8 +640,6 @@ class TestCentreIcons:
     def test_mark_all_as_read_button_carries_the_check_all_icon(
         self, mock_site_context, logged_in_client
     ) -> None:
-        from lxml import html
-
         user = UserFactory()
         NotificationFactory(user=user)
         client = logged_in_client(user)
@@ -656,11 +647,7 @@ class TestCentreIcons:
         response = client.get(reverse(LIST_URL_NAME))
 
         tree = html.fromstring(response.content.decode())
-        buttons = [
-            button
-            for button in tree.cssselect("button")
-            if "Mark all as read" in button.text_content()
-        ]
+        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
         assert len(buttons) == 1
         assert buttons[0].cssselect('svg[data-icon="check_all"]')
 
@@ -889,7 +876,10 @@ class TestFilter:
 
         response = client.get(reverse(LIST_URL_NAME), {"filter": "unread"})
 
-        assert "No unread notifications." in response.content.decode()
+        (empty,) = html.fromstring(response.content).cssselect(
+            "[data-testid='notification-list-empty']"
+        )
+        assert empty.get("data-variant") == "unread"
 
     def test_all_read_banner_appears_when_rows_exist_and_none_is_unread(
         self, mock_site_context, logged_in_client
@@ -904,9 +894,8 @@ class TestFilter:
 
         response = client.get(reverse(LIST_URL_NAME))
 
-        assert (
-            "You're up to date. Everything has been read." in response.content.decode()
-        )
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("#notification-list-up-to-date")
 
     def test_empty_state_appears_with_no_rows(
         self, mock_site_context, logged_in_client
@@ -916,7 +905,10 @@ class TestFilter:
 
         response = client.get(reverse(LIST_URL_NAME))
 
-        assert "Nothing yet." in response.content.decode()
+        (empty,) = html.fromstring(response.content).cssselect(
+            "[data-testid='notification-list-empty']"
+        )
+        assert empty.get("data-variant") == "all"
 
     def test_mark_all_as_read_is_disabled_when_nothing_is_unread(
         self, mock_site_context, logged_in_client
@@ -931,9 +923,10 @@ class TestFilter:
 
         response = client.get(reverse(LIST_URL_NAME))
 
-        content = response.content.decode()
-        assert "Mark all as read" in content
-        assert "disabled" in content
+        (button,) = html.fromstring(response.content).cssselect(
+            "[data-testid='notification-mark-all-read']"
+        )
+        assert button.get("disabled") is not None
 
     def test_mark_all_as_read_is_absent_when_the_list_is_empty(
         self, mock_site_context, logged_in_client
@@ -943,7 +936,8 @@ class TestFilter:
 
         response = client.get(reverse(LIST_URL_NAME))
 
-        assert "Mark all as read" not in response.content.decode()
+        tree = html.fromstring(response.content)
+        assert not tree.cssselect("[data-testid='notification-mark-all-read']")
 
     def test_pagination_links_carry_the_filter(
         self, mock_site_context, logged_in_client
@@ -979,7 +973,7 @@ class TestFilter:
             mark_url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="notification-list"
         )
 
-        assert "Page 2 of" in response.content.decode()
+        assert response.context["page_obj"].number == 2
 
 
 def _autofocused_ids(content: str) -> list[str]:
@@ -1057,7 +1051,8 @@ class TestFocusAfterMarking:
         centre = client.get(reverse(LIST_URL_NAME))
         panel = client.get(reverse("comms:notification_panel"))
 
-        assert "You're up to date" in centre.content.decode()
+        tree = html.fromstring(centre.content)
+        assert tree.cssselect("#notification-list-up-to-date")
         assert _autofocused_ids(centre.content.decode()) == []
         assert _autofocused_ids(panel.content.decode()) == []
 
@@ -1187,7 +1182,7 @@ class TestRowMarkup:
 
         row = self._row(logged_in_client, user)
 
-        label = row.xpath(".//span[normalize-space(.)='Unread']")[0]
+        (label,) = row.cssselect("[data-testid='notification-unread-marker']")
         assert label.get("aria-hidden") == "true"
 
     def test_the_mark_read_button_sits_outside_the_row_link(

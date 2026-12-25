@@ -25,9 +25,9 @@ the open row keeps aria-current.
             {% else %}
                 <div class="rounded-lg border border-border bg-surface">
                     {% if has_recipients %}
-                        <c-panel-empty-state icon="message" message="No conversations yet." />
+                        <c-panel-empty-state icon="message" message="No conversations yet." data-testid="messages-inbox-empty" data-variant="can-start" />
                     {% else %}
-                        <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." />
+                        <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." data-testid="messages-inbox-empty" data-variant="reply-only" />
                     {% endif %}
                 </div>
             {% endif %}

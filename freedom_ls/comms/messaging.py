@@ -365,17 +365,28 @@ def unreachable_recipient_alert_copy() -> str:
     )
 
 
+def closed_note_refusal(
+    reason: MessagingRefusal | None, other: User | None
+) -> MessagingRefusal | None:
+    """The refusal the closed note states outright, or None where its wording is
+    neutral: a deactivated or deleted account must not show in the page source."""
+    if other is not None and reason in (
+        MessagingRefusal.CLOSED_BY_CONFIGURATION,
+        MessagingRefusal.NO_RELATIONSHIP,
+    ):
+        return reason
+    return None
+
+
 def closed_note_copy(
     reason: MessagingRefusal | None, other: User | None
 ) -> tuple[str, str]:
     """The heading and body of the note that stands in for a closed thread's composer."""
     heading = str(_("Replies are closed"))
-    if other is not None and reason in (
-        MessagingRefusal.CLOSED_BY_CONFIGURATION,
-        MessagingRefusal.NO_RELATIONSHIP,
-    ):
+    named = closed_note_refusal(reason, other)
+    if other is not None and named is not None:
         name = other.first_name or other.display_name
-        if reason == MessagingRefusal.CLOSED_BY_CONFIGURATION:
+        if named == MessagingRefusal.CLOSED_BY_CONFIGURATION:
             body = _(
                 "Messaging between you and %(name)s is closed here. "
                 "You can both still read this conversation."

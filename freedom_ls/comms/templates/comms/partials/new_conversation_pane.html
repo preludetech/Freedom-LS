@@ -9,7 +9,7 @@ the chosen person's composer. Mirrors comms/start.html without a page around it.
     <div class="p-4">
         {% if recipient %}
             <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>To <span class="font-semibold">{{ recipient.display_name }}</span></span>
+                <span>To <span class="font-semibold" data-testid="messages-recipient-name">{{ recipient.display_name }}</span></span>
                 <c-button href="{% url 'conversations:start' %}"
                           variant="link"
                           size="small"

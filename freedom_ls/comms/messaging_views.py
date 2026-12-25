@@ -22,6 +22,7 @@ from freedom_ls.comms.config import config
 from freedom_ls.comms.messaging import (
     SendResult,
     closed_note_copy,
+    closed_note_refusal,
     conversation_between,
     decode_cursor,
     encode_cursor,
@@ -256,6 +257,7 @@ def thread_context(
         "decision": decision,
         "closed_heading": closed_heading,
         "closed_body": closed_body,
+        "closed_refusal": closed_note_refusal(decision.reason, other),
         **page,
         "thread_cursor": encode_cursor(shown[-1]) if shown else "",
         "thread_poll_seconds": config.MESSAGE_THREAD_POLL_SECONDS,
@@ -856,7 +858,12 @@ def partial_thread_poll(request: HttpRequest, pk: UUID) -> HttpResponse:
             heading, note = closed_note_copy(decision.reason, other)
             body += render_to_string(
                 "comms/partials/closed_note.html",
-                {"closed_heading": heading, "closed_body": note, "oob": True},
+                {
+                    "closed_heading": heading,
+                    "closed_body": note,
+                    "closed_refusal": closed_note_refusal(decision.reason, other),
+                    "oob": True,
+                },
                 request,
             )
     response = HttpResponse(body)
