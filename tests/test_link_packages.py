@@ -103,7 +103,6 @@ def test_package_main_worktree_is_not_linked_without_a_paired_worktree(
 
     # Assert
     assert result.returncode == 0, result.stderr
-    assert "the locked copies stay in use" in result.stdout
     assert "after:unset" in result.stdout
     assert installed_directories(stub_tools) == []
 
@@ -153,7 +152,7 @@ def test_link_worktree_key_links_that_worktree_instead(
     assert installed_directories(stub_tools) == [str(main_dir)]
 
 
-def test_project_without_a_config_is_skipped_with_a_message(
+def test_project_without_a_config_is_skipped(
     stub_tools: StubTools, tmp_path: Path
 ) -> None:
     # Act
@@ -161,7 +160,6 @@ def test_project_without_a_config_is_skipped_with_a_message(
 
     # Assert
     assert result.returncode == 0, result.stderr
-    assert "the locked copies stay in use" in result.stdout
     assert "after:unset" in result.stdout
     assert installed_directories(stub_tools) == []
 

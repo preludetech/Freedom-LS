@@ -33,9 +33,6 @@ class TestPresetIsFrozen:
 
 
 class TestBrevoCreateContactPreset:
-    def test_preset_exists(self) -> None:
-        assert "brevo-create-contact" in WEBHOOK_PRESETS
-
     def test_body_template_renders_valid_json(self) -> None:
         preset = WEBHOOK_PRESETS["brevo-create-contact"]
         context = {

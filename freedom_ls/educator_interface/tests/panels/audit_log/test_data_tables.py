@@ -1748,10 +1748,12 @@ def test_an_export_of_deadline_changes_reads_the_site_zone_once(
         )
 
     description = header.index("Description")
-    assert [row[description] for row in rows] == [
-        "Week 1: 14 days after registration, 09:30 Africa/Johannesburg"
-        " \u2192 20 Mar 2026, 17:00 SAST"
-    ] * 5
+    descriptions = [row[description] for row in rows]
+    assert len(descriptions) == 5
+    assert all(
+        "09:30 Africa/Johannesburg" in text and "20 Mar 2026, 17:00 SAST" in text
+        for text in descriptions
+    )
     table = SiteTimeZoneConfig._meta.db_table
     alone = [
         q

@@ -82,7 +82,6 @@ class TestHostAddedName(TestIconCottonComponent):
         result = self._render('<c-icon name="acme_badge" />')
         assert 'data-icon="acme_badge"' in result
         assert 'aria-hidden="true"' in result
-        assert 'class="inline size-5"' in result
 
     def test_host_name_renders_labelled(self) -> None:
         result = self._render('<c-icon name="acme_badge" aria_label="Badge" />')

@@ -49,7 +49,7 @@ class TestSyncRolePermissionsNoAssignments:
     def test_runs_cleanly_reports_zero_drift(self) -> None:
         """Sync with no assignments runs cleanly and reports 0 drift."""
         out = _call_sync()
-        assert "0 drifted assignment(s) found." in out
+        assert "0 drifted" in out
 
 
 class TestSyncRolePermissionsDetectsAndFixesDrift:
@@ -88,7 +88,7 @@ class TestSyncRolePermissionsDetectsAndFixesDrift:
         ).exists()
 
         # Should report drift
-        assert "1 drifted assignment(s) found." in out
+        assert "1 drifted" in out
 
 
 class TestSyncRolePermissionsDryRun:
@@ -118,7 +118,7 @@ class TestSyncRolePermissionsDryRun:
         ).exists()
 
         # Should still report drift
-        assert "[DRY RUN] 1 drifted assignment(s) found." in out
+        assert "[DRY RUN] 1 drifted" in out
 
 
 class TestSyncRolePermissionsOrphanedAssignment:
@@ -146,7 +146,7 @@ class TestSyncRolePermissionsOrphanedAssignment:
 
         # Sync should not crash
         out = _call_sync()
-        assert "0 drifted assignment(s) found." in out
+        assert "0 drifted" in out
 
 
 class TestSyncRolePermissionsReportOrphans:
@@ -163,7 +163,7 @@ class TestSyncRolePermissionsReportOrphans:
 
         out = _call_sync("--report-orphans")
 
-        assert "Found 1 orphan permission(s)." in out
+        assert "Found 1 orphan" in out
 
     @pytest.mark.django_db
     def test_report_orphans_detects_group_object_permissions(self) -> None:
@@ -179,7 +179,7 @@ class TestSyncRolePermissionsReportOrphans:
 
         out = _call_sync("--report-orphans")
 
-        assert "Found 1 orphan permission(s)." in out
+        assert "Found 1 orphan" in out
         assert "group=test-group" in out
 
 

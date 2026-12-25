@@ -119,10 +119,13 @@ def test_summary_line_lists_all_dropped_databases_on_one_line(
     summary_lines = [
         line for line in result.stdout.splitlines() if line.startswith("Dropped:")
     ]
-    assert summary_lines == [
-        "Dropped: db_fls_feature_x, test_db_fls_feature_x, "
-        "test_db_fls_feature_x_mutmut, "
-        "test_db_fls_feature_x_gw0, test_db_fls_feature_x_gw1"
+    [summary] = summary_lines
+    assert summary.removeprefix("Dropped: ").split(", ") == [
+        "db_fls_feature_x",
+        "test_db_fls_feature_x",
+        "test_db_fls_feature_x_mutmut",
+        "test_db_fls_feature_x_gw0",
+        "test_db_fls_feature_x_gw1",
     ]
 
 

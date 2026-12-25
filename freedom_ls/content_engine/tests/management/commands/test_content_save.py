@@ -6878,6 +6878,11 @@ def _count_line(output: str) -> str:
     return next(line for line in output.splitlines() if line.startswith("Retired:"))
 
 
+def _retirement_counts(output: str) -> list[str]:
+    """Each count on the count line, with the models it names."""
+    return re.findall(r"[\w-]+: \d+(?: \([^)]*\))?", _count_line(output))
+
+
 @pytest.mark.django_db
 def test_run_reports_each_retired_and_un_retired_model_with_its_count(
     site: Site,
@@ -6890,15 +6895,15 @@ def test_run_reports_each_retired_and_un_retired_model_with_its_count(
     _remove_path("loose_topic.md")(tmp_path)
     capsys.readouterr()
     save_content_to_db(tmp_path, site.name, retire_missing=True)
-    first_line = _count_line(capsys.readouterr().out)
+    first_counts = _retirement_counts(capsys.readouterr().out)
     _write_topic(tmp_path, "loose_topic.md", "Loose topic", LOOSE_TOPIC_UUID)
     _remove_path("loose_activity.md")(tmp_path)
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
-    assert (first_line, _count_line(capsys.readouterr().out)) == (
-        "Retired: 1 (Topic 1). Un-retired: 0.",
-        "Retired: 1 (Activity 1). Un-retired: 1 (Topic 1).",
+    assert (first_counts, _retirement_counts(capsys.readouterr().out)) == (
+        ["Retired: 1 (Topic 1)", "Un-retired: 0"],
+        ["Retired: 1 (Activity 1)", "Un-retired: 1 (Topic 1)"],
     )
 
 
@@ -6917,9 +6922,10 @@ def test_run_names_models_in_retirable_order_when_several_are_retired(
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
-    assert _count_line(capsys.readouterr().out) == (
-        "Retired: 2 (Topic 1, Activity 1). Un-retired: 0."
-    )
+    assert _retirement_counts(capsys.readouterr().out) == [
+        "Retired: 2 (Topic 1, Activity 1)",
+        "Un-retired: 0",
+    ]
 
 
 @pytest.mark.django_db
@@ -7187,11 +7193,15 @@ def test_command_retires_a_deleted_committed_file_and_prints_the_count_line(
     _save_from_repos(site, repo)
     (repo / "loose_topic.md").unlink()
     commit_all(repo)
+    capsys.readouterr()
 
     _save_from_repos(site, repo)
 
     assert Topic._base_manager.get(pk=LOOSE_TOPIC_UUID).is_retired
-    assert "Retired: 1 (Topic 1). Un-retired: 0." in capsys.readouterr().out
+    assert _retirement_counts(capsys.readouterr().out) == [
+        "Retired: 1 (Topic 1)",
+        "Un-retired: 0",
+    ]
 
 
 @pytest.mark.django_db
@@ -7732,7 +7742,7 @@ def test_second_run_on_unchanged_content_reports_no_revisions(
 
     _save_from_repo(versioned_form_repo, site)
 
-    assert "Question versions: 0 new, 0 revised, 1 unchanged" in capsys.readouterr().out
+    assert "0 new, 0 revised, 1 unchanged" in capsys.readouterr().out
 
 
 @pytest.mark.django_db
@@ -7773,7 +7783,7 @@ def test_summary_and_revised_lines_print_as_specified(
     _save_from_repo(versioned_form_repo, site)
 
     lines = capsys.readouterr().out.splitlines()
-    assert "Question versions: 0 new, 1 revised, 0 unchanged" in lines
+    assert any(line.endswith("0 new, 1 revised, 0 unchanged") for line in lines)
     assert any(
         line.startswith("  ") and line.endswith("(pick_one): v1 → v2 (question)")
         for line in lines
@@ -8596,7 +8606,6 @@ def test_save_content_to_db_accepts_a_site_as_well_as_its_name(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # Arrange
     _write_article(
@@ -8605,11 +8614,10 @@ def test_save_content_to_db_accepts_a_site_as_well_as_its_name(
         f"content_type: TOPIC\ntitle: A Topic\nuuid: {TOPIC_UUID}\n",
     )
     # Act
-    save_content_to_db(tmp_path, site)
-    save_content_to_db(tmp_path, site.name)
+    by_site = save_content_to_db(tmp_path, site)
+    by_name = save_content_to_db(tmp_path, site.name)
     # Assert
-    out = capsys.readouterr().out
-    assert out.count(f"✓ Successfully saved all content for site: {site.name}") == 2
+    assert (by_site.created, by_name.created, by_name.updated) == (1, 0, 1)
     assert Topic.objects.filter(title="A Topic").count() == 1
 
 
@@ -8645,9 +8653,10 @@ def test_save_run_reports_each_row_once_as_created_updated_retired_or_unretired(
         retired=1,
         unretired=1,
     )
-    assert (
-        "Retired: 1 (Activity 1). Un-retired: 1 (Topic 1)." in capsys.readouterr().out
-    )
+    assert _retirement_counts(capsys.readouterr().out) == [
+        "Retired: 1 (Activity 1)",
+        "Un-retired: 1 (Topic 1)",
+    ]
 
 
 @pytest.mark.django_db(transaction=True)

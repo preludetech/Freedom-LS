@@ -884,7 +884,9 @@ def test_a_dashboard_row_whose_learner_cannot_be_resolved_shows_initials(
     organisation, user = educator
     CohortMembershipFactory(
         cohort=_registered_cohort(organisation),
-        learner__user=UserFactory(with_profile_picture=True),
+        learner__user=UserFactory(
+            with_profile_picture=True, first_name="Ada", last_name="Lovelace"
+        ),
     )
     monkeypatch.setattr(
         "freedom_ls.educator_interface.panels.dashboard.panels.learner_avatars",
@@ -895,7 +897,11 @@ def test_a_dashboard_row_whose_learner_cannot_be_resolved_shows_initials(
 
     document = lxml.html.fromstring(response.content.decode())
     assert _dashboard_pictures(response) == []
-    assert len(document.cssselect("li span[class*='panel-avatar-']")) == 1
+    hidden = [
+        span.text_content().strip()
+        for span in document.cssselect("li span[aria-hidden='true']")
+    ]
+    assert hidden.count("AL") == 1
 
 
 @pytest.mark.django_db

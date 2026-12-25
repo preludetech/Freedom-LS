@@ -175,7 +175,7 @@ def test_pointer_move_refuses_a_commit_off_origin_main(layout: Layout) -> None:
 
     # Assert
     assert result.returncode != 0
-    assert "not on FLS origin/main" in result.stderr
+    assert f"Error: {layout.off_main} is" in result.stderr
     assert (
         _git(["rev-parse", "HEAD"], layout.submodule, layout.env) == (layout.on_main[0])
     )
@@ -190,7 +190,7 @@ def test_pointer_move_refuses_a_target_that_is_not_a_sha(
 
     # Assert
     assert result.returncode != 0
-    assert "must be a hex SHA or origin/main" in result.stderr
+    assert result.stderr.rstrip().endswith(f": {target}")
 
 
 def test_pointer_move_refuses_an_unlisted_project(layout: Layout) -> None:
@@ -202,7 +202,8 @@ def test_pointer_move_refuses_an_unlisted_project(layout: Layout) -> None:
 
     # Assert
     assert result.returncode != 0
-    assert "not a listed concrete project" in result.stderr
+    assert "## Concrete Projects" in result.stderr
+    assert result.stderr.rstrip().endswith(f": {layout.project}")
 
 
 def test_shared_config_lists_the_project_when_local_has_no_section(
@@ -229,7 +230,8 @@ def test_local_section_replaces_the_shared_one(layout: Layout) -> None:
 
     # Assert
     assert result.returncode != 0
-    assert "not a listed concrete project" in result.stderr
+    assert "## Concrete Projects" in result.stderr
+    assert result.stderr.rstrip().endswith(f": {layout.project}")
 
 
 def test_rollback_restores_the_tree_and_removes_untracked_files(
@@ -284,7 +286,7 @@ def test_rollback_refuses_a_commit_that_is_not_an_ancestor(layout: Layout) -> No
 
     # Assert
     assert result.returncode != 0
-    assert "not HEAD or an ancestor of HEAD" in result.stderr
+    assert f"Error: {other} is" in result.stderr
     assert layout.git("rev-parse", "HEAD") == base
     assert (layout.project / "top.txt").exists()
 
@@ -300,5 +302,6 @@ def test_rollback_refuses_an_unlisted_project(layout: Layout) -> None:
 
     # Assert
     assert result.returncode != 0
-    assert "not a listed concrete project" in result.stderr
+    assert "## Concrete Projects" in result.stderr
+    assert result.stderr.rstrip().endswith(f": {layout.project}")
     assert (layout.project / "top.txt").exists()

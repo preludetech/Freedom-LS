@@ -201,9 +201,9 @@ class TestMain:
         exit_code = main(["--source", str(source), "--output", str(tmp_path / "out")])
 
         assert exit_code == 1
-        assert capsys.readouterr().out == (
-            f"{source / 'demo' / 'icons.json'} not found. Run npm install first.\n"
-        )
+        out = capsys.readouterr().out
+        assert str(source / "demo" / "icons.json") in out
+        assert "npm install" in out
 
     def test_missing_source_fails_telling_the_maintainer_to_install(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -213,7 +213,9 @@ class TestMain:
         )
 
         assert exit_code == 1
-        assert "Run npm install first." in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert str(tmp_path / "absent") in out
+        assert "npm install" in out
 
     def test_check_writes_nothing_and_fails_after_a_byte_changes(
         self, complete_source: Path, tmp_path: Path

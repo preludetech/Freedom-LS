@@ -184,7 +184,7 @@ class TestMessagesPartialOob:
     def test_oob_attribute_is_not_on_the_toast_element(
         self, mock_site_context: object
     ) -> None:
-        """Bug 1: when HTMX swaps with `beforeend:`, the carrier element's
+        """When HTMX swaps with `beforeend:`, the carrier element's
         children are appended into the target — the carrier itself is
         dropped. So `hx-swap-oob` must be on a wrapper, NOT on the toast
         element, otherwise the toast wrapper (which carries

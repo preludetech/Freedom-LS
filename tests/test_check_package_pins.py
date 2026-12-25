@@ -191,7 +191,7 @@ def test_landing_fails_while_the_pin_is_a_branch(project: Path, tmp_path: Path) 
     )
 
     assert result.returncode != 0
-    assert f"{PACKAGE}: pinned to main, which is not a release tag" in result.stdout
+    assert f"{PACKAGE}: pinned to main," in result.stdout
     assert "/xpkg:finish_packages" in result.stdout
 
 
@@ -233,7 +233,7 @@ def test_landing_fails_when_the_locked_commit_is_off_the_main_branch(
     result = run_check(project, write_direct_urls(tmp_path, None), "--landing")
 
     assert result.returncode != 0
-    assert "is not on the package's main branch" in result.stdout
+    assert f"{PACKAGE}: locked commit {LOCKED_COMMIT} " in result.stdout
 
 
 def test_landing_fails_while_the_paired_worktree_remains(tmp_path: Path) -> None:
@@ -281,7 +281,6 @@ def test_branch_and_lock_come_from_the_project_not_the_working_directory(
     )
 
     # Assert
-    assert result.stdout.splitlines() == [
-        f"{PACKAGE}: paired worktree {repo / 'my_spec'} remains. "
-        "Run /xpkg:finish_packages."
-    ]
+    [finding] = result.stdout.splitlines()
+    assert finding.startswith(f"{PACKAGE}: paired worktree {repo / 'my_spec'} ")
+    assert "/xpkg:finish_packages" in finding

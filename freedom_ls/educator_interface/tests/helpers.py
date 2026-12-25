@@ -150,17 +150,6 @@ def audit_viewer_without_learner_reach(
     return viewer
 
 
-def assert_plain_sentence(region: lxml.html.HtmlElement, sentence: str) -> None:
-    """`sentence` stands as a plain paragraph, not inside a callout box."""
-    paragraphs = [
-        element
-        for element in region.iter("p")
-        if " ".join(element.text_content().split()) == sentence
-    ]
-    assert len(paragraphs) == 1, sentence
-    assert not paragraphs[0].xpath("ancestor::*[contains(@class, 'callout')]")
-
-
 def get_interface_page(
     organisation: Organisation, path_string: str, viewer: User
 ) -> str:
@@ -244,10 +233,6 @@ def course_per_reach_row(organisation: Organisation) -> dict[str, Course]:
         "held": held,
         "unreached": unreached,
     }
-
-
-IDLE_REASON = "Has not started any course item."
-FAILED_QUIZ_REASON = "Failed their most recent quiz attempt."
 
 
 def cohort_with_idle_and_failed_learners(
@@ -952,19 +937,6 @@ def assert_refusal_dialog(response: _MonkeyPatchedWSGIResponse, message: str) ->
     document = lxml.html.fromstring(response.content.decode())
     (close,) = document.cssselect("[data-modal-footer] button[autofocus]")
     assert close.get("type") == "button"
-
-
-def _assert_message_dialog(
-    response: _MonkeyPatchedWSGIResponse, title: str, message: str
-) -> None:
-    document = lxml.html.fromstring(response.content.decode())
-    assert response.status_code == 422
-    assert document.get_element_by_id("app-modal-title").text_content() == title
-    assert message in _text(response)
-    (close,) = [
-        el for el in document.iter("button") if el.text_content().strip() == "Close"
-    ]
-    assert close.get("autofocus") is not None
 
 
 def _text(response: _MonkeyPatchedWSGIResponse) -> str:

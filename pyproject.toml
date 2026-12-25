@@ -167,9 +167,6 @@ known_breaches = [
     "base/tests/invariants/test_admin_registry.py -> reports",
     "base/tests/invariants/test_error_pages.py -> accounts",
     "base/tests/invariants/test_error_pages.py -> learner_interface",
-    "base/tests/invariants/test_forced_site_host_middleware_settings.py -> site_aware_models",
-    "base/tests/invariants/test_panel_form_buttons.py -> comms",
-    "base/tests/invariants/test_panel_template_rules.py -> accounts",
     "base/tests/playwright/test_toast_dismiss.py -> accounts",
     "base/tests/test_analytics_events.py -> google_tag",
     "base/tests/test_analytics_events.py -> meta_pixel",
@@ -178,9 +175,6 @@ known_breaches = [
     "base/tests/test_checks.py -> meta_pixel",
     "base/tests/test_checks.py -> tiktok_pixel",
     "comms/factories.py -> content_engine",
-    "comms/tests/invariants/test_boundaries.py -> learner_management",
-    "comms/tests/invariants/test_boundaries.py -> messaging_policy",
-    "comms/tests/invariants/test_boundaries.py -> role_based_permissions",
     "comms/tests/playwright/test_notifications_flow.py -> learner_interface",
     "comms/tests/test_bell_tag.py -> content_engine",
     "comms/tests/test_bell_tag.py -> educator_interface",
@@ -196,7 +190,6 @@ known_breaches = [
     "conftest.py -> organisations",
     "conftest.py -> registration_rules",
     "content_engine/tests/demo_content/test_articles.py -> blog",
-    "content_engine/tests/invariants/test_boundaries.py -> content_engine_integration",
     "content_engine/tests/models/test_articles.py -> blog",
     "course_access/tests/test_analytics_events.py -> course_applications",
     "course_access/tests/test_backends.py -> learner_interface",
@@ -208,8 +201,6 @@ known_breaches = [
     "course_applications/tests/test_backends.py -> learner_interface",
     "course_applications/tests/test_views.py -> learner_interface",
     "course_interest/tests/test_views.py -> learner_interface",
-    "educator_interface/tests/invariants/test_boundaries.py -> hr_attributes",
-    "educator_interface/tests/invariants/test_boundaries.py -> messaging_policy",
     "educator_interface/tests/panels/course/test_content_preview.py -> learner_interface",
     "educator_interface/tests/panels/course/test_data_tables.py -> course_interest",
     "educator_interface/tests/panels/learner/test_quiz_attempt.py -> learner_interface",
@@ -348,12 +339,10 @@ tests = [
 glob = "claude_plugins/fls-content/**"
 tests = ["claude_plugins/fls-content", "freedom_ls/content_engine/tests"]
 
-# Plugin prompts are read by the tests that keep pytest flags out of them and check the shared
-# integration procedure.
+# Plugin prompts are read by the tests that check the shared integration procedure.
 [[tool.test_tiers.tooling]]
 glob = "claude_plugins/*/**/*.md"
 tests = [
-    "tests/test_test_tiers.py",
     "tests/test_concrete_spec_integration.py",
     "tests/test_update_concrete_projects.py",
 ]

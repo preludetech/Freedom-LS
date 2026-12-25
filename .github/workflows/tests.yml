@@ -309,7 +309,7 @@ jobs:
           path: coverage-data/
 
       - name: Check every group's coverage data is present
-        # Same count as the unit-tests matrix; tests/test_tests_workflow.py keeps the two equal.
+        # Same count as the unit-tests matrix.
         env:
           UNIT_GROUP_COUNT: 6
         run: |

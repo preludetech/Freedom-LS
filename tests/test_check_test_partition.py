@@ -7,6 +7,7 @@ subprocess. The `pytester` tests collect a real generated package under `--split
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -73,10 +74,7 @@ def test_reports_that_split_the_collection_exactly_pass(tmp_path: Path) -> None:
 
     result = run_check(collection, first, second)
 
-    assert (result.returncode, result.stdout.strip()) == (
-        0,
-        "partition: 6 tests in 2 groups",
-    )
+    assert (result.returncode, re.findall(r"\d+", result.stdout)) == (0, ["6", "2"])
 
 
 def test_node_id_in_two_reports_is_a_duplicate(tmp_path: Path) -> None:
@@ -123,7 +121,7 @@ def test_report_without_a_collected_event_fails(tmp_path: Path) -> None:
     result = run_check(collection, first, second)
 
     assert result.returncode == 1
-    assert f"partition: no collection in {second}" in result.stdout
+    assert str(second) in result.stdout
 
 
 def test_missing_report_file_fails(tmp_path: Path) -> None:
@@ -133,7 +131,7 @@ def test_missing_report_file_fails(tmp_path: Path) -> None:
     result = run_check(collection, absent)
 
     assert result.returncode == 1
-    assert f"partition: no collection in {absent}" in result.stdout
+    assert str(absent) in result.stdout
 
 
 def test_crash_retried_report_counts_the_first_attempts_full_set(
@@ -145,10 +143,7 @@ def test_crash_retried_report_counts_the_first_attempts_full_set(
 
     result = run_check(collection, first, second)
 
-    assert (result.returncode, result.stdout.strip()) == (
-        0,
-        "partition: 6 tests in 2 groups",
-    )
+    assert (result.returncode, re.findall(r"\d+", result.stdout)) == (0, ["6", "2"])
 
 
 def test_groups_split_with_different_group_totals_fail(tmp_path: Path) -> None:

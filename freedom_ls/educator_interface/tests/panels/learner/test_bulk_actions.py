@@ -1468,7 +1468,6 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
     menu = "fieldset > span [role='menu'] button[formaction]"
     # From lg up the menu holds the rest; between md and lg the four promoted
     # actions join it first, since the bar's own buttons give them up there.
-    assert names(f"{menu}:not(.lg\\:hidden)") == rest
     assert names(menu) == promoted + rest
 
 

@@ -204,4 +204,5 @@ def test_package_without_a_repo_is_refused(
 
     # Assert
     assert result.returncode != 0
-    assert "No Repo is configured" in result.stderr
+    assert PACKAGE in result.stderr
+    assert ".claude/xpkg/config" in result.stderr
