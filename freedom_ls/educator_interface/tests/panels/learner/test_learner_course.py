@@ -926,8 +926,8 @@ def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
     )
 
     region = _panel(document, "learner_course_learning_time-table")
-    assert len(region.cssselect("tbody tr:nth-child(2) .chip")) == 1
-    (part_chip,) = region.cssselect("tbody .chip")
+    assert len(region.cssselect("tbody tr:nth-child(2) [data-testid='part-chip']")) == 1
+    (part_chip,) = region.cssselect("tbody [data-testid='part-chip']")
     part_chip.drop_tree()
     assert _table_rows(region) == [
         ["Before the part", "10 seconds", "None"],
@@ -968,7 +968,7 @@ def test_a_part_with_no_recorded_topic_time_keeps_its_place_in_course_order(
     )
 
     region = _panel(document, "learner_course_learning_time-table")
-    (part_chip,) = region.cssselect("tbody .chip")
+    (part_chip,) = region.cssselect("tbody [data-testid='part-chip']")
     part_chip.drop_tree()
     assert _table_rows(region) == [
         ["Loose topic", "10 seconds", "None"],
@@ -988,7 +988,7 @@ def test_a_course_without_part_minimums_shows_topic_rows_only(
     )
 
     region = _panel(document, "learner_course_learning_time-table")
-    assert region.cssselect("tbody .chip") == []
+    assert region.cssselect("tbody [data-testid='part-chip']") == []
 
 
 def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
