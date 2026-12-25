@@ -51,7 +51,7 @@ nothing else the person wrote or uploaded.
                         {% for entry in work_experience %}
                             <li class="wrap-break-word">
                                 <div class="font-semibold">{{ entry.job_title }}</div>
-                                <div>{{ entry.organisation_name }}</div>
+                                <div>{{ entry.organisation_label }}</div>
                                 <div class="text-muted">{{ entry.period }}</div>
                                 {% if entry.description %}<div class="mt-1">{{ entry.description|linebreaks }}</div>{% endif %}
                             </li>

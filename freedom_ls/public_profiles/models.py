@@ -210,7 +210,8 @@ class WorkExperience(SiteAwareModel, TimestampedModel):
         PublicProfile, on_delete=models.CASCADE, related_name="work_experience"
     )
     job_title = models.CharField(max_length=200)
-    organisation_name = models.CharField(max_length=200)
+    #: Empty for self-employed work.
+    organisation_name = models.CharField(max_length=200, blank=True)
     #: Only the month and year mean anything: both dates are the first of a month.
     started_on = models.DateField()
     #: Empty while the person still works there.
@@ -223,7 +224,12 @@ class WorkExperience(SiteAwareModel, TimestampedModel):
         verbose_name_plural = "work experience"
 
     def __str__(self) -> str:
-        return f"{self.job_title}, {self.organisation_name}"
+        return f"{self.job_title}, {self.organisation_label}"
+
+    @property
+    def organisation_label(self) -> str:
+        """What shows where the organisation's name goes."""
+        return self.organisation_name or "Self-employed"
 
     @property
     def period(self) -> str:

@@ -199,7 +199,7 @@ def test_the_page_shows_each_work_experience_entry_in_order(mock_site_context, c
     WorkExperienceFactory(
         profile=handle.profile,
         job_title="Farm hand",
-        organisation_name="Family Farm",
+        organisation_name="",
         started_on=date(2022, 1, 1),
         ended_on=date(2025, 2, 1),
         description="",
@@ -222,7 +222,7 @@ def test_the_page_shows_each_work_experience_entry_in_order(mock_site_context, c
     for text in ("Surveyor", "Karoo Mapping", "Mar 2025 to now", "<b>Plan</b>"):
         assert text in current.text_content()
     assert current.find(".//br") is not None
-    for text in ("Farm hand", "Family Farm", "Jan 2022 to Feb 2025"):
+    for text in ("Farm hand", "Self-employed", "Jan 2022 to Feb 2025"):
         assert text in ended.text_content()
 
 

@@ -65,6 +65,21 @@ def test_an_end_date_is_needed_unless_the_box_is_ticked():
 
 
 @pytest.mark.django_db
+def test_an_organisation_name_is_needed_unless_self_employed_is_ticked():
+    form = _form(organisation_name="")
+
+    assert _codes(form) == {"organisation_name": ["organisation_required"]}
+
+
+@pytest.mark.django_db
+def test_ticking_self_employed_drops_a_posted_organisation_name():
+    form = _form(self_employed="on")
+
+    assert form.is_valid()
+    assert form.cleaned_data["organisation_name"] == ""
+
+
+@pytest.mark.django_db
 def test_a_ticked_box_drops_a_posted_end_date():
     form = _form(works_here_now="on")
 

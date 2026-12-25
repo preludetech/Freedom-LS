@@ -126,8 +126,12 @@ class WorkExperiencePanel(EditableListPanel):
         return WorkExperience.objects.filter(profile=profile).in_order()
 
     def get_summary(self, entry: Model) -> EditableListSummary:
-        period = cast(WorkExperience, entry).period
-        return EditableListSummary(title=str(entry), detail=period)
+        job = cast(WorkExperience, entry)
+        return EditableListSummary(
+            title=job.job_title,
+            detail=f"{job.organisation_label}, {job.period}",
+            body=job.description,
+        )
 
 
 class LinksPanel(FormPanel):

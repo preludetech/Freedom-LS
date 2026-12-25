@@ -75,7 +75,16 @@ def _add_current_job(page: Page) -> None:
     page.get_by_role("link", name="Add work experience").click()
     dialog = page.locator("#app-modal")
     dialog.get_by_label("Job title").fill("Survey assistant")
-    dialog.get_by_label("Organisation name").fill("Karoo Mapping")
+    organisation = dialog.get_by_label("Organisation name")
+    organisation.fill("Karoo Mapping")
+    self_employed = dialog.get_by_label("Self-employed")
+
+    self_employed.check()
+
+    expect(organisation, "ticked box left the name usable").to_be_disabled()
+    expect(organisation, "ticked box left the name filled").to_have_value("")
+    self_employed.uncheck()
+    organisation.fill("Karoo Mapping")
     dialog.get_by_label("Start date month").select_option(label="March")
     dialog.get_by_label("Start date year").select_option("2024")
     end_month = dialog.get_by_label("End date month")

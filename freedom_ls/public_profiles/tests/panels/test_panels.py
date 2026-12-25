@@ -191,7 +191,10 @@ def test_an_added_work_experience_entry_is_stored_and_listed(signed_in, client):
     assert response.status_code == 204
     entry = WorkExperience.objects.get(profile__user=signed_in)
     assert (entry.started_on, entry.ended_on) == (date(2022, 1, 1), date(2025, 2, 1))
-    assert _listed(_experience_panel(client)) == ["Farm hand, Mokoena Family Farm"]
+    panel = _experience_panel(client)
+    assert _listed(panel) == ["Farm hand"]
+    for text in ("Mokoena Family Farm, Jan 2022 to Feb 2025", "Fed the goats."):
+        assert text in panel.text_content()
 
 
 def test_an_add_cannot_name_the_profile_it_goes_to(signed_in, client):
@@ -230,6 +233,20 @@ def test_the_edit_dialog_of_a_current_job_has_the_box_ticked(signed_in, client):
     assert dialog.xpath(".//input[@name='works_here_now']/@checked")
 
 
+def test_a_self_employed_entry_is_listed_and_edited_as_self_employed(signed_in, client):
+    entry = WorkExperienceFactory(
+        profile=_profile(signed_in, is_on=False), organisation_name=""
+    )
+
+    panel = _experience_panel(client)
+    response = client.get(f"{_experience_url('edit_entry')}?entry={entry.pk}")
+
+    assert "Self-employed, Jan 2022 to Jun 2024" in panel.text_content()
+    dialog = lxml.html.fromstring(response.content)
+    assert dialog.xpath(".//input[@name='self_employed']/@checked")
+    assert not dialog.xpath(".//input[@name='organisation_name']/@required")
+
+
 def test_the_add_dialog_names_each_date_select(signed_in, client):
     response = client.get(_experience_url("add_entry"))
 
@@ -237,6 +254,7 @@ def test_the_add_dialog_names_each_date_select(signed_in, client):
     names = dialog.xpath(".//select/@aria-label")
     assert len(names) == len(set(names)) == 4
     assert not dialog.xpath(".//input[@name='works_here_now']/@checked")
+    assert not dialog.xpath(".//input[@name='self_employed']/@checked")
 
 
 def test_a_refused_date_marks_its_selects_and_stores_nothing(signed_in, client):

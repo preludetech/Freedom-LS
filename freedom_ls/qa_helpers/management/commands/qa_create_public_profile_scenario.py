@@ -99,7 +99,8 @@ PUBLISHED_FIELDS: dict[str, object] = {
     "website_url": "https://example.com",
 }
 
-#: (job title, organisation, start, end, description); no end means current.
+#: (job title, organisation, start, end, description); no organisation means
+#: self-employed, and no end means current.
 PUBLISHED_JOBS: tuple[tuple[str, str, date, date | None, str], ...] = (
     (
         "Survey assistant",
@@ -108,7 +109,20 @@ PUBLISHED_JOBS: tuple[tuple[str, str, date, date | None, str], ...] = (
         None,
         "Field surveys and data capture.",
     ),
-    ("Volunteer tutor", "Town Library", date(2022, 1, 1), date(2023, 11, 1), ""),
+    (
+        "Volunteer tutor",
+        "Town Library",
+        date(2022, 1, 1),
+        date(2023, 11, 1),
+        "Maths help after school.",
+    ),
+    (
+        "Freelance drafter",
+        "",
+        date(2020, 2, 1),
+        date(2021, 12, 1),
+        "Site plans for local builders.",
+    ),
 )
 
 
@@ -172,11 +186,12 @@ def _ensure_published_page(user: User, site: Site) -> None:
     profile.city = _ensure_city()
     profile.save()
     for job_title, organisation_name, started_on, ended_on, text in PUBLISHED_JOBS:
-        if not WorkExperience.objects.filter(
+        job = WorkExperience.objects.filter(
             profile=profile,
             job_title=job_title,
             organisation_name=organisation_name,
-        ).exists():
+        ).first()
+        if job is None:
             WorkExperienceFactory(
                 site=site,
                 profile=profile,
@@ -186,6 +201,9 @@ def _ensure_published_page(user: User, site: Site) -> None:
                 ended_on=ended_on,
                 description=text,
             )
+        elif job.description != text:
+            job.description = text
+            job.save(update_fields=["description", "updated_at"])
     consent = consent_text(site_config.display_name(site))
     # Switching on at the old link and then changing it leaves that link held,
     # as it is for a learner who changes theirs.

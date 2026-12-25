@@ -114,19 +114,30 @@ class PlaceForm(forms.ModelForm):
         return cleaned
 
 
+def _clears_fields_checkbox(*names: str) -> forms.CheckboxInput:
+    """A checkbox whose script disables and clears the named controls while it
+    is ticked."""
+    return forms.CheckboxInput(
+        attrs={
+            "x-data": "clearsFields",
+            "x-on:change": "sync",
+            "data-clears": " ".join(names),
+        }
+    )
+
+
 class WorkExperienceForm(forms.ModelForm):
+    self_employed = forms.BooleanField(
+        label="Self-employed",
+        required=False,
+        widget=_clears_fields_checkbox("organisation_name"),
+    )
     started_on = MonthYearField(label="Start date")
     works_here_now = forms.BooleanField(
         label="I work here now",
         required=False,
-        # The script disables and clears the end date while this is ticked.
-        widget=forms.CheckboxInput(
-            attrs={
-                "x-data": "currentJobToggle",
-                "x-on:change": "sync",
-                "data-end-date": "ended_on",
-            }
-        ),
+        # A MultiWidget names its selects name_0 and name_1.
+        widget=_clears_fields_checkbox("ended_on_0", "ended_on_1"),
     )
     ended_on = MonthYearField(label="End date", required=False)
 
@@ -147,6 +158,7 @@ class WorkExperienceForm(forms.ModelForm):
 
     field_order = [
         "job_title",
+        "self_employed",
         "organisation_name",
         "started_on",
         "works_here_now",
@@ -158,10 +170,26 @@ class WorkExperienceForm(forms.ModelForm):
         if field_name == "works_here_now":
             # A stored entry with no end date is a current job.
             return not self.instance._state.adding and self.instance.ended_on is None
+        if field_name == "self_employed":
+            # A stored entry with no organisation name is self-employed work.
+            return (
+                not self.instance._state.adding and not self.instance.organisation_name
+            )
         return super().get_initial_for_field(field, field_name)
 
     def clean(self) -> dict[str, object]:
         cleaned = super().clean() or {}
+        if cleaned.get("self_employed"):
+            cleaned["organisation_name"] = ""
+        # A refused name is not in `cleaned`, and already has its own error.
+        elif cleaned.get("organisation_name") == "":
+            self.add_error(
+                "organisation_name",
+                ValidationError(
+                    "Enter an organisation name, or tick “Self-employed”.",
+                    code="organisation_required",
+                ),
+            )
         if cleaned.get("works_here_now"):
             cleaned["ended_on"] = None
         elif "ended_on" in cleaned and cleaned["ended_on"] is None:
