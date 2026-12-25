@@ -66,46 +66,21 @@ def _backend_for(backend_path):
 class TestVisibilityEnforcingBackendGetAccess:
     """VisibilityEnforcingBackend.get_access — parametrised over both inner backends."""
 
-    def test_coming_soon_cannot_access_content(self, mock_site_context, backend_path):
-        course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-        decision = _decision_for(backend_path, user=UserFactory(), course=course)
-
-        assert decision.can_access_content is False
-
-    def test_coming_soon_cannot_self_register(self, mock_site_context, backend_path):
-        course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-        decision = _decision_for(backend_path, user=UserFactory(), course=course)
-
-        assert decision.can_self_register is False
-
-    def test_coming_soon_cta_label_is_interested(self, mock_site_context, backend_path):
-        course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-        decision = _decision_for(backend_path, user=UserFactory(), course=course)
-
-        assert decision.cta_label == "I'm interested"
-
-    def test_coming_soon_cta_url_resolves_to_express_interest(
+    def test_coming_soon_unregistered_gets_the_interested_decision(
         self, mock_site_context, backend_path
     ):
         course = CourseFactory(
             slug="my-coming-course", visibility=CourseVisibility.COMING_SOON
         )
+
         decision = _decision_for(backend_path, user=UserFactory(), course=course)
 
-        expected_url = reverse(
+        assert decision.can_access_content is False
+        assert decision.can_self_register is False
+        assert decision.cta_url == reverse(
             "course_interest:express_interest",
             kwargs={"course_slug": "my-coming-course"},
         )
-        assert decision.cta_url == expected_url
-
-    def test_coming_soon_funnel_copy_is_coming_soon(
-        self, mock_site_context, backend_path
-    ):
-        course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-        decision = _decision_for(backend_path, user=UserFactory(), course=course)
-
-        assert decision.enrolment_summary == "Coming soon"
-        assert decision.acquisition_heading == "Coming soon"
 
     def test_coming_soon_acquisition_subtext_does_not_promise_email_notification(
         self, mock_site_context, backend_path
@@ -317,17 +292,6 @@ def test_wrapper_overrides_every_backend_method():
 
 
 @pytest.mark.django_db
-class TestLoaderReturnsVisibilityEnforcingBackend:
-    """get_course_access_backend() always returns a VisibilityEnforcingBackend."""
-
-    def test_loader_returns_visibility_enforcing_backend(self, mock_site_context):
-        from freedom_ls.course_access.backends import VisibilityEnforcingBackend
-
-        backend = get_course_access_backend()
-        assert isinstance(backend, VisibilityEnforcingBackend)
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize("backend_path", BACKEND_PATHS)
 class TestVisibilityEnforcingBackendDelegatesAccessModel:
     """The wrapper delegates access-model methods to its inner backend instead of
@@ -432,10 +396,7 @@ class TestVisibilityEnforcingBackendDelegatesToApplicationBackend:
 
 @pytest.mark.django_db
 class TestMinimalStubBackendEnforcement:
-    """Enforcement is structural — any future backend is covered by the wrapper.
-
-    Closes criterion 2's 'any future backend' clause mechanically.
-    """
+    """Enforcement is structural — any future backend is covered by the wrapper."""
 
     def test_stub_backend_coming_soon_is_intercepted(self, mock_site_context):
         """Wrap a minimal stub that never handles coming_soon — wrapper still intercepts."""

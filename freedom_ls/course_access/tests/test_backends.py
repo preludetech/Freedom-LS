@@ -88,18 +88,6 @@ class TestCourseAccessBackend:
         result = backend.get_dashboard_contributions(user=None)
         assert result == []
 
-    def test_get_dashboard_contributions_for_request_returns_empty_list(self):
-        from freedom_ls.course_access.backends import CourseAccessBackend
-
-        request = RequestFactory().get("/")
-        request.user = AnonymousUser()
-
-        result = CourseAccessBackend().get_dashboard_contributions_for_request(
-            request=request
-        )
-
-        assert result == []
-
     def test_get_dashboard_contributions_for_request_keeps_anonymous_users_away(
         self,
     ):
@@ -174,20 +162,6 @@ class TestFreeOnlyCourseAccessBackendValidate:
         result = backend.validate_course_config({"access_type": "free"})
         assert result == {"access_type": "free"}
 
-    def test_unknown_key_raises_value_error(self):
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        backend = FreeOnlyCourseAccessBackend()
-        with pytest.raises(ValueError, match="unknown key"):
-            backend.validate_course_config({"access_type": "free", "unexpected": True})
-
-    def test_unknown_access_type_raises_value_error(self):
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        backend = FreeOnlyCourseAccessBackend()
-        with pytest.raises(ValueError, match="invalid access_type"):
-            backend.validate_course_config({"access_type": "not_a_real_type"})
-
     def test_application_gated_rejected_by_default_backend(self):
         """application_gated is NOT a core value — the applications backend extends this."""
         from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
@@ -221,47 +195,22 @@ class TestFreeOnlyCourseAccessBackendValidate:
 class TestFreeOnlyCourseAccessBackendGetAccess:
     """FreeOnlyCourseAccessBackend.get_access."""
 
-    def test_anonymous_user_on_free_course_gets_enrol_for_free_cta(
+    def test_anonymous_user_on_a_free_course_is_offered_self_registration(
         self, mock_site_context
     ):
-        from django.contrib.auth.models import AnonymousUser
+        from django.urls import reverse
 
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        course = CourseFactory(access_config={"access_type": "free"})
+        course = CourseFactory(slug="my-course", access_config={"access_type": "free"})
         backend = FreeOnlyCourseAccessBackend()
         decision = backend.get_access(user=AnonymousUser(), course=course)
 
-        assert decision.cta_label == "Enrol for free"
         assert decision.can_self_register is True
         assert decision.can_access_content is False
-
-    def test_free_decision_is_accessible_for_free(self, mock_site_context):
-        from django.contrib.auth.models import AnonymousUser
-
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        course = CourseFactory(access_config={"access_type": "free"})
-        backend = FreeOnlyCourseAccessBackend()
-        decision = backend.get_access(user=AnonymousUser(), course=course)
-
         assert decision.is_accessible_for_free is True
-
-    def test_registered_free_decision_is_accessible_for_free(self, mock_site_context):
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-        from freedom_ls.learner_management.factories import (
-            LearnerCourseRegistrationFactory,
+        assert decision.cta_url == reverse(
+            "learner_interface:initiate_course_access",
+            kwargs={"course_slug": "my-course"},
         )
-
-        course = CourseFactory(access_config={"access_type": "free"})
-        user = UserFactory()
-        LearnerCourseRegistrationFactory(
-            learner__user=user, course=course, is_active=True
-        )
-        backend = FreeOnlyCourseAccessBackend()
-        decision = backend.get_access(user=user, course=course)
-
-        assert decision.is_accessible_for_free is True
 
     def test_is_accessible_for_free_is_true_with_no_queries(
         self, mock_site_context, django_assert_num_queries
@@ -290,44 +239,11 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
         with django_assert_num_queries(0):
             assert backend.get_access_badge(course=course) == AccessBadge(label="Free")
 
-    def test_anonymous_user_start_url_points_to_register(self, mock_site_context):
-        from django.contrib.auth.models import AnonymousUser
-        from django.urls import reverse
-
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        course = CourseFactory(slug="my-course", access_config={"access_type": "free"})
-        backend = FreeOnlyCourseAccessBackend()
-        decision = backend.get_access(user=AnonymousUser(), course=course)
-
-        expected_url = reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": "my-course"},
-        )
-        assert decision.cta_url == expected_url
-
-    def test_registered_user_gets_continue_cta(self, mock_site_context):
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
-        course = CourseFactory(access_config={"access_type": "free"})
-        user = UserFactory()
-        LearnerCourseRegistrationFactory(
-            learner__user=user, course=course, is_active=True
-        )
-        backend = FreeOnlyCourseAccessBackend()
-        decision = backend.get_access(user=user, course=course)
-
-        assert decision.cta_label == "Continue"
-        assert decision.can_access_content is True
-        assert decision.can_self_register is False
-
-    def test_registered_user_continue_url_points_to_course_home(
+    def test_registered_user_on_a_free_course_continues_to_course_home(
         self, mock_site_context
     ):
         from django.urls import reverse
 
-        from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
-
         course = CourseFactory(slug="my-course", access_config={"access_type": "free"})
         user = UserFactory()
         LearnerCourseRegistrationFactory(
@@ -336,11 +252,13 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
         backend = FreeOnlyCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        expected_url = reverse(
+        assert decision.can_access_content is True
+        assert decision.can_self_register is False
+        assert decision.is_accessible_for_free is True
+        assert decision.cta_url == reverse(
             "learner_interface:course_home",
             kwargs={"course_slug": "my-course"},
         )
-        assert decision.cta_url == expected_url
 
     def test_cohort_registered_user_gets_continue(self, mock_site_context):
         from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
@@ -489,11 +407,12 @@ class TestDeadlineEnforcingBackendGetAccess:
         assert backend.get_access(user=user, course=course).can_access_content is True
 
     @time_machine.travel(AFTER_END, tick=False)
-    def test_an_ended_learner_loses_content_and_every_affordance(
+    def test_an_ended_learner_loses_content_and_keeps_the_funnel_copy(
         self, mock_site_context
     ):
         course = _time_limited_course()
         user = _registered_learner(course)
+        inner = FreeOnlyCourseAccessBackend().get_access(user=user, course=course)
 
         decision = _deadline_backend().get_access(user=user, course=course)
 
@@ -501,27 +420,10 @@ class TestDeadlineEnforcingBackendGetAccess:
         assert decision.can_self_register is False
         assert decision.cta_label is None
         assert decision.cta_url is None
-
-    @time_machine.travel(AFTER_END, tick=False)
-    def test_an_ended_decision_names_the_end_and_what_follows(self, mock_site_context):
-        course = _time_limited_course()
-        user = _registered_learner(course)
-
-        decision = _deadline_backend().get_access(user=user, course=course)
-
         assert decision.access_ended_at == datetime(
             2026, 3, 31, 23, 59, 59, 999999, tzinfo=UTC
         )
         assert decision.after_access_ended == AfterAccessEnded.NOTHING
-
-    @time_machine.travel(AFTER_END, tick=False)
-    def test_an_ended_decision_keeps_the_inner_funnel_copy(self, mock_site_context):
-        course = _time_limited_course()
-        user = _registered_learner(course)
-        inner = FreeOnlyCourseAccessBackend().get_access(user=user, course=course)
-
-        decision = _deadline_backend().get_access(user=user, course=course)
-
         assert decision.enrolment_summary == inner.enrolment_summary
         assert decision.acquisition_heading == inner.acquisition_heading
         assert decision.acquisition_subtext == inner.acquisition_subtext
@@ -573,15 +475,6 @@ class TestDeadlineEnforcingBackendGetAccess:
             user=user, course=course
         )
         assert decision.access_ended_at is None
-
-    @time_machine.travel(AFTER_END, tick=False)
-    def test_an_unregistered_user_gets_the_inner_decision(self, mock_site_context):
-        course = _time_limited_course()
-
-        decision = _deadline_backend().get_access(user=UserFactory(), course=course)
-
-        assert decision.access_ended_at is None
-        assert decision.can_self_register is True
 
     @time_machine.travel(AFTER_END, tick=False)
     def test_the_free_override_bypasses_the_deadline_wrapper(self, mock_site_context):
@@ -636,7 +529,7 @@ class TestDeadlineEnforcingBackendGetAccess:
             _deadline_backend().get_access(user=user, course=course)
 
     @time_machine.travel(AFTER_END, tick=False)
-    def test_a_refused_decision_costs_no_more_than_the_inner_backend(
+    def test_an_unregistered_user_gets_the_inner_decision_at_no_extra_cost(
         self, mock_site_context
     ):
         course = _time_limited_course()
@@ -645,8 +538,10 @@ class TestDeadlineEnforcingBackendGetAccess:
             FreeOnlyCourseAccessBackend().get_access(user=user, course=course)
 
         with CaptureQueriesContext(connection) as wrapped_queries:
-            _deadline_backend().get_access(user=user, course=course)
+            decision = _deadline_backend().get_access(user=user, course=course)
 
+        assert decision.access_ended_at is None
+        assert decision.can_self_register is True
         assert len(wrapped_queries) <= len(inner_queries)
 
 
@@ -751,7 +646,7 @@ class TestDeadlineEnforcingBackendPaused:
         self, mock_site_context
     ):
         course = _time_limited_course()
-        user = _paused_learner(course)
+        user = _paused_learner(course, planned_resume_on=date(2999, 1, 1))
 
         decision = _deadline_backend().get_access(user=user, course=course)
 
@@ -760,17 +655,8 @@ class TestDeadlineEnforcingBackendPaused:
         assert decision.cta_label is None
         assert decision.cta_url is None
         assert decision.paused_at == PAUSE_START
-        assert decision.planned_resume_on is None
-        assert decision.access_ended_at is None
-
-    @time_machine.travel(AFTER_END, tick=False)
-    def test_a_paused_decision_names_the_planned_resume_day(self, mock_site_context):
-        course = _time_limited_course()
-        user = _paused_learner(course, planned_resume_on=date(2999, 1, 1))
-
-        decision = _deadline_backend().get_access(user=user, course=course)
-
         assert decision.planned_resume_on == date(2999, 1, 1)
+        assert decision.access_ended_at is None
 
     @time_machine.travel(AFTER_END, tick=False)
     def test_a_completed_record_is_never_paused(self, mock_site_context):

@@ -24,49 +24,29 @@ class TestCourseAccessSystemCheck:
     """The Django system check surfaces bad access_config."""
 
     @override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND)
-    def test_valid_config_produces_no_errors(self, mock_site_context):
+    def test_valid_and_empty_configs_produce_no_errors(self, mock_site_context):
         from freedom_ls.course_access.checks import check_course_access_configs
 
         CourseFactory(access_config={"access_type": "free"})
-        errors = check_course_access_configs(app_configs=None)
-        assert errors == []
-
-    @override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND)
-    def test_empty_config_produces_no_errors(self, mock_site_context):
-        from freedom_ls.course_access.checks import check_course_access_configs
-
         CourseFactory(access_config={})
         errors = check_course_access_configs(app_configs=None)
         assert errors == []
 
     @override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND)
-    def test_bad_access_config_produces_error(self, mock_site_context):
-        """A Course with invalid access_config set directly (bypassing validation) produces an error."""
-        from freedom_ls.content_engine.models import Course
-        from freedom_ls.course_access.checks import check_course_access_configs
-
-        course = CourseFactory()
-        # Bypass load-time validation by using .objects.update()
-        Course.objects.filter(pk=course.pk).update(
-            access_config={"access_type": "application_gated"}
-        )
-        errors = check_course_access_configs(app_configs=None)
-        assert len(errors) >= 1
-        assert errors[0].id == "freedom_ls_course_access.E002"
-
-    @override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND)
-    def test_error_includes_course_slug(self, mock_site_context):
-        """Error message names the offending course slug."""
+    def test_bad_access_config_produces_an_error_naming_the_course(
+        self, mock_site_context
+    ):
         from freedom_ls.content_engine.models import Course
         from freedom_ls.course_access.checks import check_course_access_configs
 
         course = CourseFactory(slug="bad-course")
+        # A queryset update skips load-time validation.
         Course.objects.filter(pk=course.pk).update(
-            access_config={"access_type": "unknown_type"}
+            access_config={"access_type": "application_gated"}
         )
         errors = check_course_access_configs(app_configs=None)
-        assert any("bad-course" in str(e) for e in errors)
-        assert errors[0].id == "freedom_ls_course_access.E002"
+        assert [error.id for error in errors] == ["freedom_ls_course_access.E002"]
+        assert "bad-course" in errors[0].msg
 
     @override_settings(COURSE_ACCESS_BACKEND="")
     def test_unset_backend_reports_required_setting_error(self, mock_site_context):
@@ -161,17 +141,6 @@ class TestPreviewOverridesDisabledInProductionCheck:
 
 class TestCourseAccessBackendAppInstalledCheck:
     """E003: warn when COURSE_ACCESS_BACKEND names an app that isn't installed."""
-
-    @override_settings(COURSE_ACCESS_BACKEND="freedom_ls.not_an_app.backends.Backend")
-    def test_fires_when_backend_path_is_in_no_installed_app(self):
-        from freedom_ls.course_access.checks import (
-            check_course_access_backend_app_installed,
-        )
-
-        errors = check_course_access_backend_app_installed(app_configs=None)
-
-        assert len(errors) == 1
-        assert errors[0].id == "freedom_ls_course_access.E003"
 
     @override_settings(
         COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,

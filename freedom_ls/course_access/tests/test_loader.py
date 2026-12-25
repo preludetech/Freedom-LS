@@ -48,33 +48,19 @@ class TestSaveCourseLoadTimeValidation:
         COURSE_ACCESS_BACKEND=DEFAULT_BACKEND,
         COURSE_ACCESS_CONFIG_VALIDATOR=DEFAULT_VALIDATOR,
     )
-    def test_unknown_access_config_key_raises_value_error(
+    def test_unknown_access_config_key_raises_naming_the_key_and_file(
         self, mock_site_context, tmp_path
     ):
         from freedom_ls.content_engine.management.commands.content_save import (
             save_course,
         )
 
-        item = _make_fake_item(tmp_path, "key-error-course", {"unknown_key": True})
+        item = _make_fake_item(tmp_path, "fp-course", {"surprise_key": True})
         site = mock_site_context
-        with pytest.raises(ValueError, match="unknown key"):
+        with pytest.raises(ValueError, match="surprise_key") as refusal:
             save_course(item, site, tmp_path)
 
-    @override_settings(
-        COURSE_ACCESS_BACKEND=DEFAULT_BACKEND,
-        COURSE_ACCESS_CONFIG_VALIDATOR=DEFAULT_VALIDATOR,
-    )
-    def test_unknown_access_config_key_includes_file_path(
-        self, mock_site_context, tmp_path
-    ):
-        from freedom_ls.content_engine.management.commands.content_save import (
-            save_course,
-        )
-
-        item = _make_fake_item(tmp_path, "fp-course", {"unknown_key": True})
-        site = mock_site_context
-        with pytest.raises(ValueError, match="fp-course"):
-            save_course(item, site, tmp_path)
+        assert "fp-course.md" in str(refusal.value)
 
     @override_settings(
         COURSE_ACCESS_BACKEND=DEFAULT_BACKEND,

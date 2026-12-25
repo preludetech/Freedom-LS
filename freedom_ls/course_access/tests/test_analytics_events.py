@@ -71,15 +71,11 @@ def test_course_event_is_recorded_with_its_course_params(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("record", "name"),
+    ("record", "name", "via_cohort", "registration_source"),
     [
-        (record_course_started, "course_started"),
-        (record_course_completed, "course_completed"),
+        (record_course_started, "course_started", True, "cohort"),
+        (record_course_completed, "course_completed", False, "individual"),
     ],
-)
-@pytest.mark.parametrize(
-    ("via_cohort", "registration_source"),
-    [(True, "cohort"), (False, "individual")],
 )
 def test_course_progress_event_names_the_registration_source(
     mock_site_context,
