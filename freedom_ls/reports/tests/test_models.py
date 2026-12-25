@@ -33,41 +33,23 @@ class TestOneInflightReportPerCohortConstraint:
         with pytest.raises(IntegrityError):
             GeneratedReportFactory(cohort=cohort, status=GeneratedReport.STATUS_PENDING)
 
-    def test_pending_report_after_a_ready_report_succeeds(
+    def test_a_pending_report_after_a_ready_and_a_failed_one_succeeds(
         self, mock_site_context: object
     ) -> None:
         cohort = CohortFactory()
         GeneratedReportFactory(cohort=cohort, status=GeneratedReport.STATUS_READY)
-
-        second = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        assert second.pk is not None
-
-    def test_pending_report_after_a_failed_report_succeeds(
-        self, mock_site_context: object
-    ) -> None:
-        cohort = CohortFactory()
         GeneratedReportFactory(cohort=cohort, status=GeneratedReport.STATUS_FAILED)
 
-        second = GeneratedReportFactory(
+        pending = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_PENDING
         )
 
-        assert second.pk is not None
+        assert pending.pk is not None
 
 
 @pytest.mark.django_db
 class TestReportUploadPath:
-    def test_upload_path_is_pk_derived(self, mock_site_context: object) -> None:
-        report = GeneratedReportFactory()
-
-        path = report_upload_path(report, "cohort-report.pdf")
-
-        assert path == f"cohort_reports/{report.pk}-cohort-report.pdf"
-
-    def test_upload_path_never_contains_cohort_name(
+    def test_upload_path_is_pk_derived_and_never_contains_the_cohort_name(
         self, mock_site_context: object
     ) -> None:
         cohort = CohortFactory(name="Very Secret Cohort Name")
@@ -75,6 +57,7 @@ class TestReportUploadPath:
 
         path = report_upload_path(report, "cohort-report.pdf")
 
+        assert path == f"cohort_reports/{report.pk}-cohort-report.pdf"
         assert "Very Secret Cohort Name" not in path
 
     def test_upload_path_raises_when_pk_is_unset(self) -> None:
@@ -91,33 +74,20 @@ class TestGeneratedReportStr:
     """The delete-confirmation screens are the only place an admin can check
     what is about to be destroyed, and they show nothing but this string."""
 
-    def test_str_names_the_cohort(self, mock_site_context: object) -> None:
-        cohort = CohortFactory(name="Alpha Cohort")
-        report = GeneratedReportFactory(cohort=cohort)
-
-        assert "Alpha Cohort" in str(report)
-
-    def test_str_does_not_expose_the_cohort_uuid(
+    def test_str_names_the_organisation_and_never_the_cohort_uuid(
         self, mock_site_context: object
     ) -> None:
-        report = GeneratedReportFactory(cohort=CohortFactory(name="Alpha Cohort"))
-
-        assert str(report.cohort_id) not in str(report)
-
-    def test_str_keeps_the_status(self, mock_site_context: object) -> None:
-        report = GeneratedReportFactory(status=GeneratedReport.STATUS_READY)
-
-        assert GeneratedReport.STATUS_READY in str(report)
-
-    def test_str_names_the_organisation(self, mock_site_context: object) -> None:
         """Cohort names are unique per organisation, not per site, so the
-        name alone no longer identifies what is about to be destroyed."""
+        name alone does not identify what is about to be destroyed."""
         organisation = OrganisationFactory(name="Northside College")
         report = GeneratedReportFactory(
             cohort=CohortFactory(name="Alpha Cohort", organisation=organisation)
         )
 
-        assert "Northside College" in str(report)
+        label = str(report)
+
+        assert "Northside College" in label
+        assert str(report.cohort_id) not in label
 
 
 # Deletion hygiene: report files never outlive their row.

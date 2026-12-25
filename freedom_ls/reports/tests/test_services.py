@@ -42,34 +42,33 @@ def _site_context(mock_site_context):
 
 
 class TestRequestCohortReport:
-    def test_creates_a_pending_row_for_the_cohort_and_requester(self) -> None:
-        cohort = CohortFactory()
-        user = UserFactory()
-
-        report = request_cohort_report(cohort, user)
-
-        assert report is not None
-        assert report.status == GeneratedReport.STATUS_PENDING
-        assert (report.cohort, report.requested_by) == (cohort, user)
-        assert report.site_id == cohort.site_id
-
-    def test_enqueues_the_task_once_the_transaction_commits(
+    def test_creates_a_pending_row_records_it_and_enqueues_the_task_on_commit(
         self, django_capture_on_commit_callbacks: CaptureOnCommit
     ) -> None:
         cohort = CohortFactory()
+        user = UserFactory()
 
         with (
             patch("freedom_ls.reports.services.default_task_backend") as backend,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            report = request_cohort_report(cohort, UserFactory())
+            report = request_cohort_report(cohort, user)
 
         assert report is not None
+        assert report.status == GeneratedReport.STATUS_PENDING
+        assert (report.cohort, report.requested_by) == (cohort, user)
+        assert report.site_id == cohort.site_id
         backend.enqueue.assert_called_once()
         assert backend.enqueue.call_args.kwargs["args"] == [
             str(report.pk),
             cohort.site_id,
         ]
+        entry = AuditLogEntry.objects.get(action="report.created")
+        assert entry.actor == user
+        assert entry.organisation == cohort.organisation
+        assert entry.target_label == cohort.name
+        assert entry.subjects[0] == subject_key(cohort)
+        assert entry.details == {"report_id": str(report.pk)}
 
     def test_returns_none_while_a_report_is_in_flight(self) -> None:
         cohort = CohortFactory()
@@ -77,6 +76,7 @@ class TestRequestCohortReport:
 
         assert request_cohort_report(cohort, UserFactory()) is None
         assert GeneratedReport.objects.filter(cohort=cohort).count() == 1
+        assert not AuditLogEntry.objects.filter(action="report.created").exists()
 
     def test_fails_a_stalled_report_and_starts_a_fresh_one(self) -> None:
         cohort = CohortFactory()
@@ -117,43 +117,10 @@ class TestRequestCohortReport:
             result = request_cohort_report(cohort, UserFactory())
 
         assert result is None
+        assert not AuditLogEntry.objects.filter(action="report.created").exists()
 
 
 class TestRequestCohortReportAuditEntry:
-    def test_one_created_entry_names_the_cohort_the_requester_and_the_report(
-        self,
-    ) -> None:
-        cohort = CohortFactory()
-        user = UserFactory()
-
-        report = request_cohort_report(cohort, user)
-
-        assert report is not None
-        entry = AuditLogEntry.objects.get(action="report.created")
-        assert entry.actor == user
-        assert entry.organisation == cohort.organisation
-        assert entry.target_label == cohort.name
-        assert entry.subjects[0] == subject_key(cohort)
-        assert entry.details == {"report_id": str(report.pk)}
-
-    def test_no_entry_while_a_report_is_in_flight(self) -> None:
-        cohort = CohortFactory()
-        GeneratedReportFactory(cohort=cohort, status=GeneratedReport.STATUS_RUNNING)
-
-        request_cohort_report(cohort, UserFactory())
-
-        assert not AuditLogEntry.objects.filter(action="report.created").exists()
-
-    def test_no_entry_when_the_insert_loses_the_race(self) -> None:
-        cohort = CohortFactory()
-
-        with patch.object(
-            GeneratedReport.objects, "create", side_effect=IntegrityError
-        ):
-            request_cohort_report(cohort, UserFactory())
-
-        assert not AuditLogEntry.objects.filter(action="report.created").exists()
-
     def test_the_entry_rolls_back_with_the_row_when_the_transaction_fails(
         self,
     ) -> None:
@@ -308,20 +275,6 @@ class TestRecentCohortReports:
 
 
 class TestReportFileResponse:
-    def test_a_ready_report_streams_as_a_private_attachment(self) -> None:
-        report = GeneratedReportFactory(
-            cohort=CohortFactory(name="Alpha Group"),
-            status=GeneratedReport.STATUS_READY,
-        )
-        report.file.save("r.pdf", ContentFile(b"%PDF-1.4 x"), save=True)
-
-        response = report_file_response(report, UserFactory(), "educator_interface")
-
-        assert response["Cache-Control"] == "private, no-store, must-revalidate"
-        assert response["Content-Disposition"].endswith(
-            '-alpha-group-progress-report.pdf"'
-        )
-
     def test_a_non_latin_organisation_name_survives_in_the_filename(self) -> None:
         report = GeneratedReportFactory(
             cohort=CohortFactory(organisation=OrganisationFactory(name="Опора")),
@@ -348,12 +301,6 @@ class TestReportFileResponse:
 
         assert "/" not in response["Content-Disposition"]
 
-    def test_a_pending_report_is_a_404(self) -> None:
-        report = GeneratedReportFactory(status=GeneratedReport.STATUS_PENDING)
-
-        with pytest.raises(Http404):
-            report_file_response(report, UserFactory(), "educator_interface")
-
     def test_a_ready_report_with_no_file_is_a_404(self) -> None:
         report = GeneratedReportFactory(status=GeneratedReport.STATUS_READY)
 
@@ -362,16 +309,22 @@ class TestReportFileResponse:
 
 
 class TestReportFileResponseAuditEntry:
-    def test_a_download_writes_one_exported_entry(self) -> None:
-        cohort = CohortFactory()
+    def test_a_download_streams_privately_and_writes_one_exported_entry(
+        self,
+    ) -> None:
+        cohort = CohortFactory(name="Alpha Group")
         report = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_READY
         )
         report.file.save("r.pdf", ContentFile(b"%PDF-1.4 x"), save=True)
         user = UserFactory()
 
-        report_file_response(report, user, "educator_interface")
+        response = report_file_response(report, user, "educator_interface")
 
+        assert response["Cache-Control"] == "private, no-store, must-revalidate"
+        assert response["Content-Disposition"].endswith(
+            '-alpha-group-progress-report.pdf"'
+        )
         entry = AuditLogEntry.objects.get(action="report.exported")
         assert entry.actor == user
         assert entry.organisation == cohort.organisation
@@ -382,7 +335,7 @@ class TestReportFileResponseAuditEntry:
             "surface": "educator_interface",
         }
 
-    def test_a_report_that_is_not_ready_writes_nothing(self) -> None:
+    def test_a_report_that_is_not_ready_is_a_404_and_writes_nothing(self) -> None:
         report = GeneratedReportFactory(status=GeneratedReport.STATUS_PENDING)
 
         with pytest.raises(Http404):
@@ -390,7 +343,9 @@ class TestReportFileResponseAuditEntry:
 
         assert not AuditLogEntry.objects.filter(action="report.exported").exists()
 
-    def test_a_ready_report_whose_file_is_missing_writes_nothing(self) -> None:
+    def test_a_ready_report_whose_file_is_missing_is_a_404_and_writes_nothing(
+        self,
+    ) -> None:
         report = GeneratedReportFactory(status=GeneratedReport.STATUS_READY)
         report.file.name = "reports/gone.pdf"
         report.save()

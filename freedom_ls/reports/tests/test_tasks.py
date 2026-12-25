@@ -41,15 +41,17 @@ FAKE_PDF_BYTES = b"%PDF-1.4 fake report bytes"
 
 
 class TestGenerateCohortReportHappyPath:
-    def test_successful_generation_leaves_status_ready(
+    def test_successful_generation_stores_a_ready_file_naming_the_requester(
         self, mock_site_context: object, mocker: object
     ) -> None:
         cohort = CohortFactory()
+        requester = UserFactory(first_name="Ada", last_name="Lovelace")
         report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
+            cohort=cohort,
+            requested_by=requester,
+            status=GeneratedReport.STATUS_PENDING,
         )
-
-        mocker.patch(
+        render = mocker.patch(
             "freedom_ls.reports.tasks.render_report_pdf", return_value=FAKE_PDF_BYTES
         )
 
@@ -57,23 +59,8 @@ class TestGenerateCohortReportHappyPath:
 
         report.refresh_from_db()
         assert report.status == GeneratedReport.STATUS_READY
-
-    def test_successful_generation_produces_non_empty_file(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        cohort = CohortFactory()
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        mocker.patch(
-            "freedom_ls.reports.tasks.render_report_pdf", return_value=FAKE_PDF_BYTES
-        )
-
-        generate_cohort_report(str(report.pk), report.site_id)
-
-        report.refresh_from_db()
         assert report.file.size > 0
+        assert render.call_args.args[0].requested_by_name == "Ada Lovelace"
 
 
 def _cohort_with_a_missed_question() -> CohortFactory:
@@ -141,26 +128,6 @@ class TestGenerateCohortReportCarriesNoQuestionDetail:
 
 
 class TestGenerateCohortReportRequester:
-    def test_report_data_carries_the_requesters_display_name(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        cohort = CohortFactory()
-        requester = UserFactory(first_name="Ada", last_name="Lovelace")
-        report = GeneratedReportFactory(
-            cohort=cohort,
-            requested_by=requester,
-            status=GeneratedReport.STATUS_PENDING,
-        )
-
-        render = mocker.patch(
-            "freedom_ls.reports.tasks.render_report_pdf", return_value=FAKE_PDF_BYTES
-        )
-
-        generate_cohort_report(str(report.pk), report.site_id)
-
-        data = render.call_args.args[0]
-        assert data.requested_by_name == "Ada Lovelace"
-
     def test_report_without_a_requester_still_generates(
         self, mock_site_context: object, mocker: object
     ) -> None:
@@ -181,32 +148,13 @@ class TestGenerateCohortReportRequester:
 
 
 class TestGenerateCohortReportRenderFailure:
-    def test_render_error_leaves_status_failed(
+    def test_render_error_records_the_failure_and_frees_the_cohort(
         self, mock_site_context: object, mocker: object
     ) -> None:
         cohort = CohortFactory()
         report = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_PENDING
         )
-
-        mocker.patch(
-            "freedom_ls.reports.tasks.render_report_pdf",
-            side_effect=ReportRenderError("boom"),
-        )
-
-        generate_cohort_report(str(report.pk), report.site_id)
-
-        report.refresh_from_db()
-        assert report.status == GeneratedReport.STATUS_FAILED
-
-    def test_render_error_sets_readable_error_message(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        cohort = CohortFactory()
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
         mocker.patch(
             "freedom_ls.reports.tasks.render_report_pdf",
             side_effect=ReportRenderError("could not resolve a static asset"),
@@ -215,51 +163,18 @@ class TestGenerateCohortReportRenderFailure:
         generate_cohort_report(str(report.pk), report.site_id)
 
         report.refresh_from_db()
+        assert report.status == GeneratedReport.STATUS_FAILED
         assert report.error_message == "could not resolve a static asset"
-
-    def test_render_error_sets_finished_at(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        cohort = CohortFactory()
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        mocker.patch(
-            "freedom_ls.reports.tasks.render_report_pdf",
-            side_effect=ReportRenderError("boom"),
-        )
-
-        generate_cohort_report(str(report.pk), report.site_id)
-
-        report.refresh_from_db()
         assert report.finished_at is not None
-
-    def test_render_error_leaves_cohort_immediately_regeneratable(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        """A failed report does not hold the partial unique index open."""
-        cohort = CohortFactory()
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        mocker.patch(
-            "freedom_ls.reports.tasks.render_report_pdf",
-            side_effect=ReportRenderError("boom"),
-        )
-
-        generate_cohort_report(str(report.pk), report.site_id)
-
+        # A failed report does not hold the partial unique index open.
         second = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_PENDING
         )
-
         assert second.pk is not None
 
 
 class TestGenerateCohortReportTooLarge:
-    def test_cohort_over_max_learners_leaves_status_failed(
+    def test_cohort_over_max_learners_fails_with_a_message_naming_the_limit(
         self, mock_site_context: object
     ) -> None:
         cohort = CohortFactory()
@@ -274,46 +189,12 @@ class TestGenerateCohortReportTooLarge:
 
         report.refresh_from_db()
         assert report.status == GeneratedReport.STATUS_FAILED
-
-    def test_cohort_over_max_learners_error_message_names_the_limit(
-        self, mock_site_context: object
-    ) -> None:
-        cohort = CohortFactory()
-        CohortMembershipFactory(cohort=cohort)
-        CohortMembershipFactory(cohort=cohort)
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        with override_settings(REPORTS_MAX_LEARNERS=1):
-            generate_cohort_report(str(report.pk), report.site_id)
-
-        report.refresh_from_db()
         assert "1" in report.error_message
         assert "REPORTS_MAX_LEARNERS" not in report.error_message
 
 
 class TestGenerateCohortReportUnexpectedException:
-    def test_unexpected_exception_type_leaves_status_failed(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        cohort = CohortFactory()
-        report = GeneratedReportFactory(
-            cohort=cohort, status=GeneratedReport.STATUS_PENDING
-        )
-
-        mocker.patch(
-            "freedom_ls.reports.tasks.gather_cohort_report_data",
-            side_effect=TypeError("boom"),
-        )
-
-        with pytest.raises(TypeError):
-            generate_cohort_report(str(report.pk), report.site_id)
-
-        report.refresh_from_db()
-        assert report.status == GeneratedReport.STATUS_FAILED
-
-    def test_unexpected_exception_still_propagates(
+    def test_unexpected_exception_leaves_status_failed_and_propagates(
         self, mock_site_context: object, mocker: object
     ) -> None:
         """The worker's own error reporting must still see the exception."""
@@ -321,7 +202,6 @@ class TestGenerateCohortReportUnexpectedException:
         report = GeneratedReportFactory(
             cohort=cohort, status=GeneratedReport.STATUS_PENDING
         )
-
         mocker.patch(
             "freedom_ls.reports.tasks.gather_cohort_report_data",
             side_effect=TypeError("boom"),
@@ -329,6 +209,9 @@ class TestGenerateCohortReportUnexpectedException:
 
         with pytest.raises(TypeError, match="boom"):
             generate_cohort_report(str(report.pk), report.site_id)
+
+        report.refresh_from_db()
+        assert report.status == GeneratedReport.STATUS_FAILED
 
 
 class TestGenerateCohortReportSiteFiltering:

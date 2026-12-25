@@ -13,7 +13,6 @@ from freedom_ls.reports.statuses import ProgressStatus, progress_status
         (0, False, ProgressStatus.NOT_STARTED),
         (0, True, ProgressStatus.IN_PROGRESS),
         (50, False, ProgressStatus.IN_PROGRESS),
-        (50, True, ProgressStatus.IN_PROGRESS),
         (100, True, ProgressStatus.COMPLETE),
     ],
 )

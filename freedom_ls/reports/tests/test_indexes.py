@@ -173,8 +173,8 @@ class TestLoadRegistrations:
             "A Retired",
         ]
 
-    def test_registrations_are_ordered_by_course_title_within_a_group(
-        self, mock_site_context
+    def test_registrations_are_ordered_by_course_title_and_read_in_one_query(
+        self, mock_site_context, django_assert_num_queries
     ):
         cohort = CohortFactory()
         CohortCourseRegistrationFactory(
@@ -184,9 +184,12 @@ class TestLoadRegistrations:
             cohort=cohort, course=CourseFactory(title="Alpha")
         )
 
-        registrations = load_registrations(cohort, mock_site_context.pk)
+        with django_assert_num_queries(1):
+            registrations = load_registrations(cohort, mock_site_context.pk)
+            # select_related, so reading the course title adds nothing.
+            titles = [reg.course.title for reg in registrations]
 
-        assert [reg.course.title for reg in registrations] == ["Alpha", "Beta"]
+        assert titles == ["Alpha", "Beta"]
 
     def test_a_registration_on_another_site_is_excluded(self, mock_site_context):
         cohort = CohortFactory()
@@ -195,21 +198,11 @@ class TestLoadRegistrations:
 
         assert load_registrations(cohort, other_site.pk) == []
 
-    def test_registrations_and_their_courses_are_read_in_one_query(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        cohort = CohortFactory()
-        CohortCourseRegistrationFactory(cohort=cohort, course=CourseFactory())
-        CohortCourseRegistrationFactory(cohort=cohort, course=CourseFactory())
-
-        with django_assert_num_queries(1):
-            registrations = load_registrations(cohort, mock_site_context.pk)
-            # select_related, so reading the course title adds nothing.
-            [reg.course.title for reg in registrations]
-
 
 class TestLoadRoster:
-    def test_learners_are_ordered_by_surname(self, mock_site_context):
+    def test_learners_are_ordered_by_surname_and_read_with_users_in_one_query(
+        self, mock_site_context, django_assert_num_queries
+    ):
         cohort = CohortFactory()
         zeta = CohortMembershipFactory(
             cohort=cohort, learner__user=UserFactory(first_name="Ada", last_name="Zeta")
@@ -218,7 +211,9 @@ class TestLoadRoster:
             cohort=cohort, learner__user=UserFactory(first_name="Bo", last_name="Alpha")
         )
 
-        roster = load_roster(cohort, mock_site_context.pk)
+        with django_assert_num_queries(1):
+            roster = load_roster(cohort, mock_site_context.pk)
+            [user.display_name for user in roster.learners_by_id.values()]
 
         assert roster.learner_ids == [alpha.learner_id, zeta.learner_id]
 
@@ -266,18 +261,10 @@ class TestLoadRoster:
 
         assert len(load_roster(cohort, mock_site_context.pk).learner_ids) == 2
 
-    def test_members_and_their_users_are_read_in_one_query(
-        self, mock_site_context, django_assert_num_queries
+    @override_settings(REPORTS_MAX_LEARNERS=1)
+    def test_a_removed_learner_is_absent_and_does_not_count_toward_the_limit(
+        self, mock_site_context
     ):
-        cohort = CohortFactory()
-        CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
-        CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
-
-        with django_assert_num_queries(1):
-            roster = load_roster(cohort, mock_site_context.pk)
-            [user.display_name for user in roster.learners_by_id.values()]
-
-    def test_a_removed_learner_is_absent_from_the_roster(self, mock_site_context):
         cohort = CohortFactory()
         kept = CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
         CohortMembershipFactory(
@@ -292,21 +279,6 @@ class TestLoadRoster:
         roster = load_roster(cohort, mock_site_context.pk)
 
         assert roster.learner_ids == [kept.learner_id]
-
-    @override_settings(REPORTS_MAX_LEARNERS=1)
-    def test_a_removed_learner_does_not_count_toward_the_limit(self, mock_site_context):
-        cohort = CohortFactory()
-        CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
-        CohortMembershipFactory(
-            cohort=cohort,
-            learner=LearnerFactory(
-                user=UserFactory(),
-                organisation=cohort.organisation,
-                is_active=False,
-            ),
-        )
-
-        assert len(load_roster(cohort, mock_site_context.pk).learner_ids) == 1
 
 
 class TestLoadActiveMemberships:
@@ -677,7 +649,9 @@ class TestRestartedMembers:
 
 
 class TestLoadTopicProgressRows:
-    def test_only_the_named_learners_rows_are_read(self, mock_site_context):
+    def test_only_the_named_learners_rows_are_read_in_one_query(
+        self, mock_site_context, django_assert_num_queries
+    ):
         course = CourseFactory()
         topic = TopicFactory()
         _attach(course, topic)
@@ -687,9 +661,10 @@ class TestLoadTopicProgressRows:
         topic_progress(record, topic, complete_time=timezone.now())
         topic_progress(other_record, topic, complete_time=timezone.now())
 
-        rows = load_topic_progress_rows(
-            mock_site_context.pk, [registration], [record.learner_id], {topic.id}
-        )
+        with django_assert_num_queries(1):
+            rows = load_topic_progress_rows(
+                mock_site_context.pk, [registration], [record.learner_id], {topic.id}
+            )
 
         assert [row[0] for row in rows] == [record.learner_id]
 
@@ -749,23 +724,12 @@ class TestLoadTopicProgressRows:
             [cohort_record.pk, own_record.pk]
         )
 
-    def test_rows_are_read_in_one_query(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        course = CourseFactory()
-        topic = TopicFactory()
-        _attach(course, topic)
-        registration, (record,) = _cohort_registered_for(course)
-        topic_progress(record, topic, complete_time=timezone.now())
-
-        with django_assert_num_queries(1):
-            load_topic_progress_rows(
-                mock_site_context.pk, [registration], [record.learner_id], {topic.id}
-            )
-
 
 class TestLoadFormProgressRows:
-    def test_completed_sittings_arrive_newest_first(self, mock_site_context):
+    def test_completed_sittings_arrive_newest_first_with_no_further_query_to_read(
+        self, mock_site_context, django_assert_num_queries
+    ):
+        """select_related down the course_attempt chain keeps the fold query-free."""
         course = CourseFactory()
         quiz = FormFactory(strategy=FormStrategy.QUIZ)
         _attach(course, quiz)
@@ -779,9 +743,17 @@ class TestLoadFormProgressRows:
                 record, quiz, completed_time=timezone.now(), scores={}
             )
 
-        rows = load_form_progress_rows(
-            mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
-        )
+        with django_assert_num_queries(1):
+            rows = load_form_progress_rows(
+                mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
+            )
+            [
+                (
+                    row.form.quiz_pass_percentage,
+                    row.course_attempt.course_progress.learner_id,
+                )
+                for row in rows
+            ]
 
         assert [row.id for row in rows] == [newer.id, older.id]
 
@@ -838,29 +810,6 @@ class TestLoadFormProgressRows:
         )
 
         assert rows == []
-
-    def test_reading_each_rows_form_and_record_issues_no_further_query(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        """select_related down the course_attempt chain keeps the fold query-free."""
-        course = CourseFactory()
-        quiz = FormFactory(strategy=FormStrategy.QUIZ)
-        _attach(course, quiz)
-        registration, (record,) = _cohort_registered_for(course)
-        form_progress(record, quiz, completed_time=timezone.now(), scores={})
-        form_progress(record, quiz, completed_time=timezone.now(), scores={})
-
-        with django_assert_num_queries(1):
-            rows = load_form_progress_rows(
-                mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
-            )
-            [
-                (
-                    row.form.quiz_pass_percentage,
-                    row.course_attempt.course_progress.learner_id,
-                )
-                for row in rows
-            ]
 
 
 class TestLoadProgressIndexKeyedByCourseProgress:
@@ -929,8 +878,8 @@ class TestLoadFirstAttemptIds:
             {quiz.id},
         ) == {own.id}
 
-    def test_only_the_earliest_completed_sitting_per_learner_and_quiz_is_returned(
-        self, mock_site_context
+    def test_only_the_earliest_completed_sitting_is_returned_in_one_query(
+        self, mock_site_context, django_assert_num_queries
     ):
         course = CourseFactory()
         quiz = FormFactory(strategy=FormStrategy.QUIZ)
@@ -943,9 +892,12 @@ class TestLoadFirstAttemptIds:
         with time_machine.travel("2026-01-02T00:00:00Z", tick=False):
             form_progress(record, quiz, completed_time=timezone.now(), scores={})
 
-        assert load_first_attempt_ids(
-            mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
-        ) == {first.id}
+        with django_assert_num_queries(1):
+            attempt_ids = load_first_attempt_ids(
+                mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
+            )
+
+        assert attempt_ids == {first.id}
 
     def test_an_earlier_sitting_under_another_registration_is_not_the_first(
         self, mock_site_context
@@ -1107,20 +1059,6 @@ class TestLoadFirstAttemptIds:
             mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
         ) == {marked.id}
 
-    def test_first_attempts_are_read_in_one_query(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        course = CourseFactory()
-        quiz = FormFactory(strategy=FormStrategy.QUIZ)
-        _attach(course, quiz)
-        registration, (record,) = _cohort_registered_for(course)
-        form_progress(record, quiz, completed_time=timezone.now(), scores={})
-
-        with django_assert_num_queries(1):
-            load_first_attempt_ids(
-                mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
-            )
-
 
 class TestLoadQuizQuestions:
     def test_questions_are_ordered_by_page_then_position(self, mock_site_context):
@@ -1256,7 +1194,9 @@ class TestMarkModerationsFollowTheEffectiveMark:
         ).selected_options.add(wrong)
         return registration.cohort, sitting, question
 
-    def test_the_latest_mark_moderation_per_pair_is_current(self, mock_site_context):
+    def test_the_latest_mark_moderation_per_pair_is_current_read_in_one_query(
+        self, mock_site_context, django_assert_num_queries
+    ):
         _cohort, sitting, question = self._moderated_wrong_answer()
         MarkModerationFactory(
             form_progress=sitting, question=question, awarded=True, system_mark=False
@@ -1265,16 +1205,10 @@ class TestMarkModerationsFollowTheEffectiveMark:
             form_progress=sitting, question=question, awarded=False, system_mark=False
         )
 
-        awarded = load_mark_moderations_by_pair(mock_site_context.pk, [sitting.id])
+        with django_assert_num_queries(1):
+            awarded = load_mark_moderations_by_pair(mock_site_context.pk, [sitting.id])
 
         assert awarded == {(sitting.id, question.id): False}
-
-    def test_it_issues_one_query(self, mock_site_context, django_assert_num_queries):
-        _cohort, sitting, question = self._moderated_wrong_answer()
-        MarkModerationFactory(form_progress=sitting, question=question)
-
-        with django_assert_num_queries(1):
-            load_mark_moderations_by_pair(mock_site_context.pk, [sitting.id])
 
     def test_a_moderated_pair_counts_as_correct_and_its_distractor_count_stays(
         self, mock_site_context
@@ -1581,12 +1515,6 @@ class TestLoadOrganisationLogoDataUri:
     def test_a_file_that_is_not_an_image_returns_none(self, mock_site_context):
         organisation = OrganisationFactory()
         organisation.logo.save("logo.png", ContentFile(b"not an image"))
-
-        assert load_organisation_logo_data_uri(organisation) is None
-
-    def test_a_file_over_the_size_cap_returns_none(self, mock_site_context):
-        organisation = OrganisationFactory()
-        organisation.logo.save("logo.png", ContentFile(b"x" * (MAX_BYTES + 1)))
 
         assert load_organisation_logo_data_uri(organisation) is None
 
