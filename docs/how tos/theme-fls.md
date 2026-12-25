@@ -63,7 +63,7 @@ A `templates/_base.html` replaces the whole page shell. Prefer a component overr
 
 ## Structural hooks an override must keep
 
-An override may change copy, layout and classes, but must keep these `id` and `data-*` attributes: FLS's test suite ships to your project and asserts on them.
+An override may change copy, layout and classes, but must keep every `id`, `data-testid` and other `data-*` attribute of the template it replaces: FLS's test suite ships to your project and asserts on them. Copy them across from the FLS template. The table explains the ones whose meaning the template does not make plain; it is not the full list.
 
 | Template | Hook | Marks |
 |---|---|---|
