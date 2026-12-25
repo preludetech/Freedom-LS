@@ -5,7 +5,6 @@ from collections.abc import Callable
 
 import pytest
 
-from django.contrib import messages
 from django.contrib.messages import constants as message_constants
 from django.contrib.messages.storage.session import SessionStorage
 from django.http import (
@@ -60,11 +59,6 @@ def _make_get_response(
     return get_response
 
 
-# Tests for HtmxMessagesMiddleware.
-#
-# Behaviour-only assertions. The middleware appends an OOB toast fragment to
-# HTMX HTML responses when there are queued Django messages, and otherwise
-# leaves the response untouched.
 @pytest.mark.django_db
 class TestHtmxMessagesMiddleware:
     @pytest.fixture(autouse=True)
@@ -117,26 +111,9 @@ class TestHtmxMessagesMiddleware:
         body = result.content.decode("utf-8")
         assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
         assert "Saved successfully" in body
-
-    def test_a_persistent_message_reaches_an_htmx_response_as_an_oob_toast(
-        self,
-    ) -> None:
-        factory = RequestFactory()
-        request = _request_with_messages(factory, htmx=True)
-        messages.add_message(
-            request,
-            message_constants.WARNING,
-            "Keep this",
-            extra_tags=PERSISTENT_TAG,
-        )
-        response = HttpResponse(b"<p>page</p>", content_type="text/html")
-        middleware = HtmxMessagesMiddleware(_make_get_response(response))
-
-        body = middleware(request).content.decode("utf-8")
-
-        assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
-        assert "data-persistent" in body
-        assert "Keep this" in body
+        # Used storage is what MessageMiddleware clears, so the toast is not
+        # shown again on the next request.
+        assert request._messages.used is True
 
     def test_a_persistent_message_is_toasted_on_the_next_htmx_response(
         self,
@@ -153,6 +130,7 @@ class TestHtmxMessagesMiddleware:
         request._messages.update(result)
 
         body = result.content.decode("utf-8")
+        assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
         assert "No activity" in body
         assert "data-persistent" in body
         assert list(SessionStorage(request)) == []
@@ -175,7 +153,9 @@ class TestHtmxMessagesMiddleware:
         assert "No activity" in body
         assert "data-persistent" in body
 
-    def test_a_locked_item_message_is_kept_for_the_next_page(self) -> None:
+    def test_a_locked_item_message_is_not_toasted_and_is_kept_for_the_next_page(
+        self,
+    ) -> None:
         factory = RequestFactory()
         request = _request_with_messages(factory, htmx=True)
         request._messages.add(
@@ -189,23 +169,11 @@ class TestHtmxMessagesMiddleware:
         result = middleware(request)
         request._messages.update(result)
 
+        assert result.content == b"<p>page</p>"
         kept = list(SessionStorage(request))
         assert [(m.message, m.extra_tags) for m in kept] == [
             ("Quiz is locked.\nFinish the rest.", LOCKED_ITEM_TAG)
         ]
-
-    def test_a_locked_item_message_emits_no_toast(self) -> None:
-        factory = RequestFactory()
-        request = _request_with_messages(factory, htmx=True)
-        request._messages.add(
-            message_constants.WARNING, "Quiz is locked.", extra_tags=LOCKED_ITEM_TAG
-        )
-        response = HttpResponse(b"<p>page</p>", content_type="text/html")
-        middleware = HtmxMessagesMiddleware(_make_get_response(response))
-
-        result = middleware(request)
-
-        assert result.content == b"<p>page</p>"
 
     def test_an_info_message_beside_a_locked_item_message_is_still_toasted(
         self,
@@ -226,24 +194,6 @@ class TestHtmxMessagesMiddleware:
         assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
         assert "Saved" in body
         assert "Quiz is locked." not in body
-
-    def test_htmx_request_with_error_message_appends_assertive_oob(
-        self,
-    ) -> None:
-        factory = RequestFactory()
-        request = _request_with_messages(
-            factory,
-            htmx=True,
-            messages_to_queue=[(message_constants.ERROR, "Boom")],
-        )
-        response = HttpResponse(b"<p>page</p>", content_type="text/html")
-        middleware = HtmxMessagesMiddleware(_make_get_response(response))
-
-        result = middleware(request)
-
-        body = result.content.decode("utf-8")
-        assert 'hx-swap-oob="beforeend:#toast-region-assertive"' in body
-        assert "Boom" in body
 
     def test_htmx_request_with_mixed_severities(self) -> None:
         factory = RequestFactory()
@@ -266,7 +216,7 @@ class TestHtmxMessagesMiddleware:
         assert "Saved" in body
         assert "Boom" in body
 
-    def test_htmx_4xx_response_with_error_message_appends_fragment(
+    def test_htmx_error_response_with_an_error_message_appends_assertive_oob(
         self,
     ) -> None:
         factory = RequestFactory()
@@ -372,24 +322,6 @@ class TestHtmxMessagesMiddleware:
         # tried to mutate `.content` (which would consume the iterator).
         assert isinstance(result, StreamingHttpResponse)
 
-    def test_message_storage_is_marked_used_after_middleware(self) -> None:
-        """After the middleware runs, the storage is marked as `used` so the
-        downstream MessageMiddleware.process_response clears it; the messages
-        do not get re-rendered on the next request."""
-        factory = RequestFactory()
-        request = _request_with_messages(
-            factory,
-            htmx=True,
-            messages_to_queue=[(message_constants.SUCCESS, "Saved")],
-        )
-        response = HttpResponse(b"<p>page</p>", content_type="text/html")
-        middleware = HtmxMessagesMiddleware(_make_get_response(response))
-
-        middleware(request)
-
-        # The storage is marked used by virtue of being iterated.
-        assert request._messages.used is True
-
     def test_content_length_header_updated_when_present(self) -> None:
         factory = RequestFactory()
         request = _request_with_messages(
@@ -453,12 +385,6 @@ class TestHtmxMessagesMiddleware:
 
 @pytest.mark.urls("freedom_ls.base.tests.remove_slash_urls")
 class TestRemoveSlashMiddleware:
-    def test_slashed_path_whose_slashless_form_resolves_redirects_to_it(self) -> None:
-        response = Client().get(reverse("plain") + "/")
-
-        assert response.status_code == 301
-        assert response["Location"] == "/plain"
-
     def test_view_404_on_a_matched_route_stays_404(self) -> None:
         response = Client().get(reverse("missing"))
 
@@ -469,7 +395,7 @@ class TestRemoveSlashMiddleware:
 
         assert response.status_code == 404
 
-    def test_redirect_keeps_the_query_string(self) -> None:
+    def test_slashed_path_redirects_to_the_slashless_form_with_its_query(self) -> None:
         response = Client().get(reverse("plain") + "/?a=1&b=2")
 
         assert response.status_code == 301

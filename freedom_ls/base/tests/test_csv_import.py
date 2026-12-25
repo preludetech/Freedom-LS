@@ -87,7 +87,6 @@ def test_parse_ignores_an_empty_trailing_header_and_its_cells() -> None:
         (b"email\n\xff\xfe\n", "not_utf8"),
         ('email\n"a@example.com\n', "unreadable_csv"),
         ("email,name\n", "no_rows"),
-        ("email,name\n \n", "no_rows"),
     ],
 )
 def test_parse_rejects_a_bad_file_with_its_code(

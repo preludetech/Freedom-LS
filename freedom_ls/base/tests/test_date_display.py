@@ -51,13 +51,7 @@ def test_days_text_pluralises_by_count() -> None:
     assert (days_text(1), days_text(4)) == ("1 day", "4 days")
 
 
-def test_zoned_text_names_the_zone() -> None:
-    instant = datetime(2026, 3, 14, 17, 0, tzinfo=ZoneInfo("Africa/Johannesburg"))
-
-    assert zoned_text(instant) == "14 Mar 2026, 17:00 SAST"
-
-
-def test_zoned_text_writes_a_single_digit_day_without_a_zero() -> None:
+def test_zoned_text_names_the_zone_and_writes_the_day_without_a_zero() -> None:
     instant = datetime(2026, 3, 4, 17, 0, tzinfo=ZoneInfo("Africa/Johannesburg"))
 
     assert zoned_text(instant) == "4 Mar 2026, 17:00 SAST"
@@ -112,9 +106,3 @@ def test_short_zoned_text_due_today_at_a_set_time() -> None:
     instant = datetime(2026, 3, 15, 9, 0, tzinfo=JOHANNESBURG)
 
     assert zoned_text(instant, short=True) == "Today, 09:00 SAST"
-
-
-def test_long_zoned_text_is_unchanged_by_the_short_option() -> None:
-    instant = datetime(2026, 3, 15, 23, 59, tzinfo=ZoneInfo("Africa/Johannesburg"))
-
-    assert zoned_text(instant) == "15 Mar 2026, 23:59 SAST"

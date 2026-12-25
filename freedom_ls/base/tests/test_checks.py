@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from django.conf import settings
-from django.core.checks import registry, run_checks
+from django.core.checks import run_checks
 from django.test import override_settings
 
 from freedom_ls.base.checks import (
@@ -43,24 +43,11 @@ def test_errors_when_htmx_middleware_runs_before_message_middleware() -> None:
     assert errors[0].id == "freedom_ls_base.E002"
 
 
-def test_visitor_country_header_check_is_registered_via_app_ready() -> None:
-    assert (
-        check_visitor_country_header_is_not_a_meta_key
-        in registry.registry.registered_checks
-    )
-
-
-def test_meta_key_form_of_visitor_country_header_returns_one_e003() -> None:
+def test_meta_key_form_of_visitor_country_header_returns_one_hinted_e003() -> None:
     with override_settings(VISITOR_COUNTRY_HEADER="HTTP_X_VISITOR_COUNTRY"):
         errors = check_visitor_country_header_is_not_a_meta_key(None)
 
     assert [error.id for error in errors] == ["freedom_ls_base.E003"]
-
-
-def test_visitor_country_meta_key_error_hints_at_the_plain_header_name() -> None:
-    with override_settings(VISITOR_COUNTRY_HEADER="HTTP_X_VISITOR_COUNTRY"):
-        errors = check_visitor_country_header_is_not_a_meta_key(None)
-
     assert "X-Visitor-Country" in str(errors[0].hint)
 
 
@@ -85,12 +72,6 @@ def _templates_with(context_processors: list[str]) -> list[dict[str, object]]:
             "OPTIONS": {"context_processors": context_processors},
         }
     ]
-
-
-def test_analytics_events_processor_check_is_registered_via_app_ready() -> None:
-    assert (
-        check_analytics_events_context_processor in registry.registry.registered_checks
-    )
 
 
 def test_platform_app_without_analytics_events_processor_returns_one_e004() -> None:

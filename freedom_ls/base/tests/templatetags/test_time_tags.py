@@ -27,34 +27,20 @@ def _end_of_day(day: date) -> datetime:
     return datetime.combine(day, time.max, tzinfo=JOHANNESBURG)
 
 
-def test_the_datetime_attribute_is_the_utc_instant():
-    assert 'datetime="2026-03-15T21:59:00+00:00"' in _render()
+def test_an_instant_renders_as_a_local_time_element_in_the_site_zone():
+    rendered = _render()
 
-
-def test_an_end_of_day_instant_carries_whole_seconds():
-    """A deadline without a time falls due at time.max; six fraction digits are outside
-    the date-time format a browser is promised to parse."""
-    end_of_day = datetime.combine(DUE.date(), time.max, tzinfo=JOHANNESBURG)
-
-    rendered = Template("{% load time_tags %}{% local_time due %}").render(
-        Context({"due": end_of_day})
-    )
-
-    assert 'datetime="2026-03-15T21:59:59+00:00"' in rendered
-
-
-def test_the_text_names_the_site_zone():
-    assert ">15 Mar 2026, 23:59 SAST</time>" in _render()
-
-
-def test_the_element_is_the_local_time_component():
-    assert 'x-data="localTime"' in _render()
+    assert 'datetime="2026-03-15T21:59:00+00:00"' in rendered
+    assert ">15 Mar 2026, 23:59 SAST</time>" in rendered
+    assert 'x-data="localTime"' in rendered
+    assert 'data-show-zone="false"' in rendered
+    assert "data-format" not in rendered
+    assert "data-date" not in rendered
 
 
 def test_data_show_zone_follows_the_context_flag():
     assert 'data-show-zone="true"' in _render(show_time_zone_to_learners=True)
     assert 'data-show-zone="false"' in _render(show_time_zone_to_learners=False)
-    assert 'data-show-zone="false"' in _render()
 
 
 def test_the_utc_instant_is_independent_of_the_zone_the_value_arrives_in():
@@ -74,6 +60,7 @@ def test_the_short_format_marks_the_element_and_keeps_the_instant():
     assert "data-timed" not in rendered
     assert 'datetime="2026-01-01T21:59:59+00:00"' in rendered
     assert 'x-data="localTime"' in rendered
+    assert 'data-date="2026-01-01"' in rendered
     assert ">1 Jan</time>" in rendered
 
 
@@ -101,6 +88,7 @@ def test_a_short_instant_with_a_set_time_names_it_and_is_marked_timed():
     )
 
     assert 'data-timed="true"' in rendered
+    assert "data-date" not in rendered
     assert ">1 Jan, 09:00 SAST</time>" in rendered
 
 
@@ -118,10 +106,6 @@ def test_an_unknown_format_is_refused():
         _render_with_format("Short")
 
 
-def test_the_default_format_has_no_format_attribute():
-    assert "data-format" not in _render()
-
-
 @pytest.mark.parametrize(("seconds", "expected"), CLOCK_CASES)
 def test_clock_reads_as_minutes_and_seconds_and_adds_hours_from_one_hour(
     seconds: int, expected: str
@@ -136,21 +120,12 @@ def test_clock_reads_as_minutes_and_seconds_and_adds_hours_from_one_hour(
 def test_a_date_only_deadline_carries_its_site_zone_calendar_date():
     """A deadline given as a date alone reads as that date everywhere. The element
     carries the date for the browser to write as it is, and the server text has no
-    time or zone."""
+    time or zone.
+
+    Such a deadline falls due at time.max; six fraction digits are outside the
+    date-time format a browser is promised to parse."""
     rendered = _render_with_format("", _end_of_day(date(2027, 1, 6)))
 
+    assert 'datetime="2027-01-06T21:59:59+00:00"' in rendered
     assert 'data-date="2027-01-06"' in rendered
     assert ">6 Jan 2027</time>" in rendered
-
-
-@time_machine.travel(datetime(2026, 6, 1, tzinfo=UTC), tick=False)
-def test_a_short_date_only_deadline_carries_its_calendar_date():
-    rendered = _render_with_format("short", _end_of_day(date(2026, 12, 18)))
-
-    assert 'data-date="2026-12-18"' in rendered
-    assert ">18 Dec</time>" in rendered
-
-
-def test_an_instant_with_a_set_time_carries_no_calendar_date():
-    assert "data-date" not in _render()
-    assert "data-date" not in _render_with_format("short")

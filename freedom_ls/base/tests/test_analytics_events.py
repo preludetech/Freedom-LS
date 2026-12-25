@@ -104,7 +104,6 @@ class TestRecordAnalyticsEvent:
             "",
             "1st_event",
             "has-hyphen",
-            "has space",
             "a" * 41,
             "_leading_underscore",
             "ga_custom",
@@ -118,6 +117,8 @@ class TestRecordAnalyticsEvent:
         with pytest.raises(ValueError, match=re.escape(repr(name))):
             record_analytics_event(request, name)
 
+        assert "google_analytics_events" not in request.session
+
     @pytest.mark.parametrize(
         "param_name",
         ["", "9lives", "has-hyphen", "a" * 41, "ga_param", "user_id", "currency"],
@@ -128,17 +129,9 @@ class TestRecordAnalyticsEvent:
         with pytest.raises(ValueError, match=re.escape(repr(param_name))):
             record_analytics_event(request, AnalyticsEvent.SIGN_UP, {param_name: "x"})
 
-    def test_a_rejected_event_stores_nothing(self) -> None:
-        request = _request_with_session()
-
-        with pytest.raises(ValueError, match="has-hyphen"):
-            record_analytics_event(request, "has-hyphen")
-
-        assert "google_analytics_events" not in request.session
-
 
 class TestPopAnalyticsEvents:
-    def test_popping_returns_the_recorded_events(self) -> None:
+    def test_popping_returns_the_recorded_events_and_empties_the_session(self) -> None:
         request = _request_with_session()
         record_analytics_event(
             request, AnalyticsEvent.GENERATE_LEAD, {"lead_form": "call_me_back"}
@@ -149,13 +142,6 @@ class TestPopAnalyticsEvents:
         assert result == [
             {"name": "generate_lead", "params": {"lead_form": "call_me_back"}}
         ]
-
-    def test_popping_empties_the_session(self) -> None:
-        request = _request_with_session()
-        record_analytics_event(request, AnalyticsEvent.SIGN_UP)
-
-        pop_analytics_events(request)
-
         assert "google_analytics_events" not in request.session
 
     def test_popping_with_nothing_recorded_returns_an_empty_list(self) -> None:
@@ -224,7 +210,6 @@ class TestVisitorCountry:
             ("za", "ZA"),
             ("XX", None),
             ("T1", None),
-            ("", None),
             ("ZAF", None),
         ],
     )

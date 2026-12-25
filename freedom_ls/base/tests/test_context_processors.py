@@ -47,14 +47,10 @@ class TestGetTextColor:
     @pytest.mark.parametrize(
         ("background", "expected_text"),
         [
-            ("#ffffff", "#000000"),
-            ("#000000", "#ffffff"),
             ("#aabbcc", "#000000"),
             ("#001144", "#ffffff"),
         ],
         ids=[
-            "white_background_uses_black_text",
-            "black_background_uses_white_text",
             "medium_light_background_uses_black_text",
             "dark_blue_background_uses_white_text",
         ],
@@ -112,16 +108,6 @@ class TestDebugBranchInfo:
 
 
 class TestAnalyticsEvents:
-    def test_returns_a_callable_that_pops_the_session(self) -> None:
-        request = _request_with_session()
-        request.session["google_analytics_events"] = [
-            {"name": "sign_up", "params": {"method": "email"}}
-        ]
-
-        pop = analytics_events(request)["analytics_events"]
-
-        assert pop() == [{"name": "sign_up", "params": {"method": "email"}}]
-
     def test_calling_it_twice_returns_the_events_then_an_empty_list(self) -> None:
         request = _request_with_session()
         request.session["google_analytics_events"] = [

@@ -47,31 +47,30 @@ def test_csrf_failure_category_follows_the_reason(reason: str, category: str) ->
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_renders_the_explanation_for_its_cause(
+def test_csrf_failure_page_explains_its_cause_without_django_internals(
     mock_site_context, reason: str, category: str
 ) -> None:
     request = RequestFactory().post("/accounts/login/")
 
     response = csrf_failure(request, reason)
 
+    markup = response.content.decode()
     assert response.status_code == 403
     assert "no-store" in response["Cache-Control"]
-    assert shown_causes(response.content.decode()) == [category]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_visible_text_hides_django_internals(
-    mock_site_context, reason: str, category: str
-) -> None:
-    request = RequestFactory().post("/accounts/login/")
-
-    response = csrf_failure(request, reason)
-
-    text = visible_text(response.content.decode()).lower()
+    assert shown_causes(markup) == [category]
+    text = visible_text(markup).lower()
     assert reason.lower() not in text
     assert "csrf" not in text
     assert "token" not in text
+    # Only a missing cookie gets the per-browser steps, each linking to the
+    # vendor's own help.
+    steps = 4 if category == "cookie_missing" else 0
+    document = html.fromstring(markup)
+    links = document.xpath("//details//a[starts-with(@href, 'https://')]")
+    assert len(document.xpath("//details")) == steps
+    assert len(document.xpath("//details/summary")) == steps
+    assert [link.get("target") for link in links] == ["_blank"] * steps
+    assert all("noopener" in link.get("rel", "") for link in links)
 
 
 @pytest.mark.django_db
@@ -88,43 +87,6 @@ def test_post_without_cookie_shows_the_missing_cookie_explanation(
     assert shown_causes(response.content.decode()) == ["cookie_missing"]
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("reason", "details_count"),
-    [
-        (csrf.REASON_NO_CSRF_COOKIE, 4),
-        (csrf.REASON_NO_REFERER, 0),
-        (csrf.REASON_CSRF_TOKEN_MISSING, 0),
-    ],
-)
-def test_csrf_failure_browser_steps_only_for_missing_cookie(
-    mock_site_context, reason: str, details_count: int
-) -> None:
-    request = RequestFactory().post("/accounts/login/")
-
-    response = csrf_failure(request, reason)
-
-    details = html.fromstring(response.content.decode()).xpath("//details")
-    assert len(details) == details_count
-
-
-@pytest.mark.django_db
-def test_csrf_failure_cookie_page_browser_sections_link_to_vendor_help(
-    mock_site_context,
-) -> None:
-    request = RequestFactory().post("/accounts/login/")
-
-    response = csrf_failure(request, csrf.REASON_NO_CSRF_COOKIE)
-
-    document = html.fromstring(response.content.decode())
-    assert len(document.xpath("//details/summary")) == 4
-    links = document.xpath("//details//a[starts-with(@href, 'https://')]")
-    assert len(links) == 4
-    for link in links:
-        assert link.get("target") == "_blank"
-        assert "noopener" in link.get("rel", "")
-
-
 HTMX_FRAGMENT = "partials/csrf_failure_callout.html"
 
 
@@ -134,41 +96,27 @@ def _htmx_post(**extra: str) -> HttpRequest:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_htmx_request_gets_an_inline_callout(
+def test_csrf_failure_htmx_request_gets_an_inline_callout_for_its_cause(
     mock_site_context, reason: str, category: str
 ) -> None:
     with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
         response = csrf_failure(_htmx_post(), reason)
 
-    root = html.fromstring(response.content.decode())
+    markup = response.content.decode()
+    root = html.fromstring(markup)
     assert response.status_code == 403
     assert "no-store" in response["Cache-Control"]
     assert spy.call_args.args[1] == HTMX_FRAGMENT
     assert root.get("role") == "alert"
     assert root.get("data-htmx-csrf-failure") is not None
     assert root.get("data-htmx-swap-error") is not None
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_htmx_callout_names_cookies_only_when_cookie_is_missing(
-    mock_site_context, reason: str, category: str
-) -> None:
-    response = csrf_failure(_htmx_post(), reason)
-
-    root = html.fromstring(response.content.decode())
     asks = root.xpath(".//*[@data-testid='csrf-allow-cookies']")
     assert bool(asks) == (category == "cookie_missing")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_htmx_callout_visible_text_hides_django_internals(
-    mock_site_context, reason: str, category: str
-) -> None:
-    response = csrf_failure(_htmx_post(), reason)
-
-    text = visible_text(response.content.decode()).lower()
+    retryable = category in ("stale_token", "cookie_missing")
+    assert root.get("data-csrf-retryable") == ("true" if retryable else "false")
+    # With no HX-Current-URL there is no page to return to but the home page.
+    assert root.xpath("//a/@href") == ["/"]
+    text = visible_text(markup).lower()
     assert reason.lower() not in text
     assert "csrf" not in text
     assert "token" not in text
@@ -183,15 +131,14 @@ def test_csrf_failure_htmx_callout_visible_text_hides_django_internals(
             "http://testserver/learn/courses/?page=2",
         ),
         ("https://evil.example/learn/", "/"),
-        (None, "/"),
     ],
 )
 def test_csrf_failure_htmx_callout_reload_link_stays_on_this_site(
-    mock_site_context, current: str | None, expected_href: str
+    mock_site_context, current: str, expected_href: str
 ) -> None:
-    extra = {} if current is None else {"HTTP_HX_CURRENT_URL": current}
+    request = _htmx_post(HTTP_HX_CURRENT_URL=current)
 
-    response = csrf_failure(_htmx_post(**extra), csrf.REASON_CSRF_TOKEN_MISSING)
+    response = csrf_failure(request, csrf.REASON_CSRF_TOKEN_MISSING)
 
     root = html.fromstring(response.content.decode())
     assert root.xpath("//a/@href") == [expected_href]
@@ -242,15 +189,3 @@ def test_permission_denied_for_any_other_denial_renders_the_403_page(
 
     assert response.status_code == 403
     assert spy.call_count == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
-def test_csrf_failure_htmx_callout_marks_retryable_causes(
-    mock_site_context, reason: str, category: str
-) -> None:
-    response = csrf_failure(_htmx_post(), reason)
-
-    root = html.fromstring(response.content.decode())
-    retryable = category in ("stale_token", "cookie_missing")
-    assert root.get("data-csrf-retryable") == ("true" if retryable else "false")

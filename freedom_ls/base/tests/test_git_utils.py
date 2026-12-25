@@ -33,9 +33,6 @@ def _reset_branch_cache() -> Iterator[None]:
     _clear_branch_cache()
 
 
-# --- get_current_branch with explicit base_dir ---
-
-
 class TestGetCurrentBranch:
     def test_normal_git_head_returns_branch_name(self, tmp_path: Path) -> None:
         git_dir = tmp_path / ".git"
@@ -226,10 +223,7 @@ class TestBranchToDbName:
         assert branch_to_db_name("MAIN") == "db_main"
 
     def test_replaces_slash_dash_dot(self) -> None:
-        assert branch_to_db_name("feature/auth-flow") == "db_feature_auth_flow"
-
-    def test_prefix_with_db(self) -> None:
-        assert branch_to_db_name("main") == "db_main"
+        assert branch_to_db_name("feature/auth-flow.v2") == "db_feature_auth_flow_v2"
 
     def test_long_name_is_cut_to_a_prefix_and_a_hash_of_the_full_name(self) -> None:
         assert branch_to_db_name("a" * 60) == "db_" + "a" * 41 + "_11ee3912"
@@ -250,9 +244,6 @@ class TestBranchToDbName:
             )
             == "db_fls_user_manual_bugs_render_2026_12_09_ma_9b3c592c"
         )
-
-    def test_hotfix_with_dots(self) -> None:
-        assert branch_to_db_name("hotfix-2.1") == "db_hotfix_2_1"
 
 
 def test_find_repo_root_at_the_repo_root_returns_it(

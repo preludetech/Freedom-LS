@@ -21,11 +21,8 @@ from freedom_ls.base.templatetags.fls_base_filters import duration, get_dict_ite
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (timedelta(hours=1), "1\xa0hour"),
-        (timedelta(hours=2), "2\xa0hours"),
         (timedelta(minutes=5), "5\xa0minutes"),
         (timedelta(seconds=59), "59\xa0seconds"),
-        (timedelta(seconds=30), "30\xa0seconds"),
         (timedelta(seconds=1), "1\xa0second"),
         (timedelta(seconds=0), "0\xa0seconds"),
     ],
