@@ -27,26 +27,6 @@ def _without_csrf_token(content: bytes) -> str:
 
 
 @pytest.mark.django_db
-def test_published_article_renders_for_logged_out_visitor(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(
-        title="Why we teach",
-        subtitle="A short reflection",
-        content="Learning is **a practice**.",
-    )
-
-    # Act
-    response = client.get(reverse("blog:article_detail", kwargs={"slug": article.slug}))
-
-    # Assert
-    assert response.status_code == 200
-    body = response.content.decode()
-    assert "Why we teach" in body
-    assert "A short reflection" in body
-    assert "<strong>a practice</strong>" in body
-
-
-@pytest.mark.django_db
 def test_hidden_and_unknown_slugs_return_identical_404s(client, mock_site_context):
     # Arrange
     ArticleFactory(slug="secret", visibility=ArticleVisibility.HIDDEN)
@@ -81,30 +61,12 @@ def test_article_on_another_site_returns_404(client, mock_site_context):
 
 
 @pytest.mark.django_db
-def test_byline_shows_date_and_author_when_allowed(client, mock_site_context):
+def test_hidden_date_and_author_are_left_off_the_byline_and_meta_tags(
+    client, mock_site_context
+):
     # Arrange
     article = ArticleFactory(
-        title="Bylined",
-        published_on=date(2026, 3, 9),
-        author="Ada Lovelace",
-        show_date=True,
-        show_author=True,
-    )
-
-    # Act
-    response = client.get(reverse("blog:article_detail", kwargs={"slug": article.slug}))
-
-    # Assert
-    body = response.content.decode()
-    assert '<time datetime="2026-03-09">' in body
-    assert "Ada Lovelace" in body
-
-
-@pytest.mark.django_db
-def test_byline_is_absent_when_date_and_author_are_hidden(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(
-        title="Unbylined",
+        title="Quiet",
         published_on=date(2026, 3, 9),
         author="Ada Lovelace",
         show_date=False,
@@ -112,13 +74,14 @@ def test_byline_is_absent_when_date_and_author_are_hidden(client, mock_site_cont
     )
 
     # Act
-    response = client.get(reverse("blog:article_detail", kwargs={"slug": article.slug}))
+    body = _get_article_page(client, article)
 
     # Assert
-    body = response.content.decode()
-    assert "Unbylined" in body
+    assert _meta(body, "property", "og:title") == "Quiet"
     assert "<time" not in body
     assert "Ada Lovelace" not in body
+    assert _meta(body, "property", "article:published_time") is None
+    assert _meta(body, "name", "author") is None
 
 
 def _get_article_page(client: Client, article: Article) -> str:
@@ -155,33 +118,18 @@ def _meta(body: str, attr: str, key: str) -> str | None:
 
 
 @pytest.mark.django_db
-def test_article_page_title_is_the_article_title(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(title="Why we teach")
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    assert _title(body) == "Why we teach"
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("description", "subtitle", "expected"),
+    ("subtitle", "expected"),
     [
-        ("The description", "The subtitle", "The description"),
-        ("", "The subtitle", "The subtitle"),
-        ("", "", "The title"),
+        ("The subtitle", "The subtitle"),
+        ("", "The title"),
     ],
 )
-def test_meta_description_falls_back_from_description_to_subtitle_to_title(
-    client, mock_site_context, description, subtitle, expected
+def test_meta_description_falls_back_to_the_subtitle_then_the_title(
+    client, mock_site_context, subtitle, expected
 ):
     # Arrange
-    article = ArticleFactory(
-        title="The title", subtitle=subtitle, description=description
-    )
+    article = ArticleFactory(title="The title", subtitle=subtitle)
 
     # Act
     body = _get_article_page(client, article)
@@ -192,84 +140,22 @@ def test_meta_description_falls_back_from_description_to_subtitle_to_title(
 
 
 @pytest.mark.django_db
-def test_article_page_carries_open_graph_tags(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(title="Why we teach", description="A reflection")
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    assert _meta(body, "property", "og:type") == "article"
-    assert _meta(body, "property", "og:title") == "Why we teach"
-    assert _meta(body, "property", "og:description") == "A reflection"
-
-
-@pytest.mark.django_db
-def test_published_time_and_author_meta_present_when_shown(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(
-        published_on=date(2026, 3, 9),
-        author="Ada Lovelace",
-        show_date=True,
-        show_author=True,
-    )
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    assert _meta(body, "property", "article:published_time") == "2026-03-09"
-    assert _meta(body, "name", "author") == "Ada Lovelace"
-
-
-@pytest.mark.django_db
-def test_published_time_and_author_meta_absent_when_hidden(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(
-        title="Quiet",
-        published_on=date(2026, 3, 9),
-        author="Ada Lovelace",
-        show_date=False,
-        show_author=False,
-    )
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    assert _meta(body, "property", "og:title") == "Quiet"
-    assert _meta(body, "property", "article:published_time") is None
-    assert _meta(body, "name", "author") is None
-
-
-@pytest.mark.django_db
-def test_canonical_link_equals_the_article_url_and_no_og_image(
-    client, mock_site_context
+def test_index_lists_this_sites_live_published_articles_as_cards_newest_first(
+    client, article_with_image
 ):
-    # Arrange
-    article = ArticleFactory()
-    path = reverse("blog:article_detail", kwargs={"slug": article.slug})
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    canonical = re.search(r'<link rel="canonical" href="([^"]*)"', body)
-    assert canonical
-    assert canonical.group(1).endswith(path)
-    assert _meta(body, "property", "og:url") == canonical.group(1)
-    assert _meta(body, "name", "twitter:card") == "summary"
-    assert _meta(body, "property", "og:image") is None
-
-
-@pytest.mark.django_db
-def test_index_lists_only_published_articles_newest_first(client, mock_site_context):
     # Arrange
     ArticleFactory(title="Oldest", published_on=date(2026, 1, 1))
     ArticleFactory(title="Newest", published_on=date(2026, 3, 1))
-    ArticleFactory(title="Middle", published_on=date(2026, 2, 1))
+    middle = ArticleFactory(
+        title="Middle",
+        description="A short reflection",
+        published_on=date(2026, 2, 1),
+        show_date=False,
+    )
     ArticleFactory(title="Draft", visibility=ArticleVisibility.HIDDEN)
+    ArticleFactory(title="Elsewhere piece", site=SiteFactory())
+    gone: Article = ArticleFactory(title="Gone from source")
+    retire(gone)
 
     # Act
     response = client.get(reverse("blog:index"))
@@ -277,39 +163,22 @@ def test_index_lists_only_published_articles_newest_first(client, mock_site_cont
     # Assert
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Draft" not in body
+    assert re.search(r"<h1>\s*Articles\s*</h1>", body)
     assert body.index("Newest") < body.index("Middle") < body.index("Oldest")
-
-
-@pytest.mark.django_db
-def test_index_links_each_title_and_shows_the_description(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(title="Why we teach", description="A short reflection")
-
-    # Act
-    response = client.get(reverse("blog:index"))
-
-    # Assert
-    body = response.content.decode()
-    assert f'href="{article.get_absolute_url()}"' in body
-    assert "Why we teach" in body
+    assert re.search(
+        rf'<article[^>]*>.*?<a href="{middle.get_absolute_url()}"[^>]*>\s*Middle\s*</a>.*?</article>',
+        body,
+        re.DOTALL,
+    )
     assert "A short reflection" in body
-
-
-@pytest.mark.django_db
-def test_index_excludes_another_sites_articles(client, mock_site_context):
-    # Arrange
-    other_site = SiteFactory()
-    ArticleFactory(title="Elsewhere piece", site=other_site)
-    ArticleFactory(title="Local piece")
-
-    # Act
-    response = client.get(reverse("blog:index"))
-
-    # Assert
-    body = response.content.decode()
-    assert "Local piece" in body
+    assert '<time datetime="2026-01-01">' in body
+    assert '<time datetime="2026-02-01">' not in body
+    assert body.count('loading="lazy"') == 1
+    assert article_with_image.image_file.file.url in body
+    assert 'alt="A grey square"' in body
+    assert "Draft" not in body
     assert "Elsewhere piece" not in body
+    assert "Gone from source" not in body
 
 
 @pytest.mark.django_db
@@ -324,36 +193,6 @@ def test_index_shows_an_empty_state_when_there_are_no_articles(
     body = response.content.decode()
     assert "Articles" in body
     assert "content_save" in body
-
-
-@pytest.mark.django_db
-def test_index_byline_obeys_show_date(client, mock_site_context):
-    # Arrange
-    ArticleFactory(title="Dated", published_on=date(2026, 3, 9), show_date=True)
-    ArticleFactory(title="Undated", published_on=date(2026, 4, 9), show_date=False)
-
-    # Act
-    response = client.get(reverse("blog:index"))
-
-    # Assert
-    body = response.content.decode()
-    assert '<time datetime="2026-03-09">' in body
-    assert '<time datetime="2026-04-09">' not in body
-
-
-@pytest.mark.django_db
-def test_article_body_is_wrapped_in_the_markdown_container(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(content="First paragraph.\n\nSecond paragraph.")
-
-    # Act
-    response = client.get(reverse("blog:article_detail", kwargs={"slug": article.slug}))
-
-    # Assert
-    body = response.content.decode()
-    assert re.search(
-        r'<div class="[^"]*space-y-4[^"]*">\s*<p>First paragraph\.</p>', body
-    )
 
 
 @pytest.fixture
@@ -375,17 +214,19 @@ def footer_with_image(
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("footer_with_image")
-def test_article_page_orders_back_link_title_subtitle_byline_then_body(
+def test_article_page_shows_the_article_its_byline_and_its_meta_tags(
     client, mock_site_context
 ):
     # Arrange
     article = ArticleFactory(
-        title="Ordered Title",
-        subtitle="Ordered subtitle",
+        title="Why we teach",
+        subtitle="A short reflection",
+        description="A reflection",
         author="Ada Lovelace",
         published_on=date(2026, 3, 9),
-        content="Body paragraph.",
+        content="First paragraph.\n\nLearning is **a practice**.",
     )
+    path = reverse("blog:article_detail", kwargs={"slug": article.slug})
 
     # Act
     body = _get_article_page(client, article)
@@ -394,42 +235,35 @@ def test_article_page_orders_back_link_title_subtitle_byline_then_body(
     main = _main_region(body)
     positions = [
         main.index(f'href="{reverse("blog:index")}"'),
-        main.index("Ordered Title</h1>"),
-        main.index("Ordered subtitle"),
+        main.index("Why we teach</h1>"),
+        main.index("A short reflection"),
         main.index("Ada Lovelace"),
-        main.index("<p>Body paragraph.</p>"),
+        main.index('<time datetime="2026-03-09">'),
+        main.index("<p>First paragraph.</p>"),
     ]
     assert positions == sorted(positions)
-
-
-@pytest.mark.django_db
-def test_byline_puts_the_author_before_the_date(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(author="Ada Lovelace", published_on=date(2026, 3, 9))
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    assert body.index("Ada Lovelace") < body.index('<time datetime="2026-03-09">')
-
-
-@pytest.mark.django_db
-def test_index_heading_and_back_link_use_the_default_blog_name(
-    client, mock_site_context
-):
-    # Arrange
-    article = ArticleFactory()
-
-    # Act
-    index = client.get(reverse("blog:index")).content.decode()
-    detail = _get_article_page(client, article)
-
-    # Assert
-    assert re.search(r"<h1>\s*Articles\s*</h1>", index)
     assert re.search(
-        rf'<a href="{reverse("blog:index")}"[^>]*>.*?Articles\s*</a>', detail, re.DOTALL
+        rf'<a href="{reverse("blog:index")}"[^>]*>.*?Articles\s*</a>', body, re.DOTALL
     )
+    assert re.search(
+        r'<div class="[^"]*space-y-4[^"]*">\s*<p>First paragraph\.</p>', body
+    )
+    assert "<strong>a practice</strong>" in body
+    assert "<img" not in main[: main.index("First paragraph.")]
+
+    assert _title(body) == "Why we teach"
+    assert _meta(body, "name", "description") == "A reflection"
+    assert _meta(body, "name", "author") == "Ada Lovelace"
+    assert _meta(body, "property", "og:type") == "article"
+    assert _meta(body, "property", "og:title") == "Why we teach"
+    assert _meta(body, "property", "og:description") == "A reflection"
+    assert _meta(body, "property", "article:published_time") == "2026-03-09"
+    canonical = re.search(r'<link rel="canonical" href="([^"]*)"', body)
+    assert canonical
+    assert canonical.group(1).endswith(path)
+    assert _meta(body, "property", "og:url") == canonical.group(1)
+    assert _meta(body, "name", "twitter:card") == "summary"
+    assert _meta(body, "property", "og:image") is None
 
 
 @pytest.mark.django_db
@@ -453,38 +287,10 @@ def test_index_heading_title_and_back_link_use_the_configured_blog_name(
 
 
 @pytest.mark.django_db
-def test_article_with_an_image_emits_an_absolute_og_image_and_large_twitter_card(
+@pytest.mark.usefixtures("footer_with_image")
+def test_article_with_an_image_shows_it_under_the_byline_and_shares_it(
     client, article_with_image
 ):
-    # Act
-    body = _get_article_page(client, article_with_image)
-
-    # Assert
-    og_image = _meta(body, "property", "og:image")
-    assert og_image
-    assert og_image.startswith("http://testserver/")
-    assert og_image.endswith(article_with_image.image_file.file.url)
-    assert _meta(body, "property", "og:image:alt") == "A grey square"
-    assert _meta(body, "name", "twitter:card") == "summary_large_image"
-
-
-@pytest.mark.django_db
-def test_decorative_image_emits_og_image_without_alt(client, article_with_image):
-    # Arrange
-    article_with_image.image_alt = ""
-    article_with_image.save()
-
-    # Act
-    body = _get_article_page(client, article_with_image)
-
-    # Assert
-    assert _meta(body, "property", "og:image")
-    assert _meta(body, "property", "og:image:alt") is None
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("footer_with_image")
-def test_header_image_sits_between_the_byline_and_the_body(client, article_with_image):
     # Arrange
     article_with_image.author = "Ada Lovelace"
     article_with_image.content = "Body paragraph."
@@ -501,25 +307,21 @@ def test_header_image_sits_between_the_byline_and_the_body(client, article_with_
     assert 'alt="A grey square"' in image_tag
     assert main.index("Ada Lovelace") < main.index("<img")
     assert main.index("<img") < main.index("Body paragraph.")
+    assert "/static/logo.png" in body
+    assert "/static/logo.png" not in main
+    og_image = _meta(body, "property", "og:image")
+    assert og_image
+    assert og_image.startswith("http://testserver/")
+    assert og_image.endswith(article_with_image.image_file.file.url)
+    assert _meta(body, "property", "og:image:alt") == "A grey square"
+    assert _meta(body, "name", "twitter:card") == "summary_large_image"
 
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("footer_with_image")
-def test_article_without_an_image_has_no_img_before_the_body(client, mock_site_context):
-    # Arrange
-    article = ArticleFactory(content="Body paragraph.")
-
-    # Act
-    body = _get_article_page(client, article)
-
-    # Assert
-    main = _main_region(body)
-    assert "<img" not in main[: main.index("Body paragraph.")]
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("footer_with_image")
-def test_decorative_header_image_renders_empty_alt(client, article_with_image):
+def test_decorative_image_has_an_empty_alt_and_no_og_image_alt(
+    client, article_with_image
+):
     # Arrange
     article_with_image.image_alt = ""
     article_with_image.save()
@@ -528,48 +330,10 @@ def test_decorative_header_image_renders_empty_alt(client, article_with_image):
     body = _get_article_page(client, article_with_image)
 
     # Assert
-    main = _main_region(body)
-    [image_tag] = re.findall(r"<img[^>]*>", main)
+    [image_tag] = re.findall(r"<img[^>]*>", _main_region(body))
     assert 'alt=""' in image_tag
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("footer_with_image")
-def test_article_page_main_region_excludes_an_image_in_the_footer(
-    client: Client, article_with_image: Article
-) -> None:
-    # Act
-    body = _get_article_page(client, article_with_image)
-
-    # Assert
-    assert "/static/logo.png" in body
-    assert "/static/logo.png" not in _main_region(body)
-
-
-@pytest.mark.django_db
-def test_index_renders_each_title_as_a_link_inside_a_card(client, mock_site_context):
-    article = ArticleFactory(title="Card piece")
-
-    body = client.get(reverse("blog:index")).content.decode()
-
-    assert re.search(
-        rf'<article[^>]*>.*?<a href="{article.get_absolute_url()}"[^>]*>\s*Card piece\s*</a>.*?</article>',
-        body,
-        re.DOTALL,
-    )
-
-
-@pytest.mark.django_db
-def test_index_shows_the_image_only_on_the_article_that_has_one(
-    client, article_with_image
-):
-    ArticleFactory(title="Plain piece", file_path="articles/plain.md", slug="plain")
-
-    body = client.get(reverse("blog:index")).content.decode()
-
-    assert body.count('loading="lazy"') == 1
-    assert article_with_image.image_file.file.url in body
-    assert 'alt="A grey square"' in body
+    assert _meta(body, "property", "og:image")
+    assert _meta(body, "property", "og:image:alt") is None
 
 
 @pytest.mark.django_db
@@ -593,20 +357,9 @@ def test_index_query_count_does_not_grow_with_the_number_of_articles(
 
 
 @pytest.mark.django_db
-def test_sitemap_lists_blog_index_and_published_articles(mock_site_context):
-    # Arrange
-    article = ArticleFactory(slug="why-we-teach")
-
-    # Act
-    body = Client().get(reverse("sitemap")).content.decode()
-
-    # Assert
-    assert f"{reverse('blog:index')}</loc>" in body
-    assert f"{article.get_absolute_url()}</loc>" in body
-
-
-@pytest.mark.django_db
-def test_sitemap_leaves_out_hidden_and_other_site_articles(mock_site_context):
+def test_sitemap_lists_the_blog_index_and_only_this_sites_published_articles(
+    mock_site_context,
+):
     # Arrange
     visible = ArticleFactory(slug="open-one")
     hidden = ArticleFactory(slug="secret-one", visibility=ArticleVisibility.HIDDEN)
@@ -616,6 +369,7 @@ def test_sitemap_leaves_out_hidden_and_other_site_articles(mock_site_context):
     body = Client().get(reverse("sitemap")).content.decode()
 
     # Assert
+    assert f"{reverse('blog:index')}</loc>" in body
     assert f"{visible.get_absolute_url()}</loc>" in body
     assert f"{hidden.get_absolute_url()}</loc>" not in body
     assert f"{foreign.get_absolute_url()}</loc>" not in body
@@ -651,24 +405,6 @@ def test_changed_prefix_moves_index_sitemap_and_robots_together(
     assert "/news/moved-one/</loc>" in body
     assert article.get_absolute_url().startswith("/news/")
     assert "Allow: /news/" in robots
-
-
-@pytest.mark.django_db
-def test_index_omits_a_retired_published_article(
-    client: Client, mock_site_context: object
-) -> None:
-    # Arrange
-    ArticleFactory(title="Still here")
-    gone: Article = ArticleFactory(title="Gone from source")
-    retire(gone)
-
-    # Act
-    response = client.get(reverse("blog:index"))
-
-    # Assert
-    body = response.content.decode()
-    assert "Still here" in body
-    assert "Gone from source" not in body
 
 
 @pytest.mark.django_db

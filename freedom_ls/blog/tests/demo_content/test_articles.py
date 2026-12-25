@@ -17,7 +17,8 @@ from freedom_ls.content_engine.models import File
 pytestmark = pytest.mark.fls_internal
 
 IMAGE_FILES = ["images/backyard-drone-flight.jpg", "images/landscape.svg"]
-PUBLISHED = ["getting-started-with-articles", "undated-notes", "unsigned-update"]
+OTHER_PUBLISHED = ["undated-notes", "unsigned-update"]
+PUBLISHED = ["getting-started-with-articles", *OTHER_PUBLISHED]
 
 
 @pytest.mark.django_db
@@ -30,7 +31,7 @@ def test_the_hidden_demo_article_returns_404(loaded_demo_content, mock_site_cont
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", PUBLISHED)
+@pytest.mark.parametrize("slug", OTHER_PUBLISHED)
 def test_a_published_demo_article_returns_200(
     loaded_demo_content, mock_site_context, slug
 ):
@@ -40,13 +41,19 @@ def test_a_published_demo_article_returns_200(
 
 
 @pytest.mark.django_db
-def test_the_index_lists_the_published_demo_articles(
-    loaded_demo_content, mock_site_context
+def test_the_index_lists_the_published_demo_articles_with_their_thumbnails(
+    site, loaded_demo_content, mock_site_context
 ):
     response = Client().get(reverse("blog:index"))
 
     assert response.status_code == 200
-    assert "Undated notes" in response.content.decode()
+    body = response.content.decode()
+    assert "Undated notes" in body
+    urls = [
+        File.objects.get(site=site, file_path__endswith=name).file.url
+        for name in IMAGE_FILES
+    ]
+    assert all(f'src="{url}"' in body for url in urls)
 
 
 @pytest.mark.django_db
@@ -64,57 +71,16 @@ def test_the_sitemap_lists_published_demo_articles_and_not_the_hidden_one(
 
 
 @pytest.mark.django_db
-def test_robots_txt_allows_the_blog_index(loaded_demo_content, mock_site_context):
-    content = Client().get("/robots.txt").content.decode()
-
-    assert f"Allow: {reverse('blog:index')}" in content
-
-
-@pytest.mark.django_db
-def test_the_getting_started_article_does_not_skip_from_h1_to_h3(
+def test_the_getting_started_article_keeps_its_heading_order_and_shares_its_image(
     loaded_demo_content, mock_site_context
 ):
-    body = (
-        Client()
-        .get(
-            reverse(
-                "blog:article_detail", kwargs={"slug": "getting-started-with-articles"}
-            )
-        )
-        .content.decode()
+    response = Client().get(
+        reverse("blog:article_detail", kwargs={"slug": "getting-started-with-articles"})
     )
 
+    assert response.status_code == 200
+    body = response.content.decode()
     assert "<h2" in body
     assert "<h3" not in body.split("<h2", 1)[0]
-
-
-@pytest.mark.django_db
-def test_the_getting_started_page_emits_og_image_and_a_large_twitter_card(
-    loaded_demo_content,
-    mock_site_context,
-):
-    body = (
-        Client()
-        .get(
-            reverse(
-                "blog:article_detail", kwargs={"slug": "getting-started-with-articles"}
-            )
-        )
-        .content.decode()
-    )
-
     assert re.search(r'<meta[^>]*property="og:image"', body)
     assert re.search(r'<meta[^>]*content="summary_large_image"', body)
-
-
-@pytest.mark.django_db
-def test_the_index_shows_a_thumbnail_for_each_demo_article_with_an_image(
-    site, loaded_demo_content, mock_site_context
-):
-    body = Client().get(reverse("blog:index")).content.decode()
-
-    urls = [
-        File.objects.get(site=site, file_path__endswith=name).file.url
-        for name in IMAGE_FILES
-    ]
-    assert all(f'src="{url}"' in body for url in urls)
