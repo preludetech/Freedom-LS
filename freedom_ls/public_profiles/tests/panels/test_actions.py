@@ -19,6 +19,7 @@ from freedom_ls.public_profiles.models import (
 )
 from freedom_ls.public_profiles.panels.actions import (
     ABOUT_CHANGED,
+    LINKS_CHANGED,
     PUBLICATION_CHANGED,
 )
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
@@ -68,6 +69,41 @@ def test_a_blurb_over_the_limit_answers_422_and_stores_nothing(signed_in):
 
 
 HTMX = {"HX-Request": "true"}
+
+
+def _edit_links_url() -> str:
+    return f"{section_url()}/__panels/links/__actions/edit_links"
+
+
+def test_saving_links_stores_full_addresses_and_queues_a_message(signed_in):
+    client, user = signed_in
+
+    response = client.post(
+        _edit_links_url(), {"github_url": "github.com/ada"}, headers=HTMX
+    )
+
+    assert response.status_code == 200
+    assert PublicProfile.objects.get(user=user).github_url == "https://github.com/ada"
+    assert LINKS_CHANGED in response["HX-Trigger"]
+    queued = messages.get_messages(response.wsgi_request)
+    assert [message.level for message in queued] == [messages.SUCCESS]
+
+
+def test_one_refused_link_answers_422_and_stores_none(signed_in):
+    client, user = signed_in
+
+    response = client.post(
+        _edit_links_url(),
+        {
+            "github_url": "github.com/ada",
+            "linkedin_url": "linkedin.com.evil.example/in/ada",
+        },
+        headers=HTMX,
+    )
+
+    profile = PublicProfile.objects.get(user=user)
+    assert response.status_code == 422
+    assert (profile.github_url, profile.linkedin_url) == ("", "")
 
 
 def _action_url(name: str) -> str:

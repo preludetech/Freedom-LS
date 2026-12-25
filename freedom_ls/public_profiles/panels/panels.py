@@ -13,9 +13,11 @@ from freedom_ls.public_profiles.models import PublicProfile
 from .actions import (
     ABOUT_CHANGED,
     CHANGE_OWN_PUBLIC_PROFILE,
+    LINKS_CHANGED,
     PUBLICATION_CHANGED,
     ChangeLinkAction,
     EditAboutAction,
+    EditLinksAction,
     SwitchOffAction,
     SwitchOnAction,
 )
@@ -70,3 +72,13 @@ class AboutPanel(FormPanel):
 
     def get_actions(self) -> list[PanelAction]:
         return [EditAboutAction(cast(PublicProfile, self.instance))]
+
+
+class LinksPanel(FormPanel):
+    title = "Links"
+    model = PublicProfile
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+    refresh_events = (LINKS_CHANGED,)
+
+    def get_actions(self) -> list[PanelAction]:
+        return [EditLinksAction(cast(PublicProfile, self.instance))]

@@ -65,6 +65,12 @@ class PublicProfile(SiteAwareModel, TimestampedModel):
     is_on = models.BooleanField(default=False)
     blurb = models.TextField(blank=True, validators=[MaxLengthValidator(1000)])
     open_to_work = models.BooleanField(default=False)
+    linkedin_url = models.URLField(max_length=500, blank=True)
+    github_url = models.URLField(max_length=500, blank=True)
+    x_url = models.URLField(max_length=500, blank=True)
+    facebook_url = models.URLField(max_length=500, blank=True)
+    instagram_url = models.URLField(max_length=500, blank=True)
+    website_url = models.URLField(max_length=500, blank=True)
 
     objects = SiteAwareManager.from_queryset(PublicProfileQuerySet)()
 

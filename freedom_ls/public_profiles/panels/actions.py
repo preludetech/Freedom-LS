@@ -23,6 +23,7 @@ from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.forms import (
     AboutForm,
     HandleForm,
+    LinksForm,
     SwitchOnForm,
     handle_unavailable_error,
 )
@@ -37,6 +38,7 @@ from freedom_ls.public_profiles.publishing import (
 )
 
 ABOUT_CHANGED = "publicProfileAboutChanged"
+LINKS_CHANGED = "publicProfileLinksChanged"
 PUBLICATION_CHANGED = "publicProfilePublicationChanged"
 
 # A name the section config grants on the user's own row. It is not a Django
@@ -44,14 +46,19 @@ PUBLICATION_CHANGED = "publicProfilePublicationChanged"
 CHANGE_OWN_PUBLIC_PROFILE = "change_own_public_profile"
 
 
-class EditAboutAction(EditAction):
-    label = "Edit about"
-    action_name = "edit_about"
+class _InlineEditAction(EditAction):
+    """A form on the page that saves some of the profile's fields."""
+
     # Named explicitly: EditAction falls back to the model's change permission.
     capability = CHANGE_OWN_PUBLIC_PROFILE
     renders_in_footer = False
     autofocus_first_field = False
     template_name = INLINE_FORM_TEMPLATE
+
+
+class EditAboutAction(_InlineEditAction):
+    label = "Edit about"
+    action_name = "edit_about"
     inline_form_id = "public-profile-about-form"
     success_message = "About saved."
 
@@ -61,6 +68,21 @@ class EditAboutAction(EditAction):
             form_title="About",
             instance=profile,
             success_events=(ABOUT_CHANGED,),
+        )
+
+
+class EditLinksAction(_InlineEditAction):
+    label = "Edit links"
+    action_name = "edit_links"
+    inline_form_id = "public-profile-links-form"
+    success_message = "Links saved."
+
+    def __init__(self, profile: PublicProfile) -> None:
+        super().__init__(
+            form_class=LinksForm,
+            form_title="Links",
+            instance=profile,
+            success_events=(LINKS_CHANGED,),
         )
 
 

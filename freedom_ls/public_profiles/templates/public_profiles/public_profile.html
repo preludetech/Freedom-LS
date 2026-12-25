@@ -35,6 +35,18 @@ nothing else the person wrote or uploaded.
                 <div class="wrap-break-word"
                      data-testid="public-profile-blurb">{{ profile.blurb|linebreaks }}</div>
             {% endif %}
+            {% if links %}
+                <div data-testid="public-profile-links">
+                    <h2>Links</h2>
+                    <ul class="ml-0 flex list-none flex-wrap gap-x-6 space-y-0">
+                        {% for label, url in links %}
+                            <li>
+                                <a href="{{ url }}" rel="ugc nofollow noopener">{{ label }}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
         </div>
     </c-page>
 {% endblock content %}

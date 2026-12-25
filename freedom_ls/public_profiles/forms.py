@@ -4,9 +4,11 @@ import hashlib
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import models
 
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
 from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.social_links import SOCIAL_LINKS, SocialUrlField
 
 
 class AboutForm(forms.ModelForm):
@@ -14,6 +16,20 @@ class AboutForm(forms.ModelForm):
         model = PublicProfile
         fields = ["blurb", "open_to_work"]
         labels = {"blurb": "Blurb", "open_to_work": "Open to work"}
+
+
+_LINKS_BY_FIELD = {link.field_name: link for link in SOCIAL_LINKS}
+
+
+def _social_url_field(model_field: models.Field, **kwargs: object) -> SocialUrlField:
+    return SocialUrlField(_LINKS_BY_FIELD[model_field.name])
+
+
+class LinksForm(forms.ModelForm):
+    class Meta:
+        model = PublicProfile
+        fields = list(_LINKS_BY_FIELD)
+        formfield_callback = _social_url_field
 
 
 HANDLE_UNAVAILABLE_MESSAGE = "That link is not available. Try another."

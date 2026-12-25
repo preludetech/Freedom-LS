@@ -164,6 +164,26 @@ def test_an_empty_field_leaves_no_element_behind(mock_site_context, client):
     page = html.fromstring(response.content)
     assert _by_testid(page, "public-profile-blurb") is None
     assert _by_testid(page, "public-profile-open-to-work") is None
+    assert _by_testid(page, "public-profile-links") is None
+
+
+@pytest.mark.django_db
+def test_the_page_lists_only_the_links_that_are_filled_in(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(
+        github_url="https://github.com/ada", website_url="https://example.com"
+    )
+
+    response = client.get(_url(handle.handle))
+
+    links = _by_testid(
+        html.fromstring(response.content), "public-profile-links"
+    ).findall(".//a")
+    assert [link.get("href") for link in links] == [
+        "https://github.com/ada",
+        "https://example.com",
+    ]
+    assert {link.get("rel") for link in links} == {"ugc nofollow noopener"}
 
 
 def _preview(client: Client) -> html.HtmlElement:

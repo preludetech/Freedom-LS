@@ -11,6 +11,7 @@ from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.access import may_use_section
 from freedom_ls.public_profiles.models import PublicProfile
 from freedom_ls.public_profiles.panels.config import PublicProfileConfig
+from freedom_ls.public_profiles.social_links import filled_links
 
 
 def _render_profile(
@@ -22,6 +23,7 @@ def _render_profile(
         {
             "profile": profile,
             "display_name": site_config.display_name(profile.site),
+            "links": filled_links(profile),
             **preview_context,
         },
     )
