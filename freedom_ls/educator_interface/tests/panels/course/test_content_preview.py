@@ -3579,7 +3579,7 @@ def test_an_empty_part_fetches_its_note(staff_client: Client) -> None:
     (key,) = _group_keys(panel, "Bare part")
     (row,) = _fetched_rows(staff_client, _children_url(panel, key))
 
-    assert row.text_content().strip() == "No items in this part."
+    assert [note.get("data-kind") for note in _hooked(row, "outline-note")] == ["part"]
 
 
 @pytest.mark.django_db

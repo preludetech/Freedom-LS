@@ -156,10 +156,10 @@ def test_a_row_is_its_label_its_default_and_a_current_setting_select() -> None:
     (label,) = document.cssselect("label[for=id_learner_to_educator]")
     assert "Flag" in label.text_content()
     (select,) = document.cssselect("select#id_learner_to_educator")
-    assert [option.text for option in select.cssselect("option")] == [
-        "Inherit",
-        "Open",
-        "Closed",
+    assert [option.get("value") for option in select.cssselect("option")] == [
+        "inherit",
+        "open",
+        "closed",
     ]
     assert select.cssselect("option[selected]")[0].get("value") == "inherit"
     assert document.cssselect("button") == []
