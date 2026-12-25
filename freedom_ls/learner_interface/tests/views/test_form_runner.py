@@ -3058,11 +3058,10 @@ def test_passed_quiz_last_shows_finish_course_button(mock_site_context):
         form_page=page, question="What is 2+2?", type="multiple_choice", order=0
     )
 
-    # Create completed progress with passing score
     completed_progress: FormProgress = FormProgressFactory(
         form=quiz,
         completed_time=timezone.now(),
-        scores={"score": 1, "max_score": 1},  # 100% pass
+        scores={"score": 1, "max_score": 1},
     )
 
     buttons = form_start_page_buttons(
