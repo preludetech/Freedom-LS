@@ -1,6 +1,6 @@
 ---
 name: panel-framework
-description: "How FreedomLS uses the panel framework: the FLS wrappers over the framework's components, FLS's shells and site resolver, the FLS examples of each framework rule, and the invariant tests and helpers that enforce them in FLS. Use alongside the panel-framework plugin skills when building or changing a panel, table, action, filter, quick view or dialog in FreedomLS, and when capturing feedback on how one looks."
+description: "How FreedomLS uses the panel framework: the FLS wrappers over the framework's components, FLS's shells and site resolver, the FLS examples of each framework rule, and the FLS tests and helpers that check some of them. Use alongside the panel-framework plugin skills when building or changing a panel, table, action, filter, quick view or dialog in FreedomLS, and when capturing feedback on how one looks."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -131,6 +131,10 @@ Rule: `Skill(panel-framework:actions-and-bulk-actions)`.
 - A response that carries the out-of-band toast from `partials/messages.html` gets no framework
   error message: the toast is the message. A host that shows a failed response some other way sets
   `event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
+- An action that opens a dialog extends `ModalPanelAction` or a subclass of it, and never names the
+  framework's modal trigger template itself.
+- A message composer is the one form in a panel whose send button stays in the panel body, with the
+  composer, instead of the card footer.
 - Which page of an app holds which action is that app's skill; for the educator interface,
   `Skill(fls-dev:educator-interface)`.
 
@@ -173,8 +177,13 @@ Rule: `Skill(panel-framework:tables-and-filters)`.
 
 Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
 
-- FLS panel templates use `<c-panel-callout>`. `<c-callout>` is for the rest of the site and
-  `<c-admonition>` for markdown content only; neither goes in an FLS panel template.
+- FLS panel templates use `<c-panel-callout>`. `<c-callout>` is for the rest of the site and never
+  goes in an FLS panel template.
+- Content widgets (`<c-admonition>`, `<c-accordion>`, `<c-flashcard>` and the like) are for authored
+  markdown: outside `content_engine`, no app template uses one (bylines, prices, article cards and
+  grids are shared and allowed). Nor does an app template hand-build the admonition look
+  (`Skill(brand-guidelines)`).
+- A callout takes its colour from `tone=`, never `level=`.
 - A bulk confirm titled "Deactivate 2 cohorts?" opens its body with the skip lines and
   consequences. A Deactivate confirm says what deactivating changes and that it can be undone, and
   says nothing about deleting.
@@ -213,35 +222,14 @@ Rule: `Skill(panel-framework:components-and-templates)`, "Padding, gaps and phon
 
 ## What enforces it in FLS
 
-Rule: `Skill(panel-framework:testing-panels)`. The package's own invariants run in the package repo;
-FLS calls the same rule functions on its templates and code.
+Rule: `Skill(panel-framework:testing-panels)`. The package's own invariants run in the package repo.
 
-- `freedom_ls/educator_interface/tests/invariants/test_panel_template_rules.py` and
-  `freedom_ls/base/tests/invariants/test_panel_template_rules.py` apply
-  `panel_framework.testing.template_rules` to FLS's templates. Among them:
-  - `test_no_fls_panel_template_calls_the_site_callout`: no `<c-callout>` in any accounts or
-    educator interface template.
-  - `test_only_the_callout_and_the_field_error_draw_an_alert`: no `role="alert"`, `text-error`,
-    `bg-error/` or `bg-warning/` in an educator or accounts template outside the callout, the
-    field-error partial and the components the test lists.
-  - `test_no_educator_module_sets_the_modal_trigger_template_by_hand`.
-  - `test_every_dialog_form_that_posts_through_htmx_posts_plainly`: runs
-    `dialog_forms_that_cannot_post_plainly` over every app's `modal/` templates. A dialog `<form hx-post>` with no `method="post"`, `action` or `{% csrf_token %}`
-    fails it, because it cannot submit with JavaScript off.
 - `freedom_ls/base/tests/invariants/test_panel_action_placement.py` runs
   `panel_framework.testing.action_rules.add_actions_not_in_header` over every FLS `PanelAction`: an
   action whose label starts with Add, Create, Register, Import or New and that renders in the
   footer fails it.
 - `freedom_ls/educator_interface/tests/invariants/test_bulk_run_scoping.py` is FLS's copy of the
   bulk-run scoping guard, over FLS's own production code.
-- `freedom_ls/base/tests/invariants/test_app_templates_use_app_components.py` fails on a
-  content-engine widget such as `<c-admonition>`, or a `level=` on `<c-callout>` or
-  `<c-panel-callout>` (`test_app_templates_use_no_content_widget_or_callout_level`), and on a thick
-  start border (`border-s-4`/`border-l-4` and up, or an arbitrary width), the admonition look built
-  by hand (`test_app_templates_hand_build_no_admonition_look`), in any app template outside the
-  content engine.
-- `freedom_ls/base/tests/invariants/test_panel_form_buttons.py` fails on any panel template whose
-  `panel_body`, or a template it includes, renders a submit button.
 - `assert_canvas_holds_only_boxes` (`freedom_ls/tests/playwright_helpers.py`) fails on any visible
   text or control on `.panel-canvas` with no `[data-panel-box]` ancestor. The section smoke test,
   the dashboard, import and account-page flows call it. Call it from the browser test of any new
