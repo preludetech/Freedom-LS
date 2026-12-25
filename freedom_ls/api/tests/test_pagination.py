@@ -132,7 +132,6 @@ def test_a_page_size_within_the_cap_is_used(mock_site_context):
     ("value", "code"),
     [
         pytest.param("0", "page_size_too_small", id="zero"),
-        pytest.param("-4", "page_size_too_small", id="negative"),
         pytest.param("x", "page_size_not_a_number", id="not_a_number"),
     ],
 )

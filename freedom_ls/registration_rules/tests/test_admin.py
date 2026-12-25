@@ -364,9 +364,7 @@ def test_a_held_inactive_entry_is_labelled_inactive(staff_client):
 
     # Assert
     labels = [label for _, label in _picker_field(response, "job_titles").choices]
-    [label] = labels
-    assert held.name in label
-    assert "inactive" in label
+    assert labels == [str(held)]
 
 
 @pytest.mark.django_db
@@ -1827,6 +1825,15 @@ def test_the_delete_page_hides_rule_names_from_a_user_who_may_not_view_rules(
     assert "RuleRecommendation object" not in content
 
 
+def _only_child_line(
+    children: dict[str, list[str]], recommendation: RecommendedCourse
+) -> str:
+    """The one line the confirmation lists under a recommendation's own row."""
+    course = str(recommendation.course)
+    [line] = next(lines for label, lines in children.items() if course in label)
+    return line
+
+
 @pytest.mark.django_db
 def test_bulk_delete_confirmation_names_each_rows_own_rules(
     rule_viewing_deleter_client,
@@ -1848,13 +1855,8 @@ def test_bulk_delete_confirmation_names_each_rows_own_rules(
     # One entry per selected row: the row's string, then its children.
     (rows,) = response.context["deletable_objects"]
     children = dict(zip(rows[::2], rows[1::2], strict=True))
-    by_course = {
-        str(row.course): next(label for label in children if str(row.course) in label)
-        for row in (first, second)
-    }
-    for row, name in ((first, "Alpha"), (second, "Beta")):
-        [line] = children[by_course[str(row.course)]]
-        assert line.endswith(name)
+    assert _only_child_line(children, first).endswith("Alpha")
+    assert _only_child_line(children, second).endswith("Beta")
 
 
 @pytest.mark.django_db
