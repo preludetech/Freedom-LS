@@ -40,7 +40,25 @@ from freedom_ls.tests.git_repos import TOPIC_UUID, commit_all
 from freedom_ls.tests.sentry_events import sentry_events
 from freedom_ls.tests.site_context import drop_ambient_request
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def clone_directories(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Each temporary directory made while the test runs, in order."""
+    made: list[Path] = []
+    real_directory = tempfile.TemporaryDirectory
+
+    def recording_directory(*, prefix: str) -> tempfile.TemporaryDirectory[str]:
+        directory = real_directory(prefix=prefix)
+        made.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(
+        "freedom_ls.content_engine.tasks.tempfile.TemporaryDirectory",
+        recording_directory,
+    )
+    return made
 
 
 def _start(content_repo: ContentRepo, **fields: object) -> ContentRepoSave:
@@ -56,8 +74,12 @@ def _owned_topics(content_repo: ContentRepo) -> list[str]:
     return [str(topic.pk) for topic in content_repo.live_rows(Topic)]
 
 
-def test_save_content_repo_saves_the_content_and_records_the_outcome(
+# transaction=True: the task reads the flag its on_commit callback sets.
+@pytest.mark.django_db(transaction=True)
+def test_save_content_repo_saves_the_content_and_records_and_announces_the_outcome(
     local_content_repo: tuple[ContentRepo, Path],
+    finished_saves: list[ContentRepoSave],
+    clone_directories: list[Path],
 ) -> None:
     # Arrange
     content_repo, _ = local_content_repo
@@ -70,10 +92,25 @@ def test_save_content_repo_saves_the_content_and_records_the_outcome(
     assert len(save.commit) == 40
     assert save.started_at is not None
     assert save.finished_at is not None
+    assert (
+        save.created_count,
+        save.updated_count,
+        save.retired_count,
+        save.unretired_count,
+    ) == (1, 0, 0, 0)
     assert _owned_topics(content_repo) == [TOPIC_UUID]
     assert ContentOwnership.objects.filter(content_repo=content_repo).count() == 1
+    [finished] = finished_saves
+    assert finished.pk == save.pk
+    assert finished.status == ContentRepoSave.Status.SUCCEEDED
+    assert finished.commit == save.commit
+    assert finished.created_count == 1
+    [directory] = clone_directories
+    assert not directory.exists()
 
 
+# transaction=True: the task reads the flag its on_commit callback sets.
+@pytest.mark.django_db(transaction=True)
 def test_save_content_repo_runs_without_a_request(
     local_content_repo: tuple[ContentRepo, Path],
 ) -> None:
@@ -104,24 +141,6 @@ def test_save_content_repo_ignores_a_save_that_is_not_pending(
     save.refresh_from_db()
     assert save.status == status
     assert _owned_topics(content_repo) == []
-
-
-def test_save_content_repo_records_what_the_save_changed(
-    local_content_repo: tuple[ContentRepo, Path],
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    save = _start(content_repo)
-    # Act
-    save_content_repo(str(save.pk), content_repo.site_id)
-    # Assert
-    save.refresh_from_db()
-    assert (
-        save.created_count,
-        save.updated_count,
-        save.retired_count,
-        save.unretired_count,
-    ) == (1, 0, 0, 0)
 
 
 TOKEN = "ghp_secret-token-value"  # noqa: S105
@@ -156,16 +175,6 @@ def _assert_clean_message(message: str) -> None:
     assert "fls-content-repo-save-" not in message
     assert re.search(r"(^|\s)--[a-z]", message) is None
     assert TOKEN not in message
-
-
-def _break_access(content_repo: ContentRepo, source: Path) -> str:
-    _with_token(content_repo)
-    patcher = mock.patch(
-        "freedom_ls.content_engine.repo_clone.get_transport_and_path",
-        side_effect=_refuse_access,
-    )
-    patcher.start()
-    return ACCESS_REFUSED
 
 
 def _break_content_path(content_repo: ContentRepo, source: Path) -> str:
@@ -212,7 +221,6 @@ def _break_malformed_yaml(content_repo: ContentRepo, source: Path) -> str:
 
 
 FAILURES: dict[str, Callable[[ContentRepo, Path], str]] = {
-    "refused access": _break_access,
     "missing content path": _break_content_path,
     "missing uuid": _break_missing_uuid,
     "course retire": _break_course_retire,
@@ -225,6 +233,7 @@ FAILURES: dict[str, Callable[[ContentRepo, Path], str]] = {
 @pytest.mark.parametrize("break_save", FAILURES.values(), ids=FAILURES.keys())
 def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_nothing(
     local_content_repo: tuple[ContentRepo, Path],
+    clone_directories: list[Path],
     break_save: Callable[[ContentRepo, Path], str],
 ) -> None:
     # Arrange
@@ -232,14 +241,37 @@ def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_noth
     expected = break_save(content_repo, source)
     before = _owned_topics(content_repo)
     # Act
-    try:
-        save = _failed_save(content_repo)
-    finally:
-        mock.patch.stopall()
+    save = _failed_save(content_repo)
     # Assert
     assert expected in save.error_message
     _assert_clean_message(save.error_message)
     assert _owned_topics(content_repo) == before
+    [directory] = clone_directories
+    assert not directory.exists()
+
+
+def test_refused_access_closes_the_save_without_leaking_the_token(
+    local_content_repo: tuple[ContentRepo, Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    content_repo, _ = local_content_repo
+    _with_token(content_repo)
+    before = _owned_topics(content_repo)
+    # Act
+    with (
+        sentry_events() as events,
+        mock.patch(
+            "freedom_ls.content_engine.repo_clone.get_transport_and_path",
+            side_effect=_refuse_access,
+        ),
+    ):
+        save = _failed_save(content_repo)
+    # Assert
+    assert ACCESS_REFUSED in save.error_message
+    _assert_clean_message(save.error_message)
+    assert _owned_topics(content_repo) == before
+    assert TOKEN not in caplog.text
+    assert TOKEN not in repr(events)
 
 
 def test_a_validation_failure_lists_every_problem_without_the_terminal_decoration(
@@ -264,13 +296,8 @@ def _raise_keyerror(*args: object, **kwargs: object) -> None:
     raise KeyError(password)
 
 
-@pytest.mark.parametrize(
-    "side_effect", [_refuse_access, _raise_keyerror], ids=["expected", "unexpected"]
-)
-def test_the_token_never_reaches_the_message_the_log_or_error_reporting(
-    local_content_repo: tuple[ContentRepo, Path],
-    caplog: pytest.LogCaptureFixture,
-    side_effect: Callable[..., None],
+def test_an_unexpected_clone_error_closes_the_save_generically_without_the_token(
+    local_content_repo: tuple[ContentRepo, Path], caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
     content_repo, _ = local_content_repo
@@ -281,44 +308,24 @@ def test_the_token_never_reaches_the_message_the_log_or_error_reporting(
         sentry_events() as events,
         mock.patch(
             "freedom_ls.content_engine.repo_clone.get_transport_and_path",
-            side_effect=side_effect,
-        ),
-    ):
-        try:
-            save_content_repo(str(save.pk), content_repo.site_id)
-        except Exception as error:
-            sentry_sdk.capture_exception(error)
-    # Assert
-    save.refresh_from_db()
-    assert save.status == ContentRepoSave.Status.FAILED
-    assert TOKEN not in save.error_message
-    assert TOKEN not in caplog.text
-    assert TOKEN not in repr(events)
-
-
-def test_an_unexpected_clone_error_closes_the_save_generically_and_propagates(
-    local_content_repo: tuple[ContentRepo, Path],
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    save = _start(content_repo)
-    # Act
-    with (
-        mock.patch(
-            "freedom_ls.content_engine.repo_clone.get_transport_and_path",
             side_effect=_raise_keyerror,
         ),
-        pytest.raises(UnexpectedCloneError),
     ):
-        save_content_repo(str(save.pk), content_repo.site_id)
+        with pytest.raises(UnexpectedCloneError) as raised:
+            save_content_repo(str(save.pk), content_repo.site_id)
+        sentry_sdk.capture_exception(raised.value)
     # Assert
     save.refresh_from_db()
     assert save.status == ContentRepoSave.Status.FAILED
     assert save.error_message == UNEXPECTED_MESSAGE
+    assert TOKEN not in caplog.text
+    assert events
+    assert TOKEN not in repr(events)
 
 
 def test_an_unexpected_error_after_rows_are_written_rolls_everything_back(
     local_content_repo: tuple[ContentRepo, Path],
+    clone_directories: list[Path],
 ) -> None:
     # Arrange
     content_repo, source = local_content_repo
@@ -355,8 +362,12 @@ def test_an_unexpected_error_after_rows_are_written_rolls_everything_back(
     assert save.error_message == UNEXPECTED_MESSAGE
     assert _owned_topics(content_repo) == []
     assert Topic.objects.count() == 0
+    [directory] = clone_directories
+    assert not directory.exists()
 
 
+# transaction=True: the failing callback has to run at a real commit, inside the task.
+@pytest.mark.django_db(transaction=True)
 def test_an_error_after_the_content_committed_leaves_the_save_succeeded(
     local_content_repo: tuple[ContentRepo, Path],
 ) -> None:
@@ -403,65 +414,6 @@ def test_an_error_after_the_content_committed_leaves_the_save_succeeded(
     assert _owned_topics(content_repo) == [TOPIC_UUID]
 
 
-@pytest.mark.parametrize("outcome", ["success", "expected", "unexpected"])
-def test_the_clone_directory_is_gone_however_the_save_ends(
-    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path, outcome: str
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    if outcome == "expected":
-        content_repo.content_path = "missing"
-        content_repo.save()
-    seen: list[Path] = []
-    real_directory = tempfile.TemporaryDirectory
-
-    def recording_directory(*, prefix: str) -> tempfile.TemporaryDirectory[str]:
-        directory = real_directory(prefix=prefix)
-        seen.append(Path(directory.name))
-        return directory
-
-    save = _start(content_repo)
-    patches = [
-        mock.patch(
-            "freedom_ls.content_engine.tasks.tempfile.TemporaryDirectory",
-            recording_directory,
-        )
-    ]
-    if outcome == "unexpected":
-        patches.append(
-            mock.patch(
-                "freedom_ls.content_engine.tasks.save_committed_content",
-                side_effect=RuntimeError("boom"),
-            )
-        )
-    # Act
-    with patches[0]:
-        if outcome == "unexpected":
-            with patches[1], pytest.raises(RuntimeError):
-                save_content_repo(str(save.pk), content_repo.site_id)
-        else:
-            save_content_repo(str(save.pk), content_repo.site_id)
-    # Assert
-    assert len(seen) == 1
-    assert not seen[0].exists()
-
-
-def test_a_succeeded_save_is_announced_once_with_its_outcome(
-    local_content_repo: tuple[ContentRepo, Path], finished_saves: list[ContentRepoSave]
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    save = _start(content_repo)
-    # Act
-    save_content_repo(str(save.pk), content_repo.site_id)
-    # Assert
-    [finished] = finished_saves
-    assert finished.pk == save.pk
-    assert finished.status == ContentRepoSave.Status.SUCCEEDED
-    assert len(finished.commit) == 40
-    assert finished.created_count == 1
-
-
 def test_a_failed_save_is_announced_once_with_its_outcome(
     local_content_repo: tuple[ContentRepo, Path], finished_saves: list[ContentRepoSave]
 ) -> None:
@@ -477,3 +429,4 @@ def test_a_failed_save_is_announced_once_with_its_outcome(
     assert finished.pk == save.pk
     assert finished.status == ContentRepoSave.Status.FAILED
     assert finished.error_message
+    assert finished.error_message != UNEXPECTED_MESSAGE

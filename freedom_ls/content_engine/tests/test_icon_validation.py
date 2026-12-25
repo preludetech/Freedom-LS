@@ -73,7 +73,7 @@ def test_a_literal_glyph_with_no_filled_form_in_tabler_is_ok() -> None:
     validate_course_icon_fields("arrow-left", "")
 
 
-def test_unknown_string_error_lists_no_names() -> None:
+def test_unknown_literal_glyph_is_refused_without_listing_the_semantic_names() -> None:
     with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
 
@@ -127,11 +127,6 @@ def test_semantic_name_plus_valid_fallback_is_ok(
     validate_course_icon_fields("notes", "phosphor:drone")
 
 
-def test_unknown_literal_glyph_raises() -> None:
-    with pytest.raises(ValidationError):
-        validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
-
-
 def test_literal_glyph_present_in_at_least_one_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -163,7 +158,8 @@ def test_literal_glyph_present_in_at_least_one_set(
 
 
 def test_variant_pairing_missing_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """If a set has the unsuffixed glyph but lacks a required variant, raise."""
+    """If a set has the unsuffixed glyph but lacks a required variant, and there is
+    no icon_fallback, raise."""
     real = load_iconify_data("heroicons")
     # Heroicons requires solid, mini and micro variants.
     fake_heroicons = {
@@ -195,7 +191,7 @@ def test_variant_pairing_missing_raises(monkeypatch: pytest.MonkeyPatch) -> None
 def test_literal_glyph_with_missing_variant_accepts_when_fallback_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Bug 4: when ``icon_fallback`` is provided it short-circuits the
+    """When ``icon_fallback`` is provided it short-circuits the
     variant-completeness check on ``icon``. Heroicons has the unsuffixed
     glyph but is missing required variants; phosphor has the same glyph
     fully populated, so the fallback is a valid escape hatch and the row
@@ -237,36 +233,6 @@ def test_literal_glyph_with_missing_variant_accepts_when_fallback_set(
     )
 
     validate_course_icon_fields("halfshipped", "phosphor:halfshipped")
-
-
-def test_literal_glyph_with_missing_variant_still_raises_without_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Guard test for Bug 4: with no fallback the variant-completeness
-    check still applies. We must not regress to silently accepting half-
-    populated icons when there's no escape hatch."""
-    real = load_iconify_data("heroicons")
-    fake_heroicons = {
-        "icons": {
-            **real["icons"],
-            "halfshipped": {"body": "<path d='M0 0'/>"},
-        },
-        "width": 24,
-        "height": 24,
-    }
-
-    def fake_loader(set_name: str):
-        if set_name == "heroicons":
-            return fake_heroicons
-        return load_iconify_data(set_name)
-
-    monkeypatch.setattr(
-        "freedom_ls.content_engine.icon_validation.load_iconify_data",
-        fake_loader,
-    )
-
-    with pytest.raises(ValidationError):
-        validate_course_icon_fields("halfshipped", "")
 
 
 def test_malformed_fallback_raises() -> None:

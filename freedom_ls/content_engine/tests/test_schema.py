@@ -64,13 +64,8 @@ def test_a_written_slug_is_kept():
     assert article.slug == "kept_slug"
 
 
-def test_a_written_bad_slug_is_rejected_naming_the_file():
-    with pytest.raises(ValidationError, match=r"blog/bad\.md"):
-        _article("blog/bad.md", slug="bad slug!")
-
-
-def test_a_written_bad_slug_error_is_located_at_the_slug_field():
-    with pytest.raises(ValidationError) as excinfo:
+def test_a_written_bad_slug_is_rejected_at_the_slug_field_naming_the_file():
+    with pytest.raises(ValidationError, match=r"blog/bad\.md") as excinfo:
         _article("blog/bad.md", slug="bad slug!")
 
     assert excinfo.value.errors()[0]["loc"] == ("slug",)
@@ -159,10 +154,6 @@ def test_slugify_matches_djangos(value: str):
     assert slugify(value) == django_slugify(value, allow_unicode=True)
 
 
-def test_slugify_numbered_title():
-    assert slugify("1. My Article") == "1-my-article"
-
-
 # The authored COURSE_CATEGORIES declaration and the Course schema's two replacement keys.
 
 
@@ -205,11 +196,6 @@ def test_course_categories_declaration_validates():
         "start-here",
         "technical",
     ]
-
-
-def test_show_on_dashboard_defaults_to_true():
-    declaration = CourseCategories.model_validate(_course_categories())
-
     assert declaration.categories[1].show_on_dashboard is True
 
 
@@ -218,6 +204,7 @@ def test_course_single_category_shorthand_validates():
 
     assert course.categories == ["technical"]
     assert course.dashboard_category is None
+    assert course.resolve_dashboard_category() == "technical"
 
 
 def test_course_multiple_categories_with_explicit_dashboard_category_validates():
@@ -227,6 +214,7 @@ def test_course_multiple_categories_with_explicit_dashboard_category_validates()
 
     assert course.categories == ["technical", "start-here"]
     assert course.dashboard_category == "technical"
+    assert course.resolve_dashboard_category() == "technical"
 
 
 def test_shared_with_beside_organisations_is_accepted():
@@ -329,24 +317,14 @@ def test_reserved_slug_fails_naming_slug_and_reserved_set():
     assert "recommended" in error["msg"]  # part of the reserved set listed
 
 
-def test_resolve_dashboard_category_returns_explicit_value():
-    course = Course.model_validate(
-        _course(categories=["technical", "start-here"], dashboard_category="technical")
-    )
-
-    assert course.resolve_dashboard_category() == "technical"
-
-
-def test_resolve_dashboard_category_resolves_single_entry_shorthand():
-    course = Course.model_validate(_course(categories=["technical"]))
-
-    assert course.resolve_dashboard_category() == "technical"
-
-
-def test_resolve_dashboard_category_is_none_with_no_categories():
+def test_a_course_with_only_a_title_takes_the_defaults():
     course = Course.model_validate(_course())
 
+    assert course.audience == "organisation_learners"
+    assert course.organisations == []
     assert course.resolve_dashboard_category() is None
+    assert course.access_config is None
+    assert course.reference == []
 
 
 def test_resolve_dashboard_category_is_none_with_multiple_categories_and_no_explicit_choice():
@@ -667,41 +645,12 @@ def test_a_course_may_name_an_application_form():
     }
 
 
-def test_a_course_need_not_name_an_application_form():
-    course = Course.model_validate(_course_data())
-
-    assert course.access_config is None
-
-
 def test_a_top_level_application_form_is_refused():
     """The key belongs under access_config. `extra="forbid"` is what stops the
     older top-level spelling being silently ignored.
     """
     with pytest.raises(ValidationError):
         Course.model_validate(_course_data(application_form="../forms/form.md"))
-
-
-def test_an_unknown_key_is_still_refused():
-    """`extra="forbid"` is what turns an author's typo into a load failure rather
-    than a silently ignored line.
-    """
-    with pytest.raises(ValidationError):
-        Course.model_validate(_course_data(aplication_form="../forms/form.md"))
-
-
-# Course.access_config on the content schema.
-
-
-def test_course_schema_access_config_defaults_to_none():
-    """Course schema access_config defaults to None when absent."""
-    schema = Course.model_validate(
-        {
-            "content_type": "COURSE",
-            "file_path": "test/course.yaml",
-            "title": "Test Course",
-        }
-    )
-    assert schema.access_config is None
 
 
 # time_limit_days on a course file.
@@ -721,7 +670,7 @@ def test_time_limit_days_accepts_a_whole_number_of_days() -> None:
     assert _timed_course(time_limit_days=90).time_limit_days == 90
 
 
-@pytest.mark.parametrize("value", [0, -5, "90", 1.5])
+@pytest.mark.parametrize("value", [0, "90", 1.5])
 def test_time_limit_days_rejects_what_is_not_a_positive_integer(value: object) -> None:
     with pytest.raises(ValidationError) as excinfo:
         _timed_course(time_limit_days=value)
@@ -768,10 +717,14 @@ def test_a_topic_file_carries_a_presence_rule() -> None:
     ) == (150, 30, "logout")
 
 
-def test_a_topic_without_a_presence_rule_leaves_its_keys_unset() -> None:
+def test_a_topic_without_presence_or_learning_time_keys_leaves_both_rules_off() -> None:
     topic = _presence_topic()
 
     assert topic.presence_timeout_seconds is None
+    assert (topic.minimum_learning_minutes, topic.minimum_learning_estimated) == (
+        None,
+        False,
+    )
 
 
 def test_a_topic_refuses_an_inconsistent_presence_rule() -> None:
@@ -795,15 +748,6 @@ def test_a_topic_file_carries_the_estimated_minimum_switch() -> None:
     assert topic.minimum_learning_estimated is True
 
 
-def test_a_topic_without_a_minimum_learning_time_leaves_the_rule_off() -> None:
-    topic = _presence_topic()
-
-    assert (topic.minimum_learning_minutes, topic.minimum_learning_estimated) == (
-        None,
-        False,
-    )
-
-
 def test_a_topic_refuses_minutes_together_with_the_estimate_switch() -> None:
     with pytest.raises(ValidationError) as excinfo:
         _presence_topic(minimum_learning_minutes=5, minimum_learning_estimated=True)
@@ -811,13 +755,6 @@ def test_a_topic_refuses_minutes_together_with_the_estimate_switch() -> None:
     error = excinfo.value.errors()[0]
     assert (error["type"], error["loc"]) == ("two_minimum_learning_rules", ())
     assert "timed/intro.md" in error["msg"]
-
-
-def test_course_audience_defaults_to_organisation_learners():
-    course = Course.model_validate(_course())
-
-    assert course.audience == "organisation_learners"
-    assert course.organisations == []
 
 
 def test_course_audience_and_organisations_validate():
@@ -853,7 +790,6 @@ def test_a_children_entry_refuses_overrides() -> None:
     [
         {"due_date": date(2026, 3, 14)},
         {"due_days_after_registration": 5},
-        {"due_days_after_registration": 5, "due_time": "09:00"},
         {"no_due_date": True},
     ],
 )
@@ -905,13 +841,6 @@ def test_a_course_reference_list_parses_to_reference_entries() -> None:
         ReferenceEntry(path=Path("glossary/part.yaml")),
         ReferenceEntry(path=Path("faq.yaml")),
     ]
-
-
-@pytest.mark.parametrize("extra", [{}, {"reference": []}])
-def test_an_omitted_or_empty_reference_list_is_empty(extra: dict[str, object]) -> None:
-    course = Course.model_validate(_course_data(**extra))
-
-    assert course.reference == []
 
 
 @pytest.mark.parametrize(

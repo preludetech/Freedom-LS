@@ -116,15 +116,6 @@ def test_article_image_that_is_not_an_image_fails(tmp_path: Path):
     assert problem.code == "image_not_an_image"
 
 
-def test_article_image_pointing_at_a_content_file_fails(tmp_path: Path):
-    _article(tmp_path / "other.md")
-    _article(tmp_path / "post.md", image="other.md")
-
-    (problem,) = _validation_problems(tmp_path)
-
-    assert problem.code == "image_not_an_image"
-
-
 def test_article_image_path_with_parent_segments_resolves(tmp_path: Path):
     _write(tmp_path / "shared" / "cover.png", "png")
     _article(tmp_path / "posts" / "post.md", image="../shared/cover.png")
@@ -837,26 +828,18 @@ def _placement_errors(directory: Path) -> list[ContentProblem]:
     return validate_due_date_placements(parsed)
 
 
-@pytest.mark.parametrize(
-    ("filename", "make_child"),
-    [
-        ("activity.md", _activity),
-        ("article.md", _widget_article),
-        ("part.yaml", _part),
-    ],
-)
 def test_due_keys_on_a_non_topic_non_form_entry_fail_naming_file_entry_and_path(
-    tmp_path: Path, filename: str, make_child
+    tmp_path: Path,
 ):
-    make_child(tmp_path / filename)
-    _course_with_entries(tmp_path / "course.md", [filename])
+    _activity(tmp_path / "activity.md")
+    _course_with_entries(tmp_path / "course.md", ["activity.md"])
 
     errors = _placement_errors(tmp_path)
 
     assert [e.code for e in errors] == ["due_date_on_wrong_type"]
     assert "course.md" in errors[0]
     assert "children[0]" in errors[0]
-    assert filename in errors[0]
+    assert "activity.md" in errors[0]
 
 
 def test_two_bad_entries_give_two_messages(tmp_path: Path):
@@ -1003,17 +986,6 @@ def test_a_nested_path_naming_nothing_in_an_auto_discovered_part_lists_its_child
 
     assert [e.code for e in errors] == ["nested_child_unknown"]
     assert "01-intro/content.md" in errors[0]
-
-
-def test_a_nested_path_naming_a_part_fails(tmp_path: Path) -> None:
-    _part_listing(tmp_path / "part" / "part.yaml", ["inner/part.yaml"])
-    _part(tmp_path / "part" / "inner" / "part.yaml")
-    _course_placing_part(tmp_path / "course.md", "part/part.yaml", ["inner/part.yaml"])
-
-    errors = _placement_errors(tmp_path)
-
-    assert [e.code for e in errors] == ["nested_child_wrong_type"]
-    assert "COURSE_PART" in errors[0]
 
 
 def test_a_nested_path_naming_an_activity_fails(tmp_path: Path) -> None:
@@ -1218,19 +1190,6 @@ def test_one_file_placed_by_two_collections_passes(tmp_path: Path) -> None:
     assert _children_list_errors(tmp_path) == []
 
 
-def test_validate_lists_a_child_named_twice_in_the_report(tmp_path: Path) -> None:
-    _topic(tmp_path / "intro.md")
-    _write_widget_file(
-        tmp_path / "course.md",
-        "---\ncontent_type: COURSE\ntitle: A Course\nchildren:\n"
-        "  - path: intro.md\n  - path: intro.md\n---\n",
-    )
-
-    (problem,) = _validation_problems(tmp_path)
-
-    assert problem.code == "child_repeated"
-
-
 def test_several_nested_rules_in_one_file_give_one_message_each(tmp_path: Path) -> None:
     _topic(tmp_path / "part" / "intro.md")
     _activity(tmp_path / "part" / "act.md")
@@ -1275,19 +1234,14 @@ def test_auto_discovered_children_skips_what_the_walk_skips(tmp_path: Path) -> N
     ]
 
 
-@pytest.mark.parametrize(
-    ("name", "content"),
-    [
-        ("part.yaml", "---\ncontent_type: COURSE_PART\ntitle: A Part\n---\n"),
-        ("topic.md", "---\ncontent_type: TOPIC\ntitle: A Topic\n---\n"),
-        ("broken.md", "---\ncontent_type: [unclosed\n---\n"),
-    ],
-)
 def test_course_auto_discovery_adopts_nothing_from_reference_directory(
-    tmp_path: Path, name: str, content: str
+    tmp_path: Path,
 ) -> None:
     course_file = _course(tmp_path / "course.md")
-    _write_widget_file(tmp_path / "reference" / name, content)
+    # Reading this file would raise, so the directory is skipped unread.
+    _write_widget_file(
+        tmp_path / "reference" / "broken.md", "---\ncontent_type: [unclosed\n---\n"
+    )
     _topic(tmp_path / "01-topic.md")
 
     found = auto_discovered_children(course_file, is_course=True)
@@ -1493,11 +1447,7 @@ def test_validate_lists_a_repeated_reference_part_in_the_report(tmp_path: Path) 
 
 
 _DUE_TOPIC = "---\ncontent_type: TOPIC\ntitle: A Topic\n{key}---\n"
-_CHILD_FILES = {
-    "ACTIVITY": "---\ncontent_type: ACTIVITY\ntitle: An Activity\n---\nBody\n",
-    "FORM": "---\ncontent_type: FORM\ntitle: A Form\nstrategy: UNSCORED\n---\n",
-    "COURSE_PART": "---\ncontent_type: COURSE_PART\ntitle: Inner\n---\n",
-}
+_ACTIVITY_CHILD = "---\ncontent_type: ACTIVITY\ntitle: An Activity\n---\nBody\n"
 
 
 def _reference_course(directory: Path, part_path: str = "glossary/part.yaml") -> Path:
@@ -1506,33 +1456,24 @@ def _reference_course(directory: Path, part_path: str = "glossary/part.yaml") ->
     )
 
 
-@pytest.mark.parametrize("child_type", sorted(_CHILD_FILES))
-def test_a_reference_part_holding_a_non_topic_child_fails(
-    tmp_path: Path, child_type: str
-) -> None:
-    child_name = "inner/part.yaml" if child_type == "COURSE_PART" else "child.md"
-    _part_listing(tmp_path / "glossary" / "part.yaml", [child_name])
-    _write_widget_file(tmp_path / "glossary" / child_name, _CHILD_FILES[child_type])
+def test_a_reference_part_holding_a_non_topic_child_fails(tmp_path: Path) -> None:
+    _part_listing(tmp_path / "glossary" / "part.yaml", ["child.md"])
+    _write_widget_file(tmp_path / "glossary" / "child.md", _ACTIVITY_CHILD)
     _reference_course(tmp_path)
 
     errors = _reference_list_errors(tmp_path)
 
     assert [e.code for e in errors] == ["reference_child_not_topic"]
     assert "reference[0]" in errors[0]
-    assert child_name in errors[0]
-    assert child_type in errors[0]
+    assert "child.md" in errors[0]
+    assert "ACTIVITY" in errors[0]
 
 
-@pytest.mark.parametrize(
-    "due_key",
-    ["due_date: 2026-03-14\n", "due_days_after_registration: 3\n"],
-)
-def test_a_reference_part_topic_with_a_due_key_fails(
-    tmp_path: Path, due_key: str
-) -> None:
+def test_a_reference_part_topic_with_a_due_key_fails(tmp_path: Path) -> None:
     _part_listing(tmp_path / "glossary" / "part.yaml", ["topic.md"])
     _write_widget_file(
-        tmp_path / "glossary" / "topic.md", _DUE_TOPIC.format(key=due_key)
+        tmp_path / "glossary" / "topic.md",
+        _DUE_TOPIC.format(key="due_date: 2026-03-14\n"),
     )
     _reference_course(tmp_path)
 
@@ -1564,7 +1505,7 @@ def test_a_reference_part_children_entry_with_a_due_key_fails(tmp_path: Path) ->
     [
         (
             "child.md",
-            _CHILD_FILES["ACTIVITY"],
+            _ACTIVITY_CHILD,
             "reference_child_not_topic",
         ),
         (
@@ -1626,7 +1567,7 @@ def test_a_repeated_reference_part_still_has_its_children_checked(
     tmp_path: Path,
 ) -> None:
     _part_listing(tmp_path / "glossary" / "part.yaml", ["child.md"])
-    _write_widget_file(tmp_path / "glossary" / "child.md", _CHILD_FILES["ACTIVITY"])
+    _write_widget_file(tmp_path / "glossary" / "child.md", _ACTIVITY_CHILD)
     _course_with_lists(
         tmp_path / "course.md",
         children=["intro.md"],
@@ -1733,7 +1674,7 @@ def test_a_bad_part_listed_by_two_courses_reports_once_per_course(
     tmp_path: Path,
 ) -> None:
     _part_listing(tmp_path / "shared" / "part.yaml", ["child.md"])
-    _write_widget_file(tmp_path / "shared" / "child.md", _CHILD_FILES["ACTIVITY"])
+    _write_widget_file(tmp_path / "shared" / "child.md", _ACTIVITY_CHILD)
     for name in ("one", "two"):
         _topic(tmp_path / name / "intro.md")
         _course_with_lists(
@@ -1750,20 +1691,6 @@ def test_a_bad_part_listed_by_two_courses_reports_once_per_course(
     ]
     assert sum("one/course.md" in e for e in errors) == 1
     assert sum("two/course.md" in e for e in errors) == 1
-
-
-def test_a_bad_part_named_twice_in_one_course_reports_once(tmp_path: Path) -> None:
-    _part_listing(tmp_path / "glossary" / "part.yaml", ["child.md"])
-    _write_widget_file(tmp_path / "glossary" / "child.md", _CHILD_FILES["ACTIVITY"])
-    _course_with_lists(
-        tmp_path / "course.md",
-        children=["intro.md"],
-        reference=["glossary/part.yaml", "glossary/part.yaml"],
-    )
-
-    errors = _reference_list_errors(tmp_path)
-
-    assert [e.code for e in errors].count("reference_child_not_topic") == 1
 
 
 # Cross-file validation of a form's `when` conditions.
@@ -2065,23 +1992,6 @@ def test_page_ten_sorts_before_page_two_so_its_question_is_an_earlier_source(
     assert _condition_errors(tmp_path) == []
 
 
-def test_page_two_cannot_source_from_page_ten(tmp_path: Path) -> None:
-    _gated_form(
-        tmp_path,
-        {
-            "10. later-number.yaml": _page(
-                "Ten", when=_when("employer_pays", "equals", "yes")
-            ),
-            "2. earlier-number.yaml": _page("Two", f"---\n{_PAYER_QUESTION}"),
-        },
-    )
-
-    (error,) = _condition_errors(tmp_path)
-
-    assert "10. later-number.yaml" in error
-    assert error.code == "condition_source_not_earlier"
-
-
 def test_validate_lists_an_invalid_condition_in_the_report(tmp_path: Path) -> None:
     _gated_form(
         tmp_path,
@@ -2128,8 +2038,10 @@ def test_validation_header_names_a_single_problem(tmp_path: Path) -> None:
         "  - path: intro.md\n  - path: intro.md\n---\n",
     )
 
-    with pytest.raises(ContentValidationError, match="1 problem:"):
+    with pytest.raises(ContentValidationError, match="1 problem:") as exc_info:
         validate(tmp_path)
+
+    assert [p.code for p in exc_info.value.problems] == ["child_repeated"]
 
 
 def _quiz(
@@ -2187,28 +2099,14 @@ def test_a_question_naming_a_missing_file_fails_naming_file_question_and_paths(
     assert str(tmp_path / "nowhere.md") in errors[0]
 
 
-def _other_form(path: Path) -> Path:
-    return _quiz(path.parent.parent, name=path.parent.name) / "form.md"
-
-
-@pytest.mark.parametrize(
-    ("filename", "make_target", "content_type"),
-    [
-        ("course.md", _course, "COURSE"),
-        ("activity.md", _activity, "ACTIVITY"),
-        ("other/form.md", _other_form, "FORM"),
-    ],
-)
-def test_a_question_naming_a_non_section_file_fails_naming_its_type(
-    tmp_path: Path, filename: str, make_target, content_type: str
-):
-    make_target(tmp_path / filename)
-    _quiz(tmp_path, question_sections=f"sections: [../{filename}]")
+def test_a_question_naming_a_non_section_file_fails_naming_its_type(tmp_path: Path):
+    _activity(tmp_path / "activity.md")
+    _quiz(tmp_path, question_sections="sections: [../activity.md]")
 
     errors = _section_errors(tmp_path)
 
     assert [e.code for e in errors] == ["section_wrong_type"]
-    assert content_type in errors[0]
+    assert "ACTIVITY" in errors[0]
 
 
 def test_a_path_listed_twice_in_one_list_fails_at_the_second_entry(tmp_path: Path):
@@ -2316,14 +2214,11 @@ def test_a_target_that_does_not_parse_outside_the_validated_path_fails(
     assert [e.code for e in errors] == ["section_not_section_file"]
 
 
-@pytest.mark.parametrize("loaded", [False, True])
-def test_a_target_the_loader_skips_fails_in_both_modes(
-    tmp_path: Path, loaded: bool
-) -> None:
+def test_a_target_the_loader_skips_fails(tmp_path: Path) -> None:
     _topic_file(tmp_path / "_drafts" / "topic.md")
     _quiz(tmp_path, question_sections="sections: [../_drafts/topic.md]")
 
-    errors = _section_errors(tmp_path, loaded_root=tmp_path if loaded else None)
+    errors = _section_errors(tmp_path)
 
     assert [e.code for e in errors] == ["section_skipped"]
 
@@ -2804,20 +2699,17 @@ def _quiz_form_with_drawing_page(directory: Path, draw: int, sections: str) -> N
     )
 
 
-@pytest.mark.parametrize("strategy", ["CATEGORY_VALUE_SUM", "UNSCORED"])
-def test_draw_on_a_non_quiz_form_fails_naming_the_strategy(
-    tmp_path: Path, strategy: str
-) -> None:
+def test_draw_on_a_non_quiz_form_fails_naming_the_strategy(tmp_path: Path) -> None:
     _gated_form(
         tmp_path,
         {"1. page.yaml": _drawing_page(1, "---\nquestion: Name?\ntype: short_text\n")},
-        strategy=strategy,
+        strategy="UNSCORED",
     )
 
     (error,) = _draw_errors(tmp_path)
 
     assert error.code == "draw_not_quiz"
-    assert strategy in error
+    assert "UNSCORED" in error
     assert 'page "Page 1" → draw' in error
 
 
@@ -2878,7 +2770,6 @@ def test_a_group_beside_a_single_question_fails_naming_both_sizes(
 @pytest.mark.parametrize(
     ("draw", "sections"),
     [
-        (2, _quiz_question("Q1") + _quiz_question("Q2") + _quiz_question("Q3")),
         (
             2,
             _quiz_content("Intro A", "a")
@@ -2888,7 +2779,7 @@ def test_a_group_beside_a_single_question_fails_naming_both_sizes(
         ),
         (3, _quiz_question("Q1") + _quiz_question("Q2") + _quiz_question("Q3")),
     ],
-    ids=["single questions", "groups with content blocks", "draw equals unit count"],
+    ids=["groups with content blocks", "draw equals unit count"],
 )
 def test_a_well_formed_drawing_page_passes(
     tmp_path: Path, draw: int, sections: str

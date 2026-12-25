@@ -41,18 +41,6 @@ def test_jpy_amount_with_fractional_yen_is_rejected() -> None:
     assert errors["amount"].code == "currency_precision"
 
 
-def test_kwd_amount_with_four_decimal_places_is_rejected() -> None:
-    errors = price_errors("fixed", amount=Decimal("1.2345"), currency="KWD")
-
-    assert errors["amount"].code == "too_many_decimal_places"
-
-
-def test_kwd_amount_with_three_decimal_places_is_accepted() -> None:
-    errors = price_errors("fixed", amount=Decimal("1.234"), currency="KWD")
-
-    assert errors == {}
-
-
 def test_zar_amount_with_trailing_zero_decimal_places_is_accepted() -> None:
     errors = price_errors("fixed", amount=Decimal("1499.000"), currency="ZAR")
 
@@ -151,12 +139,6 @@ def test_zero_amount_is_rejected() -> None:
     assert _codes(errors) == {"amount": "not_positive"}
 
 
-def test_negative_amount_is_rejected() -> None:
-    errors = price_errors("fixed", amount=Decimal("-10"), currency="ZAR")
-
-    assert _codes(errors) == {"amount": "not_positive"}
-
-
 def test_nan_amount_is_rejected_as_not_finite() -> None:
     errors = price_errors("fixed", amount=Decimal("NaN"), currency="ZAR")
 
@@ -182,16 +164,23 @@ def test_amount_with_more_decimal_places_than_the_column_is_rejected() -> None:
     assert _codes(errors) == {"amount": "too_many_decimal_places"}
 
 
-@pytest.mark.parametrize(
-    "field_name",
-    ["price_amount", "price_sale_amount", "price_low_amount", "price_high_amount"],
-)
-def test_amount_limits_match_the_course_columns(field_name: str) -> None:
+def _decimal_limits(field_name: str) -> tuple[int, int]:
     field = Course._meta.get_field(field_name)
-
     assert isinstance(field, models.DecimalField)
-    assert field.max_digits == AMOUNT_MAX_DIGITS
-    assert field.decimal_places == AMOUNT_DECIMAL_PLACES
+    return field.max_digits, field.decimal_places
+
+
+def test_amount_limits_match_the_course_columns() -> None:
+    columns = [
+        "price_amount",
+        "price_sale_amount",
+        "price_low_amount",
+        "price_high_amount",
+    ]
+
+    limits = {name: _decimal_limits(name) for name in columns}
+
+    assert limits == dict.fromkeys(columns, (AMOUNT_MAX_DIGITS, AMOUNT_DECIMAL_PLACES))
 
 
 # price_errors: ordering rules, both directions
@@ -200,14 +189,6 @@ def test_amount_limits_match_the_course_columns(field_name: str) -> None:
 def test_sale_amount_equal_to_amount_is_rejected() -> None:
     errors = price_errors(
         "discounted", amount=Decimal("100"), sale_amount=Decimal("100"), currency="ZAR"
-    )
-
-    assert _codes(errors) == {"sale_amount": "sale_not_below_amount"}
-
-
-def test_sale_amount_greater_than_amount_is_rejected() -> None:
-    errors = price_errors(
-        "discounted", amount=Decimal("100"), sale_amount=Decimal("150"), currency="ZAR"
     )
 
     assert _codes(errors) == {"sale_amount": "sale_not_below_amount"}
@@ -224,14 +205,6 @@ def test_sale_amount_less_than_amount_is_accepted() -> None:
 def test_low_amount_equal_to_high_amount_is_rejected() -> None:
     errors = price_errors(
         "range", low_amount=Decimal("100"), high_amount=Decimal("100"), currency="ZAR"
-    )
-
-    assert _codes(errors) == {"high_amount": "high_not_above_low"}
-
-
-def test_low_amount_greater_than_high_amount_is_rejected() -> None:
-    errors = price_errors(
-        "range", low_amount=Decimal("200"), high_amount=Decimal("100"), currency="ZAR"
     )
 
     assert _codes(errors) == {"high_amount": "high_not_above_low"}

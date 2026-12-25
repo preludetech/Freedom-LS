@@ -108,7 +108,8 @@ def test_moving_a_topic_carries_the_courses_date_when_the_old_part_is_loaded(
     site, mock_site_context, tmp_path
 ):
     """Both parts are reloaded and the course is not, so the course's rows are not
-    reconciled; the date the course gave the child follows the child's new row."""
+    reconciled; the date the course gave the child follows the child's new row, keyed by
+    the course's placement of the new part."""
     parts = _write_course_beside_parts(tmp_path, _MOVING_DATED_5)
     _write_topic(parts / PART_A, "moving")
     _load(tmp_path, site)
@@ -121,23 +122,9 @@ def test_moving_a_topic_carries_the_courses_date_when_the_old_part_is_loaded(
     assert new_row.pk != old_row.pk
     assert _days_for(new_row) == [5]
     assert _days_for(old_row) == []
-
-
-@pytest.mark.django_db
-def test_a_carried_date_is_keyed_by_the_courses_placement_of_the_new_part(
-    site, mock_site_context, tmp_path
-):
-    parts = _write_course_beside_parts(tmp_path, _MOVING_DATED_5)
-    _write_topic(parts / PART_A, "moving")
-    _load(tmp_path, site)
-
-    (parts / PART_A / "moving.md").rename(parts / PART_B / "moving.md")
-    _load(parts, site)
-
-    date = CoursePartChildDueDate._base_manager.get(
-        collection_item=_row_in_part("moving", PART_B)
-    )
-    placement = date.part_collection_item
+    placement = CoursePartChildDueDate._base_manager.get(
+        collection_item=new_row
+    ).part_collection_item
     assert (placement.child_id, placement.collection_id) == (
         CoursePart.objects.get(title=PART_B).pk,
         Course.objects.get(title="Moving Course").pk,
