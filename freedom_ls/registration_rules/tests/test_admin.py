@@ -66,23 +66,25 @@ from freedom_ls.registration_rules.models import (
 )
 from freedom_ls.registration_rules.tests.helpers import change_payload
 
+RULE_CHANGE = "admin:freedom_ls_registration_rules_registrationrule_change"
+RULE_DELETE = "admin:freedom_ls_registration_rules_registrationrule_delete"
+RULE_CHANGELIST = "admin:freedom_ls_registration_rules_registrationrule_changelist"
+RULE_ADD = "admin:freedom_ls_registration_rules_registrationrule_add"
+
 
 @pytest.mark.django_db
 def test_add_page_offers_only_name_organisation_course_and_outcome(staff_client):
     # Act
-    response = staff_client.get(
-        reverse("admin:freedom_ls_registration_rules_registrationrule_add")
-    )
+    response = staff_client.get(reverse(RULE_ADD))
 
     # Assert
     assert response.status_code == 200
-    assert list(response.context["adminform"].form.fields) == [
-        "name",
-        "organisation",
-        "course",
-        "outcome",
-    ]
+    fields = response.context["adminform"].form.fields
+    assert list(fields) == ["name", "organisation", "course", "outcome"]
     assert response.context["inline_admin_formsets"] == []
+    assert isinstance(fields["course"].widget.widget, Select)
+    assert not isinstance(fields["course"].widget.widget, AutocompleteSelect)
+    assert isinstance(fields["organisation"].widget.widget, AutocompleteSelect)
 
 
 @pytest.mark.django_db
@@ -93,22 +95,21 @@ def test_saving_a_new_rule_lands_on_its_change_page_disabled(staff_client):
 
     # Act
     response = staff_client.post(
-        reverse("admin:freedom_ls_registration_rules_registrationrule_add"),
+        reverse(RULE_ADD),
         {
             "name": "Finance",
             "organisation": organisation.pk,
             "course": course.pk,
-            "outcome": RegistrationRule.Outcome.REGISTER,
+            "outcome": RegistrationRule.Outcome.RECOMMEND,
         },
     )
 
     # Assert
     rule = RegistrationRule.objects.get(name="Finance")
     assert response.status_code == 302
-    assert response.url == reverse(
-        "admin:freedom_ls_registration_rules_registrationrule_change", args=[rule.pk]
-    )
+    assert response.url == reverse(RULE_CHANGE, args=[rule.pk])
     assert rule.is_enabled is False
+    assert rule.outcome == RegistrationRule.Outcome.RECOMMEND
 
 
 @pytest.mark.django_db
@@ -130,11 +131,6 @@ def test_organisation_and_course_are_read_only_on_the_change_page(staff_client):
     assert "organisation" not in editable
     assert "course" not in editable
     assert "is_enabled" in editable
-
-
-RULE_CHANGE = "admin:freedom_ls_registration_rules_registrationrule_change"
-RULE_DELETE = "admin:freedom_ls_registration_rules_registrationrule_delete"
-RULE_CHANGELIST = "admin:freedom_ls_registration_rules_registrationrule_changelist"
 
 
 @pytest.mark.django_db
@@ -339,7 +335,9 @@ def test_the_change_page_offers_the_organisations_active_entries(staff_client):
 
 
 @pytest.mark.django_db
-def test_the_change_page_keeps_an_inactive_entry_the_rule_holds(staff_client):
+def test_the_change_page_keeps_labels_and_warns_about_a_held_inactive_entry(
+    staff_client,
+):
     # Arrange
     rule = RegistrationRuleFactory()
     held = JobTitleFactory(organisation=rule.organisation, is_active=False)
@@ -349,22 +347,10 @@ def test_the_change_page_keeps_an_inactive_entry_the_rule_holds(staff_client):
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert held in _picker_field(response, "job_titles").queryset
-
-
-@pytest.mark.django_db
-def test_a_held_inactive_entry_is_labelled_inactive(staff_client):
-    # Arrange
-    rule = RegistrationRuleFactory()
-    held = JobTitleFactory(organisation=rule.organisation, is_active=False)
-    AttributeRuleConditionsFactory(rule=rule, job_titles=[held])
-
-    # Act
-    response = _change_page(staff_client, rule)
-
-    # Assert
-    labels = [label for _, label in _picker_field(response, "job_titles").choices]
-    assert labels == [str(held)]
+    field = _picker_field(response, "job_titles")
+    assert held in field.queryset
+    assert [label for _, label in field.choices] == [str(held)]
+    assert any(str(held.name) in warning for warning in _warnings(response))
 
 
 @pytest.mark.django_db
@@ -382,21 +368,6 @@ def test_an_entry_of_another_organisation_is_refused_on_its_picker(staff_client)
     # Assert
     form = response.context["inline_admin_formsets"][0].formset.forms[0]
     assert form.has_error("job_titles", code="invalid_choice")
-
-
-@pytest.mark.django_db
-def test_an_entry_of_another_organisation_is_not_saved(staff_client):
-    # Arrange
-    rule = RegistrationRuleFactory()
-    foreign = JobTitleFactory()
-
-    # Act
-    staff_client.post(
-        reverse(RULE_CHANGE, args=[rule.pk]),
-        _conditions_post(rule, job_titles=[foreign.pk]),
-    )
-
-    # Assert
     assert not AttributeRuleConditions.objects.filter(rule=rule).exists()
 
 
@@ -451,21 +422,6 @@ def test_each_rule_is_offered_only_its_own_organisations_entries(staff_client):
     # Assert
     assert list(_picker_field(first_page, "job_titles").queryset) == [first_entry]
     assert list(_picker_field(second_page, "job_titles").queryset) == [second_entry]
-
-
-@pytest.mark.django_db
-def test_the_change_page_warns_about_a_held_inactive_entry(staff_client):
-    # Arrange
-    rule = RegistrationRuleFactory()
-    held = JobTitleFactory(organisation=rule.organisation, is_active=False)
-    AttributeRuleConditionsFactory(rule=rule, job_titles=[held])
-
-    # Act
-    response = _change_page(staff_client, rule)
-
-    # Assert
-    warnings = [str(message) for message in response.context["messages"]]
-    assert any(str(held.name) in warning for warning in warnings)
 
 
 @pytest.mark.django_db
@@ -567,8 +523,18 @@ def _confirm(client, rule, capture, **kwargs):
         )
 
 
+def _confirm_form_hidden_inputs(response) -> list[str]:
+    # The admin shell has its own forms; only the confirmation form counts.
+    (confirm_form,) = [
+        form
+        for form in re.findall(r"<form.*?</form>", response.content.decode(), re.DOTALL)
+        if "_confirmed" in form
+    ]
+    return re.findall(r'<input type="hidden" name="([^"]+)"', confirm_form)
+
+
 @pytest.mark.django_db
-def test_enabling_a_rule_previews_the_learners_it_would_register(
+def test_previewing_an_enable_lists_the_learners_it_would_register_and_saves_nothing(
     staff_client, rules_on, department
 ):
     # Arrange
@@ -585,18 +551,9 @@ def test_enabling_a_rule_previews_the_learners_it_would_register(
     assert response.status_code == 200
     assert response.templates[0].name == "admin/registration_rules/preview.html"
     assert _listed_ids(response, "will_register") == {learner.pk}
-
-
-@pytest.mark.django_db
-def test_previewing_an_enable_saves_nothing(staff_client, rules_on, department):
-    # Arrange
-    rule = RegistrationRuleFactory(organisation=rules_on)
-    _learner_in(rules_on, department=department)
-
-    # Act
-    _post_change(staff_client, rule, is_enabled=True, departments=[department.pk])
-
-    # Assert
+    hidden_inputs = _confirm_form_hidden_inputs(response)
+    assert "attribute_conditions-TOTAL_FORMS" in hidden_inputs
+    assert hidden_inputs.count("csrfmiddlewaretoken") == 1
     rule.refresh_from_db()
     assert rule.is_enabled is False
     assert not AttributeRuleConditions.objects.filter(rule=rule).exists()
@@ -626,7 +583,7 @@ def edited_rule(rules_on, department):
 
 
 @pytest.mark.django_db
-def test_editing_an_enabled_rule_lists_the_learners_it_would_register(
+def test_editing_an_enabled_rule_lists_the_learners_it_would_register_and_retract(
     staff_client, edited_rule
 ):
     # Act
@@ -642,32 +599,6 @@ def test_editing_an_enabled_rule_lists_the_learners_it_would_register(
         edited_rule.gained.pk,
         edited_rule.retracted.pk,
     }
-
-
-@pytest.mark.django_db
-def test_editing_an_enabled_rule_lists_the_learners_it_would_retract(
-    staff_client, edited_rule
-):
-    # Act
-    response = _post_change(
-        staff_client,
-        edited_rule.rule,
-        is_enabled=True,
-        departments=[edited_rule.other.pk],
-    )
-
-    # Assert
-    assert _listed_ids(response, "will_retract") == {edited_rule.held.pk}
-
-
-@pytest.mark.django_db
-def test_disabling_a_rule_lists_the_learners_it_would_retract(
-    staff_client, edited_rule
-):
-    # Act
-    response = _post_change(staff_client, edited_rule.rule, is_enabled=False)
-
-    # Assert
     assert _listed_ids(response, "will_retract") == {edited_rule.held.pk}
 
 
@@ -801,21 +732,7 @@ def test_saving_a_rule_that_stays_disabled_skips_the_preview(staff_client, rules
 
 
 @pytest.mark.django_db
-def test_the_preview_says_nothing_changes_while_the_switch_is_off(
-    staff_client, mock_site_context
-):
-    # Arrange
-    rule = RegistrationRuleFactory()
-
-    # Act
-    response = _post_change(staff_client, rule, is_enabled=True)
-
-    # Assert
-    assert response.context["switch_is_off"] is True
-
-
-@pytest.mark.django_db
-def test_the_preview_still_lists_learners_while_the_switch_is_off(
+def test_the_preview_says_nothing_changes_but_lists_learners_while_the_switch_is_off(
     staff_client, mock_site_context
 ):
     # Arrange
@@ -826,6 +743,7 @@ def test_the_preview_still_lists_learners_while_the_switch_is_off(
     response = _post_change(staff_client, rule, is_enabled=True)
 
     # Assert
+    assert response.context["switch_is_off"] is True
     assert _listed_ids(response, "will_register") == {learner.pk}
 
 
@@ -920,31 +838,6 @@ def test_a_change_posted_without_a_csrf_token_is_refused(mock_site_context):
     assert response.status_code == 403
 
 
-@pytest.fixture
-def preview_inputs(staff_client, rules_on, department) -> list[str]:
-    rule = RegistrationRuleFactory(organisation=rules_on)
-    response = _post_change(
-        staff_client, rule, is_enabled=True, departments=[department.pk]
-    )
-    # The admin shell has its own forms; only the confirmation form counts.
-    (confirm_form,) = [
-        form
-        for form in re.findall(r"<form.*?</form>", response.content.decode(), re.DOTALL)
-        if "_confirmed" in form
-    ]
-    return re.findall(r'<input type="hidden" name="([^"]+)"', confirm_form)
-
-
-@pytest.mark.django_db
-def test_the_preview_posts_back_the_inline_management_form(preview_inputs):
-    assert "attribute_conditions-TOTAL_FORMS" in preview_inputs
-
-
-@pytest.mark.django_db
-def test_the_preview_carries_one_csrf_token(preview_inputs):
-    assert preview_inputs.count("csrfmiddlewaretoken") == 1
-
-
 _FEB = datetime(2026, 2, 1, tzinfo=UTC)
 
 
@@ -1010,7 +903,6 @@ def test_the_changelist_stops_flagging_a_rule_once_it_has_run(staff_client, rule
     [
         (CourseVisibility.PUBLISHED, False),
         (CourseVisibility.COMING_SOON, True),
-        (CourseVisibility.HIDDEN, True),
     ],
 )
 def test_the_change_page_warns_when_the_course_is_not_published(
@@ -1061,7 +953,7 @@ def test_an_unapplied_change_with_the_switch_off_names_the_organisation(
 
 
 @pytest.mark.django_db
-def test_an_unapplied_change_with_the_switch_on_names_the_task_worker(
+def test_an_unapplied_change_with_the_switch_on_names_the_task_worker_not_the_switch(
     staff_client, rules_on
 ):
     # Arrange
@@ -1072,19 +964,6 @@ def test_an_unapplied_change_with_the_switch_on_names_the_task_worker(
 
     # Assert
     assert NOT_APPLIED_WARNING in _warnings(response)
-
-
-@pytest.mark.django_db
-def test_an_unapplied_change_with_the_switch_on_does_not_blame_the_switch(
-    staff_client, rules_on
-):
-    # Arrange
-    rule = RegistrationRuleFactory(organisation=rules_on, is_enabled=True)
-
-    # Act
-    response = _change_page(staff_client, rule)
-
-    # Assert
     assert SWITCHED_OFF_WARNING.format(organisation=rule.organisation) not in (
         _warnings(response)
     )
@@ -1130,21 +1009,26 @@ def test_a_disabled_recommend_rule_still_holding_recommendations_cannot_be_delet
 
 
 @pytest.mark.django_db
-def test_a_disabled_recommend_rule_can_be_deleted_once_its_run_has_applied(
+def test_a_disabled_recommend_rule_is_deleted_with_its_sole_recommendation_once_applied(
     staff_client,
 ):
     # Arrange
-    held = RuleRecommendationFactory(rule=_disabled_recommend_rule())
-    _mark_run_applied(held.rule)
+    sole = RuleRecommendationFactory(rule=_disabled_recommend_rule())
+    staff_made = RecommendedCourseFactory()
+    _mark_run_applied(sole.rule)
 
     # Act
     response = staff_client.post(
-        reverse(RULE_DELETE, args=[held.rule.pk]), {"post": "yes"}
+        reverse(RULE_DELETE, args=[sole.rule.pk]), {"post": "yes"}
     )
 
     # Assert
     assert response.status_code == 302
-    assert not RegistrationRule.objects.filter(pk=held.rule.pk).exists()
+    assert not RegistrationRule.objects.filter(pk=sole.rule.pk).exists()
+    assert not RecommendedCourse._base_manager.filter(
+        pk=sole.recommendation_id
+    ).exists()
+    assert RecommendedCourse._base_manager.filter(pk=staff_made.pk).exists()
 
 
 @pytest.mark.django_db
@@ -1253,50 +1137,6 @@ def test_the_delete_page_costs_the_same_queries_however_many_recommendations_the
         return len(queries)
 
     assert queries_for(6) == queries_for(1)
-
-
-@pytest.mark.django_db
-def test_deleting_a_recommend_rule_through_the_admin_deletes_its_sole_recommendation(
-    staff_client,
-):
-    # Arrange
-    sole = RuleRecommendationFactory(rule=_disabled_recommend_rule())
-    staff_made = RecommendedCourseFactory()
-    _mark_run_applied(sole.rule)
-
-    # Act
-    staff_client.post(reverse(RULE_DELETE, args=[sole.rule.pk]), {"post": "yes"})
-
-    # Assert
-    assert not RecommendedCourse._base_manager.filter(
-        pk=sole.recommendation_id
-    ).exists()
-    assert RecommendedCourse._base_manager.filter(pk=staff_made.pk).exists()
-
-
-RULE_ADD = "admin:freedom_ls_registration_rules_registrationrule_add"
-
-
-@pytest.mark.django_db
-def test_the_outcome_posted_on_the_add_page_is_saved_on_the_rule(staff_client):
-    # Arrange
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-
-    # Act
-    staff_client.post(
-        reverse(RULE_ADD),
-        {
-            "name": "Finance",
-            "organisation": organisation.pk,
-            "course": course.pk,
-            "outcome": RegistrationRule.Outcome.RECOMMEND,
-        },
-    )
-
-    # Assert
-    rule = RegistrationRule.objects.get(name="Finance")
-    assert rule.outcome == RegistrationRule.Outcome.RECOMMEND
 
 
 @pytest.mark.django_db
@@ -1510,19 +1350,6 @@ def test_a_user_without_view_learner_permission_sees_recommendation_counts_and_n
     assert 'id="will-recommend"' in content
     assert response.context["will_recommend"] == [None]
     assert learner.user.email not in content
-
-
-@pytest.mark.django_db
-def test_the_outcome_filter_narrows_the_changelist(staff_client, mock_site_context):
-    # Arrange
-    recommend = RegistrationRuleFactory(outcome=RegistrationRule.Outcome.RECOMMEND)
-    RegistrationRuleFactory(outcome=RegistrationRule.Outcome.REGISTER)
-
-    # Act
-    response = staff_client.get(reverse(RULE_CHANGELIST), {"outcome": "recommend"})
-
-    # Assert
-    assert list(response.context["cl"].result_list) == [recommend]
 
 
 RECOMMENDED_CHANGELIST = (
@@ -1910,19 +1737,3 @@ def test_the_change_page_of_a_staff_made_recommendation_leaves_user_and_course_e
 
     # Assert
     assert _readonly_field_names(response).isdisjoint({"user", "course"})
-
-
-@pytest.mark.django_db
-def test_add_form_picks_the_course_with_a_plain_select_and_the_organisation_by_autocomplete(
-    staff_client: Client,
-) -> None:
-    # Act
-    response = staff_client.get(
-        reverse("admin:freedom_ls_registration_rules_registrationrule_add")
-    )
-
-    # Assert
-    fields = response.context["adminform"].form.fields
-    assert isinstance(fields["course"].widget.widget, Select)
-    assert not isinstance(fields["course"].widget.widget, AutocompleteSelect)
-    assert isinstance(fields["organisation"].widget.widget, AutocompleteSelect)

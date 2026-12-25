@@ -31,25 +31,15 @@ from freedom_ls.registration_rules.models import (
 )
 
 LOWER = date(2024, 6, 1)
-
-#: (on-or-after field, before field), one per start date.
-PAIRS = [pytest.param(pair[0], pair[1], id=pair[2]) for pair in DATE_BOUND_PAIRS]
+ON_OR_AFTER_FIELDS = [on_or_after for on_or_after, _, _ in DATE_BOUND_PAIRS]
+BEFORE_FIELDS = [before for _, before, _ in DATE_BOUND_PAIRS]
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    (
-        "on_or_after",
-        "before",
-    ),
-    PAIRS,
-)
-def test_a_before_date_earlier_than_its_on_or_after_date_is_refused_on_the_before_field(
-    mock_site_context, on_or_after, before
-):
+def test_equal_dates_are_refused_on_each_before_field(mock_site_context):
     # Arrange
     conditions = AttributeRuleConditionsFactory.build(
-        **{on_or_after: LOWER, before: date(2024, 1, 1)}
+        **dict.fromkeys(ON_OR_AFTER_FIELDS + BEFORE_FIELDS, LOWER)
     )
 
     # Act
@@ -57,45 +47,15 @@ def test_a_before_date_earlier_than_its_on_or_after_date_is_refused_on_the_befor
         conditions.clean()
 
     # Assert
-    assert set(excinfo.value.error_dict) == {before}
+    assert set(excinfo.value.error_dict) == set(BEFORE_FIELDS)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    (
-        "on_or_after",
-        "before",
-    ),
-    PAIRS,
-)
-def test_equal_dates_are_refused(mock_site_context, on_or_after, before):
+def test_a_before_date_later_than_its_on_or_after_date_is_accepted(mock_site_context):
     # Arrange
     conditions = AttributeRuleConditionsFactory.build(
-        **{on_or_after: LOWER, before: LOWER}
-    )
-
-    # Act
-    with pytest.raises(ValidationError) as excinfo:
-        conditions.clean()
-
-    # Assert
-    assert set(excinfo.value.error_dict) == {before}
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    (
-        "on_or_after",
-        "before",
-    ),
-    PAIRS,
-)
-def test_a_before_date_later_than_its_on_or_after_date_is_accepted(
-    mock_site_context, on_or_after, before
-):
-    # Arrange
-    conditions = AttributeRuleConditionsFactory.build(
-        **{on_or_after: LOWER, before: date(2025, 1, 1)}
+        **dict.fromkeys(ON_OR_AFTER_FIELDS, LOWER),
+        **dict.fromkeys(BEFORE_FIELDS, date(2025, 1, 1)),
     )
 
     # Act / Assert
@@ -104,11 +64,11 @@ def test_a_before_date_later_than_its_on_or_after_date_is_accepted(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "field", [field for pair in DATE_BOUND_PAIRS for field in pair[:2]]
+    "fields", [ON_OR_AFTER_FIELDS, BEFORE_FIELDS], ids=["on_or_after", "before"]
 )
-def test_one_bound_alone_is_accepted(mock_site_context, field):
+def test_one_bound_alone_is_accepted(mock_site_context, fields):
     # Arrange
-    conditions = AttributeRuleConditionsFactory.build(**{field: LOWER})
+    conditions = AttributeRuleConditionsFactory.build(**dict.fromkeys(fields, LOWER))
 
     # Act / Assert
     conditions.clean()

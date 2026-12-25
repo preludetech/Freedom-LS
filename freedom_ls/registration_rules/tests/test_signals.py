@@ -131,39 +131,51 @@ def test_deleting_a_rule_snapshots_its_name_onto_its_registrations(mock_site_con
 
 
 @pytest.mark.django_db
-def test_saving_a_conditions_row_queues_an_evaluation_of_its_rule(
+def test_saving_a_conditions_row_marks_its_rule_changed_and_queues_an_evaluation(
     mock_site_context, database_task_backend, django_capture_on_commit_callbacks
 ):
     # Arrange
-    conditions = AttributeRuleConditionsFactory()
+    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+        conditions = AttributeRuleConditionsFactory()
     _queued_tasks().delete()
 
     # Act
-    with django_capture_on_commit_callbacks(execute=True):
+    with (
+        time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         conditions.organisation_start_on_or_after = date(2024, 1, 1)
         conditions.save()
 
     # Assert
     queued = _queued_tasks().get()
     assert queued.args_kwargs["args"] == [str(conditions.rule_id), conditions.site_id]
+    rule = RegistrationRule._base_manager.get(pk=conditions.rule_id)
+    assert rule.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
 
 
 @pytest.mark.django_db
-def test_adding_an_entry_to_a_picker_queues_an_evaluation_of_the_rule(
+def test_adding_an_entry_to_a_picker_marks_the_rule_changed_and_queues_an_evaluation(
     mock_site_context, database_task_backend, django_capture_on_commit_callbacks
 ):
     # Arrange
-    conditions = AttributeRuleConditionsFactory()
+    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+        conditions = AttributeRuleConditionsFactory()
     entry = JobTitleFactory(organisation=conditions.rule.organisation)
     _queued_tasks().delete()
 
     # Act
-    with django_capture_on_commit_callbacks(execute=True):
+    with (
+        time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         conditions.job_titles.add(entry)
 
     # Assert
     queued = _queued_tasks().get()
     assert queued.args_kwargs["args"] == [str(conditions.rule_id), conditions.site_id]
+    rule = RegistrationRule._base_manager.get(pk=conditions.rule_id)
+    assert rule.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
 
 
 @pytest.mark.django_db
@@ -638,42 +650,6 @@ def test_a_rolled_back_save_does_not_stop_a_later_one_queueing(
 
     # Assert
     assert _queued_tasks().count() == 1
-
-
-@pytest.mark.django_db
-def test_changing_a_picker_outside_the_admin_marks_the_rule_changed(
-    mock_site_context,
-):
-    # Arrange
-    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
-        conditions = AttributeRuleConditionsFactory()
-    entry = JobTitleFactory(organisation=conditions.rule.organisation)
-
-    # Act
-    with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
-        conditions.job_titles.add(entry)
-
-    # Assert
-    rule = RegistrationRule._base_manager.get(pk=conditions.rule_id)
-    assert rule.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
-
-
-@pytest.mark.django_db
-def test_saving_conditions_outside_the_admin_marks_the_rule_changed(
-    mock_site_context,
-):
-    # Arrange
-    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
-        conditions = AttributeRuleConditionsFactory()
-
-    # Act
-    with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
-        conditions.organisation_start_before = date(2025, 1, 1)
-        conditions.save()
-
-    # Assert
-    rule = RegistrationRule._base_manager.get(pk=conditions.rule_id)
-    assert rule.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -1219,10 +1195,13 @@ def test_loading_a_deactivated_registration_fixture_queues_nothing(
 
 
 @pytest.mark.django_db
-def test_deleting_a_rule_deletes_the_recommendations_it_alone_held(mock_site_context):
+def test_deleting_a_rule_deletes_its_sole_recommendation_and_leaves_staff_made_ones(
+    mock_site_context,
+):
     # Arrange
     rule = RegistrationRuleFactory(outcome=RegistrationRule.Outcome.RECOMMEND)
     sole = RuleRecommendationFactory(rule=rule)
+    staff_made = RecommendedCourseFactory()
 
     # Act
     rule.delete()
@@ -1231,6 +1210,7 @@ def test_deleting_a_rule_deletes_the_recommendations_it_alone_held(mock_site_con
     assert not RecommendedCourse._base_manager.filter(
         pk=sole.recommendation_id
     ).exists()
+    assert RecommendedCourse._base_manager.filter(pk=staff_made.pk).exists()
 
 
 @pytest.mark.django_db
@@ -1250,20 +1230,6 @@ def test_deleting_a_rule_leaves_a_recommendation_another_rule_holds(mock_site_co
     assert RecommendedCourse._base_manager.filter(pk=shared.recommendation_id).exists()
     assert RuleRecommendation._base_manager.filter(pk=other.pk).exists()
     assert not RuleRecommendation._base_manager.filter(pk=shared.pk).exists()
-
-
-@pytest.mark.django_db
-def test_deleting_a_rule_leaves_staff_made_recommendations(mock_site_context):
-    # Arrange
-    rule = RegistrationRuleFactory(outcome=RegistrationRule.Outcome.RECOMMEND)
-    RuleRecommendationFactory(rule=rule)
-    staff_made = RecommendedCourseFactory()
-
-    # Act
-    rule.delete()
-
-    # Assert
-    assert RecommendedCourse._base_manager.filter(pk=staff_made.pk).exists()
 
 
 @pytest.mark.django_db

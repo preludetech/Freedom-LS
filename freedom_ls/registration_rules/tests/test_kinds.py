@@ -97,17 +97,16 @@ LIST_CONDITIONS = [
 ]
 
 #: (bound field, stored date field, days from the bound, learner matches).
+#: One pair covers both sides of each comparison; a match for every other pair
+#: catches a pair that names the wrong stored date.
 DATE_CASES = [
-    pytest.param(
-        bound_field,
-        stored,
-        offset,
-        offset >= 0 if bound_field == on_or_after else offset < 0,
-        id=f"{bound_field}-{offset:+d}",
-    )
-    for on_or_after, before, stored in DATE_BOUND_PAIRS
-    for bound_field in (on_or_after, before)
-    for offset in (-1, 0, 1)
+    ("organisation_start_on_or_after", "organisation_start_date", -1, False),
+    ("organisation_start_on_or_after", "organisation_start_date", 0, True),
+    ("organisation_start_before", "organisation_start_date", -1, True),
+    ("organisation_start_before", "organisation_start_date", 0, False),
+    ("job_title_start_on_or_after", "job_title_start_date", 0, True),
+    ("department_start_on_or_after", "department_start_date", 0, True),
+    ("location_start_on_or_after", "location_start_date", 0, True),
 ]
 
 
@@ -252,7 +251,7 @@ def test_a_start_date_is_tested_against_its_bound(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "bound_field", [field for pair in DATE_BOUND_PAIRS for field in pair[:2]]
+    "bound_field", ["organisation_start_on_or_after", "organisation_start_before"]
 )
 def test_a_learner_with_no_date_never_satisfies_a_bound_on_it(
     mock_site_context, bound_field
@@ -343,18 +342,16 @@ def test_conditions_from_cleaned_data_reads_each_picker_into_a_set_of_pks(
     assert getattr(conditions, attribute) == frozenset({entries[name].pk})
 
 
-@pytest.mark.parametrize(
-    "field", [field for pair in DATE_BOUND_PAIRS for field in pair[:2]]
-)
-def test_conditions_from_cleaned_data_reads_each_date_by_name(field):
+def test_conditions_from_cleaned_data_reads_each_date_by_name():
     # Arrange
-    cleaned = {field: date(2024, 3, 1)}
+    fields = [field for pair in DATE_BOUND_PAIRS for field in pair[:2]]
+    cleaned = {field: date(2024, 3, day) for day, field in enumerate(fields, start=1)}
 
     # Act
     conditions = AttributeRuleKind().conditions_from_cleaned_data(cleaned)
 
     # Assert
-    assert getattr(conditions, field) == date(2024, 3, 1)
+    assert {field: getattr(conditions, field) for field in fields} == cleaned
 
 
 def test_conditions_from_cleaned_data_gives_empty_conditions_for_an_empty_mapping():

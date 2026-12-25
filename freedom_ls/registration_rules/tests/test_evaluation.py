@@ -85,27 +85,59 @@ def _registrations_for(rule):
     return LearnerCourseRegistration._base_manager.filter(course=rule.course)
 
 
-@pytest.fixture
-def rule_run_for_one_learner(mock_site_context, django_capture_on_commit_callbacks):
-    rule = _enabled_rule()
+@pytest.mark.django_db
+def test_registering_a_matching_learner_records_and_announces_it(
+    mock_site_context, settings, django_capture_on_commit_callbacks
+):
+    # Arrange
+    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
+        rule = _enabled_rule()
     learner = LearnerFactory(organisation=rule.organisation)
     drop_ambient_request()
-    with django_capture_on_commit_callbacks(execute=True):
-        result = evaluate_rule(rule.pk, rule.site_id)
-    return rule, learner, result
-
-
-@pytest.mark.django_db
-def test_registers_a_matching_learner(rule_run_for_one_learner):
-    # Arrange
-    rule, learner, _ = rule_run_for_one_learner
+    updated_at = RegistrationRule._base_manager.get(pk=rule.pk).updated_at
 
     # Act
-    registration = _registrations_for(rule).get(learner=learner)
+    with (
+        time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        result = evaluate_rule(rule.pk, rule.site_id)
 
     # Assert
+    assert result.registered == (learner.pk,)
+    registration = _registrations_for(rule).get(learner=learner)
     assert registration.is_active is True
     assert registration.self_registered is False
+    link = RuleRegistration._base_manager.get(registration=registration)
+    assert link.rule == rule
+    assert link.rule_name == rule.name
+    assert link.is_retracted is False
+    assert CourseProgress._base_manager.filter(
+        learner=learner, course=rule.course
+    ).exists()
+    assert (
+        Notification._base_manager.filter(
+            user=learner.user, category="course.registered"
+        ).count()
+        == 1
+    )
+    event = WebhookEvent._base_manager.get(event_type="registration.added")
+    assert event.site_id == rule.site_id
+    assert event.payload["course_id"] == str(rule.course_id)
+    entry = _rule_entries().get()
+    assert entry.action == "registration.added"
+    assert entry.actor is None
+    assert entry.organisation == rule.organisation
+    assert entry.target_object_id == str(learner.pk)
+    assert entry.details == {
+        "course": rule.course.title,
+        "rule": rule.name,
+        "rule_id": str(rule.pk),
+    }
+    stamped = RegistrationRule._base_manager.get(pk=rule.pk)
+    assert stamped.last_evaluated_at == datetime(2026, 2, 1, tzinfo=UTC)
+    assert stamped.updated_at == updated_at
 
 
 @pytest.mark.django_db
@@ -122,80 +154,6 @@ def test_registers_nobody_for_a_retired_course(
         evaluate_rule(rule.pk, rule.site_id)
 
     assert not _registrations_for(rule).filter(learner=learner).exists()
-
-
-@pytest.mark.django_db
-def test_a_registered_learner_is_linked_to_the_rule(rule_run_for_one_learner):
-    # Arrange
-    rule, learner, _ = rule_run_for_one_learner
-
-    # Act
-    registration = _registrations_for(rule).get(learner=learner)
-    link = RuleRegistration._base_manager.get(registration=registration)
-
-    # Assert
-    assert link.rule == rule
-    assert link.rule_name == rule.name
-    assert link.is_retracted is False
-
-
-@pytest.mark.django_db
-def test_the_run_reports_the_learner_it_registered(rule_run_for_one_learner):
-    # Arrange
-    _, learner, result = rule_run_for_one_learner
-
-    # Assert
-    assert result.registered == (learner.pk,)
-
-
-@pytest.mark.django_db
-def test_registering_a_matching_learner_creates_their_course_progress(
-    rule_run_for_one_learner,
-):
-    # Arrange
-    rule, learner, _ = rule_run_for_one_learner
-
-    # Assert
-    assert CourseProgress._base_manager.filter(
-        learner=learner, course=rule.course
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_registering_a_matching_learner_raises_one_course_registered_notification(
-    rule_run_for_one_learner,
-):
-    # Arrange
-    _, learner, _ = rule_run_for_one_learner
-
-    # Assert
-    assert (
-        Notification._base_manager.filter(
-            user=learner.user, category="course.registered"
-        ).count()
-        == 1
-    )
-
-
-@pytest.mark.django_db
-def test_a_finished_run_stamps_last_evaluated_at_without_moving_updated_at(
-    mock_site_context,
-):
-    # Arrange
-    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False):
-        rule = _enabled_rule()
-    LearnerFactory(organisation=rule.organisation)
-    drop_ambient_request()
-    updated_at = RegistrationRule._base_manager.get(pk=rule.pk).updated_at
-
-    # Act
-    with time_machine.travel(datetime(2026, 2, 1, tzinfo=UTC), tick=False):
-        evaluate_rule(rule.pk, rule.site_id)
-
-    # Assert
-    rule = RegistrationRule._base_manager.get(pk=rule.pk)
-    assert rule.last_evaluated_at == datetime(2026, 2, 1, tzinfo=UTC)
-    assert rule.updated_at == updated_at
 
 
 def _assert_nothing_registered_and_not_stamped(rule):
@@ -416,26 +374,6 @@ def test_a_learner_the_rule_already_registered_gets_no_second_row(mock_site_cont
     assert RuleRegistration._base_manager.filter(rule=rule).count() == 1
 
 
-@pytest.mark.django_db
-def test_a_rule_made_registration_fires_the_webhook_with_no_request(
-    mock_site_context, settings, django_capture_on_commit_callbacks
-):
-    # Arrange
-    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
-    rule = _enabled_rule()
-    LearnerFactory(organisation=rule.organisation)
-    drop_ambient_request()
-
-    # Act
-    with django_capture_on_commit_callbacks(execute=True):
-        evaluate_rule(rule.pk, rule.site_id)
-
-    # Assert
-    event = WebhookEvent._base_manager.get(event_type="registration.added")
-    assert event.site_id == rule.site_id
-    assert event.payload["course_id"] == str(rule.course_id)
-
-
 @pytest.fixture
 def organisation_with_rules_on(mock_site_context):
     return OrganisationHRSettingsFactory(registration_rules_enabled=True).organisation
@@ -477,50 +415,36 @@ def _rule_made_registration(rule, learner, *, is_active=True, is_retracted=False
 
 @pytest.mark.django_db
 def test_retracts_an_unstarted_learner_who_stopped_matching(
-    title_rule, unmatched_learner
+    title_rule, unmatched_learner, settings, django_capture_on_commit_callbacks
 ):
     # Arrange
-    registration, _ = _rule_made_registration(title_rule, unmatched_learner)
+    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+    with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
+        registration, link = _rule_made_registration(title_rule, unmatched_learner)
+    before = registration.updated_at
+    WebhookEvent._base_manager.all().delete()
     drop_ambient_request()
 
     # Act
-    result = evaluate_rule(title_rule.pk, title_rule.site_id)
+    with django_capture_on_commit_callbacks(execute=True):
+        result = evaluate_rule(title_rule.pk, title_rule.site_id)
 
     # Assert
+    assert result.retracted == (unmatched_learner.pk,)
     registration.refresh_from_db()
     assert registration.is_active is False
-    assert result.retracted == (unmatched_learner.pk,)
-
-
-@pytest.mark.django_db
-def test_retraction_advances_the_registration_updated_at(title_rule, unmatched_learner):
-    # Arrange
-    with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
-        registration, _ = _rule_made_registration(title_rule, unmatched_learner)
-    before = registration.updated_at
-    drop_ambient_request()
-
-    # Act
-    evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    registration.refresh_from_db()
     assert registration.updated_at > before
-
-
-@pytest.mark.django_db
-def test_a_retracted_registration_is_marked_retracted(title_rule, unmatched_learner):
-    # Arrange
-    _, link = _rule_made_registration(title_rule, unmatched_learner)
-    drop_ambient_request()
-
-    # Act
-    evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
     link.refresh_from_db()
     assert link.is_retracted is True
     assert link.rule == title_rule
+    event = WebhookEvent._base_manager.get(event_type="registration.deactivated")
+    assert event.site_id == title_rule.site_id
+    assert event.payload["course_id"] == str(registration.course_id)
+    assert event.payload["learner_id"] == str(unmatched_learner.pk)
+    entry = _rule_entries().get()
+    assert entry.action == "registration.deactivated"
+    assert entry.actor is None
+    assert entry.details["rule"] == title_rule.name
 
 
 @pytest.mark.django_db
@@ -615,25 +539,45 @@ def test_classification_reports_the_rule_that_takes_a_learner_over(
 
 @pytest.mark.django_db
 def test_reactivates_a_retracted_registration_on_the_same_row(
-    title_rule, job_title, unmatched_learner
+    title_rule,
+    job_title,
+    unmatched_learner,
+    settings,
+    django_capture_on_commit_callbacks,
 ):
     # Arrange
+    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
     registration, link = _rule_made_registration(
         title_rule, unmatched_learner, is_active=False, is_retracted=True
     )
     LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
+    WebhookEvent._base_manager.all().delete()
     drop_ambient_request()
 
     # Act
-    result = evaluate_rule(title_rule.pk, title_rule.site_id)
+    with django_capture_on_commit_callbacks(execute=True):
+        result = evaluate_rule(title_rule.pk, title_rule.site_id)
 
     # Assert
+    assert result.reactivated == (unmatched_learner.pk,)
     registration.refresh_from_db()
     link.refresh_from_db()
     assert registration.is_active is True
     assert link.is_retracted is False
-    assert result.reactivated == (unmatched_learner.pk,)
     assert _registrations_for(title_rule).count() == 1
+    # A reactivation is news to integrators, not to the learner.
+    assert not Notification._base_manager.filter(
+        user=unmatched_learner.user, category="course.registered"
+    ).exists()
+    event = WebhookEvent._base_manager.get(event_type="registration.reactivated")
+    assert event.site_id == title_rule.site_id
+    assert event.payload["course_id"] == str(registration.course_id)
+    assert event.payload["user_id"] == unmatched_learner.user_id
+    entry = _rule_entries().get()
+    assert entry.action == "registration.reactivated"
+    assert entry.actor is None
+    assert entry.details["rule_id"] == str(title_rule.pk)
+    assert entry.details["course"] == title_rule.course.title
 
 
 @pytest.mark.django_db
@@ -662,76 +606,6 @@ def test_reactivating_keeps_the_progress_record_unchanged(
     )
     progress.refresh_from_db()
     assert progress.progress_percentage == 40
-
-
-@pytest.mark.django_db
-def test_reactivating_raises_no_notification(
-    title_rule, job_title, unmatched_learner, django_capture_on_commit_callbacks
-):
-    # Arrange
-    _rule_made_registration(
-        title_rule, unmatched_learner, is_active=False, is_retracted=True
-    )
-    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
-    drop_ambient_request()
-
-    # Act
-    with django_capture_on_commit_callbacks(execute=True):
-        evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    assert not Notification._base_manager.filter(
-        user=unmatched_learner.user, category="course.registered"
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_reactivating_announces_course_registered_to_integrators(
-    title_rule,
-    job_title,
-    unmatched_learner,
-    settings,
-    django_capture_on_commit_callbacks,
-):
-    # Arrange
-    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
-    registration, _ = _rule_made_registration(
-        title_rule, unmatched_learner, is_active=False, is_retracted=True
-    )
-    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
-    WebhookEvent._base_manager.all().delete()
-    drop_ambient_request()
-
-    # Act
-    with django_capture_on_commit_callbacks(execute=True):
-        evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    event = WebhookEvent._base_manager.get(event_type="registration.reactivated")
-    assert event.site_id == title_rule.site_id
-    assert event.payload["course_id"] == str(registration.course_id)
-    assert event.payload["user_id"] == unmatched_learner.user_id
-
-
-@pytest.mark.django_db
-def test_retracting_announces_course_unregistered_to_integrators(
-    title_rule, unmatched_learner, settings, django_capture_on_commit_callbacks
-):
-    # Arrange
-    settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
-    registration, _ = _rule_made_registration(title_rule, unmatched_learner)
-    WebhookEvent._base_manager.all().delete()
-    drop_ambient_request()
-
-    # Act
-    with django_capture_on_commit_callbacks(execute=True):
-        evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    event = WebhookEvent._base_manager.get(event_type="registration.deactivated")
-    assert event.site_id == title_rule.site_id
-    assert event.payload["course_id"] == str(registration.course_id)
-    assert event.payload["learner_id"] == str(unmatched_learner.pk)
 
 
 @pytest.mark.django_db
@@ -869,18 +743,26 @@ def _move_learner(learner, organisation):
 
 @pytest.mark.django_db
 def test_evaluating_a_learner_registers_them_once_their_attributes_match(
-    title_rule, job_title, unmatched_learner
+    title_rule, titled_learner
 ):
     # Arrange
-    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
     drop_ambient_request()
 
     # Act
-    result = evaluate_learner(unmatched_learner.pk, unmatched_learner.site_id)
+    with CaptureQueriesContext(connection) as captured:
+        result = evaluate_learner(titled_learner.pk, titled_learner.site_id)
 
     # Assert
-    assert result.registered == (unmatched_learner.pk,)
-    assert _registrations_for(title_rule).filter(learner=unmatched_learner).exists()
+    assert result.registered == (titled_learner.pk,)
+    assert _registrations_for(title_rule).filter(learner=titled_learner).exists()
+    # The learner is locked without blocking foreign key checks.
+    locks = _locking_queries(captured)
+    assert locks
+    assert all("FOR NO KEY UPDATE" in sql for sql in locks)
+    entry = _rule_entries().get()
+    assert entry.action == "registration.added"
+    assert entry.run_id is None
+    assert not _summaries().exists()
 
 
 @pytest.mark.django_db
@@ -1076,23 +958,6 @@ def test_a_rule_run_locks_the_rule_without_blocking_foreign_key_checks(
     # Act
     with CaptureQueriesContext(connection) as captured:
         evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    locks = _locking_queries(captured)
-    assert locks
-    assert all("FOR NO KEY UPDATE" in sql for sql in locks)
-
-
-@pytest.mark.django_db
-def test_a_learner_run_locks_the_learner_without_blocking_foreign_key_checks(
-    title_rule, titled_learner
-):
-    # Arrange
-    drop_ambient_request()
-
-    # Act
-    with CaptureQueriesContext(connection) as captured:
-        evaluate_learner(titled_learner.pk, titled_learner.site_id)
 
     # Assert
     locks = _locking_queries(captured)
@@ -1387,7 +1252,7 @@ def test_a_matching_users_staff_made_recommendation_is_left_alone(mock_site_cont
     # Assert
     assert result == EvaluationResult()
     assert list(_recommendations_for(rule)) == [staff_made]
-    assert not RuleRecommendation._base_manager.filter(rule=rule).exists()
+    assert not RuleRecommendation._base_manager.exists()
 
 
 @pytest.mark.django_db
@@ -1646,21 +1511,6 @@ def test_two_enabled_rules_in_one_organisation_share_a_recommendation(
     assert _recommendations_for(rule_one).get().user_id == learner.user_id
     assert _held_by(rule_one) == []
     assert _held_by(rule_two) == [learner.user_id]
-
-
-@pytest.mark.django_db
-def test_a_rule_does_not_join_a_staff_made_recommendation(mock_site_context):
-    # Arrange
-    rule = _recommend_rule()
-    learner = LearnerFactory(organisation=rule.organisation)
-    RecommendedCourseFactory(user=learner.user, course=rule.course)
-    drop_ambient_request()
-
-    # Act
-    evaluate_rule(rule.pk, rule.site_id)
-
-    # Assert
-    assert not RuleRecommendation._base_manager.exists()
 
 
 @pytest.mark.django_db
@@ -1997,64 +1847,6 @@ def _summaries():
 
 
 @pytest.mark.django_db
-def test_registering_writes_an_entry_naming_the_rule(rule_run_for_one_learner):
-    # Arrange
-    rule, learner, _ = rule_run_for_one_learner
-
-    # Act
-    entry = _rule_entries().get()
-
-    # Assert
-    assert entry.action == "registration.added"
-    assert entry.actor is None
-    assert entry.organisation == rule.organisation
-    assert entry.target_object_id == str(learner.pk)
-    assert entry.details == {
-        "course": rule.course.title,
-        "rule": rule.name,
-        "rule_id": str(rule.pk),
-    }
-
-
-@pytest.mark.django_db
-def test_reactivating_writes_an_entry_naming_the_rule(
-    title_rule, job_title, unmatched_learner
-):
-    # Arrange
-    _rule_made_registration(
-        title_rule, unmatched_learner, is_active=False, is_retracted=True
-    )
-    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
-    drop_ambient_request()
-
-    # Act
-    evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    entry = _rule_entries().get()
-    assert entry.action == "registration.reactivated"
-    assert entry.actor is None
-    assert entry.details["rule_id"] == str(title_rule.pk)
-    assert entry.details["course"] == title_rule.course.title
-
-
-@pytest.mark.django_db
-def test_retracting_writes_an_entry_naming_the_rule(title_rule, unmatched_learner):
-    # Arrange
-    _rule_made_registration(title_rule, unmatched_learner)
-    drop_ambient_request()
-
-    # Act
-    evaluate_rule(title_rule.pk, title_rule.site_id)
-
-    # Assert
-    entry = _rule_entries().get()
-    assert entry.action == "registration.deactivated"
-    assert entry.actor is None
-    assert entry.details["rule"] == title_rule.name
-
-
-@pytest.mark.django_db
 def test_a_planned_reactivation_of_an_already_active_row_writes_nothing(
     title_rule, unmatched_learner
 ):
@@ -2196,24 +1988,6 @@ def test_a_learner_who_moved_is_counted_in_their_own_organisations_summary(
     assert entry.organisation == new_organisation
     assert summary.organisation == new_organisation
     assert summary.details["counts"]["changed"] == 1
-
-
-@pytest.mark.django_db
-def test_evaluating_a_learner_writes_entries_without_a_run_id(
-    title_rule, job_title, unmatched_learner
-):
-    # Arrange
-    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
-    drop_ambient_request()
-
-    # Act
-    evaluate_learner(unmatched_learner.pk, title_rule.site_id)
-
-    # Assert
-    entry = _rule_entries().get()
-    assert entry.action == "registration.added"
-    assert entry.run_id is None
-    assert not _summaries().exists()
 
 
 @pytest.mark.django_db
