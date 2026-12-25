@@ -68,7 +68,9 @@ from freedom_ls.qa_helpers.tests.seed_identity import (
 )
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
-pytestmark = pytest.mark.dev_tooling
+# The command reads progress records that on-commit receivers create mid-run, so
+# the test database must really commit.
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 
 COMMAND = "qa_create_retired_content_scenario"
 WALKTHROUGH_COMMAND = "qa_create_retire_walkthrough_scenario"
@@ -173,86 +175,32 @@ def _snapshot() -> Snapshot:
     )
 
 
-@pytest.fixture
-def seeded(unrelated_course: Course) -> Course:
-    _run(COMMAND)
-    return unrelated_course
-
-
-@pytest.fixture
-def seeded_twice(unrelated_course: Course) -> tuple[Snapshot, Snapshot]:
-    _run(COMMAND)
-    first = _snapshot()
-    _run(COMMAND)
-    return first, _snapshot()
-
-
-# transaction=True so commit hooks run inside the command, as they do on a real database.
-@pytest.mark.django_db(transaction=True)
-def test_a_second_run_moves_no_stamp_and_creates_no_row(
-    seeded_twice: tuple[Snapshot, Snapshot],
+def test_the_seed_builds_and_retires_its_own_content_once(
+    unrelated_course: Course,
 ) -> None:
-    first, second = seeded_twice
+    _run(COMMAND)
 
-    assert second.stamps == first.stamps
-    assert second.row_counts == first.row_counts
-
-
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("email", SEED_EMAILS)
-def test_a_second_run_leaves_each_learners_work_as_it_was(
-    seeded_twice: tuple[Snapshot, Snapshot], email: str
-) -> None:
-    first, second = seeded_twice
-
-    assert second.work[email] == first.work[email]
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_data_is_in_your_brand(seeded: Course) -> None:
     cohort = Cohort.objects.get(name=COHORT_NAME)
     learners = Learner.objects.filter(user__email__in=SEED_EMAILS)
-
     assert cohort.organisation.slug == YOUR_BRAND_SLUG
     assert learners.count() == 2
     assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_cohort_is_registered_on_all_three_courses_and_has_both_learners(
-    seeded: Course,
-) -> None:
-    cohort = Cohort.objects.get(name=COHORT_NAME)
-
     assert {
         registration.course_id
         for registration in CohortCourseRegistration.objects.filter(cohort=cohort)
     } == set(COURSE_IDS)
     assert CohortMembership.objects.filter(cohort=cohort).count() == 2
 
-
-@pytest.mark.django_db(transaction=True)
-def test_no_name_or_email_reads_as_test_data(seeded: Course) -> None:
     users = User.objects.filter(email__in=SEED_EMAILS)
     cohorts = Cohort.objects.filter(name=COHORT_NAME)
-
     assert identities_that_read_as_test_data(users, cohorts) == []
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_created_identity_matches_the_test_looking_pattern(seeded: Course) -> None:
-    users = User.objects.filter(email__in=SEED_EMAILS)
     texts = [
         *(user.email for user in users),
         *(f"{user.first_name} {user.last_name}" for user in users),
         COHORT_NAME,
     ]
-
     assert [text for text in texts if TEST_LOOKING.search(text)] == []
 
-
-@pytest.mark.django_db(transaction=True)
-def test_the_unrelated_course_stays_live(seeded: Course) -> None:
     owned = {
         (type(row), row.pk)
         for course_id in COURSE_IDS
@@ -264,52 +212,41 @@ def test_the_unrelated_course_stays_live(seeded: Course) -> None:
         for row in _rows_under(course_id)
         if type(row)._base_manager.get(pk=row.pk).retired_at is not None
     }
-
     assert retired <= owned
-    assert Course._base_manager.get(pk=seeded.pk).retired_at is None
+    assert Course._base_manager.get(pk=unrelated_course.pk).retired_at is None
     assert {
         type(row)._base_manager.get(pk=row.pk).retired_at
-        for row in _rows_under(seeded.pk)
+        for row in _rows_under(unrelated_course.pk)
     } == {None}
 
-
-@pytest.mark.django_db(transaction=True)
-def test_the_sitting_that_chose_the_retired_option_belongs_to_pieter_van_wyk(
-    seeded: Course,
-) -> None:
     answers = QuestionAnswer.objects.filter(
         selected_options__pk=OPTION_TO_RETIRE_ID,
         form_progress__completed_time__isnull=False,
     )
-
     assert [answer.form_progress.user.email for answer in answers] == [
         "pieter.vanwyk@yourbrand.test"
     ]
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_option_is_retired_and_its_question_is_live(seeded: Course) -> None:
     option = QuestionOption._base_manager.get(pk=OPTION_TO_RETIRE_ID)
     question = FormQuestion._base_manager.get(pk=STACK_HEIGHT_QUESTION_ID)
-
     assert option.retired_at is not None
     assert question.retired_at is None
-
-
-@pytest.mark.django_db(transaction=True)
-def test_amara_osei_answered_every_question_correctly(seeded: Course) -> None:
     sitting = FormProgress.objects.get(
         user__email="amara.osei@yourbrand.test", completed_time__isnull=False
     )
-
     assert OPTION_TO_RETIRE_ID not in {
         option.pk
         for answer in sitting.answers.all()
         for option in answer.selected_options.all()
     }
 
+    first = _snapshot()
+    _run(COMMAND)
+    second = _snapshot()
+    assert second.stamps == first.stamps
+    assert second.row_counts == first.row_counts
+    assert second.work == first.work
 
-@pytest.mark.django_db(transaction=True)
+
 @pytest.mark.parametrize(
     ("first_command", "second_command", "first_emails", "second_emails"),
     [

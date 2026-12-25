@@ -29,7 +29,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_form_answers_scenario i
 )
 from freedom_ls.qa_helpers.tests.seed_identity import identities_that_read_as_test_data
 
-pytestmark = [pytest.mark.dev_tooling, pytest.mark.django_db(transaction=True)]
+pytestmark = [pytest.mark.dev_tooling, pytest.mark.django_db]
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def _row_counts() -> dict[str, int]:
     }
 
 
-def test_learner_has_one_completed_report_with_a_file_and_a_skipped_question(
+def test_the_seed_builds_one_report_with_a_file_and_a_skipped_question_once(
     qa_site: Site,
 ) -> None:
     call_command("qa_create_form_answers_scenario")
@@ -66,20 +66,6 @@ def test_learner_has_one_completed_report_with_a_file_and_a_skipped_question(
     assert SKIPPED_QUESTION not in answered
     assert len(answered) == 4
     assert QuestionAnswerFile._base_manager.get().original_filename == PHOTO_NAME
-
-
-def test_second_run_adds_no_rows(qa_site: Site) -> None:
-    call_command("qa_create_form_answers_scenario")
-    before = _row_counts()
-
-    call_command("qa_create_form_answers_scenario")
-
-    assert _row_counts() == before
-
-
-def test_the_seed_reads_as_real_data(qa_site: Site) -> None:
-    call_command("qa_create_form_answers_scenario")
-
     assert (
         identities_that_read_as_test_data(
             User._base_manager.filter(email=LEARNER_EMAIL),
@@ -92,3 +78,7 @@ def test_the_seed_reads_as_real_data(qa_site: Site) -> None:
         )
         == []
     )
+
+    before = _row_counts()
+    call_command("qa_create_form_answers_scenario")
+    assert _row_counts() == before

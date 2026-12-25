@@ -82,6 +82,8 @@ def _seeds_made_by(
     return users, cohorts, organisations
 
 
+# Several of the seeds read progress records that on-commit receivers create
+# mid-run, so the test database must really commit.
 @pytest.mark.django_db(transaction=True)
 def test_seeds_and_persona_map_leave_no_test_data_and_no_shared_email(
     site: Site,  # noqa: F811

@@ -273,53 +273,44 @@ def demo_dev_site(db: None) -> Site:
     return site
 
 
+def _first_account(personas: list[Persona]) -> User | None:
+    return User._base_manager.filter(email=personas[0].email).first()
+
+
+# Several of the seeds read progress records that on-commit receivers create
+# mid-run, so the test database must really commit.
 @pytest.mark.django_db(transaction=True)
 @flow_params
-def test_a_flows_personas_exist_and_its_start_page_opens(
+def test_a_flows_seed_gives_the_flow_what_it_needs_and_reruns_without_new_rows(
     entry: FlowEntry, demo_dev_site: Site, settings: SettingsWrapper
 ) -> None:
     settings.ALLOWED_HOSTS = [DEMO_DEV_DOMAIN.partition(":")[0]]
-    run_flow_seed(entry)
-
-    personas = persona_accounts(entry)
-    first_user = User._base_manager.filter(email=personas[0].email).first()
-    client = Client(HTTP_HOST=DEMO_DEV_DOMAIN)
-    if entry.name in SIGNS_UP_IN_FLOW:
-        assert first_user is None
-    else:
-        assert personas_without_their_account(personas) == []
-        assert first_user is not None
-        client.force_login(first_user)
-    response = client.get(entry.start, follow=True)
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db(transaction=True)
-@flow_params
-def test_running_a_flows_seed_twice_adds_no_rows(
-    entry: FlowEntry, demo_dev_site: Site
-) -> None:
-    run_flow_seed(entry)
-    after_first_run = row_counts()
-
-    run_flow_seed(entry)
-
-    assert rows_that_changed(after_first_run) == {}
-
-
-@pytest.mark.django_db(transaction=True)
-@flow_params
-def test_a_flows_seed_gives_northwind_logistics_its_logo(
-    entry: FlowEntry, demo_dev_site: Site
-) -> None:
+    # Without a logo until a seed gives it one.
     ensure_organisation(
         demo_dev_site, "Northwind Logistics", slug_base=NORTHWIND_LOGISTICS_SLUG
     )
 
     run_flow_seed(entry)
 
+    personas = persona_accounts(entry)
+    if entry.name in SIGNS_UP_IN_FLOW:
+        assert _first_account(personas) is None
+    else:
+        assert personas_without_their_account(personas) == []
+        assert _first_account(personas) is not None
     northwind = Organisation._base_manager.get(
         site=demo_dev_site, slug=NORTHWIND_LOGISTICS_SLUG
     )
     assert bool(northwind.logo)
+    after_first_run = row_counts()
+
+    run_flow_seed(entry)
+
+    assert rows_that_changed(after_first_run) == {}
+
+    # Opening the page comes last: it writes rows of its own.
+    client = Client(HTTP_HOST=DEMO_DEV_DOMAIN)
+    if (user := _first_account(personas)) is not None:
+        client.force_login(user)
+    response = client.get(entry.start, follow=True)
+    assert response.status_code == 200

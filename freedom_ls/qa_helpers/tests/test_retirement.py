@@ -11,6 +11,7 @@ from typing import cast
 from unittest import mock
 
 import pytest
+from pytest_django import DjangoCaptureOnCommitCallbacks
 
 from django.contrib.sites.models import Site
 from django.db.models import Model
@@ -60,7 +61,7 @@ from freedom_ls.reports import screen_cache
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire as stamp_row
 
-pytestmark = pytest.mark.dev_tooling
+pytestmark = [pytest.mark.dev_tooling, pytest.mark.django_db]
 
 
 @dataclass
@@ -143,9 +144,12 @@ def _retired_ats(rows: list[Model]) -> set[datetime | None]:
     return {_retired_at(row) for row in rows}
 
 
-def _registered_record(course: Course) -> CourseProgress:
+def _registered_record(
+    course: Course, capture: DjangoCaptureOnCommitCallbacks
+) -> CourseProgress:
     """The record registering a learner creates on commit, as the app makes it."""
-    registration = LearnerCourseRegistrationFactory(course=course)
+    with capture(execute=True):
+        registration = LearnerCourseRegistrationFactory(course=course)
     return CourseProgress._base_manager.get(learner_registration=registration)
 
 
@@ -161,7 +165,6 @@ def announced() -> Iterator[list[Course]]:
     course_retirement_changed.disconnect(dispatch_uid="test")
 
 
-@pytest.mark.django_db(transaction=True)
 def test_retiring_a_course_stamps_every_row_under_it_with_one_time(
     mock_site_context: Site,
 ) -> None:
@@ -173,7 +176,6 @@ def test_retiring_a_course_stamps_every_row_under_it_with_one_time(
     assert {_updated_at(row) for row in built.every_row()} == {stamp}
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_row_retired_earlier_keeps_its_stamp(mock_site_context: Site) -> None:
     built = _build_course()
     earlier = timezone.now() - timedelta(days=3)
@@ -185,7 +187,6 @@ def test_a_row_retired_earlier_keeps_its_stamp(mock_site_context: Site) -> None:
     assert _retired_at(built.course) == stamp
 
 
-@pytest.mark.django_db(transaction=True)
 def test_retiring_again_returns_the_stamp_the_rows_carry(
     mock_site_context: Site,
 ) -> None:
@@ -199,7 +200,6 @@ def test_retiring_again_returns_the_stamp_the_rows_carry(
     assert _retired_ats(built.every_row()) == {second}
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_course_retired_whole_already_is_not_announced(
     mock_site_context: Site, announced: list[Course]
 ) -> None:
@@ -212,7 +212,6 @@ def test_a_course_retired_whole_already_is_not_announced(
     assert announced == []
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_retired_course_is_announced_once(
     mock_site_context: Site, announced: list[Course]
 ) -> None:
@@ -223,7 +222,6 @@ def test_a_retired_course_is_announced_once(
     assert announced == [built.course]
 
 
-@pytest.mark.django_db(transaction=True)
 def test_retiring_a_question_stamps_it_and_its_options_only(
     mock_site_context: Site,
 ) -> None:
@@ -237,7 +235,6 @@ def test_retiring_a_question_stamps_it_and_its_options_only(
     }
 
 
-@pytest.mark.django_db(transaction=True)
 def test_retiring_an_option_stamps_that_option_only(mock_site_context: Site) -> None:
     built = _build_course()
 
@@ -247,9 +244,9 @@ def test_retiring_an_option_stamps_that_option_only(mock_site_context: Site) -> 
     assert _retired_at(built.question) is None
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_cohorts_cached_report_is_gathered_afresh_after_a_retirement(
     mock_site_context: Site,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     built = _build_course()
     cohort = CohortFactory()
@@ -260,14 +257,14 @@ def test_a_cohorts_cached_report_is_gathered_afresh_after_a_retirement(
         wraps=screen_cache.gather_cohort_report_data,
     ) as gather:
         screen_cache.cached_cohort_report(cohort)
-        retire([course_rows(built.course)])
+        with django_capture_on_commit_callbacks(execute=True):
+            retire([course_rows(built.course)])
 
         screen_cache.cached_cohort_report(cohort)
 
     assert gather.call_count == 2
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_course_on_another_site_is_neither_stamped_nor_announced(
     mock_site_context: Site, announced: list[Course]
 ) -> None:
@@ -286,7 +283,6 @@ def test_a_course_on_another_site_is_neither_stamped_nor_announced(
     assert announced == [built.course]
 
 
-@pytest.mark.django_db(transaction=True)
 def test_every_row_gets_its_own_stamp_back_after_the_block(
     mock_site_context: Site,
 ) -> None:
@@ -305,9 +301,9 @@ def test_every_row_gets_its_own_stamp_back_after_the_block(
     assert _retired_at(built.course) is None
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_completion_inside_the_block_is_recalculated_when_the_stamps_return(
     mock_site_context: Site,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     course = cast(Course, CourseFactory())
     first = cast(Topic, TopicFactory())
@@ -316,7 +312,7 @@ def test_a_completion_inside_the_block_is_recalculated_when_the_stamps_return(
     second_item = ContentCollectionItemFactory(
         collection_object=course, child_object=second, order=1
     )
-    record = _registered_record(course)
+    record = _registered_record(course, django_capture_on_commit_callbacks)
     stamp_row(second)
 
     with written_before_retirement([course]):
@@ -335,15 +331,15 @@ def test_a_completion_inside_the_block_is_recalculated_when_the_stamps_return(
     assert after == 0
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_sitting_completed_inside_the_block_was_asked_the_retired_question(
     mock_site_context: Site,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     built = _build_course()
     QuestionOption._base_manager.filter(
         pk__in=[built.option.pk, built.other_option.pk]
     ).update(correct=True)
-    record = _registered_record(built.course)
+    record = _registered_record(built.course, django_capture_on_commit_callbacks)
     stamp_row(built.question)
     stamp_row(built.option)
 
@@ -356,7 +352,6 @@ def test_a_sitting_completed_inside_the_block_was_asked_the_retired_question(
     assert _retired_at(built.question) is not None
 
 
-@pytest.mark.django_db(transaction=True)
 def test_an_error_inside_the_block_leaves_the_stamps_as_they_were(
     mock_site_context: Site,
 ) -> None:

@@ -27,11 +27,7 @@ from freedom_ls.learner_management.models import Learner, LearnerCourseRegistrat
 from freedom_ls.qa_helpers.tests.seed_identity import identities_that_read_as_test_data
 from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
-# transaction=True so commit hooks run inside the command, as they do on a real database.
-pytestmark = [
-    pytest.mark.dev_tooling,
-    pytest.mark.django_db(transaction=True),
-]
+pytestmark = [pytest.mark.dev_tooling, pytest.mark.django_db]
 
 EMAIL = "qa-first-run@example.com"
 
@@ -75,7 +71,10 @@ def _assert_learner_ready(course: Course, quiz: Form) -> None:
     assert not FormProgress._base_manager.filter(user=user, form=quiz).exists()
 
 
-def test_first_run_for_a_new_email_registers_the_learner_without_a_stray_traceback(
+# Commit hooks must fire inside the command, as on a real database, so a traceback
+# they log is captured.
+@pytest.mark.django_db(transaction=True)
+def test_a_first_run_and_a_rerun_register_a_new_learner_without_a_traceback(
     qa_site: Site, caplog: pytest.LogCaptureFixture
 ) -> None:
     course, quiz = _course_with_quiz()
@@ -85,11 +84,8 @@ def test_first_run_for_a_new_email_registers_the_learner_without_a_stray_traceba
 
     _assert_learner_ready(course, quiz)
     assert [r.getMessage() for r in caplog.records if r.exc_info] == []
-
-
-def test_second_run_leaves_the_same_state(qa_site: Site) -> None:
-    course, quiz = _course_with_quiz()
-    _run(course)
+    learner = Learner._base_manager.get(user__email=EMAIL)
+    assert learner.organisation.slug == YOUR_BRAND_SLUG
 
     _run(course)
 
@@ -131,15 +127,6 @@ def test_rerun_with_password_replaces_the_password(qa_site: Site) -> None:
     assert user.check_password("replaced-pass-2026")  # pragma: allowlist secret
 
 
-def test_the_learner_lands_in_your_brand(qa_site: Site) -> None:
-    course, _ = _course_with_quiz()
-
-    _run(course)
-
-    learner = Learner._base_manager.get(user__email=EMAIL)
-    assert learner.organisation.slug == YOUR_BRAND_SLUG
-
-
 REAL_EMAIL = "rory.flynn@yourbrand.test"
 
 
@@ -154,7 +141,9 @@ def _run_for(course: Course, email: str) -> None:
     )
 
 
-def test_a_dotted_email_makes_a_first_and_last_name(qa_site: Site) -> None:
+def test_a_dotted_email_makes_one_user_with_a_first_and_last_name(
+    qa_site: Site,
+) -> None:
     course, _ = _course_with_quiz()
 
     _run_for(course, REAL_EMAIL)
@@ -162,6 +151,11 @@ def test_a_dotted_email_makes_a_first_and_last_name(qa_site: Site) -> None:
     user = User.objects.get(email=REAL_EMAIL)
     assert (user.first_name, user.last_name) == ("Rory", "Flynn")
     assert identities_that_read_as_test_data([user]) == []
+    assert User.objects.filter(email=REAL_EMAIL).count() == 1
+
+    _run_for(course, REAL_EMAIL)
+
+    assert User.objects.filter(email=REAL_EMAIL).count() == 1
 
 
 def test_an_email_without_a_dot_becomes_the_first_name(qa_site: Site) -> None:
@@ -171,14 +165,3 @@ def test_an_email_without_a_dot_becomes_the_first_name(qa_site: Site) -> None:
 
     user = User.objects.get(email="rory@yourbrand.test")
     assert (user.first_name, user.last_name) == ("Rory", "")
-
-
-def test_a_second_run_adds_no_user(qa_site: Site) -> None:
-    course, _ = _course_with_quiz()
-    _run_for(course, REAL_EMAIL)
-    count = User.objects.filter(email=REAL_EMAIL).count()
-
-    _run_for(course, REAL_EMAIL)
-
-    assert count == 1
-    assert User.objects.filter(email=REAL_EMAIL).count() == 1

@@ -37,7 +37,7 @@ from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
 
-pytestmark = pytest.mark.dev_tooling
+pytestmark = [pytest.mark.dev_tooling, pytest.mark.django_db]
 
 PERSONA_MAP = settings.BASE_DIR / ".claude/user-docs/personas.md"
 
@@ -73,7 +73,6 @@ def _run(extra_course_slug: str = ASSESSMENT_INTEGRITY_SLUG) -> None:
     )
 
 
-@pytest.mark.django_db
 def test_rerun_resets_scenario_sittings_and_spares_other_learners(
     qa_site: Site,
 ) -> None:
@@ -99,28 +98,16 @@ def test_rerun_resets_scenario_sittings_and_spares_other_learners(
     assert rows.filter(user=bystander.learner.user).count() == 1
 
 
-# transaction=True so the registration's commit hooks fire inside the command, as they do on
-# a real database, and a traceback they log is captured here.
+# The registration's commit hooks must fire inside the command, as on a real
+# database, so a traceback they log is captured.
 @pytest.mark.django_db(transaction=True)
-def test_first_run_with_an_extra_course_logs_no_traceback(
-    qa_site: Site, caplog: pytest.LogCaptureFixture
-) -> None:
-    _, extra_course = _course_and_extra_course()
-
-    with caplog.at_level(logging.DEBUG):
-        _run(extra_course.slug)
-
-    assert [r.getMessage() for r in caplog.records if r.exc_info] == []
-
-
-@pytest.mark.django_db(transaction=True)
-def test_second_run_with_an_extra_course_completes_with_one_registration_per_course(
+def test_runs_with_an_extra_course_log_no_traceback_and_register_it_once(
     qa_site: Site, caplog: pytest.LogCaptureFixture
 ) -> None:
     course, extra_course = _course_and_extra_course()
-    _run(extra_course.slug)
 
     with caplog.at_level(logging.DEBUG):
+        _run(extra_course.slug)
         _run(extra_course.slug)
 
     assert [r.getMessage() for r in caplog.records if r.exc_info] == []
@@ -131,12 +118,26 @@ def test_second_run_with_an_extra_course_completes_with_one_registration_per_cou
     assert registrations.filter(course=extra_course).count() == 1
 
 
-@pytest.mark.django_db(transaction=True)
-def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
+def test_default_run_on_an_empty_site_builds_real_looking_learners_once(
     qa_site: Site,
 ) -> None:
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
+
+    learner_c = User._base_manager.get(email="nokuthula.reid@yourbrand.test")
+    sittings = FormProgress._base_manager.filter(user=learner_c)
+    assert {s.form.title: s.passed() for s in sittings} == {
+        OWN_DECLARATION_QUIZ: True,
+        DEFAULT_DECLARATION_QUIZ: False,
+    }
+    signer = User._base_manager.get(
+        pk=FormProgress._base_manager.filter(
+            form__title=DEFAULT_DECLARATION_QUIZ
+        ).values_list("user", flat=True)[0]
+    )
+    signers = set(FormDeclaration._base_manager.values_list("typed_name", flat=True))
+    assert signers == {f"{signer.first_name} {signer.last_name}"}
     first_run = set(User._base_manager.values_list("pk", flat=True))
+
     call_command("qa_create_quiz_declaration_scenario", "DemoDev")
 
     users = list(User._base_manager.all())
@@ -152,15 +153,6 @@ def test_default_learners_read_as_real_people_and_a_rerun_adds_none(
         )
         == []
     )
-
-
-@pytest.mark.django_db(transaction=True)
-def test_default_run_on_an_empty_site_builds_stock_counting_for_learner_a(
-    qa_site: Site,
-) -> None:
-    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
-    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
-
     assert set(Course.objects.values_list("slug", flat=True)) == {
         ASSESSMENT_INTEGRITY_SLUG,
         STOCK_COUNTING_SLUG,
@@ -175,20 +167,6 @@ def test_default_run_on_an_empty_site_builds_stock_counting_for_learner_a(
     assert registered.count() == 2
 
 
-@pytest.mark.django_db(transaction=True)
-def test_signer_of_learner_c_is_their_full_name(qa_site: Site) -> None:
-    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
-
-    learner_c = User._base_manager.get(
-        pk=FormProgress._base_manager.filter(
-            form__title=DEFAULT_DECLARATION_QUIZ
-        ).values_list("user", flat=True)[0]
-    )
-    signers = set(FormDeclaration._base_manager.values_list("typed_name", flat=True))
-    assert signers == {f"{learner_c.first_name} {learner_c.last_name}"}
-
-
-@pytest.mark.django_db(transaction=True)
 def test_persona_map_between_runs_leaves_one_user_per_address(
     qa_site: Site,
 ) -> None:
@@ -201,21 +179,6 @@ def test_persona_map_between_runs_leaves_one_user_per_address(
     assert not [email for email in emails if email.endswith("@persona-map.invalid")]
 
 
-@pytest.mark.django_db(transaction=True)
-def test_seed_runs_with_no_demo_course_and_learner_c_has_a_pass_and_a_fail(
-    qa_site: Site,
-) -> None:
-    call_command("qa_create_quiz_declaration_scenario", "DemoDev")
-
-    learner_c = User._base_manager.get(email="nokuthula.reid@yourbrand.test")
-    sittings = FormProgress._base_manager.filter(user=learner_c)
-    assert {s.form.title: s.passed() for s in sittings} == {
-        OWN_DECLARATION_QUIZ: True,
-        DEFAULT_DECLARATION_QUIZ: False,
-    }
-
-
-@pytest.mark.django_db(transaction=True)
 def test_the_loading_dock_extra_course_is_built_when_it_does_not_exist(
     qa_site: Site,
 ) -> None:

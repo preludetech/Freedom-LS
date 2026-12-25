@@ -74,7 +74,9 @@ from freedom_ls.qa_helpers.your_brand import (
     ensure_your_brand_organisation,
 )
 
-pytestmark = pytest.mark.dev_tooling
+# The command reads progress records that on-commit receivers create mid-run, so
+# the test database must really commit.
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 
 SEED_EMAILS = [
     *(email for email, _first, _last in FRESH_LEARNERS),
@@ -106,12 +108,6 @@ def unrelated_course(qa_site: Site) -> Course:
     return course
 
 
-@pytest.fixture
-def seeded(unrelated_course: Course) -> Course:
-    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
-    return unrelated_course
-
-
 def _progress(email: str, course_id: object) -> CourseProgress:
     return CourseProgress._base_manager.get(
         learner__user__email=email, course_id=course_id
@@ -134,173 +130,6 @@ def _all_retired_rows() -> list[Model]:
         for row in _rows_under(course_id)
         if type(row)._base_manager.get(pk=row.pk).retired_at is not None
     ]
-
-
-# transaction=True so commit hooks run inside the command, as they do on a real database.
-@pytest.mark.django_db(transaction=True)
-def test_course_three_and_everything_under_it_share_one_stamp(seeded: Course) -> None:
-    stamps = _retired_ats(_rows_under(COURSE_THREE_ID))
-
-    assert len(stamps) == 1
-    assert None not in stamps
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_topic_the_question_and_the_option_share_the_courses_stamp(
-    seeded: Course,
-) -> None:
-    course_stamp = Course._base_manager.get(pk=COURSE_THREE_ID).retired_at
-    rows: list[Model] = [
-        Topic._base_manager.get(pk=TOPIC_TO_RETIRE_ID),
-        FormQuestion._base_manager.get(pk=QUESTION_TO_RETIRE_ID),
-        *QuestionOption._base_manager.filter(question_id=QUESTION_TO_RETIRE_ID),
-        QuestionOption._base_manager.get(pk=OPTION_TO_RETIRE_ID),
-    ]
-
-    assert _retired_ats(rows) == {course_stamp}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_only_the_planned_rows_of_courses_one_and_two_are_retired(
-    seeded: Course,
-) -> None:
-    retired = [
-        row
-        for course_id in (COURSE_ONE_ID, COURSE_TWO_ID)
-        for row in _rows_under(course_id)
-        if type(row)._base_manager.get(pk=row.pk).retired_at is not None
-    ]
-
-    assert sorted(type(row).__name__ for row in retired) == [
-        "FormQuestion",
-        "QuestionOption",
-        "QuestionOption",
-        "QuestionOption",
-        "QuestionOption",
-        "Topic",
-    ]
-    assert TOPIC_TO_RETIRE_ID in {row.pk for row in retired}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_unrelated_course_and_what_is_under_it_stay_live(seeded: Course) -> None:
-    course_ids = {COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID}
-    owned = {
-        (type(row), row.pk)
-        for course_id in course_ids
-        for row in _rows_under(course_id)
-    }
-    retired = {(type(row), row.pk) for row in _all_retired_rows()}
-
-    assert retired <= owned
-    assert Course._base_manager.get(pk=seeded.pk).retired_at is None
-    assert _retired_ats(_rows_under(seeded.pk)) == {None}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_retired_course_keeps_the_percentage_its_learner_reached(
-    seeded: Course,
-) -> None:
-    record = _progress("yusuf.karim@yourbrand.test", COURSE_THREE_ID)
-
-    assert record.progress_percentage == 29
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_retired_topic_leaves_the_course_one_percentage_at_half(
-    seeded: Course,
-) -> None:
-    record = _progress("ingrid.olsen@yourbrand.test", COURSE_ONE_ID)
-
-    assert record.progress_percentage == 50
-
-
-@pytest.mark.django_db(transaction=True)
-def test_two_completed_sittings_chose_the_wrong_answer_on_the_retired_question(
-    seeded: Course,
-) -> None:
-    answers = QuestionAnswer.objects.filter(
-        question_id=DAMAGED_GOODS_QUESTION_ID,
-        form_progress__completed_time__isnull=False,
-        selected_options__text="Back on the shelf",
-    )
-
-    assert answers.count() == 2
-
-
-@pytest.mark.django_db(transaction=True)
-def test_each_cohort_member_has_three_registrations_through_the_cohort(
-    seeded: Course,
-) -> None:
-    cohort = Cohort.objects.get(name=COHORT_NAME)
-
-    assert CohortCourseRegistration.objects.filter(cohort=cohort).count() == 3
-    assert CohortMembership.objects.filter(cohort=cohort).count() == 3
-    assert (
-        CourseProgress._base_manager.filter(
-            learner__user__email__in=[spec.email for spec in COHORT_LEARNERS]
-        ).count()
-        == 9
-    )
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_cohort_stays_active_only_on_the_seeds_courses_after_an_earlier_version(
-    qa_site: Site, unrelated_course: Course
-) -> None:
-    organisation = ensure_your_brand_organisation(qa_site)
-    cohort = CohortFactory(name=COHORT_NAME, organisation=organisation)
-    CohortCourseRegistrationFactory(cohort=cohort, course=unrelated_course)
-    CohortMembershipFactory(
-        learner__user=UserFactory(email=COHORT_LEARNERS[0].email),
-        learner__organisation=organisation,
-        cohort=cohort,
-    )
-    assert CourseProgress._base_manager.filter(course=unrelated_course).exists()
-
-    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
-
-    assert set(
-        CohortCourseRegistration.objects.filter(
-            cohort=cohort, is_active=True
-        ).values_list("course_id", flat=True)
-    ) == {COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_data_is_in_your_brand(seeded: Course) -> None:
-    cohort = Cohort.objects.get(name=COHORT_NAME)
-    learners = Learner.objects.filter(user__email__in=SEED_EMAILS)
-
-    assert cohort.organisation.slug == YOUR_BRAND_SLUG
-    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_name_or_email_reads_as_test_data(seeded: Course) -> None:
-    users = User.objects.filter(email__in=SEED_EMAILS)
-    cohorts = Cohort.objects.filter(name=COHORT_NAME)
-
-    assert identities_that_read_as_test_data(users, cohorts) == []
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_created_identity_matches_the_test_looking_pattern(seeded: Course) -> None:
-    users = User.objects.filter(email__in=SEED_EMAILS)
-    texts = [
-        *(user.email for user in users),
-        *(f"{user.first_name} {user.last_name}" for user in users),
-        COHORT_NAME,
-    ]
-
-    assert [text for text in texts if TEST_LOOKING.search(text)] == []
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_fresh_learners_have_no_sitting(seeded: Course) -> None:
-    emails = [email for email, _first, _last in FRESH_LEARNERS]
-
-    assert FormProgress.objects.filter(user__email__in=emails).count() == 0
 
 
 @dataclass(frozen=True)
@@ -363,29 +192,109 @@ def _snapshot() -> Snapshot:
     )
 
 
-@pytest.fixture
-def seeded_twice(unrelated_course: Course) -> tuple[Snapshot, Snapshot]:
+def test_the_cohort_stays_active_only_on_the_seeds_courses_after_an_earlier_version(
+    qa_site: Site, unrelated_course: Course
+) -> None:
+    organisation = ensure_your_brand_organisation(qa_site)
+    cohort = CohortFactory(name=COHORT_NAME, organisation=organisation)
+    CohortCourseRegistrationFactory(cohort=cohort, course=unrelated_course)
+    CohortMembershipFactory(
+        learner__user=UserFactory(email=COHORT_LEARNERS[0].email),
+        learner__organisation=organisation,
+        cohort=cohort,
+    )
+    assert CourseProgress._base_manager.filter(course=unrelated_course).exists()
+
     call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
+
+    assert set(
+        CohortCourseRegistration.objects.filter(
+            cohort=cohort, is_active=True
+        ).values_list("course_id", flat=True)
+    ) == {COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID}
+
+
+def test_the_seed_builds_and_retires_its_own_courses_once(
+    unrelated_course: Course,
+) -> None:
+    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
+
+    stamps = _retired_ats(_rows_under(COURSE_THREE_ID))
+    assert len(stamps) == 1
+    assert None not in stamps
+    course_stamp = Course._base_manager.get(pk=COURSE_THREE_ID).retired_at
+    rows: list[Model] = [
+        Topic._base_manager.get(pk=TOPIC_TO_RETIRE_ID),
+        FormQuestion._base_manager.get(pk=QUESTION_TO_RETIRE_ID),
+        *QuestionOption._base_manager.filter(question_id=QUESTION_TO_RETIRE_ID),
+        QuestionOption._base_manager.get(pk=OPTION_TO_RETIRE_ID),
+    ]
+    assert _retired_ats(rows) == {course_stamp}
+
+    retired = [
+        row
+        for course_id in (COURSE_ONE_ID, COURSE_TWO_ID)
+        for row in _rows_under(course_id)
+        if type(row)._base_manager.get(pk=row.pk).retired_at is not None
+    ]
+    assert sorted(type(row).__name__ for row in retired) == [
+        "FormQuestion",
+        "QuestionOption",
+        "QuestionOption",
+        "QuestionOption",
+        "QuestionOption",
+        "Topic",
+    ]
+    assert TOPIC_TO_RETIRE_ID in {row.pk for row in retired}
+
+    owned = {
+        (type(row), row.pk)
+        for course_id in (COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID)
+        for row in _rows_under(course_id)
+    }
+    assert {(type(row), row.pk) for row in _all_retired_rows()} <= owned
+    assert Course._base_manager.get(pk=unrelated_course.pk).retired_at is None
+    assert _retired_ats(_rows_under(unrelated_course.pk)) == {None}
+
+    finished = _progress("yusuf.karim@yourbrand.test", COURSE_THREE_ID)
+    assert finished.progress_percentage == 29
+    halfway = _progress("ingrid.olsen@yourbrand.test", COURSE_ONE_ID)
+    assert halfway.progress_percentage == 50
+    wrong_answers = QuestionAnswer.objects.filter(
+        question_id=DAMAGED_GOODS_QUESTION_ID,
+        form_progress__completed_time__isnull=False,
+        selected_options__text="Back on the shelf",
+    )
+    assert wrong_answers.count() == 2
+    fresh_emails = [email for email, _first, _last in FRESH_LEARNERS]
+    assert FormProgress.objects.filter(user__email__in=fresh_emails).count() == 0
+
+    cohort = Cohort.objects.get(name=COHORT_NAME)
+    assert CohortCourseRegistration.objects.filter(cohort=cohort).count() == 3
+    assert CohortMembership.objects.filter(cohort=cohort).count() == 3
+    assert (
+        CourseProgress._base_manager.filter(
+            learner__user__email__in=[spec.email for spec in COHORT_LEARNERS]
+        ).count()
+        == 9
+    )
+    learners = Learner.objects.filter(user__email__in=SEED_EMAILS)
+    assert cohort.organisation.slug == YOUR_BRAND_SLUG
+    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
+
+    users = User.objects.filter(email__in=SEED_EMAILS)
+    cohorts = Cohort.objects.filter(name=COHORT_NAME)
+    assert identities_that_read_as_test_data(users, cohorts) == []
+    texts = [
+        *(user.email for user in users),
+        *(f"{user.first_name} {user.last_name}" for user in users),
+        COHORT_NAME,
+    ]
+    assert [text for text in texts if TEST_LOOKING.search(text)] == []
+
     first = _snapshot()
     call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
-    return first, _snapshot()
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_second_run_moves_no_stamp_and_creates_no_row(
-    seeded_twice: tuple[Snapshot, Snapshot],
-) -> None:
-    first, second = seeded_twice
-
+    second = _snapshot()
     assert second.stamps == first.stamps
     assert second.row_counts == first.row_counts
-
-
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("email", SEED_EMAILS)
-def test_a_second_run_leaves_each_learners_work_as_it_was(
-    seeded_twice: tuple[Snapshot, Snapshot], email: str
-) -> None:
-    first, second = seeded_twice
-
-    assert second.work[email] == first.work[email]
+    assert second.work == first.work

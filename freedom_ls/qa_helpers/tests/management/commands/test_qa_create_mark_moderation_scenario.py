@@ -59,69 +59,6 @@ def _sitting(email: str) -> FormProgress:
     return sitting
 
 
-def test_the_failed_sitting_is_one_question_short_of_the_pass_mark(
-    seeded: Site,
-) -> None:
-    sitting = _sitting(LEARNER_EMAIL)
-
-    assert sitting.scores is not None
-    assert (sitting.scores["score"], sitting.scores["max_score"]) == (3, 5)
-    assert sitting.form.quiz_pass_percentage == 80
-    assert sitting.passed() is False
-
-
-def test_the_passing_sitting_meets_the_pass_mark(seeded: Site) -> None:
-    sitting = _sitting(PASSER_EMAIL)
-
-    assert sitting.scores is not None
-    assert (sitting.scores["score"], sitting.scores["max_score"]) == (4, 5)
-    assert sitting.passed() is True
-
-
-def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
-    seeded: Site,
-) -> None:
-    course = Course.objects.get(slug=COURSE_SLUG)
-
-    kinds = [type(item).__name__ for item in course.viewable_items()]
-
-    assert kinds == ["Topic", "Form", "Topic"]
-
-
-def test_the_four_learners_are_in_the_cohort(seeded: Site) -> None:
-    cohort = Cohort.objects.get(name=COHORT_NAME)
-
-    emails = set(
-        cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
-    )
-
-    assert emails == {LEARNER_EMAIL, PASSER_EMAIL, SELF_MODERATOR_EMAIL, FRESH_EMAIL}
-
-
-def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> None:
-    user = User.objects.get(email="moses.banda@yourbrand.test")
-
-    roles = list(
-        ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
-            "role", flat=True
-        )
-    )
-
-    assert roles == ["mark_moderator"]
-
-
-def test_the_question_viewer_cannot_moderate_marks(seeded: Site) -> None:
-    user = User.objects.get(email="quentin.abrahams@yourbrand.test")
-
-    roles = set(
-        ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
-            "role", flat=True
-        )
-    )
-
-    assert roles == {"question_bank_viewer", "cohort_viewer"}
-
-
 def _active_roles(email: str) -> set[str]:
     return set(
         ObjectRoleAssignment.objects.filter(
@@ -130,45 +67,101 @@ def _active_roles(email: str) -> set[str]:
     )
 
 
-def test_the_self_moderating_learner_is_a_mark_moderator_with_a_completed_sitting(
-    seeded: Site,
-) -> None:
-    sitting = _sitting(SELF_MODERATOR_EMAIL)
+def _row_counts() -> dict[str, int]:
+    return {
+        "FormProgress": FormProgress.objects.count(),
+        "ObjectRoleAssignment": ObjectRoleAssignment.objects.count(),
+        "Course": Course.objects.count(),
+        "Cohort": Cohort.objects.count(),
+        "Form": Form.objects.count(),
+        "Topic": Topic.objects.count(),
+        "FormQuestionVersion": FormQuestionVersion.unfiltered.count(),
+        "User": User.objects.count(),
+    }
 
-    assert _active_roles(SELF_MODERATOR_EMAIL) == {"mark_moderator"}
-    assert sitting.scores == {"score": 3, "max_score": 5}
 
+def test_the_seed_builds_the_course_sittings_and_staff_once(seeded: Site) -> None:
+    failed = _sitting(LEARNER_EMAIL)
+    assert failed.scores is not None
+    assert (failed.scores["score"], failed.scores["max_score"]) == (3, 5)
+    assert failed.form.quiz_pass_percentage == 80
+    assert failed.passed() is False
 
-def test_the_educator_without_question_access_is_only_a_cohort_viewer(
-    seeded: Site,
-) -> None:
+    passed = _sitting(PASSER_EMAIL)
+    assert passed.scores is not None
+    assert (passed.scores["score"], passed.scores["max_score"]) == (4, 5)
+    assert passed.passed() is True
+
+    fresh = _sitting(FRESH_EMAIL)
+    assert fresh.scores == {"score": 3, "max_score": 5}
+    assert fresh.moderated_scores is None
+    assert fresh.passed() is False
+
+    course = Course.objects.get(slug=COURSE_SLUG)
+    kinds = [type(item).__name__ for item in course.viewable_items()]
+    assert kinds == ["Topic", "Form", "Topic"]
+
+    cohort = Cohort.objects.get(name=COHORT_NAME)
+    emails = set(
+        cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
+    )
+    assert emails == {LEARNER_EMAIL, PASSER_EMAIL, SELF_MODERATOR_EMAIL, FRESH_EMAIL}
+
+    assert list(
+        ObjectRoleAssignment.objects.filter(
+            user__email="moses.banda@yourbrand.test", is_active=True
+        ).values_list("role", flat=True)
+    ) == ["mark_moderator"]
+    assert _active_roles("quentin.abrahams@yourbrand.test") == {
+        "question_bank_viewer",
+        "cohort_viewer",
+    }
     assert _active_roles("nora.petersen@yourbrand.test") == {"cohort_viewer"}
+    assert _active_roles(SELF_MODERATOR_EMAIL) == {"mark_moderator"}
+    assert _sitting(SELF_MODERATOR_EMAIL).scores == {"score": 3, "max_score": 5}
 
-
-def test_a_second_run_creates_nothing_twice(seeded: Site) -> None:
-    before = (
-        FormProgress.objects.count(),
-        ObjectRoleAssignment.objects.count(),
-        Course.objects.count(),
-        Cohort.objects.count(),
+    versions = list(FormQuestionVersion.unfiltered.all())
+    sittings = list(FormProgress.objects.all())
+    assert versions
+    assert sittings
+    assert all(
+        version.saved_at < sitting.start_time
+        for version in versions
+        for sitting in sittings
     )
 
-    call_command("qa_create_mark_moderation_scenario")
-
+    forms = Form.objects.filter(
+        pk__in=[item.child.pk for item in course.viewable_collection_items()]
+    )
+    topics = Topic.objects.filter(
+        pk__in=[item.child.pk for item in course.viewable_collection_items()]
+    )
     assert (
-        FormProgress.objects.count(),
-        ObjectRoleAssignment.objects.count(),
-        Course.objects.count(),
-        Cohort.objects.count(),
-    ) == before
+        identities_that_read_as_test_data(
+            User.objects.filter(email__endswith="@yourbrand.test"),
+            Cohort.objects.filter(name=COHORT_NAME),
+            courses=[course],
+            topics=topics,
+            forms=forms,
+            form_questions=FormQuestion.objects.filter(form_page__form__in=forms),
+        )
+        == []
+    )
+    option_texts = QuestionOption.objects.filter(
+        question__form_page__form__in=forms
+    ).values_list("text", flat=True)
+    assert not [text for text in option_texts if "Rockets" in text]
+    assert not [form.title for form in forms if "Moderation" in form.title]
+    assert not [
+        page.title
+        for form in forms
+        for page in form.pages.all()
+        if "Quiz M" in page.title
+    ]
 
-
-def test_the_fresh_learner_has_one_unmoderated_failed_sitting(seeded: Site) -> None:
-    sitting = _sitting(FRESH_EMAIL)
-
-    assert sitting.scores == {"score": 3, "max_score": 5}
-    assert sitting.moderated_scores is None
-    assert sitting.passed() is False
+    before = _row_counts()
+    call_command("qa_create_mark_moderation_scenario")
+    assert _row_counts() == before
 
 
 def test_a_rerun_clears_the_fresh_learners_mark_moderations_in_place(
@@ -194,67 +187,3 @@ def test_a_rerun_clears_the_fresh_learners_mark_moderations_in_place(
     assert not MarkModeration.objects.filter(form_progress=reset).exists()
     assert reset.moderated_scores is None
     assert quiz_verdict(reset.form, reset) is False
-
-
-def test_nothing_the_seed_built_reads_as_test_data(seeded: Site) -> None:
-    course = Course.objects.get(slug=COURSE_SLUG)
-    forms = Form.objects.filter(
-        pk__in=[item.child.pk for item in course.viewable_collection_items()]
-    )
-    topics = Topic.objects.filter(
-        pk__in=[item.child.pk for item in course.viewable_collection_items()]
-    )
-
-    assert (
-        identities_that_read_as_test_data(
-            User.objects.filter(email__endswith="@yourbrand.test"),
-            Cohort.objects.filter(name=COHORT_NAME),
-            courses=[course],
-            topics=topics,
-            forms=forms,
-            form_questions=FormQuestion.objects.filter(form_page__form__in=forms),
-        )
-        == []
-    )
-    option_texts = QuestionOption.objects.filter(
-        question__form_page__form__in=forms
-    ).values_list("text", flat=True)
-    assert not [text for text in option_texts if "Rockets" in text]
-    assert not [form.title for form in forms if "Moderation" in form.title]
-    assert not [
-        page.title
-        for form in forms
-        for page in form.pages.all()
-        if "Quiz M" in page.title
-    ]
-
-
-def test_a_second_run_adds_no_forms_topics_or_versions(seeded: Site) -> None:
-    before = (
-        Form.objects.count(),
-        Topic.objects.count(),
-        FormQuestionVersion.unfiltered.count(),
-        User.objects.count(),
-    )
-
-    call_command("qa_create_mark_moderation_scenario")
-
-    assert (
-        Form.objects.count(),
-        Topic.objects.count(),
-        FormQuestionVersion.unfiltered.count(),
-        User.objects.count(),
-    ) == before
-
-
-def test_every_question_version_predates_the_attempt(seeded: Site) -> None:
-    versions = list(FormQuestionVersion.unfiltered.all())
-    sittings = list(FormProgress.objects.all())
-
-    assert versions
-    assert sittings
-    assert all(
-        version.saved_at < sitting.start_time
-        for version in versions
-        for sitting in sittings
-    )

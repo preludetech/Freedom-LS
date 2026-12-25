@@ -79,137 +79,91 @@ def _seeded_questions() -> list[FormQuestion]:
     )
 
 
-def test_a_rerun_makes_no_second_row(seeded: Site) -> None:
-    def counts() -> tuple[int, ...]:
-        return (
-            User.objects.filter(email__in=EMAILS).count(),
-            Cohort.objects.filter(name__in=[C1_NAME, C2_NAME]).count(),
-            CohortMembership.objects.count(),
-            Course.objects.count(),
-            Form.objects.count(),
-            FormQuestion._base_manager.count(),
-            FormProgress.objects.count(),
-            FormQuestionVersion.unfiltered.count(),
-        )
-
-    before = counts()
-
-    call_command(COMMAND)
-
-    assert counts() == before
+def _row_counts() -> dict[str, int]:
+    return {
+        "User": User.objects.filter(email__in=EMAILS).count(),
+        "Cohort": Cohort.objects.filter(name__in=[C1_NAME, C2_NAME]).count(),
+        "CohortMembership": CohortMembership.objects.count(),
+        "Course": Course.objects.count(),
+        "Form": Form.objects.count(),
+        "FormQuestion": FormQuestion._base_manager.count(),
+        "FormProgress": FormProgress.objects.count(),
+        "FormQuestionVersion": FormQuestionVersion.unfiltered.count(),
+    }
 
 
-def test_the_learners_sit_in_your_brand_and_northwind_logistics(seeded: Site) -> None:
+def test_the_seed_builds_its_learners_and_sittings_once(seeded: Site) -> None:
     your_brand = ensure_your_brand_organisation(seeded)
     northwind = Organisation.objects.get(slug=NORTHWIND_LOGISTICS_SLUG)
-
     homes = {
         learner.user.email: learner.organisation
         for learner in Learner.objects.filter(user__email__in=EMAILS).select_related(
             "user", "organisation"
         )
     }
-
     assert homes[L1.email] == your_brand
     assert homes[L2.email] == northwind
-
-
-def test_both_cohorts_are_in_your_brand(seeded: Site) -> None:
-    organisations = {
+    cohort_organisations = {
         cohort.organisation
         for cohort in Cohort.objects.filter(name__in=[C1_NAME, C2_NAME])
     }
+    assert cohort_organisations == {your_brand}
 
-    assert organisations == {ensure_your_brand_organisation(seeded)}
+    course = Course.objects.get(slug=COURSE_SLUG)
+    cohorts = CohortMembership.objects.filter(learner__user__email=L1.email).values(
+        "cohort"
+    )
+    assert CohortCourseRegistration.objects.filter(
+        course=course, cohort__in=cohorts
+    ).exists()
+    # A second, individual registration would list the course twice on the learner's
+    # Courses tab, one of the two never started.
+    assert not LearnerCourseRegistration.objects.filter(
+        learner__user__email=L1.email, course__slug=COURSE_SLUG
+    ).exists()
 
-
-def test_every_seeded_question_has_a_version(seeded: Site) -> None:
+    questions = _seeded_questions()
     unversioned = [
         question.question
-        for question in _seeded_questions()
+        for question in questions
         if not FormQuestionVersion.unfiltered.filter(question=question).exists()
     ]
-
     assert unversioned == []
-
-
-def test_every_seeded_answer_is_bound_to_a_version(seeded: Site) -> None:
+    assert QuestionAnswer.objects.exists()
     unbound = QuestionAnswer.objects.filter(
         form_progress__course_attempt__course_progress__course__slug=COURSE_SLUG,
         question_version__isnull=True,
     )
-
-    assert QuestionAnswer.objects.exists()
     assert unbound.count() == 0
+    versions = FormQuestionVersion.unfiltered.filter(question__in=questions)
+    assert versions.exists()
+    assert {version.source_commit for version in versions} == {SOURCE_COMMIT}
+    assert re.fullmatch(r"[0-9a-f]{40}", SOURCE_COMMIT)
+    # A version saved at seed time would make the Paper read "Saved" after the
+    # backdated attempt it was answered in.
+    answers = QuestionAnswer.objects.filter(
+        question_version__isnull=False
+    ).select_related("question_version", "form_progress")
+    assert answers.exists()
+    assert all(
+        answer.question_version.saved_at < answer.form_progress.start_time
+        for answer in answers
+    )
 
-
-def test_no_person_cohort_or_content_reads_as_test_data(seeded: Site) -> None:
-    course = Course.objects.get(slug=COURSE_SLUG)
     forms = [item.child for item in course.viewable_collection_items()]
-
     assert (
         identities_that_read_as_test_data(
             User.objects.filter(email__in=EMAILS),
             Cohort.objects.filter(name__in=[C1_NAME, C2_NAME]),
             courses=[course],
             forms=forms,
-            form_questions=_seeded_questions(),
+            form_questions=questions,
         )
         == []
     )
-
-
-def test_no_title_describes_the_scenario(seeded: Site) -> None:
-    course = Course.objects.get(slug=COURSE_SLUG)
-    titles = [course.title, course.description] + [
-        item.child.title for item in course.viewable_collection_items()
-    ]
-
+    titles = [course.title, course.description] + [form.title for form in forms]
     assert [t for t in titles if SCENARIO_WORDS.search(t)] == []
 
-
-def test_the_first_learner_is_in_a_cohort_registered_for_the_course(
-    seeded: Site,
-) -> None:
-    course = Course.objects.get(slug=COURSE_SLUG)
-    cohorts = CohortMembership.objects.filter(learner__user__email=L1.email).values(
-        "cohort"
-    )
-
-    assert CohortCourseRegistration.objects.filter(
-        course=course, cohort__in=cohorts
-    ).exists()
-
-
-def test_the_first_learner_holds_the_course_through_the_cohort_only(
-    seeded: Site,
-) -> None:
-    """A second, individual registration would list the course twice on the learner's
-    Courses tab, one of the two never started."""
-    assert not LearnerCourseRegistration.objects.filter(
-        learner__user__email=L1.email, course__slug=COURSE_SLUG
-    ).exists()
-
-
-def test_every_seeded_version_records_a_commit(seeded: Site) -> None:
-    versions = FormQuestionVersion.unfiltered.filter(question__in=_seeded_questions())
-
-    assert versions.exists()
-    assert {version.source_commit for version in versions} == {SOURCE_COMMIT}
-    assert re.fullmatch(r"[0-9a-f]{40}", SOURCE_COMMIT)
-
-
-def test_every_question_version_predates_the_attempts_that_answered_it(
-    seeded: Site,
-) -> None:
-    """Each version used to be saved at seed time, so the Paper read "Saved" after
-    the backdated attempt it was answered in."""
-    answers = QuestionAnswer.objects.filter(
-        question_version__isnull=False
-    ).select_related("question_version", "form_progress")
-
-    assert answers.exists()
-    assert all(
-        answer.question_version.saved_at < answer.form_progress.start_time
-        for answer in answers
-    )
+    before = _row_counts()
+    call_command(COMMAND)
+    assert _row_counts() == before

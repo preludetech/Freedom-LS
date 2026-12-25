@@ -108,19 +108,16 @@ def qa_site(mock_site_context: object) -> Site:
     return site
 
 
-@pytest.fixture
-def seeded_site(qa_site: Site) -> Site:
+def test_the_seed_builds_real_looking_people_once(qa_site: Site) -> None:
     call_command("qa_create_force_delete_users")
+    course_count = Course.objects.count()
+
     call_command("qa_create_force_delete_users")
-    return qa_site
 
+    assert course_count == 4
+    assert Course.objects.count() == course_count
 
-@pytest.mark.django_db(transaction=True)
-def test_a_second_run_makes_one_row_per_person_cohort_and_learner(
-    seeded_site: Site,
-) -> None:
     emails = [*TWO_ORG_EMAILS, APPLICANT_EMAIL, SUPER_EMAIL, STALE_EMAIL, NEVER_EMAIL]
-
     assert User.objects.filter(email__in=emails).count() == len(emails)
     assert (
         Cohort.objects.filter(name=qa_create_force_delete_users.COHORT_NAME).count()
@@ -131,19 +128,31 @@ def test_a_second_run_makes_one_row_per_person_cohort_and_learner(
     assert CohortMembership.objects.count() == 4
     assert LearnerCourseRegistration.objects.count() == 5
 
+    slugs = set(
+        Learner.objects.filter(user__email=TWO_ORG_EMAILS[0]).values_list(
+            "organisation__slug", flat=True
+        )
+    )
+    stale_slugs = set(
+        Learner.objects.filter(user__email=STALE_EMAIL).values_list(
+            "organisation__slug", flat=True
+        )
+    )
+    assert slugs == {YOUR_BRAND_SLUG, NORTHWIND_SLUG}
+    assert stale_slugs == {YOUR_BRAND_SLUG}
 
-@pytest.mark.django_db(transaction=True)
-def test_a_second_run_adds_no_courses(qa_site: Site) -> None:
-    call_command("qa_create_force_delete_users")
-    count = Course.objects.count()
+    superuser = User.objects.get(email="samuel.adeyemi@yourbrand.test")
+    assert (superuser.first_name, superuser.last_name) == ("Samuel", "Adeyemi")
+    assert superuser.is_superuser
 
-    call_command("qa_create_force_delete_users")
+    users = User.objects.filter(email__in=PEOPLE_NAMES)
+    cohorts = Cohort.objects.filter(name=qa_create_force_delete_users.COHORT_NAME)
+    organisations = Organisation.objects.filter(
+        slug__in=[YOUR_BRAND_SLUG, NORTHWIND_SLUG]
+    )
+    assert identities_that_read_as_test_data(users, cohorts, organisations) == []
 
-    assert count == 4
-    assert Course.objects.count() == count
 
-
-@pytest.mark.django_db(transaction=True)
 def test_rebuilding_the_seeded_courses_first_leaves_the_scenario_intact(
     qa_site: Site,
 ) -> None:
@@ -159,43 +168,3 @@ def test_rebuilding_the_seeded_courses_first_leaves_the_scenario_intact(
     }
     assert LearnerCourseRegistration.objects.count() == 5
     assert AnonymousApplicant.objects.filter(email=APPLICANT_EMAIL).count() == 1
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_learners_are_in_your_brand_and_northwind_logistics(
-    seeded_site: Site,
-) -> None:
-    slugs = set(
-        Learner.objects.filter(user__email=TWO_ORG_EMAILS[0]).values_list(
-            "organisation__slug", flat=True
-        )
-    )
-    stale_slugs = set(
-        Learner.objects.filter(user__email=STALE_EMAIL).values_list(
-            "organisation__slug", flat=True
-        )
-    )
-
-    assert slugs == {YOUR_BRAND_SLUG, NORTHWIND_SLUG}
-    assert stale_slugs == {YOUR_BRAND_SLUG}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_superuser_is_samuel_adeyemi(seeded_site: Site) -> None:
-    superuser = User.objects.get(email="samuel.adeyemi@yourbrand.test")
-
-    assert (superuser.first_name, superuser.last_name) == ("Samuel", "Adeyemi")
-    assert superuser.is_superuser
-
-
-@pytest.mark.django_db(transaction=True)
-def test_no_person_cohort_or_organisation_reads_as_test_data(
-    seeded_site: Site,
-) -> None:
-    users = User.objects.filter(email__in=PEOPLE_NAMES)
-    cohorts = Cohort.objects.filter(name=qa_create_force_delete_users.COHORT_NAME)
-    organisations = Organisation.objects.filter(
-        slug__in=[YOUR_BRAND_SLUG, NORTHWIND_SLUG]
-    )
-
-    assert identities_that_read_as_test_data(users, cohorts, organisations) == []
