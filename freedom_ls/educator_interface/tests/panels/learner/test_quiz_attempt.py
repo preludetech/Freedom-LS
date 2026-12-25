@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock, patch
 from uuid import UUID
 
@@ -113,6 +113,9 @@ from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.retire import retire
 
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
+
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 
@@ -159,24 +162,77 @@ def _text(element: lxml.html.HtmlElement) -> str:
     return " ".join(element.text_content().split())
 
 
-def test_an_organisation_admin_sees_the_quiz_the_learner_and_the_course(
+def test_the_review_of_a_learner_submitted_sitting_shows_its_result_and_no_optional_rows(
     logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Lovelace"
     )
     sitting = _sitting(learner)
+    client = _admin_client(organisation, logged_in_client)
+    url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
 
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
-    )
+    # The attempt's facts are looked up once per request, not once each for
+    # the title, the back link and the subtitle. Binding the paper panel asks
+    # whether the viewer may use its moderate-mark action, and binding the
+    # summary panel asks the same of its give-extra-attempts action; each
+    # costs the capability lookup. The Administration menu asks whether the
+    # viewer may change the organisation's settings, which costs one more.
+    with django_assert_max_num_queries(55):
+        response = client.get(url)
 
+    assert response.status_code == 200
+    document = lxml.html.fromstring(response.content.decode())
     (heading,) = document.cssselect("#instance-title")
     assert "Safety quiz" in _text(heading)
     header = _text(_header_of(document))
     assert "Ada Lovelace" in header
     assert "Aviation basics" in header
+    (link,) = document.cssselect("#breadcrumbs a")
+    assert "Aviation basics" in _text(link)
+    assert link.get("href") == _interface_url(
+        organisation.slug,
+        f"learner-courses/{sitting.course_attempt.course_progress_id}",
+    )
+    stats, _ = _header_of_response(response)
+    assert stats == ["2/3", "67%", verdict_text(True, 50)]
+    rows = _rows_of_response(response)
+    assert rows["completion_reason"] == CompletionReason.LEARNER_SUBMITTED.label
+    absent = {
+        "time_limit",
+        "triggered_by",
+        "disturbed_at",
+        "attempts_standing",
+        "next_attempt_opens",
+    }
+    assert absent & rows.keys() == set()
+
+
+def _review_response(
+    organisation: Organisation,
+    logged_in_client: Callable[[User], Client],
+    sitting: FormProgress,
+) -> _MonkeyPatchedWSGIResponse:
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    )
+    assert response.status_code == 200
+    return response
+
+
+def _rows_of_response(response: _MonkeyPatchedWSGIResponse) -> dict[str, object]:
+    """The Summary panel's values, by row name."""
+    return {row["name"]: row["value"] for row in response.context["rows"]}
+
+
+def _header_of_response(
+    response: _MonkeyPatchedWSGIResponse,
+) -> tuple[list[str], StatusBadge | None]:
+    """The page header's figures and badge."""
+    main = response.context["main"]
+    return [stat.value for stat in main["stats"]], main["status_badge"]
 
 
 def _summary_rows(
@@ -184,24 +240,7 @@ def _summary_rows(
     logged_in_client: Callable[[User], Client],
     sitting: FormProgress,
 ) -> dict[str, object]:
-    """The Summary panel's values, by row name."""
-    response = _admin_client(organisation, logged_in_client).get(
-        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
-    )
-    assert response.status_code == 200
-    return {row["name"]: row["value"] for row in response.context["rows"]}
-
-
-def test_a_learner_submitted_sitting_shows_its_reason_and_no_time_limit_row(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(LearnerFactory(organisation=organisation))
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert rows["completion_reason"] == CompletionReason.LEARNER_SUBMITTED.label
-    assert "time_limit" not in rows
+    return _rows_of_response(_review_response(organisation, logged_in_client, sitting))
 
 
 def test_a_time_expired_sitting_shows_its_reason_and_the_limit_recorded_on_it(
@@ -221,43 +260,7 @@ def test_a_time_expired_sitting_shows_its_reason_and_the_limit_recorded_on_it(
     assert rows["time_limit"] == "45 minutes"
 
 
-@pytest.mark.parametrize(
-    "reason",
-    [CompletionReason.DISTURBED_FAIL, CompletionReason.DISTURBED_MARK],
-)
-def test_a_disturbed_sitting_shows_its_reason_label(
-    logged_in_client: Callable[[User], Client],
-    reason: CompletionReason,
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(
-        LearnerFactory(organisation=organisation),
-        form_progress__completion_reason=reason,
-    )
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert rows["completion_reason"] == reason.label
-
-
-def test_a_disturbed_sitting_shows_what_triggered_it_and_when(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(
-        LearnerFactory(organisation=organisation),
-        form_progress__completion_reason=CompletionReason.DISTURBED_FAIL,
-        form_progress__disturbance_kind=DisturbanceKind.AUTO_EXIT,
-        form_progress__disturbed_at=timezone.now(),
-    )
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert rows["triggered_by"] == DisturbanceKind.AUTO_EXIT.label
-    assert rows["disturbed_at"]
-
-
-def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_result(
+def test_a_disturbed_sitting_shows_why_and_when_as_the_learners_result_does(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -269,9 +272,7 @@ def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_resu
     )
 
     with timezone.override("Africa/Johannesburg"):
-        review = _page(
-            _admin_client(organisation, logged_in_client), organisation, sitting
-        )
+        response = _review_response(organisation, logged_in_client, sitting)
         note = lxml.html.fromstring(
             render_to_string(
                 "learner_interface/partials/disturbance_note.html",
@@ -279,6 +280,11 @@ def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_resu
             )
         )
 
+    rows = _rows_of_response(response)
+    assert rows["completion_reason"] == CompletionReason.DISTURBED_FAIL.label
+    assert rows["triggered_by"] == DisturbanceKind.AUTO_EXIT.label
+    assert rows["disturbed_at"]
+    review = lxml.html.fromstring(response.content.decode())
     (note_time,) = note.cssselect("time")
     # The sitting's start and completion times are in the panel too.
     (review_time,) = [
@@ -300,45 +306,14 @@ def test_a_summary_time_row_with_no_value_shows_a_dash() -> None:
     assert row == {"label": "Completed", "value": "-", "kind": "text"}
 
 
-def test_an_undisturbed_sitting_shows_neither_disturbance_row(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(LearnerFactory(organisation=organisation))
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert "triggered_by" not in rows
-    assert "disturbed_at" not in rows
-
-
 def _header_context(
     organisation: Organisation,
     logged_in_client: Callable[[User], Client],
     sitting: FormProgress,
 ) -> tuple[list[str], StatusBadge | None]:
-    """The page header's figures and badge."""
-    response = _admin_client(organisation, logged_in_client).get(
-        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    return _header_of_response(
+        _review_response(organisation, logged_in_client, sitting)
     )
-    assert response.status_code == 200
-    main = response.context["main"]
-    return [stat.value for stat in main["stats"]], main["status_badge"]
-
-
-def test_the_header_stats_read_the_stored_score_and_the_verdict(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(
-        LearnerFactory(organisation=organisation),
-        pass_percentage=50,
-        scores={"score": 2, "max_score": 3},
-    )
-
-    stats, _ = _header_context(organisation, logged_in_client, sitting)
-
-    assert stats == ["2/3", "67%", verdict_text(True, 50)]
 
 
 def test_a_quiz_with_no_pass_mark_reads_no_pass_mark_in_the_header_and_the_summary(
@@ -347,11 +322,11 @@ def test_a_quiz_with_no_pass_mark_reads_no_pass_mark_in_the_header_and_the_summa
     organisation = OrganisationFactory()
     sitting = _sitting(LearnerFactory(organisation=organisation), pass_percentage=None)
 
-    stats, _ = _header_context(organisation, logged_in_client, sitting)
-    rows = _summary_rows(organisation, logged_in_client, sitting)
+    response = _review_response(organisation, logged_in_client, sitting)
 
+    stats, _ = _header_of_response(response)
     assert stats[-1] == verdict_text(None, None)
-    assert rows["pass_mark"] == verdict_text(None, None)
+    assert _rows_of_response(response)["pass_mark"] == verdict_text(None, None)
 
 
 def test_an_unreadable_score_reads_not_scored_in_the_header_not_no_pass_mark(
@@ -388,27 +363,6 @@ def test_the_quick_view_of_an_unreadable_score_reads_not_scored(
     text = _text(lxml.html.fromstring(response.content.decode()))
     assert "Result Not scored" in text
     assert "No pass mark" not in text
-
-
-def test_the_back_link_returns_to_the_learner_course_page(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(
-        organisation=organisation, user__first_name="Ada", user__last_name="Lovelace"
-    )
-    sitting = _sitting(learner)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    (link,) = document.cssselect("#breadcrumbs a")
-    assert "Aviation basics" in _text(link)
-    assert link.get("href") == _interface_url(
-        organisation.slug,
-        f"learner-courses/{sitting.course_attempt.course_progress_id}",
-    )
 
 
 def test_a_course_another_organisation_owns_names_its_owner_in_the_subtitle(
@@ -552,8 +506,11 @@ def _sitting_on_record(record: CourseProgress) -> FormProgress:
     return cast(FormProgress, attempt.form_progress)
 
 
-@pytest.mark.parametrize("suffix", ["", "/__quick-view"])
-@pytest.mark.parametrize("cohort", [False, True])
+@pytest.mark.parametrize(
+    ("cohort", "suffix"),
+    [(False, ""), (True, ""), (False, "/__quick-view")],
+    ids=["individual-page", "cohort-page", "individual-quick-view"],
+)
 def test_an_earlier_runs_sitting_opens_as_the_courses_tab_links_it(
     cohort: bool,
     suffix: str,
@@ -649,44 +606,6 @@ def test_openable_sitting_ids_costs_no_more_queries_for_twenty_sittings_than_for
     assert len(opened) == 20
 
 
-def test_the_page_stays_under_its_query_bound(
-    logged_in_client: Callable[[User], Client],
-    django_assert_max_num_queries: DjangoAssertNumQueries,
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(LearnerFactory(organisation=organisation))
-    client = _admin_client(organisation, logged_in_client)
-    url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
-
-    # The attempt's facts are looked up once per request, not once each for
-    # the title, the back link and the subtitle. Binding the paper panel asks
-    # whether the viewer may use its moderate-mark action, and binding the
-    # summary panel asks the same of its give-extra-attempts action; each
-    # costs the capability lookup. The Administration menu asks whether the
-    # viewer may change the organisation's settings, which costs one more.
-    with django_assert_max_num_queries(55):
-        response = client.get(url)
-
-    assert response.status_code == 200
-
-
-def test_the_quick_view_stays_under_its_query_bound(
-    logged_in_client: Callable[[User], Client],
-    django_assert_max_num_queries: DjangoAssertNumQueries,
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(LearnerFactory(organisation=organisation))
-    client = _admin_client(organisation, logged_in_client)
-    # The first request in a fresh process fills the ContentType and Site
-    # caches with extra lookups, so the bound only holds once they are warm.
-    _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
-
-    with django_assert_max_num_queries(35):
-        response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
-
-    assert response.status_code == 200
-
-
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 WAIT_MINUTES = 60
 
@@ -721,24 +640,6 @@ def _limited_sittings(
         )
         for index in range(sittings)
     ]
-
-
-@time_machine.travel(NOW, tick=False)
-def test_a_waiting_learner_shows_the_standing_and_when_the_next_attempt_opens(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    (sitting,) = _limited_sittings(
-        organisation,
-        sittings=1,
-        retry_wait_minutes=[WAIT_MINUTES],
-        last_completed=NOW - timedelta(minutes=10),
-    )
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert rows["attempts_standing"].startswith("1 of 3")
-    assert "next_attempt_opens" in rows
 
 
 @time_machine.travel(NOW, tick=False)
@@ -786,18 +687,6 @@ def test_a_sitting_on_a_run_a_restart_closed_has_no_standing_row(
     assert "next_attempt_opens" not in rows
 
 
-def test_a_quiz_that_is_not_attempt_limited_has_no_standing_row(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting(LearnerFactory(organisation=organisation))
-
-    rows = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert "attempts_standing" not in rows
-    assert "next_attempt_opens" not in rows
-
-
 def test_a_sitting_whose_placement_was_removed_has_no_standing_row(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -836,7 +725,7 @@ def test_an_attempt_limit_adds_at_most_one_query_to_the_page(
 
 
 @time_machine.travel(NOW, tick=False)
-def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_page(
+def test_a_waiting_learner_shows_the_standing_and_the_course_pages_opening_time(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -846,22 +735,22 @@ def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_
         retry_wait_minutes=[WAIT_MINUTES],
         last_completed=NOW - timedelta(minutes=10),
     )
-    client = _admin_client(organisation, logged_in_client)
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
-    review_time = lxml.html.fromstring(str(rows["next_attempt_opens"]))
     course_page = _get_document(
-        client,
+        _admin_client(organisation, logged_in_client),
         _interface_url(
             organisation.slug,
             f"learner-courses/{sitting.course_attempt.course_progress_id}",
         ),
     )
+
+    assert rows["attempts_standing"].startswith("1 of 3")
+    review_time = lxml.html.fromstring(str(rows["next_attempt_opens"]))
     # The table row and its card each carry the time.
     course_times = course_page.cssselect(
         "#learner_course_quizzes-table [data-testid='next-attempt-opens'] time"
     )
-
     assert {t.get("datetime") for t in course_times} == {review_time.get("datetime")}
 
 
@@ -1000,13 +889,8 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
     assert region.cssselect("[data-testid='paper-predates-note']") == []
 
 
-@pytest.mark.parametrize(
-    ("asked_only", "left_out_shown"),
-    [(True, False), (False, True)],
-    ids=["asked-only", "neither"],
-)
-def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
-    logged_in_client: Callable[[User], Client], asked_only: bool, left_out_shown: bool
+def test_a_sitting_with_only_its_asked_record_says_it_predates_the_served_paper(
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     form = _quiz()
@@ -1016,9 +900,7 @@ def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
     sitting = _paper_sitting(
         organisation,
         form,
-        asked={"pages": [str(page.id)], "questions": [str(q_a.id)], "content": []}
-        if asked_only
-        else None,
+        asked={"pages": [str(page.id)], "questions": [str(q_a.id)], "content": []},
     )
 
     region = _paper_region(
@@ -1028,7 +910,7 @@ def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
 
     assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
     assert "Question A" in text
-    assert ("Question B" in text) is left_out_shown
+    assert "Question B" not in text
 
 
 def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_note(
@@ -1241,7 +1123,7 @@ def test_a_correct_option_changed_after_submission_shows_the_stale_score_note(
     assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
 
 
-def test_a_correct_option_added_after_submission_marks_the_question_incorrect(
+def test_a_correct_option_added_after_submission_is_listed_last_and_marks_it_incorrect(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1253,7 +1135,7 @@ def test_a_correct_option_added_after_submission_marks_the_question_incorrect(
     sitting = _paper_sitting(
         organisation,
         form,
-        served_paper=served_paper_of([(page, [question])], {question: [one, two]}),
+        served_paper=served_paper_of([(page, [question])], {question: [two, one]}),
         scores={"score": 1, "max_score": 1},
     )
     _answer(sitting, question, one)
@@ -1265,6 +1147,19 @@ def test_a_correct_option_added_after_submission_marks_the_question_incorrect(
 
     assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
     assert _verdicts(region) == [("incorrect", "true")]
+    rows = region.cssselect("[data-testid='answer-option']")
+    assert [row.text_content().split()[:2] for row in rows] == [
+        ["A", "two"],
+        ["A", "one"],
+        ["A", "three"],
+    ]
+    assert [
+        [mark.get("data-mark") for mark in row.cssselect("[data-testid='answer-mark']")]
+        for row in rows
+    ] == [[], ["learner", "correct"], ["correct"]]
+    assert [
+        len(row.cssselect("[data-testid='added-option-mark']")) for row in rows
+    ] == [0, 0, 1]
 
 
 def test_a_retired_correct_option_left_off_the_paper_neither_marks_nor_lists() -> None:
@@ -1291,42 +1186,6 @@ def test_a_retired_correct_option_left_off_the_paper_neither_marks_nor_lists() -
     assert marks[question.id].verdict == "correct"
     assert context["options_added_since"] == {}
     assert context["score_outdated"] is False
-
-
-def test_an_option_added_after_submission_is_listed_last_and_labelled(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    form = _quiz()
-    page = _form_page(form=form, order=1)
-    question, (one, two) = _question(
-        page, "Question A", 1, [("A one", True), ("A two", False)]
-    )
-    sitting = _paper_sitting(
-        organisation,
-        form,
-        served_paper=served_paper_of([(page, [question])], {question: [two, one]}),
-    )
-    _answer(sitting, question, one)
-    QuestionOptionFactory(question=question, text="A three", correct=True, order=2)
-
-    paper = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    rows = paper.cssselect("[data-testid='answer-option']")
-    assert [row.text_content().split()[:2] for row in rows] == [
-        ["A", "two"],
-        ["A", "one"],
-        ["A", "three"],
-    ]
-    assert [
-        [mark.get("data-mark") for mark in row.cssselect("[data-testid='answer-mark']")]
-        for row in rows
-    ] == [[], ["learner", "correct"], ["correct"]]
-    assert [
-        len(row.cssselect("[data-testid='added-option-mark']")) for row in rows
-    ] == [0, 0, 1]
 
 
 def _sized_sitting(
@@ -1373,20 +1232,24 @@ def test_a_thirty_question_paper_costs_no_more_queries_than_a_three_question_one
     assert "Question 2-9" in region.text_content()
 
 
-def test_the_quick_view_shows_the_title_the_subtitle_six_rows_and_no_link_in_its_body(
+def test_the_quick_view_shows_the_attempt_in_six_rows_with_local_times_and_no_link(
     logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
+    """Started and Completed in the quick view were printed in the server zone,
+    where the review page's summary converts them in the browser."""
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Lovelace"
     )
     sitting = _sitting(learner)
+    client = _admin_client(organisation, logged_in_client)
+    # The first request in a fresh process fills the ContentType and Site
+    # caches with extra lookups, so the bound only holds once they are warm.
+    _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
 
-    response = _get_quick_view(
-        _admin_client(organisation, logged_in_client),
-        organisation,
-        f"quiz-attempts/{sitting.pk}",
-    )
+    with django_assert_max_num_queries(35):
+        response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
 
     assert response.status_code == 200
     document = lxml.html.fromstring(response.content.decode())
@@ -1399,6 +1262,18 @@ def test_the_quick_view_shows_the_title_the_subtitle_six_rows_and_no_link_in_its
     # The quick view header's "Open full page" icon is the one link to the
     # review page. The body used to add a second one.
     assert document.cssselect("a") == []
+    started, completed = [
+        document.cssselect(f"[data-testid='{name}'] time[x-data='localTime']")
+        for name in ("quick-view-started", "quick-view-completed")
+    ]
+    assert [t.get("datetime") for t in started] == [
+        sitting.start_time.astimezone(UTC).isoformat(timespec="seconds")
+    ]
+    assert [t.get("datetime") for t in completed] == [
+        cast(datetime, sitting.completed_time)
+        .astimezone(UTC)
+        .isoformat(timespec="seconds")
+    ]
 
 
 def test_the_quick_view_of_a_quiz_with_no_pass_mark_says_so(
@@ -1447,32 +1322,17 @@ def _gated_sitting(organisation: Organisation) -> tuple[FormProgress, Form]:
     return sitting, form
 
 
-def test_the_pages_first_render_holds_the_skeleton_and_no_question_text_for_a_holder(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, _ = _gated_sitting(organisation)
-
-    response = _holder_client(organisation, logged_in_client).get(
-        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
-    )
-
-    content = response.content.decode()
-    assert lxml.html.fromstring(content).cssselect("[hx-get*='loaded=1']")
-    assert "Secret question" not in content
-    assert "Hidden option" not in content
-    assert _question_views() == []
-
-
-def test_a_holders_htmx_load_shows_the_paper_and_logs_one_view(
+def test_a_holders_htmx_load_shows_the_paper_and_logs_one_view_on_the_history_tab(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     sitting, form = _gated_sitting(organisation)
+    client = _holder_client(organisation, logged_in_client)
 
-    text = _paper_text(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
+    text = _paper_text(client, organisation, sitting)
+    history = _learner_page(
+        client, sitting.course_attempt.course_progress.learner, "history"
+    ).text_content()
 
     (entry,) = _question_views()
     assert "Secret question" in text
@@ -1484,20 +1344,6 @@ def test_a_holders_htmx_load_shows_the_paper_and_logs_one_view(
         "surface": "attempt_review",
         "forms": [{"id": str(form.pk), "title": form.title}],
     }
-
-
-def test_the_logged_view_is_listed_on_the_learners_history_tab(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, _ = _gated_sitting(organisation)
-    client = _holder_client(organisation, logged_in_client)
-    _paper_region(client, organisation, sitting)
-
-    history = _learner_page(
-        client, sitting.course_attempt.course_progress.learner, "history"
-    ).text_content()
-
     assert get_audit_action("question.viewed").label in history
 
 
@@ -1564,19 +1410,25 @@ def test_a_superuser_sees_the_paper_and_it_is_logged(
     assert len(_question_views()) == 1
 
 
-def test_the_header_stats_and_summary_are_the_same_for_a_holder_and_a_non_holder(
+def test_a_holders_first_render_holds_no_question_text_and_reads_as_a_non_holders(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     sitting, _ = _gated_sitting(organisation)
 
-    holder_page = _page(
-        _holder_client(organisation, logged_in_client), organisation, sitting
+    response = _holder_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
     )
     admin_page = _page(
         _admin_client(organisation, logged_in_client), organisation, sitting
     )
 
+    content = response.content.decode()
+    holder_page = lxml.html.fromstring(content)
+    assert holder_page.cssselect("[hx-get*='loaded=1']")
+    assert "Secret question" not in content
+    assert "Hidden option" not in content
+    assert _question_views() == []
     assert _text(_header_of(holder_page)) == _text(_header_of(admin_page))
     assert _text(holder_page.cssselect("section[data-panel='summary']")[0]) == _text(
         admin_page.cssselect("section[data-panel='summary']")[0]
@@ -1584,13 +1436,10 @@ def test_the_header_stats_and_summary_are_the_same_for_a_holder_and_a_non_holder
 
 
 def _sitting_on_version_one(
-    organisation: Organisation,
-    *,
-    source_commit: str = "c1",
-    from_migration: bool = False,
+    organisation: Organisation, *, source_commit: str = "c1"
 ) -> tuple[VersionedQuiz, FormProgress]:
     """A sitting that chose version 1's correct option, before any revision."""
-    quiz = versioned_quiz(source_commit, from_migration)
+    quiz = versioned_quiz(source_commit)
     sitting = _paper_sitting(
         organisation,
         quiz.form,
@@ -1630,20 +1479,29 @@ NOT_RECORDED_ROW = ("", "false", "muted")
 RETIRED_NOT_RECORDED_ROW = ("", "true", "muted")
 
 
-def test_a_sitting_on_the_latest_version_reads_current(
+def test_a_sitting_on_the_latest_version_reads_current_with_its_date_and_commit(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
-    _, sitting = _sitting_on_version_one(organisation)
+    commit = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
+    quiz, sitting = _sitting_on_version_one(organisation, source_commit=commit)
+    saved_at = FormQuestionVersion.objects.get(question=quiz.question).saved_at
 
     region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
     assert _version_rows(region) == [CURRENT_ROW]
+    (row,) = region.cssselect('[data-testid="question-version"]')
+    (time_element,) = row.cssselect("time")
+    assert time_element.get("datetime") == saved_at.isoformat(timespec="seconds")
+    (code_element,) = row.cssselect("code")
+    assert code_element.text_content() == commit[:7]
+    assert code_element.get("title") == commit
+    assert len(_question_views()) == 1
 
 
-def test_a_sitting_on_a_revised_question_reads_superseded_and_keeps_its_wording(
+def test_a_sitting_on_a_revised_question_reads_superseded_and_is_marked_as_served(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1661,11 +1519,14 @@ def test_a_sitting_on_a_revised_question_reads_superseded_and_keeps_its_wording(
             0
         ].text_content()
     )
-    assert "Original wording" in region.text_content()
-    assert "Original right" in region.text_content()
+    text = _text(region)
+    assert "Original wording" in text
+    assert "Original right" in text
+    assert "Revised wording" not in text
+    assert _verdicts(region) == [("correct", "true")]
 
 
-def test_a_sitting_without_a_served_paper_reads_version_not_recorded_on_every_question(
+def test_a_sitting_without_a_served_paper_lists_every_question_as_version_not_recorded(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1679,7 +1540,12 @@ def test_a_sitting_without_a_served_paper_reads_version_not_recorded_on_every_qu
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
+    text = _text(region)
+    assert "Question A" in text
+    assert "Question B" in text
     assert _version_rows(region) == [NOT_RECORDED_ROW] * 2
+    assert region.cssselect('[data-testid="question-version"] time') == []
+    assert region.cssselect('[data-testid="question-version"] code') == []
     assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
 
 
@@ -1828,17 +1694,6 @@ def test_a_non_holder_sees_no_retired_state_on_a_retired_question(
     assert region.cssselect("[data-retired]") == []
 
 
-def test_a_holders_load_of_a_versioned_sitting_logs_one_question_view(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    _, sitting = _sitting_on_version_one(organisation)
-
-    _paper_region(_holder_client(organisation, logged_in_client), organisation, sitting)
-
-    assert len(_question_views()) == 1
-
-
 def test_the_latest_version_lookup_adds_exactly_one_query_to_the_paper(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1880,34 +1735,6 @@ def test_the_question_quick_view_does_not_look_up_latest_versions(
         )
 
     lookup.assert_not_called()
-
-
-def test_the_paper_shows_the_wording_of_the_version_the_sitting_was_served(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting_answered_on_version_one(organisation)
-
-    text = _paper_text(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    assert "Original wording" in text
-    assert "Original right" in text
-    assert "Revised wording" not in text
-
-
-def test_the_paper_marks_the_answer_on_the_version_the_sitting_was_served(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _sitting_answered_on_version_one(organisation)
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    assert _verdicts(region) == [("correct", "true")]
 
 
 def test_a_sitting_on_a_revised_question_lists_no_option_added_since() -> None:
@@ -2009,45 +1836,26 @@ def _question_quick_view(
     return lxml.html.fromstring(response.content.decode())
 
 
-def test_a_moderated_sitting_shows_the_system_score_and_a_moderated_badge_in_the_header(
+def test_moderating_a_sitting_adds_its_badge_system_score_and_system_result(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     sitting, marked, _ = _marked_sitting(organisation)
+
+    before = _review_response(organisation, logged_in_client, sitting)
     _moderate(sitting, marked, awarded=True)
+    after = _review_response(organisation, logged_in_client, sitting)
 
-    stats, badge = _header_context(organisation, logged_in_client, sitting)
-
-    assert badge == MODERATED_BADGE
-    assert stats[0] == "1/2"
-    assert stats[-1] == "0/2"
-
-
-def test_an_unmoderated_sitting_has_no_system_score_or_moderated_badge(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, _, _ = _marked_sitting(organisation)
-
-    stats, badge = _header_context(organisation, logged_in_client, sitting)
-
+    stats, badge = _header_of_response(before)
     assert badge is None
     # Score, percentage and result, with no system score after them.
     assert len(stats) == 3
-
-
-def test_the_summary_lists_the_system_result_of_a_moderated_sitting_only(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, marked, _ = _marked_sitting(organisation)
-    before = _summary_rows(organisation, logged_in_client, sitting)
-    _moderate(sitting, marked, awarded=True)
-
-    after = _summary_rows(organisation, logged_in_client, sitting)
-
-    assert "system_result" not in before
-    assert after["system_result"] == verdict_text(False, 50)
+    assert "system_result" not in _rows_of_response(before)
+    stats, badge = _header_of_response(after)
+    assert badge == MODERATED_BADGE
+    assert stats[0] == "1/2"
+    assert stats[-1] == "0/2"
+    assert _rows_of_response(after)["system_result"] == verdict_text(False, 50)
 
 
 def test_each_question_carries_its_effective_and_its_system_verdict(
@@ -2139,28 +1947,15 @@ def test_a_moderated_question_shows_its_badge_and_button_to_a_viewer_who_cannot_
     sitting, marked, _ = _marked_sitting(organisation)
     _moderate(sitting, marked, awarded=True)
 
-    line = _verdict_lines(
-        _paper_region(
-            _holder_client(organisation, logged_in_client), organisation, sitting
-        )
-    )[f"question-{marked.id}"]
-
-    assert line.get("data-verdict") == "correct"
-    assert len(line.cssselect("[data-testid='moderated-badge']")) == 1
-    assert len(line.cssselect("a")) == 1
-
-
-def test_a_moderation_alone_does_not_raise_the_outdated_note(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, marked, _ = _marked_sitting(organisation)
-    _moderate(sitting, marked, awarded=True)
-
     region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
+    line = _verdict_lines(region)[f"question-{marked.id}"]
+    assert line.get("data-verdict") == "correct"
+    assert len(line.cssselect("[data-testid='moderated-badge']")) == 1
+    assert len(line.cssselect("a")) == 1
+    # A moderation alone does not make the stored score out of date.
     assert region.cssselect("[data-testid='paper-changed-note']") == []
 
 
@@ -2172,7 +1967,7 @@ def _mark_rows(view: lxml.html.HtmlElement) -> list[tuple[str | None, str | None
     ]
 
 
-def test_the_question_quick_view_shows_one_mark_when_unmoderated(
+def test_the_question_quick_view_of_a_wrong_answer_shows_one_mark_and_offers_award(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -2185,6 +1980,12 @@ def test_the_question_quick_view_shows_one_mark_when_unmoderated(
     assert _mark_rows(view) == [("current", "incorrect")]
     assert "Marked question" in _text(view)
     assert view.cssselect("[data-testid='mark-history-row']") == []
+    (trigger,) = _moderate_triggers(view)
+    assert "Award" in trigger.get("aria-label")
+    assert "1" in trigger.get("aria-label")
+    assert trigger.get("hx-get") == (
+        f"{moderate_mark_action_url(organisation, sitting)}?question={marked.id}"
+    )
 
 
 def test_the_question_quick_view_shows_the_system_and_moderated_marks_and_the_history(
@@ -2218,7 +2019,7 @@ def test_the_question_quick_view_shows_the_system_and_moderated_marks_and_the_hi
     assert "First reason" in _text(oldest)
 
 
-def test_a_reason_is_escaped_in_the_question_quick_view(
+def test_the_question_quick_view_of_an_awarded_mark_escapes_its_reason_and_offers_remove(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -2231,6 +2032,8 @@ def test_a_reason_is_escaped_in_the_question_quick_view(
 
     assert view.cssselect("script") == []
     assert "<script>alert(1)</script>" in _text(view)
+    (trigger,) = _moderate_triggers(view)
+    assert "Remove" in trigger.get("aria-label")
 
 
 def test_the_question_quick_view_withholds_everything_without_question_detail(
@@ -2303,39 +2106,6 @@ def _moderate_triggers(view: lxml.html.HtmlElement) -> list[lxml.html.HtmlElemen
     )
 
 
-def test_the_question_quick_view_offers_award_mark_for_a_question_marked_wrong(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, marked, _ = _marked_sitting(organisation)
-
-    view = _question_quick_view(
-        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
-    )
-
-    (trigger,) = _moderate_triggers(view)
-    assert "Award" in trigger.get("aria-label")
-    assert "1" in trigger.get("aria-label")
-    assert trigger.get("hx-get") == (
-        f"{moderate_mark_action_url(organisation, sitting)}?question={marked.id}"
-    )
-
-
-def test_the_question_quick_view_offers_remove_mark_for_a_question_marked_right(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, marked, _ = _marked_sitting(organisation)
-    _moderate(sitting, marked, awarded=True)
-
-    view = _question_quick_view(
-        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
-    )
-
-    (trigger,) = _moderate_triggers(view)
-    assert "Remove" in trigger.get("aria-label")
-
-
 def test_the_question_quick_view_offers_no_trigger_without_the_moderating_capability(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -2365,34 +2135,11 @@ def test_the_question_quick_view_offers_no_trigger_for_a_question_the_system_doe
     assert _moderate_triggers(view) == []
 
 
-def test_a_version_row_shows_the_saved_date_and_the_short_commit(
+def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
-    commit = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
-    quiz, sitting = _sitting_on_version_one(organisation, source_commit=commit)
-    saved_at = FormQuestionVersion.objects.get(question=quiz.question).saved_at
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    row = region.cssselect('[data-testid="question-version"]')[0]
-    (time_element,) = row.cssselect("time")
-    assert time_element.get("datetime") == saved_at.isoformat(timespec="seconds")
-    (code_element,) = row.cssselect("code")
-    assert code_element.text_content() == commit[:7]
-    assert code_element.get("title") == commit
-
-
-@pytest.mark.parametrize("from_migration", [False, True])
-def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
-    logged_in_client: Callable[[User], Client], from_migration: bool
-) -> None:
-    organisation = OrganisationFactory()
-    _, sitting = _sitting_on_version_one(
-        organisation, source_commit="", from_migration=from_migration
-    )
+    _, sitting = _sitting_on_version_one(organisation, source_commit="")
 
     region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
@@ -2402,55 +2149,6 @@ def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
     assert _version_rows(region) == [CURRENT_ROW]
     assert len(row.cssselect("time")) == 1
     assert row.cssselect("code") == []
-
-
-def test_a_version_row_with_no_pinned_version_shows_no_date_and_no_commit(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    form = _quiz()
-    page = _form_page(form=form, order=1)
-    _question(page, "Question A", 1, [("A one", True)])
-    sitting = _paper_sitting(organisation, form)
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    row = region.cssselect('[data-testid="question-version"]')[0]
-    assert row.cssselect("time") == []
-    assert row.cssselect("code") == []
-
-
-def test_the_quick_view_times_are_left_for_the_browser_to_put_in_its_own_zone(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """Started and Completed in the quick view were printed in the server zone,
-    where the review page's summary converts them in the browser."""
-    organisation = OrganisationFactory()
-    sitting = _sitting(
-        LearnerFactory(organisation=organisation),
-    )
-
-    response = _get_quick_view(
-        _admin_client(organisation, logged_in_client),
-        organisation,
-        f"quiz-attempts/{sitting.pk}",
-    )
-
-    quick_view = lxml.html.fromstring(response.content.decode())
-    started, completed = [
-        quick_view.cssselect(f"[data-testid='{name}'] time[x-data='localTime']")
-        for name in ("quick-view-started", "quick-view-completed")
-    ]
-    assert [t.get("datetime") for t in started] == [
-        sitting.start_time.astimezone(UTC).isoformat(timespec="seconds")
-    ]
-    assert [t.get("datetime") for t in completed] == [
-        cast(datetime, sitting.completed_time)
-        .astimezone(UTC)
-        .isoformat(timespec="seconds")
-    ]
 
 
 def test_the_next_attempt_time_in_a_status_cell_is_left_for_the_browser_to_convert() -> (

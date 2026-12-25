@@ -170,11 +170,12 @@ def _table_rows(region: lxml.html.HtmlElement) -> list[list[str]]:
     ]
 
 
-def test_the_heading_is_the_course_and_the_subtitle_names_the_learner_and_registration(
+def test_the_page_of_an_untouched_individual_record_is_headed_and_shows_only_what_it_has(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
+    learner = _learner(organisation)
+    record = _record(learner)
 
     document = _page(
         _admin_client(organisation, logged_in_client), organisation, record
@@ -184,6 +185,23 @@ def test_the_heading_is_the_course_and_the_subtitle_names_the_learner_and_regist
     assert _text(document.cssselect("#instance-title")[0]) == "Aviation basics"
     assert "Ada Lovelace" in header
     assert "Individual" in header
+    (link,) = document.cssselect("#breadcrumbs a")
+    assert "Ada Lovelace" in _text(link)
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+    )
+    assert LearnerCourseQuizTable.empty_message in _text(
+        _panel(document, "learner_course_quizzes-table")
+    )
+    (main,) = document.cssselect("main")
+    assert main.cssselect("[data-testid=course-run]") == []
+    assert main.cssselect("[data-testid=earlier-run-badge]") == []
+    assert main.cssselect("[data-testid=paused-badge]") == []
+    (actions,) = document.cssselect(f"#{DEADLINES_REGION}-actions")
+    assert actions.get("hx-swap-oob") is None
+    assert _offers_extend(actions)
+    assert document.cssselect("section[data-panel='auto_exits']") == []
+    assert document.cssselect("section[data-panel='form_answers']") == []
 
 
 def test_a_cohort_registration_names_the_cohort_in_the_subtitle(
@@ -213,24 +231,6 @@ def test_a_cohort_registration_names_the_cohort_in_the_subtitle(
     assert "Group A" in header
 
 
-def test_the_back_link_returns_to_the_learners_courses_tab(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    learner = _learner(organisation)
-    record = _record(learner)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    (link,) = document.cssselect("#breadcrumbs a")
-    assert "Ada Lovelace" in _text(link)
-    assert link.get("href") == _interface_url(
-        organisation.slug, f"learners/{learner.pk}/__tabs/courses"
-    )
-
-
 def test_the_figures_panel_shows_the_badges_and_the_four_figures(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -257,7 +257,7 @@ def test_the_figures_panel_shows_the_badges_and_the_four_figures(
     ]
 
 
-def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
+def test_a_quiz_row_sums_up_its_attempts_which_are_child_rows_oldest_first(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -270,11 +270,15 @@ def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    quiz_row, *rows = _table_rows(_panel(document, "learner_course_quizzes-table"))
     assert quiz_row[-7] == "Safety quiz"
     assert quiz_row[-6:-4] == ["2", "75%"]
     assert quiz_row[-4].startswith("50% · ")
     assert quiz_row[-3:-1] == ["60%", "Failed"]
+    assert [(row[-7], row[-4].split(" · ")[0], row[-2]) for row in rows] == [
+        ("Attempt 1", "75% (3/4)", "Passed"),
+        ("Attempt 2", "50% (2/4)", "Failed"),
+    ]
 
 
 def _capped_quiz_with_two_failed_sittings(
@@ -335,7 +339,7 @@ def _card_attempt_values(
 
 
 @time_machine.travel(NOW, tick=False)
-def test_the_attempts_cell_of_a_spent_quiz_shows_the_badge_and_no_left_line(
+def test_spent_and_waiting_quizzes_show_their_standing_in_rows_and_cards(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -345,73 +349,28 @@ def test_the_attempts_cell_of_a_spent_quiz_shows_the_badge_and_no_left_line(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    cell = _quiz_row_cell(
-        _panel(document, "learner_course_quizzes-table"), "Spent quiz"
-    )
-    assert _attempts_count(cell).startswith("3 of 3")
-    assert cell.cssselect("[data-tone]")
-    assert cell.cssselect("[data-testid=next-attempt-opens]") == []
-
-
-@time_machine.travel(NOW, tick=False)
-def test_the_attempts_cell_of_a_waiting_quiz_shows_left_and_when_the_next_attempt_opens(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    cell = _quiz_row_cell(
-        _panel(document, "learner_course_quizzes-table"), "Waiting quiz"
-    )
-    (opens,) = cell.cssselect("time")
-    assert _attempts_count(cell).startswith("1 of 3")
-    assert cell.cssselect("[data-testid=next-attempt-opens] time") == [opens]
+    region = _panel(document, "learner_course_quizzes-table")
+    spent_cell = _quiz_row_cell(region, "Spent quiz")
+    assert _attempts_count(spent_cell).startswith("3 of 3")
+    assert spent_cell.cssselect("[data-tone]")
+    assert spent_cell.cssselect("[data-testid=next-attempt-opens]") == []
+    waiting_cell = _quiz_row_cell(region, "Waiting quiz")
+    (opens,) = waiting_cell.cssselect("time")
+    assert _attempts_count(waiting_cell).startswith("1 of 3")
+    assert waiting_cell.cssselect("[data-testid=next-attempt-opens] time") == [opens]
     assert (
         opens.get("datetime")
         == (NOW + timedelta(minutes=WAIT_MINUTES - 10)).isoformat()
     )
-
-
-@time_machine.travel(NOW, tick=False)
-def test_the_quiz_cards_show_the_spent_badge_and_the_waiting_line(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_quizzes-table")
+    for cell in (spent_cell, waiting_cell):
+        assert " - " not in _text(cell)
+        assert "\u2014" not in _text(cell)
     values = _card_attempt_values(region)
-    (spent,) = [v for v in values if _attempts_count(v).startswith("3 of 3")]
-    (waiting,) = [v for v in values if _attempts_count(v).startswith("1 of 3")]
-    assert spent.cssselect("[data-tone]")
-    assert spent.cssselect("[data-testid=next-attempt-opens]") == []
-    assert waiting.cssselect("[data-testid=next-attempt-opens] time")
-
-
-@time_machine.travel(NOW, tick=False)
-def test_the_attempts_values_are_never_joined_with_a_dash(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_quizzes-table")
-    for title in ("Spent quiz", "Waiting quiz"):
-        text = _text(_quiz_row_cell(region, title))
-        assert " - " not in text
-        assert "\u2014" not in text
+    (spent_card,) = [v for v in values if _attempts_count(v).startswith("3 of 3")]
+    (waiting_card,) = [v for v in values if _attempts_count(v).startswith("1 of 3")]
+    assert spent_card.cssselect("[data-tone]")
+    assert spent_card.cssselect("[data-testid=next-attempt-opens]") == []
+    assert waiting_card.cssselect("[data-testid=next-attempt-opens] time")
 
 
 def _quiz_result(attempt_status: AttemptDecision | None) -> QuizResult:
@@ -437,14 +396,18 @@ def test_a_capped_quiz_row_reads_used_of_the_cap() -> None:
     assert row.attempt_status_lines.first_line.startswith("2 of 3")
 
 
-def test_a_quiz_that_is_not_attempt_limited_row_reads_the_plain_count() -> None:
+def test_a_quiz_that_is_not_attempt_limited_row_reads_the_plain_count_and_offers_none() -> (
+    None
+):
     row = _quiz_row(_quiz_result(None), {})
 
     assert row.attempt_status_lines is not None
     assert row.attempt_status_lines.first_line == "2"
+    assert [child.give_placement_id for child in row.children] == []
+    assert row.give_placement_id is None
 
 
-def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
+def test_a_capped_quiz_shows_used_of_the_cap_on_its_row_and_card_only(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -454,32 +417,15 @@ def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    region = _panel(document, "learner_course_quizzes-table")
+    quiz_row, attempt_row = _table_rows(region)[:2]
     assert quiz_row[-6].startswith("2 of 3")
+    assert attempt_row[-6] == ""
+    (term,) = [dt for dt in region.cssselect("dl dt") if _text(dt) == "Attempts"]
+    assert "2 of 3" in _text(term.getnext())
 
 
-def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
-    ExtraAttemptEntryFactory(
-        course_progress=record,
-        collection_item=collection_item_for(
-            record.course, Form.objects.get(title="Safety quiz")
-        ),
-        count=1,
-    )
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6].startswith("2 of 3")
-
-
-def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
+def test_a_quiz_with_no_cap_shows_the_plain_count_and_offers_no_extra_attempts(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -491,75 +437,10 @@ def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
     assert quiz_row[-6] == "2"
+    assert _give_buttons(document) == []
 
 
-def test_the_quiz_card_labels_the_attempts_with_used_of_the_cap(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 3)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_quizzes-table")
-    (term,) = [dt for dt in region.cssselect("dl dt") if _text(dt) == "Attempts"]
-    assert "2 of 3" in _text(term.getnext())
-
-
-def test_an_attempt_rows_attempts_cell_is_empty(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 3)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    attempt_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[1]
-    assert attempt_row[-6] == ""
-
-
-def test_a_quizs_attempts_are_child_rows_oldest_first_with_their_marks(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    quiz = _quiz_in(record.course, "Safety quiz", 60)
-    _sit(record, quiz, 3, days_ago=2)
-    _sit(record, quiz, 2, days_ago=1)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    rows = _table_rows(_panel(document, "learner_course_quizzes-table"))[1:]
-    assert [(row[-7], row[-4].split(" · ")[0], row[-2]) for row in rows] == [
-        ("Attempt 1", "75% (3/4)", "Passed"),
-        ("Attempt 2", "50% (2/4)", "Failed"),
-    ]
-
-
-def test_the_quiz_table_starts_with_every_quiz_collapsed(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_quizzes-table")
-    (toggle,) = region.cssselect("table button[aria-controls]")
-    assert toggle.get("aria-label") == "Safety quiz"
-    assert region.cssselect("[data-child-rows-collapsed] table")
-
-
-def test_an_attempt_row_opens_the_attempt_in_the_quick_view(
+def test_a_sat_quiz_is_listed_collapsed_and_its_attempt_opens_in_the_quick_view(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -570,12 +451,20 @@ def test_an_attempt_row_opens_the_attempt_in_the_quick_view(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
+    region = _panel(document, "learner_course_quizzes-table")
+    (toggle,) = region.cssselect("table button[aria-controls]")
+    assert toggle.get("aria-label") == "Safety quiz"
+    assert region.cssselect("[data-child-rows-collapsed] table")
     attempt_url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
     (trigger,) = document.cssselect("table a[aria-label='Attempt 1 of Safety quiz']")
     assert (trigger.get("href"), trigger_url(trigger)) == (
         attempt_url,
         f"{attempt_url}/__quick-view",
     )
+    assert region.cssselect("[data-testid=moderated-badge]") == []
+    assert region.cssselect("[data-testid=system-score]") == []
+    assert document.cssselect("section[data-panel='learning_time']") == []
+    assert document.cssselect("[data-testid=figures-learning-time]") == []
 
 
 def test_a_quiz_whose_latest_attempt_failed_is_listed_first(
@@ -630,21 +519,6 @@ def test_the_quiz_table_footer_counts_quizzes_not_attempts(
     assert "2 quizzes" in _text(_panel(document, "learner_course_quizzes-table"))
 
 
-def test_a_course_with_no_attempts_says_so_in_the_quiz_table(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert LearnerCourseQuizTable.empty_message in _text(
-        _panel(document, "learner_course_quizzes-table")
-    )
-
-
 def test_completed_items_are_listed_newest_first(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -694,6 +568,7 @@ def test_the_quick_view_shows_the_course_the_learner_and_no_link_in_its_body(
         assert value in _text(row)
     # The action triggers are the body's only anchors: none opens the page.
     assert body.cssselect("a:not([aria-haspopup='dialog'])") == []
+    assert body.cssselect("[data-testid=quick-view-learning-time]") == []
 
 
 def test_a_record_of_a_learner_in_another_organisation_is_a_404(
@@ -770,9 +645,10 @@ def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
 
 
 @pytest.mark.parametrize("cohort", [False, True])
-def test_an_earlier_runs_page_shows_that_runs_attempt_and_opens_it(
+def test_an_earlier_runs_page_names_its_run_and_opens_that_runs_attempt(
     logged_in_client: Callable[[User], Client], cohort: bool
 ) -> None:
+    """An earlier run's page used to look the same as the current run's."""
     course = CourseFactory(title="Algebra")
     quiz = _quiz_in(course, "Unit quiz")
     earlier = earlier_run_record(cohort=cohort, course=course)
@@ -786,9 +662,14 @@ def test_an_earlier_runs_page_shows_that_runs_attempt_and_opens_it(
     attempt_url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
     (trigger,) = document.cssselect("table a[aria-label='Attempt 1 of Unit quiz']")
     assert trigger.get("href") == attempt_url
+    (main,) = document.cssselect("main")
+    assert main.cssselect("[data-testid=earlier-run-badge]")
+    assert [
+        el.get("data-run") for el in main.cssselect("[data-testid=course-run]")
+    ] == ["1"]
 
 
-def test_the_current_runs_page_after_a_restart_leaves_out_the_earlier_runs_attempts(
+def test_the_current_run_after_a_restart_names_its_run_and_holds_no_earlier_attempts(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     course = CourseFactory(title="Algebra")
@@ -805,60 +686,10 @@ def test_the_current_runs_page_after_a_restart_leaves_out_the_earlier_runs_attem
     )
 
     assert not document.cssselect("table a[aria-label='Attempt 1 of Unit quiz']")
-
-
-def test_an_earlier_runs_page_names_its_run_and_carries_the_earlier_run_badge(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """An earlier run's page used to look the same as the current run's."""
-    course = CourseFactory(title="Algebra")
-    earlier = earlier_run_record(cohort=False, course=course)
-    organisation = earlier.learner.organisation
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, earlier
-    )
-
-    (main,) = document.cssselect("main")
-    assert main.cssselect("[data-testid=earlier-run-badge]")
-    assert [
-        el.get("data-run") for el in main.cssselect("[data-testid=course-run]")
-    ] == ["1"]
-
-
-def test_the_current_run_after_a_restart_names_its_run_without_the_earlier_run_badge(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    course = CourseFactory(title="Algebra")
-    earlier = earlier_run_record(cohort=False, course=course)
-    organisation = earlier.learner.organisation
-    current = CourseProgress.objects.exclude(pk=earlier.pk).get(
-        learner=earlier.learner, course=course
-    )
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, current
-    )
-
     (main,) = document.cssselect("main")
     assert [
         el.get("data-run") for el in main.cssselect("[data-testid=course-run]")
     ] == ["2"]
-    assert main.cssselect("[data-testid=earlier-run-badge]") == []
-
-
-def test_a_single_run_page_shows_no_run_text_and_no_earlier_run_badge(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    (main,) = document.cssselect("main")
-    assert main.cssselect("[data-testid=course-run]") == []
     assert main.cssselect("[data-testid=earlier-run-badge]") == []
 
 
@@ -882,7 +713,7 @@ def _recording_record(learner: Learner) -> tuple[CourseProgress, Form]:
     return record, quiz
 
 
-def test_the_learning_time_panel_lists_each_topic_in_course_order(
+def test_recorded_learning_time_shows_in_the_figures_and_topic_by_topic(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -898,6 +729,23 @@ def test_the_learning_time_panel_lists_each_topic_in_course_order(
         ["Drag", "Not recorded", "None"],
     ]
     assert "2 items" in _text(region)
+    assert region.cssselect("tbody [data-testid='part-chip']") == []
+    assert [
+        section.get("data-panel")
+        for section in document.cssselect("main section[data-panel]")
+    ][:7] == [
+        "figures",
+        "registration",
+        "pause",
+        "deadlines",
+        "extensions",
+        "learning_time",
+        "quizzes",
+    ]
+    (figures,) = document.cssselect("section[data-panel='figures']")
+    (value,) = figures.cssselect("[data-testid=figures-learning-time] dd")
+    assert "5 minutes" in _text(value)
+    assert "30 minutes" in _text(value)
 
 
 def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
@@ -977,60 +825,6 @@ def test_a_part_with_no_recorded_topic_time_keeps_its_place_in_course_order(
     ]
 
 
-def test_a_course_without_part_minimums_shows_topic_rows_only(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record, _quiz = _recording_record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_learning_time-table")
-    assert region.cssselect("tbody [data-testid='part-chip']") == []
-
-
-def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record, _quiz = _recording_record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert [
-        section.get("data-panel")
-        for section in document.cssselect("main section[data-panel]")
-    ][:7] == [
-        "figures",
-        "registration",
-        "pause",
-        "deadlines",
-        "extensions",
-        "learning_time",
-        "quizzes",
-    ]
-
-
-def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record, _quiz = _recording_record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    (figures,) = document.cssselect("section[data-panel='figures']")
-    (value,) = figures.cssselect("[data-testid=figures-learning-time] dd")
-    assert "5 minutes" in _text(value)
-    assert "30 minutes" in _text(value)
-
-
 def test_the_figures_name_the_last_completed_item(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1067,26 +861,6 @@ def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(
     (value,) = body.cssselect("[data-testid=quick-view-learning-time] dd")
     assert "5 minutes" in _text(value)
     assert "30 minutes" in _text(value)
-
-
-def test_a_course_that_records_no_learning_time_shows_none_of_it(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
-    client = _admin_client(organisation, logged_in_client)
-
-    document = _page(client, organisation, record)
-    quick_view = lxml.html.fromstring(
-        _get_quick_view(
-            client, organisation, f"learner-courses/{record.pk}"
-        ).content.decode()
-    )
-
-    assert document.cssselect("section[data-panel='learning_time']") == []
-    assert document.cssselect("[data-testid=figures-learning-time]") == []
-    assert quick_view.cssselect("[data-testid=quick-view-learning-time]") == []
 
 
 def _moderated_sitting(record: CourseProgress, quiz: Form) -> FormProgress:
@@ -1156,22 +930,6 @@ def test_a_moderated_quiz_and_attempt_show_the_effective_result_and_a_moderated_
         assert latest.cssselect("[data-testid=moderated-badge]")
         (system_score,) = latest.cssselect("[data-testid=system-score]")
         assert system in _text(system_score)
-
-
-def test_an_unmoderated_quiz_and_attempt_show_no_moderated_badge(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, "learner_course_quizzes-table")
-    assert region.cssselect("[data-testid=moderated-badge]") == []
-    assert region.cssselect("[data-testid=system-score]") == []
 
 
 def test_the_attempt_quick_view_shows_the_effective_result_and_a_moderated_badge(
@@ -1247,26 +1005,7 @@ def test_a_failed_capped_quiz_row_offers_extra_attempts_named_for_the_quiz(
     assert [card.get("aria-label") for card in _card_give_buttons(document)] == [
         "Give extra attempts at Safety quiz"
     ]
-
-
-def test_an_attempt_row_offers_no_extra_attempts() -> None:
-    row = _quiz_row(_quiz_result(None), {})
-
-    assert [child.give_placement_id for child in row.children] == []
-    assert row.give_placement_id is None
-
-
-def test_a_quiz_that_does_not_limit_attempts_offers_no_extra_attempts(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, None)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert _give_buttons(document) == []
+    assert document.cssselect("section[data-panel='extra_attempts']") == []
 
 
 def test_a_passed_quiz_offers_no_extra_attempts(
@@ -1285,7 +1024,7 @@ def test_a_passed_quiz_offers_no_extra_attempts(
     assert _give_buttons(document) == []
 
 
-def test_an_earlier_run_offers_no_extra_attempts(
+def test_an_earlier_run_lists_its_extra_attempts_and_offers_no_give_or_revoke(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     course = CourseFactory(title="Algebra")
@@ -1294,6 +1033,7 @@ def test_an_earlier_run_offers_no_extra_attempts(
     earlier = earlier_run_record(cohort=False, course=course)
     _sit(earlier, quiz, 0)
     _sit(earlier, quiz, 0)
+    _give(earlier, "Unit quiz", count=2, reason="Before the restart")
     organisation = earlier.learner.organisation
 
     document = _page(
@@ -1301,10 +1041,15 @@ def test_an_earlier_run_offers_no_extra_attempts(
     )
 
     assert _table_rows(_panel(document, "learner_course_quizzes-table")) != []
+    rows = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
+    assert [row[0] for row in rows] == ["Unit quiz", ExtraAttemptEntry.Kind.GIVEN.label]
+    assert rows[0][2] == "2"
+    assert "Before the restart" in rows[1][-2]
     assert _give_buttons(document) == []
+    assert _revoke_buttons(document) == []
 
 
-def test_the_learners_own_run_offers_no_extra_attempts(
+def test_the_learners_own_run_offers_no_give_or_revoke_button(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1316,10 +1061,12 @@ def test_the_learners_own_run_offers_no_extra_attempts(
     Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
     _sit(record, quiz, 0)
     _sit(record, quiz, 0)
+    _give(record, "Safety quiz", count=2)
 
     document = _page(logged_in_client(viewer), organisation, record)
 
     assert _give_buttons(document) == []
+    assert _revoke_buttons(document) == []
 
 
 def test_a_viewer_without_the_capability_sees_no_extra_attempts_button(
@@ -1428,36 +1175,34 @@ def _give(
     return entry
 
 
-def test_the_extra_attempts_panel_is_hidden_with_no_entries_and_shown_with_one(
+def test_one_extra_attempt_raises_the_count_and_adds_its_panel_after_quiz_results(
     logged_in_client: Callable[[User], Client],
 ) -> None:
+    """On a phone the quiz card showed an empty Details row and a labelled
+    Actions row holding Revoke, and each entry card showed "-" for Extra
+    attempts and Unused plus an empty Actions row."""
     organisation = OrganisationFactory()
     record = _capped_quiz_with_two_failed_sittings(organisation, 2)
-    client = _admin_client(organisation, logged_in_client)
-
-    before = _page(client, organisation, record)
-    _give(record, "Safety quiz")
-    after = _page(client, organisation, record)
-
-    assert before.cssselect("section[data-panel='extra_attempts']") == []
-    assert len(after.cssselect("section[data-panel='extra_attempts']")) == 1
-
-
-def test_the_extra_attempts_panel_sits_straight_after_quiz_results(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
-    _give(record, "Safety quiz")
+    _give(record, "Safety quiz", reason="Power cut")
 
     document = _page(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-6].startswith("2 of 3")
     assert [
         section.get("data-panel")
         for section in document.cssselect("main section[data-panel]")
     ][-3:] == ["quizzes", "extra_attempts", "completed"]
+    region = _panel(document, EXTRA_ATTEMPTS_TABLE)
+    quiz_card, entry_card = region.cssselect("li.panel-data-table-card")
+    assert len(quiz_card.cssselect("dt")) == 2
+    assert entry_card.cssselect("dt") == []
+    (button,) = quiz_card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
+    assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
+    assert "Grace Hopper" in _text(entry_card)
+    assert "Power cut" in _text(entry_card)
 
 
 def test_the_extra_attempts_panel_has_one_row_per_placement_with_its_entries_newest_first(
@@ -1516,47 +1261,6 @@ def test_a_give_that_let_them_start_now_says_so_and_one_that_did_not_does_not(
     assert kept.cssselect("[data-testid=waived-wait]") == []
 
 
-def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    course = CourseFactory(title="Algebra")
-    quiz = _quiz_in(course, "Unit quiz")
-    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
-    earlier = earlier_run_record(cohort=False, course=course)
-    _sit(earlier, quiz, 0)
-    _give(earlier, "Unit quiz", reason="Before the restart")
-    organisation = earlier.learner.organisation
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, earlier
-    )
-
-    rows = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
-    assert [row[0] for row in rows] == ["Unit quiz", ExtraAttemptEntry.Kind.GIVEN.label]
-    assert "Before the restart" in rows[1][-2]
-
-
-@pytest.mark.parametrize("quiz_count", [2, 10])
-def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
-    logged_in_client: Callable[[User], Client],
-    django_assert_max_num_queries: DjangoAssertNumQueries,
-    quiz_count: int,
-) -> None:
-    organisation = OrganisationFactory()
-    record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
-    for number in range(quiz_count):
-        _give(record, f"Quiz {number}")
-    client = _admin_client(organisation, logged_in_client)
-    _warm_process_caches(client, _url(organisation, record))
-
-    with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
-        response = client.get(_url(organisation, record))
-
-    document = lxml.html.fromstring(response.content)
-    assert response.status_code == 200
-    assert len(_table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))) == 2 * quiz_count
-
-
 REVOKE_BUTTON = f"#{EXTRA_ATTEMPTS_TABLE} table a[aria-haspopup='dialog'][hx-get*='__actions/revoke_extra_attempts']"
 
 
@@ -1584,30 +1288,6 @@ def test_the_unused_column_follows_the_unused_rule_and_the_revoke_button_names_t
     assert quiz_row[:3] == ["Safety quiz", "3", "3"]
     assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
     assert (trigger_url(button)).endswith(f"?placement={placement.pk}")
-
-
-def test_the_extra_attempts_cards_leave_out_empty_rows_and_hold_revoke_in_the_footer(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """On a phone the quiz card showed an empty Details row and a labelled
-    Actions row holding Revoke, and each entry card showed "-" for Extra
-    attempts and Unused plus an empty Actions row."""
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
-    _give(record, "Safety quiz", reason="Power cut")
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    region = _panel(document, EXTRA_ATTEMPTS_TABLE)
-    quiz_card, entry_card = region.cssselect("li.panel-data-table-card")
-    assert len(quiz_card.cssselect("dt")) == 2
-    assert entry_card.cssselect("dt") == []
-    (button,) = quiz_card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
-    assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
-    assert "Grace Hopper" in _text(entry_card)
-    assert "Power cut" in _text(entry_card)
 
 
 def test_the_unused_column_leaves_out_extra_attempts_the_learner_used(
@@ -1645,47 +1325,8 @@ def test_no_revoke_button_shows_when_every_extra_attempt_is_used(
     assert _revoke_buttons(document) == []
 
 
-def test_an_earlier_run_offers_no_revoke_button(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    course = CourseFactory(title="Algebra")
-    quiz = _quiz_in(course, "Unit quiz")
-    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
-    earlier = earlier_run_record(cohort=False, course=course)
-    _sit(earlier, quiz, 0)
-    _sit(earlier, quiz, 0)
-    _give(earlier, "Unit quiz", count=2)
-    organisation = earlier.learner.organisation
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, earlier
-    )
-
-    assert _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))[0][2] == "2"
-    assert _revoke_buttons(document) == []
-
-
-def test_the_learners_own_run_offers_no_revoke_button(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    viewer = organisation_admin_viewer(organisation)
-    record = _record(
-        cast(Learner, LearnerFactory(organisation=organisation, user=viewer))
-    )
-    quiz = _quiz_in(record.course, "Safety quiz", 60)
-    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
-    _sit(record, quiz, 0)
-    _sit(record, quiz, 0)
-    _give(record, "Safety quiz", count=2)
-
-    document = _page(logged_in_client(viewer), organisation, record)
-
-    assert _revoke_buttons(document) == []
-
-
 @pytest.mark.parametrize("quiz_count", [2, 10])
-def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
+def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
     logged_in_client: Callable[[User], Client],
     django_assert_max_num_queries: DjangoAssertNumQueries,
     quiz_count: int,
@@ -1700,8 +1341,10 @@ def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
     with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
         response = client.get(_url(organisation, record))
 
+    document = lxml.html.fromstring(response.content)
     assert response.status_code == 200
-    assert len(_revoke_buttons(lxml.html.fromstring(response.content))) == quiz_count
+    assert len(_table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))) == 2 * quiz_count
+    assert len(_revoke_buttons(document)) == quiz_count
 
 
 def test_the_figures_panel_shows_paused_for_a_paused_run_to_a_deadline_holder(
@@ -1732,19 +1375,6 @@ def test_the_figures_panel_shows_no_paused_badge_to_a_viewer_without_view_deadli
     assert document.cssselect("main [data-testid=paused-badge]") == []
 
 
-def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert document.cssselect("main [data-testid=paused-badge]") == []
-
-
 AUTO_EXITS_TABLE = "learner_course_auto_exits-table"
 
 
@@ -1759,21 +1389,6 @@ def _auto_exit(
             **fields,
         ),
     )
-
-
-def test_the_automatic_exits_panel_is_hidden_with_no_exits_and_shown_with_one(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    client = _admin_client(organisation, logged_in_client)
-
-    before = _page(client, organisation, record)
-    _auto_exit(record)
-    after = _page(client, organisation, record)
-
-    assert before.cssselect("section[data-panel='auto_exits']") == []
-    assert len(after.cssselect("section[data-panel='auto_exits']")) == 1
 
 
 def test_the_automatic_exits_panel_sits_between_learning_time_and_quiz_results(
@@ -1909,27 +1524,12 @@ def _form_sitting(
     return cast(FormProgress, attempt.form_progress)
 
 
-def test_the_form_answers_panel_is_hidden_with_no_sittings_and_shown_with_one(
+def test_a_form_sitting_adds_its_panel_after_quiz_results_linking_to_the_answers(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     record = _record(_learner(organisation))
-    client = _admin_client(organisation, logged_in_client)
-
-    before = _page(client, organisation, record)
-    _form_sitting(record)
-    after = _page(client, organisation, record)
-
-    assert before.cssselect("section[data-panel='form_answers']") == []
-    assert len(after.cssselect("section[data-panel='form_answers']")) == 1
-
-
-def test_the_form_answers_panel_sits_after_quiz_results(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _form_sitting(record)
+    sitting = _form_sitting(record)
 
     document = _page(
         _admin_client(organisation, logged_in_client), organisation, record
@@ -1940,6 +1540,10 @@ def test_the_form_answers_panel_sits_after_quiz_results(
         for section in document.cssselect("main section[data-panel]")
     ]
     assert panels.index("quizzes") + 1 == panels.index("form_answers")
+    (link,) = _panel(document, FORM_ANSWERS_TABLE).cssselect("tbody a")
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"form-answers/{sitting.pk}"
+    )
 
 
 def test_the_form_answers_panel_lists_this_runs_non_quiz_sittings_newest_first(
@@ -1959,23 +1563,6 @@ def test_the_form_answers_panel_lists_this_runs_non_quiz_sittings_newest_first(
     newer, older = region.cssselect("table tbody tr")
     assert newer.cssselect("[data-testid=not-completed]")
     assert older.cssselect("[data-testid=not-completed]") == []
-
-
-def test_a_form_answers_row_links_to_the_answers_page(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    sitting = _form_sitting(record)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    (link,) = _panel(document, FORM_ANSWERS_TABLE).cssselect("tbody a")
-    assert link.get("href") == _interface_url(
-        organisation.slug, f"form-answers/{sitting.pk}"
-    )
 
 
 def test_the_form_answers_panel_leaves_out_quiz_sittings_and_other_runs(
@@ -2068,24 +1655,8 @@ def test_a_refresh_of_the_deadlines_table_replaces_its_header_buttons(
     assert _offers_extend(actions) is offers_extend
 
 
-def test_the_page_holds_one_set_of_deadline_header_buttons_and_none_out_of_band(
+def test_the_tables_with_attempt_controls_refresh_when_the_registration_changes(
     logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    (actions,) = document.cssselect(f"#{DEADLINES_REGION}-actions")
-    assert actions.get("hx-swap-oob") is None
-    assert _offers_extend(actions)
-
-
-@pytest.mark.parametrize("panel", ["quizzes", "extra_attempts", "form_answers"])
-def test_a_table_with_attempt_controls_refreshes_when_the_registration_changes(
-    logged_in_client: Callable[[User], Client], panel: str
 ) -> None:
     organisation = OrganisationFactory()
     record = _quiz_page_with_failed_quizzes(organisation, 1)
@@ -2096,10 +1667,16 @@ def test_a_table_with_attempt_controls_refreshes_when_the_registration_changes(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    (section,) = document.cssselect(
-        f"section[hx-get='{_url(organisation, record)}/__panels/{panel}']"
-    )
-    assert "registrationChanged from:body" in str(section.get("hx-trigger"))
+    url = _url(organisation, record)
+    stale = [
+        panel
+        for panel in ("quizzes", "extra_attempts", "form_answers")
+        if not document.cssselect(
+            f"section[hx-get='{url}/__panels/{panel}']"
+            "[hx-trigger*='registrationChanged from:body']"
+        )
+    ]
+    assert stale == []
 
 
 def test_a_form_answers_row_has_no_link_when_the_registration_is_inactive(

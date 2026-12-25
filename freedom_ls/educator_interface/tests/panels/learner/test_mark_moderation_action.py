@@ -54,6 +54,9 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 
+REFUSAL_TEMPLATE = "panel_framework/modal/message.html"
+
+
 def _staff_with(*roles: str, organisation: Organisation) -> User:
     viewer = cast(User, UserFactory(staff=True))
     for role in roles:
@@ -118,17 +121,6 @@ def _open(
     )
 
 
-def _dialog(
-    client: Client,
-    organisation: Organisation,
-    sitting: FormProgress,
-    question: FormQuestion,
-) -> lxml.html.HtmlElement:
-    response = _open(client, organisation, sitting, question)
-    assert response.status_code == 200
-    return lxml.html.fromstring(response.content.decode())
-
-
 def _post(
     client: Client,
     organisation: Organisation,
@@ -158,26 +150,12 @@ def test_the_action_url_is_the_paper_panels_moderate_mark_path() -> None:
     )
 
 
-def test_a_mark_moderator_without_any_other_moderating_role_opens_the_dialog_and_moderates(
+def test_a_moderation_writes_once_returns_to_the_review_and_refreshes_the_quick_view(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     sitting, question = _sitting_of(organisation)
     client = logged_in_client(_moderator(organisation))
-
-    dialog = _dialog(client, organisation, sitting, question)
-    response = _post(client, organisation, sitting, question, reason="Right answer")
-
-    assert dialog.cssselect("input[name=expected_current]")
-    assert response.status_code == 204
-    assert MarkModeration.objects.filter(form_progress=sitting).count() == 1
-
-
-def test_a_successful_moderation_navigates_back_to_the_review() -> None:
-    organisation = OrganisationFactory()
-    sitting, question = _sitting_of(organisation)
-    client = Client()
-    client.force_login(_moderator(organisation))
     review = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
 
     response = client.post(
@@ -187,27 +165,19 @@ def test_a_successful_moderation_navigates_back_to_the_review() -> None:
         HTTP_HX_CURRENT_URL=f"http://testserver{review}",
     )
 
+    assert response.status_code == 204
     assert response["HX-Location"] == (
         '{"path": "' + review + '", "target": "#main-content", "swap": "outerHTML"}'
     )
-
-
-def test_a_successful_moderation_tells_an_open_quick_view_of_the_sitting_to_refresh() -> (
-    None
-):
-    organisation = OrganisationFactory()
-    sitting, question = _sitting_of(organisation)
-    client = Client()
-    client.force_login(_moderator(organisation))
-
-    response = _post(client, organisation, sitting, question, reason="Why")
-
     assert json.loads(response["HX-Trigger"])[MARK_MODERATED] == {
         "ids": [str(sitting.pk)]
     }
+    moderation = MarkModeration.objects.get()
+    assert (moderation.form_progress, moderation.awarded) == (sitting, True)
+    assert AuditLogEntry.unscoped.filter(action="mark.moderated").count() == 1
 
 
-def test_the_dialog_rows_show_both_scores_and_statuses_and_the_notify_line(
+def test_a_mark_moderator_without_other_roles_opens_an_unmoderated_questions_dialog(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -215,14 +185,20 @@ def test_the_dialog_rows_show_both_scores_and_statuses_and_the_notify_line(
     learner = sitting.course_attempt.course_progress.learner
     client = logged_in_client(_moderator(organisation))
 
-    context = _open(client, organisation, sitting, question).context
+    response = _open(client, organisation, sitting, question)
 
+    assert response.status_code == 200
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert dialog.cssselect("input[name=expected_current]")
+    context = response.context
     assert context["learner"] == learner
     assert context["current_mark"] == "Marked incorrect"
     assert (context["current_score"], context["next_score"]) == ("0/1", "1/1")
     assert (context["current_status"], context["next_status"]) == ("Failed", "Passed")
     assert context["status_changes"] is True
     assert context["confirm_label"] == "Award mark"
+    assert context["last_moderated_by"] is None
+    assert context["last_moderated_at"] is None
 
 
 def test_the_dialog_has_no_notify_line_when_the_status_stays_the_same(
@@ -261,19 +237,6 @@ def test_the_dialog_of_a_moderated_question_names_the_last_moderator_and_offers_
     assert context["confirm_label"] == "Remove mark"
 
 
-def test_the_dialog_of_an_unmoderated_question_has_no_last_moderated_rows(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, question = _sitting_of(organisation)
-    client = logged_in_client(_moderator(organisation))
-
-    context = _open(client, organisation, sitting, question).context
-
-    assert context["last_moderated_by"] is None
-    assert context["last_moderated_at"] is None
-
-
 def test_a_question_the_system_does_not_mark_is_refused_when_the_dialog_opens(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -284,6 +247,8 @@ def test_a_question_the_system_does_not_mark_is_refused_when_the_dialog_opens(
     response = _open(client, organisation, sitting, question)
 
     assert response.status_code == 422
+    assert REFUSAL_TEMPLATE in [t.name for t in response.templates]
+    assert MarkModeration.objects.count() == 0
 
 
 def test_a_question_bank_viewer_cannot_moderate_and_writes_nothing(
@@ -359,6 +324,7 @@ def test_the_viewers_own_sitting_is_refused(
     response = _post(client, organisation, sitting, question, reason="Why")
 
     assert response.status_code == 422
+    assert REFUSAL_TEMPLATE in [t.name for t in response.templates]
     assert MarkModeration.objects.count() == 0
 
 
@@ -380,6 +346,7 @@ def test_a_stale_expected_current_is_refused_with_a_422(
     response = _post(client, organisation, sitting, question, reason="Second")
 
     assert response.status_code == 422
+    assert REFUSAL_TEMPLATE in [t.name for t in response.templates]
     assert MarkModeration.objects.count() == 1
 
 
@@ -395,12 +362,15 @@ def test_an_expected_current_that_is_not_an_id_is_a_refusal_not_an_error(
     )
 
     assert response.status_code == 422
+    assert REFUSAL_TEMPLATE in [t.name for t in response.templates]
     assert MarkModeration.objects.count() == 0
 
 
-@pytest.mark.parametrize("reason", ["", "x" * 501])
+@pytest.mark.parametrize(
+    ("reason", "code"), [("", "required"), ("x" * 501, "max_length")]
+)
 def test_a_missing_or_too_long_reason_re_renders_the_dialog_keeping_the_typed_reason(
-    logged_in_client: Callable[[User], Client], reason: str
+    logged_in_client: Callable[[User], Client], reason: str, code: str
 ) -> None:
     organisation = OrganisationFactory()
     sitting, question = _sitting_of(organisation)
@@ -410,6 +380,7 @@ def test_a_missing_or_too_long_reason_re_renders_the_dialog_keeping_the_typed_re
 
     dialog = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 422
+    assert response.context["form"].has_error("reason", code=code)
     assert [field.value or "" for field in dialog.cssselect("[name=reason]")] == [
         reason
     ]
@@ -428,16 +399,3 @@ def test_a_question_outside_the_sitting_is_a_404(
     response = _post(client, organisation, sitting, foreign, reason="Why")
 
     assert response.status_code == 404
-
-
-def test_a_success_writes_one_row_and_one_audit_entry(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting, question = _sitting_of(organisation)
-    client = logged_in_client(_moderator(organisation))
-
-    _post(client, organisation, sitting, question, reason="Why")
-
-    assert MarkModeration.objects.get().awarded is True
-    assert AuditLogEntry.unscoped.filter(action="mark.moderated").count() == 1

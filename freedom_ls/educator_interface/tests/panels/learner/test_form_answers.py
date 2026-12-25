@@ -24,7 +24,6 @@ from freedom_ls.educator_interface.panels.learner.form_answers import (
     form_answers_context,
 )
 from freedom_ls.educator_interface.tests.helpers import (
-    _get_document,
     _grant,
     _interface_url,
     organisation_admin_viewer,
@@ -119,7 +118,7 @@ def _answered_sitting(organisation: Organisation) -> FormProgress:
     return sitting
 
 
-def test_the_page_heads_each_question_with_its_number_and_wording_and_no_id(
+def test_loading_the_answers_heads_each_question_and_logs_one_view(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -137,23 +136,19 @@ def test_the_page_heads_each_question_with_its_number_and_wording_and_no_id(
     for question in FormQuestion.objects.filter(form_page__form=sitting.form):
         assert str(question.id) not in region.text_content()
     assert "Ada" in _text(region)
-
-
-def test_a_skipped_question_reads_not_answered_under_its_heading(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _answered_sitting(organisation)
-
-    region = _region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
     (skipped,) = region.cssselect("[data-testid=unanswered-question]")
     assert skipped.get("data-asked") == "true"
     assert (
         _text(skipped.cssselect("[data-testid=question-text]")[0]) == "Anything else?"
     )
+    (entry,) = _views()
+    assert entry.target == sitting
+    assert entry.organisation == organisation
+    assert subject_key(sitting.course_attempt.course_progress.learner) in entry.subjects
+    assert entry.details == {
+        "surface": "form_answers",
+        "forms": [{"id": str(sitting.form.pk), "title": "Intake form"}],
+    }
 
 
 def test_a_choice_answer_lists_the_options(
@@ -191,25 +186,7 @@ def test_an_open_sitting_shows_what_the_learner_has_answered_so_far(
     assert "Ada" in _text(region)
 
 
-def test_loading_the_answers_writes_one_entry_naming_the_form_the_sitting_and_the_learner(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _answered_sitting(organisation)
-
-    _region(_holder_client(organisation, logged_in_client), organisation, sitting)
-
-    (entry,) = _views()
-    assert entry.target == sitting
-    assert entry.organisation == organisation
-    assert subject_key(sitting.course_attempt.course_progress.learner) in entry.subjects
-    assert entry.details == {
-        "surface": "form_answers",
-        "forms": [{"id": str(sitting.form.pk), "title": "Intake form"}],
-    }
-
-
-def test_the_first_render_holds_the_skeleton_and_no_answers(
+def test_the_first_render_names_the_form_and_holds_the_skeleton_and_no_answers(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -219,11 +196,17 @@ def test_the_first_render_holds_the_skeleton_and_no_answers(
         _url(organisation, sitting)
     )
 
+    assert response.status_code == 200
     content = response.content.decode()
-    deferred = lxml.html.fromstring(content).xpath("//*[@hx-get]")
+    document = lxml.html.fromstring(content)
+    deferred = document.xpath("//*[@hx-get]")
     assert [el for el in deferred if "/__panels/answers?loaded=1" in el.get("hx-get")]
     assert "What is your name?" not in content
     assert _views() == []
+    assert _text(document.cssselect("#instance-title")[0]) == "Intake form"
+    record = sitting.course_attempt.course_progress
+    hrefs = [a.get("href") for a in document.cssselect("a")]
+    assert _interface_url(organisation.slug, f"learner-courses/{record.pk}") in hrefs
 
 
 def test_a_viewer_without_question_detail_sees_the_note_and_nothing_is_logged(
@@ -239,22 +222,6 @@ def test_a_viewer_without_question_detail_sees_the_note_and_nothing_is_logged(
     assert QUESTION_DETAIL_HIDDEN_NOTE in _text(region)
     assert "What is your name?" not in _text(region)
     assert _views() == []
-
-
-def test_the_page_names_the_form_and_links_back_to_the_learner_course_page(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    sitting = _answered_sitting(organisation)
-
-    document = _get_document(
-        _holder_client(organisation, logged_in_client), _url(organisation, sitting)
-    )
-
-    assert _text(document.cssselect("#instance-title")[0]) == "Intake form"
-    record = sitting.course_attempt.course_progress
-    hrefs = [a.get("href") for a in document.cssselect("a")]
-    assert _interface_url(organisation.slug, f"learner-courses/{record.pk}") in hrefs
 
 
 def _outside_cohort(organisation: Organisation) -> tuple[User, FormProgress]:
