@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.api.factories import ApiKeyFactory
-from freedom_ls.api.models import ApiKey
+from freedom_ls.api.models import ApiKey, ApiKeyStatus
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api_admin.admin import ApiKeyAdmin
 from freedom_ls.api_admin.tests.helpers import offset_from
@@ -149,9 +149,9 @@ def test_an_invalid_add_writes_no_audit_entry(staff_client):
 @pytest.mark.parametrize(
     ("revoked_delta", "expires_delta", "expected"),
     [
-        (None, None, "Active"),
-        (None, timedelta(days=-1), "Expired"),
-        (timedelta(0), None, "Revoked"),
+        (None, None, ApiKeyStatus.ACTIVE),
+        (None, timedelta(days=-1), ApiKeyStatus.EXPIRED),
+        (timedelta(0), None, ApiKeyStatus.REVOKED),
     ],
 )
 def test_the_status_column_names_each_state(
@@ -166,7 +166,7 @@ def test_the_status_column_names_each_state(
     model_admin = ApiKeyAdmin(ApiKey, django_admin.site)
 
     # Act / Assert
-    assert model_admin.status(key) == expected
+    assert model_admin.status(key) == expected.label
 
 
 @pytest.fixture
@@ -365,8 +365,8 @@ def test_an_active_keys_page_offers_revoke(staff_client, mock_site_context):
         reverse("admin:freedom_ls_api_apikey_change", args=[key.pk])
     )
 
-    assert [a["title"] for a in response.context["actions_detail"]] == [
-        "Revoke this key"
+    assert [a["path"] for a in response.context["actions_detail"]] == [
+        reverse("admin:freedom_ls_api_apikey_revoke_key", args=[key.pk])
     ]
 
 
@@ -401,7 +401,5 @@ def test_a_rename_writes_a_record_changed_entry(
 
     # Assert
     entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.details["fields"]) == (
-        "record.changed",
-        [{"field": "name", "label": "Name"}],
-    )
+    assert entry.action == "record.changed"
+    assert [change["field"] for change in entry.details["fields"]] == ["name"]

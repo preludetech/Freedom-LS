@@ -38,10 +38,8 @@ def test_schema_without_a_key_is_a_private_unstored_json_error():
 
     assert _cache_directives(response) >= {"private", "no-store"}
     assert response["Content-Type"].startswith("application/json")
-    assert response.json() == {
-        "detail": "Authentication credentials were not provided.",
-        "code": "not_authenticated",
-    }
+    assert set(response.json()) == {"detail", "code"}
+    assert response.json()["code"] == "not_authenticated"
 
 
 def test_schema_with_a_wrong_key_reports_authentication_failed(mock_site_context):

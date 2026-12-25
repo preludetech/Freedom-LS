@@ -68,9 +68,7 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(client, mock_site_conte
     )
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "This API key does not have the registrations_and_progress API scope."
-    )
+    assert ApiScope.REGISTRATIONS_AND_PROGRESS.value in response.json()["detail"]
 
 
 def test_no_key_is_401(client, mock_site_context):

@@ -127,9 +127,7 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(
     response = client.get(reverse(list_name), headers=bearer_auth_for(ApiScope.USERS))
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "This API key does not have the registrations_and_progress API scope."
-    )
+    assert ApiScope.REGISTRATIONS_AND_PROGRESS.value in response.json()["detail"]
 
 
 @pytest.mark.parametrize(ENDPOINT_PARAMS, ENDPOINTS)

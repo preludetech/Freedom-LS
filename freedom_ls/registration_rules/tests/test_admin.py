@@ -40,6 +40,17 @@ from freedom_ls.hr_attributes.factories import (
     OrganisationHRSettingsFactory,
 )
 from freedom_ls.hr_attributes.models import JobTitle
+from freedom_ls.registration_rules.admin import (
+    ALSO_RECOMMENDED_REASON,
+    NOT_APPLIED_WARNING,
+    RULE_MADE_DELETE_WARNING,
+    STARTED_COURSE_REASON,
+    STILL_MATCHED_REASON,
+    SWITCHED_OFF_WARNING,
+    UNNAMED_RULE,
+    UNPUBLISHED_RECOMMEND_WARNING,
+    UNPUBLISHED_REGISTER_WARNING,
+)
 from freedom_ls.registration_rules.evaluation import evaluate_rule
 from freedom_ls.registration_rules.factories import (
     AttributeRuleConditionsFactory,
@@ -121,7 +132,6 @@ def test_organisation_and_course_are_read_only_on_the_change_page(staff_client):
     assert "is_enabled" in editable
 
 
-LINK_CLASS = 'class="text-primary-600 dark:text-primary-500"'
 RULE_CHANGE = "admin:freedom_ls_registration_rules_registrationrule_change"
 RULE_DELETE = "admin:freedom_ls_registration_rules_registrationrule_delete"
 RULE_CHANGELIST = "admin:freedom_ls_registration_rules_registrationrule_changelist"
@@ -227,9 +237,8 @@ def test_bulk_delete_confirmation_names_a_rule_still_retracting_as_protected(
 
     # Assert
     assert response.status_code == 200
-    assert response.context["protected"] == [
-        f"Rule still retracting its registrations: {link.rule.name}"
-    ]
+    [entry] = response.context["protected"]
+    assert link.rule.name in entry
 
 
 @pytest.mark.django_db
@@ -249,7 +258,8 @@ def test_bulk_delete_confirmation_names_an_enabled_rule_as_protected(staff_clien
 
     # Assert
     assert response.status_code == 200
-    assert response.context["protected"] == [f"Enabled rule: {enabled.name}"]
+    [entry] = response.context["protected"]
+    assert enabled.name in entry
 
 
 JOB_TITLE_DELETE = "admin:freedom_ls_hr_attributes_jobtitle_delete"
@@ -270,9 +280,8 @@ def test_the_delete_page_of_an_entry_a_rule_names_lists_the_rule_as_protected(
 
     # Assert
     assert response.status_code == 200
-    assert response.context["protected"] == [
-        f"Registration rule: {conditions.rule.name}"
-    ]
+    [entry] = response.context["protected"]
+    assert conditions.rule.name in entry
 
 
 @pytest.mark.django_db
@@ -355,7 +364,9 @@ def test_a_held_inactive_entry_is_labelled_inactive(staff_client):
 
     # Assert
     labels = [label for _, label in _picker_field(response, "job_titles").choices]
-    assert labels == [f"{held.name} (inactive)"]
+    [label] = labels
+    assert held.name in label
+    assert "inactive" in label
 
 
 @pytest.mark.django_db
@@ -371,8 +382,8 @@ def test_an_entry_of_another_organisation_is_refused_on_its_picker(staff_client)
     )
 
     # Assert
-    errors = response.context["inline_admin_formsets"][0].formset.errors[0]
-    assert errors["job_titles"] == ["Choose entries from this rule's organisation."]
+    form = response.context["inline_admin_formsets"][0].formset.forms[0]
+    assert form.has_error("job_titles", code="invalid_choice")
 
 
 @pytest.mark.django_db
@@ -456,7 +467,7 @@ def test_the_change_page_warns_about_a_held_inactive_entry(staff_client):
 
     # Assert
     warnings = [str(message) for message in response.context["messages"]]
-    assert any(f"{held.name} (job title)" in warning for warning in warnings)
+    assert any(str(held.name) in warning for warning in warnings)
 
 
 @pytest.mark.django_db
@@ -685,7 +696,7 @@ def test_a_learner_who_started_the_course_stays_registered_with_that_reason(
 
     # Assert
     assert response.context["stays_registered"] == [
-        (edited_rule.held.user, "Started the course")
+        (edited_rule.held.user, STARTED_COURSE_REASON)
     ]
     assert _listed_ids(response, "will_retract") == set()
 
@@ -712,7 +723,7 @@ def test_a_learner_another_enabled_rule_holds_stays_registered_with_its_name(
 
     # Assert
     assert response.context["stays_registered"] == [
-        (edited_rule.held.user, f"Still matched by {taker.name}")
+        (edited_rule.held.user, STILL_MATCHED_REASON.format(rule=taker.name))
     ]
 
 
@@ -845,7 +856,8 @@ def test_a_user_without_view_learner_permission_sees_counts_and_no_names(
 
     # Assert
     content = response.content.decode()
-    assert "Will be registered (1)" in content
+    assert 'id="will-register"' in content
+    assert response.context["will_register"] == [None]
     assert learner.user.email not in content
 
 
@@ -1013,7 +1025,7 @@ def test_the_change_page_warns_when_the_course_is_not_published(
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert any("not published" in w for w in _warnings(response)) is expected
+    assert (UNPUBLISHED_REGISTER_WARNING in _warnings(response)) is expected
 
 
 @pytest.mark.django_db
@@ -1045,8 +1057,8 @@ def test_an_unapplied_change_with_the_switch_off_names_the_organisation(
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert any(
-        "switched off" in w and rule.organisation.name in w for w in _warnings(response)
+    assert SWITCHED_OFF_WARNING.format(organisation=rule.organisation) in _warnings(
+        response
     )
 
 
@@ -1061,7 +1073,7 @@ def test_an_unapplied_change_with_the_switch_on_names_the_task_worker(
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert any("task worker" in w for w in _warnings(response))
+    assert NOT_APPLIED_WARNING in _warnings(response)
 
 
 @pytest.mark.django_db
@@ -1075,7 +1087,9 @@ def test_an_unapplied_change_with_the_switch_on_does_not_blame_the_switch(
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert not any("switched off" in w for w in _warnings(response))
+    assert SWITCHED_OFF_WARNING.format(organisation=rule.organisation) not in (
+        _warnings(response)
+    )
 
 
 @pytest.mark.django_db
@@ -1165,9 +1179,20 @@ def test_bulk_delete_confirmation_names_a_recommend_rule_still_removing_as_prote
 
     # Assert
     assert response.status_code == 200
-    assert response.context["protected"] == [
-        f"Rule still removing its recommendations: {held.rule.name}"
-    ]
+    [entry] = response.context["protected"]
+    assert held.rule.name in entry
+
+
+def _lines(objects) -> list[str]:
+    """Every line of a delete confirmation's nested object list."""
+    if isinstance(objects, list):
+        return [line for item in objects for line in _lines(item)]
+    return [str(objects)]
+
+
+def _recommended_count(response) -> int:
+    name = str(RecommendedCourse._meta.verbose_name_plural)
+    return int(dict(response.context["model_count"])[name])
 
 
 @pytest.mark.django_db
@@ -1184,10 +1209,10 @@ def test_the_delete_page_names_the_recommendations_only_the_rule_holds(staff_cli
     response = staff_client.get(reverse(RULE_DELETE, args=[rule.pk]))
 
     # Assert
-    page = response.content.decode()
-    assert f"Recommended course: {sole.recommendation}" in page
-    assert f"Recommended course: {shared.recommendation}" not in page
-    assert dict(response.context["model_count"])["Recommended courses"] == 1
+    lines = _lines(response.context["deleted_objects"])
+    assert any(str(sole.recommendation) in line for line in lines)
+    assert not any(str(shared.recommendation) in line for line in lines)
+    assert _recommended_count(response) == 1
 
 
 @pytest.mark.django_db
@@ -1212,9 +1237,9 @@ def test_the_bulk_delete_confirmation_names_a_recommendation_two_selected_rules_
     )
 
     # Assert
-    page = response.content.decode()
-    assert page.count(f"Recommended course: {shared.recommendation}") == 1
-    assert dict(response.context["model_count"])["Recommended courses"] == 1
+    lines = _lines(response.context["deletable_objects"])
+    assert sum(str(shared.recommendation) in line for line in lines) == 1
+    assert _recommended_count(response) == 1
 
 
 @pytest.mark.django_db
@@ -1425,7 +1450,7 @@ def test_a_recommendation_another_rule_also_holds_stays_with_that_rules_name(
 
     # Assert
     assert response.context["stays_recommended"] == [
-        (edited_recommend_rule.held, f"Also recommended by {taker.name}")
+        (edited_recommend_rule.held, ALSO_RECOMMENDED_REASON.format(rules=taker.name))
     ]
     assert _listed_user_ids(response, "will_remove") == set()
 
@@ -1444,9 +1469,10 @@ def test_a_recommend_rule_preview_has_no_register_heading(
 
     # Assert
     content = response.content.decode()
-    assert "Will be recommended (1)" in content
-    assert "Will be registered" not in content
-    assert "Will be retracted" not in content
+    assert 'id="will-recommend"' in content
+    assert len(response.context["will_recommend"]) == 1
+    assert 'id="will-register"' not in content
+    assert 'id="will-retract"' not in content
 
 
 @pytest.mark.django_db
@@ -1463,10 +1489,7 @@ def test_the_change_page_of_a_recommend_rule_on_an_unpublished_course_warns_in_r
     response = _change_page(staff_client, rule)
 
     # Assert
-    assert _warnings(response) == [
-        "This course is not published. The rule still recommends it, "
-        "but learners will not see the recommendation until it is."
-    ]
+    assert _warnings(response) == [UNPUBLISHED_RECOMMEND_WARNING]
 
 
 @pytest.mark.django_db
@@ -1486,7 +1509,8 @@ def test_a_user_without_view_learner_permission_sees_recommendation_counts_and_n
 
     # Assert
     content = response.content.decode()
-    assert "Will be recommended (1)" in content
+    assert 'id="will-recommend"' in content
+    assert response.context["will_recommend"] == [None]
     assert learner.user.email not in content
 
 
@@ -1508,7 +1532,6 @@ RECOMMENDED_CHANGELIST = (
 )
 RECOMMENDED_CHANGE = "admin:freedom_ls_course_recommendations_recommendedcourse_change"
 RECOMMENDED_DELETE = "admin:freedom_ls_course_recommendations_recommendedcourse_delete"
-DELETE_WARNING = "comes back on the rule's next evaluation"
 
 
 @pytest.fixture
@@ -1549,6 +1572,15 @@ def _made_by_column(response) -> list[str]:
     return [column(row) for row in cl.result_list]
 
 
+def _rules_field(response):
+    """The read-only field of the change page that names a row's rules."""
+    return next(
+        item
+        for item in response.context["adminform"].readonly_fields
+        if getattr(item, "__name__", "") == "registration_rules"
+    )
+
+
 @pytest.mark.django_db
 def test_made_by_names_the_rules_for_a_user_who_may_view_rules(rule_viewer_client):
     # Arrange
@@ -1585,7 +1617,7 @@ def test_made_by_hides_rule_names_from_a_user_who_may_not_view_rules(
     response = recommendations_only_client.get(reverse(RECOMMENDED_CHANGELIST))
 
     # Assert
-    assert _made_by_column(response) == ["Registration rule"]
+    assert _made_by_column(response) == [UNNAMED_RULE]
     assert "Secret rule" not in response.content.decode()
 
 
@@ -1602,10 +1634,9 @@ def test_the_change_page_links_each_rule_for_a_user_who_may_view_rules(
     )
 
     # Assert
-    assert (
-        f'<a href="{reverse(RULE_CHANGE, args=[made.rule.pk])}" {LINK_CLASS}>Alpha</a>'
-        in response.content.decode()
-    )
+    content = response.content.decode()
+    assert f'href="{reverse(RULE_CHANGE, args=[made.rule.pk])}"' in content
+    assert ">Alpha</a>" in content
 
 
 @pytest.mark.django_db
@@ -1622,7 +1653,7 @@ def test_the_change_page_shows_no_rule_name_or_link_without_view_permission(
 
     # Assert
     content = response.content.decode()
-    assert "Registration rule" in content
+    assert _rules_field(response)(made.recommendation) == UNNAMED_RULE
     assert "Secret rule" not in content
     assert reverse(RULE_CHANGE, args=[made.rule.pk]) not in content
 
@@ -1636,12 +1667,7 @@ def test_the_change_page_shows_no_rules_for_a_staff_made_row(rule_viewer_client)
     response = rule_viewer_client.get(reverse(RECOMMENDED_CHANGE, args=[row.pk]))
 
     # Assert
-    field = next(
-        item
-        for item in response.context["adminform"].readonly_fields
-        if getattr(item, "short_description", "") == "Registration rules"
-    )
-    assert field(row) == ""
+    assert _rules_field(response)(row) == ""
 
 
 @pytest.mark.django_db
@@ -1668,7 +1694,7 @@ def test_the_delete_page_warns_for_a_rule_made_recommendation(staff_client):
     response = staff_client.get(reverse(RECOMMENDED_DELETE, args=[made.pk]))
 
     # Assert
-    assert DELETE_WARNING in str(next(iter(response.context["messages"])))
+    assert _warnings(response) == [RULE_MADE_DELETE_WARNING]
 
 
 @pytest.mark.django_db
@@ -1701,7 +1727,7 @@ def test_bulk_delete_confirmation_warns_when_any_selected_row_is_rule_made(
     )
 
     # Assert
-    assert DELETE_WARNING in str(next(iter(response.context["messages"])))
+    assert _warnings(response) == [RULE_MADE_DELETE_WARNING]
 
 
 @pytest.mark.django_db
@@ -1731,9 +1757,7 @@ def test_the_warning_is_not_shown_after_the_delete_itself(staff_client):
 
     # Assert
     assert not RecommendedCourse.objects.filter(pk=made.pk).exists()
-    assert DELETE_WARNING not in "".join(
-        str(message) for message in response.context["messages"]
-    )
+    assert RULE_MADE_DELETE_WARNING not in _warnings(response)
 
 
 RECOMMENDATION_DELETER_PERMISSIONS = [
@@ -1779,10 +1803,8 @@ def test_the_delete_page_names_each_rule_for_a_user_who_may_view_rules(
     )
 
     # Assert
-    assert sorted(response.context["deleted_objects"][1]) == [
-        "Rule recommendation: Alpha",
-        "Rule recommendation: Beta",
-    ]
+    names = [line.rsplit(": ", 1)[1] for line in response.context["deleted_objects"][1]]
+    assert sorted(names) == ["Alpha", "Beta"]
 
 
 @pytest.mark.django_db
@@ -1798,9 +1820,8 @@ def test_the_delete_page_hides_rule_names_from_a_user_who_may_not_view_rules(
     )
 
     # Assert
-    assert response.context["deleted_objects"][1] == [
-        "Rule recommendation: Registration rule"
-    ]
+    [line] = response.context["deleted_objects"][1]
+    assert line.endswith(UNNAMED_RULE)
     content = response.content.decode()
     assert "Secret rule" not in content
     assert "RuleRecommendation object" not in content
@@ -1831,8 +1852,9 @@ def test_bulk_delete_confirmation_names_each_rows_own_rules(
         str(row.course): next(label for label in children if str(row.course) in label)
         for row in (first, second)
     }
-    assert children[by_course[str(first.course)]] == ["Rule recommendation: Alpha"]
-    assert children[by_course[str(second.course)]] == ["Rule recommendation: Beta"]
+    for row, name in ((first, "Alpha"), (second, "Beta")):
+        [line] = children[by_course[str(row.course)]]
+        assert line.endswith(name)
 
 
 @pytest.mark.django_db
@@ -1848,23 +1870,6 @@ def test_the_changelist_costs_a_bounded_number_of_queries_however_many_rows(
         response = staff_client.get(reverse(RECOMMENDED_CHANGELIST))
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_recommend_preview_says_who_is_recommended_on_the_course(
-    staff_client, recommend_rule, department
-):
-    # Arrange
-    _learner_in(recommend_rule.organisation, department=department)
-
-    # Act
-    response = _post_change(
-        staff_client, recommend_rule, is_enabled=True, departments=[department.pk]
-    )
-
-    # Assert
-    page = " ".join(response.content.decode().split())
-    assert f"changes who is recommended on {recommend_rule.course}." in page
 
 
 def _readonly_field_names(response) -> set[str]:

@@ -174,10 +174,14 @@ class ApiKeysetPagination(BasePagination):
             requested = int(raw)
         except ValueError as exc:
             raise ValidationError(
-                {self.page_size_query_param: ["Must be a whole number."]}
+                {self.page_size_query_param: ["Must be a whole number."]},
+                code="page_size_not_a_number",
             ) from exc
         if requested < 1:
-            raise ValidationError({self.page_size_query_param: ["Must be at least 1."]})
+            raise ValidationError(
+                {self.page_size_query_param: ["Must be at least 1."]},
+                code="page_size_too_small",
+            )
         return min(requested, config.API_MAX_PAGE_SIZE)
 
     def _next_link(self) -> str | None:

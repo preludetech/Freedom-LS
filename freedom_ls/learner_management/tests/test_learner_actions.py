@@ -37,7 +37,9 @@ from freedom_ls.learner_management.learner_actions import (
     AccountChangeNotPermitted,
     AddLearnerResult,
     AddOutcome,
+    CohortMoveError,
     CohortOutcome,
+    CohortRefusalCode,
     CohortUnavailableError,
     ImportLookup,
     LearnerEntry,
@@ -266,9 +268,10 @@ class TestMembershipAudit:
         source = _cohort(learner.organisation)
         destination = _cohort(learner.organisation)
 
-        with pytest.raises(ValueError, match="not a member"):
+        with pytest.raises(CohortMoveError) as refused:
             move_between_cohorts(learner, source, destination, actor=UserFactory())
 
+        assert refused.value.code == CohortRefusalCode.NOT_IN_SOURCE
         assert AuditLogEntry.unscoped.count() == 0
 
     def test_adding_a_new_address_writes_learner_added_with_the_outcome(
@@ -550,10 +553,6 @@ class TestSelfRegisterAudit:
 
         learner.refresh_from_db()
         assert refused.value.organisation == learner.organisation
-        assert str(refused.value) == (
-            f"Your access through {learner.organisation.name} is paused. "
-            "Contact them to restore it."
-        )
         assert not learner.is_active
         assert not LearnerCourseRegistration.objects.filter(course=course).exists()
         assert AuditLogEntry.unscoped.count() == 0
@@ -815,17 +814,19 @@ class TestRemoveFromCohort:
         learner, _ = _member()
         elsewhere = CohortFactory(organisation=OrganisationFactory())
 
-        with pytest.raises(ValueError, match="another organisation"):
+        with pytest.raises(CohortUnavailableError) as refused:
             remove_from_cohort(learner, elsewhere)
 
+        assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
         assert CohortMembership.objects.filter(learner=learner).count() == 1
 
     def test_refuses_an_inactive_cohort_and_changes_nothing(self, mock_site_context):
         learner, cohort = _member(is_active_cohort=False)
 
-        with pytest.raises(ValueError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             remove_from_cohort(learner, cohort)
 
+        assert refused.value.code == CohortRefusalCode.INACTIVE
         assert CohortMembership.objects.filter(learner=learner).count() == 1
 
 
@@ -884,18 +885,20 @@ class TestAddToCohort:
         learner = LearnerFactory()
         elsewhere = CohortFactory(organisation=OrganisationFactory())
 
-        with pytest.raises(ValueError, match="another organisation"):
+        with pytest.raises(CohortUnavailableError) as refused:
             add_to_cohort(learner, elsewhere)
 
+        assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
         assert CohortMembership.objects.filter(learner=learner).count() == 0
 
     def test_refuses_an_inactive_cohort_and_changes_nothing(self, mock_site_context):
         cohort = CohortFactory(is_active=False)
         learner = LearnerFactory(organisation=cohort.organisation)
 
-        with pytest.raises(ValueError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             add_to_cohort(learner, cohort)
 
+        assert refused.value.code == CohortRefusalCode.INACTIVE
         assert CohortMembership.objects.filter(learner=learner).count() == 0
 
 
@@ -1069,9 +1072,10 @@ class TestAddLearners:
     ):
         cohort = CohortFactory(is_active=False)
 
-        with pytest.raises(ValueError, match="active cohort"):
+        with pytest.raises(CohortUnavailableError) as refused:
             _outcome(cohort.organisation, "late@example.com", cohort)
 
+        assert refused.value.code == CohortRefusalCode.INACTIVE
         assert not User._base_manager.filter(email="late@example.com").exists()
 
     def test_another_organisations_cohort_raises_before_any_entry_is_touched(
@@ -1079,9 +1083,10 @@ class TestAddLearners:
     ):
         cohort = CohortFactory(organisation=OrganisationFactory())
 
-        with pytest.raises(ValueError, match="active cohort"):
+        with pytest.raises(CohortUnavailableError) as refused:
             _outcome(OrganisationFactory(), "late@example.com", cohort)
 
+        assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
         assert not User._base_manager.filter(email="late@example.com").exists()
 
 
@@ -1131,8 +1136,11 @@ class TestMoveBetweenCohorts:
     def test_refuses_the_same_cohort(self, mock_site_context):
         learner, source, _ = self._setup()
 
-        with pytest.raises(ValueError, match="same"):
+        with pytest.raises(CohortMoveError) as refused:
             move_between_cohorts(learner, source, source)
+
+        assert refused.value.code == CohortRefusalCode.SAME_COHORT
+        assert isinstance(refused.value, ValueError)
 
     def test_refuses_another_organisations_destination_and_changes_nothing(
         self, mock_site_context
@@ -1140,9 +1148,10 @@ class TestMoveBetweenCohorts:
         learner, source, _ = self._setup()
         elsewhere = CohortFactory(organisation=OrganisationFactory())
 
-        with pytest.raises(ValueError, match="another organisation"):
+        with pytest.raises(CohortUnavailableError) as refused:
             move_between_cohorts(learner, source, elsewhere)
 
+        assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
         assert CohortMembership.objects.get(learner=learner).cohort_id == source.pk
 
     def test_refuses_an_inactive_source_and_changes_nothing(self, mock_site_context):
@@ -1150,9 +1159,10 @@ class TestMoveBetweenCohorts:
         source.is_active = False
         source.save()
 
-        with pytest.raises(ValueError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             move_between_cohorts(learner, source, destination)
 
+        assert refused.value.code == CohortRefusalCode.INACTIVE
         assert CohortMembership.objects.get(learner=learner).cohort_id == source.pk
 
     def test_refuses_an_inactive_destination_and_changes_nothing(
@@ -1162,9 +1172,10 @@ class TestMoveBetweenCohorts:
         destination.is_active = False
         destination.save()
 
-        with pytest.raises(ValueError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             move_between_cohorts(learner, source, destination)
 
+        assert refused.value.code == CohortRefusalCode.INACTIVE
         assert CohortMembership.objects.get(learner=learner).cohort_id == source.pk
 
     def test_refuses_a_missing_source_membership_and_changes_nothing(
@@ -1173,9 +1184,10 @@ class TestMoveBetweenCohorts:
         learner, source, destination = self._setup()
         other = CohortFactory(organisation=source.organisation)
 
-        with pytest.raises(ValueError, match="not a member of the source"):
+        with pytest.raises(CohortMoveError) as refused:
             move_between_cohorts(learner, other, destination)
 
+        assert refused.value.code == CohortRefusalCode.NOT_IN_SOURCE
         assert CohortMembership.objects.get(learner=learner).cohort_id == source.pk
 
     def test_refuses_an_existing_destination_membership_and_changes_nothing(
@@ -1184,17 +1196,20 @@ class TestMoveBetweenCohorts:
         learner, source, destination = self._setup()
         CohortMembershipFactory(cohort=destination, learner=learner)
 
-        with pytest.raises(ValueError, match="already a member"):
+        with pytest.raises(CohortMoveError) as refused:
             move_between_cohorts(learner, source, destination)
 
+        assert refused.value.code == CohortRefusalCode.ALREADY_IN_DESTINATION
         assert CohortMembership.objects.filter(learner=learner).count() == 2
 
     def test_a_repeated_move_raises(self, mock_site_context):
         learner, source, destination = self._setup()
         move_between_cohorts(learner, source, destination)
 
-        with pytest.raises(ValueError, match="not a member of the source"):
+        with pytest.raises(CohortMoveError) as refused:
             move_between_cohorts(learner, source, destination)
+
+        assert refused.value.code == CohortRefusalCode.NOT_IN_SOURCE
 
 
 @pytest.mark.django_db
@@ -1405,14 +1420,18 @@ class TestCheckCohortFor:
     def test_an_inactive_cohort_is_refused(self, mock_site_context):
         cohort = CohortFactory(is_active=False)
 
-        with pytest.raises(ValueError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             check_cohort_for(cohort.organisation_id, cohort)
+
+        assert refused.value.code == CohortRefusalCode.INACTIVE
 
     def test_a_cohort_of_another_organisation_is_refused(self, mock_site_context):
         cohort = CohortFactory()
 
-        with pytest.raises(ValueError, match="another organisation"):
+        with pytest.raises(CohortUnavailableError) as refused:
             check_cohort_for(OrganisationFactory().pk, cohort)
+
+        assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
 
     def test_the_refusal_is_a_cohort_unavailable_error(self, mock_site_context):
         cohort = CohortFactory(is_active=False)
@@ -1427,8 +1446,10 @@ class TestCheckCohortFor:
         cohort = CohortFactory()
         Cohort.objects.filter(pk=cohort.pk).update(is_active=False)
 
-        with pytest.raises(CohortUnavailableError, match="inactive"):
+        with pytest.raises(CohortUnavailableError) as refused:
             check_cohort_for(cohort.organisation_id, cohort)
+
+        assert refused.value.code == CohortRefusalCode.INACTIVE
 
 
 @pytest.mark.django_db

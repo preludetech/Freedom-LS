@@ -52,7 +52,9 @@ def test_a_past_expiry_is_invalid():
 
     # Act / Assert
     assert not form.is_valid()
-    assert form.errors["expires_at"] == ["The expiry must be in the future."]
+    assert [e.code for e in form.errors.as_data()["expires_at"]] == [
+        "expiry_not_in_future"
+    ]
 
 
 def test_an_empty_scope_selection_gives_one_error_under_scopes():
@@ -62,4 +64,4 @@ def test_an_empty_scope_selection_gives_one_error_under_scopes():
 
     # Act / Assert
     assert not form.is_valid()
-    assert form.errors["scopes"] == ["Choose at least one API scope."]
+    assert [e.code for e in form.errors.as_data()["scopes"]] == ["no_scopes"]

@@ -19,5 +19,5 @@ def test_loading_the_models_without_api_says_what_to_install(monkeypatch):
     monkeypatch.setattr(apps, "is_installed", lambda name: name != "freedom_ls.api")
 
     # Act / Assert
-    with pytest.raises(ImproperlyConfigured, match=r"requires freedom_ls\.api\."):
+    with pytest.raises(ImproperlyConfigured, match=r"freedom_ls\.api\b"):
         app_config.import_models()

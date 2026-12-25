@@ -6,12 +6,14 @@ from typing import cast
 import pytest
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.test import Client
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.role_based_permissions.exceptions import RefusalReason
 from freedom_ls.role_based_permissions.models import SiteRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_site_role
 from freedom_ls.tests.factories import SiteFactory
@@ -139,7 +141,9 @@ def test_changing_your_own_role_shows_a_form_error_and_writes_nothing(
 
     row.refresh_from_db()
     assert response.status_code == 200
-    assert b"You can&#x27;t change your own role." in response.content
+    assert response.context["adminform"].form.has_error(
+        NON_FIELD_ERRORS, code=RefusalReason.SELF
+    )
     assert row.is_active
     assert _entries_since(mark) == []
 

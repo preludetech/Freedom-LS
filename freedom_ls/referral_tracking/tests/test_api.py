@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.api.factories import ApiKeyFactory
+from freedom_ls.api.pagination import BAD_CURSOR
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api.tests.helpers import collect_pages, query_count
 from freedom_ls.referral_tracking.factories import (
@@ -279,10 +280,8 @@ class TestSharedResourceBehaviour:
         response = client.get(reverse(detail_name, args=[uuid4()]), headers=auth)
 
         assert response.status_code == 404
-        assert response.json() == {
-            "detail": f"No {model_name} matches the given query.",
-            "code": "not_found",
-        }
+        assert response.json()["code"] == "not_found"
+        assert model_name in response.json()["detail"]
 
     def test_a_key_without_the_referral_data_scope_is_403_on_the_list(
         self,
@@ -301,10 +300,8 @@ class TestSharedResourceBehaviour:
         )
 
         assert response.status_code == 403
-        assert response.json() == {
-            "detail": "This API key does not have the referral_data API scope.",
-            "code": "permission_denied",
-        }
+        assert response.json()["code"] == "permission_denied"
+        assert ApiScope.REFERRAL_DATA.value in response.json()["detail"]
 
     def test_a_key_without_the_referral_data_scope_is_403_on_a_detail(
         self,
@@ -325,10 +322,8 @@ class TestSharedResourceBehaviour:
         )
 
         assert response.status_code == 403
-        assert response.json() == {
-            "detail": "This API key does not have the referral_data API scope.",
-            "code": "permission_denied",
-        }
+        assert response.json()["code"] == "permission_denied"
+        assert ApiScope.REFERRAL_DATA.value in response.json()["detail"]
 
     def test_post_on_the_list_is_405_json(
         self, client, auth, list_name, detail_name, factory, model_name, expected_fields
@@ -336,10 +331,7 @@ class TestSharedResourceBehaviour:
         response = client.post(reverse(list_name), headers=auth)
 
         assert response.status_code == 405
-        assert response.json() == {
-            "detail": 'Method "POST" not allowed.',
-            "code": "method_not_allowed",
-        }
+        assert response.json()["code"] == "method_not_allowed"
 
     def test_head_on_the_list_is_200_json_private_and_empty(
         self, client, auth, list_name, detail_name, factory, model_name, expected_fields
@@ -748,7 +740,7 @@ def test_a_cursor_the_api_did_not_issue_is_400_on_counts(client, auth, cursor):
     response = client.get(reverse(COUNTS_URL_NAME), {"cursor": cursor}, headers=auth)
 
     assert response.status_code == 400
-    assert response.json() == {"cursor": ["The cursor is not one this API issued."]}
+    assert response.json() == {"cursor": [BAD_CURSOR]}
 
 
 def test_a_cursor_issued_by_another_endpoint_is_400(client, auth):
@@ -761,7 +753,7 @@ def test_a_cursor_issued_by_another_endpoint_is_400(client, auth):
     response = client.get(reverse(HITS_URL_NAME), {"cursor": cursor}, headers=auth)
 
     assert response.status_code == 400
-    assert response.json() == {"cursor": ["The cursor is not one this API issued."]}
+    assert response.json() == {"cursor": [BAD_CURSOR]}
 
 
 def test_day_since_includes_a_count_on_that_day_and_excludes_an_earlier_one(

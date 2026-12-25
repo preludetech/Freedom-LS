@@ -131,6 +131,34 @@ class AttributeRuleConditionsInline(StackedInline):
         return field
 
 
+UNPUBLISHED_RECOMMEND_WARNING = (
+    "This course is not published. The rule still recommends it, "
+    "but learners will not see the recommendation until it is."
+)
+UNPUBLISHED_REGISTER_WARNING = (
+    "This course is not published. The rule still registers learners, "
+    "who will not see it until it is."
+)
+SWITCHED_OFF_WARNING = (
+    "Registration rules are switched off for {organisation}; "
+    "this rule's changes apply once they are switched on."
+)
+NOT_APPLIED_WARNING = (
+    "This rule's last change has not been applied yet. "
+    "The task is queued or has failed; check the task worker."
+)
+STARTED_COURSE_REASON = "Started the course"
+STILL_MATCHED_REASON = "Still matched by {rule}"
+ALSO_RECOMMENDED_REASON = "Also recommended by {rules}"
+RULE_MADE_DELETE_WARNING = (
+    "A recommendation a registration rule made comes back on the rule's "
+    "next evaluation while the user still matches. Disable or change the "
+    "rule instead."
+)
+# What stands for a rule's name, for someone who may not view rules.
+UNNAMED_RULE = "Registration rule"
+
+
 @admin.register(RegistrationRule)
 class RegistrationRuleAdmin(SiteAwareModelAdmin):
     audit_value_fields = ("name", "is_enabled", "course")
@@ -221,26 +249,16 @@ class RegistrationRuleAdmin(SiteAwareModelAdmin):
             )
         if obj.course.visibility != CourseVisibility.PUBLISHED:
             if obj.outcome == RegistrationRule.Outcome.RECOMMEND:
-                warnings.append(
-                    "This course is not published. The rule still recommends it, "
-                    "but learners will not see the recommendation until it is."
-                )
+                warnings.append(UNPUBLISHED_RECOMMEND_WARNING)
             else:
-                warnings.append(
-                    "This course is not published. The rule still registers learners, "
-                    "who will not see it until it is."
-                )
+                warnings.append(UNPUBLISHED_REGISTER_WARNING)
         if getattr(obj, "change_not_yet_applied", False):
             if not rules_enabled_for(obj.organisation_id):
                 warnings.append(
-                    f"Registration rules are switched off for {obj.organisation}; "
-                    "this rule's changes apply once they are switched on."
+                    SWITCHED_OFF_WARNING.format(organisation=obj.organisation)
                 )
             else:
-                warnings.append(
-                    "This rule's last change has not been applied yet. "
-                    "The task is queued or has failed; check the task worker."
-                )
+                warnings.append(NOT_APPLIED_WARNING)
         return warnings
 
     def _stock_changeform(
@@ -399,9 +417,15 @@ class RegistrationRuleAdmin(SiteAwareModelAdmin):
             ],
             "will_retract": [users.get(pk) for pk in changes.retract],
             "stays_registered": [
-                *((users.get(pk), "Started the course") for pk in changes.kept_started),
                 *(
-                    (users.get(h.learner_id), f"Still matched by {h.rule_name}")
+                    (users.get(pk), STARTED_COURSE_REASON)
+                    for pk in changes.kept_started
+                ),
+                *(
+                    (
+                        users.get(h.learner_id),
+                        STILL_MATCHED_REASON.format(rule=h.rule_name),
+                    )
                     for h in changes.hand_over
                 ),
             ],
@@ -428,7 +452,9 @@ class RegistrationRuleAdmin(SiteAwareModelAdmin):
             "stays_recommended": [
                 (
                     users.get(shared.user_id),
-                    f"Also recommended by {', '.join(shared.other_rule_names)}",
+                    ALSO_RECOMMENDED_REASON.format(
+                        rules=", ".join(shared.other_rule_names)
+                    ),
                 )
                 for shared in changes.drop_rule_recommendation
             ],
@@ -628,7 +654,7 @@ def registration_rules_display(
         if not rules:
             return ""
         if not can_view_rules:
-            return "Registration rule"
+            return UNNAMED_RULE
         return format_html_join(
             ", ",
             '<a href="{}" class="text-primary-600 dark:text-primary-500">{}</a>',
@@ -656,7 +682,7 @@ def made_by_display(can_view_rules: bool) -> Callable[[RecommendedCourse], str]:
         if not rules:
             return "Staff"
         if not can_view_rules:
-            return "Registration rule"
+            return UNNAMED_RULE
         return ", ".join(rule.name for rule in rules)
 
     return made_by
@@ -749,12 +775,7 @@ def _recommended_deleted_objects_warning_of_rules(
         rule_names.setdefault(link.recommendation_id, []).append(link.rule.name)
     confirming = request.method == "GET" or "post" not in request.POST
     if confirming and rule_names:
-        messages.warning(
-            request,
-            "A recommendation a registration rule made comes back on the rule's "
-            "next evaluation while the user still matches. Disable or change the "
-            "rule instead.",
-        )
+        messages.warning(request, RULE_MADE_DELETE_WARNING)
     to_delete, model_count, perms_needed, protected = _recommended_deleted_objects(
         self, rows, request
     )

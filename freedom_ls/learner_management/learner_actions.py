@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from uuid import UUID, uuid4
 
 from django.core.exceptions import ValidationError
@@ -212,8 +213,29 @@ def reactivate_cohort(
     return _set_cohort_active(cohort, True, actor, reason)
 
 
+class CohortRefusalCode(StrEnum):
+    OTHER_ORGANISATION = "cohort_other_organisation"
+    INACTIVE = "cohort_inactive"
+    SAME_COHORT = "same_cohort"
+    NOT_IN_SOURCE = "not_in_source_cohort"
+    ALREADY_IN_DESTINATION = "already_in_destination_cohort"
+
+
 class CohortUnavailableError(ValueError):
     """The cohort is inactive or belongs to another organisation."""
+
+    def __init__(self, message: str, *, code: CohortRefusalCode) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class CohortMoveError(ValueError):
+    """A move between cohorts that the two cohorts or the learner's
+    memberships do not allow."""
+
+    def __init__(self, message: str, *, code: CohortRefusalCode) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def check_cohort_for(organisation_id: UUID, cohort: Cohort) -> None:
@@ -224,11 +246,13 @@ def check_cohort_for(organisation_id: UUID, cohort: Cohort) -> None:
     if cohort.organisation_id != organisation_id:
         raise CohortUnavailableError(
             "The cohort belongs to another organisation, so it is not an "
-            "active cohort of the organisation."
+            "active cohort of the organisation.",
+            code=CohortRefusalCode.OTHER_ORGANISATION,
         )
     if not Cohort._base_manager.filter(pk=cohort.pk, is_active=True).exists():
         raise CohortUnavailableError(
-            "The cohort is inactive, so it is not an active cohort of the organisation."
+            "The cohort is inactive, so it is not an active cohort of the organisation.",
+            code=CohortRefusalCode.INACTIVE,
         )
 
 
@@ -306,11 +330,15 @@ def move_between_cohorts(
 ) -> str:
     """Move the learner from one active cohort to another of their
     organisation in one transaction, and return the `move_id` that ties the
-    removed and added events together. Raises ValueError, changing nothing,
-    when the cohorts are the same, either is unusable, the learner is not in
-    the source or is already in the destination."""
+    removed and added events together. Raises ValueError, changing nothing:
+    CohortUnavailableError when either cohort is unusable, CohortMoveError when
+    the cohorts are the same or the learner is not in the source or is already
+    in the destination."""
     if source.pk == destination.pk:
-        raise ValueError("The source and destination cohorts are the same.")
+        raise CohortMoveError(
+            "The source and destination cohorts are the same.",
+            code=CohortRefusalCode.SAME_COHORT,
+        )
     _check_cohort(learner, source)
     _check_cohort(learner, destination)
     move_id = str(uuid4())
@@ -320,14 +348,18 @@ def move_between_cohorts(
             learner=learner, cohort=source
         ).delete()
         if not deleted:
-            raise ValueError("The learner is not a member of the source cohort.")
+            raise CohortMoveError(
+                "The learner is not a member of the source cohort.",
+                code=CohortRefusalCode.NOT_IN_SOURCE,
+            )
         # Checked before the create so the refusal is a ValueError, not an
         # integrity error.
         if CohortMembership._base_manager.filter(
             learner=learner, cohort=destination
         ).exists():
-            raise ValueError(
-                "The learner is already a member of the destination cohort."
+            raise CohortMoveError(
+                "The learner is already a member of the destination cohort.",
+                code=CohortRefusalCode.ALREADY_IN_DESTINATION,
             )
         CohortMembership._base_manager.create(
             site=learner.site, learner=learner, cohort=destination

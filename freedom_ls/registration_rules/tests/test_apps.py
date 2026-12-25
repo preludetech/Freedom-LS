@@ -23,9 +23,7 @@ def test_loading_the_models_without_hr_attributes_says_what_to_install(monkeypat
     )
 
     # Act / Assert
-    with pytest.raises(
-        ImproperlyConfigured, match=r"requires freedom_ls\.hr_attributes"
-    ):
+    with pytest.raises(ImproperlyConfigured, match=r"freedom_ls\.hr_attributes"):
         app_config.import_models()
 
 
@@ -42,6 +40,6 @@ def test_loading_the_models_without_course_recommendations_says_what_to_install(
 
     # Act / Assert
     with pytest.raises(
-        ImproperlyConfigured, match=r"requires freedom_ls\.course_recommendations"
+        ImproperlyConfigured, match=r"freedom_ls\.course_recommendations"
     ):
         app_config.import_models()

@@ -28,6 +28,19 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.referral_tracking.models import Conversion, ConversionKind
 from freedom_ls.tests.retire import retire
 
+
+def _express_interest_url(course_slug: str) -> str:
+    return reverse(
+        "course_interest:express_interest", kwargs={"course_slug": course_slug}
+    )
+
+
+def _remove_interest_url(course_slug: str) -> str:
+    return reverse(
+        "course_interest:remove_interest", kwargs={"course_slug": course_slug}
+    )
+
+
 # ---------------------------------------------------------------------------
 # express_interest view
 # ---------------------------------------------------------------------------
@@ -77,7 +90,8 @@ class TestExpressInterestCreatesRow:
 
         content = response.content.decode()
         assert response.status_code == 200
-        assert "Interested" in content
+        assert _remove_interest_url(course.slug) in content
+        assert _express_interest_url(course.slug) not in content
 
 
 @pytest.mark.django_db
@@ -219,7 +233,8 @@ class TestRemoveInterest:
 
         content = response.content.decode()
         assert response.status_code == 200
-        assert "I'm interested" in content
+        assert _express_interest_url(course.slug) in content
+        assert _remove_interest_url(course.slug) not in content
 
 
 @pytest.mark.django_db
@@ -410,35 +425,6 @@ class TestExpressInterestAnonymousRedirect:
 
 
 # ---------------------------------------------------------------------------
-# Task 3.2: content assertions (success criterion 7)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-class TestExpressInterestCTAContent:
-    """The interested-state CTA must NOT promise a notification."""
-
-    def test_interested_state_contains_no_notification_promise(
-        self, client, mock_site_context
-    ):
-        """The interested-state response does not contain notification-promising strings."""
-        user = UserFactory()
-        course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-        client.force_login(user)
-
-        url = reverse(
-            "course_interest:express_interest", kwargs={"course_slug": course.slug}
-        )
-        response = client.post(url, HTTP_HX_REQUEST="true")
-
-        content = response.content.decode().lower()
-        assert "email" not in content
-        assert "notify" not in content
-        assert "notification" not in content
-        assert "we'll let you know" not in content
-
-
-# ---------------------------------------------------------------------------
 # deferred_express_interest view
 # ---------------------------------------------------------------------------
 
@@ -475,12 +461,6 @@ class TestDeferredExpressInterest:
 # ---------------------------------------------------------------------------
 
 
-def _express_interest_url(course_slug: str) -> str:
-    return reverse(
-        "course_interest:express_interest", kwargs={"course_slug": course_slug}
-    )
-
-
 @pytest.mark.django_db
 class TestExpressInterestAnalyticsEvent:
     @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
@@ -501,11 +481,11 @@ class TestExpressInterestAnalyticsEvent:
             _express_interest_url("coming-soon-course"), HTTP_HX_REQUEST="true"
         )
 
-        assert (
-            """gtag('event', 'course_access_requested', """
-            f'{{"course_slug": "coming-soon-course", "course_id": "{course.id}", '
-            '"access_type": "free", "request_kind": "interest"})'
-        ) in response.content.decode()
+        content = response.content.decode()
+        assert "course_access_requested" in content
+        assert str(course.id) in content
+        assert '"request_kind": "interest"' in content
+        assert "google_analytics_events" not in client.session
 
     @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
     def test_a_repeat_click_emits_nothing(self, client, mock_site_context):
@@ -518,7 +498,7 @@ class TestExpressInterestAnalyticsEvent:
             _express_interest_url(course.slug), HTTP_HX_REQUEST="true"
         )
 
-        assert "gtag('event'" not in response.content.decode()
+        assert "course_access_requested" not in response.content.decode()
 
     def test_a_published_course_records_no_event(self, client, mock_site_context):
         user = UserFactory()

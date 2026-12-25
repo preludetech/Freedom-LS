@@ -49,11 +49,15 @@ class ApiKey(SiteAwareModel, TimestampedModel):
         return f"{self.name} ({self.key_prefix})"
 
     def clean(self) -> None:
-        errors: dict[str, str] = {}
+        errors: dict[str, ValidationError] = {}
         if not self.scopes:
-            errors["scopes"] = "Choose at least one API scope."
+            errors["scopes"] = ValidationError(
+                "Choose at least one API scope.", code="no_scopes"
+            )
         elif len(set(self.scopes)) != len(self.scopes):
-            errors["scopes"] = "Each API scope can be chosen once."
+            errors["scopes"] = ValidationError(
+                "Each API scope can be chosen once.", code="duplicate_scope"
+            )
         # Only a key being issued is held to a future expiry: an issued key's
         # expiry may pass while its name is still being edited.
         if (
@@ -61,7 +65,9 @@ class ApiKey(SiteAwareModel, TimestampedModel):
             and self.expires_at is not None
             and self.expires_at <= timezone.now()
         ):
-            errors["expires_at"] = "The expiry must be in the future."
+            errors["expires_at"] = ValidationError(
+                "The expiry must be in the future.", code="expiry_not_in_future"
+            )
         if errors:
             raise ValidationError(errors)
 

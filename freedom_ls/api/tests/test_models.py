@@ -80,8 +80,9 @@ def test_clean_rejects_a_past_expiry_on_a_new_key():
     with pytest.raises(ValidationError) as exc_info:
         api_key.clean()
 
-    assert exc_info.value.message_dict == {
-        "expires_at": ["The expiry must be in the future."]
+    errors = exc_info.value.error_dict
+    assert {field: [e.code for e in errors[field]] for field in errors} == {
+        "expires_at": ["expiry_not_in_future"]
     }
 
 
@@ -94,19 +95,22 @@ def test_clean_accepts_a_past_expiry_on_a_saved_key(mock_site_context):
 
 
 @pytest.mark.parametrize(
-    ("scopes", "message"),
+    ("scopes", "code"),
     [
-        ([], "Choose at least one API scope."),
-        ([ApiScope.USERS, ApiScope.USERS], "Each API scope can be chosen once."),
+        ([], "no_scopes"),
+        ([ApiScope.USERS, ApiScope.USERS], "duplicate_scope"),
     ],
 )
-def test_clean_rejects_empty_and_duplicate_scopes(scopes, message):
+def test_clean_rejects_empty_and_duplicate_scopes(scopes, code):
     api_key = ApiKey(scopes=scopes)
 
     with pytest.raises(ValidationError) as exc_info:
         api_key.clean()
 
-    assert exc_info.value.message_dict == {"scopes": [message]}
+    errors = exc_info.value.error_dict
+    assert {field: [e.code for e in errors[field]] for field in errors} == {
+        "scopes": [code]
+    }
 
 
 def test_str_is_the_name_and_the_prefix():

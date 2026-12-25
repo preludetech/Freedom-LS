@@ -54,6 +54,7 @@ class ReferralCodeForm(ConstraintValidationFormMixin):
         existing = lookup_referral_code(self.instance.site, code)
         if existing is not None and existing.pk != self.instance.pk:
             raise forms.ValidationError(
-                "This code is already in use. Choose a different one."
+                "This code is already in use. Choose a different one.",
+                code="code_taken",
             )
         return code

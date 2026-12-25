@@ -71,11 +71,11 @@ def test_an_iso_date_is_parsed_to_a_date():
         pytest.param("not-a-date", id="unparseable"),
     ],
 )
-def test_anything_but_an_iso_date_is_rejected_with_the_format_message(value):
+def test_anything_but_an_iso_date_is_rejected_as_invalid(value):
     with pytest.raises(forms.ValidationError) as excinfo:
         IsoDateFilter().field.clean(value)
 
-    assert excinfo.value.messages == ["Give a date as YYYY-MM-DD."]
+    assert [error.code for error in excinfo.value.error_list] == ["invalid"]
 
 
 def test_integer_filter_cleans_a_whole_number_to_an_int() -> None:

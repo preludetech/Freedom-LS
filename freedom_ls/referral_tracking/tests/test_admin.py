@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.models import Permission
 from django.test import Client
 from django.urls import reverse
@@ -229,9 +229,8 @@ def test_referral_code_add_with_case_only_duplicate_reports_a_duplicate_code_err
         _referral_code_add_payload(code="mrbeast"),
     )
 
-    errors = response.context["adminform"].form.errors
-    assert "code" in errors
-    assert "constraint" not in errors["code"][0].lower()
+    form = response.context["adminform"].form
+    assert form.has_error("code", code="code_taken")
 
 
 @pytest.mark.django_db
@@ -245,9 +244,8 @@ def test_referral_code_add_with_exact_duplicate_reports_a_duplicate_code_error(
         _referral_code_add_payload(code="MrBeast"),
     )
 
-    errors = response.context["adminform"].form.errors
-    assert "code" in errors
-    assert "constraint" not in errors["code"][0].lower()
+    form = response.context["adminform"].form
+    assert form.has_error("code", code="code_taken")
 
 
 @pytest.mark.django_db
@@ -393,7 +391,9 @@ def test_deactivate_action_flips_the_selection_and_reports_the_count(
     second.refresh_from_db()
     assert first.is_active is False
     assert second.is_active is False
-    assert b"Deactivated 2 referral code(s)." in response.content
+    [message] = response.context["messages"]
+    assert message.level == messages.INFO
+    assert "2" in message.message
 
 
 def test_the_change_form_loads_the_copy_button_stylesheet(

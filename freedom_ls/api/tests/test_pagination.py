@@ -129,20 +129,20 @@ def test_a_page_size_within_the_cap_is_used(mock_site_context):
 
 
 @pytest.mark.parametrize(
-    ("value", "message"),
+    ("value", "code"),
     [
-        pytest.param("0", "Must be at least 1.", id="zero"),
-        pytest.param("-4", "Must be at least 1.", id="negative"),
-        pytest.param("x", "Must be a whole number.", id="not_a_number"),
+        pytest.param("0", "page_size_too_small", id="zero"),
+        pytest.param("-4", "page_size_too_small", id="negative"),
+        pytest.param("x", "page_size_not_a_number", id="not_a_number"),
     ],
 )
-def test_an_invalid_page_size_is_a_400(mock_site_context, value, message):
+def test_an_invalid_page_size_is_a_400(mock_site_context, value, code):
     request = Request(factory.get("/pages/", {"page_size": value}))
 
     with pytest.raises(ValidationError) as exc_info:
         ApiKeysetPagination().paginate_queryset(ApiKey._base_manager.all(), request)
 
-    assert exc_info.value.detail == {"page_size": [message]}
+    assert exc_info.value.get_codes() == {"page_size": [code]}
 
 
 def test_the_next_link_keeps_updated_since_and_page_size(mock_site_context):
@@ -167,13 +167,12 @@ def test_schema_parameters_describe_cursor_and_page_size(settings):
 
     cursor, page_size = ApiKeysetPagination().get_schema_operation_parameters(APIView())
 
-    assert cursor == {
-        "name": "cursor",
-        "required": False,
-        "in": "query",
-        "description": "Opaque position token taken from the previous page's next link.",
-        "schema": {"type": "string"},
-    }
+    assert (cursor["name"], cursor["required"], cursor["in"]) == (
+        "cursor",
+        False,
+        "query",
+    )
+    assert cursor["schema"] == {"type": "string"}
     assert page_size["name"] == "page_size"
     assert page_size["schema"] == {
         "type": "integer",

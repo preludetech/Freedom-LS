@@ -97,7 +97,9 @@ class SiteRoleAssignmentForm(forms.ModelForm):
                 assigning=bool(cleaned.get("is_active", True)),
             )
         except RoleChangeRefused as refusal:
-            raise forms.ValidationError(REFUSAL_MESSAGES[refusal.reason]) from refusal
+            raise forms.ValidationError(
+                REFUSAL_MESSAGES[refusal.reason], code=refusal.reason
+            ) from refusal
         return cleaned
 
 

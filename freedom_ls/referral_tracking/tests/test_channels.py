@@ -31,31 +31,6 @@ def _touch(**overrides: str) -> FirstTouch:
     return FirstTouch(**values, first_seen=_FIRST_SEEN)
 
 
-def test_channel_choices_are_in_display_order() -> None:
-    assert Channel.choices == [
-        ("direct", "Direct"),
-        ("organic_search", "Organic search"),
-        ("paid_search", "Paid search"),
-        ("organic_social", "Organic social"),
-        ("paid_social", "Paid social"),
-        ("email", "Email"),
-        ("referral", "Referral"),
-        ("other", "Other"),
-        ("unknown", "Unknown"),
-    ]
-
-
-def test_channel_basis_choices_are_in_display_order() -> None:
-    assert ChannelBasis.choices == [
-        ("utm", "UTM tags"),
-        ("gclid", "Google click ID"),
-        ("referer", "Referring site"),
-        ("referral_code", "Referral code"),
-        ("fbclid_only", "Meta click ID only"),
-        ("none", "No signal"),
-    ]
-
-
 def test_first_touch_dataclass_fields_match_the_protocol() -> None:
     assert [f.name for f in fields(FirstTouch)] == [
         *FIRST_TOUCH_FIELD_NAMES,

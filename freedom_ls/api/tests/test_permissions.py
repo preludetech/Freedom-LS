@@ -21,14 +21,14 @@ def test_a_key_holding_the_scope_is_allowed():
     assert HasApiScope().has_permission(_request(api_key), VIEW) is True
 
 
-def test_a_key_missing_the_scope_is_refused_with_a_message_naming_it():
+def test_a_key_missing_the_scope_is_refused_naming_the_scope():
     permission = HasApiScope()
     api_key = ApiKey(scopes=[ApiScope.REFERRAL_DATA])
 
     allowed = permission.has_permission(_request(api_key), VIEW)
 
     assert allowed is False
-    assert permission.message == "This API key does not have the users API scope."
+    assert ApiScope.USERS.value in permission.message
 
 
 def test_has_api_key_refuses_no_key():
