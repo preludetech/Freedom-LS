@@ -60,30 +60,70 @@ def test_valid_due_date_shapes_are_accepted(
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "error_type", "field"),
     [
-        ({"due_date": datetime(2026, 3, 14, 0, 0, tzinfo=UTC)}, "without a time"),
-        ({"due_date": "2026-03-14"}, "without a time"),
-        ({"due_time": 1020, "due_days_after_registration": 1}, "quoted 24-hour time"),
-        ({"due_time": "5pm", "due_days_after_registration": 1}, "quoted 24-hour time"),
-        ({"due_time": "25:99", "due_days_after_registration": 1}, "time"),
-        ({"due_days_after_registration": -1}, "greater than or equal to 0"),
-        ({"due_days_after_registration": "14"}, "valid integer"),
         (
-            {"due_date": date(2026, 3, 14), "due_days_after_registration": 3},
-            "topics/intro.md: set due_date or due_days_after_registration, not both",
+            {"due_date": datetime(2026, 3, 14, 0, 0, tzinfo=UTC)},
+            "value_error",
+            "due_date",
+        ),
+        ({"due_date": "2026-03-14"}, "value_error", "due_date"),
+        (
+            {"due_time": 1020, "due_days_after_registration": 1},
+            "value_error",
+            "due_time",
         ),
         (
-            {"due_time": "17:00"},
-            "topics/intro.md: due_time needs due_date or due_days_after_registration",
+            {"due_time": "5pm", "due_days_after_registration": 1},
+            "value_error",
+            "due_time",
+        ),
+        (
+            {"due_time": "25:99", "due_days_after_registration": 1},
+            "time_parsing",
+            "due_time",
+        ),
+        (
+            {"due_days_after_registration": -1},
+            "greater_than_equal",
+            "due_days_after_registration",
+        ),
+        (
+            {"due_days_after_registration": "14"},
+            "int_type",
+            "due_days_after_registration",
         ),
     ],
 )
 def test_invalid_due_date_shapes_are_refused(
-    fields: dict[str, object], message: str
+    fields: dict[str, object], error_type: str, field: str
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         _DueFile.model_validate(fields)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, (field,))
+
+
+@pytest.mark.parametrize(
+    ("fields", "error_type"),
+    [
+        (
+            {"due_date": date(2026, 3, 14), "due_days_after_registration": 3},
+            "due_date_and_days_after",
+        ),
+        ({"due_time": "17:00"}, "due_time_without_date"),
+    ],
+)
+def test_due_keys_that_contradict_each_other_are_refused_naming_the_file(
+    fields: dict[str, object], error_type: str
+) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        _DueFile.model_validate(fields)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    assert "topics/intro.md" in error["msg"]
 
 
 @pytest.mark.parametrize(
@@ -108,31 +148,32 @@ def test_a_bare_placement_holds_no_due_value() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "error_type"),
     [
         (
             {"no_due_date": True, "due_days_after_registration": 3},
-            "topics/intro.md: no_due_date takes no due keys",
+            "no_due_date_with_due_keys",
         ),
         (
             {"no_due_date": True, "due_date": date(2026, 3, 14)},
-            "topics/intro.md: no_due_date takes no due keys",
+            "no_due_date_with_due_keys",
         ),
         (
             {"due_date": date(2026, 3, 14), "due_days_after_registration": 3},
-            "topics/intro.md: set due_date or due_days_after_registration, not both",
+            "due_date_and_days_after",
         ),
-        (
-            {"due_time": "17:00"},
-            "topics/intro.md: due_time needs due_date or due_days_after_registration",
-        ),
+        ({"due_time": "17:00"}, "due_time_without_date"),
     ],
 )
 def test_a_placement_with_a_contradictory_due_value_is_refused(
-    fields: dict[str, object], message: str
+    fields: dict[str, object], error_type: str
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         PlacementDueDate.model_validate({"path": "topics/intro.md", **fields})
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    assert "topics/intro.md" in error["msg"]
 
 
 class _PresenceFile(PresenceRuleFields):
@@ -158,48 +199,67 @@ def test_valid_presence_rules_are_accepted(fields: dict[str, object]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "error_type", "values"),
     [
-        ({"presence_warning_seconds": 30}, "need presence_timeout_seconds"),
-        ({"presence_exit": "logout"}, "need presence_timeout_seconds"),
+        ({"presence_warning_seconds": 30}, "presence_rule_without_timeout", ()),
+        ({"presence_exit": "logout"}, "presence_rule_without_timeout", ()),
         (
             {"presence_timeout_seconds": 0, "presence_warning_seconds": 30},
-            "presence_timeout_seconds is 0",
+            "presence_rule_while_off",
+            (),
         ),
         (
             {"presence_timeout_seconds": 0, "presence_exit": "dashboard"},
-            "presence_timeout_seconds is 0",
+            "presence_rule_while_off",
+            (),
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
-            "at least 20",
+            "presence_warning_too_short",
+            ("19", "20"),
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 120},
-            "below 120",
+            "presence_warning_not_below_timeout",
+            ("120", "20"),
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 200},
-            "below 120",
+            "presence_warning_not_below_timeout",
+            ("120", "20"),
         ),
-        ({"presence_timeout_seconds": 60}, "below 60"),
-        ({"presence_timeout_seconds": 20}, "below 20"),
         (
-            {"presence_timeout_seconds": 120, "presence_exit": "elsewhere"},
-            "presence_exit",
+            {"presence_timeout_seconds": 60},
+            "presence_warning_not_below_timeout",
+            ("60",),
+        ),
+        (
+            {"presence_timeout_seconds": 20},
+            "presence_warning_not_below_timeout",
+            ("20",),
         ),
     ],
 )
 def test_invalid_presence_rules_are_refused(
-    fields: dict[str, object], message: str
+    fields: dict[str, object], error_type: str, values: tuple[str, ...]
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         _PresenceFile.model_validate(fields)
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    for value in ("topics/intro.md", *values):
+        assert value in error["msg"]
 
-def test_a_presence_error_names_the_file() -> None:
-    with pytest.raises(ValidationError, match=r"topics/intro\.md: "):
-        _PresenceFile.model_validate({"presence_exit": "logout"})
+
+def test_an_unknown_presence_exit_is_refused() -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        _PresenceFile.model_validate(
+            {"presence_timeout_seconds": 120, "presence_exit": "elsewhere"}
+        )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("enum", ("presence_exit",))
 
 
 class _MinimumLearningFile(MinimumLearningTimeFields):
@@ -230,16 +290,25 @@ def test_valid_minimum_learning_time_rules_are_accepted(
 def test_minutes_with_the_estimate_switch_are_refused_naming_both_keys_and_the_file() -> (
     None
 ):
-    with pytest.raises(
-        ValidationError,
-        match=r"topics/intro\.md: minimum_learning_minutes and minimum_learning_estimated",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         _MinimumLearningFile.model_validate(
             {"minimum_learning_minutes": 5, "minimum_learning_estimated": True}
         )
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("two_minimum_learning_rules", ())
+    assert "topics/intro.md" in error["msg"]
+    assert "minimum_learning_minutes" in error["msg"]
+    assert "minimum_learning_estimated" in error["msg"]
+
 
 @pytest.mark.parametrize("minutes", [0, -3])
 def test_non_positive_minimum_learning_minutes_are_refused(minutes: int) -> None:
-    with pytest.raises(ValidationError, match="minimum_learning_minutes"):
+    with pytest.raises(ValidationError) as excinfo:
         _MinimumLearningFile.model_validate({"minimum_learning_minutes": minutes})
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (
+        "greater_than",
+        ("minimum_learning_minutes",),
+    )

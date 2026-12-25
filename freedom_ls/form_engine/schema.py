@@ -17,6 +17,7 @@ from freedom_ls.content_base.schema import (
     DueDateFields,
     MarkdownContentModel,
     PresenceRuleFields,
+    schema_refusal,
 )
 from freedom_ls.form_engine.typed_answers import question_bounds_error
 
@@ -77,10 +78,14 @@ def _check_group(value: str | None) -> str | None:
     if value is None:
         return None
     if not value.strip():
-        raise ValueError("group is empty. Give it a name, or remove the key.")
+        raise schema_refusal(
+            "empty_group",
+            "group is empty. Give it a name, or remove the key.",
+        )
     if value != value.strip():
-        raise ValueError(
-            f'group "{value}" has leading or trailing spaces. Remove them.'
+        raise schema_refusal(
+            "padded_group",
+            f'group "{value}" has leading or trailing spaces. Remove them.',
         )
     return value
 
@@ -210,8 +215,9 @@ class Form(
             if self.disturbance == Disturbance.AUTO_FAIL and not (
                 self.quiz_pass_percentage
             ):
-                raise ValueError(
-                    f"disturbance is auto_fail, so set quiz_pass_percentage above 0 (in {self.file_path})"
+                raise schema_refusal(
+                    "auto_fail_without_pass_mark",
+                    f"disturbance is auto_fail, so set quiz_pass_percentage above 0 (in {self.file_path})",
                 )
         else:
             # If not QUIZ strategy, these fields should not be set
@@ -237,16 +243,18 @@ class Form(
             }
             for name, is_on in knobs.items():
                 if is_on:
-                    raise ValueError(
-                        f"{name} should only be set when strategy is QUIZ (in {self.file_path})"
+                    raise schema_refusal(
+                        "quiz_only_key",
+                        f"{name} should only be set when strategy is QUIZ (in {self.file_path})",
                     )
         if any(wait < 1 for wait in self.retry_wait_minutes):
             raise ValueError(
                 f"retry_wait_minutes entries must be at least 1 (in {self.file_path})"
             )
         if any(wait > MAX_RETRY_WAIT_MINUTES for wait in self.retry_wait_minutes):
-            raise ValueError(
-                f"retry_wait_minutes entries must be at most {MAX_RETRY_WAIT_MINUTES} (one year) (in {self.file_path})"
+            raise schema_refusal(
+                "retry_wait_too_long",
+                f"retry_wait_minutes entries must be at most {MAX_RETRY_WAIT_MINUTES} (one year) (in {self.file_path})",
             )
         if (
             "retry_wait_minutes" in self.model_fields_set
@@ -256,8 +264,9 @@ class Form(
                 f"retry_wait_minutes must not be an empty list; remove the key for no wait (in {self.file_path})"
             )
         if self.declaration_text and not self.requires_declaration:
-            raise ValueError(
-                f"declaration_text should only be set when requires_declaration is true (in {self.file_path})"
+            raise schema_refusal(
+                "declaration_text_without_declaration",
+                f"declaration_text should only be set when requires_declaration is true (in {self.file_path})",
             )
         return self
 
@@ -334,13 +343,15 @@ class FormPage(BaseContentModel, content_type=ContentType.FORM_PAGE):
         # which would otherwise switch the draw off without saying so. YAML reads
         # `true` as a bool and `2.0` as a float, and lax int parsing accepts both.
         if value is None:
-            raise ValueError(
+            raise schema_refusal(
+                "draw_without_value",
                 "draw: has no value. Write the number of questions or groups to draw, "
-                "or remove the key to serve them all."
+                "or remove the key to serve them all.",
             )
         if isinstance(value, bool | float):
-            raise ValueError(
-                "draw must be a whole number of questions or groups, such as draw: 5."
+            raise schema_refusal(
+                "draw_not_whole",
+                "draw must be a whole number of questions or groups, such as draw: 5.",
             )
         return value
 

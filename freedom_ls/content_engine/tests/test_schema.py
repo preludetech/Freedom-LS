@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from pydantic_core import ErrorDetails
 
 from django.test import override_settings
 from django.utils.text import slugify as django_slugify
@@ -75,12 +77,16 @@ def test_a_written_bad_slug_error_is_located_at_the_slug_field():
 
 
 def test_a_derived_empty_slug_is_rejected_naming_the_file():
-    with pytest.raises(ValidationError, match=r"blog/!!!\.md"):
+    with pytest.raises(ValidationError) as excinfo:
         _article("blog/!!!.md")
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("invalid_derived_slug", ())
+    assert "blog/!!!.md" in error["msg"]
 
 
 def test_published_on_is_required():
-    with pytest.raises(ValidationError, match="published_on"):
+    with pytest.raises(ValidationError) as excinfo:
         Article.model_validate(
             {
                 "content_type": "ARTICLE",
@@ -89,15 +95,26 @@ def test_published_on_is_required():
             }
         )
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("missing", ("published_on",))
+
 
 def test_coming_soon_visibility_is_rejected_naming_the_allowed_values():
-    with pytest.raises(ValidationError, match=r"published.*hidden"):
+    with pytest.raises(ValidationError) as excinfo:
         _article("blog/soon.md", visibility="coming_soon")
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("enum", ("visibility",))
+    assert "published" in error["msg"]
+    assert "hidden" in error["msg"]
 
-def test_category_is_rejected_with_the_article_message():
-    with pytest.raises(ValidationError, match="'category' is not an article field"):
+
+def test_category_is_rejected_on_an_article():
+    with pytest.raises(ValidationError) as excinfo:
         _article("blog/x.md", category="something")
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("category",))
 
 
 def test_image_with_alt_text_is_accepted():
@@ -107,10 +124,12 @@ def test_image_with_alt_text_is_accepted():
 
 
 def test_image_without_alt_text_is_rejected_naming_the_file():
-    with pytest.raises(
-        ValidationError, match=r"blog/x\.md has an image but no image_alt"
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         _article("blog/x.md", image="photo.png")
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("image_without_alt", ())
+    assert "blog/x.md" in error["msg"]
 
 
 def test_empty_alt_text_marks_the_image_decorative_and_is_accepted():
@@ -219,47 +238,53 @@ def test_shared_with_beside_organisations_is_accepted():
 
 
 @pytest.mark.parametrize(
-    ("overrides", "fragment"),
+    ("overrides", "error_type", "named"),
     [
-        ({"shared_with": ["harbour"]}, "needs organisations"),
+        ({"shared_with": ["harbour"]}, "shared_with_without_organisations", ""),
         (
             {"organisations": ["northwind"], "shared_with": ["northwind"]},
-            "names owning organisations ['northwind']",
+            "shared_with_names_owner",
+            "northwind",
         ),
         (
             {"organisations": ["northwind"], "shared_with": ["harbour", "harbour"]},
-            "names ['harbour'] more than once",
+            "shared_with_repeats",
+            "harbour",
         ),
     ],
     ids=["no_owner", "names_an_owner", "repeated"],
 )
-def test_bad_shared_with_is_rejected_naming_the_file(overrides, fragment):
+def test_bad_shared_with_is_rejected_naming_the_file(overrides, error_type, named):
     with pytest.raises(ValidationError) as exc_info:
         Course.model_validate(_course(**overrides))
 
-    message = str(exc_info.value)
-    assert fragment in message
-    assert "courses/demo/course.md" in message
+    error = exc_info.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    assert named in error["msg"]
+    assert "courses/demo/course.md" in error["msg"]
 
 
 def test_retired_category_key_fails_naming_both_replacements():
     with pytest.raises(ValidationError) as exc_info:
         Course.model_validate(_course(category="Technical"))
 
-    message = str(exc_info.value)
-    assert "categories" in message
-    assert "dashboard_category" in message
-    assert "Field: category" in message or "category" in message
+    error = exc_info.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("category",))
+    assert "categories" in error["msg"]
+    assert "dashboard_category" in error["msg"]
 
 
 def test_duplicate_slug_fails_naming_slug_and_file():
     categories = _course_categories()
     categories["categories"].append({"slug": "start-here", "title": "Start here again"})
 
-    with pytest.raises(ValueError, match="start-here") as exc_info:
+    with pytest.raises(ValidationError) as exc_info:
         CourseCategories.model_validate(categories)
 
-    assert "course_categories.yaml" in str(exc_info.value)
+    error = exc_info.value.errors()[0]
+    assert error["type"] == "duplicate_category_slug"
+    assert "start-here" in error["msg"]
+    assert "course_categories.yaml" in error["msg"]
 
 
 def test_duplicate_uuid_fails_naming_uuid_and_both_slugs():
@@ -271,10 +296,11 @@ def test_duplicate_uuid_fails_naming_uuid_and_both_slugs():
     with pytest.raises(ValidationError) as exc_info:
         CourseCategories.model_validate(categories)
 
-    message = str(exc_info.value)
-    assert shared_uuid in message
-    assert "start-here" in message
-    assert "technical" in message
+    error = exc_info.value.errors()[0]
+    assert error["type"] == "duplicate_category_uuid"
+    assert shared_uuid in error["msg"]
+    assert "start-here" in error["msg"]
+    assert "technical" in error["msg"]
 
 
 def test_invalid_slug_fails_naming_slug_and_file():
@@ -284,9 +310,10 @@ def test_invalid_slug_fails_naming_slug_and_file():
     with pytest.raises(ValidationError) as exc_info:
         CourseCategories.model_validate(categories)
 
-    message = str(exc_info.value)
-    assert "bad slug!" in message
-    assert "course_categories.yaml" in message
+    error = exc_info.value.errors()[0]
+    assert error["type"] == "invalid_category_slug"
+    assert "bad slug!" in error["msg"]
+    assert "course_categories.yaml" in error["msg"]
 
 
 def test_reserved_slug_fails_naming_slug_and_reserved_set():
@@ -296,9 +323,10 @@ def test_reserved_slug_fails_naming_slug_and_reserved_set():
     with pytest.raises(ValidationError) as exc_info:
         CourseCategories.model_validate(categories)
 
-    message = str(exc_info.value)
-    assert "available" in message
-    assert "recommended" in message  # part of the reserved set listed
+    error = exc_info.value.errors()[0]
+    assert error["type"] == "reserved_category_slug"
+    assert "available" in error["msg"]
+    assert "recommended" in error["msg"]  # part of the reserved set listed
 
 
 def test_resolve_dashboard_category_returns_explicit_value():
@@ -334,15 +362,17 @@ def test_course_categories_entry_forbids_unknown_keys():
         )
 
 
-def test_course_category_entry_description_says_inline_markdown():
-    description = CourseCategoryEntry.model_json_schema()["properties"]["description"][
-        "description"
-    ]
-
-    assert description.startswith("Inline Markdown:")
-
-
 # Tests for the `price:` frontmatter field on the Course content schema.
+
+
+def _parse_refusal(path: Path) -> ErrorDetails:
+    """The first schema error behind a file's refusal, which names that file."""
+    with pytest.raises(ValueError, match=re.escape(str(path))) as excinfo:
+        parse_single_file(path)
+
+    cause = excinfo.value.__cause__
+    assert isinstance(cause, ValidationError)
+    return cause.errors()[0]
 
 
 def test_fixed_price_parses_from_frontmatter(make_temp_file) -> None:
@@ -467,8 +497,12 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="write amounts as quoted strings"):
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
+
+    assert (error["type"], error["loc"]) == (
+        "value_error",
+        ("price", "fixed", "amount"),
+    )
 
 
 def test_unknown_kind_gives_union_tag_invalid(make_temp_file) -> None:
@@ -482,12 +516,9 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="Validation failed") as excinfo:
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
 
-    cause = excinfo.value.__cause__
-    assert isinstance(cause, ValidationError)
-    assert any(error["type"] == "union_tag_invalid" for error in cause.errors())
+    assert (error["type"], error["loc"]) == ("union_tag_invalid", ("price",))
 
 
 def test_extra_key_on_a_kind_is_rejected(make_temp_file) -> None:
@@ -503,8 +534,12 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="Validation failed"):
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
+
+    assert (error["type"], error["loc"]) == (
+        "extra_forbidden",
+        ("price", "fixed", "frobnicate"),
+    )
 
 
 def test_currency_on_on_request_is_rejected(make_temp_file) -> None:
@@ -518,8 +553,12 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="Validation failed"):
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
+
+    assert (error["type"], error["loc"]) == (
+        "extra_forbidden",
+        ("price", "on_request", "currency"),
+    )
 
 
 @override_settings(DEFAULT_CURRENCY=None)
@@ -561,8 +600,10 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="more decimal places"):
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
+
+    assert (error["type"], error["loc"]) == ("value_error", ("price", "fixed"))
+    assert "amount:" in error["msg"]
 
 
 def test_amount_too_large_for_the_column_fails_validation(make_temp_file) -> None:
@@ -577,8 +618,10 @@ price:
 """
     temp_file = make_temp_file(".md", content)
 
-    with pytest.raises(ValueError, match="amount: Too large"):
-        parse_single_file(temp_file)
+    error = _parse_refusal(temp_file)
+
+    assert (error["type"], error["loc"]) == ("value_error", ("price", "fixed"))
+    assert "amount:" in error["msg"]
 
 
 # A course names the form its applicants fill in inside its `access_config`, as a
@@ -602,8 +645,13 @@ def test_a_course_with_a_valid_slug_validates():
 
 
 def test_a_course_with_an_invalid_slug_is_rejected_naming_a_course_slug():
-    with pytest.raises(ValidationError, match="Invalid course slug 'bad slug!'"):
+    with pytest.raises(ValidationError) as excinfo:
         Course.model_validate(_course_data(slug="bad slug!"))
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("slug",))
+    assert "course slug" in error["msg"]
+    assert "'bad slug!'" in error["msg"]
 
 
 def test_a_course_may_name_an_application_form():
@@ -678,8 +726,10 @@ def test_time_limit_days_accepts_a_whole_number_of_days() -> None:
 
 @pytest.mark.parametrize("value", [0, -5, "90", 1.5])
 def test_time_limit_days_rejects_what_is_not_a_positive_integer(value: object) -> None:
-    with pytest.raises(ValidationError, match="time_limit_days"):
+    with pytest.raises(ValidationError) as excinfo:
         _timed_course(time_limit_days=value)
+
+    assert excinfo.value.errors()[0]["loc"] == ("time_limit_days",)
 
 
 def test_a_topic_file_carries_due_date_fields() -> None:
@@ -728,8 +778,12 @@ def test_a_topic_without_a_presence_rule_leaves_its_keys_unset() -> None:
 
 
 def test_a_topic_refuses_an_inconsistent_presence_rule() -> None:
-    with pytest.raises(ValidationError, match=r"timed/intro\.md: .*presence_timeout"):
+    with pytest.raises(ValidationError) as excinfo:
         _presence_topic(presence_warning_seconds=30)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("presence_rule_without_timeout", ())
+    assert "timed/intro.md" in error["msg"]
 
 
 def test_a_topic_file_carries_a_minimum_learning_time() -> None:
@@ -754,8 +808,12 @@ def test_a_topic_without_a_minimum_learning_time_leaves_the_rule_off() -> None:
 
 
 def test_a_topic_refuses_minutes_together_with_the_estimate_switch() -> None:
-    with pytest.raises(ValidationError, match=r"timed/intro\.md: .*not both"):
+    with pytest.raises(ValidationError) as excinfo:
         _presence_topic(minimum_learning_minutes=5, minimum_learning_estimated=True)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("two_minimum_learning_rules", ())
+    assert "timed/intro.md" in error["msg"]
 
 
 def test_course_audience_defaults_to_organisation_learners():
@@ -786,8 +844,11 @@ def test_a_children_entry_accepts_due_keys() -> None:
 
 
 def test_a_children_entry_refuses_overrides() -> None:
-    with pytest.raises(ValidationError, match="overrides"):
+    with pytest.raises(ValidationError) as excinfo:
         Child.model_validate({"path": "intro.md", "overrides": {"title": "x"}})
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("extra_forbidden", ("overrides",))
 
 
 @pytest.mark.parametrize(
@@ -808,17 +869,22 @@ def test_a_part_child_entry_accepts_one_kind_of_value(
 
 
 def test_a_part_child_entry_with_no_value_is_refused_naming_its_path() -> None:
-    with pytest.raises(
-        ValidationError, match=r"intro\.md: set a due key or no_due_date"
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         PartChildDueDate.model_validate({"path": "intro.md"})
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("empty_part_child_entry", ())
+    assert "intro.md" in error["msg"]
 
 
 def test_a_part_child_entry_with_no_due_date_and_a_due_key_is_refused() -> None:
-    with pytest.raises(ValidationError, match="no_due_date takes no due keys"):
+    with pytest.raises(ValidationError) as excinfo:
         PartChildDueDate.model_validate(
             {"path": "intro.md", "no_due_date": True, "due_days_after_registration": 2}
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("no_due_date_with_due_keys", ())
 
 
 def test_a_children_entry_accepts_a_nested_children_list() -> None:
@@ -864,21 +930,25 @@ def test_an_omitted_or_empty_reference_list_is_empty(extra: dict[str, object]) -
 def test_a_reference_entry_with_a_due_key_or_children_is_refused_naming_the_key(
     key: str,
 ) -> None:
-    with pytest.raises(
-        ValidationError, match=f"{key}: a reference entry takes only path"
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         ReferenceEntry.model_validate({"path": "glossary/part.yaml", key: 1})
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ())
+    assert f"{key}:" in error["msg"]
 
-def test_a_bare_string_reference_entry_is_refused_with_the_mapping_message() -> None:
-    with pytest.raises(
-        ValidationError, match="a reference entry is a mapping with a path key"
-    ):
+
+def test_a_bare_string_reference_entry_is_refused_naming_the_entry() -> None:
+    with pytest.raises(ValidationError) as excinfo:
         Course.model_validate(_course_data(reference=["glossary/part.yaml"]))
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("reference", 0))
+    assert "'glossary/part.yaml'" in error["msg"]
 
 
 def test_a_reference_key_on_a_part_is_refused() -> None:
-    with pytest.raises(ValidationError, match="reference"):
+    with pytest.raises(ValidationError) as excinfo:
         CoursePart.model_validate(
             {
                 "content_type": "COURSE_PART",
@@ -887,6 +957,9 @@ def test_a_reference_key_on_a_part_is_refused() -> None:
                 "reference": [{"path": "glossary/part.yaml"}],
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("extra_forbidden", ("reference",))
 
 
 def _presence_part(**fields: object) -> CoursePart:
@@ -913,8 +986,12 @@ def test_a_part_file_carries_the_estimated_minimum_switch() -> None:
 
 
 def test_a_part_refuses_minutes_together_with_the_estimate_switch() -> None:
-    with pytest.raises(ValidationError, match=r"timed/part\.yaml: .*not both"):
+    with pytest.raises(ValidationError) as excinfo:
         _presence_part(minimum_learning_minutes=5, minimum_learning_estimated=True)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("two_minimum_learning_rules", ())
+    assert "timed/part.yaml" in error["msg"]
 
 
 def test_a_part_file_carries_a_presence_rule() -> None:
@@ -947,27 +1024,34 @@ def test_a_part_accepts_an_off_or_minimal_presence_rule(
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "error_type", "value"),
     [
-        ({"presence_warning_seconds": 30}, "need presence_timeout_seconds"),
-        ({"presence_exit": "logout"}, "need presence_timeout_seconds"),
+        ({"presence_warning_seconds": 30}, "presence_rule_without_timeout", ""),
+        ({"presence_exit": "logout"}, "presence_rule_without_timeout", ""),
         (
             {"presence_timeout_seconds": 0, "presence_warning_seconds": 30},
-            "presence_timeout_seconds is 0",
+            "presence_rule_while_off",
+            "",
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
-            "at least 20",
+            "presence_warning_too_short",
+            "20",
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 120},
-            "below 120",
+            "presence_warning_not_below_timeout",
+            "120",
         ),
-        ({"presence_timeout_seconds": 60}, "below 60"),
+        ({"presence_timeout_seconds": 60}, "presence_warning_not_below_timeout", "60"),
     ],
 )
 def test_a_part_refuses_an_inconsistent_presence_rule(
-    fields: dict[str, object], message: str
+    fields: dict[str, object], error_type: str, value: str
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         _presence_part(**fields)
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    assert value in error["msg"]

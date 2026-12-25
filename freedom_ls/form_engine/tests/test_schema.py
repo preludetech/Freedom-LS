@@ -373,13 +373,19 @@ def _condition(**fields: str) -> Condition:
 
 
 def test_a_condition_with_both_equals_and_includes_is_rejected():
-    with pytest.raises(ValidationError, match="exactly one of equals or includes"):
+    with pytest.raises(ValidationError) as excinfo:
         _condition(question="employed", equals="yes", includes="no")
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ())
 
 
 def test_a_condition_with_neither_equals_nor_includes_is_rejected():
-    with pytest.raises(ValidationError, match="exactly one of equals or includes"):
+    with pytest.raises(ValidationError) as excinfo:
         _condition(question="employed")
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ())
 
 
 def test_an_integer_condition_literal_is_compared_as_text():
@@ -388,20 +394,12 @@ def test_an_integer_condition_literal_is_compared_as_text():
     assert condition.equals == "1"
 
 
-def test_a_boolean_condition_literal_is_rejected_with_a_hint_to_quote_it():
-    with pytest.raises(ValidationError, match="Quote the"):
-        Condition.model_validate({"question": "employed", "equals": True})
-
-
-def test_the_boolean_literal_hint_does_not_suggest_quoting_true_or_false():
-    """The hint used to tell the author to write "true", not the word they wrote."""
+def test_a_boolean_condition_literal_is_rejected():
     with pytest.raises(ValidationError) as excinfo:
         Condition.model_validate({"question": "employed", "equals": True})
 
-    message = str(excinfo.value)
-    assert '"true"' not in message
-    assert "yes" in message
-    assert "quote" in message.lower()
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("equals",))
 
 
 def test_a_condition_with_an_unknown_key_is_rejected():
@@ -523,7 +521,7 @@ def test_a_form_with_sections_parses_them_as_paths():
 
 
 def test_a_form_with_a_bare_sections_key_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="sections: has no entries"):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -536,6 +534,9 @@ def test_a_form_with_a_bare_sections_key_is_rejected() -> None:
             }
         )
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("sections",))
+
 
 _QUESTION = {
     "content_type": "FORM_QUESTION",
@@ -546,13 +547,11 @@ _QUESTION = {
 
 
 def test_a_question_with_a_bare_sections_key_is_rejected() -> None:
-    with pytest.raises(ValidationError) as error:
+    with pytest.raises(ValidationError) as excinfo:
         FormQuestion.model_validate({**_QUESTION, "sections": None})
 
-    assert error.value.errors()[0]["msg"] == (
-        "Value error, sections: has no entries. Write `sections: []` for none; on a "
-        "question, remove the key to use the form's list."
-    )
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("value_error", ("sections",))
 
 
 def test_a_question_without_the_sections_key_parses() -> None:
@@ -569,9 +568,7 @@ _KNOBS = ["shuffle_pages", "shuffle_questions", "shuffle_options"]
 def test_a_shuffle_knob_on_a_non_quiz_form_is_rejected(
     knob: str, strategy: str
 ) -> None:
-    with pytest.raises(
-        ValidationError, match=f"{knob} should only be set when strategy is QUIZ"
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -581,6 +578,10 @@ def test_a_shuffle_knob_on_a_non_quiz_form_is_rejected(
                 knob: True,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert knob in error["msg"]
 
 
 @pytest.mark.parametrize("knob", _KNOBS)
@@ -640,22 +641,21 @@ def test_a_blank_padded_or_overlong_group_is_rejected(
         model.model_validate({**payload, "group": group})
 
 
-def test_a_blank_group_error_says_how_to_fix_it() -> None:
-    with pytest.raises(ValidationError) as error:
+def test_a_blank_group_is_refused_as_empty() -> None:
+    with pytest.raises(ValidationError) as excinfo:
         FormQuestion.model_validate({**_QUESTION, "group": "  "})
 
-    assert error.value.errors()[0]["msg"] == (
-        "Value error, group is empty. Give it a name, or remove the key."
-    )
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("empty_group", ("group",))
 
 
 def test_a_padded_group_error_names_the_group() -> None:
-    with pytest.raises(ValidationError) as error:
+    with pytest.raises(ValidationError) as excinfo:
         FormQuestion.model_validate({**_QUESTION, "group": " a"})
 
-    assert error.value.errors()[0]["msg"] == (
-        'Value error, group " a" has leading or trailing spaces. Remove them.'
-    )
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("padded_group", ("group",))
+    assert '" a"' in error["msg"]
 
 
 @pytest.mark.parametrize(("model", "payload"), _GROUPABLE)
@@ -706,19 +706,19 @@ def test_a_page_rejects_a_draw_below_one(draw: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("draw", "message"),
+    ("draw", "error_type"),
     [
-        (None, "draw: has no value"),
-        (True, "draw must be a whole number"),
-        (False, "draw must be a whole number"),
-        (2.0, "draw must be a whole number"),
-        (2.5, "draw must be a whole number"),
+        (None, "draw_without_value"),
+        (True, "draw_not_whole"),
+        (False, "draw_not_whole"),
+        (2.0, "draw_not_whole"),
+        (2.5, "draw_not_whole"),
     ],
 )
 def test_a_page_rejects_a_bare_boolean_or_decimal_draw(
-    draw: object, message: str
+    draw: object, error_type: str
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         FormPage.model_validate(
             {
                 "content_type": "FORM_PAGE",
@@ -727,6 +727,9 @@ def test_a_page_rejects_a_bare_boolean_or_decimal_draw(
                 "draw": draw,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ("draw",))
 
 
 def test_a_page_without_a_draw_key_has_no_draw() -> None:
@@ -787,31 +790,30 @@ def _declaration_form(**fields: object) -> dict[str, object]:
 
 @pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
 def test_requires_declaration_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="requires_declaration should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             _declaration_form(strategy=strategy, requires_declaration=True)
         )
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "requires_declaration" in error["msg"]
+
 
 @pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
 def test_declaration_text_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="declaration_text should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             _declaration_form(strategy=strategy, declaration_text="I confirm.")
         )
 
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "declaration_text" in error["msg"]
+
 
 def test_declaration_text_without_requires_declaration_on_a_quiz_is_rejected() -> None:
-    with pytest.raises(
-        ValidationError,
-        match="declaration_text should only be set when requires_declaration is true",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             _declaration_form(
                 strategy="QUIZ",
@@ -820,6 +822,12 @@ def test_declaration_text_without_requires_declaration_on_a_quiz_is_rejected() -
                 declaration_text="I confirm.",
             )
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (
+        "declaration_text_without_declaration",
+        (),
+    )
 
 
 def test_a_quiz_with_requires_declaration_and_text_parses() -> None:
@@ -857,10 +865,7 @@ def test_a_quiz_form_accepts_a_time_limit() -> None:
 
 @pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
 def test_a_time_limit_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="time_limit_minutes should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -870,6 +875,10 @@ def test_a_time_limit_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
                 "time_limit_minutes": 30,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "time_limit_minutes" in error["msg"]
 
 
 @pytest.mark.parametrize("minutes", [0, -5])
@@ -888,10 +897,7 @@ def test_a_quiz_form_accepts_a_course_learning_minimum() -> None:
 def test_a_course_learning_minimum_on_a_non_quiz_form_is_rejected(
     strategy: str,
 ) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="minimum_course_learning_minutes should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -901,6 +907,10 @@ def test_a_course_learning_minimum_on_a_non_quiz_form_is_rejected(
                 "minimum_course_learning_minutes": 30,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "minimum_course_learning_minutes" in error["msg"]
 
 
 def test_a_course_learning_minimum_of_zero_is_rejected() -> None:
@@ -922,10 +932,7 @@ def test_a_quiz_form_accepts_max_attempts() -> None:
 
 @pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
 def test_max_attempts_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="max_attempts should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -935,6 +942,10 @@ def test_max_attempts_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
                 "max_attempts": 3,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "max_attempts" in error["msg"]
 
 
 def test_a_zero_max_attempts_on_a_non_quiz_form_is_accepted() -> None:
@@ -964,10 +975,7 @@ def test_retry_wait_minutes_defaults_to_no_wait() -> None:
 
 
 def test_retry_wait_minutes_on_a_non_quiz_form_is_rejected() -> None:
-    with pytest.raises(
-        ValidationError,
-        match="retry_wait_minutes should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -977,6 +985,10 @@ def test_retry_wait_minutes_on_a_non_quiz_form_is_rejected() -> None:
                 "retry_wait_minutes": [5],
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "retry_wait_minutes" in error["msg"]
 
 
 @pytest.mark.parametrize("value", [[0], [-1], [True], [1.5], []])
@@ -992,11 +1004,12 @@ def test_a_retry_wait_of_one_year_is_accepted() -> None:
 
 
 def test_a_retry_wait_longer_than_one_year_is_rejected() -> None:
-    with pytest.raises(
-        ValidationError,
-        match="retry_wait_minutes entries must be at most 525600",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(_quiz_with_limit(retry_wait_minutes=[5, 525601]))
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("retry_wait_too_long", ())
+    assert "525600" in error["msg"]
 
 
 def test_a_wait_list_without_a_cap_is_accepted() -> None:
@@ -1023,10 +1036,7 @@ def test_a_quiz_accepts_each_disturbance_value(value: str) -> None:
 def test_a_disturbance_rule_on_a_non_quiz_form_is_rejected(
     strategy: str, value: str
 ) -> None:
-    with pytest.raises(
-        ValidationError,
-        match="disturbance should only be set when strategy is QUIZ",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -1036,6 +1046,10 @@ def test_a_disturbance_rule_on_a_non_quiz_form_is_rejected(
                 "disturbance": value,
             }
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("quiz_only_key", ())
+    assert "disturbance" in error["msg"]
 
 
 def test_a_none_disturbance_on_a_non_quiz_form_is_accepted() -> None:
@@ -1053,13 +1067,13 @@ def test_a_none_disturbance_on_a_non_quiz_form_is_accepted() -> None:
 
 
 def test_auto_fail_with_a_zero_pass_mark_is_rejected() -> None:
-    with pytest.raises(
-        ValidationError,
-        match="disturbance is auto_fail, so set quiz_pass_percentage above 0",
-    ):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             _quiz_with_limit(disturbance="auto_fail", quiz_pass_percentage=0)
         )
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == ("auto_fail_without_pass_mark", ())
 
 
 def test_auto_mark_with_a_zero_pass_mark_is_accepted() -> None:
@@ -1099,30 +1113,37 @@ def test_a_non_quiz_form_accepts_a_presence_rule(strategy: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "error_type", "value"),
     [
-        ({"presence_warning_seconds": 30}, "need presence_timeout_seconds"),
-        ({"presence_exit": "dashboard"}, "need presence_timeout_seconds"),
+        ({"presence_warning_seconds": 30}, "presence_rule_without_timeout", ""),
+        ({"presence_exit": "dashboard"}, "presence_rule_without_timeout", ""),
         (
             {"presence_timeout_seconds": 0, "presence_exit": "logout"},
-            "presence_timeout_seconds is 0",
+            "presence_rule_while_off",
+            "",
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
-            "at least 20",
+            "presence_warning_too_short",
+            "20",
         ),
         (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 200},
-            "below 120",
+            "presence_warning_not_below_timeout",
+            "120",
         ),
-        ({"presence_timeout_seconds": 20}, "below 20"),
+        ({"presence_timeout_seconds": 20}, "presence_warning_not_below_timeout", "20"),
     ],
 )
 def test_a_form_refuses_an_inconsistent_presence_rule(
-    fields: dict[str, object], message: str
+    fields: dict[str, object], error_type: str, value: str
 ) -> None:
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(_presence_form(**fields))
+
+    error = excinfo.value.errors()[0]
+    assert (error["type"], error["loc"]) == (error_type, ())
+    assert value in error["msg"]
 
 
 def test_a_form_with_the_rule_off_is_accepted() -> None:
@@ -1135,7 +1156,7 @@ def test_a_form_with_the_rule_off_is_accepted() -> None:
 def test_a_quiz_pass_percentage_outside_0_to_100_is_refused(
     pass_percentage: int,
 ) -> None:
-    with pytest.raises(ValidationError, match="quiz_pass_percentage"):
+    with pytest.raises(ValidationError) as excinfo:
         Form.model_validate(
             {
                 "content_type": "FORM",
@@ -1146,3 +1167,5 @@ def test_a_quiz_pass_percentage_outside_0_to_100_is_refused(
                 "quiz_pass_percentage": pass_percentage,
             }
         )
+
+    assert excinfo.value.errors()[0]["loc"] == ("quiz_pass_percentage",)

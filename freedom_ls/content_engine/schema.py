@@ -32,6 +32,7 @@ from freedom_ls.content_base.schema import (
     MinimumLearningTimeFields,
     PlacementDueDate,
     PresenceRuleFields,
+    schema_refusal,
 )
 from freedom_ls.content_engine.prices import price_errors
 
@@ -175,9 +176,10 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
         # An image without alt text is invisible to a screen reader. An explicit
         # empty string is the author saying the image is decorative.
         if self.image and self.image_alt is None:
-            raise ValueError(
+            raise schema_refusal(
+                "image_without_alt",
                 f"Article {self.file_path} has an image but no image_alt. "
-                'Describe the image, or write image_alt: "" if it is decorative.'
+                'Describe the image, or write image_alt: "" if it is decorative.',
             )
         return self
 
@@ -191,8 +193,9 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
             )
             self.slug = slugify(name_source)
         if not SLUG_PATTERN.fullmatch(self.slug):
-            raise ValueError(
-                _invalid_slug_message("article", self.slug, self.file_path)
+            raise schema_refusal(
+                "invalid_derived_slug",
+                _invalid_slug_message("article", self.slug, self.file_path),
             )
         return self
 
@@ -204,8 +207,9 @@ class PartChildDueDate(PlacementDueDate):
     @model_validator(mode="after")
     def _carries_one_value(self) -> Self:
         if not self.holds_due_value():
-            raise ValueError(
-                f"{self.path}: set a due key or no_due_date; an entry without either does nothing"
+            raise schema_refusal(
+                "empty_part_child_entry",
+                f"{self.path}: set a due key or no_due_date; an entry without either does nothing",
             )
         return self
 
@@ -252,14 +256,17 @@ class CourseCategories(
 
     @model_validator(mode="after")
     def _validate_entries(self) -> "CourseCategories":
-        errors: list[str] = []
+        errors: list[tuple[str, str]] = []  # (code, message)
 
         slug_counts = Counter(entry.slug for entry in self.categories)
         for slug, count in slug_counts.items():
             if count > 1:
                 errors.append(
-                    f"Duplicate category slug '{slug}' in {self.file_path}: "
-                    "every entry needs its own slug."
+                    (
+                        "duplicate_category_slug",
+                        f"Duplicate category slug '{slug}' in {self.file_path}: "
+                        "every entry needs its own slug.",
+                    )
                 )
 
         uuid_slugs: dict[str, list[str]] = defaultdict(list)
@@ -269,25 +276,37 @@ class CourseCategories(
         for entry_uuid, slugs in uuid_slugs.items():
             if len(slugs) > 1:
                 errors.append(
-                    f"Duplicate category uuid '{entry_uuid}' in {self.file_path}, "
-                    f"shared by slugs {slugs}: an entry copied without clearing "
-                    "its uuid loads as one row overwriting the other."
+                    (
+                        "duplicate_category_uuid",
+                        f"Duplicate category uuid '{entry_uuid}' in {self.file_path}, "
+                        f"shared by slugs {slugs}: an entry copied without clearing "
+                        "its uuid loads as one row overwriting the other.",
+                    )
                 )
 
         for entry in self.categories:
             if not SLUG_PATTERN.fullmatch(entry.slug):
                 errors.append(
-                    f"Invalid category slug '{entry.slug}' in {self.file_path}: "
-                    "a slug may only contain letters, digits, hyphens and underscores."
+                    (
+                        "invalid_category_slug",
+                        f"Invalid category slug '{entry.slug}' in {self.file_path}: "
+                        "a slug may only contain letters, digits, hyphens and underscores.",
+                    )
                 )
             if entry.slug in RESERVED_SECTION_SLUGS:
                 errors.append(
-                    f"Category slug '{entry.slug}' in {self.file_path} is reserved "
-                    f"for the dashboard's built-in sections: {sorted(RESERVED_SECTION_SLUGS)}."
+                    (
+                        "reserved_category_slug",
+                        f"Category slug '{entry.slug}' in {self.file_path} is reserved "
+                        f"for the dashboard's built-in sections: {sorted(RESERVED_SECTION_SLUGS)}.",
+                    )
                 )
 
         if errors:
-            raise ValueError("\n".join(errors))
+            # Every fault is reported at once; the error's type is the first one's code.
+            raise schema_refusal(
+                errors[0][0], "\n".join(message for _, message in errors)
+            )
         return self
 
 
@@ -547,25 +566,28 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
         if not self.shared_with:
             return self
         if not self.organisations:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_without_organisations",
                 f"shared_with in {self.file_path} needs organisations: a course "
                 "with no owning organisation is already available to every "
-                "organisation. Remove shared_with or add organisations:."
+                "organisation. Remove shared_with or add organisations:.",
             )
         owners = sorted(set(self.shared_with) & set(self.organisations))
         if owners:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_names_owner",
                 f"shared_with in {self.file_path} names owning organisations "
                 f"{owners}; an owning organisation already reaches its own "
-                f"course. Remove {owners} from shared_with."
+                f"course. Remove {owners} from shared_with.",
             )
         repeated = sorted(
             slug for slug, count in Counter(self.shared_with).items() if count > 1
         )
         if repeated:
-            raise ValueError(
+            raise schema_refusal(
+                "shared_with_repeats",
                 f"shared_with in {self.file_path} names {repeated} more than "
-                "once. List each organisation once."
+                "once. List each organisation once.",
             )
         return self
 

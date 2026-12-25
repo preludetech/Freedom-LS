@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 
 class ContentType(StrEnum):
@@ -20,6 +21,15 @@ class ContentType(StrEnum):
     FORM_PAGE = "FORM_PAGE"
     FORM_QUESTION = "FORM_QUESTION"
     FORM_CONTENT = "FORM_CONTENT"
+
+
+def schema_refusal(code: str, message: str) -> PydanticCustomError:
+    """A refusal whose error type is `code`.
+
+    Pydantic puts "Value error, " before a plain ValueError's message and nothing
+    before a custom error's, so it is added here to keep every report's wording.
+    """
+    return PydanticCustomError(code, f"Value error, {message}")
 
 
 class BaseBaseContentModel(BaseModel):
@@ -111,16 +121,18 @@ class DueDateFields(BaseModel):
     def _one_kind_of_due_date(self) -> Self:
         file_path = self._due_date_subject()
         if self.due_date is not None and self.due_days_after_registration is not None:
-            raise ValueError(
-                f"{file_path}: set due_date or due_days_after_registration, not both"
+            raise schema_refusal(
+                "due_date_and_days_after",
+                f"{file_path}: set due_date or due_days_after_registration, not both",
             )
         if (
             self.due_time is not None
             and self.due_date is None
             and self.due_days_after_registration is None
         ):
-            raise ValueError(
-                f"{file_path}: due_time needs due_date or due_days_after_registration"
+            raise schema_refusal(
+                "due_time_without_date",
+                f"{file_path}: due_time needs due_date or due_days_after_registration",
             )
         return self
 
@@ -149,7 +161,10 @@ class PlacementDueDate(DueDateFields):
     def _no_due_date_stands_alone(self) -> Self:
         # no_due_date says there is no deadline here; a due key beside it says the opposite.
         if self.no_due_date and self.sets_a_due_key():
-            raise ValueError(f"{self.path}: no_due_date takes no due keys")
+            raise schema_refusal(
+                "no_due_date_with_due_keys",
+                f"{self.path}: no_due_date takes no due keys",
+            )
         return self
 
 
@@ -204,27 +219,31 @@ class PresenceRuleFields(BaseModel):
             self.presence_warning_seconds is not None or self.presence_exit is not None
         )
         if timeout is None and extras:
-            raise ValueError(
+            raise schema_refusal(
+                "presence_rule_without_timeout",
                 f"{file_path}: presence_warning_seconds and presence_exit need "
-                "presence_timeout_seconds; set it, or remove them"
+                "presence_timeout_seconds; set it, or remove them",
             )
         if timeout == 0 and extras:
-            raise ValueError(
+            raise schema_refusal(
+                "presence_rule_while_off",
                 f"{file_path}: presence_timeout_seconds is 0 (off), so remove "
-                "presence_warning_seconds and presence_exit"
+                "presence_warning_seconds and presence_exit",
             )
         if timeout:
             warning = self.presence_warning_seconds or DEFAULT_PRESENCE_WARNING_SECONDS
             if warning < MIN_PRESENCE_WARNING_SECONDS:
-                raise ValueError(
+                raise schema_refusal(
+                    "presence_warning_too_short",
                     f"{file_path}: presence_warning_seconds is {warning}, so set it to "
-                    f"at least {MIN_PRESENCE_WARNING_SECONDS}"
+                    f"at least {MIN_PRESENCE_WARNING_SECONDS}",
                 )
             if warning >= timeout:
-                raise ValueError(
+                raise schema_refusal(
+                    "presence_warning_not_below_timeout",
                     f"{file_path}: presence_timeout_seconds is {timeout}, so set "
                     f"presence_warning_seconds below {timeout} (and at least "
-                    f"{MIN_PRESENCE_WARNING_SECONDS})"
+                    f"{MIN_PRESENCE_WARNING_SECONDS})",
                 )
         return self
 
@@ -259,10 +278,11 @@ class MinimumLearningTimeFields(BaseModel):
             self.minimum_learning_minutes is not None
             and self.minimum_learning_estimated
         ):
-            raise ValueError(
+            raise schema_refusal(
+                "two_minimum_learning_rules",
                 f"{getattr(self, 'file_path', None)}: minimum_learning_minutes and "
                 "minimum_learning_estimated are both set; set minimum_learning_minutes "
-                "or minimum_learning_estimated, not both"
+                "or minimum_learning_estimated, not both",
             )
         return self
 
