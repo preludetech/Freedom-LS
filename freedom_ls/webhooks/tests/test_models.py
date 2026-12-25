@@ -12,6 +12,14 @@ from freedom_ls.webhooks.factories import (
 )
 
 
+def _refusal_codes(error: ValidationError) -> dict[str, list[str]]:
+    """The fields a validation error refuses, each with its error codes."""
+    return {
+        field: [item.code for item in errors]
+        for field, errors in error.error_dict.items()
+    }
+
+
 @pytest.mark.django_db
 class TestWebhookEndpoint:
     def test_secret_auto_generated_on_save(self, mock_site_context: object) -> None:
@@ -36,8 +44,9 @@ class TestWebhookEndpoint:
         """HTTP URLs are rejected in production — HTTPS is required."""
         settings.DEBUG = False
         endpoint = WebhookEndpointFactory(url="http://example.com/webhook")
-        with pytest.raises(ValidationError, match="HTTPS"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"url": ["https_required"]}
 
     def test_secret_longer_than_64_chars_stored_without_truncation(
         self, mock_site_context: object
@@ -90,8 +99,11 @@ class TestWebhookEndpoint:
             http_method="POST",
             body_template="",
         )
-        with pytest.raises(ValidationError, match="body_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {
+            "body_template": ["body_template_required"]
+        }
 
     def test_clean_transformation_fields_with_headers_but_no_body_raises(
         self, mock_site_context: object, settings: object
@@ -101,8 +113,11 @@ class TestWebhookEndpoint:
             headers_template='{"X-Custom": "value"}',
             body_template="",
         )
-        with pytest.raises(ValidationError, match="body_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {
+            "body_template": ["body_template_required"]
+        }
 
     def test_clean_valid_jinja2_syntax_passes(
         self, mock_site_context: object, settings: object
@@ -121,8 +136,9 @@ class TestWebhookEndpoint:
         endpoint = WebhookEndpointFactory(
             body_template='{"event": "{{ event.type }"}',
         )
-        with pytest.raises(ValidationError, match="body_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"body_template": ["jinja_syntax"]}
 
     def test_clean_invalid_jinja2_syntax_in_headers_fails(
         self, mock_site_context: object, settings: object
@@ -132,8 +148,9 @@ class TestWebhookEndpoint:
             body_template='{"event": "{{ event.type }}"}',
             headers_template='{"X-Custom": "{{ secrets.key }"}',
         )
-        with pytest.raises(ValidationError, match="headers_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"headers_template": ["jinja_syntax"]}
 
     def test_clean_json_content_type_validates_rendered_output(
         self, mock_site_context: object, settings: object
@@ -143,8 +160,9 @@ class TestWebhookEndpoint:
             content_type="application/json",
             body_template="this is not json {{ event.type }}",
         )
-        with pytest.raises(ValidationError, match="body_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"body_template": ["invalid_json"]}
 
     def test_clean_json_content_type_valid_json_passes(
         self, mock_site_context: object, settings: object
@@ -165,8 +183,11 @@ class TestWebhookEndpoint:
             body_template='{"event": "{{ event.type }}"}',
             headers_template='"not an object"',
         )
-        with pytest.raises(ValidationError, match="headers_template"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {
+            "headers_template": ["not_a_json_object"]
+        }
 
     def test_clean_headers_template_valid_json_object_passes(
         self, mock_site_context: object, settings: object
@@ -222,8 +243,9 @@ class TestWebhookEndpoint:
             )
 
         endpoint = WebhookEndpointFactory(url=url)
-        with pytest.raises(ValidationError, match="url"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"url": ["private_address"]}
 
     def test_clean_ssrf_public_ip_allowed_in_production(
         self, mock_site_context: object, settings: object, mocker: object
@@ -255,8 +277,9 @@ class TestWebhookEndpoint:
     ) -> None:
         settings.DEBUG = False
         endpoint = WebhookEndpointFactory(url=url)
-        with pytest.raises(ValidationError, match="HTTPS"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"url": ["https_required"]}
 
     # --- Secret validation ---
 
@@ -269,8 +292,10 @@ class TestWebhookEndpoint:
             body_template='{"key": "{{ secrets.nonexistent_key }}"}',
             content_type="application/json",
         )
-        with pytest.raises(ValidationError, match="nonexistent_key"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"body_template": ["missing_secrets"]}
+        assert "nonexistent_key" in excinfo.value.message_dict["body_template"][0]
 
     def test_clean_passes_when_referenced_secrets_exist(
         self, mock_site_context: object, settings: object
@@ -295,8 +320,10 @@ class TestWebhookEndpoint:
             body_template='{"key": "{{ secrets.body_key }}"}',
             headers_template='{"Authorization": "Bearer {{ secrets.header_key }}"}',
         )
-        with pytest.raises(ValidationError, match="header_key"):
+        with pytest.raises(ValidationError) as excinfo:
             endpoint.clean()
+        assert _refusal_codes(excinfo.value) == {"body_template": ["missing_secrets"]}
+        assert "header_key" in excinfo.value.message_dict["body_template"][0]
 
     def test_clean_json_validation_works_with_secrets(
         self, mock_site_context: object, settings: object

@@ -44,7 +44,8 @@ class ListEntryForm(ConstraintValidationFormMixin):
         )
         if duplicates.exists():
             raise forms.ValidationError(
-                "An entry with this name already exists in this organisation."
+                "An entry with this name already exists in this organisation.",
+                code="duplicate_name",
             )
         return name
 

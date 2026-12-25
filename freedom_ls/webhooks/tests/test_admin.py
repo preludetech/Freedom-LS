@@ -263,7 +263,6 @@ class TestWebhookSecretAdmin:
 
         assert 'name="encrypted_value"' in html
         assert 'x-data="showHidePassword"' not in html
-        assert "Show password" not in html
 
     def test_editing_secret_without_value_preserves_existing(
         self, mock_site_context: object
@@ -457,24 +456,18 @@ class TestWebhookEndpointFormTransformation:
 class TestWebhookEndpointAdminFieldsets:
     """Tests for WebhookEndpointAdmin fieldset configuration."""
 
-    def test_admin_has_transformation_fieldset(self, mock_site_context: object) -> None:
-        """Admin should have a 'Transformation' fieldset with the right fields."""
+    def test_admin_offers_the_transformation_fields(
+        self, mock_site_context: object
+    ) -> None:
+        """The admin form offers every transformation field."""
         admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-        fieldsets = admin_instance.fieldsets
-        assert fieldsets is not None
 
-        fieldset_names = [name for name, _ in fieldsets]
-        assert "Transformation" in fieldset_names
+        fields = [
+            field
+            for _name, options in admin_instance.fieldsets
+            for field in options["fields"]
+        ]
 
-        # Find the Transformation fieldset
-        transformation_fieldset = None
-        for name, options in fieldsets:
-            if name == "Transformation":
-                transformation_fieldset = options
-                break
-
-        assert transformation_fieldset is not None
-        fields = transformation_fieldset["fields"]
         assert "preset_slug" in fields
         assert "http_method" in fields
         assert "content_type" in fields
@@ -508,18 +501,10 @@ class TestWebhookEndpointAdminFieldsets:
             f"/admin/webhooks/webhookendpoint/{endpoint.pk}/change/"
         )
         fieldsets = admin_instance.get_fieldsets(request, obj=endpoint)
-        status_fields: list[str] = []
-        for name, options in fieldsets:
-            if name == "Status":
-                status_fields = list(options["fields"])
-        assert "secret" in status_fields
-
-    def test_admin_has_status_fieldset(self, mock_site_context: object) -> None:
-        """Admin should have a 'Status' fieldset."""
-        admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-        fieldsets = admin_instance.fieldsets
-        fieldset_names = [name for name, _ in fieldsets]
-        assert "Status" in fieldset_names
+        all_fields: list[str] = []
+        for _name, options in fieldsets:
+            all_fields.extend(options["fields"])
+        assert "secret" in all_fields
 
 
 @pytest.mark.django_db

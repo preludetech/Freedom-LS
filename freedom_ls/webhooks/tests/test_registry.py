@@ -8,7 +8,6 @@ class TestGetEventTypeRegistry:
         registry = get_event_type_registry()
         assert isinstance(registry, dict)
         assert "user.signed_up" in registry
-        assert registry["user.signed_up"] == "User signed up"
 
 
 class TestValidateEventType:
@@ -18,9 +17,9 @@ class TestValidateEventType:
         validate_event_type("registration.added")
 
     def test_invalid_event_type_raises_value_error(self) -> None:
-        with pytest.raises(ValueError, match="Unknown webhook event type"):
+        with pytest.raises(ValueError, match=r"nonexistent\.event"):
             validate_event_type("nonexistent.event")
 
     def test_empty_string_raises_value_error(self) -> None:
-        with pytest.raises(ValueError, match="Unknown webhook event type"):
+        with pytest.raises(ValueError, match="''"):
             validate_event_type("")

@@ -180,6 +180,9 @@ def test_full_clean_refuses_an_entry_from_another_organisation(
 
     # Assert
     assert list(excinfo.value.error_dict) == [field]
+    assert [error.code for error in excinfo.value.error_dict[field]] == [
+        "other_organisation"
+    ]
 
 
 @pytest.mark.django_db

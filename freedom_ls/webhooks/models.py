@@ -144,7 +144,14 @@ class WebhookEndpoint(SiteAwareModel):
 
         # Enforce HTTPS in production
         if parsed.scheme != "https":
-            raise ValidationError({"url": "Webhook URLs must use HTTPS in production."})
+            raise ValidationError(
+                {
+                    "url": ValidationError(
+                        "Webhook URLs must use HTTPS in production.",
+                        code="https_required",
+                    )
+                }
+            )
 
         hostname = parsed.hostname
         if not hostname:
@@ -159,9 +166,10 @@ class WebhookEndpoint(SiteAwareModel):
         except PrivateHostError as e:
             raise ValidationError(
                 {
-                    "url": (
+                    "url": ValidationError(
                         "Webhook URLs must not point to private or loopback addresses. "
-                        f"Resolved {hostname} to {e.address}."
+                        f"Resolved {hostname} to {e.address}.",
+                        code="private_address",
                     )
                 }
             ) from e
@@ -179,8 +187,9 @@ class WebhookEndpoint(SiteAwareModel):
         if has_any_transformation_field and not self.has_transformation:
             raise ValidationError(
                 {
-                    "body_template": (
-                        "body_template is required when other transformation fields are set."
+                    "body_template": ValidationError(
+                        "body_template is required when other transformation fields are set.",
+                        code="body_template_required",
                     )
                 }
             )
@@ -250,9 +259,10 @@ class WebhookEndpoint(SiteAwareModel):
             missing_list = ", ".join(sorted(missing))
             raise ValidationError(
                 {
-                    "body_template": (
+                    "body_template": ValidationError(
                         f"Template references secrets that do not exist: {missing_list}. "
-                        f"Create them in the Webhook Secrets admin first."
+                        f"Create them in the Webhook Secrets admin first.",
+                        code="missing_secrets",
                     )
                 }
             )
@@ -264,7 +274,13 @@ class WebhookEndpoint(SiteAwareModel):
         try:
             env.parse(template_str)
         except jinja2.TemplateSyntaxError as e:
-            raise ValidationError({field_name: f"Jinja2 syntax error: {e}"}) from e
+            raise ValidationError(
+                {
+                    field_name: ValidationError(
+                        f"Jinja2 syntax error: {e}", code="jinja_syntax"
+                    )
+                }
+            ) from e
 
     def _get_sample_template_context(self) -> dict[str, object]:
         """Return sample context for template validation rendering.
@@ -333,9 +349,10 @@ class WebhookEndpoint(SiteAwareModel):
         except json.JSONDecodeError as e:
             raise ValidationError(
                 {
-                    field_name: (
+                    field_name: ValidationError(
                         f"Template must produce valid JSON when content_type is application/json. "
-                        f"Error: {e}"
+                        f"Error: {e}",
+                        code="invalid_json",
                     )
                 }
             ) from e
@@ -360,7 +377,10 @@ class WebhookEndpoint(SiteAwareModel):
         if not isinstance(parsed, dict):
             raise ValidationError(
                 {
-                    "headers_template": "Headers template must produce a JSON object (not array or scalar)."
+                    "headers_template": ValidationError(
+                        "Headers template must produce a JSON object (not array or scalar).",
+                        code="not_a_json_object",
+                    )
                 }
             )
 

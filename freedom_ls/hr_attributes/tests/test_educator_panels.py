@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
 from django.test import Client
 
@@ -51,8 +53,7 @@ def test_an_educator_with_the_capability_sees_registration_rules(
     response = staff_client.get(_url(organisation, SETTINGS_TAB))
 
     assert response.status_code == 200
-    assert "Registration rules" in response.content.decode()
-    assert "Use registration rules" in response.content.decode()
+    assert _url(organisation, ACTION) in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -72,7 +73,9 @@ def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluatio
         )
 
     assert response.status_code == 200
-    assert "Registration rules saved" in response.content.decode()
+    assert [message.level for message in get_messages(response.wsgi_request)] == [
+        messages.SUCCESS
+    ]
     row = OrganisationHRSettings.objects.get(organisation=organisation)
     assert row.registration_rules_enabled is True
     [entry] = _changed_entries()

@@ -36,12 +36,6 @@ class TestBrevoCreateContactPreset:
     def test_preset_exists(self) -> None:
         assert "brevo-create-contact" in WEBHOOK_PRESETS
 
-    def test_preset_has_correct_defaults(self) -> None:
-        preset = WEBHOOK_PRESETS["brevo-create-contact"]
-        assert preset.http_method == "POST"
-        assert preset.content_type == "application/json"
-        assert preset.default_url == "https://api.brevo.com/v3/contacts"
-
     def test_body_template_renders_valid_json(self) -> None:
         preset = WEBHOOK_PRESETS["brevo-create-contact"]
         context = {

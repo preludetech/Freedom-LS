@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import httpx
@@ -199,7 +200,6 @@ class TestSendTestResultView:
         assert delivery is not None
         assert delivery.endpoint_url == endpoint.url
         assert response.context["delivery"].pk == delivery.pk
-        assert "Test Result" in response.content.decode()
 
     def test_event_has_test_flag_in_payload(
         self, admin_user: object, mock_site_context: object, client: object
@@ -313,9 +313,9 @@ class TestSendTestResultView:
                 data={"event_type": "user.signed_up"},
             )
 
-        content = response.content.decode()
-        assert "Sent Request" in content
-        assert endpoint.url in content
+        body = json.loads(response.context["request_preview"]["body"])
+        assert body == {"user": "test@example.com"}
+        assert endpoint.url in response.content.decode()
 
     def test_transformed_endpoint_masks_secrets_in_preview(
         self, admin_user: object, mock_site_context: object, client: object
@@ -420,7 +420,6 @@ class TestSendTestResultView:
             )
 
         content = response.content.decode()
-        assert "Sent Request" in content
         assert endpoint.url in content
         assert "webhook-id" in content
         assert "webhook-signature" in content

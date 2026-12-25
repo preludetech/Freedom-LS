@@ -25,7 +25,7 @@ class TestFireWebhookEvent:
     ) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event
 
-        with pytest.raises(ValueError, match="Unknown webhook event type"):
+        with pytest.raises(ValueError, match=r"nonexistent\.event"):
             fire_webhook_event("nonexistent.event", {"key": "value"})
 
     def test_creates_event_record_on_commit(self, mock_site_context: object) -> None:
@@ -62,7 +62,7 @@ class TestFireWebhookEvent:
     ) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event
 
-        with pytest.raises(ValueError, match="Unknown webhook event type"):
+        with pytest.raises(ValueError, match=r"invalid\.type"):
             fire_webhook_event("invalid.type", {"data": "test"})
 
         assert WebhookEvent.objects.count() == 0
@@ -96,7 +96,7 @@ class TestFireWebhookEventForSite:
     ) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event_for_site
 
-        with pytest.raises(ValueError, match="Unknown webhook event type"):
+        with pytest.raises(ValueError, match=r"nonexistent\.event"):
             fire_webhook_event_for_site("nonexistent.event", {}, mock_site_context.pk)
 
     def test_fire_webhook_event_still_creates_nothing_outside_a_request(

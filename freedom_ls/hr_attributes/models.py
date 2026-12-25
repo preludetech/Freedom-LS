@@ -201,7 +201,8 @@ class LearnerHRAttributes(SiteAwareModel):
         ):
             if entry is not None and entry.organisation_id != learner.organisation_id:
                 errors[field_name] = ValidationError(
-                    f"Choose a {label} from this learner's organisation."
+                    f"Choose a {label} from this learner's organisation.",
+                    code="other_organisation",
                 )
         if errors:
             raise ValidationError(errors)

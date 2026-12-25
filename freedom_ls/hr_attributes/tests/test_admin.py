@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -36,6 +38,12 @@ def _url(model_name: str, view: str, *args: object) -> str:
 
 def _changelist_names(response) -> set[str]:
     return {entry.name for entry in response.context["cl"].result_list}
+
+
+def _message_level_and_count(response) -> tuple[int, str]:
+    """The level of the one message the action left, and the count it opens with."""
+    [message] = get_messages(response.wsgi_request)
+    return message.level, message.message.split()[0]
 
 
 @pytest.mark.django_db
@@ -108,7 +116,7 @@ def test_deactivate_action_deactivates_the_selected_entries(
     first.refresh_from_db()
     second.refresh_from_db()
     assert (first.is_active, second.is_active) == (False, False)
-    assert "2 entries deactivated." in response.content.decode()
+    assert _message_level_and_count(response) == (messages.INFO, "2")
 
 
 @pytest.mark.django_db
@@ -131,7 +139,7 @@ def test_activate_action_activates_the_selected_entries(
     first.refresh_from_db()
     second.refresh_from_db()
     assert (first.is_active, second.is_active) == (True, True)
-    assert "2 entries activated." in response.content.decode()
+    assert _message_level_and_count(response) == (messages.INFO, "2")
 
 
 @pytest.mark.django_db
@@ -141,7 +149,7 @@ def test_delete_of_a_held_entry_is_refused_and_names_the_attributes_row(
 ):
     # Arrange
     entry = factory_class()
-    LearnerHRAttributesFactory(**{field: entry})
+    attributes = LearnerHRAttributesFactory(**{field: entry})
 
     # Act
     response = staff_client.post(_url(model_name, "delete", entry.pk), {"post": "yes"})
@@ -149,7 +157,7 @@ def test_delete_of_a_held_entry_is_refused_and_names_the_attributes_row(
     # Assert
     assert response.status_code == 200
     assert type(entry).objects.filter(pk=entry.pk).exists()
-    assert "HR attributes for" in response.content.decode()
+    assert str(attributes) in str(response.context["protected"])
 
 
 @pytest.mark.django_db
@@ -186,7 +194,7 @@ def test_add_form_with_a_case_variant_duplicate_creates_no_row(
     # Assert
     assert response.status_code == 200
     assert type(existing).objects.count() == 1
-    assert "An entry with this name already exists" in response.content.decode()
+    assert response.context["adminform"].form.has_error("name", code="duplicate_name")
 
 
 @pytest.mark.django_db
@@ -231,7 +239,7 @@ def test_change_page_refuses_renaming_to_a_case_variant_duplicate(
     assert response.status_code == 200
     entry.refresh_from_db()
     assert entry.name == "Operations"
-    assert "An entry with this name already exists" in response.content.decode()
+    assert response.context["adminform"].form.has_error("name", code="duplicate_name")
 
 
 ORGANISATION_CHANGE_URL_NAME = "admin:freedom_ls_organisations_organisation_change"

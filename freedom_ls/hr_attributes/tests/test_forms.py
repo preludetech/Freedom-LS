@@ -33,7 +33,6 @@ CASES = [
     (DepartmentFactory, _form_class(DepartmentFactory)),
     (LocationFactory, _form_class(LocationFactory)),
 ]
-DUPLICATE_MESSAGE = "An entry with this name already exists in this organisation."
 
 
 def _data(organisation, name):
@@ -55,7 +54,8 @@ def test_name_matching_an_existing_entry_errors_on_name(
 
     # Assert
     assert valid is False
-    assert form.errors == {"name": [DUPLICATE_MESSAGE]}
+    assert list(form.errors) == ["name"]
+    assert form.has_error("name", code="duplicate_name")
 
 
 @pytest.mark.django_db
