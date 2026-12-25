@@ -80,15 +80,6 @@ from freedom_ls.tests.app_guards import app_not_installed
 EXPRESS_INTEREST_CTA = 'id="express-interest-cta-'
 
 
-# Tests for the public course_detail view for anonymous users.
-#
-# Covers:
-# - Anonymous GET of a free course detail → 200, a CTA with the access URL
-# - Anonymous GET of a gated course detail → 200, a CTA with the apply URL
-# - ToC items render as BLOCKED (no URLs) for anonymous viewers
-# - Regression: no crash on application-gated course for anonymous user
-
-
 @pytest.mark.django_db
 def test_anonymous_free_course_detail_cta_href_is_access_url(
     mock_site_context, course_with_topic
