@@ -1332,8 +1332,9 @@ class TestRunHousekeepingSweepsBulkRecords:
         assert [f.sweep for f in outcome.sweep_failures] == [
             "unpicked_bulk_record_sweep"
         ] * 2
-        for failure, model in zip(outcome.sweep_failures, BULK_MODELS, strict=True):
-            assert model._meta.label in failure.text
+        first_failure, second_failure = outcome.sweep_failures
+        assert BULK_MODELS[0]._meta.label in first_failure.text
+        assert BULK_MODELS[1]._meta.label in second_failure.text
         assert orphan.status == RunStatus.FAILED
 
     def test_database_error_in_the_preview_sweep_leaves_the_others_running(
