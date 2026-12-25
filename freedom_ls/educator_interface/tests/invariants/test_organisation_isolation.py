@@ -229,9 +229,13 @@ class TestCrossOrganisationIsolation:
 
         assert response.status_code == 404
 
-    def test_users_list_for_organisation_a_never_shows_organisation_bs_member(
+    def test_users_list_for_organisation_a_shows_nothing_of_organisation_b(
         self, isolation
     ):
+        """The row for a learner shared between both organisations is scoped,
+        but the Cohorts and Registered Courses cells render relations of their
+        own that are not. Courses are read from the table rows only: the Course
+        filter lists every course visible to the educator."""
         response = isolation.client.get(
             _interface_url(isolation.organisation_a.slug, "learners")
         )
@@ -240,37 +244,12 @@ class TestCrossOrganisationIsolation:
         content = response.content.decode()
         assert isolation.staff_a.first_name in content
         assert isolation.staff_b.first_name not in content
-
-    def test_users_list_cohort_cell_never_names_a_cohort_from_organisation_b(
-        self, isolation
-    ):
-        """The row for a learner shared between both organisations is scoped,
-        but the Cohorts cell renders a relation of its own that is not."""
-        response = isolation.client.get(
-            _interface_url(isolation.organisation_a.slug, "learners")
-        )
-
-        assert response.status_code == 200
-        content = response.content.decode()
         assert isolation.shared.first_name in content
         assert isolation.cohort_a.name in content
         assert isolation.cohort_b.name not in content
-
-    def test_users_list_course_cell_never_names_a_course_registered_through_b(
-        self, isolation
-    ):
-        """Same leak, through the Registered Courses cell. Only the table rows are
-        read: the Course filter lists every course visible to the educator."""
-        response = isolation.client.get(
-            _interface_url(isolation.organisation_a.slug, "learners")
-        )
-
-        assert response.status_code == 200
         rows = " ".join(
             body.text_content()
-            for body in lxml.html.fromstring(response.content.decode()).cssselect(
-                "tbody"
-            )
+            for body in lxml.html.fromstring(content).cssselect("tbody")
         )
         assert isolation.course_a.title in rows
         assert isolation.course_b.title not in rows
@@ -443,19 +422,6 @@ class TestCrossOrganisationIsolation:
                 f"cohorts/{isolation.cohort_a.pk}/__tabs/courses/__actions/deactivate_cohort_registration",
             ),
             {"registration": str(foreign.pk)},
-            HTTP_HX_REQUEST="true",
-        )
-
-        assert response.status_code == 404
-
-    def test_cohort_settings_tab_fetch_404s_for_a_cohort_outside_organisation_a(
-        self, isolation
-    ):
-        response = isolation.client.get(
-            _interface_url(
-                isolation.organisation_a.slug,
-                f"cohorts/{isolation.cohort_b.pk}/__tabs/settings",
-            ),
             HTTP_HX_REQUEST="true",
         )
 

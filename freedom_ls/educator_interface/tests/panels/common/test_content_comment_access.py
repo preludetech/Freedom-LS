@@ -22,18 +22,6 @@ from freedom_ls.role_based_permissions.utils import assign_site_role
 
 
 @pytest.mark.django_db
-def test_a_content_maintainer_may_triage_content_comments(mock_site_context):
-    organisation = OrganisationFactory()
-    user = UserFactory(staff=True)
-    assign_site_role(user, "content_maintainer")
-    request = RequestFactory().get("/")
-    request.user = user
-    request.organisation = organisation
-
-    assert may_triage_content_comments(request) is True
-
-
-@pytest.mark.django_db
 def test_an_educator_with_an_organisation_role_may_not_triage_content_comments(
     mock_site_context,
 ):

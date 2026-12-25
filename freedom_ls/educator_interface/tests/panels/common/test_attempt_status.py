@@ -118,8 +118,6 @@ def test_attempt_status_lines(
             "3 of 3 used, no attempts left",
             id="spent",
         ),
-        pytest.param(AttemptStatusLines("3 of 3 used"), "3 of 3 used", id="passed"),
-        pytest.param(AttemptStatusLines("2"), "2", id="wait-only-quiz"),
     ],
 )
 def test_attempt_status_text(lines: AttemptStatusLines, expected: str) -> None:

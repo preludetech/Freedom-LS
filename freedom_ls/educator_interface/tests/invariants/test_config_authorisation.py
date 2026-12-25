@@ -24,7 +24,6 @@ from panel_framework.views import (
     SectionConfig,
 )
 
-from django.contrib.sites.models import Site
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
@@ -37,11 +36,8 @@ from freedom_ls.educator_interface.panels.staff.data_tables import StaffDataTabl
 from freedom_ls.educator_interface.tests import interface_walk
 from freedom_ls.educator_interface.tests.interface_walk import (
     SECTIONS,
-    WalkedQuickView,
     config_path_strings,
-    walk_interface,
 )
-from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -194,22 +190,6 @@ def test_walk_interface_skips_detail_paths_for_a_list_with_no_instance_view(
 
     assert paths == ["no-instance-pages"]
     assert Cohort.objects.count() == 0
-
-
-@pytest.mark.django_db
-def test_walk_interface_reaches_the_quick_view_of_the_seeded_quiz_attempt(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-
-    walked = walk_interface(organisation)
-
-    # Each config on FormProgress seeds its own sitting.
-    sitting_ids = {sitting.pk for sitting in FormProgress.objects.all()}
-    assert any(
-        WalkedQuickView(f"quiz-attempts/{pk}/__quick-view") in walked
-        for pk in sitting_ids
-    )
 
 
 @pytest.mark.django_db

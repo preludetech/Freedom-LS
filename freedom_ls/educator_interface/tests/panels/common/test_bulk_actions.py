@@ -64,7 +64,10 @@ from freedom_ls.organisations.models import Organisation
 
 if TYPE_CHECKING:
     from django_tasks_db.models import DBTaskResult
-    from pytest_django.fixtures import SettingsWrapper
+    from pytest_django.fixtures import (
+        DjangoCaptureOnCommitCallbacks,
+        SettingsWrapper,
+    )
 
     from django.test.client import _MonkeyPatchedWSGIResponse
 
@@ -253,7 +256,7 @@ def _task_rows() -> QuerySet[DBTaskResult]:
     return DBTaskResult.objects.filter(task_path__endswith="_run_bulk_action_task")
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_background(
     staff_client: Client, settings: SettingsWrapper
 ) -> None:
@@ -272,15 +275,19 @@ def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_
     assert response.context["runs_in_request"] is False
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_bulk_confirm_above_the_threshold_enqueues_one_task_and_keeps_the_reader_on_the_table(
-    staff_client: Client, settings: SettingsWrapper, database_task_backend: None
+    staff_client: Client,
+    settings: SettingsWrapper,
+    database_task_backend: None,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     settings.BULK_BACKGROUND_THRESHOLD = 2
     organisation = OrganisationFactory()
     learners = [_bulk_learner(organisation=organisation) for _ in range(3)]
 
-    response = _bulk_confirm(staff_client, organisation, "deactivate", learners)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _bulk_confirm(staff_client, organisation, "deactivate", learners)
 
     run = BulkActionRun.objects.get()
     trigger = json.loads(response["HX-Trigger"])
@@ -300,7 +307,7 @@ def test_bulk_confirm_above_the_threshold_enqueues_one_task_and_keeps_the_reader
     assert Learner.objects.filter(is_active=False).count() == 0
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_bulk_confirm_above_the_threshold_without_javascript_returns_to_the_list(
     staff_client: Client, settings: SettingsWrapper, database_task_backend: None
 ) -> None:
@@ -335,32 +342,26 @@ def test_bulk_confirm_above_the_threshold_without_javascript_returns_to_the_list
     ]
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_bulk_confirm_at_the_threshold_still_runs_inline(
-    staff_client: Client, settings: SettingsWrapper, database_task_backend: None
+    staff_client: Client,
+    settings: SettingsWrapper,
+    database_task_backend: None,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     settings.BULK_BACKGROUND_THRESHOLD = 3
     organisation = OrganisationFactory()
     learners = [_bulk_learner(organisation=organisation) for _ in range(3)]
 
-    response = _bulk_confirm(staff_client, organisation, "deactivate", learners)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _bulk_confirm(staff_client, organisation, "deactivate", learners)
 
     assert response.status_code == 200
     assert _task_rows().count() == 0
     assert Learner.objects.filter(is_active=False).count() == 3
 
 
-_BULK_ACTION_CLASS_NAMES = [cls.__name__ for cls in BULK_ACTIONS.values()]
-
-
-@pytest.mark.parametrize("count", [1, 12])
-@pytest.mark.parametrize("class_name", sorted(_BULK_ACTION_CLASS_NAMES))
-def test_bulk_action_confirmation_title_is_a_question_naming_the_count(
-    class_name: str, count: int
-) -> None:
-    (action_class,) = [
-        cls for cls in BULK_ACTIONS.values() if cls.__name__ == class_name
-    ]
+def test_bulk_action_confirmation_title_is_a_question_naming_the_count() -> None:
     cleaned_data: dict[str, object] = {
         "cohort": Cohort(name="Cohort A"),
         "course": Course(title="Algebra"),
@@ -368,10 +369,17 @@ def test_bulk_action_confirmation_title_is_a_question_naming_the_count(
         "days": 3,
     }
 
-    title = action_class().confirmation_title(count, cleaned_data)
+    # 1 and 12 are the singular and plural sides of each action's wording.
+    wrong = {
+        (action_class.__name__, count): title
+        for action_class in BULK_ACTIONS.values()
+        for count in (1, 12)
+        for title in [action_class().confirmation_title(count, cleaned_data)]
+        if not (title.endswith("?") and str(count) in title)
+    }
 
-    assert title.endswith("?")
-    assert str(count) in title
+    assert BULK_ACTIONS
+    assert wrong == {}
 
 
 @pytest.mark.django_db

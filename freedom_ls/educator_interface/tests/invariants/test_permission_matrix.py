@@ -17,7 +17,7 @@ organisation_staff_roles_viewer, question_bank_viewer and mark_moderator on O1, 
 from __future__ import annotations
 
 import operator
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import partial
 from typing import NamedTuple, cast
@@ -59,10 +59,11 @@ from freedom_ls.educator_interface.scoping import resolve_organisation
 from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedAction,
     WalkedBulkAction,
+    WalkedQuickView,
     walk_interface,
 )
 from freedom_ls.form_engine.factories import FormFactory
-from freedom_ls.form_engine.models import FormStrategy
+from freedom_ls.form_engine.models import FormProgress, FormStrategy
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -902,8 +903,11 @@ class _Walk:
     any one check.
     """
 
-    def __init__(self, subject: str) -> None:
+    def __init__(self, subject: str, earlier: Sequence[str] = ()) -> None:
+        """`earlier` holds what walks before this one found, so an error here hides
+        none of it."""
         self.subject = subject
+        self.earlier = list(earlier)
         self.checked = 0
         self.mismatches: list[str] = []
 
@@ -921,7 +925,7 @@ class _Walk:
         names the cell and carries the mismatches found before it. `same` defaults to
         identity, which makes a truthy non-bool answer fail where True is expected.
         """
-        with _naming_the_cell(self._earlier_mismatches(), **coordinates):
+        with _naming_the_cell([*self.earlier, *self.mismatch_lines()], **coordinates):
             expected_value = expected()
             actual_value = actual()
         self.checked += 1
@@ -934,24 +938,35 @@ class _Walk:
                 )
             )
 
-    def _earlier_mismatches(self) -> list[str]:
+    def mismatch_lines(self) -> list[str]:
+        """The mismatches so far under a header naming the subject, or nothing."""
         if not self.mismatches:
             return []
         header = f"{len(self.mismatches)} earlier mismatches for {self.subject}:"
         return [header, *sorted(self.mismatches)]
 
-    def report(self) -> None:
-        """Fail with every mismatch, sorted so the same failure always prints the same report.
+    def failure(self) -> str | None:
+        """Every mismatch, sorted so the same failure always prints the same report.
 
         A walk that checked no cell fails too: it would otherwise pass while testing nothing.
         """
         if not self.checked:
-            pytest.fail(f"no cells checked for {self.subject}", pytrace=False)
+            return f"no cells checked for {self.subject}"
         if not self.mismatches:
-            return
+            return None
         lines = sorted(self.mismatches)
         header = f"{len(lines)} of {self.checked} cells disagree for {self.subject}"
-        pytest.fail("\n".join([header, *lines]), pytrace=False)
+        return "\n".join([header, *lines])
+
+    def report(self) -> None:
+        _report_all([self])
+
+
+def _report_all(walks: Sequence[_Walk]) -> None:
+    """Fail with what every one of `walks` found, not only the first."""
+    failures = [failure for walk in walks if (failure := walk.failure()) is not None]
+    if failures:
+        pytest.fail("\n".join(failures), pytrace=False)
 
 
 def _cell_line(**pairs: str) -> str:
@@ -984,13 +999,13 @@ def _matrix_allows(capability: str, role: str, kind: str, relation: str) -> bool
     return (kind, relation) in MATRIX[capability][role]
 
 
-def _walk_matrix(world: World, capability: str) -> _Walk:
+def _walk_matrix(world: World, capability: str, earlier: Sequence[str]) -> _Walk:
     """Every cell of one capability, against one world.
 
     It loops instead of parametrizing because building the world is the cost of a cell,
     not the check. `can()` keeps no cache between calls, so one world answers every cell.
     """
-    walk = _Walk(capability)
+    walk = _Walk(capability, earlier)
     for cell_capability, role, kind, relation in _cases():
         if cell_capability != capability:
             continue
@@ -1005,29 +1020,22 @@ def _walk_matrix(world: World, capability: str) -> _Walk:
     return walk
 
 
-def _codename(capability: str) -> str:
-    return capability.split(".", 1)[1]
+def _walk_every_capability(world: World) -> list[_Walk]:
+    """One walk per capability, so a capability that checked no cell still fails."""
+    walks: list[_Walk] = []
+    for capability in CAPABILITY_SCOPE_KINDS:
+        earlier = [line for walk in walks for line in walk.mismatch_lines()]
+        walks.append(_walk_matrix(world, capability, earlier))
+    return walks
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("capability", CAPABILITY_SCOPE_KINDS, ids=_codename)
-def test_can_matches_the_matrix(mock_site_context: Site, capability: str) -> None:
+def test_can_matches_the_matrix(mock_site_context: Site) -> None:
     world = _build_world(mock_site_context)
 
-    walk = _walk_matrix(world, capability)
+    walks = _walk_every_capability(world)
 
-    walk.report()
-
-
-def test_every_capability_a_role_holds_has_a_matrix_entry() -> None:
-    held_capabilities = {
-        capability
-        for role in ROLES
-        for capability in load_base_config()[role].permissions
-    }
-
-    for capability in held_capabilities:
-        assert capability in MATRIX, f"{capability!r} has no MATRIX entry"
+    _report_all(walks)
 
 
 def test_every_matrix_entry_names_every_role() -> None:
@@ -1037,15 +1045,20 @@ def test_every_matrix_entry_names_every_role() -> None:
         )
 
 
-@pytest.mark.parametrize("role", ROLES)
-def test_a_roles_permissions_equal_the_capabilities_its_matrix_column_allows(
-    role: str,
-) -> None:
-    from_matrix = {
-        capability for capability, by_role in MATRIX.items() if by_role[role]
+def _matrix_column(role: str) -> set[str]:
+    return {capability for capability, by_role in MATRIX.items() if by_role[role]}
+
+
+def test_every_roles_permissions_equal_the_capabilities_its_matrix_column_allows() -> (
+    None
+):
+    differing = {
+        role: sorted(load_base_config()[role].permissions ^ _matrix_column(role))
+        for role in ROLES
+        if load_base_config()[role].permissions != _matrix_column(role)
     }
 
-    assert load_base_config()[role].permissions == from_matrix
+    assert differing == {}
 
 
 def _cohort_is_listed(user: AbstractBaseUser, scope: Model) -> bool:
@@ -1292,60 +1305,35 @@ def test_deactivating_the_staff_member_row_explains_the_refusal_to_enter(
         resolve()
 
 
-@pytest.mark.django_db
-def test_every_capability_reachable_from_the_interface_is_in_matrix(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    capabilities = _walked_capabilities(organisation)
-    capabilities.discard(None)
-
-    assert capabilities <= set(MATRIX)
-
-
-def _walked_capabilities(organisation: Organisation) -> set[str | None]:
-    """Every capability the interface's actions and bulk actions declare."""
+def _walked_capabilities(walked: Sequence[object]) -> set[str]:
+    """Every capability the walked actions and bulk actions declare."""
     capabilities: set[str | None] = set()
-    for item in walk_interface(organisation):
+    for item in walked:
         if isinstance(item, WalkedAction):
             capabilities.add(item.action.get_capability(item.ctx))
         elif isinstance(item, WalkedBulkAction):
             capabilities.add(item.action.capability)
-    return capabilities
+    return {capability for capability in capabilities if capability is not None}
 
 
 @pytest.mark.django_db
-def test_assign_cohort_viewer_is_reachable_from_the_interface(
+def test_the_interface_walk_reaches_the_quick_view_and_only_matrix_capabilities(
     mock_site_context: Site,
 ) -> None:
     organisation = OrganisationFactory()
-    capabilities = _walked_capabilities(organisation)
 
-    assert ASSIGN_COHORT_VIEWER in capabilities
+    walked = walk_interface(organisation)
 
-
-@pytest.mark.django_db
-def test_download_cohort_report_is_reachable_from_the_interface(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    capabilities = {
-        item.action.get_capability(item.ctx)
-        for item in walk_interface(organisation)
-        if isinstance(item, WalkedAction)
-    }
-
-    assert DOWNLOAD_COHORT_REPORT in capabilities
-
-
-@pytest.mark.django_db
-def test_moderate_quiz_marks_is_reachable_from_the_interface(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    capabilities = _walked_capabilities(organisation)
-
-    assert MODERATE_QUIZ_MARKS in capabilities
+    # Each config on FormProgress seeds its own sitting.
+    sitting_ids = {sitting.pk for sitting in FormProgress.objects.all()}
+    assert any(
+        WalkedQuickView(f"quiz-attempts/{pk}/__quick-view") in walked
+        for pk in sitting_ids
+    )
+    capabilities = _walked_capabilities(walked)
+    assert capabilities - set(MATRIX) == set()
+    required = {ASSIGN_COHORT_VIEWER, DOWNLOAD_COHORT_REPORT, MODERATE_QUIZ_MARKS}
+    assert required - capabilities == set()
 
 
 def _moderate_mark_offered(world: World, user: User) -> bool:
@@ -1389,21 +1377,6 @@ def test_the_moderate_mark_action_needs_both_moderating_and_question_detail(
         )
 
     walk.report()
-
-
-def test_assign_cohort_viewer_is_in_the_matrix() -> None:
-    assert ASSIGN_COHORT_VIEWER in MATRIX
-
-
-@pytest.mark.django_db
-def test_cohort_admin_holds_delete_cohortmembership_on_its_own_cohort(
-    mock_site_context: Site,
-) -> None:
-    world = _build_world(mock_site_context)
-    user = world.users["cohort_admin"]
-    own_cohort = world.scopes[("cohort", OWN)]
-
-    assert can(user, DELETE_COHORTMEMBERSHIP, own_cohort) is True
 
 
 @pytest.mark.django_db

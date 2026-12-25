@@ -355,32 +355,46 @@ _SINGLE_ROW_DIALOG_VARIANTS: dict[str, str] = {
 }
 
 
-def _single_row_dialog(
-    client: Client, name: str, organisation: Organisation
-) -> lxml.html.HtmlElement:
-    url = _single_row_dialog_url(name, organisation)
+def _single_row_dialog_state(
+    client: Client, name: str
+) -> tuple[int, list[str], int, list[str | None]]:
+    """What the dialog `name` answers: its status, what takes focus, how many
+    cancel buttons its footer has and the variant of each confirm button."""
+    url = _single_row_dialog_url(name, cast(Organisation, OrganisationFactory()))
     response = client.get(url, HTTP_HX_REQUEST="true")
-    assert response.status_code == 200
-    return lxml.html.fromstring(response.content.decode())
+    document = lxml.html.fromstring(response.content.decode())
+    cancels = document.cssselect("[data-modal-footer] button[type='button']")
+    focused = [
+        "cancel" if element in cancels else element.tag
+        for element in document.cssselect("[autofocus]")
+    ]
+    confirms = document.cssselect(
+        f"button[type=submit]:not([name='{REFRESH_SUBMIT_NAME}'])"
+    )
+    return (
+        response.status_code,
+        focused,
+        len(cancels),
+        [confirm.get("data-variant") for confirm in confirms],
+    )
+
+
+def _expected_dialog_state(name: str) -> tuple[int, list[str], int, list[str]]:
+    # The move dialog opens on its destination picker, every other one on Cancel.
+    focused = "select" if name == "move" else "cancel"
+    return (200, [focused], 1, [_SINGLE_ROW_DIALOG_VARIANTS[name]])
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_VARIANTS))
-def test_single_row_dialog_focus_and_confirm_button_weight(
-    name: str, staff_client: Client, organisation: Organisation
-):
-    document = _single_row_dialog(staff_client, name, organisation)
+def test_single_row_dialog_focus_and_confirm_button_weight(staff_client: Client):
+    wrong = {
+        name: state
+        for name in _SINGLE_ROW_DIALOG_VARIANTS
+        if (state := _single_row_dialog_state(staff_client, name))
+        != _expected_dialog_state(name)
+    }
 
-    (focused,) = document.cssselect("[autofocus]")
-    if name == "move":
-        assert focused.tag == "select"
-    else:
-        (cancel,) = document.cssselect("[data-modal-footer] button[type='button']")
-        assert focused is cancel
-    (confirm,) = document.cssselect(
-        f"button[type=submit]:not([name='{REFRESH_SUBMIT_NAME}'])"
-    )
-    assert confirm.get("data-variant") == _SINGLE_ROW_DIALOG_VARIANTS[name]
+    assert wrong == {}
 
 
 @pytest.mark.django_db

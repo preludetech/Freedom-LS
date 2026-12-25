@@ -68,10 +68,23 @@ EDUCATOR_TABLES: list[type[DataTable]] = [
 ]
 
 
-@pytest.mark.parametrize("table", EDUCATOR_TABLES)
-def test_the_first_use_message_is_a_sentence(table: type[DataTable]) -> None:
-    assert table.empty_message.endswith(".")
-    assert table.empty_message != DataTable.empty_message
+def _message_faults(table: type[DataTable]) -> list[str]:
+    faults = {
+        "empty_message is not a sentence": not table.empty_message.endswith("."),
+        "empty_message is the default": table.empty_message == DataTable.empty_message,
+        "empty_no_results is not a sentence": not table.empty_no_results.endswith("."),
+    }
+    return [fault for fault, found in faults.items() if found]
+
+
+def test_every_table_has_its_own_empty_messages_as_sentences() -> None:
+    wrong = {
+        table.__name__: faults
+        for table in EDUCATOR_TABLES
+        if (faults := _message_faults(table))
+    }
+
+    assert wrong == {}
 
 
 @pytest.mark.parametrize("panel", [LearnerHistoryPanel, CohortHistoryPanel])
@@ -80,22 +93,13 @@ def test_a_history_panel_says_what_will_be_recorded(panel: type) -> None:
     assert panel.data_table.empty_no_results.endswith(".")
 
 
-@pytest.mark.parametrize("table", EDUCATOR_TABLES)
-def test_the_no_results_message_is_a_sentence(table: type[DataTable]) -> None:
-    assert table.empty_no_results.endswith(".")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("table", EDUCATOR_TABLES)
-def test_a_filter_in_play_offers_to_clear_it(
-    table: type[DataTable], mock_site_context: Site
-) -> None:
-    has_filters = bool(table.get_filters())
+def _filtered_empty_faults(table: type[DataTable]) -> list[str]:
+    """What is wrong with the empty table `table` renders while a filter is in play."""
     html = render_to_string(
         "panel_framework/partials/table_empty.html",
         {
             "any_filter_set": True,
-            "has_filters": has_filters,
+            "has_filters": bool(table.get_filters()),
             "empty_no_results": table.empty_no_results,
             "empty_message": table.empty_message,
             "clear_changes": {},
@@ -106,10 +110,27 @@ def test_a_filter_in_play_offers_to_clear_it(
         },
         request=RequestFactory().get("/x/"),
     )
+    faults = {
+        "no-results message is missing": table.empty_no_results not in html,
+        "first-use message is shown": table.empty_message in html,
+        "no clear control": not lxml.html.fromstring(html).cssselect(
+            "[data-clear-filters]"
+        ),
+    }
+    return [fault for fault, found in faults.items() if found]
 
-    assert table.empty_no_results in html
-    assert table.empty_message not in html
-    assert lxml.html.fromstring(html).cssselect("[data-clear-filters]")
+
+@pytest.mark.django_db
+def test_every_table_with_a_filter_in_play_offers_to_clear_it(
+    mock_site_context: Site,
+) -> None:
+    wrong = {
+        table.__name__: faults
+        for table in EDUCATOR_TABLES
+        if (faults := _filtered_empty_faults(table))
+    }
+
+    assert wrong == {}
 
 
 # Profile pictures on the learners table, course registrations table, cohort settings panel and audit log.
