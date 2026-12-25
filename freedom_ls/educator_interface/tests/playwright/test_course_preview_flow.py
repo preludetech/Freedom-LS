@@ -328,7 +328,6 @@ def _check_back_restores_working_previews(
 ) -> None:
     modal = _modal(page)
     topic_preview = page.get_by_role("link", name="Preview Cards")
-    # Back restores the course page with working Preview buttons.
     _open_courses_from_sidebar(page)
     expect(page).to_have_url(courses_url)
     page.go_back()
