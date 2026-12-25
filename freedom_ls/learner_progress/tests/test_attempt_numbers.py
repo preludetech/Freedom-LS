@@ -48,15 +48,10 @@ class TestAttemptNumberOf:
             sitting.save(update_fields=["completed_time"])
         return sittings
 
-    @pytest.mark.parametrize(
-        ("index", "expected"),
-        [(0, 1), (1, 2), (2, 3)],
-        ids=["first", "second", "third"],
-    )
-    def test_a_sitting_is_numbered_by_its_place_among_the_completed_ones(
-        self, sittings: list[FormProgress], index: int, expected: int
+    def test_sittings_are_numbered_by_their_place_among_the_completed_ones(
+        self, sittings: list[FormProgress]
     ) -> None:
-        assert attempt_number_of(sittings[index]) == expected
+        assert [attempt_number_of(sitting) for sitting in sittings] == [1, 2, 3]
 
     def test_completed_sitting_ids_are_oldest_first(
         self, sittings: list[FormProgress]

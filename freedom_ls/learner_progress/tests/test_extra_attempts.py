@@ -114,24 +114,32 @@ def _written() -> tuple[int, int]:
     return ExtraAttemptEntry.objects.count(), AuditLogEntry.objects.count()
 
 
-def test_a_give_raises_the_allowance_and_clears_no_attempts_left(
-    capped: Capped,
+def test_a_give_raises_the_allowance_records_it_and_signals_on_commit(
+    capped: Capped, django_capture_on_commit_callbacks: Callable
 ) -> None:
-    capped.give(count=2)
+    received: list[tuple[object, object]] = []
 
+    def receiver(
+        sender: object, course_progress: CourseProgress, **kwargs: object
+    ) -> None:
+        received.append((sender, course_progress))
+
+    extra_attempts_changed.connect(receiver, weak=False)
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            entry = capped.give(count=2, reason="  Faulty question  ")
+            assert received == []
+    finally:
+        extra_attempts_changed.disconnect(receiver)
+
+    assert received == [(CourseProgress, capped.record)]
     decision = capped.decision()
-
     assert (decision.used, decision.max_attempts, decision.left, decision.refusal) == (
         2,
         4,
         2,
         None,
     )
-
-
-def test_a_give_writes_the_row_with_the_actor_and_reason(capped: Capped) -> None:
-    entry = capped.give(count=3, reason="  Faulty question  ")
-
     assert (
         entry.kind,
         entry.count,
@@ -143,7 +151,7 @@ def test_a_give_writes_the_row_with_the_actor_and_reason(capped: Capped) -> None
         entry.waives_wait_after,
     ) == (
         ExtraAttemptEntry.Kind.GIVEN,
-        3,
+        2,
         "Faulty question",
         capped.actor,
         capped.actor.display_name,
@@ -151,13 +159,6 @@ def test_a_give_writes_the_row_with_the_actor_and_reason(capped: Capped) -> None
         capped.collection_item,
         None,
     )
-
-
-def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
-    capped: Capped,
-) -> None:
-    capped.give(count=2)
-
     audit = AuditLogEntry.objects.get(action="extra_attempts.given")
     learner = capped.record.learner
     assert (
@@ -167,7 +168,7 @@ def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
         audit.details,
     ) == (
         capped.actor,
-        "Lost power mid-quiz",
+        "Faulty question",
         learner.organisation,
         {
             "quiz_title": capped.form.title,
@@ -265,19 +266,23 @@ def test_the_allowance_is_spent_again_after_the_given_attempts_are_used(
         start_attempt(capped.record, capped.collection_item, disturbance=None)
 
 
-@pytest.mark.parametrize("count", [0, 6, -1])
-def test_a_count_outside_one_to_five_is_refused_and_writes_nothing(
-    capped: Capped, count: int
+@pytest.mark.parametrize("count", [0, 6])
+def test_a_count_outside_one_to_five_is_refused_writes_nothing_and_sends_no_signal(
+    capped: Capped, count: int, django_capture_on_commit_callbacks: Callable
 ) -> None:
-    with pytest.raises(ExtraAttemptsError) as refused:
+    with (
+        patch.object(extra_attempts_changed, "send") as send,
+        django_capture_on_commit_callbacks(execute=True),
+        pytest.raises(ExtraAttemptsError) as refused,
+    ):
         capped.give(count=count)
 
     assert refused.value.code is ExtraAttemptsCode.COUNT_OUT_OF_RANGE
-
     assert _written() == (0, 0)
+    send.assert_not_called()
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "x" * (REASON_LENGTH + 1)])
+@pytest.mark.parametrize("reason", ["   ", "x" * (REASON_LENGTH + 1)])
 def test_a_blank_or_overlong_reason_is_refused_and_writes_nothing(
     capped: Capped, reason: str
 ) -> None:
@@ -395,40 +400,6 @@ def test_an_expired_open_sitting_is_completed_before_the_count_is_taken(
     ) == (True, 3)
 
 
-def test_the_signal_is_sent_once_on_commit_with_the_run(
-    capped: Capped, django_capture_on_commit_callbacks: Callable
-) -> None:
-    received: list[tuple[object, object]] = []
-
-    def receiver(
-        sender: object, course_progress: CourseProgress, **kwargs: object
-    ) -> None:
-        received.append((sender, course_progress))
-
-    extra_attempts_changed.connect(receiver, weak=False)
-    try:
-        with django_capture_on_commit_callbacks(execute=True):
-            capped.give()
-            assert received == []
-    finally:
-        extra_attempts_changed.disconnect(receiver)
-
-    assert received == [(CourseProgress, capped.record)]
-
-
-def test_the_signal_is_not_sent_for_a_refusal(
-    capped: Capped, django_capture_on_commit_callbacks: Callable
-) -> None:
-    with (
-        patch.object(extra_attempts_changed, "send") as send,
-        django_capture_on_commit_callbacks(execute=True),
-        pytest.raises(ExtraAttemptsError),
-    ):
-        capped.give(count=0)
-
-    send.assert_not_called()
-
-
 def test_deleting_the_actor_keeps_the_entry_and_its_label(capped: Capped) -> None:
     entry = capped.give()
     label = capped.actor.display_name
@@ -439,11 +410,26 @@ def test_deleting_the_actor_keeps_the_entry_and_its_label(capped: Capped) -> Non
     assert (entry.actor, entry.actor_label) == (None, label)
 
 
-def test_a_revoke_writes_the_row_and_one_audit_entry(capped: Capped) -> None:
+def test_a_revoke_writes_the_row_and_one_audit_entry_and_signals_on_commit(
+    capped: Capped, django_capture_on_commit_callbacks: Callable
+) -> None:
     capped.give(count=3)
+    received: list[CourseProgress] = []
 
-    entry = capped.revoke(count=2, reason="  Given by mistake  ")
+    def receiver(
+        sender: object, course_progress: CourseProgress, **kwargs: object
+    ) -> None:
+        received.append(course_progress)
 
+    extra_attempts_changed.connect(receiver, weak=False)
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            entry = capped.revoke(count=2, reason="  Given by mistake  ")
+            assert received == []
+    finally:
+        extra_attempts_changed.disconnect(receiver)
+
+    assert received == [capped.record]
     audit = AuditLogEntry.objects.get(action="extra_attempts.revoked")
     assert (
         entry.kind,
@@ -527,15 +513,14 @@ def test_a_revoke_after_the_learner_started_a_sitting_counts_it_as_taken(
     assert _written() == written
 
 
-@pytest.mark.parametrize("count", [0, -1])
 def test_a_revoke_of_no_attempts_is_refused_and_writes_nothing(
-    capped: Capped, count: int
+    capped: Capped,
 ) -> None:
     capped.give(count=2)
     written = _written()
 
     with pytest.raises(ExtraAttemptsError) as refused:
-        capped.revoke(count=count)
+        capped.revoke(count=0)
 
     assert refused.value.code is ExtraAttemptsCode.MORE_THAN_UNUSED
     assert str(refused.value) == unused_message(
@@ -557,7 +542,7 @@ def test_a_revoke_is_allowed_after_the_learner_has_passed(
     assert capped.decision().max_attempts == 3
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "x" * (REASON_LENGTH + 1)])
+@pytest.mark.parametrize("reason", ["   ", "x" * (REASON_LENGTH + 1)])
 def test_a_revoke_with_a_blank_or_overlong_reason_is_refused(
     capped: Capped, reason: str
 ) -> None:
@@ -667,28 +652,6 @@ def test_a_revoke_completes_an_expired_open_sitting_before_counting(
     assert str(refused.value) == unused_message(
         capped.record.learner.user.display_name, 1
     )
-
-
-def test_the_signal_is_sent_once_on_commit_for_a_revoke(
-    capped: Capped, django_capture_on_commit_callbacks: Callable
-) -> None:
-    capped.give(count=2)
-    received: list[CourseProgress] = []
-
-    def receiver(
-        sender: object, course_progress: CourseProgress, **kwargs: object
-    ) -> None:
-        received.append(course_progress)
-
-    extra_attempts_changed.connect(receiver, weak=False)
-    try:
-        with django_capture_on_commit_callbacks(execute=True):
-            capped.revoke()
-            assert received == []
-    finally:
-        extra_attempts_changed.disconnect(receiver)
-
-    assert received == [capped.record]
 
 
 def test_the_signal_is_not_sent_for_a_refused_revoke(

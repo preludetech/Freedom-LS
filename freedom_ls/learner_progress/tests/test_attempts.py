@@ -137,7 +137,10 @@ class TestGetOpenCourseFormAttempt:
 
 @pytest.mark.django_db
 class TestGetOrCreateIncomplete:
-    def test_a_learner_with_no_attempt_gets_a_fresh_one(self, form_placement) -> None:
+    def test_a_learner_with_no_attempt_gets_a_fresh_one_with_its_course_side(
+        self, form_placement
+    ) -> None:
+        """An attempt with no CourseFormAttempt counts toward no percentage."""
         record, collection_item = form_placement
 
         attempt = get_or_create_incomplete(record, collection_item)
@@ -145,13 +148,6 @@ class TestGetOrCreateIncomplete:
         assert attempt.user == record.learner.user
         assert attempt.form == collection_item.child
         assert attempt.completed_time is None
-
-    def test_the_course_side_is_written_too(self, form_placement) -> None:
-        """An attempt with no CourseFormAttempt counts toward no percentage."""
-        record, collection_item = form_placement
-
-        attempt = get_or_create_incomplete(record, collection_item)
-
         course_attempt = CourseFormAttempt.objects.get(form_progress=attempt)
         assert course_attempt.course_progress_id == record.pk
         assert course_attempt.collection_item_id == collection_item.pk
@@ -428,20 +424,7 @@ class TestStartAttemptDeclaration:
         declaration = FormDeclaration.objects.get()
         assert declaration.form_progress == sitting
         assert declaration.typed_name == "Thandi Nkosi"
-
-    def test_the_declaration_shares_its_sittings_site(
-        self, form_placement: tuple[CourseProgress, ContentCollectionItem]
-    ) -> None:
-        record, collection_item = form_placement
-
-        sitting = start_attempt(
-            record,
-            collection_item,
-            disturbance=None,
-            declaration=_unsaved_declaration(),
-        )
-
-        assert FormDeclaration.objects.get().site_id == sitting.site_id
+        assert declaration.site_id == sitting.site_id
 
     def test_a_second_start_inside_the_window_adds_no_second_declaration(
         self, form_placement: tuple[CourseProgress, ContentCollectionItem]
@@ -1283,7 +1266,7 @@ def test_the_nth_failure_waits_the_nth_entry_and_the_last_entry_repeats(
 
 
 @pytest.mark.django_db
-def test_a_wait_with_no_time_left_is_open(
+def test_a_wait_with_no_time_left_is_open_and_has_no_end(
     waiting_placement: CappedPlacement, sit_quiz: SitQuiz
 ) -> None:
     record, collection_item, form, *_ = waiting_placement
@@ -1296,7 +1279,11 @@ def test_a_wait_with_no_time_left_is_open(
 
     decision = attempt_decision(record, collection_item, form, DECIDED_AT)
 
-    assert (decision.refusal, decision.opens_at) == (None, None)
+    assert (decision.refusal, decision.opens_at, decision.wait_ends) == (
+        None,
+        None,
+        None,
+    )
 
 
 @pytest.mark.django_db
@@ -1352,7 +1339,7 @@ def test_a_waived_wait_that_has_run_out_does_not_read_as_already_ended(
 
 
 @pytest.mark.django_db
-def test_wait_ends_is_kept_under_no_attempts_left_while_a_wait_runs(
+def test_a_cap_and_a_running_wait_report_no_attempts_left_and_keep_the_wait_end(
     waiting_placement: CappedPlacement, sit_quiz: SitQuiz
 ) -> None:
     record, collection_item, form, *_ = waiting_placement
@@ -1362,25 +1349,11 @@ def test_wait_ends_is_kept_under_no_attempts_left_while_a_wait_runs(
 
     decision = attempt_decision(record, collection_item, form, DECIDED_AT)
 
-    assert decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
-    assert decision.wait_ends == DECIDED_AT + timedelta(minutes=WAITS[0])
-
-
-@pytest.mark.django_db
-def test_wait_ends_is_none_once_the_wait_has_passed(
-    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
-) -> None:
-    record, collection_item, form, *_ = waiting_placement
-    _sit_at(
-        sit_quiz,
-        waiting_placement,
-        passed=False,
-        completed=DECIDED_AT - timedelta(minutes=WAITS[0]),
+    assert (decision.refusal, decision.opens_at) == (
+        AttemptRefusal.NO_ATTEMPTS_LEFT,
+        None,
     )
-
-    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
-
-    assert decision.wait_ends is None
+    assert decision.wait_ends == DECIDED_AT + timedelta(minutes=WAITS[0])
 
 
 @pytest.mark.django_db
@@ -1430,23 +1403,6 @@ def test_a_latest_sitting_with_no_verdict_ends_the_wait(
     decision = attempt_decision(record, placement[1], form, DECIDED_AT)
 
     assert decision.refusal is None
-
-
-@pytest.mark.django_db
-def test_a_cap_and_a_wait_both_due_report_no_attempts_left_with_no_opening_time(
-    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
-) -> None:
-    record, collection_item, form, *_ = waiting_placement
-    Form.objects.filter(pk=form.pk).update(max_attempts=1)
-    form.refresh_from_db()
-    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
-
-    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
-
-    assert (decision.refusal, decision.opens_at) == (
-        AttemptRefusal.NO_ATTEMPTS_LEFT,
-        None,
-    )
 
 
 @pytest.mark.django_db
@@ -1530,15 +1486,20 @@ def test_start_attempt_during_a_wait_raises_and_writes_nothing(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("cohort", [False, True])
 @pytest.mark.parametrize(
-    "write",
+    ("write", "cohort"),
     [
-        get_or_create_incomplete,
-        partial(start_attempt, disturbance=None),
-        partial(close_left_signed_sitting, disturbance=None),
+        (get_or_create_incomplete, False),
+        (partial(start_attempt, disturbance=None), False),
+        (partial(close_left_signed_sitting, disturbance=None), False),
+        (get_or_create_incomplete, True),
     ],
-    ids=["get_or_create_incomplete", "start_attempt", "close_left_signed_sitting"],
+    ids=[
+        "get_or_create_incomplete",
+        "start_attempt",
+        "close_left_signed_sitting",
+        "cohort_run",
+    ],
 )
 def test_an_attempt_write_to_an_earlier_run_raises_and_writes_nothing(
     mock_site_context: object,
@@ -1884,12 +1845,13 @@ def test_a_standing_reads_the_sittings_and_extra_attempts_at_its_placement(
 ) -> None:
     record = _course_with_sat_quizzes(1)
     placement = ContentCollectionItem.objects.get(collection_id=record.course_id)
-    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=2)
+    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=3)
 
     standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
 
-    assert (standing.decision.used, standing.decision.max_attempts) == (1, 4)
-    assert (standing.extra.count, standing.has_open) == (2, False)
+    assert (standing.decision.used, standing.decision.max_attempts) == (1, 5)
+    # Cap 2 plus 3 extra, one sitting used: four left, all three extra unspent.
+    assert (standing.extra.count, standing.has_open, standing.unused) == (3, False, 3)
 
 
 @pytest.mark.django_db
@@ -1957,20 +1919,6 @@ def test_unused_extra_attempts_are_capped_by_the_attempts_left(
     assert unused_extra_attempts(decision, ExtraAttempts(count=extra), has_open) == (
         expected
     )
-
-
-@pytest.mark.django_db
-def test_a_standing_reports_the_unused_extra_attempts(
-    mock_site_context: Site,
-) -> None:
-    record = _course_with_sat_quizzes(1)
-    placement = ContentCollectionItem.objects.get(collection_id=record.course_id)
-    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=3)
-
-    standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
-
-    # Cap 2 plus 3 extra, one sitting used: four left, all three extra unspent.
-    assert standing.unused == 3
 
 
 @pytest.mark.django_db

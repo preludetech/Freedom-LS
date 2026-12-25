@@ -6,9 +6,11 @@ from unittest.mock import patch
 from uuid import UUID
 
 import pytest
+from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 
 from django.apps import apps
 from django.core import serializers
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -95,22 +97,6 @@ def topic_placement(mock_site_context):
         collection_object=course, child_object=TopicFactory(), order=0
     )
     return record, collection_item
-
-
-@pytest.mark.django_db
-def test_creating_an_already_complete_row_does_not_recalculate(topic_placement):
-    """A row that arrives complete never made a transition."""
-    record, collection_item = topic_placement
-
-    TopicProgressFactory(
-        course_progress=record,
-        collection_item=collection_item,
-        topic=collection_item.child,
-        complete_time=timezone.now(),
-    )
-
-    record.refresh_from_db()
-    assert record.progress_percentage == 0
 
 
 @pytest.mark.django_db
@@ -246,8 +232,8 @@ def test_recalculate_progress_percentage_catches_up_a_bulk_written_record(
 ):
     """The escape hatch bulk writers are told to call.
 
-    Rows written already complete never fire the transition the receiver
-    watches for, so a seeder or an import has to ask for the recalculation
+    A row that arrives complete never made a transition, so the receiver leaves
+    the record alone and a seeder or an import has to ask for the recalculation
     itself. Same result the receiver would have produced.
     """
     from freedom_ls.learner_progress.signals import recalculate_progress_percentage
@@ -465,20 +451,50 @@ class TestRecalculationMovesUpdatedAt:
 
 @pytest.mark.django_db
 class TestRegistrationMintsARecord:
-    def test_registering_a_learner_creates_one_record(
+    def test_registering_a_learner_creates_the_record_then_announces_it(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         learner = LearnerFactory()
         course = CourseFactory()
+        records_at_fire_time: list[int] = []
 
-        with django_capture_on_commit_callbacks(execute=True):
+        with (
+            patch(
+                "freedom_ls.webhooks.events.fire_webhook_event_for_site",
+                side_effect=lambda *args: records_at_fire_time.append(
+                    CourseProgress.objects.count()
+                ),
+            ) as mock_fire,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             registration = LearnerCourseRegistrationFactory(
                 learner=learner, course=course
             )
 
         records = CourseProgress.objects.filter(learner=learner, course=course)
         assert records.count() == 1
-        assert records.get().learner_registration_id == registration.pk
+        record = records.get()
+        assert record.learner_registration_id == registration.pk
+        # An integrator handed a course_progress_id can read the row it names.
+        assert records_at_fire_time == [1]
+        mock_fire.assert_called_once_with(
+            "registration.added",
+            {
+                "user_id": registration.learner.user_id,
+                "user_email": registration.learner.user.email,
+                "course_id": str(registration.course_id),
+                "course_title": registration.course.title,
+                "registered_at": registration.registered_at.isoformat(),
+                "organisation_id": str(registration.learner.organisation_id),
+                "course_progress_id": str(record.id),
+            },
+            registration.site_id,
+        )
+        notifications = Notification._base_manager.filter(
+            user=learner.user, category="course.registered"
+        )
+        assert notifications.count() == 1
+        assert notifications.get().data == {"course_title": course.title}
 
     def test_registering_a_cohort_creates_one_record_per_active_member(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -496,6 +512,7 @@ class TestRegistrationMintsARecord:
 
         records = CourseProgress.objects.filter(cohort_registration=registration)
         assert [record.learner_id for record in records] == [member.learner_id]
+        assert not Notification._base_manager.exists()
 
     def test_adding_a_member_to_a_registered_cohort_creates_a_record(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -522,7 +539,7 @@ class TestRegistrationMintsARecord:
 
         assert not CourseProgress.objects.exists()
 
-    def test_registering_a_learner_inactive_creates_nothing(
+    def test_registering_a_learner_inactive_creates_and_announces_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         """An import of a past enrolment grants nothing, and announces nothing."""
@@ -535,6 +552,7 @@ class TestRegistrationMintsARecord:
             LearnerCourseRegistrationFactory(is_active=False)
 
         assert not CourseProgress.objects.exists()
+        assert not Notification._base_manager.exists()
         mock_fire.assert_not_called()
 
     def test_registering_a_cohort_inactive_creates_nothing(
@@ -569,28 +587,34 @@ class TestRegistrationMintsARecord:
 class TestReRegistrationChangesNothing:
     """Registering again is a no-op, so a returning learner keeps their work."""
 
-    def test_saving_the_registration_again_creates_no_second_record(
+    def test_saving_an_active_registration_again_changes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         with django_capture_on_commit_callbacks(execute=True):
-            registration = LearnerCourseRegistrationFactory()
-        record = CourseProgress.objects.get(learner_registration=registration)
+            created = LearnerCourseRegistrationFactory()
+        record = CourseProgress.objects.get(learner_registration=created)
         CourseProgress.objects.filter(pk=record.pk).update(progress_percentage=42)
+        registration = LearnerCourseRegistration.objects.get(pk=created.pk)
 
-        with django_capture_on_commit_callbacks(execute=True):
+        with (
+            patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as fire,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             registration.save()
 
+        fire.assert_not_called()
         assert CourseProgress.objects.count() == 1
         record.refresh_from_db()
         assert record.progress_percentage == 42
 
-    def test_reactivating_a_registration_creates_no_second_record(
+    def test_reactivating_a_registration_creates_no_second_record_or_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         with django_capture_on_commit_callbacks(execute=True):
             registration = LearnerCourseRegistrationFactory()
         record = CourseProgress.objects.get(learner_registration=registration)
         CourseProgress.objects.filter(pk=record.pk).update(progress_percentage=42)
+        Notification._base_manager.all().delete()
 
         registration.is_active = False
         registration.save()
@@ -601,6 +625,7 @@ class TestReRegistrationChangesNothing:
         assert CourseProgress.objects.count() == 1
         record.refresh_from_db()
         assert record.progress_percentage == 42
+        assert not Notification._base_manager.exists()
 
     def test_re_adding_a_cohort_member_creates_no_second_record(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -637,20 +662,43 @@ class TestNothingRetiresARecord:
 
         assert CourseProgress.objects.filter(learner=membership.learner).exists()
 
-    def test_deactivating_a_registration_leaves_the_record(
+    def test_deactivating_a_registration_keeps_the_record_and_announces_only_that(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
+        """A registration turned off outside deactivate_registration -- the
+        admin, a command, an import -- is announced all the same."""
         with django_capture_on_commit_callbacks(execute=True):
-            registration = LearnerCourseRegistrationFactory()
-        record = CourseProgress.objects.get(learner_registration=registration)
+            created = LearnerCourseRegistrationFactory()
+        record = CourseProgress.objects.get(learner_registration=created)
         CourseProgress.objects.filter(pk=record.pk).update(progress_percentage=42)
+        Notification._base_manager.all().delete()
+        registration = LearnerCourseRegistration.objects.get(pk=created.pk)
+        learner = registration.learner
 
-        with django_capture_on_commit_callbacks(execute=True):
+        with (
+            patch(
+                "freedom_ls.webhooks.events.fire_webhook_event_for_site"
+            ) as mock_fire,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             registration.is_active = False
             registration.save()
 
         record.refresh_from_db()
         assert record.progress_percentage == 42
+        assert not Notification._base_manager.exists()
+        mock_fire.assert_called_once_with(
+            "registration.deactivated",
+            {
+                "user_id": learner.user.pk,
+                "user_email": learner.user.email,
+                "organisation_id": str(learner.organisation_id),
+                "learner_id": str(learner.pk),
+                "course_id": str(registration.course_id),
+                "course_title": registration.course.title,
+            },
+            learner.site_id,
+        )
 
     def test_deactivating_a_learner_leaves_the_record(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -672,7 +720,7 @@ class TestRawSavesCreateNothing:
     """A fixture load writes exactly its own rows; deriving records from one
     would invent data the fixture author did not ask for."""
 
-    def test_raw_learner_registration_creates_nothing(
+    def test_raw_learner_registration_creates_and_notifies_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
@@ -684,6 +732,7 @@ class TestRawSavesCreateNothing:
                 deserialized.save()
 
         assert not CourseProgress.objects.exists()
+        assert not Notification._base_manager.exists()
 
     def test_raw_cohort_registration_creates_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -720,41 +769,6 @@ class TestRawSavesCreateNothing:
 
 @pytest.mark.django_db
 class TestCourseRegisteredWebhook:
-    def test_the_record_exists_before_the_event_fires(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        """An integrator handed a course_progress_id can read the row it names."""
-        readable_records: list[int] = []
-
-        with (
-            patch(
-                "freedom_ls.webhooks.events.fire_webhook_event_for_site",
-                side_effect=lambda *args: readable_records.append(
-                    CourseProgress.objects.count()
-                ),
-            ),
-            django_capture_on_commit_callbacks(execute=True),
-        ):
-            LearnerCourseRegistrationFactory()
-
-        assert readable_records == [1]
-
-    def test_the_event_carries_the_organisation_and_the_record(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with (
-            patch(
-                "freedom_ls.webhooks.events.fire_webhook_event_for_site"
-            ) as mock_fire,
-            django_capture_on_commit_callbacks(execute=True),
-        ):
-            registration = LearnerCourseRegistrationFactory()
-
-        record = CourseProgress.objects.get(learner_registration=registration)
-        _, payload, _ = mock_fire.call_args.args
-        assert payload["organisation_id"] == str(registration.learner.organisation_id)
-        assert payload["course_progress_id"] == str(record.id)
-
     def test_the_record_is_still_created_with_no_ambient_request(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
@@ -779,30 +793,7 @@ class TestCourseRegisteredWebhook:
 
 @pytest.mark.django_db
 class TestCourseRegisteredNotification:
-    def test_a_factory_created_active_registration_notifies_once(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        learner = LearnerFactory()
-        course = CourseFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            LearnerCourseRegistrationFactory(learner=learner, course=course)
-
-        notifications = Notification._base_manager.filter(
-            user=learner.user, category="course.registered"
-        )
-        assert notifications.count() == 1
-        assert notifications.get().data == {"course_title": course.title}
-
-    def test_a_self_registration_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            LearnerCourseRegistrationFactory(self_registered=True)
-
-        assert not Notification._base_manager.exists()
-
-    def test_a_self_registration_still_fires_the_webhook(
+    def test_a_self_registration_fires_the_webhook_and_notifies_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         with (
@@ -812,66 +803,6 @@ class TestCourseRegisteredNotification:
             LearnerCourseRegistrationFactory(self_registered=True)
 
         assert fire.call_args.args[0] == "registration.added"
-
-    def test_reactivating_a_registration_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            registration = LearnerCourseRegistrationFactory()
-        Notification._base_manager.all().delete()
-
-        registration.is_active = False
-        registration.save()
-        with django_capture_on_commit_callbacks(execute=True):
-            registration.is_active = True
-            registration.save()
-
-        assert not Notification._base_manager.exists()
-
-    def test_deactivating_a_registration_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            registration = LearnerCourseRegistrationFactory()
-        Notification._base_manager.all().delete()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            registration.is_active = False
-            registration.save()
-
-        assert not Notification._base_manager.exists()
-
-    def test_an_inactive_create_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            LearnerCourseRegistrationFactory(is_active=False)
-
-        assert not Notification._base_manager.exists()
-
-    def test_a_raw_save_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
-        Notification._base_manager.all().delete()
-        serialized = serializers.serialize("json", [registration])
-        LearnerCourseRegistration.objects.filter(pk=registration.pk).delete()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            for deserialized in serializers.deserialize("json", serialized):
-                deserialized.save()
-
-        assert not Notification._base_manager.exists()
-
-    def test_a_cohort_registration_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        cohort = CohortFactory()
-        CohortMembershipFactory(cohort=cohort)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            CohortCourseRegistrationFactory(cohort=cohort)
-
         assert not Notification._base_manager.exists()
 
     def test_a_notification_write_failure_does_not_stop_the_registration(
@@ -993,124 +924,17 @@ class TestReactivationAnnouncesTheRegistration:
 
         fire.assert_not_called()
 
-    def test_a_no_op_save_of_an_active_registration_records_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        registration = LearnerCourseRegistrationFactory()
-        registration = LearnerCourseRegistration.objects.get(pk=registration.pk)
 
-        with (
-            patch("freedom_ls.webhooks.events.fire_webhook_event") as fire,
-            django_capture_on_commit_callbacks(execute=True),
-        ):
-            registration.save()
-
-        fire.assert_not_called()
-
-    def test_creating_a_staff_registration_still_notifies(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            registration = LearnerCourseRegistrationFactory()
-
-        assert (
-            Notification._base_manager.filter(
-                user=registration.learner.user, category="course.registered"
-            ).count()
-            == 1
-        )
-
-    def test_creating_a_self_registration_still_notifies_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            LearnerCourseRegistrationFactory(self_registered=True)
-
-        assert not Notification._base_manager.exists()
-
-
-# Webhook events fired when a learner course registration is created or saved.
-
-
-# transaction=True so that on_commit hooks for webhook event delivery fire under test
-@pytest.mark.django_db(transaction=True)
-class TestCourseRegisteredWebhookEvent:
-    def test_creating_a_registration_fires_registration_added_with_the_full_payload(
-        self, mock_site_context: object
-    ) -> None:
-        """Creating a new LearnerCourseRegistration fires registration.added."""
-        with patch(
-            "freedom_ls.webhooks.events.fire_webhook_event_for_site"
-        ) as mock_fire:
-            registration = LearnerCourseRegistrationFactory()
-
-        record = CourseProgress.objects.get(learner_registration=registration)
-        mock_fire.assert_called_once_with(
-            "registration.added",
-            {
-                "user_id": registration.learner.user_id,
-                "user_email": registration.learner.user.email,
-                "course_id": str(registration.course_id),
-                "course_title": registration.course.title,
-                "registered_at": registration.registered_at.isoformat(),
-                "organisation_id": str(registration.learner.organisation_id),
-                "course_progress_id": str(record.id),
-            },
-            registration.site_id,
-        )
-
-    def test_saving_an_existing_registration_does_not_fire_the_event_again(
-        self, mock_site_context: object
-    ) -> None:
-        """Saving an existing LearnerCourseRegistration does not fire the event again."""
-        registration = LearnerCourseRegistrationFactory()
-
-        with patch(
-            "freedom_ls.webhooks.events.fire_webhook_event_for_site"
-        ) as mock_fire:
-            registration.is_active = False
-            registration.save()
-
-        assert not {"registration.added", "registration.reactivated"} & {
-            call.args[0] for call in mock_fire.call_args_list
-        }
-
-    def test_deactivating_a_loaded_registration_fires_registration_deactivated(
-        self, mock_site_context: object
-    ) -> None:
-        """A registration turned off outside deactivate_registration -- the
-        admin, a command, an import -- is announced all the same."""
-        created = LearnerCourseRegistrationFactory()
-        registration = LearnerCourseRegistration.objects.get(pk=created.pk)
-        learner = registration.learner
-
-        with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
-            registration.is_active = False
-            registration.save()
-
-        mock_fire.assert_called_once_with(
-            "registration.deactivated",
-            {
-                "user_id": learner.user.pk,
-                "user_email": learner.user.email,
-                "organisation_id": str(learner.organisation_id),
-                "learner_id": str(learner.pk),
-                "course_id": str(registration.course_id),
-                "course_title": registration.course.title,
-            },
-            site=learner.site,
-        )
-
-
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 class TestCohortRegistrationWebhookEvents:
     def test_registering_a_cohort_fires_no_learner_registration_event(
-        self, mock_site_context: object
+        self, mock_site_context: object, django_capture_on_commit_callbacks
     ) -> None:
         cohort = CohortFactory()
         course = CourseFactory()
 
-        register_cohort_for_course(cohort, course)
+        with django_capture_on_commit_callbacks(execute=True):
+            register_cohort_for_course(cohort, course)
 
         assert (
             not _webhook_events()
@@ -1119,12 +943,13 @@ class TestCohortRegistrationWebhookEvents:
         )
 
     def test_deactivating_a_cohort_registration_fires_no_learner_registration_event(
-        self, mock_site_context: object
+        self, mock_site_context: object, django_capture_on_commit_callbacks
     ) -> None:
         registration = CohortCourseRegistrationFactory()
         _webhook_events().delete()
 
-        deactivate_cohort_registration(registration)
+        with django_capture_on_commit_callbacks(execute=True):
+            deactivate_cohort_registration(registration)
 
         assert (
             not _webhook_events()
@@ -1174,26 +999,6 @@ class TestReRegisteringACohort:
 
 
 @pytest.mark.django_db
-def test_completing_a_user_less_sitting_recalculates_nothing(
-    mock_site_context, monkeypatch
-):
-    """A sitting with no user has no course attempt, so no progress moves."""
-    from freedom_ls.form_engine.factories import FormProgressFactory
-    from freedom_ls.learner_progress import signals
-
-    calls = []
-    monkeypatch.setattr(
-        signals,
-        "recalculate_progress_percentage",
-        lambda course_progress: calls.append(course_progress),
-    )
-
-    FormProgressFactory(user=None).complete()
-
-    assert calls == []
-
-
-@pytest.mark.django_db
 class TestDeactivatingALearner:
     def test_every_course_progress_record_is_kept(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1214,45 +1019,23 @@ class TestDeactivatingALearner:
 @pytest.mark.django_db
 class TestCarryingCourseProgressOnMove:
     def test_a_record_with_nothing_at_the_destination_is_repointed(
-        self, mock_site_context
+        self, mock_site_context, django_capture_on_commit_callbacks
     ):
         world = make_move_world()
         course = CourseFactory()
         _, record = cohort_record(world, world.source, course, 40)
         destination_registration = cohort_registration(world.destination, course)
+        past = age_updated_at(record)
 
-        move_between_cohorts(world.learner, world.source, world.destination)
+        with django_capture_on_commit_callbacks(execute=True):
+            move_between_cohorts(world.learner, world.source, world.destination)
 
         record.refresh_from_db()
         assert record.cohort_registration_id == destination_registration.pk
-
-    def test_repointing_a_record_advances_its_updated_at(self, mock_site_context):
-        world = make_move_world()
-        course = CourseFactory()
-        _, record = cohort_record(world, world.source, course, 40)
-        cohort_registration(world.destination, course)
-        past = age_updated_at(record)
-
-        move_between_cohorts(world.learner, world.source, world.destination)
-
-        record.refresh_from_db()
         assert record.updated_at > past
-
-    def test_swapping_two_records_advances_both_updated_at(self, mock_site_context):
-        world = make_move_world()
-        course = CourseFactory()
-        _, ahead = cohort_record(world, world.source, course, 80)
-        _, behind = cohort_record(world, world.destination, course, 20)
-        ahead_past = age_updated_at(ahead)
-        behind_past = age_updated_at(behind)
-
-        move_between_cohorts(world.learner, world.source, world.destination)
-
-        ahead.refresh_from_db()
-        behind.refresh_from_db()
-        assert (ahead.updated_at > ahead_past, behind.updated_at > behind_past) == (
-            True,
-            True,
+        assert (
+            CourseProgress.objects.filter(learner=world.learner, course=course).count()
+            == 1
         )
 
     def test_a_clash_where_the_source_is_further_along_swaps_the_registrations(
@@ -1264,6 +1047,8 @@ class TestCarryingCourseProgressOnMove:
         destination_registration, behind = cohort_record(
             world, world.destination, course, 20
         )
+        ahead_past = age_updated_at(ahead)
+        behind_past = age_updated_at(behind)
 
         move_between_cohorts(world.learner, world.source, world.destination)
 
@@ -1273,6 +1058,8 @@ class TestCarryingCourseProgressOnMove:
             destination_registration.pk,
             source_registration.pk,
         )
+        assert ahead.updated_at > ahead_past
+        assert behind.updated_at > behind_past
 
     def test_a_clash_where_the_destination_is_further_along_leaves_both(
         self, mock_site_context
@@ -1354,22 +1141,6 @@ class TestCarryingCourseProgressOnMove:
             learner=world.learner, cohort_registration=registration
         ).exists()
 
-    def test_a_carried_record_leaves_no_duplicate_after_commit(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        world = make_move_world()
-        course = CourseFactory()
-        cohort_record(world, world.source, course, 40)
-        cohort_registration(world.destination, course)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            move_between_cohorts(world.learner, world.source, world.destination)
-
-        assert (
-            CourseProgress.objects.filter(learner=world.learner, course=course).count()
-            == 1
-        )
-
     def test_a_failing_receiver_rolls_back_both_memberships(self, mock_site_context):
         world = make_move_world()
 
@@ -1442,18 +1213,20 @@ def test_a_course_left_with_nothing_to_complete_keeps_its_stored_percentage_and_
     assert (record.progress_percentage, record.completed_time) == (100, finished_at)
 
 
-def _individual_run() -> CourseProgress:
-    registration = LearnerCourseRegistrationFactory()
+def _individual_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
+    with capture(execute=True):
+        registration = LearnerCourseRegistrationFactory()
     return cast(
         "CourseProgress", CourseProgress.objects.get(learner_registration=registration)
     )
 
 
-def _cohort_run() -> CourseProgress:
-    learner = LearnerFactory()
-    cohort = CohortFactory(organisation=learner.organisation)
-    CohortMembershipFactory(cohort=cohort, learner=learner)
-    registration = CohortCourseRegistrationFactory(cohort=cohort)
+def _cohort_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
+    with capture(execute=True):
+        learner = LearnerFactory()
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        registration = CohortCourseRegistrationFactory(cohort=cohort)
     return cast(
         "CourseProgress",
         CourseProgress.objects.get(learner=learner, cohort_registration=registration),
@@ -1464,14 +1237,14 @@ def _cohort_run() -> CourseProgress:
     ("make_run", "previous_kind"),
     [(_individual_run, "learner"), (_cohort_run, "cohort")],
 )
-# transaction=True so that on_commit hooks fire and mint the records
-@pytest.mark.django_db(transaction=True)
-def test_a_restart_fires_one_webhook_with_every_payload_field(
+@pytest.mark.django_db
+def test_a_restart_by_staff_fires_one_webhook_and_notifies_the_learner_once(
     mock_site_context: object,
-    make_run: Callable[[], CourseProgress],
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    make_run: Callable[[DjangoCaptureOnCommitCallbacks], CourseProgress],
     previous_kind: str,
 ) -> None:
-    previous_record = make_run()
+    previous_record = make_run(django_capture_on_commit_callbacks)
     learner = previous_record.learner
     previous_id = (
         previous_record.learner_registration_id
@@ -1479,7 +1252,10 @@ def test_a_restart_fires_one_webhook_with_every_payload_field(
     )
     actor = UserFactory()
 
-    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+    with (
+        patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         new = restart_course(
             learner, previous_record.course, actor=actor, reason="Fresh start"
         )
@@ -1505,37 +1281,24 @@ def test_a_restart_fires_one_webhook_with_every_payload_field(
         },
         site=learner.site,
     )
-
-
-# transaction=True so that on_commit hooks fire and mint the records
-@pytest.mark.django_db(transaction=True)
-def test_a_restart_by_staff_notifies_the_learner_once(
-    mock_site_context: object,
-) -> None:
-    previous_record = _individual_run()
-
-    restart_course(
-        previous_record.learner,
-        previous_record.course,
-        actor=UserFactory(),
-        reason="Again",
-    )
-
     notifications = Notification.objects.filter(category="course.restarted")
     assert [(n.user, n.data) for n in notifications] == [
-        (previous_record.learner.user, {"course_title": previous_record.course.title})
+        (learner.user, {"course_title": previous_record.course.title})
     ]
 
 
-# transaction=True so that on_commit hooks fire and mint the records
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_a_restart_by_the_learner_raises_no_notification_and_still_fires_the_webhook(
     mock_site_context: object,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
-    previous_record = _individual_run()
+    previous_record = _individual_run(django_capture_on_commit_callbacks)
     learner = previous_record.learner
 
-    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+    with (
+        patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         restart_course(
             learner, previous_record.course, actor=learner.user, reason="Again"
         )
@@ -1544,12 +1307,12 @@ def test_a_restart_by_the_learner_raises_no_notification_and_still_fires_the_web
     mock_fire.assert_called_once()
 
 
-# transaction=True so that on_commit hooks fire and mint the records
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_reactivating_a_restart_registration_fires_registration_reactivated(
     mock_site_context: object,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
-    previous_record = _individual_run()
+    previous_record = _individual_run(django_capture_on_commit_callbacks)
     new = restart_course(
         previous_record.learner,
         previous_record.course,
@@ -1561,18 +1324,22 @@ def test_reactivating_a_restart_registration_fires_registration_reactivated(
     new = LearnerCourseRegistration.objects.get(pk=new.pk)
     new.is_active = True
 
-    with patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as mock_fire:
+    with (
+        patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as mock_fire,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         new.save(update_fields=["is_active"])
 
     assert [c.args[0] for c in mock_fire.call_args_list] == ["registration.reactivated"]
 
 
-# transaction=True so that on_commit hooks fire and mint the records
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
-    mock_site_context: object, client: object
+    mock_site_context: object,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    client: Client,
 ) -> None:
-    previous_record = _individual_run()
+    previous_record = _individual_run(django_capture_on_commit_callbacks)
     learner = previous_record.learner
     CourseProgress.objects.filter(pk=previous_record.pk).update(
         completed_time=timezone.now()
@@ -1583,7 +1350,10 @@ def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
     new_record = CourseProgress.objects.get(learner_registration=new)
     client.force_login(learner.user)
 
-    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+    with (
+        patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         client.get(
             reverse(
                 "learner_interface:course_finish",

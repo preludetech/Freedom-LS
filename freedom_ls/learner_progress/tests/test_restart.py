@@ -127,44 +127,44 @@ def _restart(world: _World, reason: str = "Fresh start") -> LearnerCourseRegistr
     return restart_course(world.learner, world.course, actor=world.actor, reason=reason)
 
 
-def test_restart_leaves_the_earlier_runs_rows_unchanged(world: _World) -> None:
+def test_restart_starts_a_new_run_and_keeps_the_earlier_one(
+    world: _World, django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks
+) -> None:
     before_record = _earlier_run_row(world.record.pk)
     before_topic = _row(TopicProgress, world.topic_progress.pk)
+    notification = apps.get_model("freedom_ls_comms", "Notification")
+    event = apps.get_model("freedom_ls_webhooks", "WebhookEvent")
 
-    _restart(world)
+    with django_capture_on_commit_callbacks(execute=True):
+        new = _restart(world, "Needs another go")
 
     assert _earlier_run_row(world.record.pk) == before_record
     assert _row(TopicProgress, world.topic_progress.pk) == before_topic
-
-
-def test_restart_supersedes_the_earlier_registration_without_deactivating_it(
-    world: _World,
-) -> None:
-    new = _restart(world)
-
     world.registration.refresh_from_db()
     assert world.registration.superseded_at is not None
     assert world.registration.is_active is True
     assert new.previous_learner_registration_id == world.registration.pk
     assert new.start_reason == RunStartReason.RESTARTED
-    assert new.restart_reason == "Fresh start"
+    assert new.restart_reason == "Needs another go"
     assert new.started_by == world.actor
-
-
-def test_every_resolver_returns_the_new_run_at_zero_percent(world: _World) -> None:
-    new = _restart(world)
     user = world.learner.user
-
     resolved = learner_for_course(user, world.course)
     by_course = course_progress_by_course_for(user, [world.course])
     single = course_progress_for(user, world.course)
-
     assert resolved is not None
     assert resolved.registration.pk == new.pk
     assert single is not None
     assert single.learner_registration_id == new.pk
     assert single.progress_percentage == 0
     assert by_course[world.course.pk].pk == single.pk
+    entry = AuditLogEntry.objects.get(action="registration.restarted")
+    assert entry.actor == world.actor
+    assert entry.reason == "Needs another go"
+    assert entry.details["previous_course_progress_id"] == str(world.record.pk)
+    assert not event.objects.filter(
+        event_type__in=["registration.added", "registration.deactivated"]
+    ).exists()
+    assert not notification.objects.filter(category="course.registered").exists()
 
 
 def test_a_second_restart_supersedes_the_first_restart_registration(
@@ -271,30 +271,6 @@ def test_a_restart_under_another_sites_context_refuses_and_changes_nothing(
 
     world.registration.refresh_from_db()
     assert world.registration.superseded_at is None
-
-
-def test_restart_writes_one_audit_entry_with_actor_and_reason(world: _World) -> None:
-    _restart(world, "Needs another go")
-
-    entry = AuditLogEntry.objects.get(action="registration.restarted")
-    assert entry.actor == world.actor
-    assert entry.reason == "Needs another go"
-    assert entry.details["previous_course_progress_id"] == str(world.record.pk)
-
-
-def test_restart_fires_no_registration_added_webhook_or_notification(
-    world: _World, django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks
-) -> None:
-    notification = apps.get_model("freedom_ls_comms", "Notification")
-    event = apps.get_model("freedom_ls_webhooks", "WebhookEvent")
-
-    with django_capture_on_commit_callbacks(execute=True):
-        _restart(world)
-
-    assert not event.objects.filter(
-        event_type__in=["registration.added", "registration.deactivated"]
-    ).exists()
-    assert not notification.objects.filter(category="course.registered").exists()
 
 
 def test_a_receiver_that_raises_rolls_the_restart_back(world: _World) -> None:
@@ -413,7 +389,7 @@ def _resolved_record(world: _CohortWorld) -> CourseProgress:
     return record
 
 
-def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchanged(
+def test_a_cohort_restart_starts_a_new_run_and_leaves_the_cohort_as_it_was(
     cohort_world: _CohortWorld,
 ) -> None:
     registration_before = _row_of(
@@ -422,7 +398,7 @@ def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchang
     other_before = _row(CourseProgress, cohort_world.other_record.pk)
     record_before = _earlier_run_row(cohort_world.record.pk)
 
-    cohort_world.restart()
+    registration = cohort_world.restart()
 
     assert (
         _row_of(CohortCourseRegistration, cohort_world.registration.pk)
@@ -430,34 +406,24 @@ def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchang
     )
     assert _row(CourseProgress, cohort_world.other_record.pk) == other_before
     assert _earlier_run_row(cohort_world.record.pk) == record_before
-
-
-def test_cohort_restart_links_the_restart_registration_to_the_cohort_registration(
-    cohort_world: _CohortWorld,
-) -> None:
-    registration = cohort_world.restart()
-
     assert registration.previous_cohort_registration == cohort_world.registration
     assert registration.previous_learner_registration is None
     assert registration.start_reason == RunStartReason.RESTARTED
-
-
-def test_every_resolver_returns_the_restart_record_for_a_cohort_learner(
-    cohort_world: _CohortWorld,
-) -> None:
-    registration = cohort_world.restart()
-
     resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
     record = _resolved_record(cohort_world)
     by_course = course_progress_by_course_for(
         cohort_world.learner.user, [cohort_world.course]
     )
-
     assert resolved is not None
     assert resolved.registration == registration
     assert record.learner_registration == registration
     assert record.progress_percentage == 0
     assert by_course[cohort_world.course.pk] == record
+    assert cohort_world.learner in members_keeping_access(cohort_world.registration)
+    assert cohort_world.other not in members_keeping_access(cohort_world.registration)
+    assert other_grants_for(cohort_world.learner, cohort_world.course) == [
+        cohort_world.cohort
+    ]
 
 
 def test_the_restart_run_stays_current_after_joining_a_second_cohort(
@@ -543,18 +509,6 @@ def test_a_cohort_move_carries_nothing_from_the_closed_record(
     assert not CourseProgress._base_manager.filter(
         pk=cohort_world.record.pk, cohort_registration=destination_registration
     ).exists()
-
-
-def test_members_keeping_access_names_a_restarted_cohort_learner(
-    cohort_world: _CohortWorld,
-) -> None:
-    cohort_world.restart()
-
-    assert cohort_world.learner in members_keeping_access(cohort_world.registration)
-    assert cohort_world.other not in members_keeping_access(cohort_world.registration)
-    assert other_grants_for(cohort_world.learner, cohort_world.course) == [
-        cohort_world.cohort
-    ]
 
 
 def test_deactivating_the_restart_registration_removes_access_while_in_the_cohort(
@@ -657,9 +611,11 @@ def timed_quiz_world(
     return _TimedQuizWorld(course_with_scored_quiz())
 
 
-def test_a_restart_completes_the_open_sitting_of_the_earlier_run_with_a_score(
+def test_a_restart_completes_the_open_sitting_and_leaves_the_earlier_run_row(
     timed_quiz_world: _TimedQuizWorld,
 ) -> None:
+    before = _earlier_run_row(timed_quiz_world.record.pk)
+
     timed_quiz_world.restart()
 
     sitting = FormProgress._base_manager.get(pk=timed_quiz_world.sitting.pk)
@@ -667,15 +623,6 @@ def test_a_restart_completes_the_open_sitting_of_the_earlier_run_with_a_score(
     assert sitting.completed_time is not None
     assert sitting.scores == {"score": 1, "max_score": 1}
     assert sitting.answers.count() == 1
-
-
-def test_closing_the_open_sitting_leaves_the_earlier_run_row_as_it_was(
-    timed_quiz_world: _TimedQuizWorld,
-) -> None:
-    before = _earlier_run_row(timed_quiz_world.record.pk)
-
-    timed_quiz_world.restart()
-
     assert _earlier_run_row(timed_quiz_world.record.pk) == before
 
 

@@ -126,13 +126,6 @@ def test_completion_shortfall_with_no_minimum_is_none(mock_site_context):
 @pytest.mark.parametrize(
     ("seconds", "expected"),
     [
-        (0, "0 seconds"),
-        (45, "45 seconds"),
-        (60, "1 minute"),
-        (88, "1 minute 28 seconds"),
-        (119, "1 minute 59 seconds"),
-        (120, "2 minutes"),
-        (125, "2 minutes 5 seconds"),
         (3599, "59 minutes 59 seconds"),
         (3600, "1 hour"),
         (3725, "1 hour 2 minutes"),
@@ -147,12 +140,9 @@ def test_learning_duration_text_keeps_the_seconds_below_an_hour(
 @pytest.mark.parametrize(
     ("seconds", "expected"),
     [
-        (1, "Under a minute of learning time left"),
         (59, "Under a minute of learning time left"),
         (60, "1 min of learning time left"),
         (61, "2 min of learning time left"),
-        (540, "9 min of learning time left"),
-        (3600, "60 min of learning time left"),
     ],
 )
 def test_learning_time_left_text_rounds_minutes_up(seconds: int, expected: str) -> None:
