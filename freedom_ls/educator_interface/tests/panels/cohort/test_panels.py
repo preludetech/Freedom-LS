@@ -22,6 +22,9 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.panels.cohort.instance_view import (
+    CohortSettingsStack,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
     _cohort_admin_on,
@@ -58,24 +61,42 @@ from freedom_ls.tests.retire import retire
 
 
 @pytest.mark.django_db
-def test_settings_offers_deactivate_on_an_active_cohort(staff_client: Client) -> None:
+def test_an_active_cohorts_settings_tab_offers_deactivate_and_add_staff_member(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    page_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
+    LearnerFactory(organisation=organisation)
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    settings_url = _settings_url(organisation, cohort)
 
-    document = _get_document(staff_client, f"{page_url}/__tabs/settings")
+    document = _get_document(staff_client, settings_url)
 
+    panels = [
+        section.get("data-panel")
+        for section in document.cssselect("[data-tab-set] section[data-panel]")
+    ]
+    assert panels[:2] == ["staff", "status"]
+    assert panels == list(CohortSettingsStack.children)
+    assert not document.cssselect("form[hx-post$='/__actions/edit']")
     triggers = {
         trigger_url(button)
         for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
     }
+    assert f"{settings_url}/__panels/status/__actions/deactivate" in triggers
+    assert f"{settings_url}/__panels/status/__actions/reactivate" not in triggers
+    section = _staff_section(document)
+    assert "staffChanged from:body" in section.get("hx-trigger")
+    assert section.cssselect("[data-testid='cohort-staff-empty']")
+    (add,) = section.cssselect("a[aria-haspopup='dialog'][hx-get]")
     assert (
-        f"{page_url}/__tabs/settings/__panels/status/__actions/deactivate" in triggers
+        trigger_url(add) == f"{settings_url}/__panels/staff/__actions/add_staff_member"
     )
-    assert (
-        f"{page_url}/__tabs/settings/__panels/status/__actions/reactivate"
-        not in triggers
-    )
+    footer_urls = {
+        trigger_url(b)
+        for b in document.cssselect("section[data-panel] footer button")
+        if trigger_url(b)
+    }
+    assert not any(url.endswith("/__actions/add_staff_member") for url in footer_urls)
 
 
 @pytest.mark.django_db
@@ -142,7 +163,7 @@ def completion_scenario() -> tuple[Cohort, CohortCourseRegistration, Learner]:
 
 
 @pytest.mark.django_db
-def test_course_completion_reads_one_of_two_completed(
+def test_course_completion_reads_one_of_two_completed_at_fifty_percent(
     staff_client: Client,
     completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
 ) -> None:
@@ -152,19 +173,10 @@ def test_course_completion_reads_one_of_two_completed(
 
     assert "Algebra" in card.text_content()
     assert _completion_counts(card) == [("1", "2")]
-
-
-@pytest.mark.django_db
-def test_course_completion_progress_bar_is_at_fifty(
-    staff_client: Client,
-    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
-) -> None:
-    cohort, _, _ = completion_scenario
-
-    card = _completion_card(_cohort_page(staff_client, cohort))
-
     (bar,) = card.cssselect("progress")
     assert bar.get("value") == "50"
+    # A card that has a course offers no Register button.
+    assert card.cssselect("a, button") == []
 
 
 @pytest.mark.django_db
@@ -338,18 +350,6 @@ def test_an_empty_course_completion_card_is_the_message_alone_when_registering_i
 
 
 @pytest.mark.django_db
-def test_a_course_completion_card_with_a_course_offers_no_register_button(
-    staff_client: Client,
-    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
-) -> None:
-    cohort, _, _ = completion_scenario
-
-    card = _completion_card(_cohort_page(staff_client, cohort))
-
-    assert card.cssselect("a, button") == []
-
-
-@pytest.mark.django_db
 def test_registering_from_the_overview_navigates_to_the_overview(
     mock_site_context: Site, logged_in_client: Callable[[User], Client]
 ) -> None:
@@ -501,32 +501,6 @@ def test_the_settings_tab_lists_a_person_added_from_the_cohort_page(
     assert ada.display_name in _staff_section(document).text_content()
 
 
-@pytest.mark.django_db
-def test_the_settings_tab_offers_add_staff_member_beside_its_staff_heading(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    LearnerFactory(organisation=organisation)
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-
-    document = _get_document(staff_client, _settings_url(organisation, cohort))
-
-    section = _staff_section(document)
-    assert section.cssselect("[data-testid='cohort-staff-empty']")
-    (trigger,) = section.cssselect("a[aria-haspopup='dialog'][hx-get]")
-    assert trigger_url(trigger) == (
-        _settings_url(organisation, cohort)
-        + "/__panels/staff/__actions/add_staff_member"
-    )
-
-    footer_urls = {
-        trigger_url(b)
-        for b in document.cssselect("section[data-panel] footer button")
-        if trigger_url(b)
-    }
-    assert not any(url.endswith("/__actions/add_staff_member") for url in footer_urls)
-
-
 def _staff_on(
     organisation: Organisation, cohort: Cohort, role: str = "cohort_admin"
 ) -> User:
@@ -545,26 +519,7 @@ def _staff_triggers(section: lxml.html.HtmlElement) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_a_cohort_admin_sees_the_staff_section_alone_on_the_settings_tab(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    me = _staff_on(organisation, cohort)
-    _staff_on(organisation, cohort, "cohort_viewer")
-
-    document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
-
-    page = _settings_url(organisation, cohort)
-    assert f"{page}/__panels/staff/__actions/add_staff_member" in _staff_triggers(
-        _staff_section(document)
-    )
-
-    assert not document.cssselect("section[data-panel='status']")
-
-
-@pytest.mark.django_db
-def test_each_cohort_role_row_offers_edit_roles_and_remove_from_cohort_the_viewers_own_included(
+def test_a_cohort_admin_sees_the_staff_section_alone_with_actions_on_each_role_row(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -582,6 +537,7 @@ def test_each_cohort_role_row_offers_edit_roles_and_remove_from_cohort_the_viewe
         f"{actions}/remove_staff_from_cohort?user={me.pk}",
         f"{actions}/add_staff_member",
     }
+    assert not document.cssselect("section[data-panel='status']")
 
 
 @pytest.mark.django_db
@@ -688,19 +644,6 @@ def test_an_organisation_role_row_shows_only_its_role_to_a_cohort_admin(
     assert _staff_roles(row) == "organisation_admin"
     assert _staff_triggers(row) == []
     assert not _staff_section(document).cssselect("a[href$='/staff']")
-
-
-@pytest.mark.django_db
-def test_the_cohort_settings_panel_refreshes_on_member_changes(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-
-    document = _get_document(staff_client, _settings_url(organisation, cohort))
-
-    (card,) = document.cssselect("section[data-panel='staff']")
-    assert "staffChanged from:body" in card.get("hx-trigger")
 
 
 @pytest.mark.django_db

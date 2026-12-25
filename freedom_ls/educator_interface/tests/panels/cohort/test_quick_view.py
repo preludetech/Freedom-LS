@@ -26,7 +26,9 @@ pytestmark = pytest.mark.usefixtures("mock_site_context")
 
 @pytest.mark.django_db
 class TestCohortQuickView:
-    def test_shows_the_cohorts_name(self, role_holder_client: RoleHolderClient) -> None:
+    def test_shows_an_active_cohorts_name_and_status_and_varies_on_hx_request(
+        self, role_holder_client: RoleHolderClient
+    ) -> None:
         organisation = OrganisationFactory()
         cohort = CohortFactory(organisation=organisation, name="Year 9 Maths")
 
@@ -34,8 +36,12 @@ class TestCohortQuickView:
             role_holder_client(organisation), organisation, f"cohorts/{cohort.pk}"
         )
 
+        content = response.content.decode()
         assert response.status_code == 200
-        assert "Year 9 Maths" in response.content.decode()
+        assert "Year 9 Maths" in content
+        assert "Inactive" not in content
+        assert "Active" in content
+        assert "HX-Request" in response["Vary"]
 
     def test_shows_the_learner_count(
         self, role_holder_client: RoleHolderClient
@@ -54,19 +60,6 @@ class TestCohortQuickView:
         )
 
         assert "2" in response.content.decode()
-
-    def test_reads_active_from_an_active_cohort(
-        self, role_holder_client: RoleHolderClient
-    ) -> None:
-        organisation = OrganisationFactory()
-        cohort = CohortFactory(organisation=organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"cohorts/{cohort.pk}"
-        )
-
-        assert "Inactive" not in response.content.decode()
-        assert "Active" in response.content.decode()
 
     def test_reads_inactive_from_an_inactive_cohort(
         self, role_holder_client: RoleHolderClient
@@ -127,18 +120,6 @@ class TestCohortQuickView:
                 "path_string": f"cohorts/{cohort.pk}",
             },
         )
-
-    def test_response_varies_on_hx_request(
-        self, role_holder_client: RoleHolderClient
-    ) -> None:
-        organisation = OrganisationFactory()
-        cohort = CohortFactory(organisation=organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"cohorts/{cohort.pk}"
-        )
-
-        assert "HX-Request" in response["Vary"]
 
 
 @pytest.mark.django_db

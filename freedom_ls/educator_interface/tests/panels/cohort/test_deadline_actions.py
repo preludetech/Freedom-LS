@@ -585,7 +585,7 @@ def test_the_courses_tab_reads_course_default_or_how_many_the_cohort_sets(
     }
 
 
-def test_both_deadline_triggers_sit_in_the_table_actions_wrapper(
+def test_the_courses_tab_offers_an_admin_both_deadline_triggers_in_the_actions_wrapper(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     """The "Extend for cohort" label used to break over two lines on a tablet: the
@@ -834,7 +834,7 @@ def test_an_invalid_extend_for_cohort_re_renders_the_form_with_its_error(
     assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
 
 
-def test_extend_for_cohort_extends_every_active_learner_registered_through_it(
+def test_extend_for_cohort_extends_the_active_learners_registered_through_it_once(
     logged_in_client: Callable[[User], Client],
     django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
 ) -> None:
@@ -866,38 +866,31 @@ def test_extend_for_cohort_extends_every_active_learner_registered_through_it(
         f"{ExtendDeadlineBulkAction.__module__}.{ExtendDeadlineBulkAction.__qualname__}"
     )
     assert set(run.keys) == {str(record.learner_id) for record in current}
-
-
-def test_a_learner_who_joins_the_cohort_after_extend_for_cohort_has_no_extension(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    cohort_course = _cohort_course()
-    cohort_course.add_learner()
-    client = _admin(cohort_course, logged_in_client)
-    _confirm_extend(cohort_course, client)
-
-    later = cohort_course.add_learner()
-
+    # An extension is given to who is there now, not to the registration.
+    with django_capture_on_commit_callbacks(execute=True):
+        later = cohort_course.add_learner()
     assert not DeadlineExtension.objects.filter(course_progress=later).exists()
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_background_extend_for_cohort_is_polled_by_its_requester_only(
     logged_in_client: Callable[[User], Client],
     settings: SettingsWrapper,
     database_task_backend: None,
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
 ) -> None:
     settings.BULK_BACKGROUND_THRESHOLD = 1
     cohort_course = _cohort_course()
-    for _ in range(2):
-        # The membership's commit hook creates the progress record.
-        CohortMembershipFactory(
-            cohort=cohort_course.cohort,
-            learner=LearnerFactory(organisation=cohort_course.cohort.organisation),
-        )
+    # The membership's commit hook creates the progress record.
+    with django_capture_on_commit_callbacks(execute=True):
+        for _ in range(2):
+            CohortMembershipFactory(
+                cohort=cohort_course.cohort,
+                learner=LearnerFactory(organisation=cohort_course.cohort.organisation),
+            )
     client = _admin(cohort_course, logged_in_client)
 
-    response = _confirm_extend(cohort_course, client)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _confirm_extend(cohort_course, client)
 
     run = BulkActionRun.objects.for_site(cohort_course.cohort.site_id).get()
     assert run.status == RunStatus.QUEUED
@@ -934,21 +927,6 @@ def test_extend_for_cohort_with_no_current_learners_refuses(
             NO_CURRENT_LEARNERS_MESSAGE.format(course=cohort_course.course.title),
         )
     assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
-
-
-def test_the_courses_tab_offers_extend_for_cohort_to_an_admin(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    cohort_course = _cohort_course()
-    client = _admin(cohort_course, logged_in_client)
-
-    body = client.get(
-        _cohort_url(
-            cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
-        )
-    ).content.decode()
-
-    assert f"__actions/{EXTEND_ACTION}?registration=" in body
 
 
 def test_a_cohort_viewer_sees_no_extend_for_cohort_and_a_forced_submit_is_403(
@@ -992,9 +970,8 @@ def test_extend_for_cohort_is_not_offered_on_an_inactive_cohort_or_registration(
     assert _extend_get(cohort_course, client).status_code == 404
 
 
-@pytest.mark.parametrize("action", ["edit_cohort_deadlines", EXTEND_ACTION])
 def test_the_courses_tab_offers_no_deadline_action_on_a_retired_course(
-    logged_in_client: Callable[[User], Client], action: str
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     cohort_course = _cohort_course()
     client = _admin(cohort_course, logged_in_client)
@@ -1006,7 +983,8 @@ def test_the_courses_tab_offers_no_deadline_action_on_a_retired_course(
         )
     ).content.decode()
 
-    assert f"__actions/{action}?registration=" not in body
+    assert "__actions/edit_cohort_deadlines?registration=" not in body
+    assert f"__actions/{EXTEND_ACTION}?registration=" not in body
 
 
 @pytest.mark.parametrize("action", ["edit_cohort_deadlines", EXTEND_ACTION])

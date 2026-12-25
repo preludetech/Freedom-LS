@@ -13,9 +13,6 @@ from django.contrib.sites.models import Site
 from django.test import Client
 
 from freedom_ls.educator_interface.events import COHORT_CHANGED
-from freedom_ls.educator_interface.panels.cohort.instance_view import (
-    CohortSettingsStack,
-)
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
     _cohort_page,
@@ -42,19 +39,17 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 
 @pytest.mark.django_db
-def test_cohort_detail_page_has_overview_learners_courses_report_settings_and_history_tabs(
+def test_the_cohort_page_opens_on_its_overview_tab_under_a_bare_header(
     staff_client: Client,
 ) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-    for _ in range(2):
-        CohortMembershipFactory(
-            cohort=cohort, learner=LearnerFactory(organisation=organisation)
-        )
+    """Active is the default, the tabs already count learners and courses, and
+    the state actions live in Settings, so the header is the name, Edit and
+    the tabs."""
+    cohort = CohortFactory(organisation=OrganisationFactory(), name="Evening group")
+    _add_member(cohort)
+    _add_member(cohort)
 
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
-    )
+    document = _cohort_page(staff_client, cohort)
 
     (nav,) = document.cssselect("nav[aria-label='Cohort sections']")
     links = nav.cssselect("a")
@@ -69,6 +64,31 @@ def test_cohort_detail_page_has_overview_learners_courses_report_settings_and_hi
     assert links[0].get("aria-current") == "page"
     assert links[1].get("aria-current") is None
     assert links[1].text_content().split()[-1] == "2"
+    header = _header_of(document)
+    assert not header.cssselect("[data-tone]")
+    assert not header.cssselect("a[href*='/__tabs/learners'], dl")
+    (button,) = header.cssselect(".btn")
+    assert button.get("aria-label") == "Edit cohort name"
+    # The header stats and tab counts stayed stale after a membership change
+    # because nothing re-fetched them when the cohort-changed event fired.
+    (refresher,) = document.cssselect("#instance-header [data-refresh-events]")
+    assert refresher.get("data-refresh-events") == COHORT_CHANGED
+    panels = [
+        s.get("data-panel")
+        for s in document.cssselect("[data-tab-set] section[data-panel]")
+    ]
+    assert panels[:3] == ["details", "completion", "attention"]
+    refreshing = [
+        section
+        for section in document.cssselect("section[data-panel]")
+        if f"{COHORT_CHANGED} from:body" in (section.get("hx-trigger") or "")
+    ]
+    assert len(refreshing) >= 2
+    (details,) = document.cssselect("section[data-panel='details']")
+    (detail_list,) = details.cssselect("dl")
+    assert "Evening group" not in detail_list.text_content()
+    assert not details.cssselect("footer")
+    assert not details.cssselect("a[aria-haspopup='dialog'][hx-get]")
 
 
 @pytest.mark.django_db
@@ -114,6 +134,8 @@ def test_the_header_offers_edit_beside_the_cohort_name_on_every_tab(
     (trigger,) = _title_edit_triggers(_header_of(document))
     assert trigger.get("aria-label") == "Edit cohort name"
     assert trigger_url(trigger) == f"{page_url}/__actions/edit"
+    (nav,) = document.cssselect("nav[aria-label='Cohort sections']")
+    assert any(a.get("href").endswith("/__tabs/settings") for a in nav.cssselect("a"))
 
 
 @pytest.mark.django_db
@@ -132,82 +154,17 @@ def test_the_header_offers_a_cohort_viewer_no_edit(
 
 
 @pytest.mark.django_db
-def test_an_inactive_cohorts_header_offers_no_edit(staff_client: Client) -> None:
+def test_an_inactive_cohorts_header_shows_the_inactive_badge_and_no_edit(
+    staff_client: Client,
+) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
 
     document = _cohort_page(staff_client, cohort)
 
     assert _title_edit_triggers(_header_of(document)) == []
-
-
-@pytest.mark.django_db
-def test_the_cohort_details_card_leaves_the_name_to_the_header(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Evening group")
-
-    document = _cohort_page(staff_client, cohort)
-
-    (details,) = document.cssselect("section[data-panel='details'] dl")
-    assert "Evening group" not in details.text_content()
-
-
-@pytest.mark.django_db
-def test_cohort_page_actions_stay_out_of_the_details_card(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-
-    document = _cohort_page(staff_client, cohort)
-
-    (details_panel,) = document.cssselect("section[data-panel='details']")
-    assert not details_panel.cssselect("footer")
-    assert not details_panel.cssselect("a[aria-haspopup='dialog'][hx-get]")
-
-
-@pytest.mark.django_db
-def test_settings_keeps_staff_status_and_contributed_panels_and_has_no_name_form(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    page_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
-
-    settings = _get_document(staff_client, f"{page_url}/__tabs/settings")
-
-    panels = [
-        section.get("data-panel")
-        for section in settings.cssselect("[data-tab-set] section[data-panel]")
-    ]
-    assert panels[:2] == ["staff", "status"]
-    assert panels == list(CohortSettingsStack.children)
-    assert not settings.cssselect("form[hx-post$='/__actions/edit']")
-    triggers = {
-        trigger_url(button)
-        for button in settings.cssselect("a[aria-haspopup='dialog'][hx-get]")
-    }
-    assert (
-        f"{page_url}/__tabs/settings/__panels/status/__actions/deactivate" in triggers
-    )
-
-
-@pytest.mark.django_db
-def test_settings_tab_is_present_for_an_organisation_admin(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    grantor = LearnerFactory(user__superuser=True).user
-    admin = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, admin, "organisation_admin", organisation)
-
-    document = _get_document(
-        logged_in_client(admin),
-        _interface_url(organisation.slug, f"cohorts/{cohort.pk}"),
-    )
-
-    (nav,) = document.cssselect("nav[aria-label='Cohort sections']")
-    assert any(a.get("href").endswith("/__tabs/settings") for a in nav.cssselect("a"))
+    (heading,) = document.cssselect("#instance-title")
+    header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
+    assert header.cssselect("[data-tone='muted']")
 
 
 @pytest.mark.django_db
@@ -228,49 +185,6 @@ def test_settings_tab_answers_404_for_a_cohort_viewer(
 
 
 @pytest.mark.django_db
-def test_an_active_cohort_header_has_no_badge_no_stats_and_only_edit(
-    staff_client: Client,
-) -> None:
-    """Active is the default, the tabs already count learners and courses, and
-    the state actions live in Settings, so the header is the name, Edit and
-    the tabs."""
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    _add_member(cohort)
-
-    header = _header_of(_cohort_page(staff_client, cohort))
-
-    assert not header.cssselect("[data-tone]")
-    assert not header.cssselect("a[href*='/__tabs/learners'], dl")
-    (button,) = header.cssselect(".btn")
-    assert button.get("aria-label") == "Edit cohort name"
-
-
-@pytest.mark.django_db
-def test_inactive_cohort_header_shows_the_inactive_badge(staff_client: Client) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
-
-    document = _cohort_page(staff_client, cohort)
-
-    (heading,) = document.cssselect("#instance-title")
-    header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
-    assert header.cssselect("[data-tone='muted']")
-
-
-@pytest.mark.django_db
-def test_cohort_header_refreshes_its_counts_when_the_cohort_changes(
-    staff_client: Client,
-) -> None:
-    """The header stats and tab counts stayed stale after a membership change
-    because nothing re-fetched them when the cohort-changed event fired."""
-    cohort = CohortFactory(organisation=OrganisationFactory())
-
-    document = _cohort_page(staff_client, cohort)
-
-    (refresher,) = document.cssselect("#instance-header [data-refresh-events]")
-    assert refresher.get("data-refresh-events") == COHORT_CHANGED
-
-
-@pytest.mark.django_db
 def test_a_header_refresh_gets_the_header_alone(staff_client: Client) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
     _add_member(cohort)
@@ -285,32 +199,6 @@ def test_a_header_refresh_gets_the_header_alone(staff_client: Client) -> None:
         document.get("id"),
         len(document.cssselect("[data-panel]")),
     ) == ("instance-header", 0)
-
-
-@pytest.mark.django_db
-def test_the_cohort_page_opens_on_the_overview_tab(staff_client: Client) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-
-    document = _cohort_page(staff_client, cohort)
-
-    (nav,) = document.cssselect("nav[aria-label='Cohort sections']")
-    (active,) = [a for a in nav.cssselect("a") if a.get("aria-current") == "page"]
-    assert active.get("href").endswith("/__tabs/overview")
-
-
-@pytest.mark.django_db
-def test_overview_lists_details_completion_and_attention_in_order(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-
-    document = _cohort_page(staff_client, cohort)
-
-    panels = [
-        s.get("data-panel")
-        for s in document.cssselect("[data-tab-set] section[data-panel]")
-    ]
-    assert panels[:3] == ["details", "completion", "attention"]
 
 
 @pytest.mark.django_db

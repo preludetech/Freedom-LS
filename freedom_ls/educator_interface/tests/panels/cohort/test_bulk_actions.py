@@ -29,11 +29,9 @@ from freedom_ls.educator_interface.panels.cohort.bulk_actions import (
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _cohort_admin_on,
-    _cohort_url,
     _course_option_values,
     _get_document,
     _interface_url,
-    _post,
     _scoped_request,
 )
 from freedom_ls.learner_management.factories import (
@@ -90,32 +88,6 @@ def _skip_line(action: CohortBulkAction, reason: str) -> str:
 
 def _bulk_cohort(organisation: Organisation, **fields: object) -> Cohort:
     return cast(Cohort, CohortFactory(organisation=organisation, **fields))
-
-
-@pytest.mark.django_db
-def test_cohort_state_action_deactivates_through_the_service(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _bulk_cohort(organisation)
-
-    _post(staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate"))
-
-    cohort.refresh_from_db()
-    assert cohort.is_active is False
-
-
-@pytest.mark.django_db
-def test_cohort_state_action_reactivates_through_the_service(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _bulk_cohort(organisation, is_active=False)
-
-    _post(staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate"))
-
-    cohort.refresh_from_db()
-    assert cohort.is_active is True
 
 
 @pytest.mark.django_db
@@ -241,33 +213,43 @@ def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
 
 
 @pytest.mark.django_db
-def test_bulk_cohort_register_registers_only_unregistered_active_cohorts(
+def test_bulk_cohort_register_registers_and_announces_only_unregistered_active_cohorts(
     staff_client: Client,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    mocker: MockerFixture,
 ) -> None:
+    fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event_for_site")
     organisation = OrganisationFactory()
     course = CourseFactory()
     registered = _bulk_cohort(organisation)
-    fresh = _bulk_cohort(organisation)
+    fresh = [_bulk_cohort(organisation) for _ in range(2)]
     inactive = _bulk_cohort(organisation, is_active=False)
     CohortCourseRegistrationFactory(cohort=registered, course=course)
 
-    response = _cohorts_bulk_confirm(
-        staff_client,
-        organisation,
-        "register",
-        [registered, fresh, inactive],
-        course=str(course.pk),
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _cohorts_bulk_confirm(
+            staff_client,
+            organisation,
+            "register",
+            [registered, *fresh, inactive],
+            course=str(course.pk),
+        )
 
-    assert response.context["result"].changed == 1
-    assert CohortCourseRegistration.objects.filter(
-        cohort=fresh, course=course, is_active=True
-    ).exists()
+    assert response.context["result"].changed == 2
+    assert set(
+        CohortCourseRegistration.objects.filter(
+            cohort__in=fresh, course=course, is_active=True
+        ).values_list("cohort_id", flat=True)
+    ) == {cohort.pk for cohort in fresh}
     assert not CohortCourseRegistration.objects.filter(cohort=inactive).exists()
+    fired = [(call.args[0], call.args[1]["cohort_id"]) for call in fire.call_args_list]
+    assert sorted(fired) == sorted(
+        ("cohort_registration.added", str(cohort.pk)) for cohort in fresh
+    )
 
 
 @pytest.mark.django_db
-def test_bulk_cohort_register_refreshed_without_a_course_answers_200(
+def test_bulk_cohort_register_refreshed_without_a_course_shows_no_error(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -278,34 +260,8 @@ def test_bulk_cohort_register_refreshed_without_a_course_answers_200(
     )
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_bulk_cohort_register_fires_one_course_registered_event_per_changed_cohort(
-    staff_client: Client,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
-    mocker: MockerFixture,
-) -> None:
-    fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event_for_site")
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    registered = _bulk_cohort(organisation)
-    fresh = [_bulk_cohort(organisation) for _ in range(2)]
-    CohortCourseRegistrationFactory(cohort=registered, course=course)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        _cohorts_bulk_confirm(
-            staff_client,
-            organisation,
-            "register",
-            [registered, *fresh],
-            course=str(course.pk),
-        )
-
-    fired = [(call.args[0], call.args[1]["cohort_id"]) for call in fire.call_args_list]
-    assert sorted(fired) == sorted(
-        ("cohort_registration.added", str(cohort.pk)) for cohort in fresh
-    )
+    assert not response.context["form"].errors
+    assert not CohortCourseRegistration.objects.filter(cohort=cohort).exists()
 
 
 @pytest.mark.django_db

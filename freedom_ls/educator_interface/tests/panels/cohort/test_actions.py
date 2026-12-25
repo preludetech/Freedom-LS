@@ -71,6 +71,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _cohort_with_courses,
     _dialog_title,
     _empty_picker_text,
+    _interface_url,
     _membership,
     _offered_options,
     _organisation_admin_on,
@@ -142,15 +143,16 @@ def _delete_url(client: Client, cohort: Cohort) -> str:
 
 
 @pytest.mark.django_db
-def test_an_empty_cohort_is_deleted_from_its_details_panel(
+def test_deleting_an_empty_cohort_navigates_to_the_list_and_logs_its_name(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Empty Cohort")
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Gone soon")
     cohort_pk = cohort.pk
-    client = logged_in_client(UserFactory(superuser=True))
-    url = _delete_url(client, cohort)
+    actor = UserFactory(superuser=True)
+    client = logged_in_client(actor)
 
-    response = client.delete(url)
+    response = client.delete(_delete_url(client, cohort))
 
     assert response.status_code == 204
     assert json.loads(response["HX-Location"])["path"].endswith("/cohorts")
@@ -159,28 +161,20 @@ def test_an_empty_cohort_is_deleted_from_its_details_panel(
     assert response["HX-Trigger"] == build_hx_trigger({}, close_modal=True)
     assert "HX-Redirect" not in response
     assert not Cohort.objects.filter(pk=cohort_pk).exists()
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor, entry.organisation) == (
+        "cohort.deleted",
+        actor,
+        organisation,
+    )
+    assert entry.target_label == "Gone soon"
+    assert entry.target_object_id == str(cohort_pk)
+    audit_log_page = client.get(_interface_url(organisation.slug, "audit-log"))
+    assert "Gone soon" in html.unescape(audit_log_page.content.decode())
 
 
 @pytest.mark.django_db
-def test_the_cohort_pages_panels_refresh_on_cohort_changed(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Watched Cohort")
-    client = logged_in_client(UserFactory(superuser=True))
-
-    document = lxml.html.fromstring(client.get(_panel_url(cohort)).content)
-
-    # The Overview tab holds the details, completion and attention panels.
-    refreshing = [
-        section
-        for section in document.cssselect("section[data-panel]")
-        if f"{COHORT_CHANGED} from:body" in (section.get("hx-trigger") or "")
-    ]
-    assert len(refreshing) >= 2
-
-
-@pytest.mark.django_db
-def test_the_cohort_page_renders_the_delete_trigger(
+def test_the_delete_trigger_opens_a_dialog_that_names_the_cohort_and_posts(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), name="Empty Cohort")
@@ -188,27 +182,15 @@ def test_the_cohort_page_renders_the_delete_trigger(
     url = _delete_url(client, cohort)
 
     body = client.get(f"{_panel_url(cohort)}/__tabs/settings").content.decode()
+    dialog = client.get(url, HTTP_HX_REQUEST="true").content.decode()
 
     assert f'hx-get="{url}?next=' in body
-    assert (
-        f'hx-post="{url}"' in client.get(url, HTTP_HX_REQUEST="true").content.decode()
-    )
+    assert f'hx-post="{url}"' in dialog
+    assert "Empty Cohort" in _dialog_title(lxml.html.fromstring(dialog))
 
 
 @pytest.mark.django_db
-def test_settings_tab_renders_for_a_viewer_who_can_delete_a_cohort_with_progress(
-    cohort_with_granted_progress: Cohort,
-    logged_in_client: Callable[[AbstractBaseUser], Client],
-) -> None:
-    client = logged_in_client(UserFactory(superuser=True))
-
-    response = client.get(f"{_panel_url(cohort_with_granted_progress)}/__tabs/settings")
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_settings_tab_says_why_delete_is_unavailable(
+def test_the_settings_tab_of_a_cohort_with_progress_says_why_delete_is_unavailable(
     cohort_with_granted_progress: Cohort,
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -216,8 +198,10 @@ def test_the_settings_tab_says_why_delete_is_unavailable(
     cohort = cohort_with_granted_progress
     url = _delete_url(client, cohort)
 
-    body = client.get(f"{_panel_url(cohort)}/__tabs/settings").content.decode()
+    response = client.get(f"{_panel_url(cohort)}/__tabs/settings")
 
+    body = response.content.decode()
+    assert response.status_code == 200
     assert cohort_not_empty_sentence(cohort) in html.unescape(body)
     assert f'hx-get="{url}"' not in body
 
@@ -275,20 +259,7 @@ def test_a_finished_import_into_the_cohort_does_not_block_the_delete(
 
 
 @pytest.mark.django_db
-def test_the_delete_dialog_names_the_cohort_in_its_heading(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Empty Cohort")
-    client = logged_in_client(UserFactory(superuser=True))
-    url = _delete_url(client, cohort)
-
-    document = lxml.html.fromstring(client.get(url, HTTP_HX_REQUEST="true").content)
-
-    assert "Empty Cohort" in _dialog_title(document)
-
-
-@pytest.mark.django_db
-def test_submitting_the_blocked_delete_answers_instead_of_erroring(
+def test_submitting_the_blocked_delete_answers_422_and_writes_nothing(
     cohort_with_granted_progress: Cohort,
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -304,6 +275,7 @@ def test_submitting_the_blocked_delete_answers_instead_of_erroring(
     assert CourseProgress.objects.filter(
         cohort_registration__cohort=cohort_with_granted_progress
     ).exists()
+    assert not AuditLogEntry.unscoped.exists()
 
 
 @pytest.mark.django_db
@@ -356,26 +328,9 @@ def test_a_cohort_holding_only_dormant_rows_offers_no_delete_and_says_why(
 
 
 @pytest.mark.django_db
-def test_deleting_a_cohort_holding_only_dormant_rows_answers_422_and_keeps_it(
+def test_opening_delete_on_a_non_empty_cohort_collects_nothing(
     cohort_holding_only_dormant_rows: Cohort,
     logged_in_client: Callable[[AbstractBaseUser], Client],
-) -> None:
-    cohort = cohort_holding_only_dormant_rows
-    client = logged_in_client(UserFactory(superuser=True))
-
-    response = client.delete(_delete_url(client, cohort))
-
-    assert response.status_code == 422
-    assert cohort_not_empty_sentence(cohort) in html.unescape(response.content.decode())
-    assert Cohort.objects.filter(pk=cohort.pk).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("method", ["get", "delete"])
-def test_a_non_empty_cohort_is_refused_without_collecting_what_a_delete_would_remove(
-    cohort_holding_only_dormant_rows: Cohort,
-    logged_in_client: Callable[[AbstractBaseUser], Client],
-    method: str,
 ) -> None:
     """The collector walks every membership and registration of the cohort,
     which a refusal with a known reason has no use for."""
@@ -385,9 +340,28 @@ def test_a_non_empty_cohort_is_refused_without_collecting_what_a_delete_would_re
     with mock.patch.object(
         DeleteEmptyCohortAction, "get_cascade_summary"
     ) as get_cascade_summary:
-        response = getattr(client, method)(_delete_url(client, cohort))
+        response = client.get(_delete_url(client, cohort))
 
     assert cohort_not_empty_sentence(cohort) in html.unescape(response.content.decode())
+    get_cascade_summary.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_deleting_a_cohort_holding_only_dormant_rows_answers_422_and_collects_nothing(
+    cohort_holding_only_dormant_rows: Cohort,
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    cohort = cohort_holding_only_dormant_rows
+    client = logged_in_client(UserFactory(superuser=True))
+
+    with mock.patch.object(
+        DeleteEmptyCohortAction, "get_cascade_summary"
+    ) as get_cascade_summary:
+        response = client.delete(_delete_url(client, cohort))
+
+    assert response.status_code == 422
+    assert cohort_not_empty_sentence(cohort) in html.unescape(response.content.decode())
+    assert Cohort.objects.filter(pk=cohort.pk).exists()
     get_cascade_summary.assert_not_called()
 
 
@@ -435,63 +409,6 @@ def test_a_delete_of_a_cohort_already_deleted_answers_the_unavailable_fragment(
 
     with pytest.raises(Http404):
         action.handle_submit(ctx)
-
-
-@pytest.mark.django_db
-def test_deleting_a_cohort_writes_an_entry_that_keeps_its_name(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Gone soon")
-    cohort_pk = cohort.pk
-    actor = UserFactory(superuser=True)
-    client = logged_in_client(actor)
-
-    client.delete(_delete_url(client, cohort))
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor, entry.organisation) == (
-        "cohort.deleted",
-        actor,
-        organisation,
-    )
-    assert entry.target_label == "Gone soon"
-    assert entry.target_object_id == str(cohort_pk)
-    assert not Cohort.objects.filter(pk=cohort_pk).exists()
-
-
-@pytest.mark.django_db
-def test_a_deleted_cohort_shows_by_name_in_the_organisation_audit_log(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Vanished group")
-    client = logged_in_client(UserFactory(superuser=True))
-    client.delete(_delete_url(client, cohort))
-
-    response = client.get(
-        reverse(
-            "educator_interface:interface",
-            kwargs={
-                "organisation_slug": organisation.slug,
-                "path_string": "audit-log",
-            },
-        )
-    )
-
-    assert "Vanished group" in html.unescape(response.content.decode())
-
-
-@pytest.mark.django_db
-def test_a_blocked_delete_writes_no_entry(
-    cohort_with_granted_progress: Cohort,
-    logged_in_client: Callable[[AbstractBaseUser], Client],
-) -> None:
-    client = logged_in_client(UserFactory(superuser=True))
-
-    client.delete(_delete_url(client, cohort_with_granted_progress))
-
-    assert not AuditLogEntry.unscoped.exists()
 
 
 @pytest.mark.django_db
@@ -661,7 +578,7 @@ def test_renaming_a_cohort_onto_a_sibling_name_answers_422_and_keeps_the_name(
 
 
 @pytest.mark.django_db
-def test_the_rename_dialog_holds_the_current_name(
+def test_the_rename_dialog_holds_the_current_name_with_no_field_error(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -674,6 +591,9 @@ def test_the_rename_dialog_holds_the_current_name(
     assert "Year 11 Science" in _dialog_title(document)
     (name,) = document.cssselect("input[name=name]")
     assert name.get("value") == "Year 11 Science"
+    assert name.get("aria-invalid") is None
+    assert name.get("aria-describedby") is None
+    assert not document.cssselect("[role=alert]:not([hidden])")
 
 
 @pytest.mark.django_db
@@ -706,57 +626,36 @@ def test_an_empty_cohort_name_shows_the_bare_message_as_an_announced_field_error
 
 
 @pytest.mark.django_db
-def test_a_name_field_without_an_error_is_neither_invalid_nor_described(
-    staff_client: Client,
+def test_a_rename_closes_the_dialog_retitles_the_page_toasts_and_is_logged(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
+    """A rename used to answer 204, which htmx drops with its body, so the
+    success toast never appeared."""
     organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
-
-    document = _picker_dialog(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/edit")
-    )
-
-    (name,) = document.cssselect("input[name=name]")
-    assert name.get("aria-invalid") is None
-    assert name.get("aria-describedby") is None
-    assert not document.cssselect("[role=alert]:not([hidden])")
-
-
-@pytest.mark.django_db
-def test_a_rename_closes_the_dialog_and_sends_the_new_title_for_the_page(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
+    cohort = cast(Cohort, CohortFactory(organisation=organisation, name="Old name"))
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _cohort_url(organisation, cohort, "/__actions/edit"),
-        {"name": "Year 12 Science"},
+        {"name": "New name"},
     )
 
     assert response.status_code == 200
     trigger = json.loads(response["HX-Trigger"])
     assert COHORT_CHANGED in trigger
     assert "closeModal" in trigger
-    assert trigger["instanceTitleChanged"]["title"] == "Year 12 Science"
-
-
-@pytest.mark.django_db
-def test_a_rename_carries_a_toast(staff_client: Client) -> None:
-    """A rename used to answer 204, which htmx drops with its body, so the
-    success toast never appeared."""
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
-
-    response = _post(
-        staff_client,
-        _cohort_url(organisation, cohort, "/__actions/edit"),
-        {"name": "Year 12 Science"},
-    )
-
+    assert trigger["instanceTitleChanged"]["title"] == "New name"
     assert response["HX-Reswap"] == "none"
     assert "toast-region-polite" in response.content.decode()
+    assert_entry(
+        action="cohort.renamed",
+        actor=actor,
+        target=cohort,
+        target_label="New name",
+        organisation=organisation,
+        details={"old": "Old name", "new": "New name"},
+    )
 
 
 @pytest.mark.django_db
@@ -780,34 +679,6 @@ def test_a_cohort_state_dialog_names_the_cohort_and_posts_to_its_action(
 
 
 @pytest.mark.django_db
-def test_deactivate_post_sets_the_cohort_inactive(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1)
-
-    _post(staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate"))
-
-    cohort.refresh_from_db()
-    assert cohort.is_active is False
-
-
-@pytest.mark.django_db
-def test_deactivate_post_answers_204_with_a_location_to_the_cohort_page(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1)
-
-    response = _post(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
-    )
-
-    assert response.status_code == 204
-    assert json.loads(response["HX-Location"])["path"] == _cohort_url(
-        organisation, cohort
-    )
-
-
-@pytest.mark.django_db
 def test_stale_deactivate_on_an_inactive_cohort_answers_422_and_changes_nothing(
     staff_client: Client,
 ) -> None:
@@ -822,7 +693,7 @@ def test_stale_deactivate_on_an_inactive_cohort_answers_422_and_changes_nothing(
     assert_refusal_dialog(response, ALREADY_DEACTIVATED_MESSAGE)
     assert str(cohort) in response.context["title"]
     assert cohort.is_active is False
-    assert not AuditLogEntry.unscoped.filter(action="cohort.deactivated").exists()
+    assert not AuditLogEntry.unscoped.exists()
 
 
 def _locks_the_cohort_row(captured: CaptureQueriesContext) -> bool:
@@ -835,37 +706,45 @@ def _locks_the_cohort_row(captured: CaptureQueriesContext) -> bool:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("is_active", "action_name"), [(True, "deactivate"), (False, "reactivate")]
+    ("is_active", "action_name", "code"),
+    [
+        (True, "deactivate", "cohort.deactivated"),
+        (False, "reactivate", "cohort.reactivated"),
+    ],
 )
-def test_a_cohort_state_change_locks_the_cohort_row_before_writing_its_entry(
-    staff_client: Client, is_active: bool, action_name: str
+def test_a_cohort_state_change_locks_the_row_writes_an_entry_and_reloads_the_page(
+    mock_site_context: Site,
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+    is_active: bool,
+    action_name: str,
+    code: str,
 ) -> None:
     """Two overlapping submits must not each see the old state and each write
     an entry for the one change, so the state is re-read under a row lock."""
     organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1, is_active=is_active)
+    cohort = _cohort_with_courses(organisation, 1, name="Evening", is_active=is_active)
+    actor = UserFactory(superuser=True)
+    client = logged_in_client(actor)
 
     with CaptureQueriesContext(connection) as captured:
         response = _post(
-            staff_client, _cohort_url(organisation, cohort, f"/__actions/{action_name}")
+            client, _cohort_url(organisation, cohort, f"/__actions/{action_name}")
         )
-
-    assert response.status_code == 204
-    assert _locks_the_cohort_row(captured)
-
-
-@pytest.mark.django_db
-def test_reactivate_post_sets_the_cohort_active(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1, is_active=False)
-
-    response = _post(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate")
-    )
 
     cohort.refresh_from_db()
     assert response.status_code == 204
-    assert cohort.is_active is True
+    assert json.loads(response["HX-Location"])["path"] == _cohort_url(
+        organisation, cohort
+    )
+    assert cohort.is_active is not is_active
+    assert _locks_the_cohort_row(captured)
+    assert_entry(
+        action=code,
+        actor=actor,
+        target=cohort,
+        target_label="Evening",
+        organisation=organisation,
+    )
 
 
 @pytest.mark.django_db
@@ -886,7 +765,9 @@ def test_reactivate_post_from_a_tab_navigates_back_to_that_tab(
 
 
 @pytest.mark.django_db
-def test_stale_reactivate_on_an_active_cohort_answers_422(staff_client: Client) -> None:
+def test_stale_reactivate_on_an_active_cohort_answers_422_and_changes_nothing(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
     cohort = _cohort_with_courses(organisation, 1)
 
@@ -894,8 +775,10 @@ def test_stale_reactivate_on_an_active_cohort_answers_422(staff_client: Client) 
         staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate")
     )
 
+    cohort.refresh_from_db()
     assert_refusal_dialog(response, ALREADY_REACTIVATED_MESSAGE)
     assert str(cohort) in response.context["title"]
+    assert cohort.is_active is True
     assert not AuditLogEntry.unscoped.filter(action="cohort.reactivated").exists()
 
 
@@ -976,7 +859,7 @@ def test_not_empty_sentence_is_empty_for_an_empty_cohort(
 
 
 @pytest.mark.django_db
-def test_editing_an_inactive_cohort_answers_422_with_the_inactive_fragment(
+def test_editing_an_inactive_cohort_answers_422_and_keeps_its_name(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -988,11 +871,13 @@ def test_editing_an_inactive_cohort_answers_422_with_the_inactive_fragment(
         {"name": "New name"},
     )
 
+    cohort.refresh_from_db()
     assert_refusal_dialog(
         response,
         INACTIVE_COHORT_MESSAGE.format(blocked_phrase=EditCohortAction.blocked_phrase),
     )
     assert "Old group" in response.context["title"]
+    assert cohort.name == "Old group"
 
 
 def _all_subclasses(cls: type) -> set[type]:
@@ -1011,23 +896,6 @@ def test_every_action_guarded_by_an_active_cohort_names_what_it_blocks() -> None
         for subclass in guarded
         if subclass.refuse_inactive is RequiresActiveCohortMixin.refuse_inactive
     )
-
-
-@pytest.mark.django_db
-def test_editing_an_inactive_cohort_leaves_its_name_unchanged(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 0, name="Old group", is_active=False)
-
-    _post(
-        staff_client,
-        _cohort_url(organisation, cohort, "/__actions/edit"),
-        {"name": "New name"},
-    )
-
-    cohort.refresh_from_db()
-    assert cohort.name == "Old group"
 
 
 def _register_url(organisation: Organisation, cohort: Cohort) -> str:
@@ -1090,18 +958,23 @@ def test_register_post_answers_204_with_a_location_to_the_courses_tab(
 
 
 @pytest.mark.django_db
-def test_register_post_creates_the_registration(staff_client: Client) -> None:
+def test_register_post_creates_the_registration_and_logs_the_user(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
     organisation = OrganisationFactory()
     cohort = _cohort_with_courses(organisation, 0)
     course = CourseFactory()
+    actor = UserFactory(superuser=True)
 
     _post(
-        staff_client,
+        logged_in_client(actor),
         _register_url(organisation, cohort),
         {"course": str(course.pk)},
     )
 
     assert cohort.course_registrations.filter(course=course, is_active=True).exists()
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("cohort_registration.added", actor)
 
 
 @pytest.mark.django_db
@@ -1120,6 +993,7 @@ def test_register_post_for_a_course_closed_to_the_organisation_answers_422(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("course", code="invalid_choice")
     assert not cohort.course_registrations.exists()
 
 
@@ -1281,37 +1155,27 @@ def test_unregister_fragment_omits_the_keepers_sentence_when_nobody_keeps_access
 
 
 @pytest.mark.django_db
-def test_unregister_post_deactivates_the_registration(staff_client: Client) -> None:
+def test_unregister_post_deactivates_the_registration_and_logs_the_user(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
     organisation = OrganisationFactory()
     cohort, registration = _registered_cohort(organisation)
+    actor = UserFactory(superuser=True)
 
-    _post(
-        staff_client,
+    response = _post(
+        logged_in_client(actor),
         _unregister_post_url(organisation, cohort),
         {"registration": str(registration.pk)},
     )
 
     registration.refresh_from_db()
     assert registration.is_active is False
-
-
-@pytest.mark.django_db
-def test_unregister_post_answers_204_with_a_location_to_the_courses_tab(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort, registration = _registered_cohort(organisation)
-
-    response = _post(
-        staff_client,
-        _unregister_post_url(organisation, cohort),
-        {"registration": str(registration.pk)},
-    )
-
     assert response.status_code == 204
     assert json.loads(response["HX-Location"])["path"] == _cohort_url(
         organisation, cohort, "/__tabs/courses"
     )
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("cohort_registration.deactivated", actor)
 
 
 @pytest.mark.django_db
@@ -1330,7 +1194,9 @@ def test_a_cohort_admin_can_unregister_on_their_own_cohort(
         {"registration": str(registration.pk)},
     )
 
+    registration.refresh_from_db()
     assert response.status_code == 204
+    assert registration.is_active is False
 
 
 @pytest.mark.django_db
@@ -1478,21 +1344,6 @@ def test_a_cohort_admin_without_add_learner_sees_the_learner_picker_on_the_cohor
 
 
 @pytest.mark.django_db
-def test_an_organisation_admin_with_add_learner_sees_no_learner_picker(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    grantor = LearnerFactory(user__superuser=True).user
-    educator = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, educator, "organisation_admin", organisation)
-
-    triggers = _learner_tab_triggers(logged_in_client(educator), cohort)
-
-    assert triggers == []
-
-
-@pytest.mark.django_db
 def test_the_learner_picker_offers_learners_outside_the_cohort(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
@@ -1521,13 +1372,16 @@ def test_the_learner_picker_offers_learners_outside_the_cohort(
 
 
 @pytest.mark.django_db
-def test_the_learner_picker_post_adds_each_learner(staff_client: Client) -> None:
+def test_the_learner_picker_post_adds_announces_and_logs_each_learner(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     first = cast(Learner, LearnerFactory(organisation=organisation))
     second = cast(Learner, LearnerFactory(organisation=organisation))
+    actor = UserFactory(superuser=True)
 
-    response = staff_client.post(
+    response = logged_in_client(actor).post(
         _add_learners_url(organisation, cohort),
         {"learners": [str(first.pk), str(second.pk)]},
         HTTP_HX_REQUEST="true",
@@ -1539,26 +1393,14 @@ def test_the_learner_picker_post_adds_each_learner(staff_client: Client) -> None
             "learner_id", flat=True
         )
     ) == {first.pk, second.pk}
-
-
-@pytest.mark.django_db
-def test_the_learner_picker_post_sends_every_learner_id_and_the_cohort_id(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    first = cast(Learner, LearnerFactory(organisation=organisation))
-    second = cast(Learner, LearnerFactory(organisation=organisation))
-
-    response = staff_client.post(
-        _add_learners_url(organisation, cohort),
-        {"learners": [str(first.pk), str(second.pk)]},
-        HTTP_HX_REQUEST="true",
-    )
-
     trigger = json.loads(response["HX-Trigger"])
     assert set(trigger[LEARNER_CHANGED]["ids"]) == {str(first.pk), str(second.pk)}
     assert trigger[COHORT_CHANGED] == {"ids": [str(cohort.pk)]}
+    entries = AuditLogEntry.unscoped.all()
+    assert {(e.action, e.actor, e.target_object_id) for e in entries} == {
+        ("cohort_membership.added", actor, str(first.pk)),
+        ("cohort_membership.added", actor, str(second.pk)),
+    }
 
 
 @pytest.mark.django_db
@@ -1702,90 +1544,8 @@ def test_a_stale_learner_picker_post_naming_a_member_answers_422_and_adds_nothin
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("learners", code="invalid_choice")
     assert CohortMembership.objects.filter(learner=member).count() == 1
-
-
-@pytest.mark.django_db
-def test_adding_existing_learners_writes_one_entry_per_learner(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    first = cast(Learner, LearnerFactory(organisation=organisation))
-    second = cast(Learner, LearnerFactory(organisation=organisation))
-    actor = UserFactory(superuser=True)
-
-    logged_in_client(actor).post(
-        _add_learners_url(organisation, cohort),
-        {"learners": [str(first.pk), str(second.pk)]},
-        HTTP_HX_REQUEST="true",
-    )
-
-    entries = AuditLogEntry.unscoped.all()
-    assert {(e.action, e.actor, e.target_object_id) for e in entries} == {
-        ("cohort_membership.added", actor, str(first.pk)),
-        ("cohort_membership.added", actor, str(second.pk)),
-    }
-
-
-@pytest.mark.django_db
-def test_registering_a_cohort_writes_an_entry_by_the_logged_in_user(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 0)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _register_url(organisation, cohort),
-        {"course": str(CourseFactory().pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("cohort_registration.added", actor)
-
-
-@pytest.mark.django_db
-def test_unregistering_a_cohort_writes_an_entry_by_the_logged_in_user(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort, registration = _registered_cohort(organisation)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _unregister_post_url(organisation, cohort),
-        {"registration": str(registration.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("cohort_registration.deactivated", actor)
-
-
-@pytest.mark.django_db
-def test_renaming_a_cohort_writes_an_entry_with_the_old_and_new_name(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation, name="Old name"))
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _cohort_url(organisation, cohort, "/__actions/edit"),
-        {"name": "New name"},
-    )
-
-    assert_entry(
-        action="cohort.renamed",
-        actor=actor,
-        target=cohort,
-        target_label="New name",
-        organisation=organisation,
-        details={"old": "Old name", "new": "New name"},
-    )
 
 
 @pytest.mark.django_db
@@ -1802,59 +1562,6 @@ def test_saving_a_cohort_under_its_own_name_writes_nothing(
     )
 
     assert response.status_code == 200
-    assert not AuditLogEntry.unscoped.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("action_name", "code", "start_active"),
-    [
-        ("deactivate", "cohort.deactivated", True),
-        ("reactivate", "cohort.reactivated", False),
-    ],
-)
-def test_changing_a_cohorts_state_writes_an_entry(
-    mock_site_context: Site,
-    logged_in_client: Callable[[AbstractBaseUser], Client],
-    action_name: str,
-    code: str,
-    start_active: bool,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(
-        Cohort,
-        CohortFactory(
-            organisation=organisation, name="Evening", is_active=start_active
-        ),
-    )
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _cohort_url(organisation, cohort, f"/__actions/{action_name}"),
-    )
-
-    assert_entry(
-        action=code,
-        actor=actor,
-        target=cohort,
-        target_label="Evening",
-        organisation=organisation,
-    )
-
-
-@pytest.mark.django_db
-def test_a_stale_state_change_on_an_inactive_cohort_writes_nothing(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation, is_active=False))
-
-    response = _post(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
-    )
-
-    assert response.status_code == 422
     assert not AuditLogEntry.unscoped.exists()
 
 

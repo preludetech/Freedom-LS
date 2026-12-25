@@ -56,7 +56,7 @@ def _ctx(request: HttpRequest) -> PanelContext:
 
 
 @pytest.mark.django_db
-def test_creating_a_cohort_lands_it_in_request_organisation(
+def test_creating_a_cohort_lands_it_in_request_organisation_and_navigates_to_it(
     mock_site_context: Site,
 ) -> None:
     organisation = OrganisationFactory()
@@ -69,18 +69,6 @@ def test_creating_a_cohort_lands_it_in_request_organisation(
     assert response.status_code == 204
     cohort = Cohort.objects.get(name="New Cohort")
     assert cohort.organisation == organisation
-
-
-@pytest.mark.django_db
-def test_success_url_carries_the_organisation_slug(mock_site_context: Site) -> None:
-    organisation = OrganisationFactory()
-    request = RequestFactory().post("/", {"name": "Redirect Cohort"})
-    request.user = UserFactory(staff=True)
-    request.organisation = organisation
-
-    response = CreateCohortAction().handle_submit(_ctx(request))
-
-    cohort = Cohort.objects.get(name="Redirect Cohort")
     assert json.loads(response["HX-Location"]) == {
         "path": reverse(
             "educator_interface:interface",
@@ -99,7 +87,7 @@ def test_success_url_carries_the_organisation_slug(mock_site_context: Site) -> N
 
 
 @pytest.mark.django_db
-def test_duplicate_cohort_name_error_is_attached_to_the_name_field(
+def test_a_duplicate_cohort_name_marks_the_name_field_and_creates_no_second_row(
     mock_site_context: Site,
 ) -> None:
     """422 so HTMX swaps the form fragment back in rather than redirecting,
@@ -117,20 +105,6 @@ def test_duplicate_cohort_name_error_is_attached_to_the_name_field(
     (name_input,) = document.cssselect("input[name=name]")
     assert name_input.get("aria-invalid") == "true"
     assert document.get_element_by_id(name_input.get("aria-describedby")) is not None
-
-
-@pytest.mark.django_db
-def test_duplicate_cohort_name_in_same_organisation_creates_no_second_row(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    CohortFactory(organisation=organisation, name="Year 10 Science")
-    request = RequestFactory().post("/", {"name": "Year 10 Science"})
-    request.user = UserFactory(staff=True)
-    request.organisation = organisation
-
-    CreateCohortAction().handle_submit(_ctx(request))
-
     assert (
         Cohort.objects.filter(organisation=organisation, name="Year 10 Science").count()
         == 1
@@ -214,29 +188,6 @@ def test_an_organisation_admin_with_no_superuser_flag_creates_a_cohort(
     assert Cohort.objects.filter(organisation=organisation, name="New Cohort").exists()
 
 
-@pytest.mark.django_db
-def test_the_create_form_fragment_lists_cancel_before_submit_inside_the_form(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    organisation = OrganisationFactory()
-    client = logged_in_client(UserFactory(superuser=True))
-    url = reverse(
-        "educator_interface:interface",
-        kwargs={
-            "organisation_slug": organisation.slug,
-            "path_string": "cohorts/__actions/create_cohort",
-        },
-    )
-
-    response = client.get(url, HTTP_HX_REQUEST="true")
-
-    document = lxml.html.fromstring(response.content.decode())
-    (form,) = document.cssselect("form")
-    buttons = [b for b in form.cssselect("button") if b.get("hidden") is None]
-    assert buttons[0].get("type") == "button"
-    assert buttons[-1].get("type") == "submit"
-
-
 def _create_url(organisation: Organisation) -> str:
     return reverse(
         "educator_interface:interface",
@@ -248,7 +199,7 @@ def _create_url(organisation: Organisation) -> str:
 
 
 @pytest.mark.django_db
-def test_the_create_form_footer_offers_add_and_add_another_before_add(
+def test_the_create_form_footer_offers_cancel_then_add_and_add_another_then_add(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -258,6 +209,9 @@ def test_the_create_form_footer_offers_add_and_add_another_before_add(
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")
+    buttons = [b for b in form.cssselect("button") if b.get("hidden") is None]
+    assert buttons[0].get("type") == "button"
+    assert buttons[-1].get("type") == "submit"
     submits = [
         (button.get("name"), button.get("value"))
         for button in form.cssselect("button[type=submit]:not([hidden])")
@@ -266,7 +220,7 @@ def test_the_create_form_footer_offers_add_and_add_another_before_add(
 
 
 @pytest.mark.django_db
-def test_add_and_add_another_answers_200_with_an_empty_form_and_the_cohort_changed_trigger(
+def test_add_and_add_another_creates_the_cohort_and_answers_with_an_empty_form(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -279,6 +233,7 @@ def test_add_and_add_another_answers_200_with_an_empty_form_and_the_cohort_chang
     )
 
     cohort = Cohort.objects.get(name="First Cohort")
+    assert cohort.organisation == organisation
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
     assert document.cssselect("input[name=name]")[0].get("value") in (None, "")
@@ -288,31 +243,13 @@ def test_add_and_add_another_answers_200_with_an_empty_form_and_the_cohort_chang
 
 
 @pytest.mark.django_db
-def test_add_and_add_another_creates_the_cohort(
+def test_plain_save_navigates_to_the_new_cohort_and_logs_the_user(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
-    client = logged_in_client(UserFactory(superuser=True))
+    actor = UserFactory(superuser=True)
 
-    client.post(
-        _create_url(organisation),
-        {"name": "First Cohort", "action": "add_another"},
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert Cohort.objects.filter(
-        organisation=organisation, name="First Cohort"
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_plain_save_answers_204_with_hx_location_to_the_new_cohort(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    organisation = OrganisationFactory()
-    client = logged_in_client(UserFactory(superuser=True))
-
-    response = client.post(
+    response = logged_in_client(actor).post(
         _create_url(organisation), {"name": "Only Cohort"}, HTTP_HX_REQUEST="true"
     )
 
@@ -325,10 +262,17 @@ def test_plain_save_answers_204_with_hx_location_to_the_new_cohort(
             "path_string": f"cohorts/{cohort.pk}",
         },
     )
+    assert_entry(
+        action="cohort.created",
+        actor=actor,
+        target=cohort,
+        target_label="Only Cohort",
+        organisation=organisation,
+    )
 
 
 @pytest.mark.django_db
-def test_creating_a_cohort_named_after_an_inactive_sibling_answers_422_with_the_clash_message(
+def test_creating_a_cohort_named_after_an_inactive_sibling_answers_422_and_writes_nothing(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -341,38 +285,5 @@ def test_creating_a_cohort_named_after_an_inactive_sibling_answers_422_with_the_
 
     assert response.status_code == 422
     assert response.context["form"].has_error("name", code="unique")
-
-
-@pytest.mark.django_db
-def test_creating_a_cohort_writes_an_entry_by_the_logged_in_user(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    organisation = OrganisationFactory()
-    actor = UserFactory(superuser=True)
-
-    logged_in_client(actor).post(
-        _create_url(organisation), {"name": "Fresh"}, HTTP_HX_REQUEST="true"
-    )
-
-    assert_entry(
-        action="cohort.created",
-        actor=actor,
-        target=Cohort.objects.get(name="Fresh"),
-        target_label="Fresh",
-        organisation=organisation,
-    )
-
-
-@pytest.mark.django_db
-def test_a_rejected_cohort_name_writes_no_entry(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    organisation = OrganisationFactory()
-    CohortFactory(organisation=organisation, name="Taken")
-
-    response = logged_in_client(UserFactory(superuser=True)).post(
-        _create_url(organisation), {"name": "Taken"}, HTTP_HX_REQUEST="true"
-    )
-
-    assert response.status_code == 422
+    assert Cohort.objects.filter(organisation=organisation).count() == 1
     assert not AuditLogEntry.unscoped.exists()
