@@ -17,6 +17,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/modal/cohort_edit_deadlines.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/cohort_extend_deadlines.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/cohort_extend_running.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/deadline_value_inputs.html
   - freedom_ls/deadlines/actions.py
   - freedom_ls/deadlines/overrides.py
   - freedom_ls/deadlines/forms.py
@@ -25,7 +26,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/deactivate_registration.html
-captured: 66b3c1e3c
+captured: 09a1da319
 ---
 
 # How to set deadlines for a cohort
@@ -71,14 +72,14 @@ For one learner, see [How to change a learner's deadlines](change-a-learners-dea
 
 ### What you can set for the cohort
 
-**Edit deadlines** lists each item with a deadline, then the **Time limit**. The **Default** beside
-each one is the course's own deadline.
+**Edit deadlines** lists each item with a deadline, then the **Time limit**. The **Inherited
+value** beside each one is the course's own deadline.
 
 | Choice | What the cohort gets |
 | --- | --- |
-| **Use default** | The course's own deadline. |
+| **Inherit** | The course's own deadline. |
 | **Fixed date** | The date you pick, the same for every learner. Leave the time empty for the end of the day, 23:59. |
-| **Days after registration** | That number of days, counted from the day each learner registered. |
+| **Days after registration** | That number of days, counted from the day each learner registered. You can set a time here too. |
 | **No deadline** | No due date for an item, or no time limit for the course. |
 
 A learner with a deadline of their own keeps it. The dialog counts these learners at the bottom.
@@ -142,13 +143,13 @@ dialog counts who will be skipped, and why, before you confirm.
    If no learner is registered through the cohort yet, a **Nothing to change** message shows
    instead of the dialog.
 
-5. For each item you want to change, choose a **Current setting** and fill in the field for it.
-   Then select **Edit deadlines** at the bottom of the dialog. This example gives Handing Over a
+5. For each item you want to change, choose a **Current setting**. The dialog then shows only
+   the fields that choice needs, so fill them in. Then select **Save deadlines** at the bottom. This example gives Handing Over a
    Delivery the fixed date 15 January 2027.
 
    ![The Edit deadlines dialog. The Handing Over a Delivery row, outlined, has Fixed date chosen with 15 January 2027.](../images/educator-set-deadlines-for-a-cohort-05.png)
 
-   *As Amara Okafor: the other items stay on Use default.*
+   *As Amara Okafor: the other items stay on Inherit.*
 
    On a phone: the dialog opens as a sheet, with each item's settings under its name.
 

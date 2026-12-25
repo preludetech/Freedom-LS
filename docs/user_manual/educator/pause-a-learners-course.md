@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: b1c901ac5
+captured: 09a1da319
 ---
 
 # How to pause a learner's course
@@ -114,9 +114,9 @@ you make counts in **Pauses used**.
 4. Check the **Pause and policy** card. It shows when the pause began, when the course resumes,
    who paused it and why. The **Progress** card shows a **Paused** badge.
 
-   ![The Pause and policy card. The lines Paused since 18 Dec 2026, Resumes 11 Jan 2027, Paused by Amara Okafor and the reason are outlined.](../images/educator-pause-a-learners-course-04.png)
+   ![The Pause and policy card. The lines Paused since 20 Dec 2026, Resumes 11 Jan 2027, Paused by Amara Okafor and the reason are outlined.](../images/educator-pause-a-learners-course-04.png)
 
-   *As Amara Okafor: the pause began on 18 December 2026.*
+   *As Amara Okafor: the pause began on 20 December 2026.*
 
 You can also pause and resume from the learner's **Courses** tab. Select the eye icon beside the
 course, then **Pause course** or **Resume course** in the quick view.

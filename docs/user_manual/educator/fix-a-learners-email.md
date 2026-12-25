@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/accounts/account_setup.py
   - freedom_ls/base_roles/roles.py
-captured: f1606e5d3
+captured: 09a1da319
 ---
 
 # How to fix a learner's email

@@ -38,7 +38,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/deactivate_registration.html
-captured: 66b3c1e3c
+captured: 09a1da319
 ---
 
 # How to set who learners can message
@@ -89,19 +89,19 @@ Each setting has a **Current setting**:
 
 - **Open** allows it.
 - **Closed** stops it.
-- **Use default** leaves it to the level above, in this order: learner, course registration,
+- **Inherit** leaves it to the level above, in this order: learner, course registration,
   cohort, organisation, site, platform default.
 
-The line under each setting, such as **Default: Closed (platform default)**, says what **Use
-default** gives here and which level it comes from. A learner's own setting beats every
+The line under each setting, such as **Inherited from the platform: Closed**, says what
+**Inherit** gives here and which level it comes from. A learner's own setting beats every
 other level. [About messaging settings](../reference/about-messaging-settings.md) explains the
-levels and the default line in full.
+levels and the inherited line in full.
 
 Only the organisation has **Educators learners can message**:
 
 | Choice | Effect |
 | --- | --- |
-| **Use default** | Learners are offered the roles the site offers. The default line names them. |
+| **Inherit** | Learners are offered the roles the site offers. The inherited line names them. |
 | **Choose roles**, with roles ticked | Learners are offered their educators who hold a ticked role. |
 | **Choose roles**, with nothing ticked | Learners are offered none of these roles. |
 
@@ -137,9 +137,9 @@ Brand's senior teaching assistants, who also take learners' questions.
 4. On the **Settings** tab, scroll to the **Messaging settings** panel. Under **Educators learners can
    message**, choose **Choose roles**.
 
-   ![The Messaging settings panel. Three settings on Use default, and Educators learners can message with Default: Cohort admin, Cohort viewer (site). Choose roles is outlined.](../images/educator-set-who-learners-can-message-04.png)
+   ![The Messaging settings panel. Every setting is on Inherit. Educators learners can message inherits Cohort admin, Cohort viewer. Choose roles is outlined.](../images/educator-set-who-learners-can-message-04.png)
 
-   *As Oliver Grant: every setting starts on Use default, which follows the site.*
+   *As Oliver Grant: every setting starts on Inherit, which follows the levels above.*
 
 5. The roles your organisation can offer appear. Tick each role learners should be offered.
    This example ticks **Cohort admin**, **Cohort viewer** and **Senior Teaching Assistant**.
@@ -185,11 +185,11 @@ This example lets the learners in Spring Intake message each other, for their st
 
 9. Scroll to the **Messaging settings** panel, below the cohort's staff and status. For
    **Learners can message others in their cohort**, choose a **Current setting**. This example
-   chooses **Open**, which beats the **Closed** the platform default gives.
+   chooses **Open**, which beats the **Closed** the platform gives.
 
-   ![The cohort's Messaging settings panel. Learners can message others in their cohort shows Default: Closed (platform default). Its select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-09.png)
+   ![The cohort's Messaging settings panel. Learners can message others in their cohort shows Inherited from the platform: Closed. Its select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-09.png)
 
-   *As Oliver Grant: the default line shows what the cohort gets if he leaves it on Use default.*
+   *As Oliver Grant: the line under the setting shows what the cohort gets if he leaves it on Inherit.*
 
 10. Select **Save**. **Messaging settings saved** appears.
 
@@ -215,7 +215,7 @@ example opens it for the cohort's Warehouse Induction registration.
 12. The dialog's title names the course, such as **Messaging settings for Warehouse
     Induction**. Choose a **Current setting**, then select **Save**. This example chooses **Open**.
 
-    ![The dialog Messaging settings for Warehouse Induction, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
+    ![The dialog Messaging settings for Warehouse Induction, with Inherited from the platform: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
 
     *As Oliver Grant: Cancel closes the dialog without saving.*
 
@@ -263,13 +263,13 @@ study group across both her cohorts.
 16. Scroll to the **Messaging settings** panel. For **Learners can message others in their
     cohort**, choose a **Current setting**. This example chooses **Open**.
 
-    A learner in two cohorts can get a different default from each, so the default line lists
-    them. Here Spring Intake is open and Evening Class is closed. **Open** on Lerato applies to
+    A learner in two cohorts can inherit a different value from each, so the list under
+    **Inherited** gives both. Here Spring Intake is open and Evening Class is closed. **Open** on Lerato applies to
     both.
 
-    ![Lerato's Messaging settings. Under others in their cohort, Default lists Spring Intake: Open (cohort) and Evening Class: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
+    ![Lerato's Messaging settings. Under others in their cohort, the list shows Spring Intake: Open and Evening Class: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
 
-    *As Oliver Grant: the course setting lists one default per course for the same reason.*
+    *As Oliver Grant: the course setting lists one value per course for the same reason.*
 
 17. Select **Save**. **Messaging settings saved** appears.
 

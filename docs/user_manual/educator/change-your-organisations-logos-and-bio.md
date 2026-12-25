@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 28c5997f9
+captured: 09a1da319
 ---
 
 # How to change your organisation's name, logos and bio

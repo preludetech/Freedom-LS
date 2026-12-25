@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/registration_rules/evaluation.py
   - freedom_ls/reports/services.py
   - freedom_ls/role_based_permissions/utils.py
-captured: 66b3c1e3c
+captured: 09a1da319
 ---
 
 # About audit log entries
@@ -180,9 +180,9 @@ row's grey summary says, with example values.
 | **Course resumed** | The learner | **Deadlines moved by** a number of days. A reason may be given. |
 | **Deadline extended** | The learner | The item, **Whole course** or **Course time limit**, then the days added, such as **+7 days**. A reason may be given. |
 | **Deadline extension revoked** | The learner | The same, with the days taken back, such as **-7 days**. A reason may be given. |
-| **Deadline override created** | The learner or the cohort | The item or **Time limit**, then the old and new setting, such as **Default → 5 Jan 2027**. A reason may be given. |
+| **Deadline override created** | The learner or the cohort | The item or **Time limit**, then the old and new setting, such as **Inherit → 5 Jan 2027**. A reason may be given. |
 | **Deadline override changed** | The learner or the cohort | The item or **Time limit**, then the old and new setting. A reason may be given. |
-| **Deadline override deleted** | The learner or the cohort | The item or **Time limit**, then the old setting and **Default**. A reason may be given. |
+| **Deadline override deleted** | The learner or the cohort | The item or **Time limit**, then the old setting and **Inherit**. A reason may be given. |
 | **Extra quiz attempts given** | The quiz on the learner's course run, **for** the learner | How many, at which quiz, and **ending the wait before the next attempt** when it did. The giver's reason. |
 | **Extra quiz attempts revoked** | The quiz on the learner's course run, **for** the learner | How many were taken back, at which quiz. The reason. |
 
@@ -228,7 +228,7 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Messaging settings changed** | **Messaging settings of** the site, organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Use default to Open**. For the organisation's **Educators learners can message**, the role names. |
+| **Messaging settings changed** | **Messaging settings of** the site, organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Inherit to Open**. For the organisation's **Educators learners can message**, the role names. |
 
 ### Content comments
 

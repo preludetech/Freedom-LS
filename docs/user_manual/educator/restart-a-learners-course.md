@@ -33,7 +33,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 049c2a7bd
+captured: 09a1da319
 ---
 
 # How to restart a learner's course
@@ -165,7 +165,7 @@ registration that is deactivated.
    start again after a long break**. With no reason, the dialog shows **This field is required.**
    and nothing changes.
 
-   ![The restart dialog. Claire Dubois is 25% through. The text says the run stays readable and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-08.png)
+   ![The restart dialog. It says progress, now 25%, resets, this run is kept, and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-08.png)
 
    *As Amara Okafor: the dialog says the earlier run stays readable and the restart can't be undone.*
 
