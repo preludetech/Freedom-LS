@@ -12,7 +12,7 @@ kind of page sent it.
            data-csrf-retryable="{% if category == "origin" %}false{% else %}true{% endif %}">
     {% if category == "cookie_missing" %}
         <p>Your browser may be blocking cookies, which this site needs to check that a form came from you.</p>
-        <p>Allow cookies for this site, then reload.</p>
+        <p data-testid="csrf-allow-cookies">Allow cookies for this site, then reload.</p>
     {% elif category == "origin" %}
         <p>Something in how this site is set up stopped the form.</p>
     {% else %}

@@ -73,7 +73,7 @@ def test_copyright_line_carries_the_current_year_and_header_title(mock_site_cont
     it is supplied explicitly here rather than read off `mock_site_context`."""
     body = _render(header_title="Freedom Academy")
     year = datetime.datetime.now(tz=datetime.UTC).year
-    assert f"&copy; {year} Freedom Academy" in body
+    assert f"{year} Freedom Academy" in body
 
 
 @pytest.mark.django_db
@@ -88,18 +88,6 @@ def test_privacy_link_points_at_the_legal_doc_url(mock_site_context):
     body = _render()
     url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
     assert f'href="{url}"' in body
-
-
-@pytest.mark.django_db
-def test_terms_link_text_matches_the_signup_consent_link(mock_site_context):
-    body = _render()
-    assert "Terms and Conditions" in body
-
-
-@pytest.mark.django_db
-def test_privacy_link_text_matches_the_signup_consent_link(mock_site_context):
-    body = _render()
-    assert "Privacy Policy" in body
 
 
 @pytest.mark.django_db

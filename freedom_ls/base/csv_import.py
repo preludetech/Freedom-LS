@@ -19,7 +19,25 @@ LINE_KEY = "_line"
 
 
 class CsvImportError(Exception):
-    """A whole-file problem, carrying the sentence to show."""
+    """A whole-file problem, carrying the sentence to show.
+
+    `code` names the fault. The column tuples are filled for `bad_headers`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str,
+        unknown_columns: Sequence[str] = (),
+        repeated_columns: Sequence[str] = (),
+        missing_columns: Sequence[str] = (),
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.unknown_columns = tuple(unknown_columns)
+        self.repeated_columns = tuple(repeated_columns)
+        self.missing_columns = tuple(missing_columns)
 
 
 class UploadedFile(Protocol):
@@ -61,26 +79,31 @@ def _check_headers(
     ]
     if problems:
         raise CsvImportError(
-            f"{' '.join(problems)} Accepted columns: {', '.join(accepted_headers)}."
+            f"{' '.join(problems)} Accepted columns: {', '.join(accepted_headers)}.",
+            code="bad_headers",
+            unknown_columns=unknown,
+            repeated_columns=repeated,
+            missing_columns=missing,
         )
 
 
 def _decode(uploaded_file: UploadedFile) -> str:
     if uploaded_file.size is not None and uploaded_file.size > MAX_UPLOAD_BYTES:
-        raise CsvImportError("This file is larger than 1 MB.")
+        raise CsvImportError("This file is larger than 1 MB.", code="file_too_large")
     content = uploaded_file.read()
     if len(content) > MAX_UPLOAD_BYTES:
-        raise CsvImportError("This file is larger than 1 MB.")
+        raise CsvImportError("This file is larger than 1 MB.", code="file_too_large")
     # An .xlsx file is a zip archive, and every zip starts with these bytes.
     if content.startswith(b"PK"):
         raise CsvImportError(
-            "This looks like an Excel file. Save it as CSV UTF-8 and upload that."
+            "This looks like an Excel file. Save it as CSV UTF-8 and upload that.",
+            code="excel_file",
         )
     try:
         return content.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise CsvImportError(
-            "Save the file as CSV UTF-8 and upload it again."
+            "Save the file as CSV UTF-8 and upload it again.", code="not_utf8"
         ) from None
 
 
@@ -123,12 +146,15 @@ def parse_csv(
             rows.append(row)
     except csv.Error as error:
         raise CsvImportError(
-            f"The file could not be read at line {reader.line_num}: {error}."
+            f"The file could not be read at line {reader.line_num}: {error}.",
+            code="unreadable_csv",
         ) from error
     if not rows:
-        raise CsvImportError("This file has no rows to import.")
+        raise CsvImportError("This file has no rows to import.", code="no_rows")
     if len(rows) > max_rows:
-        raise CsvImportError(f"{len(rows):,} rows; the limit is {max_rows:,}.")
+        raise CsvImportError(
+            f"{len(rows):,} rows; the limit is {max_rows:,}.", code="too_many_rows"
+        )
     return rows
 
 

@@ -80,7 +80,7 @@ def test_a_retired_course_page_has_a_retired_header_badge_and_a_retired_on_row(
         _interface_url(OrganisationFactory().slug, f"courses/{course.pk}"),
     )
 
-    (badge,) = document.cssselect("[data-tone]")
+    (badge,) = document.cssselect("span[data-tone]")
     (details,) = document.cssselect("section[data-panel='details']")
     assert badge.text_content().strip() == "Retired"
     assert "Retired on 5 Mar 2026" in " ".join(details.text_content().split())

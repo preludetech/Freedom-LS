@@ -81,67 +81,73 @@ def test_parse_ignores_an_empty_trailing_header_and_its_cells() -> None:
 
 
 @pytest.mark.parametrize(
-    ("content", "message"),
+    ("content", "code"),
     [
-        (b"PK\x03\x04 binary", "Excel"),
-        (b"email\n\xff\xfe\n", "CSV UTF-8 and upload it again"),
-        ("email,age\na@example.com,3\n", "Unknown column(s): age"),
-        ("email,,name\na@example.com,,Ann\n", "Unknown column(s): unnamed column 2"),
-        ("email,email\na@example.com,b\n", "Repeated column(s): email"),
-        ("name\nAnn\n", "Missing required column(s): email"),
-        ('email\n"a@example.com\n', "line"),
-        ("email,name\n", "no rows"),
-        ("email,name\n \n", "no rows"),
+        (b"PK\x03\x04 binary", "excel_file"),
+        (b"email\n\xff\xfe\n", "not_utf8"),
+        ('email\n"a@example.com\n', "unreadable_csv"),
+        ("email,name\n", "no_rows"),
+        ("email,name\n \n", "no_rows"),
     ],
 )
-def test_parse_rejects_a_bad_file_with_a_message(
-    content: str | bytes, message: str
-) -> None:
-    with pytest.raises(CsvImportError, match=re.escape(message)):
-        _parse(content)
-
-
-def test_parse_names_accepted_headers_when_rejecting_a_header() -> None:
-    with pytest.raises(CsvImportError, match="Accepted columns: email, name"):
-        _parse("email,age\na@example.com,3\n")
-
-
-@pytest.mark.parametrize(
-    ("content", "message"),
-    [
-        (
-            "e-mail,name\nx,y\n",
-            "Unknown column(s): e-mail. Missing required column(s): email. "
-            "Accepted columns: email, name.",
-        ),
-        (
-            "email,name,name,age\nx,y,z,1\n",
-            "Unknown column(s): age. Repeated column(s): name. "
-            "Accepted columns: email, name.",
-        ),
-    ],
-)
-def test_parse_names_every_header_problem_in_one_message(
-    content: str, message: str
+def test_parse_rejects_a_bad_file_with_its_code(
+    content: str | bytes, code: str
 ) -> None:
     with pytest.raises(CsvImportError) as error:
         _parse(content)
 
-    assert str(error.value) == message
+    assert error.value.code == code
+
+
+@pytest.mark.parametrize(
+    ("content", "unknown", "repeated", "missing"),
+    [
+        ("email,age\na@example.com,3\n", ("age",), (), ()),
+        ("email,,name\na@example.com,,Ann\n", ("unnamed column 2",), (), ()),
+        ("email,email\na@example.com,b\n", (), ("email",), ()),
+        ("name\nAnn\n", (), (), ("email",)),
+        ("e-mail,name\nx,y\n", ("e-mail",), (), ("email",)),
+        ("email,name,name,age\nx,y,z,1\n", ("age",), ("name",), ()),
+    ],
+)
+def test_parse_names_every_header_problem_in_one_error(
+    content: str,
+    unknown: tuple[str, ...],
+    repeated: tuple[str, ...],
+    missing: tuple[str, ...],
+) -> None:
+    with pytest.raises(CsvImportError) as error:
+        _parse(content)
+
+    refusal = error.value
+    assert refusal.code == "bad_headers"
+    assert (
+        refusal.unknown_columns,
+        refusal.repeated_columns,
+        refusal.missing_columns,
+    ) == (unknown, repeated, missing)
+    message = str(refusal)
+    assert all(name in message for name in (*unknown, *repeated, *missing))
+    assert ", ".join(HEADERS) in message
 
 
 def test_parse_rejects_a_file_over_the_size_limit() -> None:
     content = "email\n" + "a@example.com\n" * (MAX_UPLOAD_BYTES // 10)
 
-    with pytest.raises(CsvImportError, match="larger than 1 MB"):
+    with pytest.raises(CsvImportError) as error:
         _parse(content)
+
+    assert error.value.code == "file_too_large"
 
 
 def test_parse_rejects_too_many_rows_and_never_truncates() -> None:
     content = "email\n" + "a@example.com\n" * 3
 
-    with pytest.raises(CsvImportError, match="3 rows; the limit is 2"):
+    with pytest.raises(CsvImportError) as error:
         _parse(content, max_rows=2)
+
+    assert error.value.code == "too_many_rows"
+    assert re.findall(r"\d+", str(error.value)) == ["3", "2"]
 
 
 def test_write_error_csv_starts_with_the_byte_order_mark() -> None:

@@ -8,7 +8,6 @@ real context processors, so these tests also cover the settings wiring.
 
 from __future__ import annotations
 
-import re
 from html.parser import HTMLParser
 
 import pytest
@@ -23,9 +22,6 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_object_role
-
-EDUCATOR_LINK_TEXT = "Educator Interface"
-ADMIN_LINK_TEXT = "Admin Panel"
 
 
 class _ImageCollector(HTMLParser):
@@ -53,6 +49,10 @@ def _render_header(user: AbstractBaseUser | AnonymousUser, next_url: str = "") -
         return render_to_string("partials/header_bar.html", request=request)
 
 
+def _link_to(url_name: str) -> str:
+    return f'href="{reverse(url_name)}"'
+
+
 @pytest.mark.django_db
 class TestEducatorInterfaceLink:
     """Shown to everyone the educator interface would let in — which is no
@@ -64,28 +64,25 @@ class TestEducatorInterfaceLink:
         user = UserFactory()
         assign_object_role(user, OrganisationFactory(), "organisation_admin")
 
-        rendered = _render_menu(user)
-
-        assert EDUCATOR_LINK_TEXT in rendered
-        assert f'href="{reverse("educator_interface:root")}"' in rendered
+        assert _link_to("educator_interface:root") in _render_menu(user)
 
     def test_shown_to_an_educator_with_only_a_cohort_grant(self, mock_site_context):
         user = UserFactory()
         assign_object_role(user, CohortFactory(), "cohort_admin")
 
-        assert EDUCATOR_LINK_TEXT in _render_menu(user)
+        assert _link_to("educator_interface:root") in _render_menu(user)
 
     def test_shown_to_a_superuser(self, mock_site_context):
         OrganisationFactory()
         user = UserFactory(superuser=True)
 
-        assert EDUCATOR_LINK_TEXT in _render_menu(user)
+        assert _link_to("educator_interface:root") in _render_menu(user)
 
     def test_hidden_from_a_user_with_neither_role_nor_grant(self, mock_site_context):
         OrganisationFactory()
         user = UserFactory()
 
-        assert EDUCATOR_LINK_TEXT not in _render_menu(user)
+        assert _link_to("educator_interface:root") not in _render_menu(user)
 
 
 @pytest.mark.django_db
@@ -97,15 +94,12 @@ class TestAdminPanelLink:
         user = UserFactory()
         assign_object_role(user, OrganisationFactory(), "organisation_admin")
 
-        rendered = _render_menu(user)
-
-        assert ADMIN_LINK_TEXT not in rendered
-        assert 'href="/admin/"' not in rendered
+        assert _link_to("admin:index") not in _render_menu(user)
 
     def test_shown_to_a_staff_user(self, mock_site_context):
         user = UserFactory(staff=True)
 
-        assert ADMIN_LINK_TEXT in _render_menu(user)
+        assert _link_to("admin:index") in _render_menu(user)
 
 
 @pytest.mark.django_db
@@ -116,7 +110,7 @@ class TestAnonymousHeader:
         rendered = _render_header(AnonymousUser())
 
         assert f'href="{reverse("account_login")}"' in rendered
-        assert EDUCATOR_LINK_TEXT not in rendered
+        assert _link_to("educator_interface:root") not in rendered
 
     def test_login_and_signup_buttons_carry_the_pending_next(self, mock_site_context):
         rendered = _render_header(AnonymousUser(), next_url="/some/path/")
@@ -155,15 +149,8 @@ class TestProfilePicture:
 
 @pytest.mark.django_db
 class TestAccountMenuItem:
-    def test_the_item_reads_account_and_links_to_the_account_area(
-        self, mock_site_context
-    ):
-        rendered = _render_menu(UserFactory())
-
-        assert re.search(
-            r'href="/accounts/profile/"[^>]*>\s*Account\s*<', rendered, re.DOTALL
-        )
-        assert "Profile" not in rendered
+    def test_the_account_item_links_to_the_account_area(self, mock_site_context):
+        assert _link_to("accounts:account_profile") in _render_menu(UserFactory())
 
     def test_the_trigger_is_named_by_hidden_text_not_an_aria_label(
         self, mock_site_context

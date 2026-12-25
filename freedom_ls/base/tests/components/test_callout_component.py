@@ -28,10 +28,10 @@ def _svg_markup(box: HtmlElement) -> str:
 
 
 @pytest.mark.parametrize("tone", TONES)
-def test_callout_puts_its_tone_classes_on_the_box(tone: str) -> None:
+def test_callout_names_its_tone_on_the_box(tone: str) -> None:
     box = _box(f'<c-callout tone="{tone}">Body</c-callout>')
 
-    assert box.get("class").split()[:2] == ["callout", f"callout-{tone}"]
+    assert box.get("data-tone") == tone
 
 
 @pytest.mark.parametrize("tone", TONES)
@@ -49,7 +49,7 @@ def test_callout_renders_as_info_for_an_unknown_or_missing_tone(attrs: str) -> N
     box = _box(f"<c-callout {attrs}>Body</c-callout>")
     info = _box('<c-callout tone="info">Body</c-callout>')
 
-    assert box.get("class").split()[:2] == ["callout", "callout-info"]
+    assert box.get("data-tone") == "info"
     assert _svg_markup(box) == _svg_markup(info)
     assert box.get("role") is None
 
@@ -90,12 +90,7 @@ def test_callout_puts_a_passed_class_in_the_boxs_one_class_attribute() -> None:
         '<c-callout tone="warning" class="mx-auto max-w-reading">Body</c-callout>'
     )
 
-    assert box.get("class").split() == [
-        "callout",
-        "callout-warning",
-        "mx-auto",
-        "max-w-reading",
-    ]
+    assert {"mx-auto", "max-w-reading"} <= set(box.get("class").split())
 
 
 def test_callout_puts_id_and_data_testid_on_the_box() -> None:

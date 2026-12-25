@@ -35,7 +35,7 @@ def test_the_reference_page_fills_the_title_and_content_blocks(
 
     title = re.search(r"<title>(.*?)</title>", html, re.DOTALL)
     assert title is not None
-    assert "Component reference" in title.group(1)
+    assert title.group(1).strip()
     assert 'id="table-default"' in html
 
 

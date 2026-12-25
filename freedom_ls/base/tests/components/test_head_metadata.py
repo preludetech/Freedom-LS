@@ -15,8 +15,6 @@ import pytest
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 
-GENERIC_DESCRIPTION = "Learning management system"
-
 
 def _render(
     path: str = "/", query: dict[str, str] | None = None, **context: str
@@ -88,8 +86,12 @@ def test_descriptions_use_the_view_supplied_meta_description(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_og_description_falls_back_to_the_generic_default(mock_site_context):
-    assert _meta_property(_render(), "og:description") == GENERIC_DESCRIPTION
+def test_both_descriptions_fall_back_to_the_same_default(mock_site_context):
+    body = _render()
+
+    default = _meta_name(body, "description")
+    assert default
+    assert _meta_property(body, "og:description") == default
 
 
 @pytest.mark.django_db

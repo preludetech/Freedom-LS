@@ -13,7 +13,7 @@ tone is "success" or "error". The slot is the optional line under the heading; w
 slot nothing is drawn. The icon is decorative: the heading says the outcome.
 {% endcomment %}
 
-<div class="flex flex-col items-center gap-2 text-center {{ class }}" {{ attrs }}>
+<div class="flex flex-col items-center gap-2 text-center {{ class }}" data-tone="{% if tone == "error" %}error{% else %}success{% endif %}" {{ attrs }}>
     {% if tone == "error" %}
         <c-icon :name="icon" class="size-16 text-error" />
     {% else %}

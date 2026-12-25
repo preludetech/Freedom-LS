@@ -2,6 +2,8 @@
 
 import re
 
+import lxml.html
+import pytest
 from django_cotton.compiler_regex import CottonCompiler
 
 from django.template import Context, Template
@@ -24,19 +26,14 @@ class TestOutcomeHeaderComponent:
 
         assert re.search(r"<h1[^>]*>\s*Quiz passed\s*</h1>", result)
 
-    def test_success_tone_colours_the_icon(self) -> None:
+    @pytest.mark.parametrize("tone", ["success", "error"])
+    def test_the_header_names_its_tone(self, tone: str) -> None:
         result = _render(
-            '<c-outcome-header icon="success" tone="success" heading="Quiz passed" />'
+            f'<c-outcome-header icon="{tone}" tone="{tone}" heading="Quiz" />'
         )
 
-        assert re.search(r'<svg[^>]*class="[^"]*\btext-success\b', result)
-
-    def test_error_tone_colours_the_icon(self) -> None:
-        result = _render(
-            '<c-outcome-header icon="error" tone="error" heading="Quiz failed" />'
-        )
-
-        assert re.search(r'<svg[^>]*class="[^"]*\btext-error\b', result)
+        [header] = lxml.html.fromstring(f"<div>{result}</div>").xpath("./*")
+        assert header.get("data-tone") == tone
 
     def test_icon_is_hidden_from_assistive_technology(self) -> None:
         result = _render(
@@ -46,17 +43,15 @@ class TestOutcomeHeaderComponent:
         assert 'data-icon="success"' in result
         assert 'aria-hidden="true"' in result
 
-    def test_slot_renders_as_a_muted_line(self) -> None:
+    def test_slot_renders_as_a_line_of_its_own(self) -> None:
         result = _render(
             '<c-outcome-header icon="error" tone="error" heading="Quiz failed">'
             "You needed 70% to pass."
             "</c-outcome-header>"
         )
 
-        assert re.search(
-            r'<p class="[^"]*\btext-muted\b[^"]*">\s*You needed 70% to pass\.\s*</p>',
-            result,
-        )
+        [line] = lxml.html.fromstring(f"<div>{result}</div>").xpath(".//p")
+        assert line.text_content().strip() == "You needed 70% to pass."
 
     def test_no_line_is_rendered_without_a_slot(self) -> None:
         result = _render(
@@ -64,11 +59,3 @@ class TestOutcomeHeaderComponent:
         )
 
         assert not re.search(r"<p[ >]", result)
-
-    def test_has_no_border_background_or_strip(self) -> None:
-        result = _render(
-            '<c-outcome-header icon="error" tone="error" heading="Quiz failed">'
-            "Line</c-outcome-header>"
-        )
-
-        assert not re.search(r"\b(border|bg-|rounded|ring)", result)

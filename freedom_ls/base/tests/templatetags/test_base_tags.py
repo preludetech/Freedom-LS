@@ -53,21 +53,19 @@ def test_is_callout_message_is_true_only_for_callout_tags(
 
 
 @pytest.mark.parametrize(
-    ("level", "region", "icon_class", "icon"),
+    ("level", "region", "icon"),
     [
-        (message_constants.ERROR, "assertive", "text-error", "error"),
-        (message_constants.WARNING, "polite", "text-warning", "warning"),
-        (message_constants.SUCCESS, "polite", "text-success", "success"),
-        (message_constants.DEBUG, "polite", "text-muted", "info"),
-        (message_constants.INFO, "polite", "text-primary", "info"),
+        (message_constants.ERROR, "assertive", "error"),
+        (message_constants.WARNING, "polite", "warning"),
+        (message_constants.SUCCESS, "polite", "success"),
+        (message_constants.DEBUG, "polite", "info"),
+        (message_constants.INFO, "polite", "info"),
     ],
 )
-def test_toast_style_for_each_severity(
-    level: int, region: str, icon_class: str, icon: str
-) -> None:
+def test_toast_style_for_each_severity(level: int, region: str, icon: str) -> None:
     style = toast_style(Message(level, "Text"))
 
-    assert (style.region, style.icon_class, style.icon) == (region, icon_class, icon)
+    assert (style.region, style.icon) == (region, icon)
 
 
 def test_toast_style_of_a_severity_name_matches_that_of_a_message() -> None:

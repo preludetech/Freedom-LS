@@ -93,7 +93,7 @@
     {% pagination_suffix sort_by=sort_by sort_order=sort_order search_query=search_query extra_params=extra_params as suffix %}
 
     {# Mobile pagination: Previous / Page X of Y / Next #}
-    <div class="flex sm:hidden items-center gap-2 {{ class }}">
+    <div class="flex sm:hidden items-center gap-2 {{ class }}" data-testid="pagination-phone">
         {% if page_obj.has_previous %}
             <c-button variant="secondary" size="small" icon_left="previous"
                       href="?{{ page_param_name }}={{ page_obj.previous_page_number }}{{ suffix }}"
@@ -124,7 +124,8 @@
         <span class="text-sm text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
         <div class="flex flex-wrap gap-2">
             {% if page_obj.has_previous %}
-                <a href="?{{ page_param_name }}=1{{ suffix }}"
+                <a data-direction="first"
+                   href="?{{ page_param_name }}=1{{ suffix }}"
                    hx-get="{{ base_url }}?{{ page_param_name }}=1{{ suffix }}"
                    hx-target="#{{ table_id }}"
                    hx-swap="outerHTML"
@@ -170,7 +171,8 @@
                    class="btn btn-secondary btn-sm">
                     Next
                 </a>
-                <a href="?{{ page_param_name }}={{ page_obj.paginator.num_pages }}{{ suffix }}"
+                <a data-direction="last"
+                   href="?{{ page_param_name }}={{ page_obj.paginator.num_pages }}{{ suffix }}"
                    hx-get="{{ base_url }}?{{ page_param_name }}={{ page_obj.paginator.num_pages }}{{ suffix }}"
                    hx-target="#{{ table_id }}"
                    hx-swap="outerHTML"

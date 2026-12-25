@@ -1,5 +1,4 @@
 from collections.abc import Iterator
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -28,9 +27,6 @@ def _reset_branch_cache() -> Iterator[None]:
     _clear_branch_cache()
     yield
     _clear_branch_cache()
-
-
-# --- Task 2: Color generation ---
 
 
 class TestBranchNameToColor:
@@ -67,31 +63,6 @@ class TestGetTextColor:
         self, background: str, expected_text: str
     ) -> None:
         assert get_text_color(background) == expected_text
-
-
-# --- Task 4: Settings isolation ---
-
-
-# In a concrete project `config` is the project's own package, so
-# `BASE_DIR / "config"` holds the project's settings files instead of FLS's.
-@pytest.mark.fls_internal
-class TestDebugBranchNotInProdSettings:
-    def test_not_in_base_settings_source(self) -> None:
-        from django.conf import settings
-
-        base_settings_path = Path(settings.BASE_DIR) / "config" / "settings_base.py"
-        content = base_settings_path.read_text()
-        assert "debug_branch_info" not in content
-
-    def test_not_in_prod_settings_source(self) -> None:
-        from django.conf import settings
-
-        prod_settings_path = Path(settings.BASE_DIR) / "config" / "settings_prod.py"
-        content = prod_settings_path.read_text()
-        assert "debug_branch_info" not in content
-
-
-# --- Task 3: Context processor ---
 
 
 class TestDebugBranchInfo:

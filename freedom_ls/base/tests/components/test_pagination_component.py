@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import lxml.html
 from django_cotton.compiler_regex import CottonCompiler
+from lxml.html import HtmlElement
 
 from django.core.paginator import Paginator
 from django.template import Context, Template
@@ -33,9 +35,7 @@ _BASE = (
 class TestPaginationComponent:
     def test_renders_nothing_when_only_one_page(self) -> None:
         result = _render(_BASE.format(extras=""), page_obj=_page(1, 1))
-        # No pagination links should render
-        assert "?page=" not in result
-        assert "Next" not in result
+        assert result.strip() == ""
 
     def test_renders_numbered_links_for_multiple_pages(self) -> None:
         result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
@@ -93,12 +93,9 @@ class TestPaginationComponent:
 
     def test_renders_first_and_last_links_when_paginator_has_many_pages(self) -> None:
         result = _render(_BASE.format(extras=""), page_obj=_page(5, 10))
-        # First page link
-        assert "?page=1" in result
-        # Last page link
-        assert "?page=10" in result
-        assert "First" in result
-        assert "Last" in result
+        root = lxml.html.fromstring(f"<div>{result}</div>")
+        assert root.xpath(".//a[@data-direction='first']/@href") == ["?page=1"]
+        assert root.xpath(".//a[@data-direction='last']/@href") == ["?page=10"]
 
     def test_links_do_not_push_the_url_by_default(self) -> None:
         result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
@@ -131,24 +128,26 @@ class TestPaginationComponent:
         assert "other=1" in result
 
 
-def test_phone_previous_and_next_are_small_icon_buttons_sized_to_their_labels() -> None:
-    """On a phone the pager is two small buttons around the page count, never
-    a full-width row."""
-    result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
+def _phone_pager(result: str) -> HtmlElement:
+    [pager] = lxml.html.fromstring(f"<div>{result}</div>").xpath(
+        ".//*[@data-testid='pagination-phone']"
+    )
+    return pager
 
-    phone_block = result.split("sm:hidden", 1)[1].split("hidden sm:flex", 1)[0]
 
-    assert "w-full" not in phone_block
-    assert "justify-between" not in phone_block
-    assert phone_block.count("btn-sm") == 2
-    assert 'data-icon="previous"' in phone_block
-    assert 'data-icon="next"' in phone_block
+def _phone_control(pager: HtmlElement, direction: str) -> HtmlElement:
+    [control] = pager.xpath(f"./*[.//*[@data-icon='{direction}']]")
+    return control
+
+
+def test_the_phone_pager_links_previous_and_next() -> None:
+    pager = _phone_pager(_render(_BASE.format(extras=""), page_obj=_page(2, 3)))
+
+    assert _phone_control(pager, "previous").get("href") == "?page=1"
+    assert _phone_control(pager, "next").get("href") == "?page=3"
 
 
 def test_phone_pager_on_the_last_page_shows_next_disabled_not_missing() -> None:
-    result = _render(_BASE.format(extras=""), page_obj=_page(3, 3))
+    pager = _phone_pager(_render(_BASE.format(extras=""), page_obj=_page(3, 3)))
 
-    phone_block = result.split("sm:hidden", 1)[1].split("hidden sm:flex", 1)[0]
-
-    assert "Next" in phone_block
-    assert "disabled" in phone_block
+    assert _phone_control(pager, "next").get("disabled") is not None

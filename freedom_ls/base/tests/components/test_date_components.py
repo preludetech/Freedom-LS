@@ -3,6 +3,7 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+import lxml.html
 from django_cotton.compiler_regex import CottonCompiler
 
 from django.template import Context, Template
@@ -50,16 +51,16 @@ def test_date_without_a_value_renders_a_dash() -> None:
     assert _render('<c-date :value="when" />', when=None).strip() == "-"
 
 
-def test_datetime_splits_date_and_time_so_a_narrow_cell_wraps_between_them() -> None:
+def test_datetime_splits_date_and_time_into_two_elements() -> None:
     instant = datetime(2026, 11, 3, 7, 37, tzinfo=JOHANNESBURG)
 
     result = _render('<c-datetime :value="when" />', when=instant)
 
-    assert 'datetime="2026-11-03T07:37:00+02:00"' in result
-    assert (
-        '<span data-local-date class="whitespace-nowrap">3 Nov 2026,</span>' in result
-    )
-    assert '<span data-local-time class="whitespace-nowrap">07:37 SAST</span>' in result
+    [time] = lxml.html.fromstring(f"<div>{result}</div>").xpath(".//time")
+    assert time.get("datetime") == "2026-11-03T07:37:00+02:00"
+    [local_date] = time.xpath("./*[@data-local-date]")
+    [local_time] = time.xpath("./*[@data-local-time]")
+    assert (local_date.text, local_time.text) == ("3 Nov 2026,", "07:37 SAST")
 
 
 def test_datetime_is_rewritten_into_the_viewers_zone_by_the_browser() -> None:

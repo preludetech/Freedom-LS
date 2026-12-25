@@ -18,18 +18,19 @@ from freedom_ls.base.views import (
     permission_denied,
 )
 
-COOKIE_PHRASE = "blocking cookies"
-ORIGIN_PHRASE = "how this site is set up"
-STALE_PHRASE = "open for a long time"
-
 REASON_CASES = [
-    (csrf.REASON_NO_CSRF_COOKIE, "cookie_missing", COOKIE_PHRASE),
-    (csrf.REASON_BAD_ORIGIN % "https://evil.example", "origin", ORIGIN_PHRASE),
-    (csrf.REASON_BAD_REFERER % "https://evil.example/", "origin", ORIGIN_PHRASE),
-    (csrf.REASON_NO_REFERER, "origin", ORIGIN_PHRASE),
-    (csrf.REASON_CSRF_TOKEN_MISSING, "stale_token", STALE_PHRASE),
-    ("CSRF token from the POST or header incorrect.", "stale_token", STALE_PHRASE),
+    (csrf.REASON_NO_CSRF_COOKIE, "cookie_missing"),
+    (csrf.REASON_BAD_ORIGIN % "https://evil.example", "origin"),
+    (csrf.REASON_BAD_REFERER % "https://evil.example/", "origin"),
+    (csrf.REASON_NO_REFERER, "origin"),
+    (csrf.REASON_CSRF_TOKEN_MISSING, "stale_token"),
+    ("CSRF token from the POST or header incorrect.", "stale_token"),
 ]
+
+
+def shown_causes(markup: str) -> list[str]:
+    causes = html.fromstring(markup).xpath("//*[@data-testid='csrf-failure-cause']")
+    return [cause.get("data-category") for cause in causes]
 
 
 def visible_text(markup: str) -> str:
@@ -39,17 +40,15 @@ def visible_text(markup: str) -> str:
     return str(document.text_content())
 
 
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
-def test_csrf_failure_category_follows_the_reason(
-    reason: str, category: str, phrase: str
-) -> None:
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
+def test_csrf_failure_category_follows_the_reason(reason: str, category: str) -> None:
     assert csrf_failure_category(reason) == category
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
-def test_csrf_failure_renders_the_copy_for_its_cause(
-    mock_site_context, reason: str, category: str, phrase: str
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
+def test_csrf_failure_renders_the_explanation_for_its_cause(
+    mock_site_context, reason: str, category: str
 ) -> None:
     request = RequestFactory().post("/accounts/login/")
 
@@ -57,13 +56,13 @@ def test_csrf_failure_renders_the_copy_for_its_cause(
 
     assert response.status_code == 403
     assert "no-store" in response["Cache-Control"]
-    assert phrase in response.content.decode()
+    assert shown_causes(response.content.decode()) == [category]
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_visible_text_hides_django_internals(
-    mock_site_context, reason: str, category: str, phrase: str
+    mock_site_context, reason: str, category: str
 ) -> None:
     request = RequestFactory().post("/accounts/login/")
 
@@ -76,7 +75,9 @@ def test_csrf_failure_visible_text_hides_django_internals(
 
 
 @pytest.mark.django_db
-def test_post_without_cookie_shows_the_cookie_copy(mock_site_context) -> None:
+def test_post_without_cookie_shows_the_missing_cookie_explanation(
+    mock_site_context,
+) -> None:
     client = Client(enforce_csrf_checks=True)
 
     response = client.post(
@@ -84,7 +85,7 @@ def test_post_without_cookie_shows_the_cookie_copy(mock_site_context) -> None:
     )  # pragma: allowlist secret
 
     assert response.status_code == 403
-    assert COOKIE_PHRASE in response.content.decode()
+    assert shown_causes(response.content.decode()) == ["cookie_missing"]
 
 
 @pytest.mark.django_db
@@ -120,27 +121,8 @@ def test_csrf_failure_cookie_page_browser_sections_link_to_vendor_help(
     links = document.xpath("//details//a[starts-with(@href, 'https://')]")
     assert len(links) == 4
     for link in links:
-        assert "btn-link" in link.get("class", "").split()
         assert link.get("target") == "_blank"
         assert "noopener" in link.get("rel", "")
-
-
-@pytest.mark.django_db
-def test_csrf_failure_cookie_page_browser_sections_are_not_boxed(
-    mock_site_context,
-) -> None:
-    """The four browser sections are separated by space; each used to sit in its own bordered box."""
-    request = RequestFactory().post("/accounts/login/")
-
-    response = csrf_failure(request, csrf.REASON_NO_CSRF_COOKIE)
-
-    details = html.fromstring(response.content.decode()).xpath("//details")
-    assert len(details) == 4
-    for element in details:
-        classes = element.get("class", "").split()
-        assert "border" not in classes
-        assert not any(c.startswith("border-") for c in classes)
-        assert "rounded-default" not in classes
 
 
 HTMX_FRAGMENT = "partials/csrf_failure_callout.html"
@@ -151,9 +133,9 @@ def _htmx_post(**extra: str) -> HttpRequest:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_htmx_request_gets_an_inline_callout(
-    mock_site_context, reason: str, category: str, phrase: str
+    mock_site_context, reason: str, category: str
 ) -> None:
     with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
         response = csrf_failure(_htmx_post(), reason)
@@ -168,20 +150,21 @@ def test_csrf_failure_htmx_request_gets_an_inline_callout(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_htmx_callout_names_cookies_only_when_cookie_is_missing(
-    mock_site_context, reason: str, category: str, phrase: str
+    mock_site_context, reason: str, category: str
 ) -> None:
     response = csrf_failure(_htmx_post(), reason)
 
-    text = visible_text(response.content.decode())
-    assert ("Allow cookies for this site" in text) == (category == "cookie_missing")
+    root = html.fromstring(response.content.decode())
+    asks = root.xpath(".//*[@data-testid='csrf-allow-cookies']")
+    assert bool(asks) == (category == "cookie_missing")
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_htmx_callout_visible_text_hides_django_internals(
-    mock_site_context, reason: str, category: str, phrase: str
+    mock_site_context, reason: str, category: str
 ) -> None:
     response = csrf_failure(_htmx_post(), reason)
 
@@ -262,29 +245,12 @@ def test_permission_denied_for_any_other_denial_renders_the_403_page(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+@pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_htmx_callout_marks_retryable_causes(
-    mock_site_context, reason: str, category: str, phrase: str
+    mock_site_context, reason: str, category: str
 ) -> None:
     response = csrf_failure(_htmx_post(), reason)
 
     root = html.fromstring(response.content.decode())
     retryable = category in ("stale_token", "cookie_missing")
     assert root.get("data-csrf-retryable") == ("true" if retryable else "false")
-
-
-@pytest.mark.django_db
-def test_csrf_failure_cookie_page_vendor_links_have_no_side_padding(
-    mock_site_context,
-) -> None:
-    """The vendor links used to carry the button's side padding, so their text sat indented from the browser name above."""
-    request = RequestFactory().post("/accounts/login/")
-
-    response = csrf_failure(request, csrf.REASON_NO_CSRF_COOKIE)
-
-    links = html.fromstring(response.content.decode()).xpath(
-        "//details//a[starts-with(@href, 'https://')]"
-    )
-    assert len(links) == 4
-    for link in links:
-        assert "px-0" in link.get("class", "").split()

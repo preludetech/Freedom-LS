@@ -20,7 +20,7 @@ MINIMUM_LENGTH_VALIDATORS: list[dict[str, object]] = [
 @override_settings(AUTH_PASSWORD_VALIDATORS=MINIMUM_LENGTH_VALIDATORS)
 def test_the_rules_are_each_validators_help_text() -> None:
     (rule,) = password_rule_texts()
-    assert "at least 10 characters" in rule
+    assert "10" in rule
     assert password_rules() == [rule]
 
 

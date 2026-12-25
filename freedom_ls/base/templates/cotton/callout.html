@@ -22,7 +22,7 @@ callout puts its bullets level with the title text. Course content uses
 {% endcomment %}
 
 {% partialdef callout-box %}
-<div class="callout callout-{{ known_tone }}{% if class %} {{ class }}{% endif %}"{% if role %} role="{{ role }}"{% elif known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
+<div class="callout callout-{{ known_tone }}{% if class %} {{ class }}{% endif %}" data-tone="{{ known_tone }}"{% if role %} role="{{ role }}"{% elif known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
     <div class="flex items-start gap-3">
         <c-icon :name="known_tone" class="callout-icon size-5 shrink-0" />
         <div class="min-w-0 grow space-y-3">
