@@ -44,8 +44,8 @@ instance pages that puts each action here:
 | The selection bar of the Learners list and of a cohort's Learners tab | Extend deadlines, after the actions that came before it, so under More where the bar is full |
 | A learner's Settings tab | One panel, Account (Resend setup email, Change email, Deactivate / Reactivate): the actions with no home of their own |
 | A learner's Account card | Change email, only while the account is not set up. The email under the name in the page header has no button |
-| The Organisation settings page | Two tabs. Profile: Name (the name field, Save in the card footer), Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) and Registration rules (a checkbox, Save registration rules in the card footer), the switch for the organisation's registration rules, contributed by `hr_attributes` |
-| A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
+| The Organisation settings page | Two tabs. Profile: Name (the name field, Save in the card footer), Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as inherited-setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) and Registration rules (a checkbox, Save registration rules in the card footer), the switch for the organisation's registration rules, contributed by `hr_attributes` |
+| A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as inherited-setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
 | A cohort's Courses panel | Messaging settings on each registration's row: that registration's own override |
 
 Two buttons are exceptions to the rule in `Skill(panel-framework:defining-a-panel)` that an empty
@@ -63,8 +63,13 @@ another", which would leave the empty state showing behind it.
   learner reads never carries one.
 - A dialog says who the change reaches: Edit deadlines reaches learners who join the cohort later,
   Extend for cohort does not.
-- Set deadline and Edit deadlines use the inheritance rows under "Settings pages": the default and
-  its source, then a control whose first choice is "Use default".
+- Set deadline and Edit deadlines show "Inherited from <place>: <value>" and a control whose first
+  choice is "Inherit". "Fixed date" shows a date and a time, "Days after registration" a day count
+  and a time, "Inherit" and "No deadline" nothing; a time limit never has a time. Each Edit
+  deadlines row follows its own choice.
+- Extend deadline shows one input, days or a new date, as the educator chooses; the whole course
+  takes days only.
+- A hidden input is neither validated nor saved, by the server or the browser.
 - Extend and Revoke show the deadline now and after the change. Every time names its zone.
 - A submit the service refuses keeps the dialog open with what was typed and the message above
   the form. A submit against a state that has since changed replaces it with "The deadlines changed
@@ -75,10 +80,12 @@ another", which would leave the empty state showing behind it.
 - A settings page that holds different kinds of thing gives each kind its own tab: what a record
   shows about itself (name, logos, bio) on one tab, how it behaves (messaging and other
   configuration) on another.
-- A setting that inherits from a level above is one row of three lines: its label, `Default:
-  <value> (<source>)`, and `Current setting:` with a control whose choices are "Use default" and
-  the values themselves. The control always shows the stored state. There is no Override or Use
-  default button, and no paragraph explaining the setting.
+- A setting that inherits from a level above is one row: its label, "Inherited from <place>:
+  <value>", and "Current setting" with a control whose choices are "Inherit" and the values
+  themselves, or "Inherit" and a way to choose them, whose inputs show only while it is chosen. The
+  place is a kind ("the site", "the cohort"), never a record's name; only contexts that disagree are
+  listed by name, one line each under "Inherited:". The control always shows the stored state. There
+  is no Override or Inherit button, and no paragraph explaining the setting.
 
 ## Learner Courses tab
 
@@ -457,13 +464,16 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - A cohort's Courses tab has a Deadlines column reading "Course default" or "N set for this cohort",
   with Edit deadlines and Extend for cohort; for a viewer without `view_deadlines` the column is
   absent, header included.
-- The Edit deadlines dialog has an Item, Default and Current setting header above its rows from 768
-  up, and stacked fields on a phone.
+- The Edit deadlines dialog has an Item, Inherited value and Current setting header above its rows
+  from 768 up, and stacked fields on a phone.
+- A deadline dialog shows only the inputs its chosen option uses: none under "Inherit" or "No
+  deadline", and in Extend deadline either the days or the new date.
 - Every deadline, pause, granted and revoked time names the site's zone, never UTC unless that is
   the site's zone. Every other date-time, and every date of something that happened, reads in the
   viewer's zone, with no zone named, so one event shows the same day everywhere on a page.
 - On a learner or cohort page, Edit follows the name in the header on every tab, and the Settings
   tab has no Name panel.
-- An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
-  "Current setting" control, with no Override button and no explanatory paragraph.
+- An inheritable setting reads as its label, an "Inherited from <place>: <value>" line (or
+  "Inherited:" over one line per context) and a "Current setting" control, with no Override button
+  and no explanatory paragraph. The roles checkboxes are hidden under "Inherit".
 - A settings page mixing identity and behaviour shows them on separate tabs.
