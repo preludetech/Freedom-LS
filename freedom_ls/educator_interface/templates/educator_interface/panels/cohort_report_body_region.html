@@ -15,17 +15,17 @@ question_detail_note (what to show in their place when they may not).
 {% block loaded_body %}
     <div class="space-y-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-muted">Figures as of <c-datetime :value="data.generated_at" /></p>
+            <p class="text-sm text-muted" data-testid="figures-as-of">Figures as of <c-datetime :value="data.generated_at" /></p>
             <c-panel-button-header type="button" variant="ghost" hx-get="{{ refresh_url }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">Refresh</c-panel-button-header>
         </div>
 
         <section aria-labelledby="report-glance-title" class="space-y-3">
             <c-panel-heading id="report-glance-title">Cohort at a glance</c-panel-heading>
             <c-panel-stat-row variant="inline">
-                <c-panel-stat-tile variant="inline" label="Learners in cohort" :value="data.cohort_size" />
-                <c-panel-stat-tile variant="inline" label="Median completion" value="{{ data.median_completion }}%" />
-                <c-panel-stat-tile variant="inline" label="Not started" :value="data.not_started_count" />
-                <c-panel-stat-tile variant="inline" label="Completed everything" :value="data.complete_count" />
+                <c-panel-stat-tile variant="inline" data-testid="glance-cohort-size" label="Learners in cohort" :value="data.cohort_size" />
+                <c-panel-stat-tile variant="inline" data-testid="glance-median-completion" label="Median completion" value="{{ data.median_completion }}%" />
+                <c-panel-stat-tile variant="inline" data-testid="glance-not-started" label="Not started" :value="data.not_started_count" />
+                <c-panel-stat-tile variant="inline" data-testid="glance-complete" label="Completed everything" :value="data.complete_count" />
             </c-panel-stat-row>
         </section>
 
@@ -53,7 +53,7 @@ question_detail_note (what to show in their place when they may not).
             {% for section in data.courses %}
                 <section aria-labelledby="report-course-{{ forloop.counter }}-title" class="space-y-3">
                     <c-panel-heading tag="h4" id="report-course-{{ forloop.counter }}-title">{{ section.title }}{% if section.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-panel-heading>
-                    {% if section.retired_at %}<p class="text-sm text-muted">Progress as of <c-date :value="section.retired_at" /></p>{% endif %}
+                    {% if section.retired_at %}<p class="text-sm text-muted" data-testid="progress-as-of">Progress as of <c-date :value="section.retired_at" /></p>{% endif %}
                     {% if not section.is_active %}<p class="mb-2 text-sm text-muted">(inactive registration)</p>{% endif %}
                     {% if not section.learner_rows %}
                         <c-panel-empty-state message="This cohort has no learners." />
@@ -78,15 +78,15 @@ question_detail_note (what to show in their place when they may not).
                                 {% for row in table.rows %}
                                     {% resolve_url_path_template row 'educator_interface:interface' 'learners/{learner_id}' as learner_url %}
                                     <tr>
-                                        <th scope="row" class="min-w-64 bg-surface text-left whitespace-nowrap sm:sticky sm:left-0">{% learner_avatar avatars row.learner_id as avatar %}<c-panel-person-link :name="row.full_name" :user_id="avatar.user_id" :picture_url="avatar.picture_url" :href="learner_url" />{% if row.restarted %} <c-panel-status-badge label="Staff restart" />{% endif %}</th>
+                                        <th scope="row" class="min-w-64 bg-surface text-left whitespace-nowrap sm:sticky sm:left-0">{% learner_avatar avatars row.learner_id as avatar %}<c-panel-person-link :name="row.full_name" :user_id="avatar.user_id" :picture_url="avatar.picture_url" :href="learner_url" />{% if row.restarted %} <c-panel-status-badge label="Staff restart" data-testid="staff-restart-badge" />{% endif %}</th>
                                         {% if not table.continued %}
                                             <td class="whitespace-nowrap">
                                                 {% progress_status_badge row.completion_percentage row.has_any_progress as status_badge %}
-                                                <c-panel-status-badge :badge="status_badge" />
+                                                <c-panel-status-badge :badge="status_badge" data-testid="progress-status" />
                                             </td>
                                             <td class="min-w-40">
                                                 <c-panel-progress-bar :percentage="row.completion_percentage" label="{{ row.full_name }} completion" />
-                                                <span class="text-xs text-muted">{{ row.completed_item_count }} of {{ row.total_item_count }} item{{ row.total_item_count|pluralize }}</span>
+                                                <span class="text-xs text-muted" data-testid="items-count">{{ row.completed_item_count }} of {{ row.total_item_count }} item{{ row.total_item_count|pluralize }}</span>
                                             </td>
                                             <td>{% if row.last_completed_title %}{{ row.last_completed_title }}{% if row.last_completed_retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}{% else %}—{% endif %}</td>
                                             <td class="whitespace-nowrap">{% if row.last_completed_at %}<c-date :value="row.last_completed_at" />{% else %}—{% endif %}</td>
@@ -98,7 +98,7 @@ question_detail_note (what to show in their place when they may not).
                                                 {% else %}
                                                     <span class="tabular-nums">{% if result.latest_percentage is not None %}{{ result.latest_percentage }}%{% elif result.latest_score is not None and result.latest_max_score is not None %}{{ result.latest_score }}/{{ result.latest_max_score }}{% endif %}</span>
                                                     {% if result.passed is not None %}{% passed_badge result.passed as verdict %}<c-panel-status-badge :badge="verdict" />{% endif %}
-                                                    {% if result.moderated %}<c-panel-status-badge label="Moderated" />{% if result.latest_score is not None and result.latest_max_score is not None and result.system_score is not None and result.system_max_score is not None %} <span class="text-xs text-muted tabular-nums">{{ result.latest_score }}/{{ result.latest_max_score }} (system {{ result.system_score }}/{{ result.system_max_score }})</span>{% endif %}{% endif %}
+                                                    {% if result.moderated %}<c-panel-status-badge label="Moderated" data-testid="moderated-badge" />{% if result.latest_score is not None and result.latest_max_score is not None and result.system_score is not None and result.system_max_score is not None %} <span class="text-xs text-muted tabular-nums" data-testid="system-score">{{ result.latest_score }}/{{ result.latest_max_score }} (system {{ result.system_score }}/{{ result.system_max_score }})</span>{% endif %}{% endif %}
                                                     <span class="text-muted">×{{ result.attempt_count }}</span>
                                                 {% endif %}
                                             </td>
@@ -111,7 +111,7 @@ question_detail_note (what to show in their place when they may not).
                             {% endif %}
                         {% endfor %}
                         {% if section.quizzes %}
-                            <p class="mt-2 text-xs text-muted">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</p>
+                            <p class="mt-2 text-xs text-muted" data-testid="quiz-footnote">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</p>
                         {% endif %}
                     {% endif %}
                 </section>
@@ -149,7 +149,7 @@ question_detail_note (what to show in their place when they may not).
                                     {% partialdef distractor-chips inline %}<div class="flex flex-wrap gap-1">{% for text, count, retired in question.distractors %}<c-chip variant="error" size="xs" class="whitespace-normal text-left">{{ text }}{% if retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %} ×{{ count }}</c-chip>{% endfor %}</div>{% endpartialdef %}
                                 </td>
                                 <td>
-                                    {% partialdef wrong-figure inline %}{% if question.show_percentage %}{{ question.wrong_percentage }}% of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% else %}{{ question.wrong_count }} of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% endif %}{% endpartialdef %}
+                                    {% partialdef wrong-figure inline %}<span data-testid="wrong-figure">{% if question.show_percentage %}{{ question.wrong_percentage }}% of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% else %}{{ question.wrong_count }} of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% endif %}</span>{% endpartialdef %}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -167,7 +167,7 @@ question_detail_note (what to show in their place when they may not).
                     {% include "reports/partials/cap_disclosure.html" with shown=card.block.shown total=card.block.total noun="questions with at least one incorrect answer" %}
                 </section>
             {% empty %}
-                <c-panel-empty-state message="No quiz in this report has any incorrect answers to analyse." />
+                <c-panel-empty-state message="No quiz in this report has any incorrect answers to analyse." data-testid="no-confusions" />
             {% endfor %}
             </div>
             {% else %}

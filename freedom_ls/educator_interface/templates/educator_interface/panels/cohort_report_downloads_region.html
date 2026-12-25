@@ -28,7 +28,7 @@ an error. A report generated before the cohort grew is still offered.
                 </tr>
             </c-slot>
                 {% for row in rows %}
-                    <tr>
+                    <tr data-testid="report-row" data-kind="{{ row.kind }}">
                         <td class="whitespace-nowrap">{% if row.kind == "ready" %}<span id="report-generated-{{ row.report.pk }}"><c-datetime :value="row.report.finished_at" /></span>{% else %}<c-datetime :value="row.report.requested_at" />{% endif %}
                             <span data-report-by class="block max-w-32 truncate text-muted sm:hidden">{{ row.report.requested_by.display_name|default:"the system" }}</span></td>
                         <td class="max-sm:hidden">{{ row.report.requested_by.display_name|default:"the system" }}</td>
@@ -50,6 +50,6 @@ an error. A report generated before the cohort grew is still offered.
                 {% endfor %}
         </c-panel-table>
     {% elif not over_limit_message %}
-        <c-panel-empty-state size="compact" message="No reports yet." />
+        <c-panel-empty-state size="compact" message="No reports yet." data-testid="no-reports" />
     {% endif %}
 </div>

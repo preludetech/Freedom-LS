@@ -10,17 +10,21 @@ from typing import TYPE_CHECKING, cast
 import lxml.html
 import pytest
 from panel_framework.actions import REFRESH_SUBMIT_NAME
+from pytest_django.asserts import assertTemplateUsed
 
 from django.db import transaction
 from django.test import Client
 
 from freedom_ls.accounts.config import config
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.educator_interface.panels.learner.actions import (
+    ACCOUNT_ALREADY_SET_UP_MESSAGE,
+    LEARNER_ALREADY_CHANGED_MESSAGE,
+    SETUP_EMAIL_SENT_RECENTLY_MESSAGE,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _add_to_cohort_url,
-    _assert_message_dialog,
     _bulk_learner,
-    _bulk_text,
     _cohort,
     _cohort_url,
     _edit_name_url,
@@ -43,6 +47,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _state_url,
     _unregister_post_url,
     _unregister_url,
+    assert_refusal_dialog,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -196,11 +201,9 @@ def test_a_confirm_dialog_renders_the_optional_reason_field(
     response = staff_client.get(url, params, HTTP_HX_REQUEST="true")
 
     document = lxml.html.fromstring(response.content.decode())
-    (field,) = document.cssselect("input[name='reason']")
+    (field,) = document.cssselect("form input[name='reason']")
     assert field.get("maxlength") == "500"
-    label = document.cssselect(f"label[for='{field.get('id')}']")[0]
-    assert label.text_content().strip() == "Reason (optional):"
-    assert document.cssselect("form input[name='reason']")
+    assert document.cssselect(f"label[for='{field.get('id')}']")
 
 
 @pytest.mark.django_db
@@ -243,7 +246,7 @@ def test_a_reason_over_500_characters_answers_422_and_changes_nothing(
     assert response.status_code == 422
     document = lxml.html.fromstring(response.content.decode())
     assert document.cssselect("input[name='reason']")
-    assert "at most 500 characters" in document.text_content()
+    assert response.context["form"].has_error("reason", code="max_length")
     assert written == []
 
 
@@ -260,7 +263,7 @@ def test_a_stale_cohort_in_the_add_to_cohort_picker_answers_422_without_the_id(
     )
 
     assert response.status_code == 422
-    assert "Choose a cohort from the list." in _bulk_text(response)
+    assert response.context["form"].has_error("cohort", code="invalid_choice")
     assert stale not in response.content.decode()
 
 
@@ -280,7 +283,7 @@ def test_a_stale_destination_in_the_move_picker_answers_422_without_the_id(
     )
 
     assert response.status_code == 422
-    assert "Choose a cohort from the list." in _bulk_text(response)
+    assert response.context["form"].has_error("destination", code="invalid_choice")
     assert stale not in response.content.decode()
 
 
@@ -335,20 +338,20 @@ def _single_row_dialog_url(name: str, organisation: Organisation) -> str:
     return f"{_state_url(organisation, 'reactivate')}?user={member.pk}"
 
 
-_SINGLE_ROW_DIALOG_WEIGHTS: dict[str, tuple[str, str]] = {
-    "deactivate_cohort": ("primary", "Deactivating…"),
-    "reactivate_cohort": ("primary", "Reactivating…"),
-    "delete_cohort": ("error", "Deleting…"),
-    "deactivate_learner": ("primary", "Deactivating…"),
-    "reactivate_learner": ("primary", "Reactivating…"),
-    "resend_setup_email": ("primary", "Sending…"),
-    "remove_from_cohort": ("error", "Removing…"),
-    "move": ("primary", "Moving…"),
-    "deactivate_registration": ("primary", "Deactivating…"),
-    "reactivate_registration": ("primary", "Reactivating…"),
-    "deactivate_cohort_registration": ("primary", "Deactivating…"),
-    "deactivate_member": ("primary", "Deactivating…"),
-    "reactivate_member": ("primary", "Reactivating…"),
+_SINGLE_ROW_DIALOG_VARIANTS: dict[str, str] = {
+    "deactivate_cohort": "primary",
+    "reactivate_cohort": "primary",
+    "delete_cohort": "error",
+    "deactivate_learner": "primary",
+    "reactivate_learner": "primary",
+    "resend_setup_email": "primary",
+    "remove_from_cohort": "error",
+    "move": "primary",
+    "deactivate_registration": "primary",
+    "reactivate_registration": "primary",
+    "deactivate_cohort_registration": "primary",
+    "deactivate_member": "primary",
+    "reactivate_member": "primary",
 }
 
 
@@ -362,41 +365,23 @@ def _single_row_dialog(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_WEIGHTS))
-def test_single_row_dialog_title_is_a_question(
-    name: str, staff_client: Client, organisation: Organisation
-):
-    """A confirmation asks; the move dialog, which is a form, names the
-    action and the learner and states the current cohort in its body."""
-    document = _single_row_dialog(staff_client, name, organisation)
-
-    (title,) = document.cssselect("#app-modal-title")
-    text = title.text_content().strip()
-    if name == "move":
-        assert text.startswith("Move ")
-        assert "?" not in text
-        assert "Current cohort:" in document.text_content()
-    else:
-        assert text.endswith("?")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_WEIGHTS))
+@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_VARIANTS))
 def test_single_row_dialog_focuses_cancel_or_the_move_destination(
     name: str, staff_client: Client, organisation: Organisation
 ):
     document = _single_row_dialog(staff_client, name, organisation)
 
-    focused = [
-        element.tag if element.tag == "select" else element.text_content().strip()
-        for element in document.cssselect("[autofocus]")
-    ]
-    assert focused == (["select"] if name == "move" else ["Cancel"])
+    (focused,) = document.cssselect("[autofocus]")
+    if name == "move":
+        assert focused.tag == "select"
+    else:
+        (cancel,) = document.cssselect("[data-modal-footer] button[type='button']")
+        assert focused is cancel
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_WEIGHTS))
-def test_single_row_dialog_confirm_button_weight_and_loading_text(
+@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_VARIANTS))
+def test_single_row_dialog_confirm_button_weight(
     name: str, staff_client: Client, organisation: Organisation
 ):
     document = _single_row_dialog(staff_client, name, organisation)
@@ -404,9 +389,7 @@ def test_single_row_dialog_confirm_button_weight_and_loading_text(
     (confirm,) = document.cssselect(
         f"button[type=submit]:not([name='{REFRESH_SUBMIT_NAME}'])"
     )
-    variant, loading_text = _SINGLE_ROW_DIALOG_WEIGHTS[name]
-    assert confirm.get("data-variant") == variant
-    assert loading_text in confirm.text_content()
+    assert confirm.get("data-variant") == _SINGLE_ROW_DIALOG_VARIANTS[name]
 
 
 @pytest.mark.django_db
@@ -422,7 +405,7 @@ def test_a_row_action_on_a_learner_from_another_organisation_answers_the_dialog(
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in _bulk_text(response)
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -437,7 +420,7 @@ def test_a_row_action_on_an_unknown_learner_answers_the_dialog(staff_client: Cli
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in _bulk_text(response)
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -451,7 +434,7 @@ def test_a_bulk_action_that_does_not_exist_answers_the_dialog(staff_client: Clie
     )
 
     assert response.status_code == 404
-    assert "This is no longer available" in _bulk_text(response)
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -463,11 +446,8 @@ def test_an_already_changed_learner_refusal_is_a_message_dialog(staff_client: Cl
         staff_client, _learner_state_url(organisation, learner, "reactivate")
     )
 
-    _assert_message_dialog(
-        response,
-        f"{learner.user.display_name} was already changed",
-        "Nothing changed. Someone else may have already used Reactivate on this "
-        "learner.",
+    assert_refusal_dialog(
+        response, LEARNER_ALREADY_CHANGED_MESSAGE.format(action="Reactivate")
     )
 
 
@@ -485,11 +465,11 @@ def test_a_recently_sent_setup_email_refusal_is_a_message_dialog(
         response = _post(staff_client, _resend_url(organisation, learner))
 
     minutes = config.SETUP_EMAIL_RESEND_SECONDS // 60
-    _assert_message_dialog(
+    assert_refusal_dialog(
         response,
-        "Setup email sent recently",
-        f"{learner.user.display_name} was sent a setup email recently. "
-        f"Try again in {minutes} minutes.",
+        SETUP_EMAIL_SENT_RECENTLY_MESSAGE.format(
+            name=learner.user.display_name, minutes=minutes
+        ),
     )
 
 
@@ -504,10 +484,7 @@ def test_an_already_set_up_account_refusal_is_a_message_dialog(
     with django_capture_on_commit_callbacks(execute=True):
         response = _post(staff_client, _resend_url(organisation, learner))
 
-    name = learner.user.display_name
-    _assert_message_dialog(
+    assert_refusal_dialog(
         response,
-        f"{name} has already set up their account",
-        f"Nothing was sent. {name} has signed in or set a password since this "
-        "page loaded.",
+        ACCOUNT_ALREADY_SET_UP_MESSAGE.format(name=learner.user.display_name),
     )

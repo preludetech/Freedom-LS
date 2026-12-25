@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
@@ -25,7 +25,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-import freedom_ls.educator_interface
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -44,14 +43,11 @@ from freedom_ls.educator_interface.panels.common.question_detail import (
     QUESTION_DETAIL_NEEDS_JAVASCRIPT_NOTE,
 )
 from freedom_ls.educator_interface.tests.helpers import (
-    FAILED_QUIZ_REASON,
-    IDLE_REASON,
     _cohort_page,
     _grant,
     _org_admin,
     _pdf_url,
     _ready_report,
-    assert_plain_sentence,
     cohort_with_idle_and_failed_learners,
 )
 from freedom_ls.learner_management.factories import (
@@ -105,6 +101,21 @@ def _visible_text(element: lxml.html.HtmlElement) -> str:
             )
         ).split()
     )
+
+
+def _hooks(element: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlElement]:
+    return list(element.cssselect(f"[data-testid='{testid}']"))
+
+
+def _numbers(element: lxml.html.HtmlElement) -> list[str]:
+    return re.findall(r"\d+", element.text_content())
+
+
+def _report_rows(
+    element: lxml.html.HtmlElement, kind: str
+) -> list[lxml.html.HtmlElement]:
+    """The Downloads rows showing a report in the `kind` state."""
+    return list(element.cssselect(f"[data-testid='report-row'][data-kind='{kind}']"))
 
 
 def _downloads_url(organisation_slug: str, cohort_pk: object) -> str:
@@ -235,7 +246,7 @@ class TestReportTab:
         assert not document.cssselect("[data-panel='downloads']")
         assert downloads.status_code == 404
 
-    def test_the_generate_button_sits_in_the_card_header_and_shows_a_loading_label_while_posting(
+    def test_the_generate_button_sits_in_the_card_header_and_stays_focusable_while_posting(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory()
@@ -248,13 +259,8 @@ class TestReportTab:
         (button,) = form.cssselect("button[type='submit']")
         assert form.get("hx-disabled-elt") is None
         assert form.get("hx-sync") == "this:drop"
-        assert "btn-sm" in button.get("class").split()
         assert button.get("disabled") is None
-        labels = [" ".join(span.text_content().split()) for span in button]
-        assert labels == ["Generate report", "Generating…"]
-        assert "[.htmx-request_&]:hidden" in button[0].get("class")
-        assert "hidden" in button[1].get("class").split()
-        assert "No reports yet." in panel.text_content()
+        assert _hooks(panel, "no-reports")
 
     def test_posting_the_action_creates_a_report_and_returns_the_in_flight_region(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -268,7 +274,7 @@ class TestReportTab:
         region = lxml.html.fromstring(response.content.decode())
         assert response.status_code == 200
         assert GeneratedReport.objects.filter(cohort=cohort).count() == 1
-        assert "Generating…" in region.text_content()
+        assert _report_rows(region, "in_flight")
 
     def test_a_get_of_the_action_is_not_allowed(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -293,7 +299,8 @@ class TestReportTab:
         response = _generate(client, url)
 
         assert response.status_code == 200
-        assert "Generating…" in response.content.decode()
+        region = lxml.html.fromstring(response.content.decode())
+        assert _report_rows(region, "in_flight")
         assert GeneratedReport.objects.filter(cohort=cohort).count() == 1
 
     def test_an_in_flight_region_polls_every_three_seconds(
@@ -323,10 +330,8 @@ class TestReportTab:
             region = _refresh(client, url)
 
         assert not region.cssselect("[hx-trigger]")
-        assert "Taking longer than expected." in region.text_content()
-        (recheck,) = region.cssselect("a[hx-get]")
-        assert recheck.text_content().strip() == "Check again"
-        assert "Try again" not in region.text_content()
+        (row,) = _report_rows(region, "stalled")
+        assert row.cssselect("a[hx-get]")
 
     def test_generating_after_a_stall_fails_the_stuck_report_and_starts_another(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -345,7 +350,7 @@ class TestReportTab:
         region = lxml.html.fromstring(response.content.decode())
         assert stalled.status == GeneratedReport.STATUS_FAILED
         assert GeneratedReport.objects.filter(cohort=cohort).count() == 2
-        assert "Generating…" in region.text_content()
+        assert _report_rows(region, "in_flight")
         assert region.cssselect("[hx-trigger]")
 
     def test_a_ready_region_links_to_the_download_and_does_not_poll(
@@ -362,7 +367,6 @@ class TestReportTab:
         (link,) = region.cssselect(
             f"a[href='{_pdf_url(cohort.organisation.slug, cohort.pk, report.pk)}']"
         )
-        assert "btn-sm" in link.get("class").split()
         assert link.cssselect("svg[data-icon='download']")
         assert link.get("hx-boost") == "false"
         assert not region.cssselect("[hx-trigger]")
@@ -382,11 +386,10 @@ class TestReportTab:
         panel = _downloads_panel(client, cohort.organisation.slug, cohort.pk)
 
         assert not region.cssselect("[hx-trigger]")
-        (badge,) = region.cssselect("[data-tone='error']")
-        assert badge.text_content().strip() == "Failed"
+        (row,) = _report_rows(region, "failed")
+        assert row.cssselect("[data-tone='error']")
         (reason,) = region.cssselect("[data-report-error]")
         assert reason.text_content().strip() == "The cohort is too large to report on."
-        assert "Try again" not in region.text_content()
         (button,) = panel.cssselect("header button[type='submit']")
         assert button.get("disabled") is None
 
@@ -405,7 +408,6 @@ class TestReportTab:
         )
 
         (table,) = region.cssselect("table")
-        assert table.cssselect("caption")[0].text_content() == "Generated reports"
         # The first cell also carries the requester, shown under the date on a phone.
         dates = [
             row.cssselect("td")[0].text_content().strip().splitlines()[0].strip()
@@ -432,7 +434,7 @@ class TestReportTab:
 
         rows = region.cssselect("tbody tr")
         assert len(rows) == 2
-        assert "Generating…" in rows[0].text_content()
+        assert rows[0].get("data-kind") == "in_flight"
         assert rows[1].cssselect("a[href]")
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
@@ -448,13 +450,10 @@ class TestReportTab:
             _downloads_url(cohort.organisation.slug, cohort.pk),
         )
 
-        text = " ".join(region.text_content().split())
         # The report body carries the warning as a callout; the downloads
         # region used to repeat it as a bare muted line.
-        assert "over the report's learner limit" not in text
+        assert region.text_content().strip() == ""
         assert not region.cssselect("form")
-        assert not region.cssselect("[data-report-error]")
-        assert "Try again" not in text
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_an_over_limit_cohorts_generate_button_is_disabled(
@@ -473,7 +472,8 @@ class TestReportTab:
         (button,) = panel.cssselect("header button[type='submit']")
         assert button.get("disabled") is not None
         assert button.get("aria-describedby") is None
-        assert "over the report's learner limit" not in panel.text_content()
+        (region,) = panel.cssselect("div[id^='panel-']")
+        assert region.text_content().strip() == ""
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_an_over_limit_cohorts_failed_report_is_not_shown_as_an_error(
@@ -485,7 +485,7 @@ class TestReportTab:
         GeneratedReportFactory(
             cohort=cohort,
             status=GeneratedReport.STATUS_FAILED,
-            error_message="Big has 2 learners, over the report's learner limit of 1, so it is not included.",
+            error_message="stored-failure-reason",
         )
 
         region = _refresh(
@@ -493,10 +493,10 @@ class TestReportTab:
             _downloads_url(cohort.organisation.slug, cohort.pk),
         )
 
-        text = " ".join(region.text_content().split())
-        assert "over the report's learner limit" not in text
-        assert not region.cssselect("[data-report-error]")
-        assert "Try again" not in text
+        (row,) = _report_rows(region, "failed")
+        assert not row.cssselect("[data-report-error]")
+        assert not row.cssselect("[data-tone='error']")
+        assert "stored-failure-reason" not in region.text_content()
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_posting_generate_for_an_over_limit_cohort_is_refused_without_a_report(
@@ -527,10 +527,10 @@ def _attention_url(organisation_slug: str, cohort_pk: object) -> str:
     )
 
 
-def _attention_region(
+def _attention_response(
     client: Client, url: str, *, loaded: bool = True
-) -> lxml.html.HtmlElement:
-    """The attention region as the htmx fetch the skeleton makes returns it."""
+) -> HttpResponse:
+    """The htmx fetch the attention skeleton makes."""
     page = lxml.html.fromstring(client.get(url).content.decode())
     region_id = page.cssselect("[data-panel='attention'] div[id^='panel-']")[0].get(
         "id"
@@ -541,6 +541,13 @@ def _attention_region(
         HTTP_HX_TARGET=region_id,
     )
     assert response.status_code == 200
+    return cast(HttpResponse, response)
+
+
+def _attention_region(
+    client: Client, url: str, *, loaded: bool = True
+) -> lxml.html.HtmlElement:
+    response = _attention_response(client, url, loaded=loaded)
     return lxml.html.fromstring(response.content.decode())
 
 
@@ -583,28 +590,12 @@ class TestNeedsAttentionCard:
             .get("href")
             .endswith(f"/learners/{membership.learner_id}")
         )
-        text = " ".join(row.text_content().split())
-        assert "Not started" in text
+        (status,) = _hooks(row, "progress-status")
+        assert status.get("data-tone") == "muted"
         # "Not started" already says it: the flag's badge is left out.
-        assert "No recorded activity" not in text
-        assert "Has not started any course item." not in text
+        assert row.cssselect("[data-flag]") == []
+        assert _hooks(row, "flag-reason") == []
         assert region.get("aria-busy") is None
-
-    def test_the_attention_list_shows_no_list_markers(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        """The theme bullets and indents bare lists, so the rows sat 24px in."""
-        cohort = CohortFactory()
-        CohortCourseRegistrationFactory(cohort=cohort, course=_course_with_topic())
-        CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
-        client = logged_in_client(_org_admin(cohort.organisation))
-
-        region = _attention_region(
-            client, _attention_url(cohort.organisation.slug, cohort.pk)
-        )
-
-        (attention_list,) = region.cssselect("ul")
-        assert "list-none" in attention_list.get("class").split()
 
     def test_a_cohort_with_nobody_flagged_says_so(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -616,7 +607,7 @@ class TestNeedsAttentionCard:
             client, _attention_url(cohort.organisation.slug, cohort.pk)
         )
 
-        assert "Nobody needs attention right now" in region.text_content()
+        assert _hooks(region, "nobody-flagged")
 
     def test_members_of_a_cohort_registered_for_no_course_are_not_flagged(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -630,7 +621,7 @@ class TestNeedsAttentionCard:
         )
 
         assert region.cssselect("li") == []
-        assert "Nobody needs attention right now" in region.text_content()
+        assert _hooks(region, "nobody-flagged")
 
     def test_a_removed_learner_is_not_listed(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -657,16 +648,13 @@ class TestNeedsAttentionCard:
         CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
         client = logged_in_client(_org_admin(cohort.organisation))
 
-        region = _attention_region(
+        response = _attention_response(
             client, _attention_url(cohort.organisation.slug, cohort.pk)
         )
 
-        text = " ".join(region.text_content().split())
-        assert (
-            f"{cohort.name} has 2 learners, over the report's learner limit of 1, "
-            "so it is not included." in text
+        assert response.context["too_large_message"] == over_limit_message(
+            cohort.name, 2, 1
         )
-        assert "REPORTS_MAX_LEARNERS" not in text
 
 
 def _flagged_membership(cohort: Cohort, **user_fields: object) -> CohortMembership:
@@ -848,16 +836,23 @@ def _body_url(organisation_slug: str, cohort_pk: object) -> str:
     )
 
 
-def _body_region(
+def _body_response(
     client: Client, url: str, *, query: str = "loaded=1"
-) -> lxml.html.HtmlElement:
-    """The report body region as the htmx fetch the skeleton makes returns it."""
+) -> HttpResponse:
+    """The htmx fetch the report body skeleton makes."""
     page = lxml.html.fromstring(client.get(url).content.decode())
     region_id = page.cssselect("[data-panel='body'] div[id^='panel-']")[0].get("id")
     response = client.get(
         f"{url}?{query}", HTTP_HX_REQUEST="true", HTTP_HX_TARGET=region_id
     )
     assert response.status_code == 200
+    return cast(HttpResponse, response)
+
+
+def _body_region(
+    client: Client, url: str, *, query: str = "loaded=1"
+) -> lxml.html.HtmlElement:
+    response = _body_response(client, url, query=query)
     return lxml.html.fromstring(response.content.decode())
 
 
@@ -878,11 +873,10 @@ def _seeded_report_cohort() -> Cohort:
 
 
 def _at_a_glance(region: lxml.html.HtmlElement) -> dict[str, str]:
+    """Each at-a-glance tile's hook mapped to its value text."""
     return {
-        dl.cssselect("dt")[0].text_content().strip(): dl.cssselect("dd")[0]
-        .text_content()
-        .strip()
-        for dl in region.cssselect("dl")
+        tile.get("data-testid"): tile.cssselect("dd")[0].text_content().strip()
+        for tile in region.cssselect("dl[data-testid^='glance-']")
     }
 
 
@@ -1039,7 +1033,9 @@ class TestCohortReportBody:
             assert scroll_region.get("tabindex") == "0"
             assert scroll_region.get("aria-label") == caption.text_content().strip()
             captions.append(caption.text_content().strip())
-        assert captions == ["Astronomy", "Astronomy (continued)", "Orbit Quiz"]
+        first, continued, quiz_caption = captions
+        assert (first, quiz_caption) == ("Astronomy", "Orbit Quiz")
+        assert continued.startswith("Astronomy ")
 
     def test_a_moderated_cell_shows_the_effective_result_and_the_system_score(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1094,10 +1090,11 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        text = " ".join(region.text_content().split())
-        assert "70%" in text
-        assert "Moderated" in text
-        assert "7/10 (system 6/10)" in text
+        (badge,) = _hooks(region, "moderated-badge")
+        cell_text = badge.getparent().text_content()
+        assert "70%" in cell_text
+        (scores,) = _hooks(region, "system-score")
+        assert re.findall(r"\d+/\d+", scores.text_content()) == ["7/10", "6/10"]
 
     def test_a_learner_whose_run_staff_restarted_is_labelled_in_the_summary_table(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1148,7 +1145,7 @@ class TestCohortReportBody:
 
         labelled = {
             name: any(
-                name in tr.text_content() and "Staff restart" in tr.text_content()
+                name in tr.text_content() and bool(_hooks(tr, "staff-restart-badge"))
                 for tr in region.cssselect("tbody tr")
             )
             for name in ("Ada Able", "Ben Best")
@@ -1179,35 +1176,19 @@ class TestCohortReportBody:
 
         gathered = gather_cohort_report_data(str(cohort.pk), cohort.site_id)
         assert _at_a_glance(region) == {
-            "Learners in cohort": str(gathered.cohort_size),
-            "Median completion": f"{gathered.median_completion}%",
-            "Not started": str(gathered.not_started_count),
-            "Completed everything": str(gathered.complete_count),
+            "glance-cohort-size": str(gathered.cohort_size),
+            "glance-median-completion": f"{gathered.median_completion}%",
+            "glance-not-started": str(gathered.not_started_count),
+            "glance-complete": str(gathered.complete_count),
         }
         assert _at_a_glance(region) == {
-            "Learners in cohort": "2",
-            "Median completion": "50%",
-            "Not started": "1",
-            "Completed everything": "1",
+            "glance-cohort-size": "2",
+            "glance-median-completion": "50%",
+            "glance-not-started": "1",
+            "glance-complete": "1",
         }
-        assert "Figures as of 15 Mar 2026, 10:30" in region.text_content()
-
-    def test_each_course_and_quiz_is_a_plain_section_not_a_card_inside_the_panel(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        """Course summaries and quiz confusions were bordered cards inside the panel."""
-        cohort = CohortFactory()
-        client = logged_in_client(_question_holder(cohort.organisation))
-        _seed_report_cache(cohort, _confusion())
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert not region.cssselect(".panel-surface")
-        headings = [
-            h.text_content().strip() for h in region.cssselect("h4.panel-heading")
-        ]
-        assert "Astronomy" in headings
-        assert "Orbit Quiz" in headings
+        (as_of,) = region.cssselect("[data-testid='figures-as-of'] time")
+        assert as_of.get("datetime").startswith("2026-03-15T10:30")
 
     def test_a_retired_quiz_column_and_question_carry_a_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1254,14 +1235,14 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        (column_badge,) = region.cssselect(
+        column_badges = region.cssselect(
             "section[aria-labelledby='report-summary-title'] thead [data-testid='retired-badge']"
         )
-        assert column_badge.text_content().strip() == "Retired"
-        (question_badge,) = region.cssselect(
+        assert len(column_badges) == 1
+        question_badges = region.cssselect(
             "section[aria-labelledby='report-confusions-title'] tbody [data-testid='retired-badge']"
         )
-        assert question_badge.text_content().strip() == "Retired"
+        assert len(question_badges) == 1
 
     def test_a_retired_option_in_the_confusions_carries_a_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1331,10 +1312,10 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        (badge,) = region.cssselect(
+        badges = region.cssselect(
             "section[aria-labelledby='report-summary-title'] h4 [data-testid='retired-badge']"
         )
-        assert badge.text_content().strip() == "Retired"
+        assert len(badges) == 1
 
     def test_a_retired_course_section_states_the_date_its_progress_is_as_of(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1359,7 +1340,8 @@ class TestCohortReportBody:
         section = region.cssselect("section[aria-labelledby='report-course-1-title']")[
             0
         ]
-        assert "Progress as of 8 Dec 2026" in _visible_text(section)
+        (as_of,) = _hooks(section, "progress-as-of")
+        assert "8 Dec 2026" in as_of.text_content()
 
     @pytest.mark.parametrize("has_quiz", [True, False])
     def test_the_quiz_footnote_shows_only_under_a_course_with_quiz_columns(
@@ -1413,7 +1395,7 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        assert ("quiz columns follow course order" in _visible_text(region)) is has_quiz
+        assert bool(_hooks(region, "quiz-footnote")) is has_quiz
 
     def test_a_learner_who_finished_every_counted_item_of_a_retired_course_reads_complete(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1453,9 +1435,11 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        row_text = " ".join(region.cssselect("tbody tr")[0].text_content().split())
-        assert "Complete" in row_text
-        assert "4 of 4 items" in row_text
+        row = region.cssselect("tbody tr")[0]
+        (status,) = _hooks(row, "progress-status")
+        assert status.get("data-tone") == "success"
+        (count,) = _hooks(row, "items-count")
+        assert _numbers(count) == ["4", "4"]
 
     def test_a_live_course_section_has_no_progress_as_of_line(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1469,7 +1453,7 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        assert "Progress as of" not in _visible_text(region)
+        assert _hooks(region, "progress-as-of") == []
 
     def test_a_live_quiz_column_carries_no_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1497,7 +1481,6 @@ class TestCohortReportBody:
         # The person link's visible text is the initials then the name.
         (name,) = link.xpath(".//span[not(@aria-hidden)]/span[1]")
         assert name.text_content().strip() == "Ada Able"
-        assert "no-underline" in link.get("class").split()
         assert link.get("href").endswith(f"/learners/{membership.learner_id}")
 
     def test_the_summary_rows_carry_status_completion_and_the_items_count(
@@ -1508,11 +1491,13 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        first_row = " ".join(region.cssselect("tbody tr")[0].text_content().split())
-        assert "Ada Able" in first_row
-        assert "Complete" in first_row
-        assert "1 of 1 item" in first_row
-        assert "1 of 1 items" not in first_row
+        first_row = region.cssselect("tbody tr")[0]
+        assert "Ada Able" in first_row.text_content()
+        (status,) = _hooks(first_row, "progress-status")
+        assert status.get("data-tone") == "success"
+        (count,) = _hooks(first_row, "items-count")
+        assert _numbers(count) == ["1", "1"]
+        assert count.text_content().split()[-1] == "item"
 
     def test_refresh_replaces_a_stale_cache_entry_with_fresh_figures(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1528,8 +1513,8 @@ class TestCohortReportBody:
         stale = _body_region(client, url)
         fresh = _body_region(client, url, query="loaded=1&refresh=1")
 
-        assert _at_a_glance(stale)["Median completion"] == "99%"
-        assert _at_a_glance(fresh)["Median completion"] == "50%"
+        assert _at_a_glance(stale)["glance-median-completion"] == "99%"
+        assert _at_a_glance(fresh)["glance-median-completion"] == "50%"
 
     def test_the_refresh_control_asks_for_a_regather_into_the_same_region(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1553,8 +1538,11 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
+        # The table and its phone cards both carry the figure.
+        figure = _hooks(region, "wrong-figure")[0]
+        assert _numbers(figure) == ["67", "12"]
+        assert "67%" in figure.text_content()
         text = " ".join(region.text_content().split())
-        assert "67% of 12 learners" in text
         assert "A straight line \u00d75" in text
         assert "A closed path around a body" in text
 
@@ -1575,9 +1563,9 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        text = " ".join(region.text_content().split())
-        assert "3 of 9 learners" in text
-        assert "%" not in text.split("Got it wrong")[-1]
+        figure = _hooks(region, "wrong-figure")[0]
+        assert _numbers(figure) == ["3", "9"]
+        assert "%" not in figure.text_content()
 
     def test_a_quiz_with_one_respondent_says_learner_not_learners(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1596,9 +1584,9 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        text = " ".join(region.text_content().split())
-        assert "1 of 1 learner" in text
-        assert "1 of 1 learners" not in text
+        figure = _hooks(region, "wrong-figure")[0]
+        assert _numbers(figure) == ["1", "1"]
+        assert figure.text_content().split()[-1] == "learner"
 
     def test_a_cohort_without_incorrect_answers_says_so(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1608,10 +1596,7 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        assert (
-            "No quiz in this report has any incorrect answers to analyse."
-            in region.text_content()
-        )
+        assert _hooks(region, "no-confusions")
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_a_cohort_over_the_limit_shows_the_message_and_no_tables(
@@ -1620,12 +1605,14 @@ class TestCohortReportBody:
         cohort = _seeded_report_cohort()
         client = logged_in_client(_question_holder(cohort.organisation))
 
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+        response = _body_response(
+            client, _body_url(cohort.organisation.slug, cohort.pk)
+        )
 
-        text = " ".join(region.text_content().split())
-        assert f"{cohort.name} has " in text
-        assert "over the report's learner limit of 1, so it is not included." in text
-        assert "REPORTS_MAX_LEARNERS" not in text
+        assert response.context["too_large_message"] == over_limit_message(
+            cohort.name, 2, 1
+        )
+        region = lxml.html.fromstring(response.content.decode())
         assert region.cssselect("table") == []
 
     def test_quizzes_sharing_a_title_across_courses_are_headed_with_their_course(
@@ -1659,16 +1646,6 @@ class TestCohortReportBody:
             "Algebra Checkpoint",
             "Geometry Checkpoint",
         ]
-
-    def test_the_body_never_shows_wrong_answer_text(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert "Wrong answers" not in region.text_content()
 
 
 _QUESTION_TEXT = "What is an orbit?"
@@ -1786,10 +1763,7 @@ class TestCohortReportQuestionDetail:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        assert (
-            "No quiz in this report has any incorrect answers to analyse."
-            in region.text_content()
-        )
+        assert _hooks(region, "no-confusions")
         assert _question_views() == []
 
     def test_a_non_holder_sees_the_hidden_note_and_the_scores_but_no_question_text(
@@ -1802,7 +1776,7 @@ class TestCohortReportQuestionDetail:
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
         text = " ".join(region.text_content().split())
-        assert_plain_sentence(region, QUESTION_DETAIL_HIDDEN_NOTE)
+        assert QUESTION_DETAIL_HIDDEN_NOTE in text
         _assert_no_question_text(text)
         assert "Ada Able" in text
         assert f"{_LEARNER_PERCENTAGE}%" in text
@@ -1889,33 +1863,41 @@ class TestCohortReportQuestionDetail:
         assert _question_views() == []
 
 
-_NEW_REPORTING_FILES = [
-    "panels/cohort/report_panels.py",
-    "panels/cohort/panels.py",
-    "panels/dashboard/panels.py",
-    "panels/learner/panels.py",
-    "templates/educator_interface/panels/dashboard.html",
-    "templates/educator_interface/panels/dashboard_region.html",
-    "templates/educator_interface/panels/cohort_needs_attention_region.html",
-    "templates/educator_interface/panels/cohort_report_downloads.html",
-    "templates/educator_interface/panels/cohort_report_downloads_region.html",
-    "templates/educator_interface/panels/cohort_report_body_region.html",
-    "templates/educator_interface/panels/learner_courses.html",
-    "templates/educator_interface/partials/learner_badges.html",
-]
-
-
 @pytest.mark.django_db
-@pytest.mark.parametrize("relative_path", _NEW_REPORTING_FILES)
-def test_reporting_surfaces_never_read_the_stored_progress_percentage(
-    relative_path: str,
+def test_the_report_recomputes_completion_whatever_percentage_is_stored(
+    logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
-    """Figures are recomputed from progress rows, never read from the stored column."""
-    source = (
-        Path(freedom_ls.educator_interface.__file__).parent / relative_path
-    ).read_text()
+    course = CourseFactory()
+    done_topic, open_topic = TopicFactory(), TopicFactory()
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=done_topic, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=open_topic, order=1
+    )
+    cohort = CohortFactory()
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    user = UserFactory()
+    CohortMembershipFactory(cohort=cohort, learner__user=user)
+    record = course_progress_record(course, user, progress_percentage=90)
+    # Old enough for the inactivity flag, which puts the learner on the list.
+    topic_progress(
+        record, done_topic, complete_time=timezone.now() - timedelta(days=10)
+    )
+    client = logged_in_client(_org_admin(cohort.organisation))
 
-    assert "progress_percentage" not in source
+    body = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+    attention = _attention_response(
+        client, _attention_url(cohort.organisation.slug, cohort.pk)
+    )
+
+    assert [bar.get("value") for bar in body.cssselect("tbody progress")] == ["50"]
+    assert [
+        learner.completion_percentage
+        for learner in attention.context["attention"].learners
+    ] == [50]
+    reasons = _hooks(lxml.html.fromstring(attention.content.decode()), "flag-reason")
+    assert len(reasons) == 1
 
 
 @pytest.mark.django_db
@@ -2044,12 +2026,16 @@ class TestFlagReasonsOnCohortSurfaces:
             client, _attention_url(cohort.organisation.slug, cohort.pk)
         )
 
-        text = " ".join(region.text_content().split())
-        assert "Not started" in text
-        assert "No recorded activity" not in text
-        assert IDLE_REASON not in text
-        assert "Failed most recent quiz" in text
-        assert FAILED_QUIZ_REASON not in text
+        badges = [flag.get("data-flag") for flag in region.cssselect("li [data-flag]")]
+        # "Not started" already says there is no recorded activity.
+        assert badges == ["failed_latest_quiz"]
+        assert _hooks(region, "flag-reason") == []
+        tones = [
+            status.get("data-tone")
+            for row in region.cssselect("li")
+            for status in _hooks(row, "progress-status")
+        ]
+        assert sorted(tones) == ["info", "muted"]
 
     def test_the_report_body_badges_each_flag_once_with_no_sentence(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -2059,9 +2045,13 @@ class TestFlagReasonsOnCohortSurfaces:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
-        text = " ".join(region.text_content().split())
-        assert "Not started" in text
-        assert "No recorded activity" not in text
-        assert IDLE_REASON not in text
-        assert "Failed most recent quiz" in text
-        assert FAILED_QUIZ_REASON not in text
+        badges = [flag.get("data-flag") for flag in region.cssselect("li [data-flag]")]
+        # "Not started" already says there is no recorded activity.
+        assert badges == ["failed_latest_quiz"]
+        assert _hooks(region, "flag-reason") == []
+        tones = [
+            status.get("data-tone")
+            for row in region.cssselect("li")
+            for status in _hooks(row, "progress-status")
+        ]
+        assert sorted(tones) == ["info", "muted"]

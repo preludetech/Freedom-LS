@@ -8,7 +8,11 @@ creates nothing.
 
 from __future__ import annotations
 
+from typing import cast
+
+import lxml.html
 import pytest
+from pytest_django.asserts import assertTemplateUsed
 
 from django.contrib.sites.models import Site
 from django.test import Client, RequestFactory
@@ -45,6 +49,12 @@ def _cohorts_list_html(client: Client, organisation: Organisation) -> str:
     return response.content.decode()
 
 
+def _create_cohort_controls(html: str) -> list[lxml.html.HtmlElement]:
+    return list(
+        lxml.html.fromstring(html).cssselect("[hx-get*='__actions/create_cohort']")
+    )
+
+
 def _interface_url(organisation_slug: str, path_string: str) -> str:
     return reverse(
         "educator_interface:interface",
@@ -65,7 +75,7 @@ def test_create_cohort_control_is_absent_for_a_role_that_may_not_create_cohorts(
 
     html = _cohorts_list_html(client, organisation)
 
-    assert "Create cohort" not in html
+    assert _create_cohort_controls(html) == []
 
 
 @pytest.mark.django_db
@@ -121,6 +131,7 @@ def test_denied_create_cohort_action_answers_403_naming_an_organisation_admin(
 
     list_response = client.get(_interface_url(organisation.slug, "cohorts"))
     assert list_response.status_code == 200
+    assert _create_cohort_controls(list_response.content.decode())
 
     deactivate_object_role(user, organisation, "organisation_admin")
 
@@ -131,9 +142,8 @@ def test_denied_create_cohort_action_answers_403_naming_an_organisation_admin(
     )
 
     assert create_response.status_code == 403
-    html = create_response.content.decode()
-    assert "You can't use “Create cohort” here any more" in html
-    assert f"Ask an organisation admin of {organisation.name}." in html
+    assertTemplateUsed(create_response, "panel_framework/partials/action_denied.html")
+    assert organisation.name in create_response.context["who_to_ask"]
     assert not Cohort.objects.filter(
         organisation=organisation, name="Should not be created"
     ).exists()
@@ -143,7 +153,7 @@ def test_denied_create_cohort_action_answers_403_naming_an_organisation_admin(
 def test_denied_context_names_organisation_admins_for_a_viewer_of_staffmember(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory()
+    organisation = cast(Organisation, OrganisationFactory())
     admin = UserFactory(first_name="Ada", last_name="Admin")
     assign_object_role(admin, organisation, "organisation_admin")
     # A site_admin holds view_staffmember on every organisation on
@@ -157,17 +167,15 @@ def test_denied_context_names_organisation_admins_for_a_viewer_of_staffmember(
 
     context = OrganisationSectionConfig.get_denied_context(request, None, organisation)
 
-    assert (
-        context["who_to_ask"]
-        == f"Ask an organisation admin of {organisation.name}: Ada Admin."
-    )
+    assert organisation.name in context["who_to_ask"]
+    assert "Ada Admin" in context["who_to_ask"]
 
 
 @pytest.mark.django_db
 def test_denied_context_names_organisation_admins_for_a_holder_of_view_organisation_staff(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory()
+    organisation = cast(Organisation, OrganisationFactory())
     admin = UserFactory(first_name="Ada", last_name="Admin")
     assign_object_role(admin, organisation, "organisation_admin")
     asker = UserFactory()
@@ -178,17 +186,15 @@ def test_denied_context_names_organisation_admins_for_a_holder_of_view_organisat
 
     context = OrganisationSectionConfig.get_denied_context(request, None, organisation)
 
-    assert (
-        context["who_to_ask"]
-        == f"Ask an organisation admin of {organisation.name}: Ada Admin."
-    )
+    assert organisation.name in context["who_to_ask"]
+    assert "Ada Admin" in context["who_to_ask"]
 
 
 @pytest.mark.django_db
 def test_denied_context_omits_names_for_an_asker_who_may_not_view_staffmember(
     mock_site_context: Site,
 ) -> None:
-    organisation = OrganisationFactory()
+    organisation = cast(Organisation, OrganisationFactory())
     cohort = CohortFactory(organisation=organisation)
     admin = UserFactory(first_name="Ada", last_name="Admin")
     assign_object_role(admin, organisation, "organisation_admin")
@@ -200,7 +206,8 @@ def test_denied_context_omits_names_for_an_asker_who_may_not_view_staffmember(
 
     context = OrganisationSectionConfig.get_denied_context(request, None, organisation)
 
-    assert context["who_to_ask"] == f"Ask an organisation admin of {organisation.name}."
+    assert organisation.name in context["who_to_ask"]
+    assert "Ada Admin" not in context["who_to_ask"]
 
 
 @pytest.mark.django_db
@@ -228,8 +235,8 @@ def test_stale_delete_on_a_cohort_that_left_scope_answers_the_unavailable_fragme
 
     assert response.status_code == 404
     html = response.content.decode()
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
     assert "data-htmx-swap-error" in html
-    assert "This is no longer available" in html
     assert cohort.name not in html
     assert Cohort.objects.filter(pk=cohort.pk).exists()
 

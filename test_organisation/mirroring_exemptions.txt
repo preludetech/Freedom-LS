@@ -27,7 +27,7 @@ freedom_ls/learner_progress/tests/invariants/  # loads content through content_s
 freedom_ls/form_engine/tests/test_answer_templates.py  # tests of the answers/ templates, which have no Python module
 freedom_ls/deadlines/tests/test_force_delete.py  # checks that the learner_progress user force delete takes deadline rows; deadlines has no force-delete module
 freedom_ls/form_engine/tests/test_question_versions.py  # tests of the FormQuestionVersion model family, kept apart from the large test_models.py
-freedom_ls/educator_interface/tests/panels/common/test_table_toolbar_markup.py  # compares the markup of the cohort table toolbar; the toolbar is rendered by the panel_framework package, so there is no module here to mirror
+freedom_ls/educator_interface/tests/panels/common/test_table_toolbar_markup.py  # checks the controls of the cohort table toolbar, which the panel_framework package renders, so there is no module here to mirror
 freedom_ls/learner_progress/tests/test_restart.py  # restarts a course through learner_management's service and checks learner_progress's readers; mirrors no single module
 freedom_ls/qa_helpers/tests/seed_conventions/  # tests of the test-only helper that checks QA seeds for names that read as test data; mirrors no production module
 freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py  # runs every seed over the shipped demo content and the persona map, so it tests no single module

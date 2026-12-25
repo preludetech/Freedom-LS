@@ -945,6 +945,15 @@ def _bulk_pending_learner(organisation: Organisation) -> Learner:
     return _bulk_learner(organisation=organisation, user=user)
 
 
+def assert_refusal_dialog(response: _MonkeyPatchedWSGIResponse, message: str) -> None:
+    """The 422 dialog saying why a change was not made, with focus on Close."""
+    assert response.status_code == 422
+    assert response.context["message"] == message
+    document = lxml.html.fromstring(response.content.decode())
+    (close,) = document.cssselect("[data-modal-footer] button[autofocus]")
+    assert close.get("type") == "button"
+
+
 def _assert_message_dialog(
     response: _MonkeyPatchedWSGIResponse, title: str, message: str
 ) -> None:

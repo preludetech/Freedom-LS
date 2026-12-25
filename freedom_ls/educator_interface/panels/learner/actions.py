@@ -114,8 +114,11 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_progress.utils import move_progress_preview
 
 __all__ = [
+    "ACCOUNT_ALREADY_SET_UP_MESSAGE",
     "ASK_SITE_ADMIN",
     "ASK_SUPERUSER",
+    "LEARNER_ALREADY_CHANGED_MESSAGE",
+    "SETUP_EMAIL_SENT_RECENTLY_MESSAGE",
     "AddLearnerAction",
     "AddToCohortAction",
     "ChangeLearnerEmailAction",
@@ -141,6 +144,16 @@ __all__ = [
     "record_and_resend_setup_email",
 ]
 
+
+LEARNER_ALREADY_CHANGED_MESSAGE = (
+    "Nothing changed. Someone else may have already used {action} on this learner."
+)
+SETUP_EMAIL_SENT_RECENTLY_MESSAGE = (
+    "{name} was sent a setup email recently. Try again in {minutes} minutes."
+)
+ACCOUNT_ALREADY_SET_UP_MESSAGE = (
+    "Nothing was sent. {name} has signed in or set a password since this page loaded."
+)
 
 #: Who a refused account change sends the viewer to.
 ASK_SITE_ADMIN = "Ask a site admin."
@@ -282,10 +295,7 @@ class LearnerStateAction(ConfirmAction):
         if not self.perform(learner, cast("User", ctx.request.user), ctx.reason):
             return self.refuse(
                 ctx,
-                (
-                    "Nothing changed. Someone else may have already used "
-                    f"{self.label} on this learner."
-                ),
+                LEARNER_ALREADY_CHANGED_MESSAGE.format(action=self.label),
                 title=f"{learner.user.display_name} was already changed",
             )
         # The header's badge and actions change, so the page re-renders in
@@ -354,9 +364,8 @@ class ResendSetupEmailAction(ConfirmAction):
             minutes = accounts_config.SETUP_EMAIL_RESEND_SECONDS // 60
             return self.refuse(
                 ctx,
-                (
-                    f"{learner.user.display_name} was sent a setup email recently. "
-                    f"Try again in {minutes} minutes."
+                SETUP_EMAIL_SENT_RECENTLY_MESSAGE.format(
+                    name=learner.user.display_name, minutes=minutes
                 ),
                 title="Setup email sent recently",
             )
@@ -364,10 +373,7 @@ class ResendSetupEmailAction(ConfirmAction):
             name = learner.user.display_name
             return self.refuse(
                 ctx,
-                (
-                    f"Nothing was sent. {name} has signed in or set a password "
-                    "since this page loaded."
-                ),
+                ACCOUNT_ALREADY_SET_UP_MESSAGE.format(name=name),
                 title=f"{name} has already set up their account",
             )
         return changed_response({LEARNER_CHANGED: [str(learner.pk)]})

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import uuid
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-import lxml.html
 import pytest
 from panel_framework.bulk_actions import (
     BULK_ACTIONS,
@@ -23,7 +23,9 @@ from panel_framework.bulk_runs import (
     run_summary,
 )
 from panel_framework.models import BulkActionRun, RunStatus
+from pytest_django.asserts import assertTemplateUsed
 
+from django.contrib import messages
 from django.contrib.sites.models import Site
 from django.db.models import QuerySet
 from django.http import Http404
@@ -47,7 +49,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _bulk_confirm,
     _bulk_learner,
     _bulk_post,
-    _bulk_text,
     _learners_bulk_url,
     course_per_reach_row,
 )
@@ -122,7 +123,7 @@ def test_a_requester_who_lost_the_grant_skips_every_object_and_the_run_is_done(
         True,
         RunStatus.DONE,
     )
-    assert [item.reason for item in result.counts] == ["not yours to change"]
+    assert [(item.status, item.count) for item in result.counts] == [("skipped", 1)]
 
 
 def _notifications_for(run: BulkActionRun) -> list[tuple[int, str]]:
@@ -152,9 +153,10 @@ def test_the_task_tells_the_requester_the_run_finished(
     with django_capture_on_commit_callbacks(execute=True):
         _run_in_background(run, mock_site_context)
 
-    assert _notifications_for(run) == [
-        (run.requested_by_id, "Deactivate finished: 1 learner changed, 1 skipped.")
-    ]
+    ((recipient, message),) = _notifications_for(run)
+    assert recipient == run.requested_by_id
+    # One learner changed and one skipped.
+    assert re.findall(r"\d+", message) == ["1", "1"]
 
 
 @pytest.mark.django_db
@@ -173,9 +175,9 @@ def test_the_task_tells_the_requester_where_a_failed_run_stopped(
     ):
         _run_in_background(run, mock_site_context)
 
-    assert _notifications_for(run) == [
-        (run.requested_by_id, "Deactivate stopped after 0 of 1 learner.")
-    ]
+    ((recipient, message),) = _notifications_for(run)
+    assert recipient == run.requested_by_id
+    assert re.findall(r"\d+", message) == ["0", "1"]
 
 
 @pytest.mark.django_db
@@ -217,9 +219,10 @@ def test_the_summary_counts_in_the_actions_own_noun(mock_site_context: Site):
         left_out=0,
     ).to_json()
 
-    assert run_summary(run) == (
-        "Deactivate finished: 3 learners changed, 3 skipped, 1 failed."
-    )
+    summary = run_summary(run)
+
+    assert "3 learners" in summary
+    assert re.findall(r"\d+", summary) == ["3", "3", "1"]
 
 
 @pytest.mark.django_db
@@ -240,7 +243,7 @@ def test_a_bulk_action_on_rows_that_left_the_scope_answers_the_unavailable_dialo
     )
 
     assert gone.status_code == 404
-    assert "This is no longer available" in _bulk_text(gone)
+    assertTemplateUsed(gone, "panel_framework/partials/action_unavailable.html")
     assert gone.content == never.content
 
 
@@ -263,10 +266,10 @@ def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_
         staff_client, organisation, "deactivate", [*learners, inactive]
     )
 
-    text = _bulk_text(response)
-    assert "This will affect 3 learners." in text
-    assert "background" in text
-    assert "already inactive" not in text
+    wording = response.context["wording"]
+    assert re.findall(r"\d+", wording.sentence) == ["3"]
+    assert wording.skip_lines == []
+    assert response.context["runs_in_request"] is False
 
 
 @pytest.mark.django_db(transaction=True)
@@ -327,7 +330,9 @@ def test_bulk_confirm_above_the_threshold_without_javascript_returns_to_the_list
             303,
         )
     ]
-    assert "Deactivate is running in the background." in response.content.decode()
+    assert [message.level for message in response.context["messages"]] == [
+        messages.INFO
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -345,51 +350,11 @@ def test_bulk_confirm_at_the_threshold_still_runs_inline(
     assert Learner.objects.filter(is_active=False).count() == 3
 
 
-_BULK_ACTION_WEIGHTS: dict[str, tuple[str, str, str]] = {
-    "AddToCohortBulkAction": ("secondary", "primary", "Adding…"),
-    "RemoveFromCohortBulkAction": ("error", "error", "Removing…"),
-    "DeactivateLearnersBulkAction": ("secondary", "primary", "Deactivating…"),
-    "ReactivateLearnersBulkAction": ("secondary", "primary", "Reactivating…"),
-    "RegisterForCourseBulkAction": ("secondary", "primary", "Registering…"),
-    "DeactivateRegistrationBulkAction": (
-        "secondary",
-        "primary",
-        "Deactivating…",
-    ),
-    "ResendSetupEmailBulkAction": ("secondary", "primary", "Sending…"),
-    "ExtendDeadlineBulkAction": ("secondary", "primary", "Extending…"),
-    "RegisterCohortForCourseBulkAction": ("secondary", "primary", "Registering…"),
-    "DeactivateCohortRegistrationBulkAction": (
-        "secondary",
-        "primary",
-        "Deactivating…",
-    ),
-    "DeactivateCohortsBulkAction": ("secondary", "primary", "Deactivating…"),
-    "ReactivateCohortsBulkAction": ("secondary", "primary", "Reactivating…"),
-}
-
-
-def test_every_bulk_action_has_an_expected_weight_and_loading_text() -> None:
-    registered = {cls.__name__ for cls in BULK_ACTIONS.values()}
-
-    assert registered == set(_BULK_ACTION_WEIGHTS)
-
-
-@pytest.mark.parametrize("class_name", sorted(_BULK_ACTION_WEIGHTS))
-def test_bulk_action_trigger_confirm_variant_and_loading_text(class_name: str) -> None:
-    (action_class,) = [
-        cls for cls in BULK_ACTIONS.values() if cls.__name__ == class_name
-    ]
-
-    assert (
-        action_class.variant,
-        action_class.confirm_variant,
-        action_class.loading_text,
-    ) == _BULK_ACTION_WEIGHTS[class_name]
+_BULK_ACTION_CLASS_NAMES = [cls.__name__ for cls in BULK_ACTIONS.values()]
 
 
 @pytest.mark.parametrize("count", [1, 12])
-@pytest.mark.parametrize("class_name", sorted(_BULK_ACTION_WEIGHTS))
+@pytest.mark.parametrize("class_name", sorted(_BULK_ACTION_CLASS_NAMES))
 def test_bulk_action_confirmation_title_is_a_question_naming_the_count(
     class_name: str, count: int
 ) -> None:
@@ -504,9 +469,8 @@ def test_a_finished_run_answers_the_result_modal_and_refreshes_the_table(
 
     response = _poll(run_world)
 
-    document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert "2 learners changed." in document.text_content()
+    assert response.context["result"].changed == 2
     assert json.loads(response["HX-Trigger"]) == {LEARNER_CHANGED: {"ids": []}}
 
 

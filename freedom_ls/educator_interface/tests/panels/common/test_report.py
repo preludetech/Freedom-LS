@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 
 from django.template.loader import render_to_string
@@ -44,18 +45,20 @@ class TestProgressBadges:
         assert (badge.tone, badge.label) == ("warning", "No activity recently")
 
 
-def _badges_html(
+def _badges(
     flag: AtRiskFlag,
     completion_percentage: int = 50,
     has_any_progress: bool = True,
-) -> str:
-    return render_to_string(
-        "educator_interface/partials/learner_badges.html",
-        {
-            "completion_percentage": completion_percentage,
-            "has_any_progress": has_any_progress,
-            "flags": [flag],
-        },
+) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(
+        render_to_string(
+            "educator_interface/partials/learner_badges.html",
+            {
+                "completion_percentage": completion_percentage,
+                "has_any_progress": has_any_progress,
+                "flags": [flag],
+            },
+        )
     )
 
 
@@ -70,10 +73,10 @@ class TestLearnerBadgesReason:
             reason_adds_information=False,
         )
 
-        html = _badges_html(flag)
+        badges = _badges(flag)
 
-        assert "No recorded activity" in html
-        assert "Has not started any course item." not in html
+        assert badges.cssselect("[data-flag='no_activity']")
+        assert badges.cssselect("[data-testid='flag-reason']") == []
 
     def test_not_started_stands_alone_without_the_no_recorded_activity_badge(
         self,
@@ -86,10 +89,11 @@ class TestLearnerBadgesReason:
             reason_adds_information=False,
         )
 
-        html = _badges_html(flag, completion_percentage=0, has_any_progress=False)
+        badges = _badges(flag, completion_percentage=0, has_any_progress=False)
 
-        assert "Not started" in html
-        assert "No recorded activity" not in html
+        (status,) = badges.cssselect("[data-testid='progress-status']")
+        assert status.get("data-tone") == "muted"
+        assert badges.cssselect("[data-flag]") == []
 
     def test_a_not_started_learner_keeps_every_other_flag(self) -> None:
         flag = AtRiskFlag(
@@ -110,10 +114,11 @@ class TestLearnerBadgesReason:
             reason_adds_information=True,
         )
 
-        html = _badges_html(flag)
+        badges = _badges(flag)
 
-        assert "No activity recently" in html
-        assert "No activity recorded in over 7 days." in html
+        assert badges.cssselect("[data-flag='inactive']")
+        (reason,) = badges.cssselect("[data-testid='flag-reason']")
+        assert reason.text_content() == flag.reason
 
 
 class TestStatusFromRecordedActivity:

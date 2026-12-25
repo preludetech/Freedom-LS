@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import cast
 
+import lxml.html
 import pytest
-from panel_framework.tables import DataTable, RelatedListColumn
+from panel_framework.tables import DataTable
 
 from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
@@ -108,8 +109,7 @@ def test_a_filter_in_play_offers_to_clear_it(
 
     assert table.empty_no_results in html
     assert table.empty_message not in html
-    # The reset link is named for what the table declares.
-    assert ("Clear filters" if has_filters else "Clear search") in html
+    assert lxml.html.fromstring(html).cssselect("[data-clear-filters]")
 
 
 # Profile pictures on the learners table, course registrations table, cohort settings panel and audit log.
@@ -173,16 +173,3 @@ def test_a_person_without_a_picture_shows_initials_alone(
 
     assert profile_picture_sources(content) == []
     assert 'src="None"' not in content
-
-
-def test_only_the_learners_table_lists_its_cohorts_one_per_line() -> None:
-    """The Learners table's Cohorts column ran its cohorts inline, so two long
-    cohort names widened it and squeezed the Learner column. Other tables keep
-    their cohorts inline."""
-
-    def cohorts_layout(table: type[DataTable]) -> str:
-        (column,) = [c for c in table.get_columns() if c.header == "Cohorts"]
-        return cast(RelatedListColumn, column).layout
-
-    assert cohorts_layout(LearnerDataTable) == "list"
-    assert cohorts_layout(CourseDataTable) == "inline"

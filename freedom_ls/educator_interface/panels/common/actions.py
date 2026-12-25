@@ -19,6 +19,9 @@ from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
+    "INACTIVE_COHORT_MESSAGE",
+    "INACTIVE_LEARNER_MESSAGE",
+    "INACTIVE_TITLE",
     "EducatorReasonMixin",
     "RequiresActiveRecordMixin",
     "_action_params",
@@ -29,6 +32,17 @@ __all__ = [
     "inactive_cohort_response",
     "inactive_learner_response",
 ]
+
+
+INACTIVE_TITLE = "{name} is inactive"
+INACTIVE_COHORT_MESSAGE = (
+    "The change was not made. Reactivate the cohort from its Settings "
+    "tab to {blocked_phrase}."
+)
+INACTIVE_LEARNER_MESSAGE = (
+    "The change was not made. Reactivate the learner from their Settings "
+    "tab to {blocked_phrase}."
+)
 
 
 def _uuid_from(params: Mapping[str, str], name: str) -> UUID:
@@ -93,11 +107,8 @@ def inactive_cohort_response(
     refused action would have done, such as "deactivate it"."""
     return refusal_response(
         ctx,
-        title=f"{cohort} is inactive",
-        message=(
-            "The change was not made. Reactivate the cohort from its Settings "
-            f"tab to {blocked_phrase}."
-        ),
+        title=INACTIVE_TITLE.format(name=cohort),
+        message=INACTIVE_COHORT_MESSAGE.format(blocked_phrase=blocked_phrase),
     )
 
 
@@ -109,11 +120,8 @@ def inactive_learner_response(
     refused action would have done."""
     return refusal_response(
         ctx,
-        title=f"{learner.user.display_name} is inactive",
-        message=(
-            "The change was not made. Reactivate the learner from their Settings "
-            f"tab to {blocked_phrase}."
-        ),
+        title=INACTIVE_TITLE.format(name=learner.user.display_name),
+        message=INACTIVE_LEARNER_MESSAGE.format(blocked_phrase=blocked_phrase),
     )
 
 

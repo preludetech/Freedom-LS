@@ -19,6 +19,8 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.common.registration_actions import (
+    ALREADY_DEACTIVATED_TITLE,
+    ALREADY_REACTIVATED_TITLE,
     CohortRegistrationDeactivation,
     LearnerRegistrationDeactivation,
     LearnerRegistrationReactivation,
@@ -100,7 +102,7 @@ def test_an_inactive_cohort_registration_is_refused_not_a_404(
     )
 
     assert response.status_code == 422
-    assert "Registration already deactivated" in response.content.decode()
+    assert ALREADY_DEACTIVATED_TITLE in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -197,8 +199,8 @@ def _learner_ctx(
 @pytest.mark.parametrize(
     ("action", "is_active", "title"),
     [
-        (_OneLearnerDeactivation, False, "Registration already deactivated"),
-        (_OneLearnerReactivation, True, "Registration already reactivated"),
+        (_OneLearnerDeactivation, False, ALREADY_DEACTIVATED_TITLE),
+        (_OneLearnerReactivation, True, ALREADY_REACTIVATED_TITLE),
     ],
 )
 def test_a_learner_registration_already_in_the_asked_state_is_refused_not_a_404(

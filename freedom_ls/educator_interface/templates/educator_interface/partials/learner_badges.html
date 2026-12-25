@@ -11,7 +11,7 @@ learner appears.
 {% progress_status_badge completion_percentage has_any_progress as status_badge %}
 {% flags_beside_status completion_percentage has_any_progress flags as shown_flags %}
 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-    <c-panel-status-badge :badge="status_badge" />
+    <c-panel-status-badge :badge="status_badge" data-testid="progress-status" />
     {% if paused %}
         {% paused_badge as paused_status %}
         <c-panel-status-badge :badge="paused_status" />
@@ -19,9 +19,9 @@ learner appears.
     {% for flag in shown_flags %}
         {% flag_badge flag as badge %}
         {# A flag badge can name quizzes, so it wraps rather than overflowing a narrow screen. #}
-        <span class="inline-flex min-w-0 max-w-full [&_.chip]:whitespace-normal"><c-panel-status-badge :badge="badge" /></span>
+        <span class="inline-flex min-w-0 max-w-full [&_.chip]:whitespace-normal" data-flag="{{ flag.rule_id }}"><c-panel-status-badge :badge="badge" /></span>
         {% if flag.reason_adds_information %}
-            <span class="text-muted">{{ flag.reason }}</span>
+            <span class="text-muted" data-testid="flag-reason">{{ flag.reason }}</span>
         {% endif %}
     {% endfor %}
 </div>
