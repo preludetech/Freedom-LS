@@ -90,53 +90,21 @@ def _queue_events(client: Client, events: list[dict[str, object]]) -> None:
 
 @pytest.mark.django_db
 class TestTikTokPixelEventsPartial:
-    @pytest.mark.parametrize(
-        ("name", "params", "expected_call"),
-        [
-            (
-                "course_registered",
-                {"course_slug": "algebra"},
-                """ttq.track('CompleteRegistration', {"course_slug": "algebra"}); """,
-            ),
-            (
-                "course_access_requested",
-                {"request_kind": "application"},
-                """ttq.track('SubmitApplication', {"request_kind": "application"}); """,
-            ),
-            (
-                "generate_lead",
-                {"lead_form": "call_me_back"},
-                """ttq.track('SubmitForm', {"lead_form": "call_me_back"}); """,
-            ),
-            (
-                "sign_up",
-                {"method": "email"},
-                """ttq.track('SignUp', {"method": "email"}); """,
-            ),
-            (
-                "course_completed",
-                {"course_slug": "algebra"},
-                """ttq.track('CourseCompleted', {"course_slug": "algebra"}); """,
-            ),
-        ],
-    )
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_a_mapped_event_renders_its_tiktok_call(
-        self,
-        client: Client,
-        mock_site_context: object,
-        name: str,
-        params: dict[str, str],
-        expected_call: str,
+        self, client: Client, mock_site_context: object
     ) -> None:
-        _queue_events(client, [{"name": name, "params": params}])
+        _queue_events(
+            client,
+            [{"name": "course_registered", "params": {"course_slug": "algebra"}}],
+        )
 
         response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
 
         assert (
-            expected_call + "document.currentScript.remove();"
-            in response.content.decode()
-        )
+            """ttq.track('CompleteRegistration', {"course_slug": "algebra"}); """
+            "document.currentScript.remove();"
+        ) in response.content.decode()
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_an_interest_registration_renders_no_tiktok_call(

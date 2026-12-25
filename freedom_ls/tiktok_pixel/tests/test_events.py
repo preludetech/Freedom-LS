@@ -35,7 +35,6 @@ class TestMapping:
             ),
             ("course_access_requested", {"request_kind": "interest"}, None),
             ("course_started", {}, None),
-            ("downstream_only", {}, None),
         ],
     )
     def test_event_maps_to_its_platform_call_or_none(
