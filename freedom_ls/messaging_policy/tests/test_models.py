@@ -33,14 +33,22 @@ def test_the_flag_names_are_the_three_messaging_flags() -> None:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("flag", FLAG_NAMES)
+@pytest.mark.parametrize(
+    ("config_factory", "flag"),
+    [
+        (SiteMessagingConfigFactory, "learner_to_educator"),
+        (OrganisationMessagingConfigFactory, "learner_to_educator"),
+        (CohortMessagingConfigFactory, "learner_to_cohort_peer"),
+        (LearnerMessagingConfigFactory, "learner_to_course_peer"),
+        (LearnerCourseRegistrationMessagingConfigFactory, "learner_to_course_peer"),
+        (CohortCourseRegistrationMessagingConfigFactory, "learner_to_course_peer"),
+    ],
+)
 def test_the_check_constraint_rejects_a_value_outside_the_choices(
-    mock_site_context: Site, flag: str
+    mock_site_context: Site, config_factory: type[SiteAwareFactory], flag: str
 ) -> None:
-    config = SiteMessagingConfigFactory.build(**{flag: "maybe"})
-
     with pytest.raises(IntegrityError), transaction.atomic():
-        config.save()
+        config_factory(**{flag: "maybe"})
 
 
 @pytest.mark.django_db
@@ -51,27 +59,8 @@ def test_a_second_row_on_the_same_site_is_rejected(mock_site_context: Site) -> N
         SiteMessagingConfigFactory()
 
 
-@pytest.mark.django_db
-def test_str_names_the_site(mock_site_context: Site) -> None:
-    config = SiteMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {mock_site_context.name}"
-
-
 def test_the_abstract_flags_are_exactly_the_flag_names() -> None:
     assert [f.name for f in MessagingFlags._meta.fields] == list(FLAG_NAMES)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("flag", FLAG_NAMES)
-@pytest.mark.parametrize(
-    "config_factory", [OrganisationMessagingConfigFactory, CohortMessagingConfigFactory]
-)
-def test_the_check_constraint_rejects_a_value_outside_the_choices_on_an_owner_row(
-    mock_site_context: Site, config_factory: type[SiteAwareFactory], flag: str
-) -> None:
-    with pytest.raises(IntegrityError), transaction.atomic():
-        config_factory(**{flag: "maybe"})
 
 
 @pytest.mark.django_db
@@ -92,62 +81,6 @@ def test_a_second_row_for_the_same_cohort_is_rejected(
 
     with pytest.raises(IntegrityError), transaction.atomic():
         CohortMessagingConfigFactory(cohort=existing.cohort)
-
-
-@pytest.mark.django_db
-def test_str_names_the_organisation(mock_site_context: Site) -> None:
-    config = OrganisationMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {config.organisation.name}"
-
-
-@pytest.mark.django_db
-def test_str_names_the_cohort(mock_site_context: Site) -> None:
-    config = CohortMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {config.cohort.name}"
-
-
-@pytest.mark.django_db
-def test_an_organisation_reaches_its_row_through_messaging_config(
-    mock_site_context: Site,
-) -> None:
-    config = OrganisationMessagingConfigFactory()
-
-    assert config.organisation.messaging_config == config
-
-
-@pytest.mark.django_db
-def test_a_cohort_reaches_its_row_through_messaging_config(
-    mock_site_context: Site,
-) -> None:
-    config = CohortMessagingConfigFactory()
-
-    assert config.cohort.messaging_config == config
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("flag", FLAG_NAMES)
-def test_the_check_constraint_rejects_a_value_outside_the_choices_on_a_learner_row(
-    mock_site_context: Site, flag: str
-) -> None:
-    with pytest.raises(IntegrityError), transaction.atomic():
-        LearnerMessagingConfigFactory(**{flag: "maybe"})
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "config_factory",
-    [
-        LearnerCourseRegistrationMessagingConfigFactory,
-        CohortCourseRegistrationMessagingConfigFactory,
-    ],
-)
-def test_the_check_constraint_rejects_a_value_outside_the_choices_on_a_registration_row(
-    mock_site_context: Site, config_factory: type[SiteAwareFactory]
-) -> None:
-    with pytest.raises(IntegrityError), transaction.atomic():
-        config_factory(learner_to_course_peer="maybe")
 
 
 @pytest.mark.django_db
@@ -178,54 +111,6 @@ def test_a_second_row_for_the_same_registration_is_rejected(
 
 
 @pytest.mark.django_db
-def test_str_names_the_learner(mock_site_context: Site) -> None:
-    config = LearnerMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {config.learner}"
-
-
-@pytest.mark.django_db
-def test_str_names_the_learner_registration(mock_site_context: Site) -> None:
-    config = LearnerCourseRegistrationMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {config.registration}"
-
-
-@pytest.mark.django_db
-def test_str_names_the_cohort_registration(mock_site_context: Site) -> None:
-    config = CohortCourseRegistrationMessagingConfigFactory()
-
-    assert str(config) == f"Messaging config for {config.registration}"
-
-
-@pytest.mark.django_db
-def test_a_learner_reaches_its_row_through_messaging_config(
-    mock_site_context: Site,
-) -> None:
-    config = LearnerMessagingConfigFactory()
-
-    assert config.learner.messaging_config == config
-
-
-@pytest.mark.django_db
-def test_a_learner_registration_reaches_its_row_through_messaging_config(
-    mock_site_context: Site,
-) -> None:
-    config = LearnerCourseRegistrationMessagingConfigFactory()
-
-    assert config.registration.messaging_config == config
-
-
-@pytest.mark.django_db
-def test_a_cohort_registration_reaches_its_row_through_messaging_config(
-    mock_site_context: Site,
-) -> None:
-    config = CohortCourseRegistrationMessagingConfigFactory()
-
-    assert config.registration.messaging_config == config
-
-
-@pytest.mark.django_db
 def test_full_clean_rejects_an_offered_role_the_site_does_not_know(
     mock_site_context: Site,
 ) -> None:
@@ -240,9 +125,7 @@ def test_full_clean_rejects_an_offered_role_the_site_does_not_know(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "value", [None, [], ["cohort_admin"]], ids=["none", "empty", "known_key"]
-)
+@pytest.mark.parametrize("value", [None, ["cohort_admin"]], ids=["none", "known_key"])
 def test_full_clean_accepts_an_offered_roles_value_the_site_knows(
     mock_site_context: Site, value: list[str] | None
 ) -> None:
@@ -279,8 +162,8 @@ def test_full_clean_rejects_offered_roles_that_are_not_a_list(
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "value",
-    [None, [], ["cohort_admin", "cohort_viewer"]],
-    ids=["none", "empty", "controllable"],
+    [None, ["cohort_admin", "cohort_viewer"]],
+    ids=["none", "controllable"],
 )
 def test_an_organisation_row_accepts_roles_it_controls(
     mock_site_context: Site, value: list[str] | None

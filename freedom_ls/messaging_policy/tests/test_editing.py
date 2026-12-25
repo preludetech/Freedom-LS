@@ -46,17 +46,47 @@ def actor(mock_site_context: Site) -> User:
 
 
 @pytest.mark.django_db
-def test_overriding_a_flag_creates_the_row_on_the_owners_site(actor: User) -> None:
+def test_overriding_flags_creates_the_owners_row_and_one_entry(actor: User) -> None:
     organisation = OrganisationFactory()
 
     save_messaging_settings(
-        organisation, {**ALL_INHERIT, "learner_to_educator": "closed"}, actor
+        organisation,
+        {
+            "learner_to_educator": "open",
+            "learner_to_cohort_peer": "closed",
+            "learner_to_course_peer": "inherit",
+        },
+        actor,
     )
 
     row = OrganisationMessagingConfig.objects.get(organisation=organisation)
-    assert row.learner_to_educator == "closed"
-    assert row.learner_to_cohort_peer == "inherit"
+    assert (
+        row.learner_to_educator,
+        row.learner_to_cohort_peer,
+        row.learner_to_course_peer,
+    ) == ("open", "closed", "inherit")
     assert row.site_id == organisation.site_id
+    (entry,) = _entries()
+    assert entry.organisation == organisation
+    assert organisation.name in entry.target_label
+    assert entry.details == {
+        "owner": "organisation",
+        "flags": [
+            {
+                "flag": "learner_to_educator",
+                "label": str(FLAG_LABELS["learner_to_educator"]),
+                "old": "inherit",
+                "new": "open",
+            },
+            {
+                "flag": "learner_to_cohort_peer",
+                "label": str(FLAG_LABELS["learner_to_cohort_peer"]),
+                "old": "inherit",
+                "new": "closed",
+            },
+        ],
+    }
+    assert entry.subjects == [subject_key(row)]
 
 
 @pytest.mark.django_db
@@ -112,57 +142,6 @@ def test_an_unchanged_save_against_an_existing_row_writes_no_entry(actor: User) 
     )
 
     assert _entries() == []
-
-
-@pytest.mark.django_db
-def test_several_changed_flags_are_one_write_and_one_entry(actor: User) -> None:
-    organisation = OrganisationFactory()
-
-    save_messaging_settings(
-        organisation,
-        {
-            "learner_to_educator": "open",
-            "learner_to_cohort_peer": "closed",
-            "learner_to_course_peer": "inherit",
-        },
-        actor,
-    )
-
-    (entry,) = _entries()
-    row = OrganisationMessagingConfig.objects.get(organisation=organisation)
-    assert (row.learner_to_educator, row.learner_to_cohort_peer) == ("open", "closed")
-    assert [item["flag"] for item in cast(dict, entry.details)["flags"]] == [
-        "learner_to_educator",
-        "learner_to_cohort_peer",
-    ]
-
-
-@pytest.mark.django_db
-def test_the_entry_records_its_code_and_details_and_names_no_subject_but_its_target(
-    actor: User,
-) -> None:
-    organisation = OrganisationFactory()
-
-    save_messaging_settings(
-        organisation, {**ALL_INHERIT, "learner_to_educator": "open"}, actor
-    )
-
-    (entry,) = _entries()
-    assert entry.organisation == organisation
-    assert organisation.name in entry.target_label
-    assert entry.details == {
-        "owner": "organisation",
-        "flags": [
-            {
-                "flag": "learner_to_educator",
-                "label": str(FLAG_LABELS["learner_to_educator"]),
-                "old": "inherit",
-                "new": "open",
-            }
-        ],
-    }
-    row = OrganisationMessagingConfig.objects.get(organisation=organisation)
-    assert entry.subjects == [subject_key(row)]
 
 
 @pytest.mark.django_db

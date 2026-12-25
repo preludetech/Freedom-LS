@@ -112,7 +112,7 @@ def _flag_row(html: str, flag: str) -> lxml.html.HtmlElement:
 
 
 @pytest.mark.django_db
-def test_the_panel_renders_for_an_organisation_admin(
+def test_the_panel_renders_a_form_with_a_csrf_token_for_an_organisation_admin(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -128,21 +128,7 @@ def test_the_panel_renders_for_an_organisation_admin(
     assert form.cssselect("[data-messaging-flag] input[type=radio]") == []
     (row,) = form.cssselect("[data-messaging-flag=learner_to_course_peer]")
     assert _default_of(row) == ("closed", "settings")
-
-
-@pytest.mark.django_db
-def test_the_organisation_messaging_form_carries_a_csrf_token(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    """The settings form rendered into the page held no csrfmiddlewaretoken, so
-    a save with JavaScript off was refused with a 403."""
-    organisation = OrganisationFactory()
-    client = _holder_client(logged_in_client, organisation, "organisation_admin")
-
-    response = client.get(_url(organisation, SETTINGS_TAB))
-
-    document = lxml.html.fromstring(response.content.decode())
-    (form,) = document.cssselect("form#organisation-messaging-form")
+    # Without the token a save with JavaScript off is refused with a 403.
     (token,) = form.cssselect("input[name=csrfmiddlewaretoken]")
     assert token.get("value")
 
@@ -189,7 +175,9 @@ def test_the_panel_is_absent_under_another_policy(
 
 
 @pytest.mark.django_db
-def test_posting_the_fields_alone_saves_the_flags(staff_client: Client) -> None:
+def test_posting_the_fields_alone_saves_the_flags_and_logs_the_change(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
 
     response = _post(
@@ -203,6 +191,10 @@ def test_posting_the_fields_alone_saves_the_flags(staff_client: Client) -> None:
     levels = [message.level for message in get_messages(response.wsgi_request)]
     assert levels == [messages.SUCCESS]
     assert row.learner_to_educator == "closed"
+    assert AuditLogEntry.unscoped.filter(action="messaging_config.changed").count() == 1
+    rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
+    label = get_audit_action("messaging_config.changed").label
+    assert any(label in " ".join(cells) for cells in rows)
 
 
 @pytest.mark.django_db
@@ -238,23 +230,10 @@ def test_a_value_outside_the_choices_answers_422_and_saves_nothing(
     )
 
     assert response.status_code == 422
-    assert not OrganisationMessagingConfig.objects.exists()
-
-
-@pytest.mark.django_db
-def test_the_entry_shows_on_the_organisation_audit_log(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    _post(
-        staff_client,
-        _url(organisation, ACTION),
-        {**_all("inherit"), "learner_to_educator": "open"},
+    assert response.context["form"].has_error(
+        "learner_to_educator", code="invalid_choice"
     )
-
-    rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
-
-    label = get_audit_action("messaging_config.changed").label
-    assert any(label in " ".join(row) for row in rows)
-    assert AuditLogEntry.unscoped.filter(action="messaging_config.changed").count() == 1
+    assert not OrganisationMessagingConfig.objects.exists()
 
 
 @pytest.mark.django_db
@@ -346,16 +325,10 @@ def test_a_role_the_organisation_does_not_control_is_refused(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error(
+        "offered_educator_roles", code="invalid_choice"
+    )
     assert not OrganisationMessagingConfig.objects.exists()
-
-
-@pytest.mark.django_db
-def test_the_cohort_panel_has_no_roles_row(staff_client: Client) -> None:
-    cohort = CohortFactory()
-
-    html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
-
-    assert "data-offered-roles" not in html
 
 
 @pytest.mark.django_db
@@ -429,7 +402,7 @@ def test_the_cohort_settings_tab_shows_the_panel_to_an_organisation_admin(
 
 
 @pytest.mark.django_db
-def test_the_cohort_default_names_the_organisation_that_supplies_it(
+def test_the_cohort_panel_names_the_organisation_default_and_has_no_roles_row(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -442,6 +415,7 @@ def test_the_cohort_default_names_the_organisation_that_supplies_it(
 
     row = _flag_row(html, "learner_to_cohort_peer")
     assert _default_of(row) == ("open", "organisation")
+    assert "data-offered-roles" not in html
 
 
 @pytest.mark.django_db
@@ -711,6 +685,11 @@ def _registration_triggers(
     ]
 
 
+def _dialog_title(html: str) -> str:
+    (title,) = lxml.html.fromstring(html).cssselect("h2")
+    return str(title.text_content()).strip()
+
+
 @pytest.mark.django_db
 def test_an_organisation_admin_sees_the_action_on_each_active_cohort_registration(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
@@ -751,31 +730,7 @@ def test_a_cohort_admin_does_not_see_the_action_and_is_denied_its_url(
 
 
 @pytest.mark.django_db
-def test_the_cohort_dialog_holds_the_course_peer_row(
-    staff_client: Client,
-) -> None:
-    registration = CohortCourseRegistrationFactory()
-
-    response = staff_client.get(
-        f"{_cohort_url(registration.cohort, COHORT_ROW_ACTION)}"
-        f"?registration={registration.pk}",
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert response.status_code == 200
-    html = response.content.decode()
-    (row,) = lxml.html.fromstring(html).cssselect("[data-messaging-flag]")
-    assert row.get("data-messaging-flag") == "learner_to_course_peer"
-    assert row.cssselect("select[name=learner_to_course_peer]")
-
-
-def _dialog_title(html: str) -> str:
-    (title,) = lxml.html.fromstring(html).cssselect("h2")
-    return str(title.text_content()).strip()
-
-
-@pytest.mark.django_db
-def test_the_cohort_dialog_title_names_the_registrations_course(
+def test_the_cohort_dialog_names_the_course_and_holds_the_course_peer_row(
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory(
@@ -788,7 +743,12 @@ def test_the_cohort_dialog_title_names_the_registrations_course(
         HTTP_HX_REQUEST="true",
     )
 
-    assert "Workplace Health and Safety" in _dialog_title(response.content.decode())
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Workplace Health and Safety" in _dialog_title(html)
+    (row,) = lxml.html.fromstring(html).cssselect("[data-messaging-flag]")
+    assert row.get("data-messaging-flag") == "learner_to_course_peer"
+    assert row.cssselect("select[name=learner_to_course_peer]")
 
 
 @pytest.mark.django_db

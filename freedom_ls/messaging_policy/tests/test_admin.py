@@ -6,7 +6,6 @@ from pytest_django.fixtures import SettingsWrapper
 from django.contrib import admin
 from django.contrib.sites.models import Site
 from django.db import connection
-from django.db.models import Model
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -42,38 +41,6 @@ POST_DATA = {
     "learner_to_cohort_peer": "closed",
     "learner_to_course_peer": "inherit",
 }
-
-
-def test_the_add_page_shows_the_flags_and_no_site_field(
-    staff_client: Client,
-) -> None:
-    response = staff_client.get(reverse(ADD_URL))
-
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert all(f'name="{flag}"' in content for flag in FLAG_NAMES)
-    assert 'name="site"' not in content
-
-
-def test_a_post_creates_the_row_for_the_site(
-    staff_client: Client, mock_site_context: Site
-) -> None:
-    response = staff_client.post(reverse(ADD_URL), POST_DATA)
-
-    assert response.status_code == 302
-    config = SiteMessagingConfig.objects.get()
-    assert config.site == mock_site_context
-    assert config.learner_to_educator == "open"
-
-
-def test_the_changelist_shows_the_flags(staff_client: Client) -> None:
-    SiteMessagingConfigFactory(learner_to_educator="open")
-
-    response = staff_client.get(reverse(CHANGELIST_URL))
-
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert all(f"field-{flag}" in content for flag in FLAG_NAMES)
 
 
 def _changelist_queries(staff_client: Client, url: str) -> int:
@@ -119,11 +86,15 @@ def _choice_values(form: SiteMessagingConfigForm) -> set[str]:
     }
 
 
-def test_the_add_page_offers_the_settings_default_and_only_view_learner_roles(
+def test_the_add_page_shows_the_flags_no_site_field_and_the_offerable_roles(
     staff_client: Client,
 ) -> None:
     response = staff_client.get(reverse(ADD_URL))
 
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert all(f'name="{flag}"' in content for flag in FLAG_NAMES)
+    assert 'name="site"' not in content
     assert _choice_values(response.context["adminform"].form) == {
         USE_SETTINGS_DEFAULT,
         *OFFERED_ROLE_KEYS,
@@ -139,15 +110,21 @@ def test_the_add_page_offers_the_settings_default_and_only_view_learner_roles(
     ],
     ids=["settings_default", "nothing_ticked", "two_roles"],
 )
-def test_a_post_stores_the_chosen_offered_roles(
-    staff_client: Client, posted: list[str], stored: list[str] | None
+def test_a_post_creates_the_sites_row_with_the_chosen_offered_roles(
+    staff_client: Client,
+    mock_site_context: Site,
+    posted: list[str],
+    stored: list[str] | None,
 ) -> None:
     response = staff_client.post(
         reverse(ADD_URL), {**POST_DATA, "offered_educator_roles": posted}
     )
 
     assert response.status_code == 302
-    assert SiteMessagingConfig.objects.get().offered_educator_roles == stored
+    config = SiteMessagingConfig.objects.get()
+    assert config.site == mock_site_context
+    assert config.learner_to_educator == "open"
+    assert config.offered_educator_roles == stored
 
 
 @pytest.mark.parametrize(
@@ -206,12 +183,14 @@ REMOVED_ADMIN_MODELS = [
 ]
 
 
-@pytest.mark.parametrize("model", REMOVED_ADMIN_MODELS)
-def test_only_the_site_messaging_config_is_registered_in_the_admin(
-    model: type[Model],
-) -> None:
-    assert admin.site.is_registered(model) is False
-    assert admin.site.is_registered(SiteMessagingConfig) is True
+def test_no_other_messaging_config_is_registered_in_the_admin() -> None:
+    registered = [
+        model.__name__
+        for model in REMOVED_ADMIN_MODELS
+        if admin.site.is_registered(model)
+    ]
+
+    assert registered == []
 
 
 def test_the_organisation_admin_page_carries_no_messaging_inline(
@@ -239,7 +218,7 @@ def _site_config_url(row: SiteMessagingConfig) -> str:
     )
 
 
-def test_a_flag_change_writes_a_site_level_messaging_config_entry(
+def test_a_flags_only_change_writes_a_messaging_config_entry_and_no_record_changed(
     staff_client: Client,
 ) -> None:
     row = SiteMessagingConfigFactory(
@@ -268,24 +247,6 @@ def test_a_flag_change_writes_a_site_level_messaging_config_entry(
             }
         ],
     )
-
-
-def test_a_flags_only_change_writes_no_record_changed_entry(
-    staff_client: Client,
-) -> None:
-    row = SiteMessagingConfigFactory(
-        learner_to_educator="inherit", learner_to_cohort_peer="closed"
-    )
-
-    staff_client.post(
-        _site_config_url(row),
-        {
-            **POST_DATA,
-            "learner_to_educator": "open",
-            "offered_educator_roles": [USE_SETTINGS_DEFAULT],
-        },
-    )
-
     assert not AuditLogEntry.objects.filter(action="record.changed").exists()
 
 

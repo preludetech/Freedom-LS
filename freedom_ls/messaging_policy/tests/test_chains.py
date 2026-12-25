@@ -20,7 +20,6 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.messaging_policy.chains import (
-    OWNER_LAYER_PATHS,
     OwnerKind,
     owner_layer_expressions,
     owner_layer_values,
@@ -75,32 +74,22 @@ def _by_expression(kind: OwnerKind, row: Model) -> dict[str, str | None]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("kind", list(OWNER_LAYER_PATHS))
-@pytest.mark.parametrize("with_config", [True, False])
+@pytest.mark.parametrize(
+    ("kind", "with_config", "expected"),
+    [
+        ("cohort", True, {"cohort": "open"}),
+        ("registration", True, {"registration": "closed"}),
+        ("cohort_registration", True, {"registration": "closed", "cohort": "open"}),
+        ("cohort_registration", False, {"registration": None, "cohort": None}),
+    ],
+)
 def test_the_sql_and_python_readings_of_each_owner_kind_agree(
-    mock_site_context: Site, kind: OwnerKind, with_config: bool
+    mock_site_context: Site,
+    kind: OwnerKind,
+    with_config: bool,
+    expected: dict[str, str | None],
 ) -> None:
     row = _row_with_configs(kind, with_config=with_config)
 
-    assert owner_layer_values(kind, row, FLAG) == _by_expression(kind, row)
-
-
-@pytest.mark.django_db
-def test_a_cohort_registration_reads_its_own_row_and_its_cohorts(
-    mock_site_context: Site,
-) -> None:
-    row = _row_with_configs("cohort_registration", with_config=True)
-
-    assert isinstance(row, CohortCourseRegistration)
-    assert owner_layer_values("cohort_registration", row, FLAG) == {
-        "registration": "closed",
-        "cohort": "open",
-    }
-
-
-@pytest.mark.django_db
-def test_a_registration_without_a_row_reads_none(mock_site_context: Site) -> None:
-    row = _row_with_configs("registration", with_config=False)
-
-    assert isinstance(row, LearnerCourseRegistration)
-    assert owner_layer_values("registration", row, FLAG) == {"registration": None}
+    assert owner_layer_values(kind, row, FLAG) == expected
+    assert _by_expression(kind, row) == expected

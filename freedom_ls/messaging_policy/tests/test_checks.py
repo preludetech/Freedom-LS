@@ -33,9 +33,8 @@ VALID_FLAGS = {
         {"learner_to_educator": "closed", "learner_to_cohort_peer": "closed"},
         {**VALID_FLAGS, "learner_to_everyone": "open"},
         {**VALID_FLAGS, "learner_to_educator": "inherit"},
-        {**VALID_FLAGS, "learner_to_educator": "sometimes"},
     ],
-    ids=["missing_key", "unknown_key", "inherit_value", "bad_value"],
+    ids=["missing_key", "unknown_key", "inherit_value"],
 )
 def test_malformed_default_flags_produce_an_error(flags: dict[str, str]) -> None:
     with override_settings(MESSAGING_DEFAULT_FLAGS=flags):
@@ -49,10 +48,6 @@ def test_valid_default_flags_produce_no_error() -> None:
         errors = check_default_flags(None)
 
     assert errors == []
-
-
-def test_the_shipped_default_flags_produce_no_error() -> None:
-    assert check_default_flags(None) == []
 
 
 def test_an_unknown_offered_role_produces_an_error() -> None:

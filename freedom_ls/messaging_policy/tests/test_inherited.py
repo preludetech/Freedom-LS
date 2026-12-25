@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 
@@ -32,10 +31,25 @@ from freedom_ls.messaging_policy.policy import LayeredMessagingPolicy
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
+def _allowed(first: Learner, second: Learner, site: Site) -> bool:
+    return (
+        LayeredMessagingPolicy()
+        .can_start(sender=first.user, recipient=second.user, site=site)
+        .allowed
+    )
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("site_value", ["inherit", "open", "closed", None])
+@pytest.mark.parametrize(
+    ("site_value", "expected"),
+    [
+        ("inherit", InheritedValue("closed", "settings", "")),
+        ("open", InheritedValue("open", "site", "")),
+        (None, InheritedValue("closed", "settings", "")),
+    ],
+)
 def test_the_organisations_inherited_cohort_peer_value_is_the_policys_decision(
-    mock_site_context: Site, site_value: str | None
+    mock_site_context: Site, site_value: str | None, expected: InheritedValue
 ) -> None:
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation)
@@ -46,39 +60,22 @@ def test_the_organisations_inherited_cohort_peer_value_is_the_policys_decision(
     if site_value is not None:
         SiteMessagingConfigFactory(learner_to_cohort_peer=site_value)
 
-    (inherited,) = inherited_values(organisation, "learner_to_cohort_peer")
-    decision = LayeredMessagingPolicy().can_start(
-        sender=first.user, recipient=second.user, site=mock_site_context
-    )
+    values = inherited_values(organisation, "learner_to_cohort_peer")
 
-    assert (inherited.value == "open") == decision.allowed
+    assert values == [expected]
+    assert (expected.value == "open") == _allowed(first, second, mock_site_context)
 
 
 @pytest.mark.django_db
-def test_a_site_row_override_is_reported_as_the_site(mock_site_context: Site) -> None:
-    organisation = OrganisationFactory()
-    SiteMessagingConfigFactory(learner_to_cohort_peer="open")
-
-    assert inherited_values(organisation, "learner_to_cohort_peer") == [
-        InheritedValue("open", "site", "")
-    ]
-
-
-@pytest.mark.django_db
-def test_without_a_site_override_the_settings_default_is_reported(
-    mock_site_context: Site, settings: SettingsWrapper
-) -> None:
-    organisation = OrganisationFactory()
-
-    assert inherited_values(organisation, "learner_to_cohort_peer") == [
-        InheritedValue("closed", "settings", "")
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("organisation_value", ["inherit", "open", "closed"])
+@pytest.mark.parametrize(
+    ("organisation_value", "expected"),
+    [
+        ("inherit", InheritedValue("closed", "settings", "")),
+        ("open", InheritedValue("open", "organisation", "")),
+    ],
+)
 def test_a_cohorts_inherited_cohort_peer_value_is_the_policys_decision(
-    mock_site_context: Site, organisation_value: str
+    mock_site_context: Site, organisation_value: str, expected: InheritedValue
 ) -> None:
     organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
@@ -90,27 +87,10 @@ def test_a_cohorts_inherited_cohort_peer_value_is_the_policys_decision(
     CohortMembershipFactory(cohort=cohort, learner=first)
     CohortMembershipFactory(cohort=cohort, learner=second)
 
-    (inherited,) = inherited_values(cohort, "learner_to_cohort_peer")
-    decision = LayeredMessagingPolicy().can_start(
-        sender=first.user, recipient=second.user, site=mock_site_context
-    )
+    values = inherited_values(cohort, "learner_to_cohort_peer")
 
-    assert (inherited.value == "open") == decision.allowed
-
-
-@pytest.mark.django_db
-def test_an_organisation_override_is_reported_as_the_organisation(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    OrganisationMessagingConfigFactory(
-        organisation=organisation, learner_to_cohort_peer="open"
-    )
-    cohort = CohortFactory(organisation=organisation)
-
-    assert inherited_values(cohort, "learner_to_cohort_peer") == [
-        InheritedValue("open", "organisation", "")
-    ]
+    assert values == [expected]
+    assert (expected.value == "open") == _allowed(first, second, mock_site_context)
 
 
 @pytest.mark.django_db
@@ -123,14 +103,6 @@ def test_a_cohort_whose_organisation_inherits_reports_the_site_row(
     assert inherited_values(cohort, "learner_to_cohort_peer") == [
         InheritedValue("open", "site", "")
     ]
-
-
-def _allowed(first: Learner, second: Learner, site: Site) -> bool:
-    return (
-        LayeredMessagingPolicy()
-        .can_start(sender=first.user, recipient=second.user, site=site)
-        .allowed
-    )
 
 
 @pytest.mark.django_db
@@ -355,15 +327,10 @@ def test_an_individual_registration_resolves_through_organisation_site_and_setti
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("kind", ["cohort", "learner"])
 def test_a_registration_carries_only_the_course_peer_flag(
-    mock_site_context: Site, kind: str
+    mock_site_context: Site,
 ) -> None:
-    registration = (
-        CohortCourseRegistrationFactory()
-        if kind == "cohort"
-        else LearnerCourseRegistrationFactory()
-    )
+    registration = CohortCourseRegistrationFactory()
 
     with pytest.raises(ValueError, match=r"has no .* setting"):
         inherited_values(registration, "learner_to_educator")

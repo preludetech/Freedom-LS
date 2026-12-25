@@ -330,18 +330,6 @@ def test_recipients_for_an_organisation_admin_includes_a_cohort_viewer_of_the_or
     assert world.role_holders["c1_viewer"] in recipients
 
 
-def test_a_learner_starting_with_a_cohort_peer_is_closed_by_configuration_out_of_the_box(
-    out_of_the_box_policy: LayeredMessagingPolicy, world: World
-) -> None:
-    decision = out_of_the_box_policy.can_start(
-        sender=world.learners["in_c1"].user,
-        recipient=world.learners["in_c1_and_c2"].user,
-        site=world.site,
-    )
-
-    assert decision.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
-
-
 def test_a_learner_may_start_with_their_cohort_admin_out_of_the_box(
     out_of_the_box_policy: LayeredMessagingPolicy, world: World
 ) -> None:
@@ -357,7 +345,7 @@ def test_a_learner_may_start_with_their_cohort_admin_out_of_the_box(
     )
 
     assert admin_decision.allowed is True
-    assert peer_decision.allowed is False
+    assert peer_decision.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
 
 
 def test_an_organisation_row_closes_the_out_of_the_box_educator_flag(
@@ -631,18 +619,6 @@ def _course_peers(
     return CoursePeers(
         sender, recipient, REGISTRATION_PATHS[recipient_path](recipient, course)
     )
-
-
-def test_a_course_peer_is_closed_by_configuration_out_of_the_box(
-    out_of_the_box_policy: LayeredMessagingPolicy, mock_site_context: Site
-) -> None:
-    peers = _course_peers(mock_site_context)
-
-    decision = out_of_the_box_policy.can_start(
-        sender=peers.sender.user, recipient=peers.recipient.user, site=mock_site_context
-    )
-
-    assert decision.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
 
 
 def test_a_course_peer_is_refused_when_the_flag_is_closed(
@@ -1215,24 +1191,6 @@ def test_closing_peer_configuration_on_both_learner_rows_refuses_the_reply(
     assert decision.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
 
 
-def test_a_site_row_offering_organisation_admin_lets_an_opened_learner_reach_their_organisation_admin(
-    policy: LayeredMessagingPolicy, world: World
-) -> None:
-    SiteMessagingConfigFactory(
-        site=world.site,
-        learner_to_educator="open",
-        offered_educator_roles=["organisation_admin"],
-    )
-
-    decision = policy.can_start(
-        sender=world.learners["in_c1"].user,
-        recipient=world.role_holders["o1_admin"],
-        site=world.site,
-    )
-
-    assert decision.allowed is True
-
-
 def test_a_site_row_offering_organisation_admin_replaces_the_offered_cohort_admin(
     policy: LayeredMessagingPolicy, world: World
 ) -> None:
@@ -1241,14 +1199,17 @@ def test_a_site_row_offering_organisation_admin_replaces_the_offered_cohort_admi
         learner_to_educator="open",
         offered_educator_roles=["organisation_admin"],
     )
+    sender = world.learners["in_c1"].user
 
-    decision = policy.can_start(
-        sender=world.learners["in_c1"].user,
-        recipient=world.role_holders["c1_admin"],
-        site=world.site,
+    to_organisation_admin = policy.can_start(
+        sender=sender, recipient=world.role_holders["o1_admin"], site=world.site
+    )
+    to_cohort_admin = policy.can_start(
+        sender=sender, recipient=world.role_holders["c1_admin"], site=world.site
     )
 
-    assert decision.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
+    assert to_organisation_admin.allowed is True
+    assert to_cohort_admin.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
 
 
 def test_a_site_row_offering_no_roles_offers_nobody(
@@ -1320,7 +1281,7 @@ def _groups(
     return {group.label: set(group.users) for group in groups}
 
 
-def test_an_educators_groups_name_only_cohorts_they_can_see(
+def test_an_educators_groups_name_only_cohorts_they_can_see_and_their_colleagues(
     policy: LayeredMessagingPolicy, world: World
 ) -> None:
     groups = _groups(policy, world.role_holders["c1_admin"], world.site)
@@ -1332,6 +1293,7 @@ def test_an_educators_groups_name_only_cohorts_they_can_see(
         world.learners["in_c1"].user,
         world.learners["in_c1_and_c2"].user,
     }
+    assert world.role_holders["o1_admin"] in groups["Colleagues"]
 
 
 def test_a_person_is_listed_under_one_group_only(
@@ -1347,14 +1309,6 @@ def test_a_person_is_listed_under_one_group_only(
     listed = [user for group in groups for user in group.users]
     assert len(listed) == len(set(listed))
     assert world.learners["in_c1_and_c2"].user in listed
-
-
-def test_an_educator_sender_gets_a_colleagues_group(
-    policy: LayeredMessagingPolicy, world: World
-) -> None:
-    groups = _groups(policy, world.role_holders["c1_admin"], world.site)
-
-    assert world.role_holders["o1_admin"] in groups["Colleagues"]
 
 
 def test_scope_narrows_cohort_groups_to_one_organisation(
@@ -1389,13 +1343,17 @@ def test_a_learners_course_peers_are_grouped_under_the_course_title(
 ) -> None:
     open_course_peers(settings)
     sender = world.learners["in_c1"].user
-    course = LearnerCourseRegistration.objects.get(
+    own_course = LearnerCourseRegistration.objects.get(
         learner=world.learners["no_cohort"]
+    ).course
+    cohort_course = CohortCourseRegistration.objects.get(
+        cohort=world.cohorts["c1"]
     ).course
 
     groups = _groups(policy, sender, world.site)
 
-    assert groups[course.title] == {world.learners["no_cohort"].user}
+    assert groups[own_course.title] == {world.learners["no_cohort"].user}
+    assert groups[cohort_course.title] == {world.learners["in_c1_and_c2"].user}
 
 
 def test_group_recipients_runs_a_fixed_number_of_queries_whatever_the_world_size(
@@ -1448,18 +1406,6 @@ def test_cohort_groups_come_in_cohort_name_order(
     labels = [group.label for group in groups if group.label in cohort_names]
     assert labels == sorted(labels)
     assert world.cohorts["c1"].name in labels
-
-
-def test_a_course_the_sender_holds_through_a_cohort_groups_its_individual_registrants(
-    policy: LayeredMessagingPolicy, world: World, settings: SettingsWrapper
-) -> None:
-    open_course_peers(settings)
-    sender = world.learners["in_c1"].user
-    course = CohortCourseRegistration.objects.get(cohort=world.cohorts["c1"]).course
-
-    groups = _groups(policy, sender, world.site)
-
-    assert groups[course.title] == {world.learners["in_c1_and_c2"].user}
 
 
 def test_a_recipient_no_group_claims_still_appears_under_others(

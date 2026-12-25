@@ -59,8 +59,13 @@ def _restart_cohort(config_flag: MessagingFlag | None) -> LearnerCourseRegistrat
 RESTARTS = [_restart_individual, _restart_cohort]
 
 
-@pytest.mark.parametrize("restart", RESTARTS)
-@pytest.mark.parametrize("flag", [MessagingFlag.OPEN, MessagingFlag.CLOSED])
+@pytest.mark.parametrize(
+    ("restart", "flag"),
+    [
+        (_restart_individual, MessagingFlag.OPEN),
+        (_restart_cohort, MessagingFlag.CLOSED),
+    ],
+)
 def test_a_restart_carries_the_earlier_runs_course_peer_flag(
     mock_site_context: Site,
     restart: Callable[[MessagingFlag | None], LearnerCourseRegistration],

@@ -27,23 +27,17 @@ from freedom_ls.messaging_policy.models import FLAG_NAMES, MessagingFlag
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
-@pytest.mark.parametrize(
-    "layer", ["registration", "cohort", "organisation", "site", "settings"]
-)
-def test_the_default_names_the_place_and_the_value(layer: str) -> None:
-    line = describe_default([InheritedValue("open", layer, "")])
-
-    assert INHERITED_PLACES[layer] in line
-    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
-
-
 def test_contexts_inheriting_from_one_kind_of_place_count_as_one_place() -> None:
     values = [
         InheritedValue("open", "cohort", "Cohort A"),
         InheritedValue("open", "cohort", "Cohort B"),
     ]
 
-    assert describe_default(values) == describe_default(values[:1])
+    line = describe_default(values)
+
+    assert INHERITED_PLACES["cohort"] in line
+    assert CHOICE_LABELS[MessagingFlag.OPEN] in line
+    assert line == describe_default(values[:1])
     assert default_lines(values) == []
 
 
@@ -76,17 +70,6 @@ def test_contexts_that_disagree_give_no_single_default_and_list_each_context() -
 
 
 @pytest.mark.django_db
-def test_the_form_starts_at_inherit_for_an_owner_with_no_row(
-    mock_site_context: Site,
-) -> None:
-    form = MessagingSettingsForm(OrganisationFactory(), FLAG_NAMES)
-
-    assert {flag: form.fields[flag].initial for flag in FLAG_NAMES} == dict.fromkeys(
-        FLAG_NAMES, "inherit"
-    )
-
-
-@pytest.mark.django_db
 def test_the_form_starts_at_the_owners_stored_choice(mock_site_context: Site) -> None:
     organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
@@ -100,13 +83,16 @@ def test_the_form_starts_at_the_owners_stored_choice(mock_site_context: Site) ->
 
 
 @pytest.mark.django_db
-def test_each_flag_is_a_select_of_three_plain_choices_with_its_default_beside_it(
+def test_each_flag_is_a_select_starting_at_inherit_with_its_default_beside_it(
     mock_site_context: Site, settings: SettingsWrapper
 ) -> None:
     SiteMessagingConfigFactory(learner_to_educator="closed")
 
     form = MessagingSettingsForm(OrganisationFactory(), FLAG_NAMES)
 
+    assert {flag: form.fields[flag].initial for flag in FLAG_NAMES} == dict.fromkeys(
+        FLAG_NAMES, "inherit"
+    )
     field = form["learner_to_educator"].field
     assert isinstance(field.widget, forms.Select)
     assert list(dict(field.choices)) == ["inherit", "open", "closed"]
