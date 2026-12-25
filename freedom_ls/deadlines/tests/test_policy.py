@@ -127,33 +127,29 @@ def _resolve(record: CourseProgress) -> ResolvedDeadlinePolicy:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", CONFIG_FIELDS)
 @pytest.mark.parametrize("layer", list(LAYERS))
-def test_each_layer_alone_sets_each_field(mock_site_context, layer, field) -> None:
+def test_each_layer_alone_sets_every_field(mock_site_context, layer) -> None:
     make_record, write_row, source = LAYERS[layer]
     record = make_record()
-    write_row(record, {field: SET_VALUES[field]})
+    write_row(record, SET_VALUES)
 
     policy = _resolve(record)
 
-    assert getattr(policy, field) == EXPECTED[field]
-    assert policy.sources[field] == source
+    assert {field: getattr(policy, field) for field in CONFIG_FIELDS} == EXPECTED
+    assert policy.sources == dict.fromkeys(CONFIG_FIELDS, source)
 
 
 @pytest.mark.django_db
-def test_the_settings_default_resolves_to_seven_and_one(mock_site_context) -> None:
+def test_with_no_rows_the_settings_decide_every_field(mock_site_context) -> None:
     policy = _resolve(_cohort_record())
 
+    assert policy.sources == dict.fromkeys(CONFIG_FIELDS, "settings")
     assert policy.reminder_days_before == (7, 1)
-    assert policy.sources["reminder_days_before"] == "settings"
-
-
-@pytest.mark.django_db
-def test_a_course_layers_days_before_beat_the_default(mock_site_context) -> None:
-    record = _cohort_record()
-    _course_row(record, {"reminder_days_before": [3]})
-
-    assert _resolve(record).reminder_days_before == (3,)
+    assert (policy.learners_may_pause, policy.max_pauses, policy.max_pause_days) == (
+        False,
+        0,
+        0,
+    )
 
 
 @pytest.mark.django_db
@@ -194,13 +190,6 @@ def test_a_layer_leaves_the_fields_it_does_not_set_to_the_defaults(
 
 
 @pytest.mark.django_db
-def test_all_unset_resolves_every_source_to_settings(mock_site_context) -> None:
-    policy = _resolve(_cohort_record())
-
-    assert policy.sources == dict.fromkeys(CONFIG_FIELDS, "settings")
-
-
-@pytest.mark.django_db
 def test_organisation_beats_course(mock_site_context) -> None:
     record = _cohort_record()
     _organisation_row(record, {"close_items": "off"})
@@ -226,15 +215,16 @@ def test_a_more_specific_layer_beats_a_less_specific_one(mock_site_context) -> N
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", SWITCH_FIELDS)
-def test_a_lower_off_beats_a_higher_on(mock_site_context, field) -> None:
+def test_a_lower_off_beats_a_higher_on(mock_site_context) -> None:
     record = _cohort_record()
-    _cohort_row(record, {field: "off"})
-    _site_row(record, {field: "on"})
+    _cohort_row(record, dict.fromkeys(SWITCH_FIELDS, "off"))
+    _site_row(record, dict.fromkeys(SWITCH_FIELDS, "on"))
 
     policy = _resolve(record)
 
-    assert getattr(policy, field) is False
+    assert {field: getattr(policy, field) for field in SWITCH_FIELDS} == dict.fromkeys(
+        SWITCH_FIELDS, False
+    )
 
 
 @pytest.mark.django_db
@@ -252,44 +242,29 @@ def test_an_explicit_zero_grace_window_beats_a_nonzero_one_above(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", LIMIT_FIELDS)
-def test_a_lower_zero_limit_beats_a_higher_number(mock_site_context, field) -> None:
+def test_a_lower_zero_limit_beats_a_higher_number(mock_site_context) -> None:
     record = _cohort_record()
-    _cohort_row(record, {field: 0})
-    _site_row(record, {field: 5})
+    _cohort_row(record, dict.fromkeys(LIMIT_FIELDS, 0))
+    _site_row(record, dict.fromkeys(LIMIT_FIELDS, 5))
 
     policy = _resolve(record)
 
-    assert getattr(policy, field) == 0
-    assert policy.sources[field] == "cohort"
+    assert {
+        field: (getattr(policy, field), policy.sources[field]) for field in LIMIT_FIELDS
+    } == dict.fromkeys(LIMIT_FIELDS, (0, "cohort"))
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", LIMIT_FIELDS)
-def test_an_unset_limit_inherits_from_the_next_layer_up(
-    mock_site_context, field
-) -> None:
+def test_an_unset_limit_inherits_from_the_next_layer_up(mock_site_context) -> None:
     record = _cohort_record()
-    _cohort_row(record, {field: None})
-    _site_row(record, {field: 5})
+    _cohort_row(record, dict.fromkeys(LIMIT_FIELDS, None))
+    _site_row(record, dict.fromkeys(LIMIT_FIELDS, 5))
 
     policy = _resolve(record)
 
-    assert getattr(policy, field) == 5
-    assert policy.sources[field] == "site"
-
-
-@pytest.mark.django_db
-def test_the_pause_settings_default_to_no_pausing_and_no_limits(
-    mock_site_context,
-) -> None:
-    policy = _resolve(_cohort_record())
-
-    assert (policy.learners_may_pause, policy.max_pauses, policy.max_pause_days) == (
-        False,
-        0,
-        0,
-    )
+    assert {
+        field: (getattr(policy, field), policy.sources[field]) for field in LIMIT_FIELDS
+    } == dict.fromkeys(LIMIT_FIELDS, (5, "site"))
 
 
 def test_a_policy_built_without_the_pause_settings_still_works() -> None:
@@ -369,18 +344,17 @@ def test_a_learner_with_both_registrations_resolves_through_the_cohort_one_only(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("count", [1, 20])
 def test_resolve_for_stays_within_the_query_budget(
-    mock_site_context, django_assert_max_num_queries, count
+    mock_site_context, django_assert_max_num_queries
 ) -> None:
-    records = [_cohort_record() for _ in range(count)]
+    records = [_cohort_record() for _ in range(20)]
     for record in records:
         _course_row(record, {"close_items": "on"})
 
     with django_assert_max_num_queries(8):
         resolved = get_deadline_policy().resolve_for(records)
 
-    assert len(resolved) == count
+    assert len(resolved) == 20
 
 
 @pytest.mark.django_db

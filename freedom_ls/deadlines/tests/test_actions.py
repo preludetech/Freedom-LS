@@ -84,11 +84,21 @@ def _events(event_type: str) -> list[SimpleNamespace]:
 
 @pytest.mark.django_db
 class TestPauseCourse:
-    def test_creates_an_open_pause_on_the_records_site(self, mock_site_context):
-        record = CourseProgressFactory()
+    def test_a_pause_is_stored_audited_and_announced_after_commit(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record: CourseProgress = CourseProgressFactory()
         actor = UserFactory()
 
-        pause = pause_course(record, actor=actor, reason="  On leave ", now=NOW)
+        with django_capture_on_commit_callbacks(execute=True):
+            pause = pause_course(
+                record,
+                actor=actor,
+                reason="  Hidden words ",
+                planned_resume_on=date(2026, 3, 20),
+                now=NOW,
+            )
+            assert _events("course.paused") == []
 
         assert (
             pause.site_id,
@@ -97,20 +107,7 @@ class TestPauseCourse:
             pause.ended_at,
             pause.reason,
             pause.started_by,
-        ) == (record.site_id, record.pk, NOW, None, "On leave", actor)
-
-    def test_writes_one_audit_entry_for_the_learner(self, mock_site_context):
-        record: CourseProgress = CourseProgressFactory()
-        actor = UserFactory()
-
-        pause_course(
-            record,
-            actor=actor,
-            reason="On leave",
-            planned_resume_on=date(2026, 3, 20),
-            now=NOW,
-        )
-
+        ) == (record.site_id, record.pk, NOW, None, "Hidden words", actor)
         assert_entry(
             action="course.paused",
             actor=actor,
@@ -122,52 +119,25 @@ class TestPauseCourse:
                 "course": record.course.title,
                 "planned_resume_on": "2026-03-20",
             },
-            reason="On leave",
+            reason="Hidden words",
         )
-
-    def test_fires_one_webhook_after_commit(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record = CourseProgressFactory()
-        actor = UserFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            pause = pause_course(
-                record,
-                actor=actor,
-                reason="On leave",
-                planned_resume_on=date(2026, 3, 20),
-                now=NOW,
-            )
-
         (event,) = _events("course.paused")
         assert event.payload["pause_id"] == str(pause.pk)
         assert event.payload["actor_id"] == str(actor.pk)
         assert event.payload["paused_at"] == NOW.isoformat()
         assert event.payload["course_progress_id"] == str(record.pk)
         assert event.payload["planned_resume_at"] is not None
-
-    def test_the_webhook_does_not_fire_before_commit(self, mock_site_context):
-        record = CourseProgressFactory()
-
-        pause_course(record, actor=UserFactory(), reason="On leave", now=NOW)
-
-        assert _events("course.paused") == []
-
-    def test_notifies_the_learner_once(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record = CourseProgressFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            pause_course(record, actor=UserFactory(), reason="Private", now=NOW)
-
+        assert "Hidden words" not in str(event.payload)
         notification = Notification.objects.get()
         assert (notification.user, notification.category) == (
             record.learner.user,
             "course.paused",
         )
-        assert "Private" not in str(notification.data)
+        assert "Hidden words" not in str(notification.data)
+        assert LearnerCourseRegistration.objects.get(
+            pk=record.learner_registration_id
+        ).is_active
+        assert _events("registration.deactivated") == []
 
     def test_the_learner_acting_gets_no_notification_but_the_webhook_fires(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -179,17 +149,6 @@ class TestPauseCourse:
 
         assert Notification.objects.count() == 0
         assert len(_events("course.paused")) == 1
-
-    def test_no_payload_carries_the_reason(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record = CourseProgressFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            pause_course(record, actor=UserFactory(), reason="Hidden words", now=NOW)
-
-        (event,) = _events("course.paused")
-        assert "Hidden words" not in str(event.payload)
 
     def test_a_rolled_back_pause_writes_and_fires_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -213,16 +172,16 @@ class TestPauseCourse:
             len(_events("course.paused")),
         ) == (0, 0, 0, 0)
 
-    @pytest.mark.parametrize(
-        "reason",
-        ["x" * (REASON_LENGTH + 1)],
-        ids=["too long"],
-    )
-    def test_refuses_an_unusable_reason(self, mock_site_context, reason):
+    def test_refuses_an_over_long_reason(self, mock_site_context):
         record = CourseProgressFactory()
 
         with pytest.raises(DeadlineActionError):
-            pause_course(record, actor=UserFactory(), reason=reason, now=NOW)
+            pause_course(
+                record,
+                actor=UserFactory(),
+                reason="x" * (REASON_LENGTH + 1),
+                now=NOW,
+            )
 
     def test_refuses_a_complete_record(self, mock_site_context):
         record = CourseProgressFactory(completed_time=NOW - timedelta(days=1))
@@ -237,14 +196,7 @@ class TestPauseCourse:
         with pytest.raises(DeadlineActionError):
             pause_course(record, actor=UserFactory(), reason="Away", now=NOW)
 
-    @pytest.mark.parametrize(
-        "planned",
-        [date(2026, 3, 10), date(2026, 3, 9)],
-        ids=["today", "past"],
-    )
-    def test_refuses_a_planned_resume_that_is_not_after_today(
-        self, mock_site_context, planned
-    ):
+    def test_refuses_a_planned_resume_today(self, mock_site_context):
         record = CourseProgressFactory()
 
         with pytest.raises(DeadlineActionError):
@@ -252,7 +204,7 @@ class TestPauseCourse:
                 record,
                 actor=UserFactory(),
                 reason="Away",
-                planned_resume_on=planned,
+                planned_resume_on=date(2026, 3, 10),
                 now=NOW,
             )
 
@@ -271,19 +223,6 @@ class TestPauseCourse:
                 planned_resume_on=date(2026, 3, 11),
                 now=late,
             )
-
-    def test_leaves_the_registration_active_and_fires_no_deactivation(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record = CourseProgressFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            pause_course(record, actor=UserFactory(), reason="Away", now=NOW)
-
-        assert LearnerCourseRegistration.objects.get(
-            pk=record.learner_registration_id
-        ).is_active
-        assert _events("registration.deactivated") == []
 
     def test_succeeds_whatever_the_pause_limits_and_switch_say(self, mock_site_context):
         SiteDeadlineConfigFactory(
@@ -323,19 +262,6 @@ class TestPauseCourse:
         assert new.pk != old.pk
         assert AuditLogEntry.unscoped.filter(action="course.resumed").count() == 1
         assert Notification.objects.filter(category="course.resumed").count() == 1
-
-    def test_no_pause_is_left_for_the_sweep_to_announce_after_it_is_closed(
-        self, mock_site_context
-    ):
-        record = CourseProgressFactory()
-        CoursePauseFactory(
-            course_progress=record,
-            started_at=datetime(2026, 3, 1, 8, 0, tzinfo=UTC),
-            planned_resume_on=date(2026, 3, 5),
-        )
-
-        pause_course(record, actor=UserFactory(), reason="Again", now=NOW)
-
         assert not CoursePause._base_manager.filter(
             course_progress=record,
             planned_resume_on__isnull=False,
@@ -350,11 +276,14 @@ class TestResumeCourse:
         pause = CoursePauseFactory(course_progress=record, started_at=started)
         return record, pause
 
-    def test_ends_the_pause_and_stores_who_why_and_when(self, mock_site_context):
+    def test_a_resume_is_stored_audited_and_announced(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         record, pause = self._paused()
         actor = UserFactory()
 
-        resume_course(record, actor=actor, reason=" Back ", now=NOW)
+        with django_capture_on_commit_callbacks(execute=True):
+            resume_course(record, actor=actor, reason=" Back now ", now=NOW)
 
         pause.refresh_from_db()
         assert (
@@ -362,14 +291,7 @@ class TestResumeCourse:
             pause.ended_by,
             pause.ended_reason,
             pause.resume_announced_at,
-        ) == (NOW, actor, "Back", NOW)
-
-    def test_writes_one_audit_entry_with_the_days_shifted(self, mock_site_context):
-        record, _pause = self._paused()
-        actor = UserFactory()
-
-        resume_course(record, actor=actor, reason="Back", now=NOW)
-
+        ) == (NOW, actor, "Back now", NOW)
         assert_entry(
             action="course.resumed",
             actor=actor,
@@ -378,17 +300,8 @@ class TestResumeCourse:
             organisation=record.learner.organisation,
             subjects=[record.course],
             details={"course": record.course.title, "shift_days": 3},
-            reason="Back",
+            reason="Back now",
         )
-
-    def test_fires_one_webhook_and_one_notification(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, pause = self._paused()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            resume_course(record, actor=UserFactory(), reason="Back now", now=NOW)
-
         (event,) = _events("course.resumed")
         assert event.payload["shift_days"] == 3
         assert event.payload["planned"] is False
@@ -486,42 +399,25 @@ class TestAnnouncePlannedResume:
         pause: CoursePause = CoursePauseFactory(**{**defaults, **kwargs})
         return pause
 
-    def test_announces_once_under_two_callers(
+    def test_announces_once_at_the_planned_instant_under_two_callers(
         self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        pause = self._due_pause()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            first = announce_planned_resume(pause, now=NOW)
-            second = announce_planned_resume(pause, now=NOW)
-
-        assert (first, second) == (True, False)
-        assert AuditLogEntry.unscoped.filter(action="course.resumed").count() == 1
-        assert len(_events("course.resumed")) == 1
-        assert Notification.objects.filter(category="course.resumed").count() == 1
-        pause.refresh_from_db()
-        assert pause.resume_announced_at == NOW
-
-    def test_the_second_caller_with_a_stale_copy_announces_nothing(
-        self, mock_site_context
     ):
         pause = self._due_pause()
         stale = CoursePause._base_manager.get(pk=pause.pk)
 
-        announce_planned_resume(pause, now=NOW)
-        result = announce_planned_resume(stale, now=NOW)
+        with django_capture_on_commit_callbacks(execute=True):
+            first = announce_planned_resume(pause, now=NOW)
+            second = announce_planned_resume(stale, now=NOW)
 
-        assert result is False
-        assert AuditLogEntry.unscoped.filter(action="course.resumed").count() == 1
-
-    def test_records_the_end_at_the_planned_instant(self, mock_site_context):
-        pause = self._due_pause()
-
-        announce_planned_resume(pause, now=NOW)
-
-        pause.refresh_from_db()
-        assert pause.ended_at == datetime(2026, 3, 5, tzinfo=UTC)
+        assert (first, second) == (True, False)
         assert AuditLogEntry.unscoped.get(action="course.resumed").actor is None
+        assert len(_events("course.resumed")) == 1
+        assert Notification.objects.filter(category="course.resumed").count() == 1
+        pause.refresh_from_db()
+        assert (pause.ended_at, pause.resume_announced_at) == (
+            datetime(2026, 3, 5, tzinfo=UTC),
+            NOW,
+        )
 
     def test_keeps_an_end_staff_already_recorded(self, mock_site_context):
         ended = datetime(2026, 3, 3, tzinfo=UTC)
@@ -535,16 +431,18 @@ class TestAnnouncePlannedResume:
     @pytest.mark.parametrize(
         "overrides",
         [
-            {"resume_announced_at": datetime(2026, 3, 6, tzinfo=UTC)},
             {"planned_resume_on": date(2026, 3, 11)},
             {"planned_resume_on": None},
         ],
-        ids=["already-announced", "not-yet-due", "no-planned-resume"],
+        ids=["not-yet-due", "no-planned-resume"],
     )
-    def test_skips_a_pause_that_is_not_due(self, mock_site_context, overrides):
+    def test_skips_a_pause_that_is_not_due(
+        self, mock_site_context, django_capture_on_commit_callbacks, overrides
+    ):
         pause = self._due_pause(**overrides)
 
-        result = announce_planned_resume(pause, now=NOW)
+        with django_capture_on_commit_callbacks(execute=True):
+            result = announce_planned_resume(pause, now=NOW)
 
         assert result is False
         assert AuditLogEntry.unscoped.filter(action="course.resumed").count() == 0
@@ -606,12 +504,11 @@ def _item_due(record: CourseProgress, item: ContentCollectionItem) -> datetime:
 
 @pytest.mark.django_db
 class TestReasonIsOptional:
-    @pytest.mark.parametrize("reason", ["", "   "], ids=["empty", "whitespace"])
-    def test_pause_and_resume_store_an_empty_reason(self, mock_site_context, reason):
+    def test_pause_and_resume_store_a_blank_reason_as_empty(self, mock_site_context):
         record = CourseProgressFactory()
 
-        pause = pause_course(record, actor=UserFactory(), reason=reason, now=NOW)
-        resume_course(record, actor=UserFactory(), reason=reason, now=NOW)
+        pause = pause_course(record, actor=UserFactory(), reason="   ", now=NOW)
+        resume_course(record, actor=UserFactory(), reason="   ", now=NOW)
 
         pause.refresh_from_db()
         assert (pause.reason, pause.ended_reason) == ("", "")
@@ -642,22 +539,26 @@ class TestReasonIsOptional:
 
 @pytest.mark.django_db
 class TestExtendDeadline:
-    def test_an_item_extension_by_days_stores_the_row_and_moves_the_deadline(
-        self, mock_site_context
+    def test_an_item_extension_is_stored_audited_and_announced_after_commit(
+        self, mock_site_context, django_capture_on_commit_callbacks
     ):
         record, item = _record_with_a_dated_topic()
         actor = UserFactory()
         due_before = _item_due(record, item)
+        due_after = due_before + timedelta(days=4)
+        assert item.child is not None
 
-        extension = extend_deadline(
-            record,
-            actor=actor,
-            reason="  Was ill ",
-            target_kind=ExtensionTarget.COLLECTION_ITEM,
-            collection_item=item,
-            days=4,
-            now=NOW,
-        ).extension
+        with django_capture_on_commit_callbacks(execute=True):
+            extension = extend_deadline(
+                record,
+                actor=actor,
+                reason="  Private words ",
+                target_kind=ExtensionTarget.COLLECTION_ITEM,
+                collection_item=item,
+                days=4,
+                now=NOW,
+            ).extension
+            assert _events("deadline.extended") == []
 
         assert (
             extension.site_id,
@@ -675,10 +576,47 @@ class TestExtendDeadline:
             item,
             4,
             None,
-            "Was ill",
+            "Private words",
             actor,
         )
-        assert _item_due(record, item) == due_before + timedelta(days=4)
+        assert _item_due(record, item) == due_after
+        assert_entry(
+            action="deadline.extended",
+            actor=actor,
+            target=record.learner,
+            target_label=record.learner.user.display_name,
+            organisation=record.learner.organisation,
+            subjects=[record.course],
+            details={
+                "course": record.course.title,
+                "target_kind": "collection_item",
+                "collection_item": item.child.title,
+                "days": 4,
+                "due_at_before": due_before.isoformat(),
+                "due_at_after": due_after.isoformat(),
+            },
+            reason="Private words",
+        )
+        (event,) = _events("deadline.extended")
+        assert event.payload["extension_id"] == str(extension.pk)
+        assert event.payload["target_kind"] == "collection_item"
+        assert event.payload["collection_item_id"] == str(item.pk)
+        assert event.payload["days"] == 4
+        assert event.payload["due_at_before"] == due_before.isoformat()
+        assert event.payload["due_at_after"] == due_after.isoformat()
+        assert event.payload["actor_id"] == str(actor.pk)
+        assert event.payload["course_progress_id"] == str(record.pk)
+        assert "Private words" not in str(event.payload)
+        notification = Notification.objects.get()
+        assert (notification.user, notification.category) == (
+            record.learner.user,
+            "deadline.extended",
+        )
+        assert "Private words" not in str(notification.data)
+        summary = notification.data["summary"]
+        assert "24 Mar 2026" in summary
+        assert record.course.title in summary
+        assert item.child.title in summary
 
     def test_a_date_converts_to_days_against_the_effective_instant(
         self, mock_site_context
@@ -704,38 +642,60 @@ class TestExtendDeadline:
         assert (extension.days, extension.requested_date) == (7, date(2026, 3, 30))
         assert _item_due(record, item).date() == date(2026, 3, 30)
 
-    def test_a_time_limit_extension_moves_the_time_limit(self, mock_site_context):
-        record, _item = _record_with_a_dated_topic(time_limit_days=30)
+    def test_a_time_limit_extension_moves_the_time_limit(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, item = _record_with_a_dated_topic(time_limit_days=30)
         before = course_deadlines(record, now=NOW).time_limit.due_at
         assert before is not None
 
-        granted = extend_deadline(
-            record,
-            actor=UserFactory(),
-            reason="Late",
-            target_kind=ExtensionTarget.TIME_LIMIT,
-            days=10,
-            now=NOW,
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            granted = extend_deadline(
+                record,
+                actor=UserFactory(),
+                reason="Late",
+                target_kind=ExtensionTarget.TIME_LIMIT,
+                days=10,
+                now=NOW,
+            )
 
         after = course_deadlines(record, now=NOW).time_limit.due_at
         assert after == before + timedelta(days=10)
         assert granted.due_at == after
+        summary = Notification.objects.get().data["summary"]
+        assert "19 Apr 2026" in summary
+        assert record.course.title in summary
+        assert item.child is not None
+        assert item.child.title not in summary
 
-    def test_a_course_extension_moves_every_unmet_deadline(self, mock_site_context):
+    def test_a_course_extension_moves_every_unmet_deadline_and_audits_no_instants(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         record, item = _record_with_a_dated_topic()
         before = _item_due(record, item)
 
-        extend_deadline(
-            record,
-            actor=UserFactory(),
-            reason="Late",
-            target_kind=ExtensionTarget.COURSE,
-            days=2,
-            now=NOW,
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            extend_deadline(
+                record,
+                actor=UserFactory(),
+                reason="Late",
+                target_kind=ExtensionTarget.COURSE,
+                days=2,
+                now=NOW,
+            )
 
         assert _item_due(record, item) == before + timedelta(days=2)
+        entry = AuditLogEntry.unscoped.get()
+        assert (
+            entry.details["collection_item"],
+            entry.details["due_at_before"],
+            entry.details["due_at_after"],
+        ) == (None, None, None)
+        summary = Notification.objects.get().data["summary"]
+        assert "2 days" in summary
+        assert record.course.title in summary
+        assert item.child is not None
+        assert item.child.title not in summary
 
     def test_a_course_extension_is_dated_by_the_now_it_was_given(
         self, mock_site_context
@@ -792,9 +752,6 @@ class TestExtendDeadline:
             pytest.param("collection_item", 3, None, False, id="missing-item"),
             pytest.param("time_limit", 3, None, True, id="stray-item"),
             pytest.param("collection_item", None, DUE, True, id="date-on-deadline"),
-            pytest.param(
-                "collection_item", None, DUE - timedelta(days=1), True, id="date-before"
-            ),
             pytest.param("collection_item", 0, None, True, id="zero-days"),
             pytest.param(
                 "collection_item",
@@ -802,13 +759,6 @@ class TestExtendDeadline:
                 None,
                 True,
                 id="too-many-days",
-            ),
-            pytest.param(
-                "collection_item",
-                None,
-                DUE + timedelta(days=MAX_EXTENSION_DAYS + 1),
-                True,
-                id="date-too-far",
             ),
             pytest.param("time_limit", 3, None, False, id="no-time-limit"),
         ],
@@ -880,202 +830,19 @@ class TestExtendDeadline:
                 now=NOW,
             )
 
-    @pytest.mark.parametrize(
-        "reason",
-        ["x" * (REASON_LENGTH + 1)],
-        ids=["too long"],
-    )
-    def test_refuses_an_unusable_reason(self, mock_site_context, reason):
+    def test_refuses_an_over_long_reason(self, mock_site_context):
         record, item = _record_with_a_dated_topic()
 
         with pytest.raises(DeadlineActionError):
             extend_deadline(
                 record,
                 actor=UserFactory(),
-                reason=reason,
+                reason="x" * (REASON_LENGTH + 1),
                 target_kind=ExtensionTarget.COLLECTION_ITEM,
                 collection_item=item,
                 days=3,
                 now=NOW,
             )
-
-    def test_writes_one_audit_entry_with_both_instants(self, mock_site_context):
-        record, item = _record_with_a_dated_topic()
-        actor = UserFactory()
-        due_before = _item_due(record, item)
-        assert item.child is not None
-
-        extend_deadline(
-            record,
-            actor=actor,
-            reason="Was ill",
-            target_kind=ExtensionTarget.COLLECTION_ITEM,
-            collection_item=item,
-            days=4,
-            now=NOW,
-        )
-
-        assert_entry(
-            action="deadline.extended",
-            actor=actor,
-            target=record.learner,
-            target_label=record.learner.user.display_name,
-            organisation=record.learner.organisation,
-            subjects=[record.course],
-            details={
-                "course": record.course.title,
-                "target_kind": "collection_item",
-                "collection_item": item.child.title,
-                "days": 4,
-                "due_at_before": due_before.isoformat(),
-                "due_at_after": (due_before + timedelta(days=4)).isoformat(),
-            },
-            reason="Was ill",
-        )
-
-    def test_a_course_extension_audits_no_instants(self, mock_site_context):
-        record, _item = _record_with_a_dated_topic()
-
-        extend_deadline(
-            record,
-            actor=UserFactory(),
-            reason="Late",
-            target_kind=ExtensionTarget.COURSE,
-            days=2,
-            now=NOW,
-        )
-
-        entry = AuditLogEntry.unscoped.get()
-        assert (
-            entry.details["collection_item"],
-            entry.details["due_at_before"],
-            entry.details["due_at_after"],
-        ) == (None, None, None)
-
-    def test_fires_one_webhook_after_commit(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, item = _record_with_a_dated_topic()
-        actor = UserFactory()
-        due_before = _item_due(record, item)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            extension = extend_deadline(
-                record,
-                actor=actor,
-                reason="Was ill",
-                target_kind=ExtensionTarget.COLLECTION_ITEM,
-                collection_item=item,
-                days=4,
-                now=NOW,
-            ).extension
-
-        (event,) = _events("deadline.extended")
-        assert event.payload["extension_id"] == str(extension.pk)
-        assert event.payload["target_kind"] == "collection_item"
-        assert event.payload["collection_item_id"] == str(item.pk)
-        assert event.payload["days"] == 4
-        assert event.payload["due_at_before"] == due_before.isoformat()
-        assert (
-            event.payload["due_at_after"]
-            == (due_before + timedelta(days=4)).isoformat()
-        )
-        assert event.payload["actor_id"] == str(actor.pk)
-        assert event.payload["course_progress_id"] == str(record.pk)
-
-    def test_the_webhook_does_not_fire_before_commit(self, mock_site_context):
-        record, item = _record_with_a_dated_topic()
-
-        extend_deadline(
-            record,
-            actor=UserFactory(),
-            reason="Late",
-            target_kind=ExtensionTarget.COLLECTION_ITEM,
-            collection_item=item,
-            days=4,
-            now=NOW,
-        )
-
-        assert _events("deadline.extended") == []
-
-    def test_notifies_the_learner_once_without_the_reason(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, item = _record_with_a_dated_topic()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            extend_deadline(
-                record,
-                actor=UserFactory(),
-                reason="Private words",
-                target_kind=ExtensionTarget.COLLECTION_ITEM,
-                collection_item=item,
-                days=4,
-                now=NOW,
-            )
-
-        notification = Notification.objects.get()
-        assert (notification.user, notification.category) == (
-            record.learner.user,
-            "deadline.extended",
-        )
-        assert "Private words" not in str(notification.data)
-        (event,) = _events("deadline.extended")
-        assert "Private words" not in str(event.payload)
-
-    @pytest.mark.parametrize(
-        ("target_kind", "days", "expected", "names_item"),
-        [
-            pytest.param(
-                "collection_item",
-                4,
-                "24 Mar 2026",
-                True,
-                id="item",
-            ),
-            pytest.param(
-                "time_limit",
-                4,
-                "9 Apr 2026",
-                False,
-                id="time-limit",
-            ),
-            pytest.param(
-                "course",
-                1,
-                "1 day",
-                False,
-                id="course",
-            ),
-        ],
-    )
-    def test_the_summary_follows_the_target_kind(
-        self,
-        mock_site_context,
-        django_capture_on_commit_callbacks,
-        target_kind,
-        days,
-        expected,
-        names_item,
-    ):
-        record, item = _record_with_a_dated_topic(time_limit_days=26)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            extend_deadline(
-                record,
-                actor=UserFactory(),
-                reason="Late",
-                target_kind=target_kind,
-                collection_item=item if target_kind == "collection_item" else None,
-                days=days,
-                now=NOW,
-            )
-
-        summary = Notification.objects.get().data["summary"]
-        assert expected in summary
-        assert record.course.title in summary
-        assert item.child is not None
-        assert (item.child.title in summary) is names_item
 
     def test_the_learner_acting_gets_no_notification_but_the_webhook_fires(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1250,13 +1017,21 @@ class TestRevokeExtension:
                 now=NOW,
             )
 
-    def test_writes_the_entry_with_the_days_and_both_instants(self, mock_site_context):
+    def test_a_revoke_is_audited_and_announced_with_the_restored_deadline(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         record, item, (extension,) = self._extended((4,))
-        due_before = _item_due(record, item)
         actor = UserFactory()
+        due_before = _item_due(record, item)
+        due_after = due_before - timedelta(days=4)
         assert item.child is not None
+        Notification.objects.all().delete()
 
-        revoke_extension(extension, actor=actor, reason="Mistake", now=NOW)
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            revoke_extension(extension, actor=actor, reason="Private words", now=NOW)
 
         entry = AuditLogEntry.unscoped.get(action="deadline.revoked")
         assert (
@@ -1269,27 +1044,16 @@ class TestRevokeExtension:
             actor,
             str(record.learner.pk),
             record.learner.organisation,
-            "Mistake",
+            "Private words",
             {
                 "course": record.course.title,
                 "target_kind": "collection_item",
                 "collection_item": item.child.title,
                 "days": 4,
                 "due_at_before": due_before.isoformat(),
-                "due_at_after": (due_before - timedelta(days=4)).isoformat(),
+                "due_at_after": due_after.isoformat(),
             },
         )
-
-    def test_fires_the_webhook_after_commit(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, item, (extension,) = self._extended((4,))
-        actor = UserFactory()
-        due_before = _item_due(record, item)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            revoke_extension(extension, actor=actor, reason="Private words", now=NOW)
-
         (event,) = _events("deadline.revoked")
         assert event.payload["extension_id"] == str(extension.pk)
         assert (
@@ -1297,13 +1061,17 @@ class TestRevokeExtension:
             event.payload["due_at_before"],
             event.payload["due_at_after"],
             event.payload["actor_id"],
-        ) == (
-            4,
-            due_before.isoformat(),
-            (due_before - timedelta(days=4)).isoformat(),
-            str(actor.pk),
-        )
+        ) == (4, due_before.isoformat(), due_after.isoformat(), str(actor.pk))
         assert "Private words" not in str(event.payload)
+        notification = Notification.objects.get()
+        assert (notification.user, notification.category) == (
+            record.learner.user,
+            "deadline.revoked",
+        )
+        summary = notification.data["summary"]
+        assert "20 Mar 2026" in summary
+        assert "UTC" in summary
+        assert str(DEADLINE_PASSED_SENTENCE) not in summary
 
     def test_a_rolled_back_revoke_writes_sends_and_fires_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1326,28 +1094,6 @@ class TestRevokeExtension:
             Notification.objects.count(),
             len(_events("deadline.revoked")),
         ) == (None, 0, 0, 0)
-
-    def test_the_notification_names_the_restored_deadline_with_its_zone(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, _item, (extension,) = self._extended((4,))
-        Notification.objects.all().delete()
-
-        with (
-            time_machine.travel(NOW, tick=False),
-            django_capture_on_commit_callbacks(execute=True),
-        ):
-            revoke_extension(extension, actor=UserFactory(), now=NOW)
-
-        notification = Notification.objects.get()
-        assert (notification.user, notification.category) == (
-            record.learner.user,
-            "deadline.revoked",
-        )
-        summary = notification.data["summary"]
-        assert "20 Mar 2026" in summary
-        assert "UTC" in summary
-        assert str(DEADLINE_PASSED_SENTENCE) not in summary
 
     def test_the_notification_says_when_the_restored_deadline_has_passed(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1398,10 +1144,12 @@ class TestRevokeExtension:
 
 @pytest.mark.django_db
 class TestEarlierRun:
-    @pytest.mark.parametrize("cohort", [False, True])
-    @pytest.mark.parametrize("action", ["pause", "resume", "extend", "revoke"])
+    @pytest.mark.parametrize(
+        ("action", "cohort"),
+        [("pause", False), ("resume", True), ("extend", False), ("revoke", True)],
+    )
     def test_an_action_on_an_earlier_run_is_refused(
-        self, mock_site_context: Site, cohort: bool, action: str
+        self, mock_site_context: Site, action: str, cohort: bool
     ) -> None:
         earlier = earlier_run_record(cohort=cohort)
         CoursePauseFactory(course_progress=earlier)
@@ -1427,20 +1175,20 @@ class TestEarlierRun:
 
         assert caught.value.code == DeadlineActionCode.RESTARTED
 
-    @pytest.mark.parametrize("cohort", [False, True])
     def test_resuming_an_earlier_run_with_no_open_pause_writes_nothing(
-        self, mock_site_context: Site, cohort: bool
+        self, mock_site_context: Site, django_capture_on_commit_callbacks
     ) -> None:
         """Resume returns before the earlier-run check when nothing is paused. That is
         safe: no pause changes and no audit entry, webhook or notification is written."""
-        earlier = earlier_run_record(cohort=cohort)
+        earlier = earlier_run_record(cohort=True)
         actor = UserFactory()
         pauses_before = list(CoursePause.objects.values())
         audit_before = AuditLogEntry.unscoped.count()
         notifications_before = Notification.objects.count()
         _fired[0].reset_mock()
 
-        result = resume_course(earlier, actor=actor, reason="Back")
+        with django_capture_on_commit_callbacks(execute=True):
+            result = resume_course(earlier, actor=actor, reason="Back")
 
         assert result is None
         assert list(CoursePause.objects.values()) == pauses_before

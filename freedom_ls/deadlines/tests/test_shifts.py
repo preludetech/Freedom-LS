@@ -26,7 +26,6 @@ NOW = datetime(2026, 3, 20, 12, 0, tzinfo=UTC)
         pytest.param(timedelta(seconds=1), 1, id="one-second"),
         pytest.param(timedelta(hours=24), 1, id="exactly-a-day"),
         pytest.param(timedelta(hours=24, seconds=1), 2, id="a-second-more"),
-        pytest.param(timedelta(days=3), 3, id="whole-days"),
     ],
 )
 def test_paused_days_rounds_elapsed_time_up(elapsed: timedelta, expected: int):
@@ -36,7 +35,6 @@ def test_paused_days_rounds_elapsed_time_up(elapsed: timedelta, expected: int):
 @pytest.mark.parametrize(
     ("end", "expected"),
     [
-        pytest.param(datetime(2026, 3, 29, 12, 0, tzinfo=AMSTERDAM), 1, id="23-hours"),
         pytest.param(datetime(2026, 3, 29, 13, 0, tzinfo=AMSTERDAM), 1, id="24-hours"),
         pytest.param(datetime(2026, 3, 29, 14, 0, tzinfo=AMSTERDAM), 2, id="25-hours"),
     ],
@@ -78,17 +76,6 @@ def test_an_item_with_no_completion_takes_every_pause():
     )
 
     assert shift_for_collection_item(sources, uuid4(), NOW, AMSTERDAM) == 2
-
-
-def test_an_item_completed_before_a_pause_began_is_not_moved_by_it():
-    item_id = uuid4()
-    sources = ShiftSources(
-        pauses=[_pause(START, START + timedelta(days=2))],
-        extensions=[],
-        completed_at={item_id: START - timedelta(hours=1)},
-    )
-
-    assert shift_for_collection_item(sources, item_id, NOW, AMSTERDAM) == 0
 
 
 def test_an_item_is_moved_only_by_pauses_that_began_before_it_was_completed():

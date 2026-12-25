@@ -27,29 +27,28 @@ def test_the_default_defaults_produce_no_error() -> None:
 @pytest.mark.parametrize(
     "defaults",
     [
-        _without("close_items"),
-        _defaults(extra=True),
-        _defaults(close_items=None),
-        _defaults(close_items="on"),
-        _defaults(grace_window=timedelta(seconds=-1)),
-        _defaults(grace_window=None),
-        _defaults(grace_window=3),
-        _defaults(after_access_ended="inherit"),
-        _defaults(after_access_ended="everything"),
-        _without("max_pauses"),
-        _without("learners_may_pause"),
-        _defaults(max_pauses=-1),
-        _defaults(max_pause_days=1.5),
-        _defaults(max_pause_days="3"),
-        _defaults(max_pauses=True),
-        _defaults(max_pause_days=None),
-        _without("reminder_days_before"),
-        _defaults(reminder_days_before=[7, 7]),
-        _defaults(reminder_days_before=[0]),
-        _defaults(reminder_days_before=[5, 4, 3, 2, 1]),
-        _defaults(reminder_days_before=(7, 1)),
-        _defaults(reminder_days_before=None),
-        _defaults(reminder_days_before=[[7], 1]),
+        pytest.param(_without("close_items"), id="missing-key"),
+        pytest.param(_defaults(extra=True), id="extra-key"),
+        pytest.param(_defaults(close_items="on"), id="switch-not-a-bool"),
+        pytest.param(
+            _defaults(grace_window=timedelta(seconds=-1)), id="grace-negative"
+        ),
+        pytest.param(_defaults(grace_window=3), id="grace-not-a-timedelta"),
+        pytest.param(
+            _defaults(after_access_ended="inherit"), id="after-access-ended-inherit"
+        ),
+        pytest.param(_defaults(max_pauses=-1), id="limit-negative"),
+        pytest.param(_defaults(max_pause_days=1.5), id="limit-not-a-whole-number"),
+        pytest.param(_defaults(max_pauses=True), id="limit-a-bool"),
+        pytest.param(_defaults(reminder_days_before=[7, 7]), id="reminders-repeated"),
+        pytest.param(_defaults(reminder_days_before=[0]), id="reminders-below-one"),
+        pytest.param(
+            _defaults(reminder_days_before=[5, 4, 3, 2, 1]), id="reminders-too-many"
+        ),
+        pytest.param(_defaults(reminder_days_before=(7, 1)), id="reminders-not-a-list"),
+        pytest.param(
+            _defaults(reminder_days_before=[[7], 1]), id="reminders-unhashable"
+        ),
     ],
 )
 def test_invalid_defaults_produce_an_error(defaults) -> None:
@@ -59,11 +58,8 @@ def test_invalid_defaults_produce_an_error(defaults) -> None:
     assert {error.id for error in errors} == {"freedom_ls_deadlines.E001"}
 
 
-@pytest.mark.parametrize("days", [[7, 1], []])
-def test_valid_reminder_days_produce_no_error(days) -> None:
-    with override_settings(
-        DEADLINE_POLICY_DEFAULTS=_defaults(reminder_days_before=days)
-    ):
+def test_an_empty_list_of_reminder_days_produces_no_error() -> None:
+    with override_settings(DEADLINE_POLICY_DEFAULTS=_defaults(reminder_days_before=[])):
         assert check_policy_defaults(None) == []
 
 

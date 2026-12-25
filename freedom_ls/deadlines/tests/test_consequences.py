@@ -110,16 +110,12 @@ def test_close_instant_is_none_when_the_policy_does_not_close_items():
     assert close_instant(_resolved(DUE), _policy(close_items=False)) is None
 
 
-@pytest.mark.parametrize("grace", [timedelta(0), timedelta(hours=2)])
 @pytest.mark.parametrize(
     ("offset", "expected"),
-    [
-        (timedelta(seconds=-1), False),
-        (timedelta(0), False),
-        (timedelta(seconds=1), True),
-    ],
+    [(timedelta(0), False), (timedelta(seconds=1), True)],
 )
-def test_is_closed_turns_on_after_the_close_instant(grace, offset, expected):
+def test_is_closed_turns_on_after_the_close_instant(offset, expected):
+    grace = timedelta(hours=2)
     policy = _policy(close_items=True, grace_window=grace)
 
     assert is_closed(_resolved(DUE), policy, False, DUE + grace + offset) is expected

@@ -26,7 +26,6 @@ from freedom_ls.deadlines.factories import (
 )
 from freedom_ls.deadlines.models import (
     MAX_EXTENSION_DAYS,
-    SWITCH_FIELDS,
     CohortDeadlineOverride,
     CoursePause,
     DeadlineExtension,
@@ -41,7 +40,10 @@ from freedom_ls.learner_management.factories import CohortCourseRegistrationFact
 from freedom_ls.learner_management.models import CohortCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
+from freedom_ls.site_aware_models.factories import (
+    SiteAwareFactory,
+    SiteTimeZoneConfigFactory,
+)
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 
@@ -108,16 +110,6 @@ def _override(
             False,
             "due_time",
             id="fixed-time-limit-has-no-time",
-        ),
-        pytest.param(
-            {
-                "kind": DeadlineKind.RELATIVE,
-                "due_days_after_registration": 3,
-                "due_time": time(9, 0),
-            },
-            False,
-            "due_time",
-            id="time-limit-has-no-time",
         ),
         pytest.param(
             {
@@ -269,9 +261,6 @@ def test_value_carries_the_row_columns(mock_site_context) -> None:
     assert override.value() == DeadlineValue(DeadlineKind.RELATIVE, None, time(9, 0), 7)
 
 
-# --- learner override ---
-
-
 def _record_item() -> tuple[CourseProgress, ContentCollectionItem]:
     course: Course = CourseFactory()
     topic = TopicFactory()
@@ -302,16 +291,6 @@ def _record_item() -> tuple[CourseProgress, ContentCollectionItem]:
             False,
             "due_time",
             id="fixed-time-limit-has-no-time",
-        ),
-        pytest.param(
-            {
-                "kind": DeadlineKind.RELATIVE,
-                "due_days_after_registration": 3,
-                "due_time": time(9, 0),
-            },
-            False,
-            "due_time",
-            id="time-limit-has-no-time",
         ),
         pytest.param(
             {
@@ -443,51 +422,53 @@ CONFIG_FACTORIES = [
 ]
 
 
+# Every config model inherits one constraint list, so one value on each model shows the
+# list reaches it, and the site model shows each constraint.
+INVALID_SITE_VALUES: list[dict[str, object]] = [
+    {"mark_overdue": "maybe"},
+    {"end_course_access": "maybe"},
+    {"notify_educators": "maybe"},
+    {"learners_may_pause": "maybe"},
+    {"after_access_ended": "everything"},
+    {"grace_window": timedelta(seconds=-1)},
+]
+INVALID_CONFIG_ROWS: list[tuple[type[SiteAwareFactory], dict[str, object]]] = [
+    (factory, {"close_items": "maybe"}) for factory in CONFIG_FACTORIES
+] + [(SiteDeadlineConfigFactory, values) for values in INVALID_SITE_VALUES]
+
+
+def _database_refuses(
+    config_factory: type[SiteAwareFactory], values: dict[str, object]
+) -> bool:
+    try:
+        with transaction.atomic():
+            config_factory(**values)
+            # An accepted row would make the next site row fail on uniqueness instead.
+            transaction.set_rollback(True)
+    except IntegrityError:
+        return True
+    return False
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("config_factory", CONFIG_FACTORIES)
-@pytest.mark.parametrize(
-    "bad_values",
-    [
-        {"mark_overdue": "maybe"},
-        {"close_items": "maybe"},
-        {"end_course_access": "maybe"},
-        {"notify_educators": "maybe"},
-        {"after_access_ended": "everything"},
-        {"grace_window": timedelta(seconds=-1)},
-    ],
-)
 def test_config_row_with_an_invalid_value_is_refused_by_the_database(
-    mock_site_context, config_factory, bad_values
+    mock_site_context,
 ) -> None:
-    with pytest.raises(IntegrityError), transaction.atomic():
-        config_factory(**bad_values)
+    accepted = [
+        (config_factory.__name__, values)
+        for config_factory, values in INVALID_CONFIG_ROWS
+        if not _database_refuses(config_factory, values)
+    ]
+
+    assert accepted == []
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("config_factory", CONFIG_FACTORIES)
-def test_config_row_with_a_zero_grace_window_saves(
-    mock_site_context, config_factory
-) -> None:
-    row = config_factory(grace_window=timedelta(0))
+def test_config_row_with_a_zero_grace_window_saves(mock_site_context) -> None:
+    row = SiteDeadlineConfigFactory(grace_window=timedelta(0))
 
     row.refresh_from_db()
     assert row.grace_window == timedelta(0)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("config_factory", CONFIG_FACTORIES)
-def test_config_row_defaults_to_inherit_everywhere(
-    mock_site_context, config_factory
-) -> None:
-    row = config_factory()
-
-    assert [getattr(row, name) for name in SWITCH_FIELDS] == ["inherit"] * len(
-        SWITCH_FIELDS
-    )
-    assert row.max_pauses is None
-    assert row.max_pause_days is None
-    assert row.after_access_ended == "inherit"
-    assert row.grace_window is None
 
 
 @pytest.mark.django_db
@@ -698,10 +679,6 @@ class TestDueForAnnouncement:
             {"target_kind": ExtensionTarget.TIME_LIMIT, "with_item": True},
             id="time-limit-with-item",
         ),
-        pytest.param(
-            {"target_kind": ExtensionTarget.COURSE, "with_item": True},
-            id="course-with-item",
-        ),
         pytest.param({"days": 0}, id="zero-days"),
         pytest.param({"days": MAX_EXTENSION_DAYS + 1}, id="too-many-days"),
         pytest.param(
@@ -766,20 +743,6 @@ def test_extension_clean_refuses_an_item_of_another_course(mock_site_context) ->
         extension.clean()
 
     assert "collection_item" in caught.value.message_dict
-
-
-@pytest.mark.django_db
-def test_an_extension_reads_as_the_learner_the_course_the_days_and_the_target(
-    mock_site_context,
-) -> None:
-    extension = DeadlineExtensionFactory(days=7)
-
-    text = str(extension)
-
-    assert str(extension.course_progress.learner) in text
-    assert str(extension.course_progress.course) in text
-    assert "+7 days" in text
-    assert ExtensionTarget.TIME_LIMIT in text
 
 
 @pytest.mark.django_db

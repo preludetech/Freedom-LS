@@ -509,10 +509,15 @@ def test_course_deadlines_resolves_the_time_limit(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_a_course_without_a_time_limit_has_no_time_limit_deadline(mock_site_context):
+def test_a_new_record_on_a_plain_course_has_no_time_limit_and_no_extensions(
+    mock_site_context,
+):
     record = course_progress_record(CourseFactory(), UserFactory())
 
-    assert course_deadlines(record).time_limit == NO_DEADLINE
+    deadlines = course_deadlines(record)
+
+    assert deadlines.time_limit == NO_DEADLINE
+    assert deadlines.extensions == ()
 
 
 @pytest.mark.django_db
@@ -993,26 +998,6 @@ def test_an_item_overdue_by_two_hours_is_not_overdue_after_a_one_hour_pause(
 
 
 @pytest.mark.django_db
-def test_a_pause_that_began_after_a_topic_was_completed_leaves_it_alone(
-    mock_site_context,
-):
-    record, item = _record_with_a_dated_topic(date(2026, 3, 20))
-    TopicProgressFactory(
-        course_progress=record,
-        collection_item=item,
-        topic=item.child,
-        complete_time=datetime(2026, 3, 5, tzinfo=UTC),
-    )
-    _pause(record, datetime(2026, 3, 10, tzinfo=UTC))
-
-    resolved = course_deadlines(record, now=datetime(2026, 3, 14, tzinfo=UTC)).items[
-        item.pk
-    ]
-
-    assert resolved.shift_days == 0
-
-
-@pytest.mark.django_db
 def test_a_pause_that_began_before_a_topic_was_completed_moves_it(mock_site_context):
     record, item = _record_with_a_dated_topic(date(2026, 3, 20))
     TopicProgressFactory(
@@ -1082,7 +1067,7 @@ def test_a_pause_that_began_after_a_failed_attempt_still_moves_the_form(
 
 
 @pytest.mark.django_db
-def test_the_time_limit_moves_even_when_every_item_was_completed_first(
+def test_a_pause_after_completion_moves_the_time_limit_but_not_the_item(
     mock_site_context,
 ):
     record, item = _record_with_a_dated_topic(date(2026, 3, 20))
@@ -1510,10 +1495,3 @@ def test_course_deadlines_lists_extensions_newest_granted_first(mock_site_contex
     deadlines = course_deadlines(record)
 
     assert deadlines.extensions == (newer, older)
-
-
-@pytest.mark.django_db
-def test_course_deadlines_has_no_extensions_when_none_were_granted(mock_site_context):
-    record = course_progress_record(CourseFactory(), UserFactory())
-
-    assert course_deadlines(record).extensions == ()

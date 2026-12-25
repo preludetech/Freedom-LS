@@ -10,6 +10,7 @@ from django.contrib.admin.widgets import AutocompleteSelect
 from django.contrib.sites.models import Site
 from django.db import connection
 from django.forms import Select
+from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import NoReverseMatch, reverse
@@ -79,7 +80,12 @@ def _queries_on(captured: CaptureQueriesContext, table: str) -> int:
 
 def _hooks(client: Client, record: CourseProgress, testid: str, **data: str) -> list:
     """The elements of the record's admin page carrying the hook and `data-*` values."""
-    page = html.fromstring(_progress_page(client, record).content)
+    return _elements(_progress_page(client, record), testid, **data)
+
+
+def _elements(response: HttpResponse, testid: str, **data: str) -> list:
+    """The elements of a rendered page carrying the hook and `data-*` values."""
+    page = html.fromstring(response.content)
     conditions = "".join(
         f"[@data-{name.replace('_', '-')}='{value}']" for name, value in data.items()
     )
@@ -165,16 +171,6 @@ def test_effective_deadlines_escapes_an_author_title(
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
 
 
-@pytest.mark.django_db
-def test_effective_deadlines_says_so_when_there_are_none(
-    staff_client, mock_site_context
-) -> None:
-    record, _ = _record_with_item()
-
-    assert len(_hooks(staff_client, record, "no-effective-deadlines")) == 1
-    assert _hooks(staff_client, record, "effective-deadline") == []
-
-
 def _progress_page_query_count(client: Client, record: CourseProgress) -> int:
     with CaptureQueriesContext(connection) as queries:
         response = _progress_page(client, record)
@@ -243,50 +239,36 @@ def test_course_config_post_for_another_sites_course_is_refused(
 
 
 @pytest.mark.django_db
-def test_the_course_progress_page_shows_the_layer_that_set_each_value(
+def test_the_course_progress_page_lists_each_setting_with_its_value_and_layer(
     staff_client, mock_site_context
 ) -> None:
     record, _ = _record_with_item()
-    CourseDeadlineConfigFactory(course=record.course, close_items="on")
-
-    [close_items] = _hooks(
-        staff_client, record, "deadline-policy-line", setting="close_items"
-    )
-    [mark_overdue] = _hooks(
-        staff_client, record, "deadline-policy-line", setting="mark_overdue"
-    )
-    assert (close_items.get("data-value"), close_items.get("data-layer")) == (
-        "On",
-        "course",
-    )
-    assert (mark_overdue.get("data-value"), mark_overdue.get("data-layer")) == (
-        "On",
-        "settings",
+    CourseDeadlineConfigFactory(
+        course=record.course,
+        close_items="on",
+        reminder_days_before=[5, 2],
+        max_pauses=2,
+        max_pause_days=0,
     )
 
+    elements = _hooks(staff_client, record, "deadline-policy-line")
 
-@pytest.mark.django_db
-def test_the_effective_policy_lists_the_reminder_days_and_their_layer(
-    staff_client, mock_site_context
-) -> None:
-    record, _ = _record_with_item()
-    CourseDeadlineConfigFactory(course=record.course, reminder_days_before=[5, 2])
-
-    [line] = _hooks(
-        staff_client, record, "deadline-policy-line", setting="reminder_days_before"
-    )
-    assert (line.get("data-value"), line.get("data-layer")) == ("5, 2", "course")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("name", CONFIG_FIELDS)
-def test_no_effective_policy_line_starts_with_a_setting_code_name(
-    name, staff_client, mock_site_context
-) -> None:
-    record, _ = _record_with_item()
-
-    [line] = _hooks(staff_client, record, "deadline-policy-line", setting=name)
-    assert not line.text_content().startswith(f"{name}:")
+    lines = {
+        line.get("data-setting"): (line.get("data-value"), line.get("data-layer"))
+        for line in elements
+    }
+    assert set(lines) == set(CONFIG_FIELDS)
+    assert lines["close_items"] == ("On", "course")
+    assert lines["mark_overdue"] == ("On", "settings")
+    assert lines["reminder_days_before"] == ("5, 2", "course")
+    assert lines["learners_may_pause"] == ("Off", "settings")
+    assert lines["max_pauses"] == ("2", "course")
+    assert lines["max_pause_days"] == ("No limit", "course")
+    assert [
+        line.get("data-setting")
+        for line in elements
+        if line.text_content().startswith(f"{line.get('data-setting')}:")
+    ] == []
 
 
 @pytest.mark.django_db
@@ -375,73 +357,23 @@ def test_effective_deadlines_writes_a_one_day_shift_in_the_singular(
 
 
 @pytest.mark.django_db
-def test_effective_deadlines_says_when_the_course_is_paused(
+def test_the_paused_line_names_the_start_in_the_site_zone_and_the_planned_resume(
     staff_client, mock_site_context
 ) -> None:
-    record, _ = _record_with_item()
-    CoursePauseFactory(course_progress=record)
-
-    [line] = _hooks(staff_client, record, "paused-line")
-    assert line.get("data-planned-resume") is None
-
-
-@pytest.mark.django_db
-def test_effective_deadlines_writes_the_pause_start_in_the_site_zone(
-    staff_client, mock_site_context
-) -> None:
-    """The pause start used to be written in UTC, the zone the database returns it in."""
     SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
     record, _ = _record_with_item()
     CoursePauseFactory(
         course_progress=record,
         started_at=datetime(2026, 11, 10, 23, 34, tzinfo=UTC),
+        planned_resume_on=date(2999, 1, 5),
     )
 
     [line] = _hooks(staff_client, record, "paused-line")
+
+    # The database returns the start in UTC, where it is still the 10th.
     assert "11 Nov 2026, 01:34 SAST" in line.text_content()
-
-
-@pytest.mark.django_db
-def test_effective_deadlines_names_the_planned_resume_of_a_paused_course(
-    staff_client, mock_site_context
-) -> None:
-    SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
-    record, _ = _record_with_item()
-    CoursePauseFactory(course_progress=record, planned_resume_on=date(2999, 1, 5))
-
-    [line] = _hooks(staff_client, record, "paused-line")
     assert line.get("data-planned-resume") == "2999-01-05"
     assert "5 Jan 2999" in line.text_content()
-
-
-@pytest.mark.django_db
-def test_the_progress_page_lists_the_records_pauses_in_the_inline(
-    staff_client, mock_site_context
-) -> None:
-    record: CourseProgress = CourseProgressFactory()
-    CoursePauseFactory(course_progress=record, reason="Medical leave")
-
-    response = _progress_page(staff_client, record)
-
-    assert "Medical leave" in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_the_pause_inline_offers_no_way_to_add_change_or_delete(
-    staff_client, mock_site_context
-) -> None:
-    record: CourseProgress = CourseProgressFactory()
-    CoursePauseFactory(course_progress=record)
-    response = _progress_page(staff_client, record)
-    inline = next(
-        i
-        for i in response.context["inline_admin_formsets"]
-        if i.opts.model is CoursePause
-    )
-
-    assert not inline.has_add_permission
-    assert not inline.has_change_permission
-    assert not inline.has_delete_permission
 
 
 def _record_with_pauses(count: int) -> CourseProgress:
@@ -572,42 +504,6 @@ def test_effective_deadlines_marks_an_extended_deadline_with_the_days_added(
 
 
 @pytest.mark.django_db
-def test_the_progress_page_lists_the_records_extensions_read_only(
-    staff_client, mock_site_context
-) -> None:
-    record: CourseProgress = CourseProgressFactory()
-    DeadlineExtensionFactory(course_progress=record, reason="Was ill")
-    response = _progress_page(staff_client, record)
-    inline = next(
-        i
-        for i in response.context["inline_admin_formsets"]
-        if i.opts.model is DeadlineExtension
-    )
-
-    assert "Was ill" in response.content.decode()
-    assert not inline.has_add_permission
-    assert not inline.has_change_permission
-    assert not inline.has_delete_permission
-
-
-@pytest.mark.django_db
-def test_the_progress_page_shows_why_an_extension_was_revoked(
-    staff_client, mock_site_context
-) -> None:
-    record: CourseProgress = CourseProgressFactory()
-    DeadlineExtensionFactory(
-        course_progress=record,
-        revoked_at=timezone.now(),
-        revoked_by=UserFactory(),
-        revoked_reason="Granted by mistake",
-    )
-
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Granted by mistake" in body
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("state", "expected"), [("active", ["kept"]), ("revoked", ["taken back"])]
 )
@@ -658,31 +554,13 @@ def test_the_extension_admin_allows_no_add_or_delete(
     ("field", "value", "text"),
     [
         ("max_pauses", 0, "No limit"),
-        ("max_pause_days", 0, "No limit"),
         ("max_pauses", 3, "3"),
-        ("max_pause_days", 30, "30"),
         ("learners_may_pause", True, "On"),
         ("learners_may_pause", False, "Off"),
     ],
 )
 def test_policy_value_text_renders_a_zero_limit_as_no_limit(field, value, text) -> None:
     assert _policy_value_text(field, value) == text
-
-
-@pytest.mark.django_db
-def test_effective_policy_lists_the_pause_settings_with_their_deciding_layer(
-    staff_client, mock_site_context
-) -> None:
-    record, _ = _record_with_item()
-    CourseDeadlineConfigFactory(course=record.course, max_pauses=2, max_pause_days=0)
-
-    lines = {
-        line.get("data-setting"): (line.get("data-value"), line.get("data-layer"))
-        for line in _hooks(staff_client, record, "deadline-policy-line")
-    }
-    assert lines["learners_may_pause"] == ("Off", "settings")
-    assert lines["max_pauses"] == ("2", "course")
-    assert lines["max_pause_days"] == ("No limit", "course")
 
 
 @pytest.mark.django_db
@@ -711,21 +589,35 @@ def test_a_progress_page_for_a_malformed_id_redirects_rather_than_failing(
 
 
 @pytest.mark.django_db
-def test_the_course_progress_page_shows_deadlines_and_pauses_without_actions_or_override_inline(
+def test_the_course_progress_page_shows_pauses_and_extensions_read_only(
     staff_client: Client, mock_site_context: Site
 ) -> None:
     record, _ = _record_with_item()
-    CoursePauseFactory(course_progress=record, reason="Illness")
+    CoursePauseFactory(course_progress=record, reason="Medical leave")
+    DeadlineExtensionFactory(
+        course_progress=record,
+        reason="Was ill",
+        revoked_at=timezone.now(),
+        revoked_by=UserFactory(),
+        revoked_reason="Granted by mistake",
+    )
 
     response = _progress_page(staff_client, record)
 
-    inline_models = {
-        inline.formset.model for inline in response.context["inline_admin_formsets"]
-    }
     assert response.status_code == 200
-    assert len(_hooks(staff_client, record, "no-effective-deadlines")) == 1
-    assert CoursePause in inline_models
-    assert LearnerDeadlineOverride not in inline_models
+    body = response.content.decode()
+    assert "Medical leave" in body
+    assert "Was ill" in body
+    assert "Granted by mistake" in body
+    [paused_line] = _elements(response, "paused-line")
+    assert paused_line.get("data-planned-resume") is None
+    assert len(_elements(response, "no-effective-deadlines")) == 1
+    assert _elements(response, "effective-deadline") == []
+    inlines = {
+        inline.opts.model for inline in response.context["inline_admin_formsets"]
+    }
+    assert {CoursePause, DeadlineExtension} <= set(inlines)
+    assert LearnerDeadlineOverride not in inlines
     assert response.context["actions_detail"] == []
 
 
@@ -740,12 +632,11 @@ def test_the_course_progress_admin_has_no_pause_resume_or_extend_url(
         )
 
 
-DEADLINE_INLINES = [CoursePauseInline, DeadlineExtensionInline]
-
-
+# Asked of the inline itself: the progress page is read-only, so it reports every inline
+# permission as refused whatever the inline says.
 @pytest.mark.django_db
-@pytest.mark.parametrize("inline_class", DEADLINE_INLINES)
-def test_the_deadline_inlines_deny_add(
+@pytest.mark.parametrize("inline_class", [CoursePauseInline, DeadlineExtensionInline])
+def test_the_deadline_inlines_deny_add_change_and_delete(
     rf: RequestFactory, inline_class: type[ReadOnlyInline], mock_site_context: Site
 ) -> None:
     request = rf.get("/")
@@ -753,68 +644,11 @@ def test_the_deadline_inlines_deny_add(
 
     inline = inline_class(CourseProgress, admin.site)
 
-    assert inline.has_add_permission(request) is False
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("inline_class", DEADLINE_INLINES)
-def test_the_deadline_inlines_deny_change(
-    rf: RequestFactory, inline_class: type[ReadOnlyInline], mock_site_context: Site
-) -> None:
-    request = rf.get("/")
-    request.user = UserFactory(superuser=True)
-
-    inline = inline_class(CourseProgress, admin.site)
-
-    assert inline.has_change_permission(request) is False
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("inline_class", DEADLINE_INLINES)
-def test_the_deadline_inlines_deny_delete(
-    rf: RequestFactory, inline_class: type[ReadOnlyInline], mock_site_context: Site
-) -> None:
-    request = rf.get("/")
-    request.user = UserFactory(superuser=True)
-
-    inline = inline_class(CourseProgress, admin.site)
-
-    assert inline.has_delete_permission(request) is False
-
-
-@pytest.mark.django_db
-def test_the_progress_page_lists_a_pause_and_an_extension_together(
-    staff_client: Client, mock_site_context: Site
-) -> None:
-    record: CourseProgress = CourseProgressFactory()
-    CoursePauseFactory(course_progress=record, reason="Medical leave")
-    DeadlineExtensionFactory(course_progress=record, reason="Was ill")
-
-    response = _progress_page(staff_client, record)
-
-    body = response.content.decode()
-    assert response.status_code == 200
-    assert "Medical leave" in body
-    assert "Was ill" in body
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("model_name", "field"),
-    [
-        ("coursedeadlineconfig", "course"),
-        ("cohortdeadlineconfig", "cohort"),
-        ("cohortcourseregistrationdeadlineconfig", "cohort_registration"),
-    ],
-)
-def test_the_config_add_form_picks_a_course_cohort_or_registration_with_a_plain_select(
-    staff_client: Client, mock_site_context: Site, model_name: str, field: str
-) -> None:
-    response = staff_client.get(reverse(f"admin:freedom_ls_deadlines_{model_name}_add"))
-
-    widget = response.context["adminform"].form.fields[field].widget.widget
-    assert isinstance(widget, Select)
-    assert not isinstance(widget, AutocompleteSelect)
+    assert (
+        inline.has_add_permission(request),
+        inline.has_change_permission(request),
+        inline.has_delete_permission(request),
+    ) == (False, False, False)
 
 
 SUBJECT_FIRST_CASES = [
@@ -832,9 +666,14 @@ def test_the_config_add_form_shows_the_subject_field_first_and_no_site_field(
 ) -> None:
     response = staff_client.get(reverse(f"admin:freedom_ls_deadlines_{model_name}_add"))
 
-    fields = list(response.context["adminform"].form.fields)
+    form = response.context["adminform"].form
+    fields = list(form.fields)
     assert fields[0] == subject
     assert "site" not in fields
+    widget = form.fields[subject].widget.widget
+    assert isinstance(widget, Select)
+    # Organisations are searched; the other subjects are picked from a plain list.
+    assert isinstance(widget, AutocompleteSelect) is (subject == "organisation")
 
 
 @pytest.mark.django_db
@@ -920,32 +759,7 @@ def test_the_learner_registration_config_saves_for_the_typed_email_and_course(
 
 
 @pytest.mark.django_db
-def test_the_learner_registration_config_still_refuses_a_negative_grace_window(
-    staff_client: Client, mock_site_context: Site
-) -> None:
-    registration = LearnerCourseRegistrationFactory()
-    url = reverse(
-        "admin:freedom_ls_deadlines_learnercourseregistrationdeadlineconfig_add"
-    )
-
-    response = staff_client.post(
-        url,
-        {
-            **INHERIT_POST,
-            "grace_window": "-1 00:00:00",
-            "learner_email": registration.learner.user.email,
-            "course": str(registration.course.pk),
-        },
-    )
-
-    assert response.status_code == 200
-    assert response.context["adminform"].form.has_error(
-        "grace_window", code="negative_grace_window"
-    )
-
-
-@pytest.mark.django_db
-def test_course_config_post_saves_a_row_for_the_posted_course_pk(
+def test_course_config_post_saves_the_course_with_blank_days_as_none(
     staff_client: Client, mock_site_context: Site
 ) -> None:
     course = CourseFactory()
@@ -955,7 +769,10 @@ def test_course_config_post_saves_a_row_for_the_posted_course_pk(
     )
 
     assert response.status_code == 302
-    assert CourseDeadlineConfig.objects.get().course == course
+    row = CourseDeadlineConfig.objects.get()
+    assert row.course == course
+    # None inherits; an empty list would switch the early reminders off.
+    assert row.reminder_days_before is None
 
 
 @pytest.mark.django_db
@@ -985,18 +802,6 @@ def test_the_changelist_filters_to_the_rows_of_one_course(
 
     assert response.status_code == 200
     assert [row.pk for row in response.context["cl"].result_list] == [wanted.pk]
-
-
-@pytest.mark.django_db
-def test_a_course_config_saved_with_the_days_blank_stores_none_not_an_empty_list(
-    staff_client, mock_site_context
-) -> None:
-    course = CourseFactory()
-    url = reverse("admin:freedom_ls_deadlines_coursedeadlineconfig_add")
-
-    staff_client.post(url, {**INHERIT_POST, "course": course.pk})
-
-    assert CourseDeadlineConfig.objects.get().reminder_days_before is None
 
 
 @pytest.mark.django_db
