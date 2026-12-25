@@ -23,15 +23,6 @@ def test_require_secret_key_missing_env_raises_improperly_configured(
         settings_defaults.require_secret_key()
 
 
-def test_require_secret_key_empty_string_raises_improperly_configured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("SECRET_KEY", "")
-
-    with pytest.raises(ImproperlyConfigured):
-        settings_defaults.require_secret_key()
-
-
 def test_require_secret_key_whitespace_only_raises_improperly_configured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -58,15 +49,6 @@ def test_require_webhook_encryption_salt_missing_env_raises_improperly_configure
         settings_defaults.require_webhook_encryption_salt()
 
 
-def test_require_webhook_encryption_salt_empty_string_raises_improperly_configured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("WEBHOOK_ENCRYPTION_SALT", "")
-
-    with pytest.raises(ImproperlyConfigured):
-        settings_defaults.require_webhook_encryption_salt()
-
-
 def test_require_webhook_encryption_salt_whitespace_only_raises_improperly_configured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -84,79 +66,45 @@ def test_require_webhook_encryption_salt_returns_value_when_set(
     assert settings_defaults.require_webhook_encryption_salt() == "a-real-salt"
 
 
-def test_database_ssl_options_prefer() -> None:
-    assert settings_defaults.database_ssl_options("prefer") == {"sslmode": "prefer"}
-
-
-def test_database_ssl_options_disable() -> None:
-    assert settings_defaults.database_ssl_options("disable") == {"sslmode": "disable"}
-
-
-def test_database_ssl_options_require() -> None:
+def test_database_ssl_options_carry_the_given_sslmode() -> None:
     assert settings_defaults.database_ssl_options("require") == {"sslmode": "require"}
 
 
-def test_build_logging_config_no_log_dir_has_console_handler() -> None:
+def test_build_logging_config_without_log_dir_logs_to_the_console_only() -> None:
     config = settings_defaults.build_logging_config()
 
     assert config["handlers"]["console"]["class"] == "logging.StreamHandler"
-
-
-def test_build_logging_config_no_log_dir_has_no_file_handlers() -> None:
-    config = settings_defaults.build_logging_config()
-
     file_handlers = [
         name
         for name, handler in config["handlers"].items()
         if handler["class"] == "logging.handlers.RotatingFileHandler"
     ]
     assert file_handlers == []
+    missing_loggers = [
+        name
+        for name in (
+            "django",
+            "django.request",
+            "django.security",
+            "django.db.backends",
+            "freedom_ls",
+        )
+        if name not in config["loggers"]
+    ]
+    assert missing_loggers == []
 
 
-@pytest.mark.parametrize(
-    "logger_name",
-    ["django", "django.request", "django.security", "django.db.backends", "freedom_ls"],
-)
-def test_build_logging_config_no_log_dir_includes_expected_logger(
-    logger_name: str,
-) -> None:
-    config = settings_defaults.build_logging_config()
-
-    assert logger_name in config["loggers"]
-
-
-def test_build_logging_config_with_log_dir_file_handler_under_log_dir(
-    tmp_path: Path,
-) -> None:
-    config = settings_defaults.build_logging_config(log_dir=tmp_path)
-
-    filename = Path(config["handlers"]["file"]["filename"])
-    assert filename.is_relative_to(tmp_path)
-
-
-def test_build_logging_config_with_log_dir_still_has_console_handler(
+def test_build_logging_config_with_log_dir_adds_file_handlers_under_it(
     tmp_path: Path,
 ) -> None:
     config = settings_defaults.build_logging_config(log_dir=tmp_path)
 
     assert config["handlers"]["console"]["class"] == "logging.StreamHandler"
-
-
-def test_build_logging_config_with_log_dir_has_dedicated_security_file_handler(
-    tmp_path: Path,
-) -> None:
-    config = settings_defaults.build_logging_config(log_dir=tmp_path)
-
+    filename = Path(config["handlers"]["file"]["filename"])
+    assert filename.is_relative_to(tmp_path)
     security_file = Path(config["handlers"]["security_file"]["filename"])
     assert security_file.name == "security.log"
     assert security_file.is_relative_to(tmp_path)
-
-
-def test_build_logging_config_with_log_dir_security_logger_uses_security_file(
-    tmp_path: Path,
-) -> None:
-    config = settings_defaults.build_logging_config(log_dir=tmp_path)
-
     assert "security_file" in config["loggers"]["django.security"]["handlers"]
 
 

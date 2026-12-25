@@ -266,52 +266,29 @@ class TestHeartbeatTicker:
 
 
 class TestHeartbeatWorkerRunTask:
-    def test_run_task_delegates_to_upstream_run_task(self, mocker) -> None:
-        upstream = mocker.patch.object(Worker, "run_task")
-        mocker.patch("freedom_ls.deployment.worker.heartbeat_ticker")
+    def test_run_task_runs_upstream_run_task_inside_a_capped_heartbeat_ticker(
+        self,
+        mocker,
+        settings: pytest_django.fixtures.SettingsWrapper,
+        tmp_path: Path,
+    ) -> None:
+        settings.WORKER_MAX_TASK_SECONDS = 42
+        call_order: list[str] = []
+        ticker = mocker.patch("freedom_ls.deployment.worker.heartbeat_ticker")
+        ticker.return_value.__enter__.side_effect = lambda: call_order.append("enter")
+        ticker.return_value.__exit__.side_effect = lambda *a: call_order.append("exit")
+        upstream = mocker.patch.object(
+            Worker, "run_task", side_effect=lambda *a: call_order.append("run_task")
+        )
         worker = HeartbeatWorker(**_worker_kwargs())
         task_result = mocker.Mock()
 
         worker.run_task(task_result)
 
         upstream.assert_called_once_with(task_result)
-
-    def test_run_task_runs_the_task_inside_a_heartbeat_ticker(self, mocker) -> None:
-        call_order: list[str] = []
-        ticker = mocker.patch("freedom_ls.deployment.worker.heartbeat_ticker")
-        ticker.return_value.__enter__.side_effect = lambda: call_order.append("enter")
-        ticker.return_value.__exit__.side_effect = lambda *a: call_order.append("exit")
-        mocker.patch.object(
-            Worker, "run_task", side_effect=lambda *a: call_order.append("run_task")
-        )
-        worker = HeartbeatWorker(**_worker_kwargs())
-
-        worker.run_task(mocker.Mock())
-
         assert call_order == ["enter", "run_task", "exit"]
-
-    def test_run_task_caps_the_ticker_at_the_configured_maximum(
-        self, mocker, settings: pytest_django.fixtures.SettingsWrapper
-    ) -> None:
-        settings.WORKER_MAX_TASK_SECONDS = 42
-        ticker = mocker.patch("freedom_ls.deployment.worker.heartbeat_ticker")
-        mocker.patch.object(Worker, "run_task")
-        worker = HeartbeatWorker(**_worker_kwargs())
-
-        worker.run_task(mocker.Mock())
-
-        assert ticker.call_args.kwargs["max_seconds"] == 42
-
-    def test_run_task_ticks_the_configured_heartbeat_path(
-        self, mocker, tmp_path: Path
-    ) -> None:
-        ticker = mocker.patch("freedom_ls.deployment.worker.heartbeat_ticker")
-        mocker.patch.object(Worker, "run_task")
-        worker = HeartbeatWorker(**_worker_kwargs())
-
-        worker.run_task(mocker.Mock())
-
         assert ticker.call_args.args[0] == str(tmp_path / "heartbeat")
+        assert ticker.call_args.kwargs["max_seconds"] == 42
 
     def test_the_ticker_stops_even_when_the_task_raises(self, mocker) -> None:
         # Defensive: upstream's own run_task swallows BaseException, so this path
@@ -337,17 +314,21 @@ def test_django_tasks_db_is_pinned_to_the_version_the_worker_loop_was_copied_fro
     )
 
 
-def test_fls_run_worker_processes_every_queue(mocker) -> None:
+def test_fls_run_worker_configures_signals_then_processes_every_queue(mocker) -> None:
     mocker.patch(
         "freedom_ls.deployment.management.commands.fls_run_worker.start_watchdog"
     )
     mock_worker_cls = mocker.patch(
         "freedom_ls.deployment.management.commands.fls_run_worker.HeartbeatWorker"
     )
-    mock_worker_cls.return_value.run.return_value = None
+    worker = mock_worker_cls.return_value
+    calls: list[str] = []
+    worker.configure_signals.side_effect = lambda: calls.append("configure_signals")
+    worker.run.side_effect = lambda: calls.append("run")
 
     call_command("fls_run_worker")
 
+    assert calls == ["configure_signals", "run"]
     _args, kwargs = mock_worker_cls.call_args
     assert kwargs["queue_names"] == ["*"]
     # The heartbeat touch only runs on every iteration for these two values:
@@ -366,22 +347,6 @@ class TestGracefulShutdown:
     def test_heartbeat_worker_inherits_upstream_signal_handling(self) -> None:
         assert HeartbeatWorker.shutdown is Worker.shutdown
         assert HeartbeatWorker.configure_signals is Worker.configure_signals
-
-    def test_fls_run_worker_configures_signals_before_running(self, mocker) -> None:
-        mocker.patch(
-            "freedom_ls.deployment.management.commands.fls_run_worker.start_watchdog"
-        )
-        mock_worker_cls = mocker.patch(
-            "freedom_ls.deployment.management.commands.fls_run_worker.HeartbeatWorker"
-        )
-        worker = mock_worker_cls.return_value
-        calls: list[str] = []
-        worker.configure_signals.side_effect = lambda: calls.append("configure_signals")
-        worker.run.side_effect = lambda: calls.append("run")
-
-        call_command("fls_run_worker")
-
-        assert calls == ["configure_signals", "run"]
 
     def test_run_claims_no_work_once_running_is_cleared(
         self, settings: pytest_django.fixtures.SettingsWrapper, tmp_path: Path

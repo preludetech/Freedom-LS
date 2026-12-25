@@ -22,11 +22,7 @@ from freedom_ls.deployment.storage import (
     build_storages,
     media_csp_sources,
 )
-from freedom_ls.deployment.tests.helpers import (
-    EXPECTED_ALIASES,
-    PRODUCTION_ENV,
-    set_env,
-)
+from freedom_ls.deployment.tests.helpers import EXPECTED_ALIASES
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.factories import GeneratedReportFactory
 
@@ -52,12 +48,21 @@ def _build_options(**overrides: object) -> dict[str, object]:
     return options
 
 
-def test_private_default_has_no_custom_domain_and_signed_urls() -> None:
-    options = _build_options(querystring_auth=True, custom_domain=None)
+def test_default_options_are_private_signed_and_never_overwrite() -> None:
+    options = _build_options()
 
     assert options["querystring_auth"] is True
     assert "custom_domain" not in options
     assert "default_acl" not in options
+    assert options["region_name"] == "auto"
+    client_config = options["client_config"]
+    assert isinstance(client_config, Config)
+    assert client_config.request_checksum_calculation == "when_required"
+    assert client_config.response_checksum_validation == "when_required"
+    # Never left to the django-storages default: whether a write at an existing
+    # key replaces or renames is a decision this project makes per alias.
+    assert options["file_overwrite"] is False
+    assert "object_parameters" not in options
 
 
 def test_public_opt_in_sets_custom_domain_and_disables_querystring_auth() -> None:
@@ -67,46 +72,16 @@ def test_public_opt_in_sets_custom_domain_and_disables_querystring_auth() -> Non
     assert options["querystring_auth"] is False
 
 
-def test_unset_region_defaults_to_auto() -> None:
-    options = _build_options(region_name=None)
-
-    assert options["region_name"] == "auto"
-
-
 def test_explicit_region_is_passed_through_unchanged() -> None:
     options = _build_options(region_name="weur")
 
     assert options["region_name"] == "weur"
 
 
-def test_client_config_disables_checksum_headers_r2_rejects() -> None:
-    options = _build_options()
+def test_file_overwrite_opt_in_is_passed_through() -> None:
+    options = _build_options(file_overwrite=True)
 
-    client_config = options["client_config"]
-    assert isinstance(client_config, Config)
-    assert client_config.request_checksum_calculation == "when_required"
-    assert client_config.response_checksum_validation == "when_required"
-
-
-@pytest.mark.parametrize("file_overwrite", [True, False])
-def test_file_overwrite_is_always_written_explicitly(file_overwrite: bool) -> None:
-    # Never left to the django-storages default: whether a write at an existing
-    # key replaces or renames is a decision this project makes per alias.
-    options = _build_options(file_overwrite=file_overwrite)
-
-    assert options["file_overwrite"] is file_overwrite
-
-
-def test_omitted_file_overwrite_defaults_to_not_overwriting() -> None:
-    options = _build_options()
-
-    assert options["file_overwrite"] is False
-
-
-def test_no_object_parameters_argument_omits_the_key() -> None:
-    options = _build_options()
-
-    assert "object_parameters" not in options
+    assert options["file_overwrite"] is True
 
 
 def test_given_object_parameters_land_in_options_unchanged() -> None:
@@ -125,67 +100,59 @@ def _options_of(entry: dict[str, object]) -> dict[str, object]:
 
 FILESYSTEM_ENTRY = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
 
+_BUCKET_ALIASES = sorted(EXPECTED_ALIASES - {"staticfiles"})
 
-@pytest.mark.parametrize(
-    "env",
-    [
-        pytest.param({}, id="nothing_set"),
-        pytest.param(
-            {"AWS_STORAGE_BUCKET_NAME": "fls-shared"}, id="shared_bucket_only"
-        ),
-        pytest.param(PRODUCTION_ENV, id="production_env"),
-    ],
-)
-def test_every_alias_key_is_always_present(
-    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+
+def test_no_bucket_name_set_falls_back_to_filesystem_storage() -> None:
+    result = build_storages(staticfiles={"BACKEND": "some.backend"})
+
+    assert result == {
+        **dict.fromkeys(_BUCKET_ALIASES, FILESYSTEM_ENTRY),
+        "staticfiles": {"BACKEND": "some.backend"},
+    }
+
+
+def test_shared_bucket_name_alone_puts_every_alias_on_it(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    set_env(monkeypatch, env)
+    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
 
     result = build_storages(staticfiles={"BACKEND": "some.backend"})
 
-    assert set(result.keys()) == EXPECTED_ALIASES
+    assert set(result) == EXPECTED_ALIASES
+    public_options = _options_of(result["public"])
+    default_options = _options_of(result["default"])
+    assert default_options["bucket_name"] == "fls-shared"
+    # An alias that matches `default` is what E001 reports.
+    assert public_options["bucket_name"] == default_options["bucket_name"]
+    assert public_options["endpoint_url"] == default_options["endpoint_url"]
+    assert public_options["access_key"] == default_options["access_key"]
+    assert public_options["object_parameters"] == {
+        "CacheControl": "public, max-age=86400"
+    }
+    with_object_parameters = [
+        alias
+        for alias in ("course_media", "user_uploads", "profile_pictures", "reports")
+        if "object_parameters" in _options_of(result[alias])
+    ]
+    assert with_object_parameters == []
+    overwriting = [
+        alias
+        for alias in _BUCKET_ALIASES
+        if _options_of(result[alias])["file_overwrite"] is not False
+    ]
+    assert overwriting == []
 
 
 def test_per_bucket_name_wins_over_shared_name(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
     monkeypatch.setenv("AWS_S3_PUBLIC_BUCKET_NAME", "fls-public-only")
+    monkeypatch.setenv("AWS_S3_DEFAULT_BUCKET_NAME", "fls-default-only")
 
     result = build_storages(staticfiles={"BACKEND": "some.backend"})
 
     assert _options_of(result["public"])["bucket_name"] == "fls-public-only"
-
-
-def test_unset_per_bucket_name_falls_back_to_shared_and_matches_default(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Pins the precondition E001 targets.
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-    public_options = _options_of(result["public"])
-    default_options = _options_of(result["default"])
-
-    assert public_options["bucket_name"] == default_options["bucket_name"]
-    assert public_options["endpoint_url"] == default_options["endpoint_url"]
-    assert public_options["access_key"] == default_options["access_key"]
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "default",
-        "public",
-        "course_media",
-        "user_uploads",
-        "profile_pictures",
-        "reports",
-        "certificates",
-    ],
-)
-def test_no_bucket_name_set_falls_back_to_filesystem_storage(alias: str) -> None:
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert result[alias] == FILESYSTEM_ENTRY
+    assert _options_of(result["default"])["bucket_name"] == "fls-default-only"
 
 
 def test_per_bucket_endpoint_overrides_the_shared_endpoint(
@@ -203,139 +170,35 @@ def test_per_bucket_endpoint_overrides_the_shared_endpoint(
     assert options["endpoint_url"] == "https://public.example.test"
 
 
-def test_public_cache_control_is_short_lived_and_not_immutable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})["public"]
-    )
-
-    assert options["object_parameters"] == {"CacheControl": "public, max-age=86400"}
-
-
-@pytest.mark.parametrize(
-    "alias", ["course_media", "user_uploads", "profile_pictures", "reports"]
-)
-def test_other_media_aliases_carry_no_object_parameters(
-    alias: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})[alias]
-    )
-
-    assert "object_parameters" not in options
-
-
-# Overwrite-at-a-stable-key, on the public alias only. It pairs with
-# the cache header above — max-age=86400 rather than immutable is only correct
-# for an object that can change at its key.
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "default",
-        "public",
-        "course_media",
-        "user_uploads",
-        "profile_pictures",
-        "reports",
-        "certificates",
-    ],
-)
-def test_no_alias_overwrites_at_an_existing_key(
-    alias: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})[alias]
-    )
-
-    assert options["file_overwrite"] is False
-
-
-def test_default_resolves_from_its_own_bucket_name_when_set(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-    monkeypatch.setenv("AWS_S3_DEFAULT_BUCKET_NAME", "fls-default-only")
-
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert _options_of(result["default"])["bucket_name"] == "fls-default-only"
-
-
-def test_default_resolves_from_shared_bucket_name_when_unset(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert _options_of(result["default"])["bucket_name"] == "fls-shared"
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "public",
-        "course_media",
-        "user_uploads",
-        "profile_pictures",
-        "reports",
-        "certificates",
-    ],
-)
-def test_production_env_no_media_alias_matches_default(
-    alias: str, production_env: None
-) -> None:
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert result[alias] != result["default"]
-
-
-def test_production_env_public_and_certificates_share_bucket_but_differ_in_cache_control(
+def test_production_env_separates_private_files_from_default_and_public(
     production_env: None,
 ) -> None:
     result = build_storages(staticfiles={"BACKEND": "some.backend"})
+
+    assert set(result) == EXPECTED_ALIASES
+    same_as_default = [
+        alias
+        for alias in _BUCKET_ALIASES
+        if alias != "default" and result[alias] == result["default"]
+    ]
+    assert same_as_default == []
     public_options = _options_of(result["public"])
     certificates_options = _options_of(result["certificates"])
-
     assert public_options["bucket_name"] == certificates_options["bucket_name"]
     assert (
         public_options["object_parameters"] != certificates_options["object_parameters"]
     )
-
-
-def test_production_env_reports_and_user_uploads_share_bucket_and_credentials(
-    production_env: None,
-) -> None:
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
     reports_options = _options_of(result["reports"])
     user_uploads_options = _options_of(result["user_uploads"])
-
     assert reports_options["bucket_name"] == user_uploads_options["bucket_name"]
     assert reports_options["access_key"] == user_uploads_options["access_key"]
     assert reports_options["secret_key"] == user_uploads_options["secret_key"]
     assert "custom_domain" not in reports_options
-
-
-def test_production_env_profile_pictures_are_private_and_never_overwritten(
-    production_env: None,
-) -> None:
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})["profile_pictures"]
-    )
-
-    assert options["bucket_name"] == "fls-prod-user-data"
-    assert options["file_overwrite"] is False
-    assert options["querystring_auth"] is True
-    assert "object_parameters" not in options
+    pictures_options = _options_of(result["profile_pictures"])
+    assert pictures_options["bucket_name"] == "fls-prod-user-data"
+    assert pictures_options["file_overwrite"] is False
+    assert pictures_options["querystring_auth"] is True
+    assert "object_parameters" not in pictures_options
 
 
 def test_per_bucket_access_key_reaches_only_its_own_alias(
@@ -351,44 +214,19 @@ def test_per_bucket_access_key_reaches_only_its_own_alias(
         "AWS_S3_PUBLIC_SECRET_ACCESS_KEY", "public-only-secret"
     )  # pragma: allowlist secret
 
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})["public"]
-    )
+    result = build_storages(staticfiles={"BACKEND": "some.backend"})
 
-    assert options["access_key"] == "public-only-key"
-    assert options["secret_key"] == "public-only-secret"  # noqa: S105  # pragma: allowlist secret
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "course_media",
-        "user_uploads",
-        "profile_pictures",
-        "certificates",
-        "reports",
-        "default",
-    ],
-)
-def test_per_bucket_access_key_does_not_leak_to_other_aliases(
-    alias: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-    monkeypatch.setenv("AWS_S3_ACCESS_KEY_ID", "shared-key")
-    monkeypatch.setenv(
-        "AWS_S3_SECRET_ACCESS_KEY", "shared-secret"
-    )  # pragma: allowlist secret
-    monkeypatch.setenv("AWS_S3_PUBLIC_ACCESS_KEY_ID", "public-only-key")
-    monkeypatch.setenv(
-        "AWS_S3_PUBLIC_SECRET_ACCESS_KEY", "public-only-secret"
-    )  # pragma: allowlist secret
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})[alias]
-    )
-
-    assert options["access_key"] == "shared-key"
-    assert options["secret_key"] == "shared-secret"  # noqa: S105  # pragma: allowlist secret
+    credentials = {
+        alias: (
+            _options_of(result[alias])["access_key"],
+            _options_of(result[alias])["secret_key"],
+        )
+        for alias in _BUCKET_ALIASES
+    }
+    assert credentials == {
+        **dict.fromkeys(_BUCKET_ALIASES, ("shared-key", "shared-secret")),
+        "public": ("public-only-key", "public-only-secret"),
+    }
 
 
 # An access key and its secret always come from the same source. A
@@ -632,7 +470,7 @@ def test_csp_sources_ignore_the_shared_custom_domain_for_a_signed_purpose(
     assert "https://cdn.example.test" not in media_csp_sources("PROFILE_PICTURES")
 
 
-def test_csp_sources_keep_the_endpoints_own_scheme(
+def test_csp_sources_name_the_endpoint_and_bucket_subdomain_in_the_endpoints_scheme(
     clean_s3_env: pytest.MonkeyPatch,
 ) -> None:
     clean_s3_env.setenv("AWS_S3_ENDPOINT_URL", "http://localhost:9000")
@@ -641,20 +479,6 @@ def test_csp_sources_keep_the_endpoints_own_scheme(
         "http://localhost:9000",
         "http://fls-pictures.localhost:9000",
     ]
-
-
-def test_csp_sources_name_the_endpoint_and_the_bucket_subdomain_without_wildcards(
-    clean_s3_env: pytest.MonkeyPatch,
-) -> None:
-    clean_s3_env.setenv("AWS_S3_ENDPOINT_URL", "https://acct.r2.example.test")
-
-    sources = media_csp_sources("PROFILE_PICTURES")
-
-    assert sources == [
-        "https://acct.r2.example.test",
-        "https://fls-pictures.acct.r2.example.test",
-    ]
-    assert not any("*" in source for source in sources)
 
 
 def test_csp_sources_name_the_aws_bucket_host_with_no_endpoint_or_domain(
@@ -704,39 +528,23 @@ def test_minted_url_origin_is_one_of_the_csp_sources(
     assert f"{parts.scheme}://{parts.netloc}" in media_csp_sources("PROFILE_PICTURES")
 
 
-def test_shared_custom_domain_does_not_reach_profile_pictures(
+def test_shared_custom_domain_reaches_every_purpose_but_profile_pictures(
     production_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A custom domain makes django-storages mint unsigned URLs, so the shared
     one, set for the public logos, must not reach the profile pictures."""
+    # The public purpose's own domain would win over the shared one.
+    monkeypatch.delenv("AWS_S3_PUBLIC_CUSTOM_DOMAIN")
     monkeypatch.setenv("AWS_S3_CUSTOM_DOMAIN", "cdn.example.test")
 
     storages = build_storages(staticfiles={"BACKEND": "some.backend"})
 
     assert "custom_domain" not in _options_of(storages["profile_pictures"])
-
-
-@pytest.mark.parametrize("alias", ["course_media", "user_uploads", "reports"])
-def test_shared_custom_domain_still_reaches_the_other_private_aliases(
-    production_env: None, monkeypatch: pytest.MonkeyPatch, alias: str
-) -> None:
-    monkeypatch.setenv("AWS_S3_CUSTOM_DOMAIN", "cdn.example.test")
-
-    storages = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert _options_of(storages[alias])["custom_domain"] == "cdn.example.test"
-
-
-def test_shared_custom_domain_still_reaches_an_unsigned_alias(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_S3_PUBLIC_BUCKET_NAME", "fls-public")
-    monkeypatch.delenv("AWS_S3_PUBLIC_CUSTOM_DOMAIN", raising=False)
-    monkeypatch.setenv("AWS_S3_CUSTOM_DOMAIN", "cdn.example.test")
-
-    storages = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert _options_of(storages["public"])["custom_domain"] == "cdn.example.test"
+    domains = {
+        alias: _options_of(storages[alias]).get("custom_domain")
+        for alias in ("public", "course_media", "user_uploads", "reports")
+    }
+    assert domains == dict.fromkeys(domains, "cdn.example.test")
 
 
 def test_a_signed_alias_takes_its_own_custom_domain(

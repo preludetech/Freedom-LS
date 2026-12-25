@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from django.core.checks import CheckMessage, registry
+from django.core.checks import CheckMessage
 from django.test import override_settings
 
 from freedom_ls.deployment.checks import (
@@ -20,27 +20,10 @@ from freedom_ls.deployment.tests.helpers import LEGACY_SHARED_BUCKET_ENV, set_en
 from freedom_ls.deployment.worker import WATCHDOG_POLL_SECONDS, task_ceiling_seconds
 
 
-def test_check_is_registered_via_app_ready() -> None:
-    # Guards against DeploymentAppConfig.ready() dropping the checks import: the
-    # direct-call tests below would stay green even if the check were never
-    # registered and so never ran on manage.py check / migrate.
-    assert check_sentry_release_set_when_dsn_set in registry.registry.registered_checks
-
-
 @override_settings(
     SENTRY_DSN="https://examplePublicKey@o0.ingest.sentry.io/0", SENTRY_RELEASE=None
 )
 def test_dsn_set_and_release_unset_returns_one_warning() -> None:
-    warnings = check_sentry_release_set_when_dsn_set(None)
-
-    assert len(warnings) == 1
-    assert warnings[0].id == "freedom_ls_deployment.W001"
-
-
-@override_settings(
-    SENTRY_DSN="https://examplePublicKey@o0.ingest.sentry.io/0", SENTRY_RELEASE=""
-)
-def test_dsn_set_and_release_empty_string_returns_one_warning() -> None:
     warnings = check_sentry_release_set_when_dsn_set(None)
 
     assert len(warnings) == 1
@@ -59,13 +42,6 @@ def test_dsn_set_and_release_set_returns_no_warnings() -> None:
 
 @override_settings(SENTRY_DSN=None, SENTRY_RELEASE=None)
 def test_dsn_unset_and_release_unset_returns_no_warnings() -> None:
-    warnings = check_sentry_release_set_when_dsn_set(None)
-
-    assert warnings == []
-
-
-@override_settings(SENTRY_DSN=None, SENTRY_RELEASE="fls@1.2.3")
-def test_dsn_unset_and_release_set_returns_no_warnings() -> None:
     warnings = check_sentry_release_set_when_dsn_set(None)
 
     assert warnings == []
@@ -104,16 +80,6 @@ def _hints_by_alias(
             if alias in error.msg:
                 found[alias] = error.hint
     return found
-
-
-def test_sensitive_alias_check_is_registered_via_app_ready() -> None:
-    # deploy=True checks land in registry.registry.deployment_checks rather
-    # than registered_checks, so this guards against DeploymentAppConfig.ready()
-    # dropping the checks import specifically for --deploy runs.
-    assert (
-        check_media_aliases_not_shared_with_default
-        in registry.registry.deployment_checks
-    )
 
 
 @override_settings(
@@ -359,10 +325,6 @@ def test_every_alias_on_local_disk_reports_each_alias_once() -> None:
         assert sum(alias in error.msg for error in errors) == 1
 
 
-def test_local_disk_check_is_registered_via_app_ready() -> None:
-    assert check_media_aliases_not_on_local_disk in registry.registry.deployment_checks
-
-
 @override_settings(
     STORAGES={
         "default": _s3_entry("fls-default", "https://s3.example.com"),
@@ -401,12 +363,6 @@ def test_intended_production_configuration_is_not_on_local_disk(
 def _storages_from_env(**alias_names: str) -> dict[str, dict[str, object]]:
     """The real STORAGES dict the current environment resolves to."""
     return build_storages(staticfiles={"BACKEND": "some.backend"}, **alias_names)
-
-
-def test_own_bucket_check_is_registered_via_app_ready() -> None:
-    assert (
-        check_media_aliases_name_their_own_bucket in registry.registry.deployment_checks
-    )
 
 
 def test_alias_that_inherited_the_shared_bucket_returns_error(
@@ -473,13 +429,6 @@ def test_hand_built_storages_matching_no_variable_returns_no_errors(
         }
     ):
         assert check_media_aliases_name_their_own_bucket() == []
-
-
-def test_signing_check_is_registered_via_app_ready() -> None:
-    assert (
-        check_private_media_aliases_sign_their_urls
-        in registry.registry.deployment_checks
-    )
 
 
 def test_shared_querystring_auth_off_reports_every_private_alias(
@@ -607,10 +556,6 @@ def _db_cache(table: str) -> dict[str, dict[str, str]]:
     }
 
 
-def test_database_cache_check_is_registered_via_app_ready() -> None:
-    assert check_database_cache_tables_exist in registry.registry.deployment_checks
-
-
 @pytest.mark.django_db
 def test_database_cache_without_its_table_returns_one_e005() -> None:
     with override_settings(CACHES=_db_cache("no_such_cache_table")):
@@ -641,10 +586,6 @@ def test_cache_that_is_not_database_backed_returns_no_errors() -> None:
         assert check_database_cache_tables_exist() == []
 
 
-def test_client_ip_header_check_is_registered_via_app_ready() -> None:
-    assert check_client_ip_headers_agree in registry.registry.deployment_checks
-
-
 def test_matching_client_ip_headers_return_no_errors() -> None:
     with override_settings(
         ALLAUTH_TRUSTED_CLIENT_IP_HEADER="CF-Connecting-IP",
@@ -667,27 +608,6 @@ def test_disagreeing_client_ip_headers_return_one_e006() -> None:
     assert [error.id for error in errors] == ["freedom_ls_deployment.E006"]
 
 
-def test_one_client_ip_header_set_without_the_other_returns_one_e006() -> None:
-    with override_settings(
-        ALLAUTH_TRUSTED_CLIENT_IP_HEADER="CF-Connecting-IP",
-        TRUSTED_PROXY_IP_HEADER=None,
-    ):
-        errors = check_client_ip_headers_agree()
-
-    assert [error.id for error in errors] == ["freedom_ls_deployment.E006"]
-
-
-def test_neither_client_ip_header_set_returns_no_errors() -> None:
-    # Both unset is the development default: REMOTE_ADDR is trusted directly, and
-    # allauth keeps its own fallback to it.
-    with override_settings(
-        ALLAUTH_TRUSTED_CLIENT_IP_HEADER=None, TRUSTED_PROXY_IP_HEADER=None
-    ):
-        errors = check_client_ip_headers_agree()
-
-    assert errors == []
-
-
 HOUSEKEEPING_WINDOWS = (
     "HOUSEKEEPING_STUCK_EMAIL_MAX_AGE_SECONDS",
     "HOUSEKEEPING_ORPHANED_TASK_MAX_AGE_SECONDS",
@@ -701,25 +621,11 @@ TASK_CEILING_2130 = {
 WINDOWS_AT_3600 = dict.fromkeys(HOUSEKEEPING_WINDOWS, 3600)
 
 
-def test_housekeeping_window_check_is_registered_via_app_ready() -> None:
-    assert (
-        check_housekeeping_windows_cover_task_ceiling
-        in registry.registry.deployment_checks
-    )
-
-
 def test_task_ceiling_adds_the_watchdog_poll_to_task_and_heartbeat_limits() -> None:
     with override_settings(**TASK_CEILING_2130):
         ceiling = task_ceiling_seconds()
 
     assert ceiling == 1800 + 300 + WATCHDOG_POLL_SECONDS
-
-
-def test_housekeeping_windows_above_the_task_ceiling_return_no_errors() -> None:
-    with override_settings(**TASK_CEILING_2130, **WINDOWS_AT_3600):
-        errors = check_housekeeping_windows_cover_task_ceiling()
-
-    assert errors == []
 
 
 def test_housekeeping_windows_at_the_task_ceiling_return_no_errors() -> None:

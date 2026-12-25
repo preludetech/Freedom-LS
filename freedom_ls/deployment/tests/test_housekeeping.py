@@ -200,34 +200,7 @@ class TestFindOrphanedRunningTasks:
 
 @pytest.mark.django_db
 class TestMarkOrphanedRunningTasksFailed:
-    def test_orphaned_task_is_marked_failed_and_not_requeued(
-        self, mocker: MockerFixture
-    ) -> None:
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        task = _create_orphan()
-
-        mark_orphaned_running_tasks_failed(max_age_seconds=3600)
-
-        task.refresh_from_db()
-        assert task.status == TaskResultStatus.FAILED
-        assert task.status != TaskResultStatus.READY
-        assert task.finished_at is not None
-
-    def test_orphaned_task_records_the_housekeeping_exception_path(
-        self, mocker: MockerFixture
-    ) -> None:
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        task = _create_orphan()
-
-        mark_orphaned_running_tasks_failed(max_age_seconds=3600)
-
-        task.refresh_from_db()
-        assert (
-            task.exception_class_path
-            == "freedom_ls.deployment.housekeeping.OrphanedTaskError"
-        )
-
-    def test_orphaned_task_traceback_names_the_worker_that_held_it(
+    def test_orphaned_task_is_closed_as_failed_and_says_who_held_it(
         self, mocker: MockerFixture
     ) -> None:
         mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
@@ -236,6 +209,12 @@ class TestMarkOrphanedRunningTasksFailed:
         mark_orphaned_running_tasks_failed(max_age_seconds=3600)
 
         task.refresh_from_db()
+        assert task.status == TaskResultStatus.FAILED
+        assert task.finished_at is not None
+        assert (
+            task.exception_class_path
+            == "freedom_ls.deployment.housekeeping.OrphanedTaskError"
+        )
         assert "worker-abc" in task.traceback
 
     def test_recently_claimed_task_is_left_running(self, mocker: MockerFixture) -> None:
@@ -247,15 +226,6 @@ class TestMarkOrphanedRunningTasksFailed:
         task.refresh_from_db()
         assert task.status == TaskResultStatus.RUNNING
         assert task.finished_at is None
-
-    def test_every_row_marked_is_counted(self, mocker: MockerFixture) -> None:
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        _create_orphan()
-        _create_orphan()
-
-        result = mark_orphaned_running_tasks_failed(max_age_seconds=3600)
-
-        assert result == OrphanReapResult(marked_failed=2, left_running=0)
 
     def test_a_row_the_database_refuses_does_not_stop_the_rest(
         self, mocker: MockerFixture
@@ -274,15 +244,16 @@ class TestMarkOrphanedRunningTasksFailed:
         assert result == OrphanReapResult(marked_failed=1, left_running=1)
         assert set_failed.call_count == 2
 
-    def test_each_orphaned_task_is_reported_to_sentry_separately(
+    def test_each_orphaned_task_is_counted_and_reported_to_sentry_separately(
         self, mocker: MockerFixture
     ) -> None:
         mock_sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         _create_orphan(task_path="freedom_ls.tests.first_task")
         _create_orphan(task_path="freedom_ls.tests.second_task")
 
-        mark_orphaned_running_tasks_failed(max_age_seconds=3600)
+        result = mark_orphaned_running_tasks_failed(max_age_seconds=3600)
 
+        assert result == OrphanReapResult(marked_failed=2, left_running=0)
         reported = [call.args[0] for call in mock_sentry.capture_message.call_args_list]
         assert len(reported) == 2
         assert any("freedom_ls.tests.first_task" in message for message in reported)
@@ -652,62 +623,21 @@ class TestFindOrphanedRunningReports:
 
 @pytest.mark.django_db
 class TestMarkOrphanedRunningReportsFailed:
-    def test_orphaned_report_is_marked_failed(
+    def test_orphaned_report_is_closed_as_failed_and_frees_the_cohort(
         self, mocker: MockerFixture, mock_site_context: None
     ) -> None:
-        # Arrange
         mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         report = _create_orphaned_report()
 
-        # Act
         mark_orphaned_running_reports_failed(3600)
 
-        # Assert
         report.refresh_from_db()
         assert report.status == GeneratedReport.STATUS_FAILED
-
-    def test_orphaned_report_stamps_finished_at(
-        self, mocker: MockerFixture, mock_site_context: None
-    ) -> None:
-        # Arrange
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        report = _create_orphaned_report()
-
-        # Act
-        mark_orphaned_running_reports_failed(3600)
-
-        # Assert
-        report.refresh_from_db()
         assert report.finished_at is not None
-
-    def test_orphaned_report_error_message_says_when_it_started_and_the_window(
-        self, mocker: MockerFixture, mock_site_context: None
-    ) -> None:
-        # Arrange
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        report = _create_orphaned_report()
-
-        # Act
-        mark_orphaned_running_reports_failed(3600)
-
-        # Assert
-        report.refresh_from_db()
         assert str(report.started_at) in report.error_message
         assert "3600s" in report.error_message
-
-    def test_orphaned_report_frees_the_cohort_for_a_new_report(
-        self, mocker: MockerFixture, mock_site_context: None
-    ) -> None:
-        # The point of the sweep: the partial unique index allows one pending or
-        # running report per cohort, so a stranded row blocks the cohort forever.
-        # Arrange
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        report = _create_orphaned_report()
-
-        # Act
-        mark_orphaned_running_reports_failed(3600)
-
-        # Assert
+        # The partial unique index allows one pending or running report per
+        # cohort, so a stranded row would block the cohort forever.
         replacement = GeneratedReportFactory(
             cohort=report.cohort, status=GeneratedReport.STATUS_PENDING
         )
@@ -726,20 +656,6 @@ class TestMarkOrphanedRunningReportsFailed:
         # Assert
         report.refresh_from_db()
         assert report.status == GeneratedReport.STATUS_RUNNING
-
-    def test_every_report_marked_is_counted(
-        self, mocker: MockerFixture, mock_site_context: None
-    ) -> None:
-        # Arrange
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        _create_orphaned_report()
-        _create_orphaned_report()
-
-        # Act
-        result = mark_orphaned_running_reports_failed(3600)
-
-        # Assert
-        assert result == OrphanReapResult(marked_failed=2, left_running=0)
 
     def test_a_report_the_database_refuses_does_not_stop_the_rest(
         self, mocker: MockerFixture, mock_site_context: None
@@ -760,18 +676,16 @@ class TestMarkOrphanedRunningReportsFailed:
         # Assert
         assert result == OrphanReapResult(marked_failed=1, left_running=1)
 
-    def test_each_orphaned_report_is_reported_to_sentry_separately(
+    def test_each_orphaned_report_is_counted_and_reported_to_sentry_separately(
         self, mocker: MockerFixture, mock_site_context: None
     ) -> None:
-        # Arrange
         sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         _create_orphaned_report()
         _create_orphaned_report()
 
-        # Act
-        mark_orphaned_running_reports_failed(3600)
+        result = mark_orphaned_running_reports_failed(3600)
 
-        # Assert
+        assert result == OrphanReapResult(marked_failed=2, left_running=0)
         assert sentry.capture_message.call_count == 2
 
 
@@ -1006,17 +920,30 @@ def _make_bulk_record(
 
 @pytest.mark.django_db
 class TestDeleteStalePreviews:
-    def test_preview_older_than_a_day_is_deleted(self, mock_site_context) -> None:
-        _make_bulk_record(
+    def test_preview_older_than_a_day_is_deleted_with_its_rows(
+        self, mock_site_context
+    ) -> None:
+        learner_import = cast(
             LearnerImport,
-            status=ImportStatus.PREVIEWED,
-            created_ago=timedelta(hours=24, seconds=1),
+            _make_bulk_record(
+                LearnerImport,
+                status=ImportStatus.PREVIEWED,
+                created_ago=timedelta(hours=24, seconds=1),
+            ),
+        )
+        LearnerImportRow._base_manager.create(
+            site=learner_import.site,
+            learner_import=learner_import,
+            line_number=2,
+            email="a@example.com",
+            preview_label="new_account",
         )
 
         with time_machine.travel(FIXED_NOW, tick=False):
             deleted = delete_stale_previews()
 
         assert (deleted, LearnerImport._base_manager.count()) == (1, 0)
+        assert not LearnerImportRow._base_manager.exists()
 
     def test_preview_younger_than_a_day_is_kept(self, mock_site_context) -> None:
         _make_bulk_record(
@@ -1039,28 +966,6 @@ class TestDeleteStalePreviews:
             delete_stale_previews()
 
         assert LearnerImport._base_manager.count() == 1
-
-    def test_deleting_a_preview_deletes_its_rows(self, mock_site_context) -> None:
-        learner_import = cast(
-            LearnerImport,
-            _make_bulk_record(
-                LearnerImport,
-                status=ImportStatus.PREVIEWED,
-                created_ago=timedelta(days=2),
-            ),
-        )
-        LearnerImportRow._base_manager.create(
-            site=learner_import.site,
-            learner_import=learner_import,
-            line_number=2,
-            email="a@example.com",
-            preview_label="new_account",
-        )
-
-        with time_machine.travel(FIXED_NOW, tick=False):
-            delete_stale_previews()
-
-        assert not LearnerImportRow._base_manager.exists()
 
     def test_previews_of_every_site_are_deleted(self, mock_site_context) -> None:
         record = _make_bulk_record(
@@ -1095,18 +1000,6 @@ class TestMarkUnpickedRunsFailed:
             RunStatus.FAILED,
             FIXED_NOW,
         )
-
-    def test_error_message_tells_the_reader_it_did_not_start(
-        self, model: type[Model], mock_site_context
-    ) -> None:
-        record = _make_bulk_record(
-            model, status=RunStatus.QUEUED, created_ago=timedelta(hours=2)
-        )
-
-        with time_machine.travel(FIXED_NOW, tick=False):
-            mark_unpicked_runs_failed(model, 3600)
-
-        record.refresh_from_db()
         assert record.error_message == UNPICKED_MESSAGE
 
     def test_queued_record_inside_the_window_is_left_queued(
@@ -1158,18 +1051,6 @@ class TestMarkOrphanedRunsFailed:
             RunStatus.FAILED,
             FIXED_NOW,
         )
-
-    def test_error_message_tells_the_reader_it_stopped(
-        self, model: type[Model], mock_site_context
-    ) -> None:
-        record = _make_bulk_record(
-            model, status=RunStatus.RUNNING, started_ago=timedelta(hours=2)
-        )
-
-        with time_machine.travel(FIXED_NOW, tick=False):
-            mark_orphaned_runs_failed(model, 3600)
-
-        record.refresh_from_db()
         assert record.error_message == ORPHANED_MESSAGE
 
     def test_running_record_started_inside_the_window_is_left_running(
