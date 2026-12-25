@@ -366,7 +366,7 @@ def _single_row_dialog(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_VARIANTS))
-def test_single_row_dialog_focuses_cancel_or_the_move_destination(
+def test_single_row_dialog_focus_and_confirm_button_weight(
     name: str, staff_client: Client, organisation: Organisation
 ):
     document = _single_row_dialog(staff_client, name, organisation)
@@ -377,15 +377,6 @@ def test_single_row_dialog_focuses_cancel_or_the_move_destination(
     else:
         (cancel,) = document.cssselect("[data-modal-footer] button[type='button']")
         assert focused is cancel
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(_SINGLE_ROW_DIALOG_VARIANTS))
-def test_single_row_dialog_confirm_button_weight(
-    name: str, staff_client: Client, organisation: Organisation
-):
-    document = _single_row_dialog(staff_client, name, organisation)
-
     (confirm,) = document.cssselect(
         f"button[type=submit]:not([name='{REFRESH_SUBMIT_NAME}'])"
     )
