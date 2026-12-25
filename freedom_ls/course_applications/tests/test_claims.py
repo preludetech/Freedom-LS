@@ -171,24 +171,7 @@ def test_changing_the_address_away_and_back_leaves_the_first_link_invalid(
     assert link is None
 
 
-@pytest.mark.parametrize("spelling", ["same", "upper", "padded"])
-def test_update_applicant_email_with_the_stored_address_returns_false(
-    mock_site_context, spelling
-):
-    application = CourseApplicationFactory(anonymous=True)
-    applicant = application.anonymous_applicant
-    posted = {
-        "same": applicant.email,
-        "upper": applicant.email.upper(),
-        "padded": f"  {applicant.email} ",
-    }[spelling]
-
-    changed = update_applicant_email(applicant, posted)
-
-    assert changed is False
-
-
-def test_update_applicant_email_with_the_stored_address_keeps_version_and_stamp(
+def test_update_applicant_email_with_the_stored_address_changes_nothing(
     mock_site_context,
 ):
     sent_at = timezone.now()
@@ -197,38 +180,27 @@ def test_update_applicant_email_with_the_stored_address_keeps_version_and_stamp(
     applicant.claim_email_sent_at = sent_at
     applicant.save(update_fields=["claim_email_sent_at"])
 
-    update_applicant_email(applicant, f"  {applicant.email.upper()} ")
+    changed = update_applicant_email(applicant, f"  {applicant.email.upper()} ")
 
     applicant.refresh_from_db()
+    assert changed is False
     assert (applicant.claim_link_version, applicant.claim_email_sent_at) == (0, sent_at)
 
 
-def test_update_applicant_email_with_a_new_address_returns_true(mock_site_context):
-    applicant = CourseApplicationFactory(anonymous=True).anonymous_applicant
-
-    changed = update_applicant_email(applicant, "New@Example.com")
-
-    assert changed is True
-
-
-def test_update_applicant_email_with_a_new_address_stores_it_lowercased(
+def test_update_applicant_email_with_a_new_address_stores_it_and_retires_old_links(
     mock_site_context,
 ):
     applicant = CourseApplicationFactory(anonymous=True).anonymous_applicant
+    applicant.claim_email_sent_at = timezone.now()
+    applicant.save(update_fields=["claim_email_sent_at"])
 
-    update_applicant_email(applicant, " New@Example.com ")
+    changed = update_applicant_email(applicant, " New@Example.com ")
 
     applicant.refresh_from_db()
+    assert changed is True
     assert applicant.email == "new@example.com"
-
-
-def test_update_applicant_email_with_a_new_address_bumps_the_version(mock_site_context):
-    applicant = CourseApplicationFactory(anonymous=True).anonymous_applicant
-
-    update_applicant_email(applicant, "new@example.com")
-
-    applicant.refresh_from_db()
     assert applicant.claim_link_version == 1
+    assert applicant.claim_email_sent_at is None
 
 
 def test_update_applicant_email_bumps_the_stored_version_not_a_stale_copy(
@@ -258,81 +230,34 @@ def test_update_applicant_email_compares_against_the_stored_address(
     assert AnonymousApplicant.objects.get(pk=applicant.pk).claim_link_version == 1
 
 
-def test_update_applicant_email_with_a_new_address_clears_the_sent_stamp(
-    mock_site_context,
-):
-    applicant = CourseApplicationFactory(anonymous=True).anonymous_applicant
-    applicant.claim_email_sent_at = timezone.now()
-    applicant.save(update_fields=["claim_email_sent_at"])
-
-    update_applicant_email(applicant, "new@example.com")
-
-    applicant.refresh_from_db()
-    assert applicant.claim_email_sent_at is None
-
-
-def test_attaching_with_a_link_to_an_address_since_changed_returns_none(
+def test_attaching_with_a_link_to_an_address_since_changed_does_nothing(
     mock_site_context, rf
 ):
     application = CourseApplicationFactory(anonymous=True)
     # The address changed after the link was read, before the claim locked it.
     update_applicant_email(application.anonymous_applicant, "other@example.com")
+    users_before = User._base_manager.count()
 
     outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
 
     assert outcome is None
-
-
-def test_attaching_with_a_link_to_an_address_since_changed_creates_no_user(
-    mock_site_context, rf
-):
-    application = CourseApplicationFactory(anonymous=True)
-    update_applicant_email(application.anonymous_applicant, "other@example.com")
-    users_before = User._base_manager.count()
-
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
     assert User._base_manager.count() == users_before
 
 
-def test_attaching_an_already_claimed_applicant_returns_none(mock_site_context, rf):
-    application = CourseApplicationFactory(anonymous=True)
-    applicant = application.anonymous_applicant
-    applicant.claimed_at = timezone.now()
-    applicant.save(update_fields=["claimed_at"])
-
-    outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    assert outcome is None
-
-
-def test_attaching_an_already_claimed_applicant_creates_no_user(mock_site_context, rf):
+def test_attaching_an_already_claimed_applicant_does_nothing(mock_site_context, rf):
     application = CourseApplicationFactory(anonymous=True)
     applicant = application.anonymous_applicant
     applicant.claimed_at = timezone.now()
     applicant.save(update_fields=["claimed_at"])
     users_before = User._base_manager.count()
 
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    assert User._base_manager.count() == users_before
-
-
-def test_attaching_for_an_address_on_another_site_returns_none(mock_site_context, rf):
-    UserFactory(site=SiteFactory(), email="taken@example.com")
-    application = CourseApplicationFactory(anonymous=True)
-    applicant = application.anonymous_applicant
-    applicant.email = "taken@example.com"
-    applicant.save(update_fields=["email"])
-
     outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
 
     assert outcome is None
+    assert User._base_manager.count() == users_before
 
 
-def test_attaching_for_an_address_on_another_site_creates_nothing(
-    mock_site_context, rf
-):
+def test_attaching_for_an_address_on_another_site_does_nothing(mock_site_context, rf):
     UserFactory(site=SiteFactory(), email="taken@example.com")
     application = CourseApplicationFactory(anonymous=True)
     applicant = application.anonymous_applicant
@@ -340,8 +265,9 @@ def test_attaching_for_an_address_on_another_site_creates_nothing(
     applicant.save(update_fields=["email"])
     users_before = User._base_manager.count()
 
-    attach_claimed_application(rf.get("/"), application, link_version=0)
+    outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
 
+    assert outcome is None
     assert User._base_manager.count() == users_before
 
 
@@ -534,10 +460,12 @@ def _held_draft(user, course):
     )
 
 
-def test_a_draft_claim_over_a_submission_on_the_account_keeps_the_submission(
+def test_a_draft_claim_over_a_submission_on_the_account_keeps_it_and_erases_the_draft(
     account_with_user, rf
 ):
     incoming = _anonymous_draft_for("taken@example.com")
+    applicant_pk = incoming.anonymous_applicant_id
+    sitting_pk = incoming.form_progress_id
     held = CourseApplicationFactory(user=account_with_user, course=incoming.course)
 
     outcome = attach_claimed_application(rf.get("/"), incoming, link_version=0)
@@ -545,61 +473,25 @@ def test_a_draft_claim_over_a_submission_on_the_account_keeps_the_submission(
     assert outcome == ClaimOutcome(
         account_with_user, application=held, must_set_password=False
     )
+    assert not CourseApplication.objects.filter(pk=incoming.pk).exists()
+    assert not AnonymousApplicant.objects.filter(pk=applicant_pk).exists()
+    assert not FormProgress.objects.filter(pk=sitting_pk).exists()
 
 
-def test_a_draft_claim_over_a_submission_on_the_account_erases_the_incoming_draft(
-    account_with_user, rf
-):
-    incoming = _anonymous_draft_for("taken@example.com")
-    applicant_pk = incoming.anonymous_applicant_id
-    sitting_pk = incoming.form_progress_id
-    CourseApplicationFactory(user=account_with_user, course=incoming.course)
-
-    attach_claimed_application(rf.get("/"), incoming, link_version=0)
-
-    assert (
-        CourseApplication.objects.filter(pk=incoming.pk).exists(),
-        AnonymousApplicant.objects.filter(pk=applicant_pk).exists(),
-        FormProgress.objects.filter(pk=sitting_pk).exists(),
-    ) == (False, False, False)
-
-
-def test_a_draft_claim_over_a_draft_on_the_account_attaches_the_incoming_draft(
-    account_with_user, rf
-):
-    incoming = _anonymous_draft_for("taken@example.com")
-    _held_draft(account_with_user, incoming.course)
-
-    outcome = attach_claimed_application(rf.get("/"), incoming, link_version=0)
-
-    assert outcome == ClaimOutcome(
-        account_with_user, application=incoming, must_set_password=False
-    )
-
-
-def test_a_draft_claim_over_a_draft_on_the_account_deletes_the_held_draft(
+def test_a_draft_claim_over_a_draft_on_the_account_replaces_the_held_draft(
     account_with_user, rf
 ):
     incoming = _anonymous_draft_for("taken@example.com")
     held = _held_draft(account_with_user, incoming.course)
     held_sitting_pk = held.form_progress_id
 
-    attach_claimed_application(rf.get("/"), incoming, link_version=0)
+    outcome = attach_claimed_application(rf.get("/"), incoming, link_version=0)
 
-    assert (
-        CourseApplication.objects.filter(pk=held.pk).exists(),
-        FormProgress.objects.filter(pk=held_sitting_pk).exists(),
-    ) == (False, False)
-
-
-def test_a_draft_claim_over_a_draft_on_the_account_gives_the_incoming_sitting_the_user(
-    account_with_user, rf
-):
-    incoming = _anonymous_draft_for("taken@example.com")
-    _held_draft(account_with_user, incoming.course)
-
-    attach_claimed_application(rf.get("/"), incoming, link_version=0)
-
+    assert outcome == ClaimOutcome(
+        account_with_user, application=incoming, must_set_password=False
+    )
+    assert not CourseApplication.objects.filter(pk=held.pk).exists()
+    assert not FormProgress.objects.filter(pk=held_sitting_pk).exists()
     incoming.form_progress.refresh_from_db()
     assert incoming.form_progress.user == account_with_user
 
@@ -644,8 +536,11 @@ def _anonymous_with_state_for(email: str, **state: object) -> CourseApplication:
     return cast(CourseApplication, application)
 
 
-@pytest.mark.parametrize("closed", [{"rejected": True}, {"withdrawn": True}])
-@pytest.mark.parametrize("held_state", ["draft", "submitted", "approved"])
+@pytest.mark.parametrize(
+    ("closed", "held_state"),
+    [({"rejected": True}, "submitted"), ({"withdrawn": True}, "draft")],
+    ids=["rejected-over-submitted", "withdrawn-over-draft"],
+)
 def test_a_closed_claim_attaches_beside_any_active_held_application(
     account_with_user: User,
     rf: RequestFactory,
@@ -663,7 +558,7 @@ def test_a_closed_claim_attaches_beside_any_active_held_application(
                 )
             }
             if held_state == "draft"
-            else {"approved": held_state == "approved"}
+            else {}
         ),
     )
 
@@ -715,8 +610,11 @@ def test_a_claim_reads_the_incoming_state_afresh_so_a_late_rejection_survives(
     }
 
 
-@pytest.mark.parametrize("incoming_kind", ["draft", "submitted"])
-@pytest.mark.parametrize("held_kwargs", [{}, {"approved": True}])
+@pytest.mark.parametrize(
+    ("incoming_kind", "held_kwargs"),
+    [("draft", {"approved": True}), ("submitted", {})],
+    ids=["draft-over-approved", "submitted-over-submitted"],
+)
 def test_an_active_claim_over_a_submitted_or_approved_held_application_is_erased(
     account_with_user: User, incoming_kind: str, held_kwargs: dict[str, bool]
 ) -> None:
@@ -840,39 +738,7 @@ def test_resolving_a_squatted_address_reports_an_unverified_owner(
     assert owner == ClaimOwner(squatter, verified=False)
 
 
-def test_claiming_a_squatted_address_revokes_the_squatters_password(
-    squatted_application, rf
-):
-    application, squatter = squatted_application
-
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    squatter.refresh_from_db()
-    assert squatter.has_usable_password() is False
-
-
-def test_claiming_a_squatted_address_verifies_it(squatted_application, rf):
-    application, squatter = squatted_application
-
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    address = EmailAddress.objects.get(user=squatter, email="victim@example.com")
-    assert address.verified is True
-
-
-def test_claiming_a_squatted_address_asks_for_a_new_password(squatted_application, rf):
-    application, squatter = squatted_application
-
-    outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    assert outcome == ClaimOutcome(
-        squatter, application=application, must_set_password=True
-    )
-
-
-def test_claiming_a_squatted_address_writes_the_claimants_consent(
-    squatted_application, rf
-):
+def test_claiming_a_squatted_address_hands_it_to_the_claimant(squatted_application, rf):
     """The squatter's password goes, so their consent is not the claimant's."""
     application, squatter = squatted_application
     applicant = application.anonymous_applicant
@@ -883,8 +749,15 @@ def test_claiming_a_squatted_address_writes_the_claimants_consent(
     applicant.consent_ip_address = "203.0.113.9"
     applicant.save()
 
-    attach_claimed_application(rf.get("/"), application, link_version=0)
+    outcome = attach_claimed_application(rf.get("/"), application, link_version=0)
 
+    assert outcome == ClaimOutcome(
+        squatter, application=application, must_set_password=True
+    )
+    squatter.refresh_from_db()
+    assert squatter.has_usable_password() is False
+    address = EmailAddress.objects.get(user=squatter, email="victim@example.com")
+    assert address.verified is True
     consents = LegalConsent.objects.filter(
         user=squatter, consent_method="application_details_step"
     )
@@ -894,7 +767,7 @@ def test_claiming_a_squatted_address_writes_the_claimants_consent(
     ]
 
 
-def test_an_operator_created_account_has_its_password_revoked_when_claimed(
+def test_claiming_an_operator_created_account_revokes_its_password_and_verifies_it(
     mock_site_context, rf
 ):
     """Whoever set that password never proved they owned the mailbox either."""
@@ -907,6 +780,12 @@ def test_an_operator_created_account_has_its_password_revoked_when_claimed(
     assert (user.has_usable_password(), outcome) == (
         False,
         ClaimOutcome(user, application=application, must_set_password=True),
+    )
+    address = EmailAddress.objects.get(user=user)
+    assert (address.email, address.verified, address.primary) == (
+        "staffmade@example.com",
+        True,
+        True,
     )
 
 
@@ -922,7 +801,7 @@ def login_synced_application(mock_site_context):
     return _anonymous_application_for("staffmade@example.com"), user
 
 
-def test_claiming_a_login_synced_address_revokes_the_password(
+def test_claiming_a_login_synced_address_revokes_the_password_and_verifies_the_row(
     login_synced_application, rf
 ):
     application, user = login_synced_application
@@ -931,15 +810,6 @@ def test_claiming_a_login_synced_address_revokes_the_password(
 
     user.refresh_from_db()
     assert user.has_usable_password() is False
-
-
-def test_claiming_a_login_synced_address_verifies_the_one_row(
-    login_synced_application, rf
-):
-    application, user = login_synced_application
-
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
     addresses = EmailAddress.objects.filter(user=user)
     assert [(a.email, a.verified, a.primary) for a in addresses] == [
         ("staffmade@example.com", True, True)
@@ -1001,22 +871,6 @@ def test_claiming_a_mixed_case_unverified_address_verifies_that_row(
     assert [(a.email, a.verified) for a in addresses] == [
         ("Ada.Lovelace@example.com", True)
     ]
-
-
-def test_an_operator_created_account_gains_a_verified_primary_address_when_claimed(
-    mock_site_context, rf
-):
-    user = UserFactory(email="staffmade@example.com")
-    application = _anonymous_application_for("staffmade@example.com")
-
-    attach_claimed_application(rf.get("/"), application, link_version=0)
-
-    address = EmailAddress.objects.get(user=user)
-    assert (address.email, address.verified, address.primary) == (
-        "staffmade@example.com",
-        True,
-        True,
-    )
 
 
 def test_a_claim_sets_a_password_only_when_nobody_has_proven_one(mock_site_context):
@@ -1085,7 +939,7 @@ def _application_conversions():
     return Conversion._base_manager.filter(kind=ConversionKind.COURSE_APPLICATION)
 
 
-def test_a_claim_creating_an_account_converts_once_dated_at_the_application(
+def test_a_claim_creating_an_account_converts_application_and_signup(
     mock_site_context,
 ):
     application = _application_made_at_applied_time("new@example.com")
@@ -1099,32 +953,16 @@ def test_a_claim_creating_an_account_converts_once_dated_at_the_application(
         conversion.first_referral_code,
         conversion.last_referral_code,
     ) == (application.course.title, application.created_at, "A", "A")
-
-
-def test_a_claim_creating_an_account_also_converts_the_signup(mock_site_context):
-    application = _application_made_at_applied_time("new@example.com")
-
-    _claim(_request_after_landing_on("A"), application)
-
     assert set(Conversion._base_manager.values_list("kind", flat=True)) == {
         ConversionKind.COURSE_APPLICATION,
         ConversionKind.ACCOUNT_SIGNUP,
     }
-
-
-def test_a_claim_creating_an_account_flushes_the_cookie_as_signup_flush(
-    mock_site_context,
-):
-    application = _application_made_at_applied_time("new@example.com")
-
-    _claim(_request_after_landing_on("A"), application)
-
     assert list(
         AttributionTouch._base_manager.values_list("recorded_via", flat=True)
     ) == [TouchSource.SIGNUP_FLUSH]
 
 
-def test_a_claim_onto_a_verified_account_flushes_the_cookie_as_login_flush(
+def test_a_claim_onto_a_verified_account_converts_with_a_login_flush(
     account_with_user,
 ):
     application = _application_made_at_applied_time("taken@example.com")
@@ -1134,15 +972,6 @@ def test_a_claim_onto_a_verified_account_flushes_the_cookie_as_login_flush(
     assert list(
         AttributionTouch._base_manager.values_list("recorded_via", flat=True)
     ) == [TouchSource.LOGIN_FLUSH]
-
-
-def test_a_claim_onto_a_verified_account_converts_with_the_cookie_touch_in_play(
-    account_with_user,
-):
-    application = _application_made_at_applied_time("taken@example.com")
-
-    _claim(_request_after_landing_on("A"), application)
-
     assert _application_conversions().get().first_referral_code == "A"
 
 

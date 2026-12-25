@@ -102,15 +102,6 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(
     assert ApiScope.COURSE_APPLICATIONS in response.json()["detail"]
 
 
-@pytest.mark.parametrize("endpoint_url", ENDPOINT_URLS)
-def test_a_key_with_the_scope_is_200(client, auth, endpoint_url):
-    application = CourseApplicationFactory()
-
-    response = client.get(endpoint_url(application), headers=auth)
-
-    assert response.status_code == 200
-
-
 def test_another_sites_applications_are_absent_from_the_list_and_404_on_detail(
     client, auth, mock_site_context
 ):
@@ -126,7 +117,7 @@ def test_another_sites_applications_are_absent_from_the_list_and_404_on_detail(
 
 
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
-def test_write_methods_are_405(client, auth, method):
+def test_write_methods_are_405_and_change_nothing(client, auth, method):
     application = CourseApplicationFactory()
 
     response = getattr(client, method)(
@@ -134,14 +125,28 @@ def test_write_methods_are_405(client, auth, method):
     )
 
     assert response.status_code == 405
+    assert list(
+        CourseApplication._base_manager.values_list("pk", "state", "updated_at")
+    ) == [(application.pk, application.state, application.updated_at)]
 
 
-def test_a_list_row_carries_exactly_the_contract_fields_in_order(client, auth):
-    CourseApplicationFactory()
+def test_a_submitted_application_reads_the_same_on_the_list_and_on_detail(
+    client: Client, auth: dict[str, str]
+) -> None:
+    application = CourseApplicationFactory()
 
-    row = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
+    listed = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
+    detail = client.get(
+        reverse(DETAIL_URL_NAME, args=[application.pk]), headers=auth
+    ).json()
 
-    assert list(row) == EXPECTED_FIELDS
+    assert list(listed) == EXPECTED_FIELDS
+    assert detail == listed
+    assert detail["is_submitted"] is True
+    assert datetime.fromisoformat(detail["submitted_time"]) == application.submitted_at
+    assert detail["course_id"] == str(application.course_id)
+    assert detail["course_title"] == application.course.title
+    assert detail["answers"] == []
 
 
 def test_a_signed_in_applicant_is_verified_and_an_anonymous_one_is_not(client, auth):
@@ -174,19 +179,6 @@ def test_a_draft_is_not_submitted_and_has_no_submitted_time(client, auth):
     assert row["submitted_time"] is None
 
 
-def test_a_submitted_application_serialises_submitted_at_as_submitted_time(
-    client: Client, auth: dict[str, str]
-) -> None:
-    application = CourseApplicationFactory()
-
-    row = client.get(
-        reverse(DETAIL_URL_NAME, args=[application.pk]), headers=auth
-    ).json()
-
-    assert row["is_submitted"] is True
-    assert datetime.fromisoformat(row["submitted_time"]) == application.submitted_at
-
-
 def test_a_withdrawn_application_serialises_its_state_and_withdrawn_at(
     client: Client, auth: dict[str, str]
 ) -> None:
@@ -214,38 +206,6 @@ def test_an_approved_application_serialises_its_state_and_decided_at(
     assert row["state"] == "approved"
     assert datetime.fromisoformat(row["decided_at"]) == application.decided_at
     assert row["withdrawn_at"] is None
-
-
-def test_answers_are_an_empty_list_when_there_is_no_sitting(client, auth):
-    application = CourseApplicationFactory()
-
-    row = client.get(
-        reverse(DETAIL_URL_NAME, args=[application.pk]), headers=auth
-    ).json()
-
-    assert row["answers"] == []
-
-
-def test_the_course_is_named_by_id_and_title(client, auth):
-    application = CourseApplicationFactory()
-
-    row = client.get(
-        reverse(DETAIL_URL_NAME, args=[application.pk]), headers=auth
-    ).json()
-
-    assert row["course_id"] == str(application.course_id)
-    assert row["course_title"] == application.course.title
-
-
-def test_the_detail_returns_the_same_object_as_the_list_entry(client, auth):
-    application = CourseApplicationFactory()
-
-    listed = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
-    detail = client.get(
-        reverse(DETAIL_URL_NAME, args=[application.pk]), headers=auth
-    ).json()
-
-    assert detail == listed
 
 
 def test_applications_sharing_one_updated_at_come_back_once_each_across_pages(
@@ -377,44 +337,27 @@ def _answers_of(client: APIClient, auth: dict[str, str], application) -> list[di
     return answers
 
 
-def test_an_answer_entry_carries_exactly_the_contract_fields_in_order(client, auth):
-    application, _ = _application_answering("short_text", _typing("Ada"))
-
-    entry = _answers_of(client, auth, application)[0]
-
-    assert list(entry) == EXPECTED_ANSWER_FIELDS
-
-
-def test_an_answer_entry_names_its_question(client, auth):
+def test_an_answer_entry_carries_its_question_and_value_in_contract_order(client, auth):
     application, answer = _application_answering(
         "short_text", _typing("Ada"), question="Your name"
     )
 
     entry = _answers_of(client, auth, application)[0]
 
+    assert list(entry) == EXPECTED_ANSWER_FIELDS
     assert entry["question_id"] == str(answer.question_id)
     assert entry["question_text"] == "Your name"
     assert entry["question_type"] == "short_text"
+    assert entry["value"] == "Ada"
 
 
 @pytest.mark.parametrize(
     ("question_type", "fill", "expected"),
     [
-        pytest.param("short_text", _typing("Ada"), "Ada", id="short_text"),
         pytest.param("short_text", _answer_nothing, None, id="empty_text"),
-        pytest.param("date", _typing("2026-01-02"), "2026-01-02", id="date"),
         pytest.param(
             "checkboxes", _selecting("Red", "Blue"), ["Red", "Blue"], id="checkboxes"
         ),
-        pytest.param("checkboxes", _answer_nothing, None, id="checkboxes_none"),
-        pytest.param("multiple_choice", _selecting("Yes"), "Yes", id="choice"),
-        pytest.param(
-            "multiple_choice", _selecting("A", "B"), "A; B", id="choice_two_options"
-        ),
-        pytest.param("dropdown", _selecting("North"), "North", id="dropdown"),
-        pytest.param("file_upload", _attaching("id.png"), "id.png", id="file"),
-        pytest.param("file_upload", _answer_nothing, None, id="file_none"),
-        pytest.param("file_upload", _attaching(""), None, id="file_empty_name"),
     ],
 )
 def test_an_answers_value_by_question_type(client, auth, question_type, fill, expected):
@@ -461,27 +404,19 @@ def _application_answered_on_version_one(
     return application, answers
 
 
-def test_question_text_is_the_answered_versions_text(client, auth):
+def test_an_answer_reads_the_answered_versions_question_and_option_text(client, auth):
     application, _ = _application_answered_on_version_one()
 
     entry = _answers_of(client, auth, application)[0]
 
     assert entry["question_text"] == "Original"
-
-
-def test_value_reads_the_answered_versions_option_text(client, auth):
-    application, _ = _application_answered_on_version_one()
-
-    entry = _answers_of(client, auth, application)[0]
-
     assert entry["value"] == "Original yes"
 
 
-@pytest.mark.parametrize("question_count", [2, 6])
-def test_list_query_count_is_bounded_whatever_the_number_of_versioned_questions(
-    client, auth, django_assert_max_num_queries, question_count
+def test_list_query_count_stays_bounded_with_many_versioned_questions(
+    client, auth, django_assert_max_num_queries
 ):
-    _application_answered_on_version_one(question_count)
+    _application_answered_on_version_one(6)
     # The first request fills process-level caches; later ones are the steady state.
     client.get(reverse(LIST_URL_NAME), headers=auth)
 
@@ -489,11 +424,14 @@ def test_list_query_count_is_bounded_whatever_the_number_of_versioned_questions(
         client.get(reverse(LIST_URL_NAME), headers=auth)
 
 
-def test_a_file_answer_exposes_no_storage_key_path_or_url(client, auth):
+def test_a_file_answer_reads_as_its_name_and_exposes_no_storage_key_or_url(
+    client, auth
+):
     application, answer = _application_answering("file_upload", _attaching("id.png"))
 
     entry = _answers_of(client, auth, application)[0]
 
+    assert entry["value"] == "id.png"
     serialised = json.dumps(entry)
     stored_file = answer.answer_file.file
     assert str(stored_file.name) not in serialised

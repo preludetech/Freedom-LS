@@ -93,27 +93,9 @@ def test_signing_in_to_the_verified_address_adopts_the_draft(client, mock_site_c
     application.refresh_from_db()
     sitting = FormProgress.objects.get(course_application=application)
     assert (application.user, sitting.user) == (user, user)
-
-
-def test_an_adopted_draft_stays_reachable_after_signing_in(client, mock_site_context):
-    application = _start_anonymous_draft(client, "ada@example.com")
-    user = UserFactory(email="ada@example.com")
-    EmailAddressFactory(user=user)
-
-    client.force_login(user)
-
-    assert client.get(_page_one(application)).status_code == 200
-
-
-def test_an_adopted_applicant_is_marked_claimed(client, mock_site_context):
-    application = _start_anonymous_draft(client, "ada@example.com")
-    user = UserFactory(email="ada@example.com")
-    EmailAddressFactory(user=user)
-
-    client.force_login(user)
-
     applicant = AnonymousApplicant.objects.get(course_application=application)
     assert (applicant.user, applicant.claimed_at is not None) == (user, True)
+    assert client.get(_page_one(application)).status_code == 200
 
 
 def test_signing_in_to_a_mixed_case_verified_address_adopts_the_draft(
@@ -189,7 +171,7 @@ def _held_draft_and_signed_in_client(client):
     return application, held
 
 
-def test_signing_in_with_a_held_draft_adopts_the_incoming_draft(
+def test_signing_in_with_a_held_draft_replaces_it_with_the_incoming_draft(
     client, mock_site_context
 ):
     application, held = _held_draft_and_signed_in_client(client)
@@ -199,19 +181,7 @@ def test_signing_in_with_a_held_draft_adopts_the_incoming_draft(
         application.user,
         CourseApplication.objects.filter(pk=held.pk).exists(),
     ) == (held.user, False)
-
-
-def test_signing_in_with_a_held_draft_deletes_the_held_sitting(
-    client, mock_site_context
-):
-    _application, held = _held_draft_and_signed_in_client(client)
-
     assert not FormProgress.objects.filter(pk=held.form_progress_id).exists()
-
-
-def test_signing_in_with_a_held_draft_says_it_was_replaced(client, mock_site_context):
-    application, _held = _held_draft_and_signed_in_client(client)
-
     [message] = _application_messages(client)
     assert application.course.title in message
     assert "started" in message
@@ -240,18 +210,7 @@ def test_signing_in_to_an_unverified_address_adopts_nothing(client, mock_site_co
     assert application.user is None
 
 
-def test_signing_in_to_another_address_adopts_nothing(client, mock_site_context):
-    application = _start_anonymous_draft(client, "ada@example.com")
-    user = UserFactory(email="bob@example.com")
-    EmailAddressFactory(user=user)
-
-    client.force_login(user)
-
-    application.refresh_from_db()
-    assert application.user is None
-
-
-def test_a_draft_under_another_address_is_out_of_reach_after_signing_in(
+def test_signing_in_to_another_address_adopts_nothing_and_drops_the_session_access(
     client, mock_site_context
 ):
     application = _start_anonymous_draft(client, "ada@example.com")
@@ -260,33 +219,19 @@ def test_a_draft_under_another_address_is_out_of_reach_after_signing_in(
 
     client.force_login(user)
 
-    assert client.get(_page_one(application)).status_code == 404
-
-
-def test_signing_in_empties_both_session_lists(client, mock_site_context):
-    _start_anonymous_draft(client, "ada@example.com")
-    user = UserFactory(email="bob@example.com")
-
-    client.force_login(user)
-
+    application.refresh_from_db()
+    assert application.user is None
     assert (
         client.session.get(ANONYMOUS_APPLICANTS_SESSION_KEY),
         client.session.get(ANONYMOUS_FORM_PROGRESS_SESSION_KEY),
     ) == ({}, [])
+    assert client.get(_page_one(application)).status_code == 404
 
 
-def test_deleting_a_course_removes_an_unclaimed_applicants_sitting(mock_site_context):
-    """Nothing would name the sitting afterwards, so no erasure could reach it."""
-    unverified = unverified_application_with_file()
-
-    unverified.application.course.delete()
-
-    assert not FormProgress.objects.filter(pk=unverified.sitting.pk).exists()
-
-
-def test_deleting_a_course_removes_an_unclaimed_applicants_stored_file(
+def test_deleting_a_course_removes_an_unclaimed_applicants_sitting_and_file(
     mock_site_context, django_capture_on_commit_callbacks
 ):
+    """Nothing would name the sitting afterwards, so no erasure could reach it."""
     unverified = unverified_application_with_file()
     answer_file = QuestionAnswerFile.objects.get(
         answer__form_progress=unverified.sitting
@@ -296,6 +241,7 @@ def test_deleting_a_course_removes_an_unclaimed_applicants_stored_file(
     with django_capture_on_commit_callbacks(execute=True):
         unverified.application.course.delete()
 
+    assert not FormProgress.objects.filter(pk=unverified.sitting.pk).exists()
     assert not storage.exists(name)
 
 
@@ -320,16 +266,7 @@ def _unclaimed_application_for(email: str, site=None):
     return unverified
 
 
-def test_deleting_a_user_erases_their_unclaimed_applications(mock_site_context):
-    user = UserFactory(email="ada@example.com")
-    unverified = _unclaimed_application_for("ada@example.com")
-
-    user.delete()
-
-    assert not CourseApplication.objects.filter(pk=unverified.application.pk).exists()
-
-
-def test_deleting_a_user_removes_their_unclaimed_applications_files(
+def test_deleting_a_user_erases_their_unclaimed_applications_and_files(
     mock_site_context, django_capture_on_commit_callbacks
 ):
     user = UserFactory(email="ada@example.com")
@@ -342,6 +279,7 @@ def test_deleting_a_user_removes_their_unclaimed_applications_files(
     with django_capture_on_commit_callbacks(execute=True):
         user.delete()
 
+    assert not CourseApplication.objects.filter(pk=unverified.application.pk).exists()
     assert not storage.exists(name)
 
 
@@ -461,43 +399,25 @@ def _ids_updated_after(auth: dict[str, str], before: datetime) -> list[str]:
     return application_ids_updated_since(auth, before + timedelta(microseconds=1))
 
 
-def test_completing_the_sitting_moves_updated_at(draft):
+def test_completing_the_sitting_moves_updated_at_into_the_poll(draft, auth):
     before = draft.updated_at
 
     draft.form_progress.complete()
 
     assert _updated_at(draft) > before
-
-
-def test_completing_the_sitting_puts_the_application_in_an_updated_since_poll(
-    draft, auth
-):
-    before = draft.updated_at
-
-    draft.form_progress.complete()
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_saving_a_text_answer_moves_updated_at(draft):
+def test_saving_a_text_answer_moves_updated_at_into_the_poll(draft, auth):
     before = draft.updated_at
 
     _answer(draft, _question(draft, "short_text"), "Ada")
 
     assert _updated_at(draft) > before
-
-
-def test_saving_a_text_answer_puts_the_application_in_an_updated_since_poll(
-    draft, auth
-):
-    before = draft.updated_at
-
-    _answer(draft, _question(draft, "short_text"), "Ada")
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_saving_an_option_answer_moves_updated_at(draft):
+def test_saving_an_option_answer_moves_updated_at_into_the_poll(draft, auth):
     question = _question(draft, "multiple_choice")
     option = QuestionOption.objects.get(question=question, order=0)
     before = draft.updated_at
@@ -505,21 +425,10 @@ def test_saving_an_option_answer_moves_updated_at(draft):
     _answer(draft, question, str(option.pk))
 
     assert _updated_at(draft) > before
-
-
-def test_saving_an_option_answer_puts_the_application_in_an_updated_since_poll(
-    draft, auth
-):
-    question = _question(draft, "multiple_choice")
-    option = QuestionOption.objects.get(question=question, order=0)
-    before = draft.updated_at
-
-    _answer(draft, question, str(option.pk))
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_clearing_an_answer_moves_updated_at(draft):
+def test_clearing_an_answer_moves_updated_at_into_the_poll(draft, auth):
     question = _question(draft, "short_text")
     _answer(draft, question, "Ada")
     before = _updated_at(draft)
@@ -527,107 +436,53 @@ def test_clearing_an_answer_moves_updated_at(draft):
     _answer(draft, question, "")
 
     assert _updated_at(draft) > before
-
-
-def test_clearing_an_answer_puts_the_application_in_an_updated_since_poll(draft, auth):
-    question = _question(draft, "short_text")
-    _answer(draft, question, "Ada")
-    before = _updated_at(draft)
-
-    _answer(draft, question, "")
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_uploading_a_file_moves_updated_at(client, draft):
+def test_uploading_a_file_moves_updated_at_into_the_poll(client, draft, auth):
     before = draft.updated_at
 
     _upload(client, draft)
 
     assert _updated_at(draft) > before
-
-
-def test_uploading_a_file_puts_the_application_in_an_updated_since_poll(
-    client, draft, auth
-):
-    before = draft.updated_at
-
-    _upload(client, draft)
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_replacing_a_file_moves_updated_at(client, draft):
+def test_replacing_a_file_moves_updated_at_into_the_poll(client, draft, auth):
     _upload(client, draft)
     before = _updated_at(draft)
 
     _upload(client, draft)
 
     assert _updated_at(draft) > before
-
-
-def test_replacing_a_file_puts_the_application_in_an_updated_since_poll(
-    client, draft, auth
-):
-    _upload(client, draft)
-    before = _updated_at(draft)
-
-    _upload(client, draft)
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_removing_a_file_moves_updated_at(client, draft):
+def test_removing_a_file_moves_updated_at_into_the_poll(client, draft, auth):
     _upload(client, draft)
     before = _updated_at(draft)
 
     client.post(_file_url("question_file_remove", draft))
 
     assert _updated_at(draft) > before
-
-
-def test_removing_a_file_puts_the_application_in_an_updated_since_poll(
-    client, draft, auth
-):
-    _upload(client, draft)
-    before = _updated_at(draft)
-
-    client.post(_file_url("question_file_remove", draft))
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_changing_the_applicants_email_moves_updated_at(draft):
+def test_changing_the_applicants_email_moves_updated_at_into_the_poll(draft, auth):
     before = draft.updated_at
 
     update_applicant_email(draft.anonymous_applicant, "grace@example.com")
 
     assert _updated_at(draft) > before
-
-
-def test_changing_the_applicants_email_puts_the_application_in_an_updated_since_poll(
-    draft, auth
-):
-    before = draft.updated_at
-
-    update_applicant_email(draft.anonymous_applicant, "grace@example.com")
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
-def test_attaching_to_a_user_moves_updated_at(draft):
+def test_attaching_to_a_user_moves_updated_at_into_the_poll(draft, auth):
     before = draft.updated_at
 
     attach_to_user(draft, draft.anonymous_applicant, UserFactory())
 
     assert _updated_at(draft) > before
-
-
-def test_attaching_to_a_user_puts_the_application_in_an_updated_since_poll(draft, auth):
-    before = draft.updated_at
-
-    attach_to_user(draft, draft.anonymous_applicant, UserFactory())
-
     assert _ids_updated_after(auth, before) == [str(draft.pk)]
 
 
@@ -649,7 +504,7 @@ def user_application(mock_site_context: Site) -> CourseApplication:
     return application
 
 
-def test_changing_the_users_name_moves_updated_at(user_application):
+def test_changing_the_users_name_moves_updated_at_into_the_poll(user_application, auth):
     before = user_application.updated_at
     user = user_application.user
     user.first_name = "Grace"
@@ -657,31 +512,10 @@ def test_changing_the_users_name_moves_updated_at(user_application):
     user.save()
 
     assert _updated_at(user_application) > before
-
-
-def test_changing_the_users_name_puts_the_application_in_an_updated_since_poll(
-    user_application, auth
-):
-    before = user_application.updated_at
-    user = user_application.user
-    user.first_name = "Grace"
-
-    user.save()
-
     assert _ids_updated_after(auth, before) == [str(user_application.pk)]
 
 
-def test_changing_the_users_email_moves_updated_at(user_application):
-    before = user_application.updated_at
-    user = user_application.user
-    user.email = "grace@example.com"
-
-    user.save(update_fields=["email"])
-
-    assert _updated_at(user_application) > before
-
-
-def test_changing_the_users_email_puts_the_application_in_an_updated_since_poll(
+def test_changing_the_users_email_moves_updated_at_into_the_poll(
     user_application, auth
 ):
     before = user_application.updated_at
@@ -690,6 +524,7 @@ def test_changing_the_users_email_puts_the_application_in_an_updated_since_poll(
 
     user.save(update_fields=["email"])
 
+    assert _updated_at(user_application) > before
     assert _ids_updated_after(auth, before) == [str(user_application.pk)]
 
 
@@ -735,7 +570,7 @@ def _application_conversions():
     return Conversion._base_manager.filter(kind=ConversionKind.COURSE_APPLICATION)
 
 
-def test_signing_in_to_adopt_a_draft_converts_it_with_the_cookie_touch_in_play(
+def test_signing_in_to_adopt_a_draft_converts_it_with_a_login_flush(
     client, mock_site_context
 ):
     application = _applicant_who_arrived_through_code_a(client)
@@ -750,16 +585,6 @@ def test_signing_in_to_adopt_a_draft_converts_it_with_the_cookie_touch_in_play(
         conversion.first_referral_code,
         conversion.last_referral_code,
     ) == (user, application.created_at, "A", "A")
-
-
-def test_signing_in_to_adopt_a_draft_flushes_the_cookie_as_login_flush(
-    client, mock_site_context
-):
-    _applicant_who_arrived_through_code_a(client)
-    user = _verified_account_for_ada()
-
-    _sign_in(client, user)
-
     assert list(
         AttributionTouch._base_manager.values_list("recorded_via", flat=True)
     ) == [TouchSource.LOGIN_FLUSH]
