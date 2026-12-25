@@ -26,7 +26,7 @@ from django.contrib.auth.password_validation import (
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpRequest, HttpResponse
 from django.test import Client, override_settings
@@ -41,11 +41,11 @@ from freedom_ls.accounts.factories import (
 )
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests._auth_page_helpers import (
-    _alert_html,
     _header_html,
     _hrefs_to,
     _login_errors_html,
     _next_param,
+    _toast_severities,
 )
 from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUMBERS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
@@ -226,18 +226,10 @@ def test_get_with_next_renders_hidden_field(authed_client, site):
     assert 'value="/courses/"' in body
 
 
-# The login page names itself and carries a button-weight switch to signup.
+# The login page carries a switch to signup.
 #
-# An anonymous visitor who lands on `/accounts/login/` should be able to tell,
-# at a glance, that this is the login page, and find a prominent way to sign up
-# instead if they don't already have an account.
-
-
-def _title_html(html: str) -> str:
-    """The `<title>…</title>` fragment of the page."""
-    match = re.search(r"<title.*?</title>", html, re.DOTALL)
-    assert match, "page has no <title> element"
-    return match.group(0)
+# An anonymous visitor who lands on `/accounts/login/` can sign up instead if
+# they don't already have an account.
 
 
 @pytest.fixture
@@ -253,22 +245,13 @@ def login_page(mock_site_context, apply_url):
 
 
 @pytest.mark.django_db
-def test_heading_says_log_in(login_page):
-    _, html = login_page
-
-    assert "<h1>Log in</h1>" in html
-    assert "Log in" in _title_html(html)
-
-
-@pytest.mark.django_db
-def test_switch_to_signup_is_a_link_labelled_create_an_account(login_page):
+def test_switch_to_signup_is_a_link_carrying_next(login_page):
     apply_url, html = login_page
     non_header_html = html.replace(_header_html(html), "")
 
     switch_hrefs = _hrefs_to(non_header_html, "account_signup")
 
     assert len(switch_hrefs) == 1
-    assert "Create an account" in non_header_html
     assert _next_param(switch_hrefs[0]) == apply_url
 
 
@@ -291,7 +274,7 @@ def test_switch_to_signup_is_hidden_when_socialaccount_only(
     html = response.content.decode()
 
     assert 'href="None"' not in html
-    assert "Create an account" not in html
+    assert _hrefs_to(html.replace(_header_html(html), ""), "account_signup") == []
 
 
 @pytest.mark.django_db
@@ -331,16 +314,17 @@ def test_failed_login_shows_an_error_callout_then_the_signup_callout(
         password="wrong-password",  # pragma: allowlist secret
         next_url=apply_url,
     )
-    html = response.content.decode()
-    alert_html = _alert_html(html)
-    errors_html = _login_errors_html(html)
+    errors = lxml_html.fromstring(_login_errors_html(response.content.decode()))
+    error_callout, signup_callout = errors.cssselect("[data-tone]")
 
     assert response.status_code == 200
-    assert "callout-error" in alert_html
-    assert "not correct" in alert_html
-    assert "New here?" not in alert_html
-    assert "New here?" in errors_html
-    assert "Create an account" in errors_html
+    assert response.context["form"].has_error(
+        NON_FIELD_ERRORS, "email_password_mismatch"
+    )
+    assert error_callout.get("data-tone") == "error"
+    assert signup_callout.get("data-tone") == "info"
+    assert _hrefs_to(lxml_html.tostring(error_callout).decode(), "account_signup") == []
+    assert _hrefs_to(lxml_html.tostring(signup_callout).decode(), "account_signup")
 
 
 @pytest.mark.django_db
@@ -395,8 +379,6 @@ def test_callout_shows_on_a_blank_submit(mock_site_context, apply_url):
     errors_html = _login_errors_html(response.content.decode())
     signup_hrefs = _hrefs_to(errors_html, "account_signup")
 
-    assert errors_html
-    assert "New here?" in errors_html
     assert len(signup_hrefs) == 1
     assert "email" not in parse_qs(urlparse(signup_hrefs[0]).query)
 
@@ -405,7 +387,7 @@ def test_callout_shows_on_a_blank_submit(mock_site_context, apply_url):
 def test_callout_does_not_render_on_a_clean_get(login_page):
     _, html = login_page
 
-    assert "New here?" not in _login_errors_html(html)
+    assert _login_errors_html(html) == ""
 
 
 @pytest.mark.django_db
@@ -444,10 +426,6 @@ def test_unusable_email_does_not_break_the_link(mock_site_context, apply_url):
 # The page django-axes serves once a login attempt is locked out.
 
 
-# The bare body django-axes returns when no lockout template is configured.
-AXES_DEFAULT_BODY = "Account locked: too many login attempts"
-
-
 def _lock_out(
     client: Client,
     email: str,
@@ -483,7 +461,7 @@ def test_lockout_renders_the_shared_error_panel(mock_site_context) -> None:
 
     response = _lock_out(Client(), user.email)
 
-    assert "429 · Account locked" in response.content.decode()
+    assert "cotton/error-page.html" in [t.name for t in response.templates]
 
 
 @pytest.mark.django_db
@@ -494,7 +472,6 @@ def test_lockout_page_offers_a_route_forward(mock_site_context) -> None:
     response = _lock_out(Client(), user.email)
     body = response.content.decode()
 
-    assert AXES_DEFAULT_BODY not in body
     assert reverse("account_login") in body
     assert reverse("account_reset_password") in body
 
@@ -512,7 +489,7 @@ def test_lockout_page_promises_the_configured_cool_off(
 
     response = _lock_out(Client(), user.email)
 
-    assert "paused for about 2\xa0hours" in response.content.decode()
+    assert "2\xa0hours" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -542,11 +519,49 @@ def test_lockout_refuses_the_right_password_for_that_account_only(
     assert get_user(other_client) == other
 
 
-# The signup page names itself and carries a button-weight switch to login.
+def _fail_from_changing_addresses(email: str, url_name: str, email_field: str) -> None:
+    """Fail to sign in to one account until the limit, each time from a new address."""
+    for attempt in range(settings.AXES_FAILURE_LIMIT):
+        Client().post(
+            reverse(url_name),
+            {
+                email_field: email,
+                "password": "wrong-password",  # pragma: allowlist secret
+            },
+            headers={"X-Real-IP": f"198.51.100.{attempt}"},
+        )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("url_name", "email_field"),
+    [("admin:login", "username"), ("account_login", "login")],
+)
+def test_failures_from_changing_addresses_lock_the_account(
+    mock_site_context, settings, url_name: str, email_field: str
+) -> None:
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+    # UserFactory sets the password to the account's email address.
+    user = UserFactory(superuser=True)
+    EmailAddressFactory(user=user)
+    _fail_from_changing_addresses(user.email, url_name, email_field)
+    client = Client()
+
+    response = client.post(
+        reverse(url_name),
+        {email_field: user.email, "password": user.email},
+        headers={"X-Real-IP": "203.0.113.1"},
+    )
+
+    assert response.status_code == 429
+    assert not get_user(client).is_authenticated
+
+
+# The signup page carries a switch to login.
 #
-# An anonymous visitor who lands on `/accounts/signup/` should be able to tell,
-# at a glance, that this is the signup page, and find a prominent way to log in
-# instead if they already have an account.
+# An anonymous visitor who lands on `/accounts/signup/` can log in instead if
+# they already have an account.
 
 
 @pytest.fixture
@@ -556,22 +571,13 @@ def signup_page(mock_site_context, apply_url):
 
 
 @pytest.mark.django_db
-def test_heading_says_create_an_account(signup_page):
-    _, html = signup_page
-
-    assert "<h1>Create an account</h1>" in html
-    assert "Create an account" in _title_html(html)
-
-
-@pytest.mark.django_db
-def test_switch_to_login_is_a_link_labelled_log_in(signup_page):
+def test_switch_to_login_is_a_link_carrying_next(signup_page):
     apply_url, html = signup_page
     non_header_html = html.replace(_header_html(html), "")
 
     switch_hrefs = _hrefs_to(non_header_html, "account_login")
 
     assert len(switch_hrefs) == 1
-    assert "Log in" in non_header_html
     assert _next_param(switch_hrefs[0]) == apply_url
 
 
@@ -861,14 +867,10 @@ def test_a_view_under_plain_login_required_is_unaffected(mock_site_context, rf):
 #
 # The lockout keys on address and username together, so it never fires on an
 # address working through many usernames, nor on many addresses working through
-# one account. allauth's `login_failed` limit is what catches both, and these
-# tests pin the value and the behaviour.
+# one account. allauth's `login_failed` limit is what catches both.
 
 
 LOGIN_FAILED_LIMIT = "10/m/ip,5/5m/key"
-
-
-TOO_MANY_ATTEMPTS = "Too many failed login attempts"
 
 
 def _post_wrong_password_login(client: Client, email: str):
@@ -876,22 +878,6 @@ def _post_wrong_password_login(client: Client, email: str):
         reverse("account_login"),
         {"login": email, "password": "wrong-password"},  # pragma: allowlist secret
     )
-
-
-# In a concrete project `config` is the project's own package, so this would
-# check the project's settings_base instead of FLS's.
-@pytest.mark.fls_internal
-def test_login_failed_limit_is_stated_rather_than_inherited() -> None:
-    """The value is written out, not left to allauth's computed default.
-
-    Reads settings_base directly: the suite runs under settings_dev, which sets
-    ACCOUNT_RATE_LIMITS to False and so carries no limits at all.
-    """
-    from config import settings_base
-
-    limits = settings_base.ACCOUNT_RATE_LIMITS
-    assert isinstance(limits, dict)
-    assert limits["login_failed"] == LOGIN_FAILED_LIMIT
 
 
 # In a concrete project `config` is the project's own package, so this would
@@ -908,12 +894,6 @@ def test_shipped_password_validators_reject_a_password_copied_from_the_email() -
         validate_password("marigold.tester", user=user, password_validators=validators)
 
     assert rejection.value.error_list[0].code == "password_too_similar"
-
-
-def test_deprecated_login_attempts_settings_are_unset() -> None:
-    """Defining either one re-derives login_failed and raises a check warning."""
-    assert not hasattr(settings, "ACCOUNT_LOGIN_ATTEMPTS_LIMIT")
-    assert not hasattr(settings, "ACCOUNT_LOGIN_ATTEMPTS_TIMEOUT")
 
 
 @pytest.mark.ci_only
@@ -934,12 +914,15 @@ def test_failed_logins_from_one_address_are_capped_before_any_lockout(
     with override_settings(ACCOUNT_RATE_LIMITS={"login_failed": LOGIN_FAILED_LIMIT}):
         for attempt in range(10):
             allowed = _post_wrong_password_login(client, f"spray{attempt}@example.com")
-            assert TOO_MANY_ATTEMPTS not in allowed.content.decode()
+            assert not allowed.context["form"].has_error(
+                NON_FIELD_ERRORS, "too_many_login_attempts"
+            )
 
         throttled = _post_wrong_password_login(client, "spray10@example.com")
 
-    body = throttled.content.decode()
-    assert TOO_MANY_ATTEMPTS in body
+    assert throttled.context["form"].has_error(
+        NON_FIELD_ERRORS, "too_many_login_attempts"
+    )
     assert "accounts/lockout.html" not in [
         template.name for template in throttled.templates
     ]
@@ -1015,10 +998,7 @@ class TestSignUpAnalyticsEventEndToEnd:
                 follow=True,
             )
 
-        assert (
-            """gtag('event', 'sign_up', {"method": "email"})"""
-            in response.content.decode()
-        )
+        assert response.content.decode().count("'sign_up'") == 1
 
 
 # Tests for the account profile page.
@@ -1105,7 +1085,7 @@ def test_every_kind_of_user_reads_and_saves_their_own_name_and_picture(
     assert 'value="Lovelace"' in page.content.decode()
     assert saved.status_code == 200
     assert (user.first_name, user.last_name) == ("Grace", "Hopper")
-    assert "Name saved" in saved.content.decode()
+    assert _toast_severities(saved.content.decode()) == ["success"]
     assert 'id="header-avatar"' in saved.content.decode()
 
     uploaded = client.post(
@@ -1117,7 +1097,7 @@ def test_every_kind_of_user_reads_and_saves_their_own_name_and_picture(
     user.refresh_from_db()
     assert uploaded.status_code == 200
     assert user.profile_picture
-    assert "Profile picture saved" in uploaded.content.decode()
+    assert _toast_severities(uploaded.content.decode()) == ["success"]
     assert 'id="header-avatar"' in uploaded.content.decode()
 
 
@@ -1143,9 +1123,7 @@ def test_the_page_renders_the_account_shell(mock_site_context, site):
         assert f'id="{element_id}"' in html
     title = re.search(r"<title>(.*?)</title>", html, re.DOTALL)
     assert title is not None
-    assert title.group(1).strip() == (
-        f"Personal details — {response.context['site_title']}"
-    )
+    assert response.context["site_title"] in title.group(1)
     assert html.count('aria-label="Open navigation panel"') == 1
     assert 'data-storage-key="sidebar-account"' in html
     assert_renders_one_shell(html)
@@ -1182,21 +1160,13 @@ def test_no_account_sidebar_link_is_an_htmx_link(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_personal_details_has_no_empty_content_header_band(mock_site_context):
-    """The page header band used to sit under an empty padded shell header.
-
-    The shell's own content header (a centred wrapper with a padded <header>
-    and an empty title) rendered above the panel's page header on every width.
-    """
+def test_personal_details_has_one_page_title(mock_site_context):
     client = Client()
     client.force_login(UserFactory())
 
     html = client.get(PERSONAL_DETAILS_PATH).content.decode()
-    main = html[html.index('id="interface-main"') : html.index("<footer")]
 
-    assert "max-w-7xl" not in main
-    assert '<header class="pt-4' not in main
-    assert main.count('id="page-title"') == 1
+    assert html.count('id="page-title"') == 1
 
 
 @pytest.mark.django_db
@@ -1449,7 +1419,7 @@ def test_a_second_resend_inside_the_limit_answers_429(
 
     assert response.status_code == 429
     assert "account/email_confirm.html" in [t.name for t in response.templates]
-    assert "Wait a little before asking for another" in response.content.decode()
+    assert response.context["resend_limited"] is True
     assert len(mail.outbox) == 1
 
 

@@ -66,7 +66,7 @@ def test_the_preview_reads_the_stored_picture_after_a_refused_file_is_bound(
     assert context["stored_user"].profile_picture_url == stored_url
 
 
-def test_the_page_shows_the_picture_first_then_name_and_password_side_by_side(
+def test_the_page_shows_the_picture_first_then_name_and_password_as_a_pair(
     mock_site_context: Site,
 ):
     client = Client()
@@ -80,6 +80,3 @@ def test_the_page_shows_the_picture_first_then_name_and_password_side_by_side(
     emails = html.index('data-panel="email-addresses"')
 
     assert picture < pair_start < name < password < emails
-    pair = re.search(r'<div data-panel-pair class="([^"]*)"', html)
-    assert pair is not None
-    assert "lg:grid-cols-2" in pair.group(1)

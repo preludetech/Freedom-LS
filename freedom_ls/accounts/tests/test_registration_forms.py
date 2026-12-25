@@ -28,12 +28,14 @@ def test_load_returns_empty_for_no_paths():
 
 
 def test_load_raises_for_bad_dotted_path():
-    with pytest.raises(ImproperlyConfigured, match="Could not import"):
+    with pytest.raises(
+        ImproperlyConfigured, match=r"this\.module\.does\.not\.exist\.AtAll"
+    ):
         load_registration_form_classes(["this.module.does.not.exist.AtAll"])
 
 
 def test_load_raises_for_non_form_class():
-    with pytest.raises(ImproperlyConfigured, match=r"not a forms\.Form subclass"):
+    with pytest.raises(ImproperlyConfigured, match="NotAFormClass"):
         load_registration_form_classes([f"{_PATH}.NotAFormClass"])
 
 
@@ -87,12 +89,12 @@ def test_get_incomplete_forms_propagates_is_complete_error(mock_site_context):
 @pytest.mark.django_db
 def test_get_incomplete_forms_raises_when_applies_to_returns_none(mock_site_context):
     user = UserFactory()
-    with pytest.raises(TypeError, match="applies_to must return True or False"):
+    with pytest.raises(TypeError, match=r"AppliesToReturnsNoneForm\.applies_to"):
         get_incomplete_forms(user, [f"{_PATH}.AppliesToReturnsNoneForm"])
 
 
 @pytest.mark.django_db
 def test_get_incomplete_forms_raises_when_is_complete_returns_none(mock_site_context):
     user = UserFactory()
-    with pytest.raises(TypeError, match="is_complete must return True or False"):
+    with pytest.raises(TypeError, match=r"IsCompleteReturnsNoneForm\.is_complete"):
         get_incomplete_forms(user, [f"{_PATH}.IsCompleteReturnsNoneForm"])

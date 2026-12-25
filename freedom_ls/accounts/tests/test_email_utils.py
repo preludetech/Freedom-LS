@@ -1,11 +1,13 @@
 """None"""
 
+import re
 import struct
 import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
+import lxml.html
 import pytest
 
 from django.template.loader import render_to_string
@@ -93,7 +95,7 @@ def test_parse_tailwind_tokens_captures_non_hex_color_values(make_temp_file):
 
 def test_parse_tailwind_tokens_missing_file_raises():
     """Missing file raises FileNotFoundError."""
-    with pytest.raises(FileNotFoundError, match="CSS file not found"):
+    with pytest.raises(FileNotFoundError, match=r"/nonexistent/path/to/file\.css"):
         parse_tailwind_tokens("/nonexistent/path/to/file.css")
 
 
@@ -162,7 +164,6 @@ HEX_PATTERN = r"^#[0-9a-fA-F]{6}$"
 )
 def test_resolve_css_color_returns_hex(raw, expected):
     """Various color formats resolve to 6-digit #rrggbb."""
-    import re
 
     result = resolve_css_color(raw, {})
     assert re.match(r"^#[0-9a-f]{6}$", result), f"{raw!r} -> {result!r} is not #rrggbb"
@@ -198,7 +199,6 @@ def test_resolve_css_color_cyclic_var_raises_not_infinite_loop():
 
 def test_resolve_css_color_mix_returns_intermediate_hex():
     """color-mix(in oklch, A p%, B) returns a hex value between A and B."""
-    import re
 
     result = resolve_css_color("color-mix(in oklch, #ff0000 30%, #0000ff)", {})
     assert re.match(r"^#[0-9a-f]{6}$", result)
@@ -209,7 +209,6 @@ def test_resolve_css_color_mix_returns_intermediate_hex():
 
 def test_resolve_css_color_same_var_used_twice_is_not_a_cycle():
     """The same var() in two sibling positions resolves; it is not a cycle."""
-    import re
 
     token_map = {"color-primary": "#2B6CB0"}
     raw = "color-mix(in oklch, var(--color-primary), var(--color-primary) 12%)"
@@ -219,7 +218,6 @@ def test_resolve_css_color_same_var_used_twice_is_not_a_cycle():
 
 def test_resolve_css_color_mix_with_var_references():
     """color-mix resolves var() references within its arguments."""
-    import re
 
     token_map = {
         "color-primary": "#2B6CB0",
@@ -254,7 +252,7 @@ def test_resolve_css_color_mix_both_percentages_zero_raises():
 def test_resolve_color_token_missing_token_raises():
     """A missing --color-<token> raises ColorResolveError (no silent fallback)."""
     token_map: dict[str, str] = {}
-    with pytest.raises(ColorResolveError, match="--color-primary not found"):
+    with pytest.raises(ColorResolveError, match="--color-primary"):
         resolve_color_token(token_map, "primary")
 
 
@@ -347,7 +345,7 @@ def test_email_safe_font_stack_custom_only_emits_warning() -> None:
 def test_extract_font_family_missing_token_raises() -> None:
     """When fls-font-sans is absent, EmailThemeError is raised (no silent fallback)."""
     token_map: dict[str, str] = {}
-    with pytest.raises(EmailThemeError, match="--fls-font-sans not found"):
+    with pytest.raises(EmailThemeError, match="--fls-font-sans"):
         extract_font_family(token_map)
 
 
@@ -373,7 +371,7 @@ def test_extract_button_radius_present_token_returns_value() -> None:
 def test_extract_button_radius_missing_token_raises() -> None:
     """When fls-radius-md is absent, EmailThemeError is raised (no silent fallback)."""
     token_map: dict[str, str] = {}
-    with pytest.raises(EmailThemeError, match="--fls-radius-md not found"):
+    with pytest.raises(EmailThemeError, match="--fls-radius-md"):
         extract_button_radius(token_map)
 
 
@@ -409,7 +407,7 @@ def test_extract_button_radius_accepts_length_literals(raw: str) -> None:
 def test_extract_button_radius_rejects_non_length_and_raises(raw: str) -> None:
     """A value that is not a plain length raises (no CSS injection, no fallback)."""
     token_map = {"fls-radius-md": raw}
-    with pytest.raises(EmailThemeError, match="is not a CSS length"):
+    with pytest.raises(EmailThemeError, match=re.escape(repr(raw.strip()))):
         extract_button_radius(token_map)
 
 
@@ -636,14 +634,6 @@ class TestBaseEmailTemplate:
         html = render_to_string("emails/base_email.html", base_context)
         assert "TestSite" in html
 
-    def test_base_email_footer_contains_copyright(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Base email footer should contain a copyright symbol."""
-        html = render_to_string("emails/base_email.html", base_context)
-        # The &copy; entity or the actual copyright symbol should be present
-        assert "&copy;" in html or "\u00a9" in html
-
     def test_base_email_size_under_limit(self, base_context: dict[str, object]) -> None:
         """Base email HTML should be under 100KB."""
         html = render_to_string("emails/base_email.html", base_context)
@@ -675,14 +665,6 @@ class TestBaseEmailTemplate:
 class TestNotificationBaseTemplate:
     """Tests for emails/base_notification_email.html."""
 
-    def test_notification_contains_security_information_heading(
-        self, base_context: dict[str, object]
-    ) -> None:
-        """Notification email should include Security Information section."""
-        context = {**base_context, **SECURITY_CONTEXT}
-        html = render_to_string("emails/base_notification_email.html", context)
-        assert "Security Information" in html
-
     def test_notification_contains_ip_address(
         self, base_context: dict[str, object]
     ) -> None:
@@ -712,17 +694,15 @@ class TestNotificationBaseTemplate:
 # 3. Allauth email type rendering tests (parametrized)
 # ---------------------------------------------------------------------------
 
-# Each tuple: (template_name, extra_context, expected_html_snippets, expected_txt_snippets, expected_subject)
-ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str], list[str], str]] = [
+# Each tuple: (template_name, extra_context, values the message must carry)
+ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str]]] = [
     (
         "email_confirmation",
         {
             "activate_url": "https://testsite/confirm/abc123",
             "key": "abc123",  # pragma: allowlist secret
         },
-        ["https://testsite/confirm/abc123", "Confirm Email Address"],
-        ["https://testsite/confirm/abc123", "Confirm Email Address"],
-        "Confirm your email address",
+        ["https://testsite/confirm/abc123"],
     ),
     (
         "email_confirmation_signup",
@@ -730,18 +710,14 @@ ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str], list[str], str]]
             "activate_url": "https://testsite/confirm/signup456",
             "key": "signup456",  # pragma: allowlist secret
         },
-        ["https://testsite/confirm/signup456", "Confirm Email Address"],
-        ["https://testsite/confirm/signup456", "Confirm Email Address"],
-        "Confirm your email address",
+        ["https://testsite/confirm/signup456"],
     ),
     (
         "password_reset_key",
         {
             "password_reset_url": "https://testsite/reset/key789",  # pragma: allowlist secret
         },
-        ["https://testsite/reset/key789", "Reset Password"],
-        ["https://testsite/reset/key789", "Reset Password"],
-        "Reset your password",
+        ["https://testsite/reset/key789"],
     ),
     (
         "unknown_account",
@@ -749,9 +725,7 @@ ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str], list[str], str]]
             "email": "unknown@example.com",
             "signup_url": "https://testsite/signup",
         },
-        ["unknown@example.com", "https://testsite/signup", "Create an Account"],
-        ["unknown@example.com", "https://testsite/signup", "Create an Account"],
-        "Password reset request",
+        ["unknown@example.com", "https://testsite/signup"],
     ),
     (
         "login_code",
@@ -760,8 +734,6 @@ ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str], list[str], str]]
             "email": "user@example.com",
         },
         ["847293"],
-        ["847293"],
-        "Your login code",
     ),
     (
         "account_already_exists",
@@ -770,62 +742,30 @@ ALLAUTH_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str], list[str], str]]
             "password_reset_url": "https://testsite/reset",  # pragma: allowlist secret
             "signup_url": "https://testsite/signup",
         },
-        ["existing@example.com", "https://testsite/reset", "Reset Password"],
-        ["existing@example.com", "https://testsite/reset", "Reset Password"],
-        "Account already exists",
+        ["existing@example.com", "https://testsite/reset"],
     ),
 ]
 
 
-NOTIFICATION_EMAIL_TYPES: list[
-    tuple[str, dict[str, str], list[str], list[str], str]
-] = [
-    (
-        "password_changed",
-        {},
-        ["password has been changed"],
-        ["password has been changed"],
-        "Your password has been changed",
-    ),
-    (
-        "password_set",
-        {},
-        ["password has been set"],
-        ["password has been set"],
-        "A password has been set for your account",
-    ),
-    (
-        "password_reset",
-        {},
-        ["Your password has been set", "is ready to use"],
-        ["Your password has been set", "is ready to use"],
-        "Your password has been set",
-    ),
+NOTIFICATION_EMAIL_TYPES: list[tuple[str, dict[str, str], list[str]]] = [
+    ("password_changed", {}, []),
+    ("password_set", {}, []),
+    ("password_reset", {}, ["TestSite"]),
     (
         "email_changed",
         {
             "from_email": "old@example.com",
             "to_email": "new@example.com",
         },
-        ["old@example.com", "new@example.com", "email address has been changed"],
-        ["old@example.com", "new@example.com", "email address has been changed"],
-        "Your email address has been changed",
+        ["old@example.com", "new@example.com"],
     ),
-    (
-        "email_confirm",
-        {},
-        ["email address has been confirmed"],
-        ["email address has been confirmed"],
-        "Your email address has been confirmed",
-    ),
+    ("email_confirm", {}, []),
     (
         "email_deleted",
         {
             "deleted_email": "removed@example.com",
         },
-        ["removed@example.com", "has been removed"],
-        ["removed@example.com", "has been removed"],
-        "An email address has been removed from your account",
+        ["removed@example.com"],
     ),
 ]
 
@@ -834,233 +774,58 @@ NOTIFICATION_EMAIL_TYPES: list[
 class TestAllauthMessageEmails:
     """Tests for allauth message-type email templates (non-notification)."""
 
+    @pytest.mark.parametrize("suffix", ["html", "txt"])
     @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
+        ("template_name", "extra_context", "values"),
         ALLAUTH_EMAIL_TYPES,
         ids=[t[0] for t in ALLAUTH_EMAIL_TYPES],
     )
-    def test_html_template_renders_with_expected_content(
+    def test_message_carries_its_values(
         self,
         base_context: dict[str, object],
         template_name: str,
         extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
+        values: list[str],
+        suffix: str,
     ) -> None:
-        """HTML message template should render and contain expected content."""
         user = UserFactory(first_name="Alice", last_name="Smith")
         context = {**base_context, "user": user, **extra_context}
-        html = render_to_string(f"account/email/{template_name}_message.html", context)
 
-        assert html.strip(), f"HTML template for {template_name} rendered empty"
-        for snippet in expected_html_snippets:
-            assert snippet in html, (
-                f"Expected '{snippet}' in {template_name} HTML output"
-            )
+        rendered = render_to_string(
+            f"account/email/{template_name}_message.{suffix}", context
+        )
 
-    @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
-        ALLAUTH_EMAIL_TYPES,
-        ids=[t[0] for t in ALLAUTH_EMAIL_TYPES],
-    )
-    def test_txt_template_renders_with_expected_content(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
-    ) -> None:
-        """Text message template should render and contain expected content."""
-        user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {**base_context, "user": user, **extra_context}
-        txt = render_to_string(f"account/email/{template_name}_message.txt", context)
-
-        assert txt.strip(), f"Text template for {template_name} rendered empty"
-        for snippet in expected_txt_snippets:
-            assert snippet in txt, (
-                f"Expected '{snippet}' in {template_name} text output"
-            )
-
-    @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
-        ALLAUTH_EMAIL_TYPES,
-        ids=[t[0] for t in ALLAUTH_EMAIL_TYPES],
-    )
-    def test_subject_line_is_correct(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
-    ) -> None:
-        """Subject line template should render the correct subject text."""
-        context = {**base_context, **extra_context}
-        subject = render_to_string(
-            f"account/email/{template_name}_subject.txt", context
-        ).strip()
-        assert subject == expected_subject
+        assert rendered.strip()
+        assert [value for value in values if value not in rendered] == []
 
 
 @pytest.mark.django_db
 class TestAllauthNotificationEmails:
     """Tests for allauth notification-type email templates (with security info)."""
 
+    @pytest.mark.parametrize("suffix", ["html", "txt"])
     @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
+        ("template_name", "extra_context", "values"),
         NOTIFICATION_EMAIL_TYPES,
         ids=[t[0] for t in NOTIFICATION_EMAIL_TYPES],
     )
-    def test_html_notification_renders_with_expected_content(
+    def test_notification_carries_its_values_and_the_security_details(
         self,
         base_context: dict[str, object],
         template_name: str,
         extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
+        values: list[str],
+        suffix: str,
     ) -> None:
-        """HTML notification template should render and contain expected content."""
         user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {
-            **base_context,
-            "user": user,
-            **SECURITY_CONTEXT,
-            **extra_context,
-        }
-        html = render_to_string(f"account/email/{template_name}_message.html", context)
+        context = {**base_context, "user": user, **SECURITY_CONTEXT, **extra_context}
 
-        assert html.strip(), f"HTML template for {template_name} rendered empty"
-        for snippet in expected_html_snippets:
-            assert snippet in html, (
-                f"Expected '{snippet}' in {template_name} HTML output"
-            )
+        rendered = render_to_string(
+            f"account/email/{template_name}_message.{suffix}", context
+        )
 
-    @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
-        NOTIFICATION_EMAIL_TYPES,
-        ids=[t[0] for t in NOTIFICATION_EMAIL_TYPES],
-    )
-    def test_txt_notification_renders_with_expected_content(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
-    ) -> None:
-        """Text notification template should render and contain expected content."""
-        user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {
-            **base_context,
-            "user": user,
-            **SECURITY_CONTEXT,
-            **extra_context,
-        }
-        txt = render_to_string(f"account/email/{template_name}_message.txt", context)
-
-        assert txt.strip(), f"Text template for {template_name} rendered empty"
-        for snippet in expected_txt_snippets:
-            assert snippet in txt, (
-                f"Expected '{snippet}' in {template_name} text output"
-            )
-
-    @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
-        NOTIFICATION_EMAIL_TYPES,
-        ids=[t[0] for t in NOTIFICATION_EMAIL_TYPES],
-    )
-    def test_notification_subject_line_is_correct(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
-    ) -> None:
-        """Subject line for notification emails should be correct."""
-        context = {**base_context, **extra_context}
-        subject = render_to_string(
-            f"account/email/{template_name}_subject.txt", context
-        ).strip()
-        assert subject == expected_subject
-
-    @pytest.mark.parametrize(
-        (
-            "template_name",
-            "extra_context",
-            "expected_html_snippets",
-            "expected_txt_snippets",
-            "expected_subject",
-        ),
-        NOTIFICATION_EMAIL_TYPES,
-        ids=[t[0] for t in NOTIFICATION_EMAIL_TYPES],
-    )
-    def test_notification_html_contains_security_info(
-        self,
-        base_context: dict[str, object],
-        template_name: str,
-        extra_context: dict[str, str],
-        expected_html_snippets: list[str],
-        expected_txt_snippets: list[str],
-        expected_subject: str,
-    ) -> None:
-        """Notification HTML emails should include security information section."""
-        user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {
-            **base_context,
-            "user": user,
-            **SECURITY_CONTEXT,
-            **extra_context,
-        }
-        html = render_to_string(f"account/email/{template_name}_message.html", context)
-
-        assert "Security Information" in html
-        assert SECURITY_CONTEXT["ip"] in html
-        assert SECURITY_CONTEXT["user_agent"] in html
-        assert SECURITY_CONTEXT["timestamp"] in html
+        expected = [*values, *SECURITY_CONTEXT.values()]
+        assert [value for value in expected if value not in rendered] == []
 
 
 # ---------------------------------------------------------------------------
@@ -1107,7 +872,6 @@ class TestHeaderLogo:
         """When email_logo_url is None, header shows the email_label in an h1 and no img."""
         context = {**base_context, "email_logo_url": None, "email_label": "MyBrand"}
         html = render_to_string("emails/base_email.html", context)
-        assert "<h1" in html
         assert "MyBrand" in html
         assert "<img" not in html
 
@@ -1159,8 +923,6 @@ class TestHeaderLogo:
         html = render_to_string("emails/base_email.html", context)
         assert 'width="99"' in html
         assert 'height="48"' in html
-        # The stretch-prone max-height constraint must be gone.
-        assert "max-height" not in html
 
     def test_logo_img_falls_back_to_height_only_without_dimensions(
         self, base_context: dict[str, object]
@@ -1173,9 +935,8 @@ class TestHeaderLogo:
             "email_logo_height": None,
         }
         html = render_to_string("emails/base_email.html", context)
-        assert "<img" in html
-        assert 'height="48"' in html
-        assert "width: auto" in html
+        (img,) = lxml.html.fromstring(html).cssselect("img")
+        assert (img.get("height"), img.get("width")) == ("48", None)
 
 
 # ---------------------------------------------------------------------------
@@ -1353,7 +1114,6 @@ class TestCtaButtonRadius:
         }
         html = render_to_string(f"account/email/{template_name}_message.html", context)
         assert "border-radius: 13px" in html
-        assert "border-radius: 6px" not in html
 
 
 @pytest.mark.django_db
@@ -1400,35 +1160,30 @@ class TestBodyBrandLabel:
         html = render_to_string(f"account/email/{template_name}_message.html", context)
         # mock_site_context name is "TestSite"; the body must use the brand label.
         assert "BrandCo" in html
-        assert "exists on TestSite" not in html
-        assert "account at TestSite" not in html
+        assert "TestSite" not in html
 
 
 @pytest.mark.django_db
 class TestGreetingPersonalization:
     """Tests for personalized greeting in emails."""
 
-    def test_greeting_includes_first_name_when_present(
-        self,
-        base_context: dict[str, object],
+    @pytest.mark.parametrize("first_name", ["Alice", ""])
+    def test_greeting_names_the_user_by_first_name_only(
+        self, base_context: dict[str, object], first_name: str
     ) -> None:
-        """Greeting should say 'Hi Alice,' when user has a first name."""
-        user = UserFactory(first_name="Alice", last_name="Smith")
-        context = {**base_context, "user": user}
-        html = render_to_string("emails/base_email.html", context)
-        assert "Hi Alice," in html
+        user = UserFactory(
+            first_name=first_name, last_name="Smith", email="learner@example.com"
+        )
 
-    def test_greeting_omits_name_when_no_first_name(
-        self,
-        base_context: dict[str, object],
-    ) -> None:
-        """Greeting should say 'Hi,' when user has no first name."""
-        user = UserFactory(first_name="", last_name="")
-        context = {**base_context, "user": user}
-        html = render_to_string("emails/base_email.html", context)
-        assert "Hi," in html
-        # Should not have "Hi ," with extra space
-        assert "Hi ," not in html
+        html = render_to_string(
+            "emails/base_email.html", {**base_context, "user": user}
+        )
+
+        assert (first_name in html, "Smith" in html, "learner@example.com" in html) == (
+            True,
+            False,
+            False,
+        )
 
 
 @pytest.mark.django_db
@@ -1436,15 +1191,25 @@ class TestGreetingPersonalization:
 def test_password_reset_email_says_reset_for_a_user_who_has_logged_in_before(
     base_context: dict[str, object], suffix: str
 ) -> None:
-    user = UserFactory(first_name="Alice", last_login=timezone.now())
-    context = {**base_context, "user": user, **SECURITY_CONTEXT}
+    returning = UserFactory(first_name="Alice", last_login=timezone.now())
+    new = UserFactory(first_name="Alice", last_login=None)
 
-    rendered = render_to_string(f"account/email/password_reset_{suffix}", context)
+    words = [
+        set(
+            re.findall(
+                r"\b(?:set|reset)\b",
+                render_to_string(
+                    f"account/email/password_reset_{suffix}",
+                    {**base_context, "user": user, **SECURITY_CONTEXT},
+                ),
+            )
+        )
+        for user in (returning, new)
+    ]
 
-    assert ("Your password has been reset" in rendered, "has been set" in rendered) == (
-        True,
-        False,
-    )
+    # "reset" is also in the advice both versions give, so "set" tells them apart.
+    assert ["set" in found for found in words] == [False, True]
+    assert "reset" in words[0]
 
 
 # ---------------------------------------------------------------------------

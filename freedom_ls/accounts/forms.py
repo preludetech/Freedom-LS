@@ -224,7 +224,7 @@ def reject_honeypot(
         return
     _log_honeypot_trip(request)
     # Don't say which check failed, but give a person a way forward.
-    form.add_error(None, message)
+    form.add_error(None, forms.ValidationError(message, code="honeypot"))
 
 
 def apply_signup_name_policy(

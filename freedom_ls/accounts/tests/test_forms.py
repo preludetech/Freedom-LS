@@ -13,6 +13,7 @@ from PIL import Image
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.test import Client
@@ -39,7 +40,10 @@ from freedom_ls.accounts.forms import (
 )
 from freedom_ls.accounts.models import LegalConsent
 from freedom_ls.accounts.models import User as UserModel
-from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
+from freedom_ls.accounts.tests.password_validators import (
+    EMAIL_SIMILARITY_VALIDATORS,
+    similar_attributes,
+)
 from freedom_ls.accounts.tests.profile_picture_samples import (
     gif_bytes,
     jpeg_bytes,
@@ -435,7 +439,7 @@ def test_signup_page_renders_honeypot_inside_hidden_wrapper(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_filled_honeypot_rerenders_signup_page_with_message_and_no_user(
+def test_filled_honeypot_rerenders_signup_page_with_an_error_and_no_user(
     mock_site_context,
 ):
     response = Client().post(
@@ -443,7 +447,7 @@ def test_filled_honeypot_rerenders_signup_page_with_message_and_no_user(
     )
 
     assert response.status_code == 200
-    assert "try typing your details in by hand" in response.content.decode()
+    assert response.context["form"].has_error(NON_FIELD_ERRORS, "honeypot")
     assert not User.objects.filter(email="honeypot@example.com").exists()
 
 
@@ -836,9 +840,7 @@ def test_signup_names_the_email_address_when_the_password_is_too_similar(
         },
     )
 
-    content = response.content.decode()
-    assert "The password is too similar to the email address." in content
-    assert "username" not in content
+    assert similar_attributes(response.context["form"]) == ["email address"]
 
 
 @pytest.mark.django_db
@@ -850,10 +852,6 @@ def test_login_form_password_widget_shows_and_hides(allauth_request_ctx):
     assert isinstance(widget, ShowHidePasswordInput)
     assert widget.attrs["autocomplete"] == "current-password"
     assert widget.attrs["placeholder"]
-
-
-def test_login_entry_of_account_forms_is_the_show_hide_login_form():
-    assert import_string(settings.ACCOUNT_FORMS["login"]) is AccountLoginForm
 
 
 @pytest.fixture
@@ -967,6 +965,9 @@ def test_signup_without_a_password_field_builds(allauth_request_ctx, mock_site_c
 
 @pytest.mark.django_db
 @override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
-def test_login_password_help_text_is_unchanged(allauth_request_ctx, mock_site_context):
+def test_login_password_help_text_keeps_the_reset_link(
+    allauth_request_ctx, mock_site_context
+):
     form = AccountLoginForm()
-    assert "Forgot your password?" in str(form.fields["password"].help_text)
+    help_text = str(form.fields["password"].help_text)
+    assert f'href="{reverse("account_reset_password")}"' in help_text

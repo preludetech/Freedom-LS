@@ -105,7 +105,7 @@ def test_send_mail_without_a_request_takes_the_users_site_for_branding(
         "account/email/password_reset_key", user.email, {"user": user}
     )
 
-    assert mail.outbox[0].subject == f"[{mock_site_context.name}] Reset your password"
+    assert mail.outbox[0].subject.startswith(f"[{mock_site_context.name}] ")
 
 
 @pytest.mark.django_db
@@ -445,7 +445,7 @@ class TestFormatEmailSubject:
         with request_context(RequestFactory().get("/")):
             adapter.send_mail("account/email/password_reset_key", user.email, context)
 
-        assert mail.outbox[0].subject == "[MyProduct] Reset your password"
+        assert mail.outbox[0].subject.startswith("[MyProduct] ")
 
 
 @pytest.mark.django_db

@@ -1,10 +1,12 @@
-"""Shared HTML-scraping helpers for the login/signup page tests."""
+"""Shared HTML-scraping helpers for the accounts page tests."""
 
 from __future__ import annotations
 
 import re
 from html import unescape
 from urllib.parse import parse_qs, urlparse
+
+import lxml.html
 
 from django.urls import reverse
 
@@ -51,17 +53,12 @@ def _login_errors_html(html: str) -> str:
     return _enclosing_div_html(html, marker)
 
 
-def _alert_html(html: str) -> str:
-    """The last `role="alert"` region, including whatever it nests, or "" if absent.
-
-    The base layout's always-present toast region also carries role="alert",
-    ahead of page content in the document, so the page's own alert (when
-    there is one) is the later of the two.
-    """
-    marker = html.rfind('role="alert"')
-    if marker == -1:
-        return ""
-    return _enclosing_div_html(html, marker)
+def _toast_severities(html: str) -> list[str]:
+    """The severity of each toast a response carries."""
+    toasts = lxml.html.fromstring(f"<div>{html}</div>").cssselect(
+        '[id^="toast-"][data-severity]'
+    )
+    return [toast.get("data-severity") for toast in toasts]
 
 
 def _next_param(location: str) -> str | None:

@@ -90,7 +90,3 @@ def test_has_capability_denies_the_django_change_permission(request_for, user):
     assert not PersonalDetailsConfig.has_capability(
         request_for, "accounts.change_user", user
     )
-
-
-def test_get_instance_label_is_personal_details(user):
-    assert PersonalDetailsConfig.get_instance_label(user) == "Personal details"

@@ -118,10 +118,8 @@ def test_a_key_without_the_users_scope_is_403_naming_the_scope(
     )
 
     assert response.status_code == 403
-    assert response.json() == {
-        "detail": "This API key does not have the users API scope.",
-        "code": "permission_denied",
-    }
+    assert response.json()["code"] == "permission_denied"
+    assert ApiScope.USERS.value in response.json()["detail"]
 
 
 def test_no_key_is_401_with_the_bearer_challenge(client, mock_site_context):
@@ -140,16 +138,15 @@ def test_a_signed_in_session_with_no_key_is_401(client, mock_site_context):
     assert response.status_code == 401
 
 
-def test_a_bad_key_is_401_with_the_one_message(client, mock_site_context):
-    response = client.get(
-        reverse(LIST_URL_NAME), headers={"Authorization": "Bearer flsk_nope.nope"}
-    )
+def test_every_bad_key_is_401_with_the_same_body(client, mock_site_context):
+    unknown, malformed = [
+        client.get(reverse(LIST_URL_NAME), headers={"Authorization": f"Bearer {key}"})
+        for key in ("flsk_nope.nope", "not-a-key")
+    ]
 
-    assert response.status_code == 401
-    assert response.json() == {
-        "detail": "Invalid API key.",
-        "code": "authentication_failed",
-    }
+    assert (unknown.status_code, malformed.status_code) == (401, 401)
+    assert unknown.json()["code"] == "authentication_failed"
+    assert unknown.json() == malformed.json()
 
 
 def _verified_state(client: APIClient, auth: dict[str, str], user_pk: int) -> bool:
@@ -190,20 +187,15 @@ def test_write_methods_are_405_json(client, auth, method):
     )
 
     assert response.status_code == 405
-    assert response.json() == {
-        "detail": f'Method "{method.upper()}" not allowed.',
-        "code": "method_not_allowed",
-    }
+    assert response.json()["code"] == "method_not_allowed"
+    assert method.upper() in response.json()["detail"]
 
 
 def test_an_unknown_id_is_404_json(client, auth):
     response = client.get(reverse(DETAIL_URL_NAME, args=[999999]), headers=auth)
 
     assert response.status_code == 404
-    assert response.json() == {
-        "detail": "No User matches the given query.",
-        "code": "not_found",
-    }
+    assert response.json()["code"] == "not_found"
 
 
 def test_head_matches_get_with_an_empty_body(client, auth):
@@ -224,7 +216,7 @@ def test_options_is_200_with_allow_and_no_actions(client, auth):
 
     assert response.status_code == 200
     assert response["Allow"] == "GET, HEAD, OPTIONS"
-    assert response.json() == {"name": "User Api List"}
+    assert set(response.json()) == {"name"}
 
 
 def test_a_page_of_twenty_users_stays_under_a_query_bound(

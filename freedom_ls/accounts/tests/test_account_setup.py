@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 from typing import cast
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 import pytest
@@ -36,6 +37,7 @@ from freedom_ls.accounts.account_setup import (
     resend_account_setup_email,
     send_account_setup_email,
 )
+from freedom_ls.accounts.allauth_account_adapter import AccountAdapter
 from freedom_ls.accounts.config import config
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.forms import AccountResetPasswordKeyForm
@@ -391,8 +393,9 @@ def test_following_the_setup_link_sets_a_password_and_logs_the_user_in(
 
 @pytest.mark.django_db
 def test_setting_a_first_password_sends_a_branded_confirmation_email(
-    mock_site_context: Site, django_capture_on_commit_callbacks
+    mock_site_context: Site, django_capture_on_commit_callbacks, settings
 ) -> None:
+    settings.HEADER_TITLE = ""
     user = _pending(mock_site_context)
     with django_capture_on_commit_callbacks(execute=True):
         send_account_setup_email(user, "Acme Academy")
@@ -401,23 +404,27 @@ def test_setting_a_first_password_sends_a_branded_confirmation_email(
     page = client.get(urlparse(link).path, follow=True)
     new_password = "a-long-fresh-passphrase-9"  # pragma: allowlist secret  # noqa: S105
 
-    client.post(
-        page.request["PATH_INFO"],
-        {"password1": new_password, "password2": new_password},
-    )
+    with patch.object(
+        AccountAdapter,
+        "render_mail",
+        autospec=True,
+        side_effect=AccountAdapter.render_mail,
+    ) as render_mail:
+        client.post(
+            page.request["PATH_INFO"],
+            {"password1": new_password, "password2": new_password},
+        )
 
+    assert render_mail.call_args.args[1] == "account/email/password_reset"
     assert len(mail.outbox) == 2
     message = mail.outbox[1]
     assert isinstance(message, EmailMultiAlternatives)
     html, mimetype = message.alternatives[0]
     assert isinstance(html, str)
-    assert message.subject.endswith("] Your password has been set")
-    assert ("Hi Sam," in message.body, "Cheers," in message.body) == (True, True)
-    assert (mimetype, "Your password has been set" in html, "Hi Sam," in html) == (
-        "text/html",
-        True,
-        True,
-    )
+    assert message.to == [user.email]
+    assert message.subject.startswith(f"[{mock_site_context.name}] ")
+    assert "Sam" in message.body
+    assert (mimetype, "Sam" in html) == ("text/html", True)
 
 
 @pytest.mark.django_db

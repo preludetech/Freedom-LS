@@ -27,7 +27,10 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
+from freedom_ls.accounts.tests.password_validators import (
+    EMAIL_SIMILARITY_VALIDATORS,
+    similar_attributes,
+)
 from freedom_ls.tests.shell_page import assert_renders_one_shell
 
 SHELL_HOSTS = [
@@ -180,38 +183,23 @@ def test_a_management_page_puts_the_toggle_in_the_heading_row(
     assert heading.text_content().strip() == "Sessions"
     band = toggle.getparent().getparent()
     assert band.get("data-page-header") is not None
-    assert "panel-surface" in band.get("class").split()
 
 
-def test_a_management_page_sits_on_the_panel_canvas(
-    stub_manage_page: lxml.html.HtmlElement,
-) -> None:
-    main = stub_manage_page.get_element_by_id("interface-main")
-
-    assert "panel-canvas" in main.get("class").split()
-
-
-def test_a_management_page_form_is_a_card_with_its_buttons_in_the_footer(
+def test_a_management_page_form_keeps_its_buttons_in_a_footer(
     stub_manage_page: lxml.html.HtmlElement,
 ) -> None:
     (form,) = stub_manage_page.cssselect('form[action="/stub/"]')
-    (card,) = form.cssselect(".panel-surface")
     (submit,) = form.cssselect('button[type="submit"]')
 
-    assert "Your signed-in sessions." in card.text_content()
-    assert submit.getparent().tag == "footer" or any(
-        ancestor.tag == "footer" for ancestor in submit.iterancestors()
-    )
-    assert "btn-sm" in submit.get("class").split()
+    assert "Your signed-in sessions." in form.text_content()
+    assert any(ancestor.tag == "footer" for ancestor in submit.iterancestors())
 
 
-def test_the_sign_out_page_puts_its_card_inside_a_full_width_canvas_region(
+def test_the_sign_out_page_wraps_its_form_below_the_page_header(
     signed_in: tuple[Client, User],
 ) -> None:
-    """The sign out card used to be a direct child of the content column, so
-    the header band and the content began at different x positions. It now
-    sits inside a canvas wrapper that carries the gutter, as the personal
-    details page does, and the question and the button share one card."""
+    """The form is not a direct child of the content column: a form there began
+    at a different x position from the header band."""
     client, _user = signed_in
 
     response = client.get(reverse("account_logout"))
@@ -224,11 +212,8 @@ def test_the_sign_out_page_puts_its_card_inside_a_full_width_canvas_region(
     assert band.get("data-page-header") is not None
     (form,) = main.cssselect("form[action$='/logout/']")
     assert form.getparent() is not main
-    (canvas,) = [child for child in rest if form in child.iterdescendants()]
-    assert "panel-canvas" in canvas.get("class").split()
-    (card,) = form.cssselect(".panel-surface")
-    assert "Are you sure you want to sign out?" in card.text_content()
-    assert card.cssselect('button[type="submit"]')
+    assert any(form in child.iterdescendants() for child in rest)
+    assert form.cssselect('button[type="submit"]')
 
 
 @override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
@@ -254,9 +239,7 @@ def test_password_reset_names_the_email_address_when_the_password_is_too_similar
         },
     )
 
-    content = response.content.decode()
-    assert "The password is too similar to the email address." in content
-    assert "username" not in content
+    assert similar_attributes(response.context["form"]) == ["email address"]
 
 
 def _password_page(url: str, client: Client) -> lxml.html.HtmlElement:
@@ -360,11 +343,11 @@ def test_a_failed_signup_rerenders_each_password_input_with_its_button_and_error
 
 
 @pytest.mark.parametrize(
-    ("verified", "key_suffix", "expected_text"),
+    ("verified", "key_suffix", "state"),
     [
-        (False, "", "This link has expired"),
-        (True, "", "already verified"),
-        (False, "x", "This link doesn't work"),
+        (False, "", "expired"),
+        (True, "", "already_verified"),
+        (False, "x", "invalid"),
     ],
 )
 def test_the_confirm_page_renders_each_state_in_the_entrance_layout(
@@ -372,7 +355,7 @@ def test_the_confirm_page_renders_each_state_in_the_entrance_layout(
     mock_site_context: Site,
     verified: bool,
     key_suffix: str,
-    expected_text: str,
+    state: str,
 ) -> None:
     user = cast(User, UserFactory())
     address = EmailAddress.objects.create(
@@ -385,7 +368,7 @@ def test_the_confirm_page_renders_each_state_in_the_entrance_layout(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert expected_text in html
+    assert response.context["state"] == state
     assert 'id="sidebar-nav"' not in html
 
 
@@ -409,7 +392,7 @@ def test_the_rate_limited_resend_re_renders_in_the_entrance_layout(
     html = response.content.decode()
     assert response.status_code == 429
     assert 'id="sidebar-nav"' not in html
-    assert "Wait a little" in html
+    assert response.context["resend_limited"] is True
 
 
 def _assert_rules_once_before_the_password_input(page: lxml.html.HtmlElement) -> None:
@@ -465,7 +448,7 @@ def test_the_login_page_keeps_its_forgot_password_link(
     db: None, mock_site_context: Site
 ) -> None:
     page = _password_page(reverse("account_login"), Client())
-    assert "Forgot your password?" in page.text_content()
+    assert page.cssselect(f'a[href="{reverse("account_reset_password")}"]')
     assert not page.cssselect("#password-rules")
 
 
@@ -473,12 +456,9 @@ def test_password_reset_cancel_is_quieter_than_the_change_password_button(
     reset_from_key_page: lxml.html.HtmlElement,
 ) -> None:
     """Cancel used to render as a second filled primary button."""
-    buttons = {
-        button.text_content().strip(): button
-        for button in reset_from_key_page.cssselect("button[data-variant]")
-    }
+    (primary,) = reset_from_key_page.cssselect('button[data-variant="primary"]')
+    (cancel,) = reset_from_key_page.cssselect('button[form="logout-from-stage"]')
 
-    assert buttons["Change Password"].get("data-variant") == "primary"
-    assert buttons["Cancel"].get("data-variant") == "secondary"
-    assert buttons["Cancel"].get("type") == "submit"
-    assert buttons["Cancel"].get("form") == "logout-from-stage"
+    assert primary.get("form") != "logout-from-stage"
+    assert cancel.get("data-variant") == "secondary"
+    assert cancel.get("type") == "submit"

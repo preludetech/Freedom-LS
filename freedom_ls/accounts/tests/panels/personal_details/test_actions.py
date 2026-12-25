@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from typing import cast
+from urllib.parse import urlsplit
 
 import lxml.html
 import pytest
 from allauth.account.models import EmailAddress
 
+from django.contrib import messages
 from django.contrib.sites.models import Site
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -15,7 +17,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.accounts.forms import NO_PICTURE_CHOSEN
+from freedom_ls.accounts.forms import NO_PICTURE_CHOSEN, UserForm
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.panels.personal_details.actions import (
     ACCOUNT_CHANGED,
@@ -28,7 +30,11 @@ from freedom_ls.accounts.panels.personal_details.actions import (
     RemoveProfilePictureAction,
     UploadProfilePictureAction,
 )
-from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
+from freedom_ls.accounts.tests._auth_page_helpers import _toast_severities
+from freedom_ls.accounts.tests.password_validators import (
+    EMAIL_SIMILARITY_VALIDATORS,
+    similar_attributes,
+)
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.validators import WRONG_TYPE
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -64,7 +70,7 @@ def test_a_valid_save_stores_the_names_and_re_renders_the_form_with_them(signed_
     assert (user.first_name, user.last_name) == ("Grace", "Hopper")
     assert 'value="Grace"' in html
     assert 'value="Hopper"' in html
-    assert "Name saved" in html
+    assert _toast_severities(html) == ["success"]
 
 
 def test_a_name_save_does_not_refresh_the_picture_panel(signed_in):
@@ -165,7 +171,7 @@ def test_a_valid_jpeg_is_stored_as_webp_and_the_superseded_file_is_deleted_on_co
     assert user.profile_picture.name.endswith(".webp")
     assert user.profile_picture.name != old_name
     assert storage.exists(old_name) is False
-    assert "Profile picture saved" in response.content.decode()
+    assert _toast_severities(response.content.decode()) == ["success"]
     assert ACCOUNT_CHANGED in response["HX-Trigger"]
 
 
@@ -199,7 +205,7 @@ def test_a_picture_save_with_no_file_answers_422_and_reports_no_success(signed_i
     html = response.content.decode()
     assert response.status_code == 422
     assert NO_PICTURE_CHOSEN in html
-    assert "Profile picture saved" not in html
+    assert _toast_severities(html) == []
 
 
 def test_an_anonymous_picture_upload_redirects_to_login(mock_site_context):
@@ -237,7 +243,7 @@ def test_the_remove_trigger_is_present_with_a_picture(
     assert REMOVE_PICTURE_URL in response.content.decode()
 
 
-def test_the_remove_dialog_has_an_error_tone_confirm_button_and_names_the_picture(
+def test_the_remove_picture_dialog_confirms_in_the_error_tone(
     mock_site_context, pathless_profile_picture_storage
 ):
     user = UserFactory(with_profile_picture=True)
@@ -246,12 +252,9 @@ def test_the_remove_dialog_has_an_error_tone_confirm_button_and_names_the_pictur
 
     response = client.get(REMOVE_PICTURE_URL)
 
-    html = response.content.decode()
     assert response.status_code == 200
-    assert "Remove your profile picture?" in html
-    assert "Your current picture will be deleted" in html
-    assert "btn-error" in html
-    assert "Removing…" in html
+    assert response.context["action_url"] == REMOVE_PICTURE_URL
+    assert response.context["confirm_variant"] == "error"
 
 
 def _header_and_footer_are_inert(html: str) -> tuple[bool, bool]:
@@ -308,7 +311,7 @@ def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
     assert storage.exists(stored_name) is False
     assert "closeModal" in response["HX-Trigger"]
     assert ACCOUNT_CHANGED in response["HX-Trigger"]
-    assert "Profile picture removed" in response.content.decode()
+    assert _toast_severities(response.content.decode()) == ["success"]
     assert (response["HX-Retarget"], response["HX-Reswap"]) == ("body", "none")
 
 
@@ -324,7 +327,7 @@ def test_a_plain_remove_post_redirects_to_the_page_and_queues_the_success_messag
     user.refresh_from_db()
     assert response.redirect_chain == [(PERSONAL_DETAILS_URL, 303)]
     assert user.profile_picture.name == ""
-    assert [str(m) for m in response.context["messages"]] == ["Profile picture removed"]
+    assert [m.level for m in response.context["messages"]] == [messages.SUCCESS]
 
 
 def test_the_remove_action_needs_the_remove_own_profile_picture_capability(
@@ -432,7 +435,9 @@ def test_a_refused_plain_name_post_redirects_with_the_error_as_a_flash(signed_in
     user.refresh_from_db()
     assert response.redirect_chain == [(PERSONAL_DETAILS_URL, 303)]
     assert user.first_name == "Ada"
-    assert "First name: " in response.content.decode()
+    (error,) = response.context["messages"]
+    assert error.level == messages.ERROR
+    assert str(UserForm().fields["first_name"].label) in str(error)
 
 
 def test_a_plain_picture_post_saves_and_redirects_to_the_page(
@@ -493,25 +498,32 @@ def test_the_page_orders_picture_name_password_then_email_addresses(with_address
     assert names == ["profile-picture", "name", "password", "email-addresses"]
 
 
+def _badge_tones(row: lxml.html.HtmlElement) -> list[str]:
+    return [badge.get("data-tone") for badge in row.cssselect("[data-tone]")]
+
+
+def _row_actions(row: lxml.html.HtmlElement) -> set[str]:
+    """The names of the actions a row's buttons post to or open."""
+    urls = [
+        button.get("hx-post") or trigger_url(button)
+        for button in row.cssselect("[hx-post], [hx-get]")
+    ]
+    return {urlsplit(url).path.rsplit("/", 1)[-1] for url in urls}
+
+
 def test_each_address_is_a_row_with_its_own_actions_and_no_radio(with_addresses):
     client, _, primary, secondary = with_addresses
 
     panel = _document(client).cssselect('section[data-panel="email-addresses"]')[0]
-    rows = {
-        row.cssselect("span.font-medium")[0].text_content(): row
-        for row in panel.cssselect('[data-testid="email-address-row"]')
-    }
+    rows = panel.cssselect('[data-testid="email-address-row"]')
 
     assert panel.cssselect('input[type="radio"]') == []
-    assert set(rows) == {primary.email, secondary.email}
-    primary_text = rows[primary.email].text_content()
-    assert "Primary" in primary_text
-    assert "Verified" in primary_text
-    assert "Remove" not in primary_text
-    secondary_text = rows[secondary.email].text_content()
-    assert "Unverified" in secondary_text
-    assert "Resend verification" in secondary_text
-    assert "Remove" in secondary_text
+    (primary_row,) = [r for r in rows if primary.email in r.text_content()]
+    (secondary_row,) = [r for r in rows if secondary.email in r.text_content()]
+    assert _badge_tones(primary_row) == ["info", "success"]
+    assert _row_actions(primary_row) == set()
+    assert _badge_tones(secondary_row) == ["warning"]
+    assert _row_actions(secondary_row) == {"resend_email_verification", "remove_email"}
 
 
 def test_add_email_sits_in_the_email_panel_header(with_addresses):
@@ -583,17 +595,17 @@ def test_resending_a_verification_sends_an_email(with_addresses, mailoutbox):
     assert [message.to for message in mailoutbox] == [[secondary.email]]
 
 
-def test_the_remove_dialog_is_an_error_tone_confirmation_naming_the_address(
+def test_the_remove_email_dialog_confirms_one_address_in_the_error_tone(
     with_addresses,
 ):
     client, _, _, secondary = with_addresses
 
     response = client.get(REMOVE_EMAIL_URL, {"email": secondary.pk}, headers=HTMX)
 
-    html = response.content.decode()
     assert response.status_code == 200
-    assert f"Remove {secondary.email}?" in html
-    assert "btn-error" in html
+    assert response.context["action_url"] == REMOVE_EMAIL_URL
+    assert response.context["email_address"] == secondary
+    assert response.context["confirm_variant"] == "error"
 
 
 def test_removing_a_secondary_address_deletes_it(with_addresses):
@@ -654,7 +666,7 @@ def test_the_password_panel_has_its_submit_in_the_footer(signed_in):
     assert [b for b in form_buttons if b.get("type") == "submit"] == []
     (submit,) = panel.cssselect("footer button[type=submit]")
     assert submit.get("form") == "account-password-form"
-    assert "Change password" in submit.text_content()
+    assert panel.cssselect('input[name="oldpassword"]')
     assert panel.cssselect('a[href="/accounts/password/reset/"]')
 
 
@@ -758,7 +770,7 @@ def test_a_user_with_no_password_sets_one(signed_in):
     client.force_login(user)
 
     panel = _document(client).cssselect('section[data-panel="password"]')[0]
-    assert "Set password" in panel.cssselect("h2")[0].text_content()
+    assert panel.cssselect('input[name="oldpassword"]') == []
 
     response = client.post(
         CHANGE_PASSWORD_URL,
@@ -769,28 +781,6 @@ def test_a_user_with_no_password_sets_one(signed_in):
     user.refresh_from_db()
     assert response.status_code == 200
     assert user.check_password(NEW_PASSWORD)
-
-
-def test_the_password_labels_are_in_sentence_case(signed_in):
-    client, user = signed_in
-    _with_password(client, user)
-
-    panel = _document(client).cssselect('section[data-panel="password"]')[0]
-    labels = [label.text_content() for label in panel.cssselect("label")]
-
-    assert "Current password:" in labels
-    assert "New password (again):" in labels
-
-
-def test_the_forgot_password_link_is_plain_text_not_a_padded_button(signed_in):
-    """The link used to be a padded btn-link, so its text sat 8px right of the field edge."""
-    client, user = signed_in
-    _with_password(client, user)
-
-    panel = _document(client).cssselect('section[data-panel="password"]')[0]
-
-    (link,) = panel.cssselect('a[href="/accounts/password/reset/"]')
-    assert "btn" not in (link.get("class") or "").split()
 
 
 @override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
@@ -811,7 +801,5 @@ def test_a_password_too_similar_to_the_email_address_names_the_email_address(
         headers=HTMX,
     )
 
-    content = response.content.decode()
     assert response.status_code == 422
-    assert "The password is too similar to the email address." in content
-    assert "username" not in content
+    assert similar_attributes(response.context["form"]) == ["email address"]

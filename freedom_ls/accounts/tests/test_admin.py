@@ -459,9 +459,8 @@ def test_a_user_admin_is_staff_flip_stores_old_and_new(staff_client):
     )
 
     entry = AuditLogEntry.objects.get(action="record.changed")
-    assert entry.details["fields"] == [
-        {"field": "is_staff", "label": "Is staff", "old": False, "new": True}
-    ]
+    (change,) = entry.details["fields"]
+    assert (change["field"], change["old"], change["new"]) == ("is_staff", False, True)
 
 
 @pytest.mark.django_db
@@ -502,7 +501,9 @@ def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
     )
 
     entry = AuditLogEntry.objects.get(action="record.changed")
-    assert entry.details["fields"] == [{"field": "first_name", "label": "First name"}]
+    (change,) = entry.details["fields"]
+    assert change["field"] == "first_name"
+    assert not {"old", "new"} & set(change)
 
 
 @pytest.mark.django_db

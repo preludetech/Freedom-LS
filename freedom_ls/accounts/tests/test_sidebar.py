@@ -6,7 +6,7 @@ import pytest
 
 from django.http import HttpRequest
 from django.test import RequestFactory
-from django.urls import NoReverseMatch, ResolverMatch
+from django.urls import NoReverseMatch, ResolverMatch, reverse
 
 from freedom_ls.accounts import sidebar
 from freedom_ls.accounts.sidebar import (
@@ -31,26 +31,22 @@ def _request_on(rf: RequestFactory, view_name: str) -> HttpRequest:
 
 
 def test_personal_details_is_the_first_and_only_required_entry(rf):
-    labels = [
-        entry.label
+    urls = [
+        entry.url
         for entry in sidebar_entries(_request_on(rf, "accounts:account_profile"))
     ]
 
     # Email and Password are panels on Personal details, not entries; the rest
     # are allauth's optional pages, absent unless their apps are installed.
-    assert labels == ["Personal details"]
+    assert urls == [reverse("accounts:account_profile")]
 
 
 def test_the_entry_for_the_page_is_current(rf):
     entries = sidebar_entries(_request_on(rf, "accounts:account_profile"))
 
-    assert [e.label for e in entries if e.is_current] == ["Personal details"]
-
-
-def test_an_entry_carries_its_url(rf):
-    (entry,) = sidebar_entries(_request_on(rf, "accounts:account_profile"))
-
-    assert entry.url == "/accounts/profile/"
+    assert [e.url for e in entries if e.is_current] == [
+        reverse("accounts:account_profile")
+    ]
 
 
 def test_an_entry_is_current_for_its_other_url_names(rf, monkeypatch):

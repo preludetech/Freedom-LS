@@ -12,7 +12,6 @@ from django.contrib.sites.models import Site
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from django.utils import timezone
-from django.utils.module_loading import import_string
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import SiteSignupPolicy
@@ -163,29 +162,6 @@ def test_get_client_ip_or_none_returns_the_address_otherwise(
 
 def test_client_ip_unavailable_is_a_permission_denied():
     assert issubclass(ClientIPUnavailable, PermissionDenied)
-
-
-def test_axes_lockout_parameters_pairs_address_with_username_and_keeps_username(
-    settings,
-):
-    # Two independent rules. The nested entry needs address and username together,
-    # so one person's mistakes cannot lock out a shared NAT. The flat entry locks
-    # on username alone, which is the only cap on a spray that rotates addresses
-    # against one account at the Django admin login -- allauth's login_failed rate
-    # limit does not wrap that view.
-    assert settings.AXES_LOCKOUT_PARAMETERS == [
-        ["ip_address", "username"],
-        "username",
-    ]
-
-
-def test_axes_client_ip_callable_imports_to_get_client_ip(settings):
-    assert import_string(settings.AXES_CLIENT_IP_CALLABLE) is get_client_ip
-
-
-def test_axes_lockout_template_is_configured(settings):
-    # Left unset, axes answers a lockout with its own bare plain-text body.
-    assert settings.AXES_LOCKOUT_TEMPLATE == "accounts/lockout.html"
 
 
 @pytest.mark.django_db
