@@ -433,7 +433,6 @@ def test_confirming_runs_the_import_and_the_result_page_reports_it(
     assert not summary.cssselect("[data-error-block]")
     # The error rows have a card of their own: nothing sits on the canvas.
     assert errors.cssselect("[data-error-block]") == [error_block]
-    # The follow-up actions are in the summary card's footer.
     upload_url = _import_url(import_world.organisation, "learner_import")
     assert summary.cssselect(f"footer a[href='{upload_url}']")
 
