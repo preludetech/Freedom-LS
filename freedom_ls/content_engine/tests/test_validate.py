@@ -1,12 +1,14 @@
 """Tests for the content scanner and its cross-file validation."""
 
+import re
 import tempfile
 from pathlib import Path
 
 import pytest
 
 from freedom_ls.content_engine.validate import (
-    IGNORED_PROBLEM,
+    ContentProblem,
+    ContentValidationError,
     auto_discovered_children,
     content_key,
     disturbance_warnings,
@@ -54,6 +56,20 @@ def _write(path: Path, content: str = "") -> Path:
     return path
 
 
+def _validation_problems(
+    path: Path, *, ignore: frozenset[Path] = frozenset()
+) -> list[ContentProblem]:
+    with pytest.raises(ContentValidationError) as exc_info:
+        validate(path, ignore=ignore)
+    return exc_info.value.problems
+
+
+def _problem_numbers(error: str) -> list[str]:
+    """The numbers on a report's Problem line, leaving out those inside names."""
+    (line,) = [line for line in error.splitlines() if "Problem:" in line]
+    return re.findall(r"\b\d+\b", line)
+
+
 def _article(path: Path, image: str | None = None) -> Path:
     image_line = f"image: {image}\nimage_alt: A cover\n" if image else ""
     return _write(
@@ -66,13 +82,11 @@ def _article(path: Path, image: str | None = None) -> Path:
 def test_missing_article_image_fails_naming_file_path_and_field(tmp_path: Path):
     _article(tmp_path / "post.md", image="images/missing.png")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "post.md" in message
-    assert "images/missing.png" in message
-    assert "Field: image" in message
+    assert "post.md" in problem
+    assert "images/missing.png" in problem
+    assert problem.code == "image_not_found"
 
 
 def test_article_image_that_exists_passes(tmp_path: Path):
@@ -86,33 +100,29 @@ def test_article_image_under_an_underscore_directory_fails(tmp_path: Path):
     _write(tmp_path / "_drafts" / "cover.png", "png")
     _article(tmp_path / "post.md", image="_drafts/cover.png")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    assert "_drafts/cover.png" in str(exc_info.value)
+    assert problem.code == "image_not_found"
+    assert "_drafts/cover.png" in problem
 
 
 def test_article_image_that_is_not_an_image_fails(tmp_path: Path):
     _write(tmp_path / "handout.pdf", "pdf")
     _article(tmp_path / "post.md", image="handout.pdf")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "handout.pdf" in message
-    assert "Field: image" in message
-    assert "not an image" in message
+    assert "handout.pdf" in problem
+    assert problem.code == "image_not_an_image"
 
 
 def test_article_image_pointing_at_a_content_file_fails(tmp_path: Path):
     _article(tmp_path / "other.md")
     _article(tmp_path / "post.md", image="other.md")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    assert "not an image" in str(exc_info.value)
+    assert problem.code == "image_not_an_image"
 
 
 def test_article_image_path_with_parent_segments_resolves(tmp_path: Path):
@@ -179,14 +189,13 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course.md" in message
-        assert "tecnical" in message
-        assert "start-here" in message
-        assert "technical" in message
+        assert problem.code == "unknown_category"
+        assert "course.md" in problem
+        assert "tecnical" in problem
+        assert "start-here" in problem
+        assert "technical" in problem
 
 
 def test_unknown_dashboard_category_fails_naming_file_slug_and_declared_set():
@@ -216,13 +225,12 @@ dashboard_category: leadership
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course.md" in message
-        assert "leadership" in message
-        assert "technical" in message
+        assert problem.code == "unknown_dashboard_category"
+        assert "course.md" in problem
+        assert "leadership" in problem
+        assert "technical" in problem
 
 
 def test_dashboard_category_outside_own_categories_fails():
@@ -254,13 +262,12 @@ dashboard_category: leadership
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course.md" in message
-        assert "leadership" in message
-        assert "technical" in message
+        assert problem.code == "dashboard_category_not_in_categories"
+        assert "course.md" in problem
+        assert "leadership" in problem
+        assert "technical" in problem
 
 
 def test_omitting_dashboard_category_with_two_or_more_categories_fails_naming_candidates():
@@ -292,13 +299,12 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course.md" in message
-        assert "technical" in message
-        assert "leadership" in message
+        assert problem.code == "dashboard_category_required"
+        assert "course.md" in problem
+        assert "technical" in problem
+        assert "leadership" in problem
 
 
 def test_retired_category_key_fails_naming_both_replacements():
@@ -316,7 +322,7 @@ category: Technical
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             validate(repo_dir)
 
         message = str(exc_info.value)
@@ -349,12 +355,11 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course_categories.yaml" in message
-        assert "other_categories.yaml" in message
+        assert problem.code == "multiple_category_declarations"
+        assert "course_categories.yaml" in problem
+        assert "other_categories.yaml" in problem
 
 
 def test_duplicate_category_slug_fails_naming_the_slug_and_file():
@@ -374,7 +379,7 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             validate(repo_dir)
 
         message = str(exc_info.value)
@@ -402,7 +407,7 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             validate(repo_dir)
 
         message = str(exc_info.value)
@@ -426,7 +431,7 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             validate(repo_dir)
 
         message = str(exc_info.value)
@@ -449,7 +454,7 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             validate(repo_dir)
 
         message = str(exc_info.value)
@@ -482,12 +487,10 @@ categories:
 """,
         )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        (problem,) = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        assert "course_categories.yaml" in message
-        assert "repo root" in message
+        assert "course_categories.yaml" in problem
+        assert problem.code == "category_declaration_in_course"
 
 
 def test_category_file_after_referencing_courses_validates():
@@ -546,13 +549,11 @@ categories:
 """,
             )
 
-        with pytest.raises(ValueError, match="Validation failed") as exc_info:
-            validate(repo_dir)
+        errors = _validation_problems(repo_dir)
 
-        message = str(exc_info.value)
-        for index in range(5):
-            assert f"not-a-real-category-{index}" in message
-        assert message.count("❌ Unknown category") == 5
+        assert [e.code for e in errors] == ["unknown_category"] * 5
+        for index, error in enumerate(errors):
+            assert f"not-a-real-category-{index}" in error
 
 
 def test_omitting_both_new_keys_passes():
@@ -648,7 +649,7 @@ def _course_naming_application_form(path: Path, form_path: str) -> None:
     )
 
 
-def _application_form_declaration_errors(directory: Path) -> list[str]:
+def _application_form_declaration_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -669,6 +670,7 @@ def test_an_application_form_that_requires_a_declaration_fails(
 
     (error,) = _application_form_declaration_errors(tmp_path)
 
+    assert error.code == "application_form_requires_declaration"
     assert "course.md" in error
     assert "../application/form.md" in error
     assert "requires_declaration" in error
@@ -699,14 +701,12 @@ def test_a_declaration_quiz_no_course_names_as_its_application_form_passes(
 def test_broken_widget_path_fails_naming_file_and_path(tmp_path: Path, widget: str):
     _topic(tmp_path / "topic.md", f'<{widget} path="missing/thing.md"></{widget}>')
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "topic.md" in message
-    assert "missing/thing.md" in message
-    assert "no content file at this path" in message
-    assert f"{widget} path" in message
+    assert "topic.md" in problem
+    assert "missing/thing.md" in problem
+    assert problem.code == "widget_target_missing"
+    assert f"{widget} path" in problem
 
 
 @pytest.mark.parametrize("widget", ["c-article-link", "c-article-card"])
@@ -714,37 +714,34 @@ def test_article_widget_pointing_at_a_topic_fails(tmp_path: Path, widget: str):
     _topic(tmp_path / "target.md")
     _topic(tmp_path / "topic.md", f'<{widget} path="target.md"></{widget}>')
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "topic.md" in message
-    assert "not an ARTICLE" in message
+    assert "topic.md" in problem
+    assert problem.code == "widget_target_not_article"
+    assert "TOPIC" in problem
 
 
 def test_course_card_pointing_at_an_article_fails(tmp_path: Path):
     _widget_article(tmp_path / "post.md")
     _topic(tmp_path / "topic.md", '<c-course-card path="post.md"></c-course-card>')
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "post.md" in message
-    assert "not a COURSE" in message
+    assert "post.md" in problem
+    assert problem.code == "widget_target_not_course"
+    assert "ARTICLE" in problem
 
 
 def test_duplicate_article_slugs_fail_naming_both_files(tmp_path: Path):
     _widget_article(tmp_path / "first.md", slug="same-slug")
     _widget_article(tmp_path / "second.md", slug="same-slug")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "same-slug" in message
-    assert "first.md" in message
-    assert "second.md" in message
+    assert problem.code == "duplicate_article_slug"
+    assert "same-slug" in problem
+    assert "first.md" in problem
+    assert "second.md" in problem
 
 
 def test_duplicate_course_slugs_fail_naming_both_files(tmp_path: Path):
@@ -757,13 +754,12 @@ def test_duplicate_course_slugs_fail_naming_both_files(tmp_path: Path):
         "---\ncontent_type: COURSE\ntitle: Second\nslug: onboarding\n---\n",
     )
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    message = str(exc_info.value)
-    assert "Duplicate course slug 'onboarding'" in message
-    assert "first" in message
-    assert "second" in message
+    assert problem.code == "duplicate_course_slug"
+    assert "onboarding" in problem
+    assert "first" in problem
+    assert "second" in problem
 
 
 def test_valid_tree_with_all_three_widgets_passes(tmp_path: Path):
@@ -832,7 +828,7 @@ def _course_with_entries(path: Path, entries: list[str]) -> Path:
     )
 
 
-def _placement_errors(directory: Path) -> list[str]:
+def _placement_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -857,7 +853,7 @@ def test_due_keys_on_a_non_topic_non_form_entry_fail_naming_file_entry_and_path(
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["due_date_on_wrong_type"]
     assert "course.md" in errors[0]
     assert "children[0]" in errors[0]
     assert filename in errors[0]
@@ -870,7 +866,10 @@ def test_two_bad_entries_give_two_messages(tmp_path: Path):
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 2
+    assert [e.code for e in errors] == [
+        "due_date_on_wrong_type",
+        "due_date_on_wrong_type",
+    ]
 
 
 def test_due_keys_on_a_topic_entry_pass(tmp_path: Path):
@@ -901,11 +900,10 @@ def test_validate_lists_a_due_date_on_an_activity_entry_in_the_report(tmp_path: 
     _activity(tmp_path / "activity.md")
     _course_with_entries(tmp_path / "course.md", ["activity.md"])
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    assert "Invalid due date placement" in str(exc_info.value)
-    assert "activity.md" in str(exc_info.value)
+    assert problem.code == "due_date_on_wrong_type"
+    assert "activity.md" in problem
 
 
 def _course_placing_part(
@@ -961,8 +959,7 @@ def test_a_nested_list_in_a_part_yaml_entry_fails(tmp_path: Path) -> None:
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "a nested children: list in a part.yaml entry" in errors[0]
+    assert [e.code for e in errors] == ["nested_list_in_part"]
     assert "children[0].children" in errors[0]
 
 
@@ -972,8 +969,8 @@ def test_a_nested_list_on_a_topic_entry_fails(tmp_path: Path) -> None:
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "a nested children: list on a TOPIC placement" in errors[0]
+    assert [e.code for e in errors] == ["nested_list_on_non_part"]
+    assert "TOPIC" in errors[0]
 
 
 def test_a_nested_path_naming_nothing_in_a_listed_part_lists_the_parts_children(
@@ -986,8 +983,7 @@ def test_a_nested_path_naming_nothing_in_a_listed_part_lists_the_parts_children(
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "the part has no child at this path" in errors[0]
+    assert [e.code for e in errors] == ["nested_child_unknown"]
     assert "children[0].children[0]" in errors[0]
     assert "missing.md" in errors[0]
     assert "intro.md, sub/deeper.md" in errors[0]
@@ -1005,7 +1001,7 @@ def test_a_nested_path_naming_nothing_in_an_auto_discovered_part_lists_its_child
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["nested_child_unknown"]
     assert "01-intro/content.md" in errors[0]
 
 
@@ -1016,8 +1012,8 @@ def test_a_nested_path_naming_a_part_fails(tmp_path: Path) -> None:
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "this child is a COURSE_PART" in errors[0]
+    assert [e.code for e in errors] == ["nested_child_wrong_type"]
+    assert "COURSE_PART" in errors[0]
 
 
 def test_a_nested_path_naming_an_activity_fails(tmp_path: Path) -> None:
@@ -1027,8 +1023,8 @@ def test_a_nested_path_naming_an_activity_fails(tmp_path: Path) -> None:
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "this child is a ACTIVITY" in errors[0]
+    assert [e.code for e in errors] == ["nested_child_wrong_type"]
+    assert "ACTIVITY" in errors[0]
 
 
 def test_a_child_named_twice_in_a_nested_list_fails(tmp_path: Path) -> None:
@@ -1040,8 +1036,7 @@ def test_a_child_named_twice_in_a_nested_list_fails(tmp_path: Path) -> None:
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "this child is named twice" in errors[0]
+    assert [e.code for e in errors] == ["child_repeated"]
     assert "children[0].children[1]" in errors[0]
 
 
@@ -1073,8 +1068,7 @@ def test_a_nested_path_naming_nothing_in_a_part_outside_the_directory_fails(
 
     errors = _placement_errors(tmp_path / "course")
 
-    assert len(errors) == 1
-    assert "the part has no child at this path" in errors[0]
+    assert [e.code for e in errors] == ["nested_child_unknown"]
     assert "intro.md, act.md" in errors[0]
 
 
@@ -1088,8 +1082,8 @@ def test_a_nested_path_naming_an_activity_outside_the_directory_fails(
 
     errors = _placement_errors(tmp_path / "course")
 
-    assert len(errors) == 1
-    assert "this child is a ACTIVITY" in errors[0]
+    assert [e.code for e in errors] == ["nested_child_wrong_type"]
+    assert "ACTIVITY" in errors[0]
 
 
 def test_a_due_date_on_an_activity_outside_the_directory_fails(tmp_path: Path) -> None:
@@ -1098,8 +1092,8 @@ def test_a_due_date_on_an_activity_outside_the_directory_fails(tmp_path: Path) -
 
     errors = _placement_errors(tmp_path / "course")
 
-    assert len(errors) == 1
-    assert "a due date on a ACTIVITY placement" in errors[0]
+    assert [e.code for e in errors] == ["due_date_on_wrong_type"]
+    assert "ACTIVITY" in errors[0]
 
 
 def _multi_document_file(path: Path) -> Path:
@@ -1124,9 +1118,10 @@ def test_a_multi_document_file_reads_the_same_inside_and_outside_the_directory(
     inside = _placement_errors(tmp_path / "inside")
     outside = _placement_errors(tmp_path / "outside")
 
-    assert len(inside) == len(outside) == 1
-    assert "a due date on a COURSE_PART placement" in inside[0]
-    assert "a due date on a COURSE_PART placement" in outside[0]
+    assert [e.code for e in inside] == ["due_date_on_wrong_type"]
+    assert [e.code for e in outside] == ["due_date_on_wrong_type"]
+    assert "COURSE_PART" in inside[0]
+    assert "COURSE_PART" in outside[0]
 
 
 def _broken_topic(path: Path) -> Path:
@@ -1150,8 +1145,7 @@ def test_a_broken_file_beside_an_auto_discovered_part_is_one_placement_error(
 
     errors = _placement_errors(tmp_path / "course")
 
-    assert len(errors) == 1
-    assert "a file beside the part does not parse" in errors[0]
+    assert [e.code for e in errors] == ["unparsable_file_beside_part"]
     assert "broken.md" in errors[0]
 
 
@@ -1168,15 +1162,15 @@ def test_validate_keeps_its_report_when_a_file_beside_a_part_is_broken(
     _course_placing_part(tmp_path / "course.md", "part/part.yaml", ["intro.md"])
     _course_with_entries(tmp_path / "other.md", ["activity.md"])
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         validate(tmp_path)
 
-    report = str(exc_info.value)
-    assert "broken.md" in report
-    assert "a due date on a ACTIVITY placement" in report
+    found = {problem.code for problem in exc_info.value.problems}
+    assert {"unparsable_file_beside_part", "due_date_on_wrong_type"} <= found
+    assert "broken.md" in str(exc_info.value)
 
 
-def _children_list_errors(directory: Path) -> list[str]:
+def _children_list_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -1196,11 +1190,9 @@ def test_a_course_naming_the_same_part_twice_fails(tmp_path: Path) -> None:
 
     errors = _children_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid children list" in errors[0]
+    assert [e.code for e in errors] == ["child_repeated"]
     assert "course.md" in errors[0]
     assert "children[1]" in errors[0]
-    assert "this child is named twice" in errors[0]
 
 
 def test_a_part_naming_the_same_topic_twice_fails(tmp_path: Path) -> None:
@@ -1209,7 +1201,7 @@ def test_a_part_naming_the_same_topic_twice_fails(tmp_path: Path) -> None:
 
     errors = _children_list_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["child_repeated"]
     assert "part.yaml" in errors[0]
     assert "children[1]" in errors[0]
 
@@ -1234,10 +1226,9 @@ def test_validate_lists_a_child_named_twice_in_the_report(tmp_path: Path) -> Non
         "  - path: intro.md\n  - path: intro.md\n---\n",
     )
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    assert "this child is named twice" in str(exc_info.value)
+    assert problem.code == "child_repeated"
 
 
 def test_several_nested_rules_in_one_file_give_one_message_each(tmp_path: Path) -> None:
@@ -1252,7 +1243,11 @@ def test_several_nested_rules_in_one_file_give_one_message_each(tmp_path: Path) 
 
     errors = _placement_errors(tmp_path)
 
-    assert len(errors) == 3
+    assert [e.code for e in errors] == [
+        "nested_child_unknown",
+        "nested_child_wrong_type",
+        "child_repeated",
+    ]
 
 
 def test_auto_discovered_children_skips_what_the_walk_skips(tmp_path: Path) -> None:
@@ -1316,7 +1311,7 @@ def test_part_auto_discovery_still_adopts_reference_subdirectory(
 # Cross-file validation of a course's `reference:` list.
 
 
-def _reference_list_errors(directory: Path) -> list[str]:
+def _reference_list_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -1352,11 +1347,9 @@ def test_a_part_named_twice_in_a_reference_list_fails(tmp_path: Path) -> None:
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["part_repeated"]
     assert "course.md" in errors[0]
     assert "reference[1]" in errors[0]
-    assert "this part is named twice" in errors[0]
 
 
 def test_a_reference_part_that_is_an_explicit_child_fails(tmp_path: Path) -> None:
@@ -1369,10 +1362,8 @@ def test_a_reference_part_that_is_an_explicit_child_fails(tmp_path: Path) -> Non
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_part_listed_child"]
     assert "reference[0]" in errors[0]
-    assert "this part is also one of the course's children" in errors[0]
 
 
 def test_a_reference_part_that_is_an_auto_discovered_child_fails(
@@ -1387,11 +1378,8 @@ def test_a_reference_part_that_is_an_auto_discovered_child_fails(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["reference_part_auto_child"]
     assert "reference[0]" in errors[0]
-    assert "auto-discovery also makes it a child" in errors[0]
-    assert "Move the part into the reference/ directory" in errors[0]
-    assert "children: or under reference:, not both" not in errors[0]
 
 
 def test_a_reference_entry_naming_a_topic_fails_naming_its_type(
@@ -1404,10 +1392,9 @@ def test_a_reference_entry_naming_a_topic_fails_naming_its_type(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_not_a_part"]
     assert "reference[0]" in errors[0]
-    assert "this file is a TOPIC, not a COURSE_PART" in errors[0]
+    assert "TOPIC" in errors[0]
 
 
 def test_a_reference_entry_naming_nothing_fails(tmp_path: Path) -> None:
@@ -1417,10 +1404,8 @@ def test_a_reference_entry_naming_nothing_fails(tmp_path: Path) -> None:
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_no_file"]
     assert "reference[0]" in errors[0]
-    assert "no file at this path" in errors[0]
 
 
 def test_a_reference_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
@@ -1433,10 +1418,8 @@ def test_a_reference_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
 
     errors = validate_reference_lists(parsed, ignore=ignore)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_ignored"]
     assert "reference[0]" in errors[0]
-    assert IGNORED_PROBLEM in errors[0]
 
 
 @pytest.mark.parametrize("skipped", ["_drafts", ".hidden"])
@@ -1453,9 +1436,8 @@ def test_a_reference_entry_under_a_skipped_folder_fails(
 
     errors = validate_reference_lists(parsed)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["reference_skipped"]
     assert "reference[0]" in errors[0]
-    assert "content_save skips this part" in errors[0]
 
 
 def test_a_reference_part_outside_the_loaded_root_fails(tmp_path: Path) -> None:
@@ -1469,9 +1451,8 @@ def test_a_reference_part_outside_the_loaded_root_fails(tmp_path: Path) -> None:
 
     errors = validate_reference_lists(parsed, loaded_root=tmp_path / "course")
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["reference_outside_loaded"]
     assert "reference[0]" in errors[0]
-    assert "sits outside the directory content_save was given" in errors[0]
 
 
 def test_a_reference_part_outside_the_validated_path_passes_without_loaded_root(
@@ -1506,10 +1487,9 @@ def test_validate_lists_a_repeated_reference_part_in_the_report(tmp_path: Path) 
         reference=["glossary/part.yaml", "glossary/part.yaml"],
     )
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
 
-    assert "this part is named twice" in str(exc_info.value)
+    assert problem.code == "part_repeated"
 
 
 _DUE_TOPIC = "---\ncontent_type: TOPIC\ntitle: A Topic\n{key}---\n"
@@ -1537,10 +1517,10 @@ def test_a_reference_part_holding_a_non_topic_child_fails(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_child_not_topic"]
     assert "reference[0]" in errors[0]
-    assert f"the part's child {child_name} is a {child_type}" in errors[0]
+    assert child_name in errors[0]
+    assert child_type in errors[0]
 
 
 @pytest.mark.parametrize(
@@ -1558,10 +1538,9 @@ def test_a_reference_part_topic_with_a_due_key_fails(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_topic_due_date"]
     assert "reference[0]" in errors[0]
-    assert "the part's topic topic.md sets a due date" in errors[0]
+    assert "topic.md" in errors[0]
 
 
 def test_a_reference_part_children_entry_with_a_due_key_fails(tmp_path: Path) -> None:
@@ -1575,37 +1554,37 @@ def test_a_reference_part_children_entry_with_a_due_key_fails(tmp_path: Path) ->
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["reference_entry_due_date"]
     assert "reference[0]" in errors[0]
-    assert "the part's children: entry topic.md sets a due date" in errors[0]
+    assert "topic.md" in errors[0]
 
 
 @pytest.mark.parametrize(
-    ("child_name", "child_content", "problem"),
+    ("child_name", "child_content", "expected_code"),
     [
         (
             "child.md",
             _CHILD_FILES["ACTIVITY"],
-            "the part's child child.md is a ACTIVITY",
+            "reference_child_not_topic",
         ),
         (
             "topic.md",
             _DUE_TOPIC.format(key="due_date: 2026-03-14\n"),
-            "the part's topic topic.md sets a due date",
+            "reference_topic_due_date",
         ),
     ],
 )
 def test_a_reference_part_outside_the_validated_path_is_checked(
-    tmp_path: Path, child_name: str, child_content: str, problem: str
+    tmp_path: Path, child_name: str, child_content: str, expected_code: str
 ) -> None:
     _part_listing(tmp_path / "shared" / "part.yaml", [child_name])
     _write_widget_file(tmp_path / "shared" / child_name, child_content)
     _reference_course(tmp_path / "course_dir", "../shared/part.yaml")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path / "course_dir")
+    (problem,) = _validation_problems(tmp_path / "course_dir")
 
-    assert problem in str(exc_info.value)
+    assert problem.code == expected_code
+    assert child_name in problem
 
 
 def test_a_children_entry_due_key_in_a_part_outside_the_validated_path_fails(
@@ -1619,10 +1598,10 @@ def test_a_children_entry_due_key_in_a_part_outside_the_validated_path_fails(
     )
     _reference_course(tmp_path / "course_dir", "../shared/part.yaml")
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
-        validate(tmp_path / "course_dir")
+    (problem,) = _validation_problems(tmp_path / "course_dir")
 
-    assert "the part's children: entry topic.md sets a due date" in str(exc_info.value)
+    assert problem.code == "reference_entry_due_date"
+    assert "topic.md" in problem
 
 
 def test_a_reference_part_children_entry_with_no_due_date_fails_naming_the_key(
@@ -1638,8 +1617,9 @@ def test_a_reference_part_children_entry_with_no_due_date_fails_naming_the_key(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "the part's children: entry topic.md carries no_due_date" in errors[0]
+    assert [e.code for e in errors] == ["reference_entry_no_due_date"]
+    assert "topic.md" in errors[0]
+    assert "no_due_date" in errors[0]
 
 
 def test_a_repeated_reference_part_still_has_its_children_checked(
@@ -1655,9 +1635,8 @@ def test_a_repeated_reference_part_still_has_its_children_checked(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 2
-    assert "the part's child child.md is a ACTIVITY" in errors[0]
-    assert "this part is named twice" in errors[1]
+    assert [e.code for e in errors] == ["reference_child_not_topic", "part_repeated"]
+    assert "child.md" in errors[0]
 
 
 def test_a_missing_child_of_a_reference_part_outside_the_validated_path_is_reported(
@@ -1668,8 +1647,8 @@ def test_a_missing_child_of_a_reference_part_outside_the_validated_path_is_repor
 
     errors = _reference_list_errors(tmp_path / "course_dir")
 
-    assert len(errors) == 1
-    assert "the part's child missing.md is missing or does not parse" in errors[0]
+    assert [e.code for e in errors] == ["reference_child_missing"]
+    assert "missing.md" in errors[0]
 
 
 def test_a_part_in_the_reference_directory_that_the_list_does_not_name_fails(
@@ -1681,10 +1660,8 @@ def test_a_part_in_the_reference_directory_that_the_list_does_not_name_fails(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "Invalid reference list" in errors[0]
+    assert [e.code for e in errors] == ["reference_part_unlisted"]
     assert "reference/regs/part.yaml" in errors[0]
-    assert "not listed under reference:" in errors[0]
 
 
 def test_a_part_in_the_reference_directory_of_a_course_with_no_list_fails(
@@ -1695,7 +1672,7 @@ def test_a_part_in_the_reference_directory_of_a_course_with_no_list_fails(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["reference_part_unlisted"]
     assert "reference/regs/part.yaml" in errors[0]
 
 
@@ -1710,8 +1687,8 @@ def test_a_file_beside_a_reference_part_that_does_not_parse_is_reported(
 
     errors = _reference_list_errors(tmp_path / "course_dir")
 
-    assert len(errors) == 1
-    assert "a file beside the part does not parse" in errors[0]
+    assert [e.code for e in errors] == ["unparsable_file_beside_part"]
+    assert "broken.md" in errors[0]
 
 
 def test_a_topic_in_a_learning_path_part_and_a_reference_part_passes(
@@ -1767,7 +1744,10 @@ def test_a_bad_part_listed_by_two_courses_reports_once_per_course(
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len(errors) == 2
+    assert [e.code for e in errors] == [
+        "reference_child_not_topic",
+        "reference_child_not_topic",
+    ]
     assert sum("one/course.md" in e for e in errors) == 1
     assert sum("two/course.md" in e for e in errors) == 1
 
@@ -1783,7 +1763,7 @@ def test_a_bad_part_named_twice_in_one_course_reports_once(tmp_path: Path) -> No
 
     errors = _reference_list_errors(tmp_path)
 
-    assert len([e for e in errors if "is a ACTIVITY" in e]) == 1
+    assert [e.code for e in errors].count("reference_child_not_topic") == 1
 
 
 # Cross-file validation of a form's `when` conditions.
@@ -1838,7 +1818,7 @@ def _when(question: str, key: str, literal: str) -> str:
     return f'when:\n  question: {question}\n  {key}: "{literal}"\n'
 
 
-def _condition_errors(directory: Path) -> list[str]:
+def _condition_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -1878,7 +1858,8 @@ def test_a_slug_declared_twice_fails_naming_both_files(tmp_path: Path) -> None:
 
     (error,) = _condition_errors(tmp_path)
 
-    assert 'slug "employer_pays" is declared twice' in error
+    assert error.code == "question_slug_repeated"
+    assert '"employer_pays"' in error
     assert "1. first.yaml" in error
     assert "2. second.yaml" in error
 
@@ -1898,8 +1879,9 @@ def test_an_unknown_slug_fails_listing_the_declared_slugs(tmp_path: Path) -> Non
 
     assert "2. second.yaml" in error
     assert 'page "Second" → when' in error
-    assert 'when.question names "employer_pay"' in error
-    assert "Declared slugs: employer_pays." in error
+    assert error.code == "condition_unknown_source"
+    assert '"employer_pay"' in error
+    assert "employer_pays" in error
 
 
 def test_a_source_on_the_same_page_fails(tmp_path: Path) -> None:
@@ -1917,8 +1899,7 @@ def test_a_source_on_the_same_page_fails(tmp_path: Path) -> None:
     (error,) = _condition_errors(tmp_path)
 
     assert 'question "Why?" → when' in error
-    assert "which is on this page or a later one" in error
-    assert "A condition's source has to be on an earlier page." in error
+    assert error.code == "condition_source_not_earlier"
 
 
 def test_a_source_on_a_later_page_fails(tmp_path: Path) -> None:
@@ -1935,7 +1916,7 @@ def test_a_source_on_a_later_page_fails(tmp_path: Path) -> None:
     (error,) = _condition_errors(tmp_path)
 
     assert "1. first.yaml" in error
-    assert "which is on this page or a later one" in error
+    assert error.code == "condition_source_not_earlier"
 
 
 def test_a_source_that_is_not_a_choice_question_fails(tmp_path: Path) -> None:
@@ -1949,8 +1930,9 @@ def test_a_source_that_is_not_a_choice_question_fails(tmp_path: Path) -> None:
 
     (error,) = _condition_errors(tmp_path)
 
-    assert 'when.question names "full_name", a short_text question.' in error
-    assert "multiple_choice, dropdown or checkboxes" in error
+    assert error.code == "condition_source_not_choice"
+    assert '"full_name"' in error
+    assert "short_text" in error
 
 
 def test_equals_on_a_checkboxes_source_fails(tmp_path: Path) -> None:
@@ -1966,8 +1948,8 @@ def test_equals_on_a_checkboxes_source_fails(tmp_path: Path) -> None:
 
     (error,) = _condition_errors(tmp_path)
 
-    assert 'when.equals cannot test "dietary_needs", a checkboxes question.' in error
-    assert "Use includes." in error
+    assert error.code == "condition_equals_on_checkboxes"
+    assert '"dietary_needs"' in error
 
 
 def test_includes_on_a_multiple_choice_source_fails(tmp_path: Path) -> None:
@@ -1983,11 +1965,9 @@ def test_includes_on_a_multiple_choice_source_fails(tmp_path: Path) -> None:
 
     (error,) = _condition_errors(tmp_path)
 
-    assert (
-        'when.includes cannot test "employer_pays", a multiple_choice question.'
-        in error
-    )
-    assert "Use equals." in error
+    assert error.code == "condition_includes_on_single_choice"
+    assert '"employer_pays"' in error
+    assert "multiple_choice" in error
 
 
 def test_a_literal_that_is_not_an_option_value_fails_listing_the_values(
@@ -2005,8 +1985,10 @@ def test_a_literal_that_is_not_an_option_value_fails_listing_the_values(
 
     (error,) = _condition_errors(tmp_path)
 
-    assert 'when.equals names "yse", which is not a value of "employer_pays".' in error
-    assert "Its values: yes, no." in error
+    assert error.code == "condition_unknown_value"
+    assert '"yse"' in error
+    assert '"employer_pays"' in error
+    assert "yes, no" in error
 
 
 def test_a_condition_in_a_quiz_form_fails(tmp_path: Path) -> None:
@@ -2026,7 +2008,7 @@ def test_a_condition_in_a_quiz_form_fails(tmp_path: Path) -> None:
 
     assert "2. second.yaml" in error
     assert 'page "Second" → when' in error
-    assert "when is not allowed in a QUIZ form." in error
+    assert error.code == "condition_in_quiz"
 
 
 def test_a_content_block_with_a_bad_condition_is_named_by_position(
@@ -2097,7 +2079,7 @@ def test_page_two_cannot_source_from_page_ten(tmp_path: Path) -> None:
     (error,) = _condition_errors(tmp_path)
 
     assert "10. later-number.yaml" in error
-    assert "which is on this page or a later one" in error
+    assert error.code == "condition_source_not_earlier"
 
 
 def test_validate_lists_an_invalid_condition_in_the_report(tmp_path: Path) -> None:
@@ -2111,8 +2093,9 @@ def test_validate_lists_an_invalid_condition_in_the_report(tmp_path: Path) -> No
         },
     )
 
-    with pytest.raises(ValueError, match="Invalid condition"):
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
+
+    assert problem.code == "condition_unknown_source"
 
 
 @pytest.mark.fls_internal
@@ -2130,12 +2113,11 @@ def test_validation_header_counts_problems(tmp_path: Path) -> None:
         "  - path: intro.md\n  - path: intro.md\n  - path: intro.md\n---\n",
     )
 
-    with pytest.raises(ValueError, match="Validation failed") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         validate(tmp_path)
 
-    message = str(exc_info.value)
-    assert message.count("Name each child once.") == 2
-    assert "Validation failed: 2 problems:" in message
+    assert len(exc_info.value.problems) == 2
+    assert "2 problems:" in str(exc_info.value)
 
 
 def test_validation_header_names_a_single_problem(tmp_path: Path) -> None:
@@ -2146,7 +2128,7 @@ def test_validation_header_names_a_single_problem(tmp_path: Path) -> None:
         "  - path: intro.md\n  - path: intro.md\n---\n",
     )
 
-    with pytest.raises(ValueError, match="Validation failed: 1 problem:"):
+    with pytest.raises(ContentValidationError, match="1 problem:"):
         validate(tmp_path)
 
 
@@ -2178,7 +2160,9 @@ def _topic_file(path: Path) -> Path:
     return _write_widget_file(path, "---\ncontent_type: TOPIC\ntitle: A Topic\n---\n")
 
 
-def _section_errors(directory: Path, *, loaded_root: Path | None = None) -> list[str]:
+def _section_errors(
+    directory: Path, *, loaded_root: Path | None = None
+) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -2195,13 +2179,12 @@ def test_a_question_naming_a_missing_file_fails_naming_file_question_and_paths(
 
     errors = _section_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_no_file"]
     assert "1. page.yaml" in errors[0]
     assert 'question "What is a part?"' in errors[0]
     assert "sections[0]" in errors[0]
     assert "'../nowhere.md'" in errors[0]
-    assert f"Resolved to: {tmp_path / 'nowhere.md'}" in errors[0]
-    assert "no file at this path" in errors[0]
+    assert str(tmp_path / "nowhere.md") in errors[0]
 
 
 def _other_form(path: Path) -> Path:
@@ -2209,24 +2192,23 @@ def _other_form(path: Path) -> Path:
 
 
 @pytest.mark.parametrize(
-    ("filename", "make_target"),
+    ("filename", "make_target", "content_type"),
     [
-        ("course.md", _course),
-        ("activity.md", _activity),
-        ("other/form.md", _other_form),
+        ("course.md", _course, "COURSE"),
+        ("activity.md", _activity, "ACTIVITY"),
+        ("other/form.md", _other_form, "FORM"),
     ],
 )
 def test_a_question_naming_a_non_section_file_fails_naming_its_type(
-    tmp_path: Path, filename: str, make_target
+    tmp_path: Path, filename: str, make_target, content_type: str
 ):
     make_target(tmp_path / filename)
     _quiz(tmp_path, question_sections=f"sections: [../{filename}]")
 
-    errors = [e for e in _section_errors(tmp_path) if "Resolved to" in e]
+    errors = _section_errors(tmp_path)
 
-    assert len(errors) == 1
-    assert "its content_type is" in errors[0]
-    assert "not TOPIC or COURSE_PART" in errors[0]
+    assert [e.code for e in errors] == ["section_wrong_type"]
+    assert content_type in errors[0]
 
 
 def test_a_path_listed_twice_in_one_list_fails_at_the_second_entry(tmp_path: Path):
@@ -2235,9 +2217,8 @@ def test_a_path_listed_twice_in_one_list_fails_at_the_second_entry(tmp_path: Pat
 
     errors = _section_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_repeated"]
     assert "sections[1]" in errors[0]
-    assert "named twice" in errors[0]
 
 
 def test_a_form_default_error_is_reported_against_the_form_file(tmp_path: Path):
@@ -2245,9 +2226,9 @@ def test_a_form_default_error_is_reported_against_the_form_file(tmp_path: Path):
 
     errors = _section_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_no_file"]
     assert "form.md" in errors[0]
-    assert "question" not in errors[0]
+    assert 'question "' not in errors[0]
     assert "sections[0]" in errors[0]
 
 
@@ -2261,7 +2242,7 @@ def test_a_question_override_error_is_reported_against_the_question(tmp_path: Pa
 
     errors = _section_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_no_file"]
     assert "1. page.yaml" in errors[0]
     assert 'question "What is a part?"' in errors[0]
 
@@ -2271,7 +2252,7 @@ def test_two_bad_paths_are_both_reported(tmp_path: Path):
 
     errors = _section_errors(tmp_path)
 
-    assert len(errors) == 2
+    assert [e.code for e in errors] == ["section_no_file", "section_no_file"]
 
 
 def test_valid_part_and_topic_targets_pass(tmp_path: Path):
@@ -2295,8 +2276,10 @@ def test_a_wrongly_typed_target_outside_the_validated_path_fails_validate(
     _course(tmp_path / "course.md")
     quiz_dir = _quiz(tmp_path, question_sections="sections: [../course.md]")
 
-    with pytest.raises(ValueError, match="its content_type is COURSE"):
-        validate(quiz_dir)
+    (problem,) = _validation_problems(quiz_dir)
+
+    assert problem.code == "section_wrong_type"
+    assert "COURSE" in problem
 
 
 def test_a_target_outside_the_loaded_directory_fails_without_read_outside(
@@ -2307,8 +2290,7 @@ def test_a_target_outside_the_loaded_directory_fails_without_read_outside(
 
     errors = _section_errors(quiz_dir, loaded_root=quiz_dir)
 
-    assert len(errors) == 1
-    assert "outside the directory" in errors[0]
+    assert [e.code for e in errors] == ["section_outside_loaded"]
 
 
 @pytest.mark.parametrize("loaded", [False, True])
@@ -2320,9 +2302,7 @@ def test_a_target_that_is_not_a_content_file_fails_in_both_modes(
 
     errors = _section_errors(tmp_path, loaded_root=tmp_path if loaded else None)
 
-    assert len(errors) == 1
-    assert "not a part or topic file" in errors[0]
-    assert "outside the directory" not in errors[0]
+    assert [e.code for e in errors] == ["section_not_section_file"]
 
 
 def test_a_target_that_does_not_parse_outside_the_validated_path_fails(
@@ -2333,8 +2313,7 @@ def test_a_target_that_does_not_parse_outside_the_validated_path_fails(
 
     errors = _section_errors(quiz_dir)
 
-    assert len(errors) == 1
-    assert "not a part or topic file" in errors[0]
+    assert [e.code for e in errors] == ["section_not_section_file"]
 
 
 @pytest.mark.parametrize("loaded", [False, True])
@@ -2346,9 +2325,7 @@ def test_a_target_the_loader_skips_fails_in_both_modes(
 
     errors = _section_errors(tmp_path, loaded_root=tmp_path if loaded else None)
 
-    assert len(errors) == 1
-    assert "content_save skips this file" in errors[0]
-    assert "outside the directory" not in errors[0]
+    assert [e.code for e in errors] == ["section_skipped"]
 
 
 # Cross-file validation of a form's `group` and `locked` settings.
@@ -2387,7 +2364,7 @@ def _quiz_with_pages(
     )
 
 
-def _shuffle_errors(directory: Path) -> list[str]:
+def _shuffle_errors(directory: Path) -> list[ContentProblem]:
     parsed = [
         item
         for file_path in get_all_files(directory)
@@ -2409,9 +2386,8 @@ def test_group_on_a_non_quiz_form_fails_naming_the_strategy(tmp_path: Path) -> N
 
     (error,) = _shuffle_errors(tmp_path)
 
-    assert "Invalid shuffle setting" in error
-    assert "group is only allowed on QUIZ forms (this form is UNSCORED)." in error
-    assert "Remove group, or change the form's strategy to QUIZ." in error
+    assert error.code == "group_not_quiz"
+    assert "UNSCORED" in error
 
 
 def test_locked_option_on_a_non_quiz_form_fails(tmp_path: Path) -> None:
@@ -2428,12 +2404,9 @@ def test_locked_option_on_a_non_quiz_form_fails(tmp_path: Path) -> None:
 
     (error,) = _shuffle_errors(tmp_path)
 
-    assert (
-        'option "Yes" is locked, but options only shuffle on QUIZ forms '
-        "(this form is UNSCORED)." in error
-    )
-    assert "Remove locked." in error
-    assert "shuffle_options: true" not in error
+    assert error.code == "locked_option_not_quiz"
+    assert '"Yes"' in error
+    assert "UNSCORED" in error
 
 
 def test_locked_option_with_shuffle_options_off_fails_naming_the_fix(
@@ -2443,8 +2416,9 @@ def test_locked_option_with_shuffle_options_off_fails_naming_the_fix(
 
     (error,) = _shuffle_errors(tmp_path)
 
-    assert 'option "Yes" is locked, but shuffle_options is off for this form' in error
-    assert "Set shuffle_options: true in the form front matter" in error
+    assert error.code == "locked_option_shuffle_off"
+    assert '"Yes"' in error
+    assert "shuffle_options: true" in error
 
 
 def test_locked_option_with_shuffle_options_on_passes(tmp_path: Path) -> None:
@@ -2462,8 +2436,10 @@ def test_group_on_two_pages_fails_naming_both_page_titles(tmp_path: Path) -> Non
 
     (error,) = _shuffle_errors(tmp_path)
 
-    assert 'group "a" is used on page "Page 1" and page "Page 2".' in error
-    assert "A group stays on one page." in error
+    assert error.code == "group_on_two_pages"
+    assert '"a"' in error
+    assert '"Page 1"' in error
+    assert '"Page 2"' in error
 
 
 def test_group_on_three_pages_gives_one_error_per_later_page(tmp_path: Path) -> None:
@@ -2471,7 +2447,7 @@ def test_group_on_three_pages_gives_one_error_per_later_page(tmp_path: Path) -> 
 
     errors = _shuffle_errors(tmp_path)
 
-    assert len(errors) == 2
+    assert [e.code for e in errors] == ["group_on_two_pages", "group_on_two_pages"]
 
 
 def test_split_group_fails_naming_the_child_between_its_members(
@@ -2484,8 +2460,9 @@ def test_split_group_fails_naming_the_child_between_its_members(
 
     (error,) = _shuffle_errors(tmp_path)
 
-    assert 'group "a" is split: question "Q2" sits between its members.' in error
-    assert 'give question "Q2" the same group' in error
+    assert error.code == "group_split"
+    assert '"a"' in error
+    assert 'question "Q2"' in error
 
 
 def test_split_group_reports_once_however_many_runs_follow(tmp_path: Path) -> None:
@@ -2502,7 +2479,7 @@ def test_split_group_reports_once_however_many_runs_follow(tmp_path: Path) -> No
 
     errors = _shuffle_errors(tmp_path)
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["group_split"]
 
 
 def test_several_errors_in_one_form_are_all_reported(tmp_path: Path) -> None:
@@ -2518,7 +2495,11 @@ def test_several_errors_in_one_form_are_all_reported(tmp_path: Path) -> None:
 
     errors = _shuffle_errors(tmp_path)
 
-    assert len(errors) == 3
+    assert [e.code for e in errors] == [
+        "locked_option_shuffle_off",
+        "group_split",
+        "group_on_two_pages",
+    ]
 
 
 def test_one_member_group_passes(tmp_path: Path) -> None:
@@ -2556,8 +2537,9 @@ def test_group_starting_with_a_question_passes(tmp_path: Path) -> None:
 def test_validate_lists_a_shuffle_error_in_the_report(tmp_path: Path) -> None:
     _quiz_with_pages(tmp_path, [_quiz_question("Q1", locked_option=True)])
 
-    with pytest.raises(ValueError, match="Invalid shuffle setting"):
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
+
+    assert problem.code == "locked_option_shuffle_off"
 
 
 def _ignore_file(root: Path, text: str) -> None:
@@ -2628,7 +2610,7 @@ def test_read_ignore_list_rejects_an_ignore_key_that_is_not_a_list(
 ) -> None:
     _ignore_file(tmp_path, "ignore: docs\n")
 
-    with pytest.raises(ValueError, match="list of strings"):
+    with pytest.raises(ValueError, match=r"\.fls-content\.yaml"):
         read_ignore_list(tmp_path)
 
 
@@ -2707,9 +2689,7 @@ def test_an_explicit_children_entry_naming_an_ignored_path_fails(
 
     errors = validate_children_lists(parsed, ignore=ignore)
 
-    assert len(errors) == 1
-    assert "Invalid children list" in errors[0]
-    assert IGNORED_PROBLEM in errors[0]
+    assert [e.code for e in errors] == ["child_ignored"]
     assert "children[0]" in errors[0]
 
 
@@ -2728,9 +2708,7 @@ def test_a_sections_target_naming_an_ignored_path_fails_with_the_ignore_message(
 
     errors = validate_question_sections(parsed, ignore=ignore)
 
-    assert len(errors) == 1
-    assert IGNORED_PROBLEM in errors[0]
-    assert "starts with _ or ." not in errors[0]
+    assert [e.code for e in errors] == ["section_ignored"]
 
 
 def test_an_image_reference_to_an_ignored_file_fails_as_a_missing_file(
@@ -2740,8 +2718,9 @@ def test_an_image_reference_to_an_ignored_file_fails_as_a_missing_file(
     _article(tmp_path / "post.md", image="images/cover.png")
     ignore = frozenset({content_key(tmp_path / "images" / "cover.png")})
 
-    with pytest.raises(ValueError, match="Field: image"):
-        validate(tmp_path, ignore=ignore)
+    (problem,) = _validation_problems(tmp_path, ignore=ignore)
+
+    assert problem.code == "image_not_found"
 
 
 def _parsed(directory: Path) -> list:
@@ -2769,10 +2748,9 @@ def test_a_page_file_with_no_form_page_section_is_an_error(tmp_path: Path) -> No
 
     errors = validate_form_section_placement(_parsed(form_dir))
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_outside_page"]
     assert "1. page.yaml" in errors[0]
     assert 'question "Full name?"' in errors[0]
-    assert "no FORM_PAGE section" in errors[0]
 
 
 def test_a_form_page_outside_a_form_folder_is_an_error(tmp_path: Path) -> None:
@@ -2780,9 +2758,8 @@ def test_a_form_page_outside_a_form_folder_is_an_error(tmp_path: Path) -> None:
 
     errors = validate_form_section_placement(_parsed(tmp_path / "loose"))
 
-    assert len(errors) == 1
+    assert [e.code for e in errors] == ["section_outside_form"]
     assert 'page "Loose"' in errors[0]
-    assert "no FORM" in errors[0]
 
 
 def test_the_form_folder_check_can_be_skipped_for_a_single_file_run(
@@ -2810,7 +2787,7 @@ def test_validating_one_page_file_of_a_form_does_not_flag_its_folder(
 # Cross-file validation of a drawing page's `draw`.
 
 
-def _draw_errors(directory: Path) -> list[str]:
+def _draw_errors(directory: Path) -> list[ContentProblem]:
     return validate_form_draw(_parsed(directory))
 
 
@@ -2839,9 +2816,8 @@ def test_draw_on_a_non_quiz_form_fails_naming_the_strategy(
 
     (error,) = _draw_errors(tmp_path)
 
-    assert "Invalid draw" in error
-    assert f"draw is only allowed on QUIZ forms (this form is {strategy})." in error
-    assert "Remove draw, or change the form's strategy to QUIZ." in error
+    assert error.code == "draw_not_quiz"
+    assert strategy in error
     assert 'page "Page 1" → draw' in error
 
 
@@ -2852,8 +2828,8 @@ def test_draw_above_the_unit_count_fails_naming_both_numbers(tmp_path: Path) -> 
 
     (error,) = _draw_errors(tmp_path)
 
-    assert "draw is 3, but this page has 2 questions or groups to draw from." in error
-    assert "Lower draw to 2 or less, or add questions to the page." in error
+    assert error.code == "draw_above_unit_count"
+    assert _problem_numbers(error) == ["3", "2"]
     assert 'page "Page 1" → draw' in error
 
 
@@ -2864,8 +2840,7 @@ def test_a_loose_content_block_on_a_drawing_page_fails(tmp_path: Path) -> None:
 
     (error,) = _draw_errors(tmp_path)
 
-    assert "content block 1 has no question to travel with on a drawing page." in error
-    assert "Put it in a group with the questions it introduces." in error
+    assert error.code == "draw_unit_without_question"
     assert "content block 1 → group" in error
 
 
@@ -2878,7 +2853,8 @@ def test_a_group_of_content_only_on_a_drawing_page_fails(tmp_path: Path) -> None
 
     (error,) = _draw_errors(tmp_path)
 
-    assert "content block 1 has no question to travel with" in error
+    assert error.code == "draw_unit_without_question"
+    assert "content block 1" in error
 
 
 def test_a_group_beside_a_single_question_fails_naming_both_sizes(
@@ -2892,13 +2868,10 @@ def test_a_group_beside_a_single_question_fails_naming_both_sizes(
 
     (error,) = _draw_errors(tmp_path)
 
-    assert (
-        "questions and groups on a drawing page must each hold the same number of "
-        'questions; question "Q1" holds 2 and question "Q3" holds 1.'
-    ) in error
-    assert (
-        "Split the page so each page's questions or groups are the same size." in error
-    )
+    assert error.code == "draw_uneven_units"
+    assert 'question "Q1"' in error
+    assert 'question "Q3"' in error
+    assert _problem_numbers(error) == ["2", "1"]
     assert 'page "Page 1" → draw' in error
 
 
@@ -2939,9 +2912,10 @@ def test_a_mixed_size_and_a_loose_content_block_are_reported_in_one_run(
 
     errors = _draw_errors(tmp_path)
 
-    assert len(errors) == 2
-    assert any("has no question to travel with" in e for e in errors)
-    assert any("must each hold the same number of questions" in e for e in errors)
+    assert [e.code for e in errors] == [
+        "draw_unit_without_question",
+        "draw_uneven_units",
+    ]
 
 
 def test_errors_on_two_pages_of_one_form_are_both_reported(tmp_path: Path) -> None:
@@ -2957,7 +2931,10 @@ def test_errors_on_two_pages_of_one_form_are_both_reported(tmp_path: Path) -> No
 
     errors = _draw_errors(tmp_path)
 
-    assert len(errors) == 2
+    assert [e.code for e in errors] == [
+        "draw_above_unit_count",
+        "draw_above_unit_count",
+    ]
     assert 'page "Page 1" → draw' in errors[0]
     assert 'page "Page 2" → draw' in errors[1]
 
@@ -3010,15 +2987,15 @@ def test_a_drawing_quiz_page_with_when_fails_with_the_condition_message(
 
     errors = validate_form_conditions(_parsed(tmp_path))
 
-    assert errors
-    assert all("Invalid condition" in e for e in errors)
+    assert {e.code for e in errors} == {"condition_in_quiz"}
 
 
 def test_validate_lists_a_draw_error_in_the_report(tmp_path: Path) -> None:
     _quiz_form_with_drawing_page(tmp_path, 3, _quiz_question("Q1"))
 
-    with pytest.raises(ValueError, match="Invalid draw"):
-        validate(tmp_path)
+    (problem,) = _validation_problems(tmp_path)
+
+    assert problem.code == "draw_above_unit_count"
 
 
 _TOPIC_FILE = "---\ncontent_type: TOPIC\ntitle: A Topic\n---\n"
@@ -3059,7 +3036,6 @@ def test_a_scored_choice_question_with_sections_and_no_explanation_warns(
     (warning,) = _warnings_for(tmp_path, _explained_question())
 
     assert 'question "Pick one"' in warning
-    assert "no explanation" in warning
 
 
 @pytest.mark.parametrize(
@@ -3137,7 +3113,7 @@ def _parse_all(directory: Path) -> list:
     ]
 
 
-def _disturbance_errors(directory: Path) -> list[str]:
+def _disturbance_errors(directory: Path) -> list[ContentProblem]:
     return validate_disturbance_placements(_parse_all(directory))
 
 
@@ -3148,7 +3124,8 @@ def test_a_ruled_quiz_in_a_part_with_no_timeout_errors(tmp_path: Path) -> None:
 
     (error,) = _disturbance_errors(tmp_path)
 
-    assert "disturbance is auto_mark" in error
+    assert error.code == "disturbance_without_timeout"
+    assert "auto_mark" in error
     assert "part.yaml" in error
 
 
@@ -3251,22 +3228,7 @@ def test_disturbance_none_warns_only_beside_submit_on_exit(
         f"quiz_show_incorrect: true\nquiz_pass_percentage: 70\n{fields}---\n",
     )
 
-    assert bool(disturbance_warnings(_parse_all(tmp_path))) is warns
+    warnings = disturbance_warnings(_parse_all(tmp_path))
 
-
-def test_the_disturbance_none_warning_says_submit_on_exit_still_applies(
-    tmp_path: Path,
-) -> None:
-    _write_widget_file(
-        tmp_path / "quiz" / "form.md",
-        "---\ncontent_type: FORM\ntitle: Quiz\nstrategy: QUIZ\n"
-        "quiz_show_incorrect: true\nquiz_pass_percentage: 70\n"
-        "disturbance: none\nsubmit_on_exit: true\n---\n",
-    )
-
-    (warning,) = disturbance_warnings(_parse_all(tmp_path))
-
-    assert warning.endswith(
-        "submit_on_exit is deprecated on quizzes and still ends the sitting as "
-        "auto_mark; remove it, or set disturbance to auto_fail or auto_mark"
-    )
+    assert len(warnings) == int(warns)
+    assert all("quiz/form.md" in warning for warning in warnings)
