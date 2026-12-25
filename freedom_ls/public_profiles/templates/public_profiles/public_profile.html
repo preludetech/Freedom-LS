@@ -13,19 +13,28 @@ nothing else the person wrote or uploaded.
 
 {% block content %}
     <c-page width="narrow">
-        {% if back_url %}
-            <c-back-link href="{{ back_url }}">Back to {{ display_name }}</c-back-link>
-        {% endif %}
         <div class="space-y-6">
-            <div class="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-                <div data-testid="public-profile-picture">
-                    <c-panel-avatar-chip :name="profile.public_name" name_hidden="true" size="xl" :picture_url="profile.user.profile_picture_url" fallback_icon="{{ avatar_fallback_icon }}" />
+            {% if back_url %}
+                <c-back-link href="{{ back_url }}">Back to {{ display_name }}</c-back-link>
+                <c-callout tone="info" title="Preview of your page" data-testid="preview-note">
+                    {% if profile.public_name %}
+                        This is what visitors see when your page is on. Only you can see this preview.
+                    {% else %}
+                        Only you can see this preview. Your page has no name yet. Add it in <a href="{{ personal_details_url }}">Personal details</a> before you switch your page on.
+                    {% endif %}
+                </c-callout>
+            {% endif %}
+            {% if profile.public_name or profile.user.profile_picture %}
+                <div class="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+                    <div data-testid="public-profile-picture">
+                        <c-panel-avatar-chip :name="profile.public_name" name_hidden="true" size="xl" :picture_url="profile.user.profile_picture_url" />
+                    </div>
+                    {% if profile.public_name %}
+                        <h1 class="min-w-0 wrap-break-word"
+                            data-testid="public-profile-name">{{ profile.public_name }}</h1>
+                    {% endif %}
                 </div>
-                {% if profile.public_name %}
-                    <h1 class="min-w-0 wrap-break-word"
-                        data-testid="public-profile-name">{{ profile.public_name }}</h1>
-                {% endif %}
-            </div>
+            {% endif %}
             {% if profile.open_to_work %}
                 <div data-testid="public-profile-open-to-work">
                     <c-chip>Open to work</c-chip>

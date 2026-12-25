@@ -351,6 +351,16 @@ def test_the_owner_previews_their_own_page_while_it_is_off(mock_site_context, cl
     assert _by_testid(page, "public-profile-blurb").text_content().strip() == "Mine"
     assert len(_back_links(page)) == 1
     assert _meta(page, "name", "robots") == "noindex"
+    note = _by_testid(page, "preview-note")
+    assert note.findall(".//a") == []
+    # The note is read before the profile it describes.
+    assert [
+        element.get("data-testid")
+        for element in page.xpath(
+            ".//*[@data-testid='preview-note' or @data-testid='public-profile-name']"
+        )
+    ] == ["preview-note", "public-profile-name"]
+    assert _by_testid(page, "public-profile-picture") is not None
 
 
 @pytest.mark.django_db
@@ -393,18 +403,20 @@ def test_a_user_who_may_not_use_the_section_has_no_preview(mock_site_context, cl
 
 
 @pytest.mark.django_db
-def test_the_public_page_has_no_back_link(mock_site_context, client):
+def test_the_public_page_has_no_back_link_or_preview_note(mock_site_context, client):
     SitePublicProfileConfigFactory(enabled=True)
     handle = _public_handle()
     client.force_login(handle.profile.user)
 
     response = client.get(_url(handle.handle))
 
-    assert _back_links(html.fromstring(response.content)) == []
+    page = html.fromstring(response.content)
+    assert _back_links(page) == []
+    assert _by_testid(page, "preview-note") is None
 
 
 @pytest.mark.django_db
-def test_a_preview_without_a_name_shows_no_heading_and_no_part_of_the_email(
+def test_an_empty_preview_says_what_it_is_and_draws_no_avatar(
     mock_site_context, client
 ):
     SitePublicProfileConfigFactory(enabled=True)
@@ -417,8 +429,11 @@ def test_a_preview_without_a_name_shows_no_heading_and_no_part_of_the_email(
     assert "quill" not in _own_content(page)
     assert "quill" not in page.findtext(".//title")
     assert page.find(".//main//h1") is None
-    picture = _by_testid(page, "public-profile-picture")
-    assert picture.find(".//*[@data-icon='user']") is not None
+    assert _by_testid(page, "public-profile-picture") is None
+    (link,) = _by_testid(page, "preview-note").findall(".//a")
+    assert link.get("href") == reverse(
+        "accounts:account_profile", kwargs={"path_string": "personal-details"}
+    )
 
 
 @pytest.mark.django_db
@@ -432,7 +447,7 @@ def test_a_preview_without_a_name_still_shows_the_picture(mock_site_context, cli
 
     picture = _by_testid(page, "public-profile-picture")
     assert picture.find(".//img").get("src") == user.profile_picture_url
-    assert picture.find(".//*[@data-icon='user']") is None
+    assert len(_by_testid(page, "preview-note").findall(".//a")) == 1
 
 
 @pytest.mark.django_db

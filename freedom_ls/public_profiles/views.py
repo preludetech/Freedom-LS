@@ -66,9 +66,6 @@ def preview(request: HttpRequest) -> HttpResponse:
     if not may_use_section(request):
         raise Http404
     profile = PublicProfile.objects.for_user(get_own_user(request))
-    # A visitor's page always has a name. A preview may have neither a name nor
-    # a picture, and the avatar would then be an empty circle.
-    has_picture_or_name = profile.public_name or profile.user.profile_picture
     return _render_profile(
         request,
         profile,
@@ -76,5 +73,7 @@ def preview(request: HttpRequest) -> HttpResponse:
             "accounts:account_profile",
             kwargs={"path_string": PublicProfileConfig.url_name},
         ),
-        avatar_fallback_icon="" if has_picture_or_name else "user",
+        personal_details_url=reverse(
+            "accounts:account_profile", kwargs={"path_string": "personal-details"}
+        ),
     )

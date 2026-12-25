@@ -14,8 +14,9 @@ TEMPLATES_DIR = APP_ROOT / "templates"
 PYTHON_FILES = sorted((APP_ROOT / "panels").glob("*.py"))
 DIALOGS = tuple(sorted((TEMPLATES_DIR / "public_profiles" / "modal").glob("*.html")))
 FRAMEWORK_TEMPLATES_DIR = Path(panel_framework.__file__).resolve().parent / "templates"
-# The public page is not a panel page, so its links take the brand's record-link
-# classes, which the panel rule for control links rejects.
+# The public page is not a panel page. Its record links take the brand's classes,
+# which the panel rule for control links rejects, and a link inside a sentence
+# takes no class, which the anchor rule rejects.
 NON_PANEL_TEMPLATES = ("public_profiles/public_profile.html",)
 
 RULES: dict[str, Callable[[], list[str]]] = {
@@ -24,7 +25,9 @@ RULES: dict[str, Callable[[], list[str]]] = {
         TEMPLATES_DIR, NON_PANEL_TEMPLATES
     ),
     "tables": lambda: template_rules.hand_written_tables(TEMPLATES_DIR, ()),
-    "anchors": lambda: template_rules.anchors_without_classes(TEMPLATES_DIR, ()),
+    "anchors": lambda: template_rules.anchors_without_classes(
+        TEMPLATES_DIR, NON_PANEL_TEMPLATES
+    ),
     "touch-heights": lambda: template_rules.hand_written_touch_heights(
         TEMPLATES_DIR, "button", "btn", "dropdown-menu"
     ),
