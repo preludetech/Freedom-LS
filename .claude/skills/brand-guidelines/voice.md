@@ -77,6 +77,8 @@ Name the specific problem, suggest a specific fix, in plain language. Explain an
 - A confirm dialog states what is true now and what the action changes. The person confirming
   reads the before and the after. A role confirm states the role's description and scope and
   nothing else: no paragraph of help.
+- A confirm that states more than one consequence is a lead line with the main effect, then a
+  bulleted list of the other consequences, then a verb button. A list of one item is fine there.
 - Every sentence in a confirm is true after the action. A sentence that describes the result
   matches what the action does, and no sentence promises something the change takes away.
 - A confirm addresses the person as "you" when they act on themselves: "Deactivate your
