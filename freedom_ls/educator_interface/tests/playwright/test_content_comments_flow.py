@@ -195,22 +195,16 @@ def _submit(page: Page) -> None:
     _box(page).get_by_role("button", name="Comment", exact=True).click()
 
 
-def _add_topics_to_comment_on(course: Course) -> None:
-    """A topic after "After" for each check that needs its comments to itself."""
-    topics = {
-        "Middle": f"{FILLER}\n\nThe middle.\n\n{FILLER}",
-        "Flashcard": FLASHCARD,
-        "Whole page": "Read this first.",
-        "Phone": CONTENT,
-        "Long": "word " * 500,
-        "Equation": "Before it.\n\n<c-equation>x^2 + y^2</c-equation>\n\nAfter it.",
-    }
-    for order, (title, content) in enumerate(topics.items(), start=2):
+def _add_topics(course: Course, contents: dict[str, str]) -> dict[str, Topic]:
+    """A topic after "After" for each title, so each check has its comments to
+    itself."""
+    topics: dict[str, Topic] = {}
+    for order, (title, content) in enumerate(contents.items(), start=2):
+        topics[title] = cast(Topic, TopicFactory(title=title, content=content))
         ContentCollectionItemFactory(
-            collection_object=course,
-            child_object=TopicFactory(title=title, content=content),
-            order=order,
+            collection_object=course, child_object=topics[title], order=order
         )
+    return topics
 
 
 def _comment_on_selected_text(page: Page) -> None:
@@ -465,7 +459,17 @@ def _a_comment_on_content_no_longer_available_keeps_its_words(page: Page) -> Non
 def test_an_educator_comments_and_replies_on_previewed_text(
     open_preview: Callable[[str], Page], course: Course
 ) -> None:
-    _add_topics_to_comment_on(course)
+    _add_topics(
+        course,
+        {
+            "Middle": f"{FILLER}\n\nThe middle.\n\n{FILLER}",
+            "Flashcard": FLASHCARD,
+            "Whole page": "Read this first.",
+            "Phone": CONTENT,
+            "Long": "word " * 500,
+            "Equation": "Before it.\n\n<c-equation>x^2 + y^2</c-equation>\n\nAfter it.",
+        },
+    )
     page = open_preview("Letters")
 
     with named_failures("commenting on selected text"):
@@ -496,9 +500,107 @@ def test_an_educator_comments_and_replies_on_previewed_text(
         _a_comment_on_content_no_longer_available_keeps_its_words(page)
 
 
-def test_a_saved_comment_on_a_repeated_phrase_marks_the_use_it_was_made_on(
+def _a_saved_comment_marks_the_use_of_the_phrase_it_was_made_on(page: Page) -> None:
+    page.wait_for_function("CSS.highlights.has('content-comment')")
+    assert page.evaluate(HIGHLIGHTS, "content-comment") == [
+        ["In a letter, put", "the main point first"]
+    ], "highlighted use of the phrase"
+    _close_preview(page)
+
+
+def _a_comment_whose_text_is_gone_sits_first(page: Page) -> None:
+    _preview(page, "Gone")
+
+    cards = page.get_by_test_id("content-comment")
+    expect(cards, "order of the cards").to_have_text(
+        [re.compile("Lost"), re.compile("Found")]
+    )
+    expect(
+        cards.first.get_by_text("A line edited away"), "quote of the lost text"
+    ).to_be_in_viewport()
+    page.wait_for_function(
+        "([first, second]) => first.getBoundingClientRect().bottom"
+        " <= second.getBoundingClientRect().top",
+        arg=cards.element_handles(),
+    )
+    _close_preview(page)
+
+
+def _crowding_comments_stay_in_the_column(page: Page) -> None:
+    _preview(page, "Crowded")
+    comments = page.get_by_test_id("content-comment")
+
+    comments.last.click(position={"x": 100, "y": 20})
+
+    expect(comments.last, "clicked card").to_have_attribute("data-active", "")
+    expect(comments.first, "card above it").to_have_css("top", "0px")
+    _close_preview(page)
+
+
+def _clicking_commented_text_brings_its_comment_forward(page: Page) -> None:
+    _preview(page, "Clicked")
+
+    page.locator("[data-comment-content]").get_by_text(
+        "Filler paragraph number 1.", exact=True
+    ).click(position={"x": 10, "y": 8})
+
+    active = page.locator("[data-comment][data-active]")
+    expect(active, "active cards").to_have_count(1)
+    expect(active, "active card").to_contain_text("Filler paragraph number 1.")
+    _close_preview(page)
+
+
+def _show_resolved_keeps_comments_newest_first(page: Page) -> None:
+    """Hidden resolved comments used to drift to the front of the list, so
+    showing them put an old one above newer open ones."""
+    _preview(page, "Resolved")
+    cards = page.get_by_test_id("content-comment")
+    tick = page.get_by_role("checkbox", name="Show resolved (1)")
+    newest_first = [
+        re.compile("Newest and open."),
+        re.compile("Older and open."),
+        re.compile("Oldest, handled."),
+    ]
+
+    tick.check()
+    expect(cards, "order when first shown").to_have_text(newest_first)
+
+    tick.uncheck()
+    tick.check()
+    expect(cards, "order when shown again").to_have_text(newest_first)
+
+
+def _show_resolved_stays_ticked_after_saving_a_comment(page: Page) -> None:
+    """Starts with "Show resolved" ticked."""
+    tick = page.get_by_role("checkbox", name="Show resolved (1)")
+    resolved = page.get_by_text("Oldest, handled.")
+
+    with no_console_errors(page):
+        _start_comment(page, "Say the main point first.")
+        page.keyboard.type("A new thought.")
+        _submit(page)
+
+        expect(
+            page.get_by_text("A new thought.").first, "saved comment"
+        ).to_be_visible()
+        expect(tick, "Show resolved after saving").to_be_checked()
+        expect(resolved, "resolved comment after saving").to_be_visible()
+
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            at = f"at {viewport['width']}px"
+            expect(resolved, f"resolved comment {at}").to_be_visible()
+            gap = page.evaluate(GAP_BELOW_SHOW_RESOLVED)
+            assert round(gap) == 12, f"gap below Show resolved {at}: {gap}"
+
+
+def test_saved_comments_sit_beside_their_text_and_resolved_ones_show_on_request(
     open_preview: Callable[[str], Page], course: Course
 ) -> None:
+    topics = _add_topics(
+        course,
+        {"Gone": CONTENT, "Crowded": CONTENT, "Clicked": CONTENT, "Resolved": CONTENT},
+    )
     ContentCommentFactory(
         course=course,
         anchor=Topic.objects.get(title="Letters"),
@@ -506,113 +608,106 @@ def test_a_saved_comment_on_a_repeated_phrase_marks_the_use_it_was_made_on(
         quote_prefix="Filler paragraph number 12. In a letter, put ",
         quote_suffix=" as well.",
     )
-
-    page = open_preview("Letters")
-
-    page.wait_for_function("CSS.highlights.has('content-comment')")
-    assert page.evaluate(HIGHLIGHTS, "content-comment") == [
-        ["In a letter, put", "the main point first"]
-    ]
-
-
-def test_a_comment_whose_text_is_gone_sits_first_and_shows_its_quote(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    topic = Topic.objects.get(title="Letters")
-    ContentCommentFactory(
-        course=course, anchor=topic, text="Found", quote="Say the main point"
-    )
-    ContentCommentFactory(
-        course=course, anchor=topic, text="Lost", quote="A line edited away"
-    )
-
-    page = open_preview("Letters")
-
-    cards = page.get_by_test_id("content-comment")
-    expect(cards).to_have_text([re.compile("Lost"), re.compile("Found")])
-    expect(cards.first.get_by_text("A line edited away")).to_be_in_viewport()
-    page.wait_for_function(
-        "([first, second]) => first.getBoundingClientRect().bottom"
-        " <= second.getBoundingClientRect().top",
-        arg=cards.element_handles(),
-    )
-
-
-def test_comments_crowding_the_active_one_stay_in_the_column(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    topic = Topic.objects.get(title="Letters")
+    for text, quote in (
+        ("Found", "Say the main point"),
+        ("Lost", "A line edited away"),
+    ):
+        ContentCommentFactory(
+            course=course, anchor=topics["Gone"], text=text, quote=quote
+        )
     for quote in ("Filler", "paragraph", "number 1."):
-        ContentCommentFactory(course=course, anchor=topic, text=quote, quote=quote)
-    page = open_preview("Letters")
-    comments = page.get_by_test_id("content-comment")
-
-    comments.last.click(position={"x": 100, "y": 20})
-
-    expect(comments.last).to_have_attribute("data-active", "")
-    expect(comments.first).to_have_css("top", "0px")
-
-
-def test_clicking_commented_text_brings_its_comment_forward(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    topic = Topic.objects.get(title="Letters")
+        ContentCommentFactory(
+            course=course, anchor=topics["Crowded"], text=quote, quote=quote
+        )
     for quote in ("Say the main point", "Filler paragraph number 1."):
-        ContentCommentFactory(course=course, anchor=topic, text=quote, quote=quote)
-    page = open_preview("Letters")
-
-    page.get_by_text("Filler paragraph number 1.", exact=True).first.click(
-        position={"x": 10, "y": 8}
+        ContentCommentFactory(
+            course=course, anchor=topics["Clicked"], text=quote, quote=quote
+        )
+    handled = ContentCommentFactory(
+        course=course,
+        anchor=topics["Resolved"],
+        text="Oldest, handled.",
+        status=ContentComment.Status.RESOLVED,
     )
-
-    active = page.locator("[data-comment][data-active]")
-    expect(active).to_have_count(1)
-    expect(active).to_contain_text("Filler paragraph number 1.")
-
-
-def test_escape_closes_an_empty_box_and_then_the_preview(
-    open_preview: Callable[[str], Page],
-) -> None:
+    ContentCommentStatusChangeFactory(comment=handled, note="Handled.")
+    for text in ("Older and open.", "Newest and open."):
+        ContentCommentFactory(course=course, anchor=topics["Resolved"], text=text)
     page = open_preview("Letters")
+
+    with named_failures("a repeated phrase"):
+        _a_saved_comment_marks_the_use_of_the_phrase_it_was_made_on(page)
+    with named_failures("a comment whose text is gone"):
+        _a_comment_whose_text_is_gone_sits_first(page)
+    with named_failures("crowding comments"):
+        _crowding_comments_stay_in_the_column(page)
+    with named_failures("clicking commented text"):
+        _clicking_commented_text_brings_its_comment_forward(page)
+    with named_failures("the order with resolved comments shown"):
+        _show_resolved_keeps_comments_newest_first(page)
+    with named_failures("saving with resolved comments shown"):
+        _show_resolved_stays_ticked_after_saving_a_comment(page)
+
+
+def _keep_editing(page: Page) -> None:
+    _visible(
+        page.locator("#app-modal").get_by_role("button", name="Keep editing")
+    ).click()
+
+
+def _escape_closes_an_empty_box_and_then_the_preview(page: Page) -> None:
     _start_comment(page, "the main point first")
 
     page.keyboard.press("Escape")
-    expect(_box(page)).to_be_hidden()
-    expect(page.locator("#app-modal")).to_be_visible()
+    expect(_box(page), "comment box").to_be_hidden()
+    expect(page.locator("#app-modal"), "preview").to_be_visible()
 
     page.keyboard.press("Escape")
-    expect(page.locator("#app-modal")).to_be_hidden()
+    expect(page.locator("#app-modal"), "preview").to_be_hidden()
 
 
-def test_closing_the_preview_asks_before_dropping_a_started_comment(
-    open_preview: Callable[[str], Page],
-) -> None:
-    page = open_preview("Letters")
+def _closing_asks_before_dropping_a_started_comment(page: Page) -> None:
+    """Leaves the started comment in the box."""
+    _preview(page, "Letters")
     _start_comment(page, "the main point first")
     page.keyboard.type("Half written")
 
     page.keyboard.press("Escape")
 
-    page.locator("#app-modal").get_by_role("button", name="Keep editing").locator(
-        "visible=true"
-    ).click()
-    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
-        "Half written"
+    _keep_editing(page)
+    expect(
+        _box(page).get_by_role("textbox", name="Comment"), "started comment"
+    ).to_have_value("Half written")
+
+
+def _next_asks_before_dropping_a_started_comment(page: Page, letters: Topic) -> None:
+    """Starts with a comment typed on "Letters" and not sent."""
+    guard = page.get_by_role("alertdialog", name="Discard your comment?")
+    next_link = page.locator("#app-modal").get_by_role("link", name="Next")
+
+    next_link.click()
+    guard.get_by_role("button", name="Keep editing").click()
+    expect(
+        _box(page).get_by_role("textbox", name="Comment"), "started comment"
+    ).to_have_value("Half written")
+
+    next_link.click()
+    guard.get_by_role("button", name="Discard").click()
+    expect(
+        page.get_by_role("dialog", name=re.compile("After")), "next preview"
+    ).to_be_visible()
+    assert not ContentComment.objects.filter(object_id=letters.pk).exists(), (
+        "the discarded comment was saved"
     )
+    _close_preview(page)
 
 
-def test_a_cancelled_comment_or_reply_leaves_nothing_to_discard(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
-    page = open_preview("Letters")
+def _a_cancelled_comment_or_reply_leaves_nothing_to_discard(page: Page) -> None:
+    _preview(page, "Reply")
     card = page.get_by_test_id("content-comment")
 
     def close_and_reopen() -> None:
-        page.keyboard.press("Escape")
-        expect(page.locator("#app-modal")).to_be_hidden()
-        _visible(page.get_by_role("link", name="Preview Letters")).click()
-        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
+        _close_preview(page)
+        _preview(page, "Reply")
 
     _start_comment(page, "the main point first")
     page.keyboard.type("Half written")
@@ -626,237 +721,168 @@ def test_a_cancelled_comment_or_reply_leaves_nothing_to_discard(
 
     _start_comment(page, "the main point first")
     _submit(page)
-    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_attribute(
-        "aria-invalid", "true"
-    )
+    expect(
+        _box(page).get_by_role("textbox", name="Comment"), "refused empty comment"
+    ).to_have_attribute("aria-invalid", "true")
     _box(page).get_by_role("button", name="Cancel").click()
-    close_and_reopen()
+    _close_preview(page)
 
 
-def test_comments_reordered_on_opening_leave_nothing_to_discard(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
+def _comments_reordered_on_opening_leave_nothing_to_discard(page: Page) -> None:
     """Putting the cards in the order of their text used to read as an edit, so
     closing asked to discard changes after the comment box was merely opened."""
-    topic = Topic.objects.get(title="Letters")
-    # The list arrives newest first, so opening has to swap these two.
-    for quote in ["Say the main point first", "In a letter"]:
-        ContentCommentFactory(course=course, anchor=topic, quote=quote, text=quote)
-    page = open_preview("Letters")
-    expect(page.get_by_test_id("content-comment")).to_contain_text(
-        ["Say the main point first", "In a letter"]
-    )
+    _preview(page, "Reorder")
+    expect(
+        page.get_by_test_id("content-comment"), "order of the cards"
+    ).to_contain_text(["Say the main point first", "In a letter"])
 
     _start_comment(page, "the main point first")
     _box(page).get_by_role("button", name="Cancel").click()
-    page.keyboard.press("Escape")
-
-    expect(page.locator("#app-modal")).to_be_hidden()
+    _close_preview(page)
 
 
-def test_closing_the_preview_asks_before_dropping_a_refused_reply(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
-    page = open_preview("Letters")
+def _closing_asks_before_dropping_a_refused_reply(page: Page) -> None:
+    """Ends with the reply unsent."""
+    _preview(page, "Reply")
     card = page.get_by_test_id("content-comment")
     card.get_by_role("button", name="Reply").click()
     reply = card.get_by_role("textbox", name="Reply")
     # Set from script, so the browser's own length limit does not apply.
     reply.evaluate("(field, text) => { field.value = text; }", "a" * 4001)
     card.locator("[data-reply-box] button[type=submit]").click()
-    expect(reply).to_have_attribute("aria-invalid", "true")
+    expect(reply, "refused reply").to_have_attribute("aria-invalid", "true")
 
     page.keyboard.press("Escape")
 
-    page.locator("#app-modal").get_by_role("button", name="Keep editing").locator(
-        "visible=true"
-    ).click()
-    expect(reply).to_have_value("a" * 4001)
+    _keep_editing(page)
+    expect(reply, "refused reply").to_have_value("a" * 4001)
 
 
-def test_next_asks_before_dropping_a_started_comment(
-    open_preview: Callable[[str], Page],
+def test_closing_the_preview_asks_only_while_something_is_unsent(
+    open_preview: Callable[[str], Page], course: Course
 ) -> None:
-    page = open_preview("Letters")
-    _start_comment(page, "the main point first")
-    page.keyboard.type("Half written")
-    guard = page.get_by_role("alertdialog", name="Discard your comment?")
-    next_link = page.locator("#app-modal").get_by_role("link", name="Next")
-
-    next_link.click()
-    guard.get_by_role("button", name="Keep editing").click()
-    expect(_box(page).get_by_role("textbox", name="Comment")).to_have_value(
-        "Half written"
-    )
-
-    next_link.click()
-    guard.get_by_role("button", name="Discard").click()
-    expect(page.get_by_role("dialog", name=re.compile("After"))).to_be_visible()
-    assert ContentComment.objects.count() == 0
-
-
-def test_a_resolved_comment_leaves_the_list_and_the_badge_and_shows_in_the_preview(
-    live_server: LiveServer,
-    open_preview: Callable[[str], Page],
-    course: Course,
-    educator_user: AbstractBaseUser,
-) -> None:
-    assign_site_role(cast(User, educator_user), "content_maintainer")
     letters = Topic.objects.get(title="Letters")
-    ContentCommentFactory(course=course, anchor=letters, text="Needs a clearer title.")
-    ContentCommentFactory(course=course, anchor=letters, text="Second thoughts.")
+    topics = _add_topics(course, {"Reply": CONTENT, "Reorder": CONTENT})
+    ContentCommentFactory(course=course, anchor=topics["Reply"])
+    # The list arrives newest first, so opening has to swap these two.
+    for quote in ("Say the main point first", "In a letter"):
+        ContentCommentFactory(
+            course=course, anchor=topics["Reorder"], quote=quote, text=quote
+        )
     page = open_preview("Letters")
-    page.set_viewport_size({"width": 1400, "height": 900})
-    list_url = interface_url(live_server, "org-a", "content-comments")
-    content_url = interface_url(
-        live_server, "org-a", f"courses/{course.pk}/__tabs/content"
+
+    with named_failures("Escape with an empty box"):
+        _escape_closes_an_empty_box_and_then_the_preview(page)
+    with named_failures("closing on a started comment"):
+        _closing_asks_before_dropping_a_started_comment(page)
+    with named_failures("Next on a started comment"):
+        _next_asks_before_dropping_a_started_comment(page, letters)
+    with named_failures("closing after cancelling"):
+        _a_cancelled_comment_or_reply_leaves_nothing_to_discard(page)
+    with named_failures("closing after the cards are reordered"):
+        _comments_reordered_on_opening_leave_nothing_to_discard(page)
+    with named_failures("closing on a refused reply"):
+        _closing_asks_before_dropping_a_refused_reply(page)
+
+
+def _quick_view_trigger(page: Page, comment_text: str) -> Locator:
+    """The link in the comments list that opens the quick view of the comment
+    reading `comment_text`."""
+    return _visible(
+        page.locator(
+            "div:has(> a[aria-controls='quick-view'])", has_text=comment_text
+        ).locator("a[aria-controls='quick-view']")
     )
-    badge = _visible(page.get_by_test_id("open-comments"))
+
+
+def _preview_from_the_content_tab(page: Page, content_url: str) -> Locator:
+    """Loads the Content tab, opens "Chapter One" and returns the count of open
+    comments on its topic."""
+    page.goto(content_url)
+    _visible(page.get_by_role("button", name="Chapter One", exact=True)).first.click()
+    return _visible(page.get_by_test_id("open-comments"))
+
+
+def _resolving_and_reopening_move_the_comment_and_the_badge(
+    page: Page, list_url: str, content_url: str, educator: User
+) -> None:
+    """Ends on the list, with a refused note cleared from the quick view."""
+    drawer = page.locator("#quick-view")
+    status = drawer.locator("dt:text-is('Status') + dd")
+    row = page.locator("tr", has_text="Needs a clearer title.")
 
     with no_console_errors(page):
         page.goto(list_url)
         assert_canvas_holds_only_boxes(page)
-        row = page.locator("tr", has_text="Needs a clearer title.")
-        row.get_by_text("Letters", exact=True).click()
-        drawer = page.locator("#quick-view")
-        status = drawer.locator("dt:text-is('Status') + dd")
-        expect(status).to_have_text("Open")
+        _quick_view_trigger(page, "Needs a clearer title.").click()
+        expect(status, "status in the quick view").to_have_text("Open")
         drawer.get_by_role("textbox").fill("Retitled in the new draft.")
         drawer.get_by_role("button", name="Resolve").click()
-        expect(status).to_have_text("Resolved")
-        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
-        expect(page.locator("tr", has_text="Second thoughts.")).to_have_count(1)
+        expect(status, "status after resolving").to_have_text("Resolved")
+        expect(row, "resolved comment in the open list").to_have_count(0)
+        expect(
+            page.locator("tr", has_text="Second thoughts."), "other comment"
+        ).to_have_count(1)
 
-        page.goto(content_url)
-        _visible(
-            page.get_by_role("button", name="Chapter One", exact=True)
-        ).first.click()
-        expect(badge).to_have_attribute("title", "1 open comment")
+        badge = _preview_from_the_content_tab(page, content_url)
+        expect(badge, "badge after resolving").to_have_attribute(
+            "title", "1 open comment"
+        )
 
-        _visible(page.get_by_role("link", name="Preview Letters")).click()
-        expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
-        expect(page.get_by_text("Needs a clearer title.")).to_be_hidden()
+        _preview(page, "Letters")
+        expect(
+            page.get_by_text("Needs a clearer title."), "resolved comment"
+        ).to_be_hidden()
         page.get_by_role("checkbox", name="Show resolved (1)").check()
         resolved = page.locator("[data-comment-resolved]")
-        expect(resolved).to_contain_text("Needs a clearer title.")
-        expect(resolved).to_contain_text("Retitled in the new draft.")
-        expect(resolved.locator("[data-reply-box]")).to_have_count(0)
+        expect(resolved, "resolved comment").to_contain_text("Needs a clearer title.")
+        expect(resolved, "resolve note").to_contain_text("Retitled in the new draft.")
+        expect(
+            resolved.locator("[data-reply-box]"), "reply box when resolved"
+        ).to_have_count(0)
 
         page.goto(f"{list_url}?content_comments-status=resolved")
-        page.locator("tr", has_text="Needs a clearer title.").get_by_text(
-            "Letters", exact=True
-        ).click()
+        _quick_view_trigger(page, "Needs a clearer title.").click()
         drawer.get_by_role("button", name="Reopen").click()
-        expect(status).to_have_text("Open")
-        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(0)
+        expect(status, "status after reopening").to_have_text("Open")
+        expect(row, "reopened comment in the resolved list").to_have_count(0)
 
         page.goto(list_url)
-        expect(page.locator("tr", has_text="Needs a clearer title.")).to_have_count(1)
-        page.goto(content_url)
-        _visible(
-            page.get_by_role("button", name="Chapter One", exact=True)
-        ).first.click()
-        expect(badge).to_have_attribute("title", "2 open comments")
+        expect(row, "reopened comment in the open list").to_have_count(1)
+        badge = _preview_from_the_content_tab(page, content_url)
+        expect(badge, "badge after reopening").to_have_attribute(
+            "title", "2 open comments"
+        )
 
     # Outside the console check: the browser logs the refusal's 422 as an error.
     page.goto(list_url)
-    page.locator("tr", has_text="Second thoughts.").get_by_text(
-        "Letters", exact=True
-    ).click()
-    expect(status).to_have_text("Open")
+    _quick_view_trigger(page, "Second thoughts.").click()
+    expect(status, "status in the quick view").to_have_text("Open")
     resolve_comment(
         comment=ContentComment.objects.get(text="Second thoughts."),
         note="Handled elsewhere.",
-        changed_by=cast(User, educator_user),
+        changed_by=educator,
     )
     drawer.get_by_role("textbox").fill("My note.")
     drawer.get_by_role("button", name="Resolve").click()
-    expect(drawer).to_contain_text("Someone else has already resolved this comment.")
-    expect(status).to_have_text("Resolved")
-    expect(drawer.get_by_role("textbox")).to_have_value("My note.")
-
-
-def test_show_resolved_stays_ticked_after_saving_a_comment(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    letters = Topic.objects.get(title="Letters")
-    resolved = ContentCommentFactory(
-        course=course,
-        anchor=letters,
-        text="Already handled.",
-        status=ContentComment.Status.RESOLVED,
+    expect(drawer, "refusal").to_contain_text(
+        "Someone else has already resolved this comment."
     )
-    ContentCommentStatusChangeFactory(comment=resolved, note="Handled.")
-    page = open_preview("Letters")
-
-    with no_console_errors(page):
-        tick = page.get_by_role("checkbox", name="Show resolved (1)")
-        tick.check()
-        expect(page.get_by_text("Already handled.")).to_be_visible()
-        _start_comment(page, "Say the main point first.")
-        page.keyboard.type("A new thought.")
-        _submit(page)
-
-        expect(page.get_by_text("A new thought.").first).to_be_visible()
-        expect(tick).to_be_checked()
-        expect(page.get_by_text("Already handled.")).to_be_visible()
-
-        for viewport in QA_VIEWPORTS:
-            page.set_viewport_size(viewport)
-            expect(page.get_by_text("Already handled.")).to_be_visible()
-            gap = page.evaluate(GAP_BELOW_SHOW_RESOLVED)
-            assert round(gap) == 12, (
-                f"gap below Show resolved at {viewport['width']}px: {gap}"
-            )
+    expect(status, "status after the refusal").to_have_text("Resolved")
+    expect(drawer.get_by_role("textbox"), "refused note").to_have_value("My note.")
+    drawer.get_by_role("textbox").fill("")
 
 
-def test_show_resolved_keeps_comments_on_the_whole_page_newest_first(
-    open_preview: Callable[[str], Page], course: Course
-) -> None:
-    """Hidden resolved comments used to drift to the front of the list, so
-    showing them put an old one above newer open ones."""
-    letters = Topic.objects.get(title="Letters")
-    resolved = ContentCommentFactory(
-        course=course,
-        anchor=letters,
-        text="Oldest, handled.",
-        status=ContentComment.Status.RESOLVED,
-    )
-    ContentCommentStatusChangeFactory(comment=resolved, note="Handled.")
-    for text in ("Older and open.", "Newest and open."):
-        ContentCommentFactory(course=course, anchor=letters, text=text)
-    page = open_preview("Letters")
-    cards = page.get_by_test_id("content-comment")
-    tick = page.get_by_role("checkbox", name="Show resolved (1)")
-    newest_first = [
-        re.compile("Newest and open."),
-        re.compile("Older and open."),
-        re.compile("Oldest, handled."),
-    ]
-
-    tick.check()
-    expect(cards).to_have_text(newest_first)
-
-    tick.uncheck()
-    tick.check()
-    expect(cards).to_have_text(newest_first)
-
-
-def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
-    live_server: LiveServer,
-    open_preview: Callable[[str], Page],
-    course: Course,
-    educator_user: AbstractBaseUser,
+def _open_preview_shows_the_comment_beside_its_text(
+    page: Page, list_url: str, course: Course, topic: Topic
 ) -> None:
     """The commented text is below the fold, the comment is resolved and tall
     comments on the whole page crowd the column, so it is out of view unless
     the preview opens at it. A tall one used to open with its top hidden under
     the sticky "Comments" heading."""
-    assign_site_role(cast(User, educator_user), "content_maintainer")
     resolved = ContentCommentFactory(
         course=course,
-        anchor=Topic.objects.get(title="Letters"),
+        anchor=topic,
         text="Say why as well.",
         quote="In a letter, put the main point first as well.",
         status=ContentComment.Status.RESOLVED,
@@ -864,19 +890,17 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
     ContentCommentStatusChangeFactory(comment=resolved, note="Done.")
     for _ in range(3):
         ContentCommentFactory(
-            course=course, anchor=resolved.anchor, text="A long thought.\n" * 40
+            course=course, anchor=topic, text="A long thought.\n" * 40
         )
-    page = open_preview("Letters")
-    list_url = (
-        interface_url(live_server, "org-a", "content-comments")
-        + "?content_comments-status=resolved"
-    )
+    resolved_url = f"{list_url}?content_comments-status=resolved"
     card = page.locator("[data-comment]", has_text="Say why as well.")
     drawer = page.locator("#quick-view")
+    viewport_before = page.viewport_size
+    assert viewport_before is not None
 
     def follow_open_preview() -> None:
-        page.goto(list_url)
-        page.locator("a[aria-controls='quick-view']:visible").first.click()
+        page.goto(resolved_url)
+        _quick_view_trigger(page, "Say why as well.").click()
         drawer.get_by_role("link", name="Open preview").click()
         expect(page).to_have_url(re.compile(r"/__tabs/content\?linked_comment="))
         expect(page.locator("[data-comment-list][data-placed]")).to_be_attached()
@@ -885,27 +909,31 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
         for viewport in QA_VIEWPORTS:
             page.set_viewport_size(viewport)
             follow_open_preview()
-            expect(card).to_be_in_viewport()
-            expect(card).to_be_focused()
-            expect(card).to_have_attribute("data-active", "")
+            at = f"at {viewport['width']}px"
+            expect(card, f"linked comment {at}").to_be_in_viewport()
+            expect(card, f"linked comment {at}").to_be_focused()
+            expect(card, f"linked comment {at}").to_have_attribute("data-active", "")
             expect(
-                page.get_by_role("checkbox", name="Show resolved (1)")
+                page.get_by_role("checkbox", name="Show resolved (1)"),
+                f"Show resolved {at}",
             ).to_be_checked()
             assert card.evaluate(GAP_BELOW_HEADING) >= -1, (
-                f"short comment under the heading at {viewport['width']}px"
+                f"short comment under the heading {at}"
             )
             if viewport["width"] >= 1024:
-                assert card.evaluate(OFFSET_FROM_HIGHLIGHT) < 40
+                assert card.evaluate(OFFSET_FROM_HIGHLIGHT) < 40, (
+                    f"comment away from its text {at}"
+                )
         assert page.evaluate(HIGHLIGHTS, "content-comment-active") == [
             ["", "In a letter, put the main point first as well."]
-        ]
+        ], "highlighted text of the linked comment"
 
         resolved.text = "Say why as well.\n" * 40
         resolved.save()
         for viewport in (*QA_VIEWPORTS, {"width": 1280, "height": 640}):
             page.set_viewport_size(viewport)
             follow_open_preview()
-            expect(card).to_be_focused()
+            expect(card, f"tall comment at {viewport['width']}px").to_be_focused()
             # Waits for the scroll: the card's top ends just under the heading.
             page.wait_for_function(
                 f"""() => {{
@@ -917,23 +945,19 @@ def test_open_preview_shows_the_comment_beside_its_text_on_the_content_tab(
             )
 
         page.keyboard.press("Escape")
-        expect(page.locator("#app-modal")).to_be_hidden()
+        expect(page.locator("#app-modal"), "preview").to_be_hidden()
         page.go_back()
-        expect(page).to_have_url(list_url)
+        expect(page, "back from the preview").to_have_url(resolved_url)
+
+    page.set_viewport_size(viewport_before)
 
 
-def test_leaving_a_quick_view_with_an_unsent_note_asks_first(
-    live_server: LiveServer,
-    open_preview: Callable[[str], Page],
-    course: Course,
-    educator_user: AbstractBaseUser,
+def _leaving_a_quick_view_with_an_unsent_note_asks_first(
+    page: Page, list_url: str, course: Course, topic: Topic
 ) -> None:
-    assign_site_role(cast(User, educator_user), "content_maintainer")
-    ContentCommentFactory(course=course, anchor=Topic.objects.get(title="Letters"))
-    page = open_preview("Letters")
-    list_url = interface_url(live_server, "org-a", "content-comments")
+    ContentCommentFactory(course=course, anchor=topic, text="About to be left.")
     page.goto(list_url)
-    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    _quick_view_trigger(page, "About to be left.").click()
     drawer = page.locator("#quick-view")
     drawer.get_by_role("textbox").click()
     page.keyboard.type("Half a note")
@@ -944,27 +968,27 @@ def test_leaving_a_quick_view_with_an_unsent_note_asks_first(
         dialog.dismiss()
 
     page.on("dialog", stay)
-    drawer.get_by_role("link", name="Open preview").click(no_wait_after=True)
+    with page.expect_event("dialog"):
+        drawer.get_by_role("link", name="Open preview").click(no_wait_after=True)
 
-    expect(drawer.get_by_role("textbox")).to_have_value("Half a note")
-    assert asked == ["beforeunload"]
-    expect(page).to_have_url(list_url)
+    expect(drawer.get_by_role("textbox"), "unsent note").to_have_value("Half a note")
+    assert asked == ["beforeunload"], f"dialogs raised: {asked}"
+    expect(page, "address after staying").to_have_url(list_url)
+    page.remove_listener("dialog", stay)
+    drawer.get_by_role("textbox").fill("")
+    page.keyboard.press("Escape")
+    expect(drawer, "quick view").to_be_hidden()
 
 
-def test_closing_a_quick_view_asks_only_while_a_note_is_unsent(
-    live_server: LiveServer,
-    open_preview: Callable[[str], Page],
-    course: Course,
-    educator_user: AbstractBaseUser,
+def _closing_a_quick_view_asks_only_while_a_note_is_unsent(
+    page: Page, list_url: str, course: Course, topic: Topic, educator: User
 ) -> None:
-    assign_site_role(cast(User, educator_user), "content_maintainer")
+    """Ends on the discard prompt."""
     comment = ContentCommentFactory(
-        course=course, anchor=Topic.objects.get(title="Letters")
+        course=course, anchor=topic, text="About to be closed."
     )
-    page = open_preview("Letters")
-    list_url = interface_url(live_server, "org-a", "content-comments")
     page.goto(list_url)
-    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    _quick_view_trigger(page, "About to be closed.").click()
     drawer = page.locator("#quick-view")
     prompt = drawer.locator("[data-discard-prompt]")
     box = drawer.get_by_role("textbox")
@@ -972,18 +996,57 @@ def test_closing_a_quick_view_asks_only_while_a_note_is_unsent(
     box.click()
     page.keyboard.type("Fixed in the new draft.")
     drawer.get_by_role("button", name="Resolve").click()
-    expect(drawer.get_by_role("button", name="Reopen")).to_be_visible()
-    expect(box).to_have_value("")
+    expect(
+        drawer.get_by_role("button", name="Reopen"), "resolved comment"
+    ).to_be_visible()
+    expect(box, "sent note").to_have_value("")
     page.keyboard.press("Escape")
-    expect(prompt).to_be_hidden()
-    expect(drawer).to_be_hidden()
+    expect(prompt, "discard prompt after sending").to_be_hidden()
+    expect(drawer, "quick view").to_be_hidden()
 
     page.goto(f"{list_url}?content_comments-status=resolved")
-    page.locator("a[aria-controls='quick-view']:visible").first.click()
+    _quick_view_trigger(page, "About to be closed.").click()
     box.click()
     page.keyboard.type("Not quite right.")
-    reopen_comment(comment=comment, changed_by=cast(User, educator_user), note="")
+    reopen_comment(comment=comment, changed_by=educator, note="")
     drawer.get_by_role("button", name="Reopen").click()
-    expect(drawer).to_contain_text("Someone else has already reopened this comment.")
+    expect(drawer, "refusal").to_contain_text(
+        "Someone else has already reopened this comment."
+    )
     page.keyboard.press("Escape")
-    expect(prompt).to_be_visible()
+    expect(prompt, "discard prompt on a refused note").to_be_visible()
+
+
+def test_a_content_maintainer_resolves_reopens_and_follows_a_comment(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    course: Course,
+    educator_user: AbstractBaseUser,
+) -> None:
+    educator = cast(User, educator_user)
+    assign_site_role(educator, "content_maintainer")
+    letters = Topic.objects.get(title="Letters")
+    linked = _add_topics(course, {"Linked": CONTENT})["Linked"]
+    for text in ("Needs a clearer title.", "Second thoughts."):
+        ContentCommentFactory(course=course, anchor=letters, text=text)
+    page = educator_logged_in_page
+    page.set_viewport_size({"width": 1400, "height": 900})
+    list_url = interface_url(live_server, "org-a", "content-comments")
+    content_url = interface_url(
+        live_server, "org-a", f"courses/{course.pk}/__tabs/content"
+    )
+
+    with named_failures("resolving and reopening"):
+        _resolving_and_reopening_move_the_comment_and_the_badge(
+            page, list_url, content_url, educator
+        )
+    with named_failures("following Open preview"):
+        _open_preview_shows_the_comment_beside_its_text(page, list_url, course, linked)
+    with named_failures("leaving with an unsent note"):
+        _leaving_a_quick_view_with_an_unsent_note_asks_first(
+            page, list_url, course, letters
+        )
+    with named_failures("closing a quick view"):
+        _closing_a_quick_view_asks_only_while_a_note_is_unsent(
+            page, list_url, course, letters, educator
+        )
