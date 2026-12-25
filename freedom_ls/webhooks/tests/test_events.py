@@ -17,10 +17,9 @@ from freedom_ls.webhooks.factories import (
 from freedom_ls.webhooks.models import WebhookDelivery, WebhookEvent
 
 
-# transaction=True so that on_commit hooks for webhook delivery fire under test
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 class TestFireWebhookEvent:
-    def test_raises_value_error_for_unknown_event_type(
+    def test_unknown_event_type_is_refused_and_records_nothing(
         self, mock_site_context: object
     ) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event
@@ -28,48 +27,29 @@ class TestFireWebhookEvent:
         with pytest.raises(ValueError, match=r"nonexistent\.event"):
             fire_webhook_event("nonexistent.event", {"key": "value"})
 
-    def test_creates_event_record_on_commit(self, mock_site_context: object) -> None:
-        from freedom_ls.webhooks.events import fire_webhook_event
-
         assert WebhookEvent.objects.count() == 0
 
-        fire_webhook_event("user.signed_up", {"user_id": "abc-123"})
-
-        assert WebhookEvent.objects.count() == 1
-        event = WebhookEvent.objects.first()
-        assert event is not None
-        assert event.event_type == "user.signed_up"
-        assert event.payload == {"user_id": "abc-123"}
-
-    def test_enqueues_dispatch_event_task(self, mock_site_context: object) -> None:
-        from freedom_ls.webhooks.events import fire_webhook_event
-
-        with patch("freedom_ls.webhooks.events.default_task_backend") as mock_backend:
-            fire_webhook_event("user.signed_up", {"user_id": "abc-123"})
-
-        event = WebhookEvent.objects.first()
-        assert event is not None
-        mock_backend.enqueue.assert_called_once()
-        enqueue_args = mock_backend.enqueue.call_args
-        # The first positional arg is the task, then args=[event_id, site_id]
-        assert enqueue_args.kwargs["args"] == [
-            str(event.pk),
-            mock_site_context.pk,
-        ]
-
-    def test_does_not_create_event_for_invalid_type(
+    def test_records_the_event_and_enqueues_its_dispatch(
         self, mock_site_context: object
     ) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event
 
-        with pytest.raises(ValueError, match=r"invalid\.type"):
-            fire_webhook_event("invalid.type", {"data": "test"})
-
         assert WebhookEvent.objects.count() == 0
 
+        with patch("freedom_ls.webhooks.events.default_task_backend") as mock_backend:
+            fire_webhook_event("user.signed_up", {"user_id": "abc-123"})
 
-# transaction=True so that on_commit hooks for webhook delivery fire under test
-@pytest.mark.django_db(transaction=True)
+        event = WebhookEvent.objects.get()
+        assert event.event_type == "user.signed_up"
+        assert event.payload == {"user_id": "abc-123"}
+        mock_backend.enqueue.assert_called_once()
+        assert mock_backend.enqueue.call_args.kwargs["args"] == [
+            str(event.pk),
+            mock_site_context.pk,
+        ]
+
+
+@pytest.mark.django_db
 class TestFireWebhookEventForSite:
     def test_creates_the_event_for_the_given_site_with_no_request(
         self, mock_site_context: object
@@ -98,18 +78,6 @@ class TestFireWebhookEventForSite:
 
         with pytest.raises(ValueError, match=r"nonexistent\.event"):
             fire_webhook_event_for_site("nonexistent.event", {}, mock_site_context.pk)
-
-    def test_fire_webhook_event_still_creates_nothing_outside_a_request(
-        self, mock_site_context: object
-    ) -> None:
-        from freedom_ls.tests.site_context import drop_ambient_request
-        from freedom_ls.webhooks.events import fire_webhook_event
-
-        drop_ambient_request()
-
-        fire_webhook_event("user.signed_up", {"user_id": "abc"})
-
-        assert not WebhookEvent._base_manager.exists()
 
 
 @pytest.mark.django_db
@@ -237,6 +205,7 @@ class TestDispatchEvent:
         mock_attempt.assert_called_once()
 
     def test_filters_by_site_id(self, mock_site_context: object) -> None:
+        from freedom_ls.tests.site_context import drop_ambient_request
         from freedom_ls.webhooks.events import dispatch_event
 
         # Create an endpoint for the current site
@@ -251,16 +220,21 @@ class TestDispatchEvent:
         )
         event = WebhookEventFactory(event_type="user.signed_up")
 
+        # Dispatch runs as a background task with no request, so only its own
+        # site_id filter keeps the other site's endpoint out.
+        drop_ambient_request()
+
         with patch("freedom_ls.webhooks.events.attempt_delivery") as mock_attempt:
             dispatch_event(str(event.pk), mock_site_context.pk)
 
         # Only one delivery for current site's endpoint
-        assert WebhookDelivery.objects.count() == 1
+        delivery = WebhookDelivery.objects.get()
+        assert delivery.endpoint is not None
+        assert delivery.endpoint.site_id == mock_site_context.pk
         mock_attempt.assert_called_once()
 
 
-# transaction=True so that on_commit hooks for webhook event delivery fire under test
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_signup_creates_user_signed_up_webhook_event(mock_site_context) -> None:
     """POST to the signup URL should create a WebhookEvent with type 'user.signed_up'."""
     assert WebhookEvent.objects.count() == 0
@@ -289,7 +263,7 @@ def test_signup_creates_user_signed_up_webhook_event(mock_site_context) -> None:
     assert event.site_id == mock_site_context.pk
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 class TestFireWebhookEventWithoutRequest:
     def test_explicit_site_records_the_event_with_that_site(self) -> None:
         from freedom_ls.webhooks.events import fire_webhook_event
@@ -313,26 +287,15 @@ class TestFireWebhookEventWithoutRequest:
 
 
 class TestWebhookEventTypeSamples:
-    def test_every_event_type_has_a_sample(self) -> None:
-        """Every event type in FLS_WEBHOOK_EVENT_TYPES must have a corresponding sample."""
-        event_type_keys = {et[0] for et in FLS_WEBHOOK_EVENT_TYPES}
-        sample_keys = set(WEBHOOK_EVENT_TYPE_SAMPLES.keys())
-        missing = event_type_keys - sample_keys
-        assert not missing, f"Event types missing samples: {missing}"
+    def test_event_types_and_non_empty_samples_match_one_to_one(self) -> None:
+        event_types = [code for code, _label in FLS_WEBHOOK_EVENT_TYPES]
 
-    def test_no_extra_samples_without_event_types(self) -> None:
-        """Samples should not exist for event types that are not registered."""
-        event_type_keys = {et[0] for et in FLS_WEBHOOK_EVENT_TYPES}
-        sample_keys = set(WEBHOOK_EVENT_TYPE_SAMPLES.keys())
-        extra = sample_keys - event_type_keys
-        assert not extra, f"Samples without matching event types: {extra}"
+        without_a_sample = [
+            code
+            for code in event_types
+            if not isinstance(WEBHOOK_EVENT_TYPE_SAMPLES.get(code), dict)
+            or not WEBHOOK_EVENT_TYPE_SAMPLES[code]
+        ]
 
-    @pytest.mark.parametrize(
-        ("event_type", "sample"), list(WEBHOOK_EVENT_TYPE_SAMPLES.items())
-    )
-    def test_samples_are_non_empty_dicts(
-        self, event_type: str, sample: dict[str, object]
-    ) -> None:
-        """Each sample must be a non-empty dict."""
-        assert isinstance(sample, dict), f"Sample for {event_type} is not a dict"
-        assert len(sample) > 0, f"Sample for {event_type} is empty"
+        assert without_a_sample == []
+        assert set(WEBHOOK_EVENT_TYPE_SAMPLES) - set(event_types) == set()

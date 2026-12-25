@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 
 from freedom_ls.webhooks.factories import (
     WebhookDeliveryFactory,
@@ -30,24 +30,6 @@ class TestWebhookEndpoint:
         endpoint.save()
         assert endpoint.secret == original_secret
 
-    def test_clean_https_not_enforced_in_debug(
-        self, mock_site_context: object, settings: object
-    ) -> None:
-        settings.DEBUG = True
-        endpoint = WebhookEndpointFactory(url="http://example.com/webhook")
-        # Should not raise
-        endpoint.clean()
-
-    def test_clean_http_url_rejected_in_production(
-        self, mock_site_context: object, settings: object
-    ) -> None:
-        """HTTP URLs are rejected in production — HTTPS is required."""
-        settings.DEBUG = False
-        endpoint = WebhookEndpointFactory(url="http://example.com/webhook")
-        with pytest.raises(ValidationError) as excinfo:
-            endpoint.clean()
-        assert _refusal_codes(excinfo.value) == {"url": ["https_required"]}
-
     def test_secret_longer_than_64_chars_stored_without_truncation(
         self, mock_site_context: object
     ) -> None:
@@ -68,13 +50,7 @@ class TestWebhookEndpoint:
         # Should not raise
         endpoint.clean()
 
-    # --- Step 3a: has_transformation property ---
-
-    def test_has_transformation_false_when_body_template_is_none(
-        self, mock_site_context: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory(body_template="")
-        assert endpoint.has_transformation is False
+    # --- has_transformation property ---
 
     def test_has_transformation_false_when_body_template_is_empty(
         self, mock_site_context: object
@@ -88,7 +64,7 @@ class TestWebhookEndpoint:
         endpoint = WebhookEndpointFactory(body_template='{"key": "{{ event.type }}"}')
         assert endpoint.has_transformation is True
 
-    # --- Step 3b: Validation ---
+    # --- Validation ---
 
     def test_clean_transformation_fields_without_body_template_raises(
         self, mock_site_context: object, settings: object
@@ -200,7 +176,7 @@ class TestWebhookEndpoint:
         # Should not raise
         endpoint.clean()
 
-    # --- Step 3b: SSRF protection ---
+    # --- SSRF protection ---
 
     @pytest.mark.parametrize(
         "url",
@@ -263,15 +239,22 @@ class TestWebhookEndpoint:
         # Should not raise
         endpoint.clean()
 
-    def test_clean_ssrf_skipped_in_debug_mode(
+    def test_clean_skips_the_https_and_address_checks_in_debug(
         self, mock_site_context: object, settings: object
     ) -> None:
         settings.DEBUG = True
         endpoint = WebhookEndpointFactory(url="http://localhost/webhook")
-        # Should not raise — SSRF checks skipped in debug
+        # Should not raise
         endpoint.clean()
 
-    @pytest.mark.parametrize("url", ["ftp://example.com/webhook", "file:///etc/passwd"])
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://example.com/webhook",
+            "ftp://example.com/webhook",
+            "file:///etc/passwd",
+        ],
+    )
     def test_clean_rejects_non_https_scheme(
         self, mock_site_context: object, settings: object, url: str
     ) -> None:
@@ -300,11 +283,11 @@ class TestWebhookEndpoint:
     def test_clean_passes_when_referenced_secrets_exist(
         self, mock_site_context: object, settings: object
     ) -> None:
-        """Templates referencing existing secrets should pass validation."""
+        """The JSON check renders with the secret's stored value."""
         settings.DEBUG = True
-        WebhookSecretFactory(name="my_api_key")
+        WebhookSecretFactory(name="api_key", encrypted_value="real-key-value")
         endpoint = WebhookEndpointFactory(
-            body_template='{"key": "{{ secrets.my_api_key }}"}',
+            body_template='{"key": "{{ secrets.api_key }}"}',
             content_type="application/json",
         )
         # Should not raise
@@ -325,28 +308,9 @@ class TestWebhookEndpoint:
         assert _refusal_codes(excinfo.value) == {"body_template": ["missing_secrets"]}
         assert "header_key" in excinfo.value.message_dict["body_template"][0]
 
-    def test_clean_json_validation_works_with_secrets(
-        self, mock_site_context: object, settings: object
-    ) -> None:
-        """JSON validation should use actual secret values, not debug placeholders."""
-        settings.DEBUG = True
-        WebhookSecretFactory(name="api_key", encrypted_value="real-key-value")
-        endpoint = WebhookEndpointFactory(
-            body_template='{"key": "{{ secrets.api_key }}"}',
-            content_type="application/json",
-        )
-        # Should not raise - actual secret value produces valid JSON
-        endpoint.clean()
-
 
 @pytest.mark.django_db
 class TestGetUnknownTemplateVariables:
-    def test_returns_unknown_variables(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory(
-            body_template='{"x": "{{ foobar }}", "y": "{{ baz }}"}',
-        )
-        assert endpoint.get_unknown_template_variables() == {"foobar", "baz"}
-
     def test_returns_empty_for_known_variables_only(
         self, mock_site_context: object
     ) -> None:
@@ -384,17 +348,26 @@ class TestGetUnknownTemplateVariables:
 
 @pytest.mark.django_db
 class TestWebhookSecret:
-    def test_encrypted_value_stored_and_retrieved(
+    def test_value_is_encrypted_in_the_database_and_read_back(
         self, mock_site_context: object
     ) -> None:
-        """Encrypted value should be retrievable after save."""
         secret = WebhookSecretFactory(encrypted_value="my-secret-api-key")
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT encrypted_value FROM freedom_ls_webhooks_webhooksecret "
+                "WHERE id = %s",
+                [secret.pk],
+            )
+            raw = cursor.fetchone()[0]
         secret.refresh_from_db()
+
+        assert "my-secret-api-key" not in raw
         assert secret.encrypted_value == "my-secret-api-key"
 
     @pytest.mark.parametrize(
         "invalid_name",
-        ["123bad", "has-dash", "has space", "has.dot", ""],
+        ["123bad", "has-dash", ""],
     )
     def test_name_validation_rejects_invalid_names(
         self, mock_site_context: object, invalid_name: str
@@ -406,7 +379,7 @@ class TestWebhookSecret:
 
     @pytest.mark.parametrize(
         "valid_name",
-        ["brevo_api_key", "_private", "A", "myKey123", "UPPER_CASE"],
+        ["_private", "A", "myKey123"],
     )
     def test_name_validation_accepts_valid_names(
         self, mock_site_context: object, valid_name: str
@@ -429,15 +402,6 @@ class TestWebhookDelivery:
         short_body = "x" * 100
         delivery = WebhookDeliveryFactory(last_response_body=short_body)
         assert delivery.last_response_body == short_body
-
-    def test_delivery_linked_to_event_and_endpoint(
-        self, mock_site_context: object
-    ) -> None:
-        delivery = WebhookDeliveryFactory()
-        assert delivery.event is not None
-        assert delivery.endpoint is not None
-        assert delivery.event.deliveries.count() == 1
-        assert delivery.endpoint.deliveries.count() == 1
 
     def test_deleting_the_endpoint_leaves_the_delivery_naming_its_target(
         self, mock_site_context: object

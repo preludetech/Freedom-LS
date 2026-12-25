@@ -6,29 +6,6 @@ from freedom_ls.webhooks.signing import sign_webhook
 
 
 class TestSignWebhook:
-    def test_returns_v1_prefixed_signature(self) -> None:
-        result = sign_webhook(
-            body='{"test": true}',
-            secret="my-secret",  # pragma: allowlist secret
-            webhook_id="msg_abc123",
-            timestamp=1234567890,
-        )
-        assert result.startswith("v1,")
-
-    def test_signature_is_base64_encoded(self) -> None:
-        result = sign_webhook(
-            body='{"test": true}',
-            secret="my-secret",  # pragma: allowlist secret
-            webhook_id="msg_abc123",
-            timestamp=1234567890,
-        )
-        # Extract the base64 part after "v1,"
-        b64_part = result[3:]
-        # Should decode without error
-        decoded = base64.b64decode(b64_part)
-        # SHA-256 digest is 32 bytes
-        assert len(decoded) == 32
-
     def test_known_signature(self) -> None:
         """Verify against a manually computed HMAC-SHA256 signature."""
         body = '{"user_id": "abc-123"}'

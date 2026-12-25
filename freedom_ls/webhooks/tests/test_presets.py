@@ -11,12 +11,9 @@ from freedom_ls.webhooks.rendering import render_template
 
 
 class TestGetPresetChoices:
-    def test_returns_non_empty_list(self) -> None:
-        choices = get_preset_choices()
-        assert len(choices) > 0
-
     def test_returns_list_of_slug_name_tuples(self) -> None:
         choices = get_preset_choices()
+        assert len(choices) > 0
         for slug, name in choices:
             assert isinstance(slug, str)
             assert isinstance(name, str)

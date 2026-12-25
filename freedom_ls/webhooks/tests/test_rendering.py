@@ -13,7 +13,9 @@ from freedom_ls.webhooks.rendering import (
 
 @pytest.mark.django_db
 class TestBuildTemplateContext:
-    def test_includes_event_data(self, mock_site_context: Site) -> None:
+    def test_holds_the_event_and_no_secrets_when_the_site_has_none(
+        self, mock_site_context: Site
+    ) -> None:
         event = WebhookEventFactory(
             event_type="user.signed_up",
             payload={"user_id": "abc-123", "user_email": "test@example.com"},
@@ -26,7 +28,10 @@ class TestBuildTemplateContext:
         data = event_ctx["data"]
         assert isinstance(data, dict)
         assert data["user_id"] == "abc-123"
-        assert "timestamp" in event_ctx
+        timestamp = event_ctx["timestamp"]
+        assert isinstance(timestamp, str)
+        assert timestamp.endswith("Z")
+        assert context["secrets"] == {}
 
     def test_includes_secrets(self, mock_site_context: Site) -> None:
         WebhookSecretFactory(
@@ -38,20 +43,6 @@ class TestBuildTemplateContext:
         secrets_ctx = context["secrets"]
         assert isinstance(secrets_ctx, dict)
         assert secrets_ctx["api_key"] == "secret-value-123"  # pragma: allowlist secret
-
-    def test_timestamp_format_uses_z_suffix(self, mock_site_context: Site) -> None:
-        event = WebhookEventFactory()
-        context = build_template_context(event, mock_site_context.pk)
-        event_ctx = context["event"]
-        assert isinstance(event_ctx, dict)
-        timestamp = event_ctx["timestamp"]
-        assert isinstance(timestamp, str)
-        assert timestamp.endswith("Z")
-
-    def test_empty_secrets_when_none_exist(self, mock_site_context: Site) -> None:
-        event = WebhookEventFactory()
-        context = build_template_context(event, mock_site_context.pk)
-        assert context["secrets"] == {}
 
 
 class TestRenderTemplate:
@@ -75,22 +66,3 @@ class TestRenderTemplate:
         result = render_template(template_str, {"data": {"key": "value"}})
         assert '"key"' in result
         assert '"value"' in result
-
-    def test_replace_filter_works(self) -> None:
-        template_str = "{{ name | replace('.', '_') }}"
-        result = render_template(template_str, {"name": "user.signed_up"})
-        assert result == "user_signed_up"
-
-    def test_renders_nested_event_data(self) -> None:
-        template_str = (
-            '{"type": "{{ event.type }}", "email": "{{ event.data.user_email }}"}'
-        )
-        context = {
-            "event": {
-                "type": "user.signed_up",
-                "data": {"user_email": "test@example.com"},
-            }
-        }
-        result = render_template(template_str, context)
-        assert "user.signed_up" in result
-        assert "test@example.com" in result

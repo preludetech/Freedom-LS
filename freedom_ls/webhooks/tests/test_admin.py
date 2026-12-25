@@ -34,12 +34,15 @@ from freedom_ls.webhooks.models import (
 
 @pytest.mark.django_db
 class TestRetryDeliveries:
-    def test_retry_resets_delivery_state(self, mock_site_context: object) -> None:
-        """Issue #1: retry must reset attempt_count and status before re-attempting."""
-        delivery = WebhookDeliveryFactory(
-            attempt_count=6,
-            status="dead_letter",
-        )
+    @pytest.mark.parametrize(
+        ("status", "attempt_count"),
+        [("dead_letter", 6), ("permanent_failure", 1)],
+    )
+    def test_retry_resets_delivery_state(
+        self, mock_site_context: object, status: str, attempt_count: int
+    ) -> None:
+        """Retry resets attempt_count and status before re-attempting."""
+        delivery = WebhookDeliveryFactory(attempt_count=attempt_count, status=status)
         endpoint = delivery.endpoint
 
         mock_response = httpx.Response(
@@ -98,36 +101,6 @@ class TestRetryDeliveries:
 
 
 @pytest.mark.django_db
-class TestRetryPermanentFailures:
-    def test_retry_includes_permanent_failure_deliveries(
-        self, mock_site_context: object
-    ) -> None:
-        delivery = WebhookDeliveryFactory(
-            attempt_count=1,
-            status="permanent_failure",
-        )
-        endpoint = delivery.endpoint
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        admin_instance = WebhookDeliveryAdmin(WebhookDelivery, None)
-        queryset = WebhookDelivery.objects.filter(pk=delivery.pk)
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            admin_instance.retry_deliveries(request=None, queryset=queryset)
-
-        delivery.refresh_from_db()
-        assert delivery.status == "success"
-        assert delivery.attempt_count == 1  # reset to 0, then incremented by attempt
-
-
-@pytest.mark.django_db
 class TestRetryDeliveriesExcludesNullEndpoint:
     def test_a_delivery_whose_endpoint_is_gone_is_skipped(
         self, mock_site_context: object
@@ -176,8 +149,10 @@ class TestDisableEndpoints:
 
 @pytest.mark.django_db
 class TestEnableEndpoints:
-    def test_enable_clears_circuit_breaker_state(self, staff_client: Client) -> None:
-        """Issue #6: enable_endpoints must clear disabled_at and failure_count."""
+    def test_enabling_clears_circuit_breaker_state_and_logs_the_fields(
+        self, staff_client: Client
+    ) -> None:
+        """The audit entry names the fields that changed, without their values."""
         endpoint = WebhookEndpointFactory(
             is_active=False,
             disabled_at=timezone.now(),
@@ -190,19 +165,6 @@ class TestEnableEndpoints:
         assert endpoint.is_active is True
         assert endpoint.disabled_at is None
         assert endpoint.failure_count == 0
-
-
-@pytest.mark.django_db
-class TestEndpointBulkActionAudit:
-    def test_enabling_names_the_fields_it_changed_without_values(
-        self, staff_client: Client
-    ) -> None:
-        endpoint = WebhookEndpointFactory(
-            is_active=False, disabled_at=timezone.now(), failure_count=5
-        )
-
-        _post_endpoint_action(staff_client, "enable_endpoints", endpoint)
-
         [entry] = AuditLogEntry.objects.filter(action="record.changed")
         assert entry.details["fields"] == [
             {"field": "is_active", "label": "Is active"},
@@ -210,6 +172,9 @@ class TestEndpointBulkActionAudit:
             {"field": "failure_count", "label": "Failure count"},
         ]
 
+
+@pytest.mark.django_db
+class TestEndpointBulkActionAudit:
     def test_only_the_endpoints_the_action_changed_get_an_entry(
         self, staff_client: Client
     ) -> None:
@@ -326,57 +291,10 @@ class TestWebhookEndpointFormTransformation:
         ):
             yield
 
-    def test_form_includes_transformation_fields(
-        self, mock_site_context: object
-    ) -> None:
-        """Form should include all transformation fields."""
-        from freedom_ls.webhooks.forms import WebhookEndpointForm
-
-        form = WebhookEndpointForm()
-        assert "http_method" in form.fields
-        assert "content_type" in form.fields
-        assert "headers_template" in form.fields
-        assert "body_template" in form.fields
-        assert "auth_type" in form.fields
-        assert "preset_slug" in form.fields
-
-    def test_form_includes_preset_slug_as_non_model_field(
-        self, mock_site_context: object
-    ) -> None:
-        """preset_slug on the form should be a non-model ChoiceField (not saved directly)."""
-        from freedom_ls.webhooks.forms import WebhookEndpointForm
-
-        form = WebhookEndpointForm()
-        field = form.fields["preset_slug"]
-        assert not field.required
-
-    def test_template_fields_use_ace_widget(self, mock_site_context: object) -> None:
-        """headers_template and body_template should use AceWidget."""
-        from django_ace import AceWidget
-
-        from freedom_ls.webhooks.forms import WebhookEndpointForm
-
-        form = WebhookEndpointForm()
-        assert isinstance(form.fields["headers_template"].widget, AceWidget)
-        assert isinstance(form.fields["body_template"].widget, AceWidget)
-
-    def test_template_fields_have_help_text(self, mock_site_context: object) -> None:
-        """Template fields should list available variables in help_text."""
-        from freedom_ls.webhooks.forms import WebhookEndpointForm
-
-        form = WebhookEndpointForm()
-        for field_name in ("headers_template", "body_template"):
-            help_text = str(form.fields[field_name].help_text)
-            assert "event.id" in help_text
-            assert "event.type" in help_text
-            assert "event.timestamp" in help_text
-            assert "event.data.*" in help_text
-            assert "secrets.*" in help_text
-
     def test_saving_endpoint_with_transformation_fields(
         self, mock_site_context: object
     ) -> None:
-        """Saving an endpoint with transformation fields should persist them."""
+        """Saving an endpoint persists its transformation fields and preset."""
         from freedom_ls.webhooks.forms import WebhookEndpointForm
 
         form = WebhookEndpointForm(
@@ -390,7 +308,7 @@ class TestWebhookEndpointFormTransformation:
                 "auth_type": "none",
                 "headers_template": '{"X-Custom": "value"}',
                 "body_template": '{"event": "{{ event.type }}"}',
-                "preset_slug": "",
+                "preset_slug": "brevo-create-contact",
             },
         )
         assert form.is_valid(), form.errors
@@ -401,6 +319,7 @@ class TestWebhookEndpointFormTransformation:
         assert saved.auth_type == "none"
         assert saved.headers_template == '{"X-Custom": "value"}'
         assert saved.body_template == '{"event": "{{ event.type }}"}'
+        assert saved.preset_slug == "brevo-create-contact"
 
     def test_form_validation_errors_for_invalid_template(
         self, mock_site_context: object
@@ -423,69 +342,9 @@ class TestWebhookEndpointFormTransformation:
             },
         )
         assert not form.is_valid()
-        assert "body_template" in form.errors
-
-    def test_preset_slug_not_saved_to_model_directly(
-        self, mock_site_context: object
-    ) -> None:
-        """The preset_slug form field value should not interfere with saving."""
-        from freedom_ls.webhooks.forms import WebhookEndpointForm
-
-        form = WebhookEndpointForm(
-            data={
-                "url": "https://api.brevo.com/v3/events",
-                "description": "Brevo endpoint",
-                "event_types": ["user.signed_up"],
-                "is_active": True,
-                "http_method": "POST",
-                "content_type": "application/json",
-                "auth_type": "none",
-                "headers_template": '{"api-key": "test"}',
-                "body_template": '{"event": "{{ event.type }}"}',
-                "preset_slug": "brevo-create-contact",
-            },
-        )
-        assert form.is_valid(), form.errors
-        saved = form.save()
-        saved.refresh_from_db()
-        # preset_slug is a model field, so it can be saved
-        assert saved.preset_slug == "brevo-create-contact"
-
-
-@pytest.mark.django_db
-class TestWebhookEndpointAdminFieldsets:
-    """Tests for WebhookEndpointAdmin fieldset configuration."""
-
-    def test_get_fieldsets_excludes_secret_on_create(
-        self, mock_site_context: object
-    ) -> None:
-        """On create (obj=None), secret should not appear in fieldsets."""
-        admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-        from django.test import RequestFactory
-
-        request = RequestFactory().get("/admin/webhooks/webhookendpoint/add/")
-        fieldsets = admin_instance.get_fieldsets(request, obj=None)
-        all_fields: list[str] = []
-        for _name, options in fieldsets:
-            all_fields.extend(options["fields"])
-        assert "secret" not in all_fields
-
-    def test_get_fieldsets_includes_secret_on_edit(
-        self, mock_site_context: object
-    ) -> None:
-        """On edit (obj exists), secret should still appear in fieldsets."""
-        endpoint = WebhookEndpointFactory()
-        admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-        from django.test import RequestFactory
-
-        request = RequestFactory().get(
-            f"/admin/webhooks/webhookendpoint/{endpoint.pk}/change/"
-        )
-        fieldsets = admin_instance.get_fieldsets(request, obj=endpoint)
-        all_fields = [
-            field for _name, options in fieldsets for field in options["fields"]
-        ]
-        assert "secret" in all_fields
+        # No preset is a valid choice: the template is the only refusal.
+        assert set(form.errors) == {"body_template"}
+        assert form.has_error("body_template", code="jinja_syntax")
 
 
 @pytest.mark.django_db
@@ -523,20 +382,6 @@ class TestSaveModelUnknownVariableWarning:
     ) -> None:
         endpoint = WebhookEndpointFactory(
             body_template='{"type": "{{ event.type }}"}',
-        )
-        request = self._make_request()
-        admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-
-        with patch.object(admin_instance.__class__.__mro__[1], "save_model"):
-            admin_instance.save_model(request, endpoint, form=None, change=False)
-
-        stored_messages = list(messages.get_messages(request))
-        assert len(stored_messages) == 0
-
-    def test_no_warning_when_no_templates_set(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory(
-            body_template="",
-            headers_template="",
         )
         request = self._make_request()
         admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)

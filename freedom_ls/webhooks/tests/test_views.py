@@ -38,81 +38,30 @@ def _send_test_result_url(endpoint_pk: object) -> str:
     )
 
 
-def _post_send_test(client: object, admin_user: object) -> object:
-    """Send a test event to an endpoint that accepts it, stubbing the outbound POST."""
-    endpoint = WebhookEndpointFactory(event_types=["user.signed_up"])
-    client.force_login(admin_user)
-    stubbed = httpx.Response(
-        status_code=200,
-        content=b'{"ok": true}',
-        request=httpx.Request("POST", endpoint.url),
-    )
-    with patch("freedom_ls.webhooks.delivery.httpx.request", return_value=stubbed):
-        return client.post(
-            _send_test_result_url(endpoint.pk),
-            data={"event_type": "user.signed_up"},
-        )
-
-
 @pytest.mark.django_db
 class TestSendTestFormView:
-    def test_loads_and_shows_event_types(
+    def test_renders_the_form_offering_every_event_type_in_the_admin_shell(
         self, admin_user: object, mock_site_context: object, client: object
     ) -> None:
-        """Send test form should load and display event type options."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up", "course.completed"],
-        )
+        endpoint = WebhookEndpointFactory(event_types=["user.signed_up"])
         client.force_login(admin_user)
-        response = client.get(_send_test_form_url(endpoint.pk))
-        assert response.status_code == 200
-        # Bind to the rendered context dict, not just the HTML.
-        assert response.context["endpoint"] == endpoint
-        content = response.content.decode()
-        assert "user.signed_up" in content
-        assert "course.completed" in content
 
-    def test_shows_all_available_event_types(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """Form should show all available event types, not just subscribed ones."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-        )
-        client.force_login(admin_user)
         response = client.get(_send_test_form_url(endpoint.pk))
+
         assert response.status_code == 200
-        # The context exposes all available event-type choices, not just the
-        # subscribed one. Assert against the parsed choice codes so a template
-        # rename doesn't make this test silently weaker.
+        assert response.context["endpoint"] == endpoint
+        # Every event type is offered, not only the subscribed one.
         choice_codes = [
             code for code, _ in response.context["form"].fields["event_type"].choices
         ]
         assert "course.completed" in choice_codes
         assert "registration.added" in choice_codes
         content = response.content.decode()
+        assert "user.signed_up" in content
         assert "course.completed" in content
         assert "registration.added" in content
-
-    def test_renders_inside_the_admin_shell_with_the_sidebar(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory()
-        client.force_login(admin_user)
-
-        response = client.get(_send_test_form_url(endpoint.pk))
-
         assert response.context["is_nav_sidebar_enabled"] is True
-        assert 'id="nav-sidebar"' in response.content.decode()
-
-    def test_renders_exactly_one_h1(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory()
-        client.force_login(admin_user)
-
-        response = client.get(_send_test_form_url(endpoint.pk))
-
+        assert 'id="nav-sidebar"' in content
         # The admin header already emits the page's h1; a second one in the
         # content block reads as the title printed twice. Unfold's hidden
         # shortcuts dialog carries its own h1, which is not page content.
@@ -146,33 +95,12 @@ class TestSendTestFormView:
 
 @pytest.mark.django_db
 class TestSendTestResultView:
-    def test_renders_inside_the_admin_shell_with_the_sidebar(
+    def test_sends_a_sample_event_and_shows_the_request_and_response(
         self, admin_user: object, mock_site_context: object, client: object
     ) -> None:
-        response = _post_send_test(client, admin_user)
-
-        assert response.context["is_nav_sidebar_enabled"] is True
-        assert 'id="nav-sidebar"' in response.content.decode()
-
-    def test_renders_exactly_one_h1(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        response = _post_send_test(client, admin_user)
-
-        # The admin header already emits the page's h1; a second one in the
-        # content block reads as the title printed twice. Unfold's hidden
-        # shortcuts dialog carries its own h1, which is not page content.
-        page_h1s = html.fromstring(response.content).xpath(
-            "//h1[not(ancestor::*[@x-show='shortcutsOpen'])]"
-        )
-        assert len(page_h1s) == 1
-
-    def test_creates_event_and_delivery(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """Submitting the form should create a WebhookEvent and WebhookDelivery."""
         endpoint = WebhookEndpointFactory(
             event_types=["user.signed_up"],
+            body_template="",
         )
         client.force_login(admin_user)
 
@@ -192,98 +120,31 @@ class TestSendTestResultView:
             )
 
         assert response.status_code == 200
-        assert WebhookEvent.objects.count() == 1
-        assert WebhookDelivery.objects.count() == 1
-        # The user-visible behaviour is the rendered result page bound to the
-        # delivery we just created; assert on that, not just on the DB count.
-        delivery = WebhookDelivery.objects.first()
-        assert delivery is not None
-        assert delivery.endpoint_url == endpoint.url
-        assert response.context["delivery"].pk == delivery.pk
 
-    def test_event_has_test_flag_in_payload(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """The created event should have _test: True merged into the payload."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-        )
-        client.force_login(admin_user)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            client.post(
-                _send_test_result_url(endpoint.pk),
-                data={"event_type": "user.signed_up"},
-            )
-
-        event = WebhookEvent.objects.first()
-        assert event is not None
+        event = WebhookEvent.objects.get()
+        assert event.site_id == endpoint.site_id
         assert event.payload["_test"] is True
-
-    def test_event_uses_sample_data(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """The event payload should contain sample data from WEBHOOK_EVENT_TYPE_SAMPLES."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-        )
-        client.force_login(admin_user)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            client.post(
-                _send_test_result_url(endpoint.pk),
-                data={"event_type": "user.signed_up"},
-            )
-
-        event = WebhookEvent.objects.first()
-        assert event is not None
         assert event.payload["user_id"] == "sample-uuid-1234"
         assert event.payload["user_email"] == "test@example.com"
 
-    def test_response_details_displayed(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """Result page should show response status code and body."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-        )
-        client.force_login(admin_user)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            response = client.post(
-                _send_test_result_url(endpoint.pk),
-                data={"event_type": "user.signed_up"},
-            )
+        delivery = WebhookDelivery.objects.get()
+        assert delivery.endpoint_url == endpoint.url
+        assert response.context["delivery"].pk == delivery.pk
+        assert response.context["delivery"].last_status_code == 200
 
         content = response.content.decode()
-        assert "200" in content
+        assert endpoint.url in content
+        assert "webhook-id" in content
+        assert "webhook-signature" in content
+        assert response.context["is_nav_sidebar_enabled"] is True
+        assert 'id="nav-sidebar"' in content
+        # The admin header already emits the page's h1; a second one in the
+        # content block reads as the title printed twice. Unfold's hidden
+        # shortcuts dialog carries its own h1, which is not page content.
+        page_h1s = html.fromstring(response.content).xpath(
+            "//h1[not(ancestor::*[@x-show='shortcutsOpen'])]"
+        )
+        assert len(page_h1s) == 1
 
     def test_transformed_endpoint_shows_rendered_preview(
         self, admin_user: object, mock_site_context: object, client: object
@@ -394,36 +255,6 @@ class TestSendTestResultView:
         # The masked version should appear
         assert "1234" in content
 
-    def test_non_transformed_endpoint_shows_standard_request(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """Non-transformed endpoints should show the standard request details."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-            body_template="",
-        )
-        client.force_login(admin_user)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            response = client.post(
-                _send_test_result_url(endpoint.pk),
-                data={"event_type": "user.signed_up"},
-            )
-
-        content = response.content.decode()
-        assert endpoint.url in content
-        assert "webhook-id" in content
-        assert "webhook-signature" in content
-
     def test_non_admin_cannot_access(
         self, regular_user: object, mock_site_context: object, client: object
     ) -> None:
@@ -461,33 +292,11 @@ class TestSendTestResultView:
         """Result view should only accept POST requests."""
         endpoint = WebhookEndpointFactory()
         client.force_login(admin_user)
-        response = client.get(_send_test_result_url(endpoint.pk))
+
+        with patch("freedom_ls.webhooks.delivery.httpx.request") as mock_request:
+            response = client.get(_send_test_result_url(endpoint.pk))
+
         assert response.status_code == 405
-
-    def test_event_uses_endpoint_site_id(
-        self, admin_user: object, mock_site_context: object, client: object
-    ) -> None:
-        """The created event should use the endpoint's site_id."""
-        endpoint = WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-        )
-        client.force_login(admin_user)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            client.post(
-                _send_test_result_url(endpoint.pk),
-                data={"event_type": "user.signed_up"},
-            )
-
-        event = WebhookEvent.objects.first()
-        assert event is not None
-        assert event.site_id == endpoint.site_id
+        mock_request.assert_not_called()
+        assert WebhookEvent.objects.count() == 0
+        assert WebhookDelivery.objects.count() == 0

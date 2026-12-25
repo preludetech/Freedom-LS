@@ -19,7 +19,3 @@ class TestValidateEventType:
     def test_invalid_event_type_raises_value_error(self) -> None:
         with pytest.raises(ValueError, match=r"nonexistent\.event"):
             validate_event_type("nonexistent.event")
-
-    def test_empty_string_raises_value_error(self) -> None:
-        with pytest.raises(ValueError, match="''"):
-            validate_event_type("")

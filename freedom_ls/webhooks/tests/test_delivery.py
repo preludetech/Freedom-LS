@@ -34,29 +34,6 @@ from freedom_ls.webhooks.rendering import build_template_context
 
 class TestBuildWebhookPayload:
     @pytest.mark.django_db
-    def test_returns_valid_json(self, mock_site_context: object) -> None:
-        event = WebhookEventFactory(
-            event_type="user.signed_up",
-            payload={"user_id": "abc-123"},
-        )
-        result = build_webhook_payload(event)
-        parsed = json.loads(result)
-        assert isinstance(parsed, dict)
-
-    @pytest.mark.django_db
-    def test_envelope_contains_required_fields(self, mock_site_context: object) -> None:
-        event = WebhookEventFactory(
-            event_type="user.signed_up",
-            payload={"user_id": "abc-123"},
-        )
-        result = build_webhook_payload(event)
-        parsed = json.loads(result)
-        assert "id" in parsed
-        assert "type" in parsed
-        assert "timestamp" in parsed
-        assert "data" in parsed
-
-    @pytest.mark.django_db
     def test_envelope_values(self, mock_site_context: object) -> None:
         event = WebhookEventFactory(
             event_type="course.completed",
@@ -74,48 +51,19 @@ class TestBuildWebhookPayload:
 
 class TestBuildWebhookHeaders:
     @pytest.mark.django_db
-    def test_includes_all_standard_webhook_headers(
+    def test_builds_the_standard_webhook_headers(
         self, mock_site_context: object
     ) -> None:
         endpoint = WebhookEndpointFactory()
         event = WebhookEventFactory()
         body = build_webhook_payload(event)
-        headers = build_webhook_headers(body, endpoint, event)
 
-        assert "webhook-id" in headers
-        assert "webhook-timestamp" in headers
-        assert "webhook-signature" in headers
-        assert headers["Content-Type"] == "application/json"
-
-    @pytest.mark.django_db
-    def test_webhook_id_matches_event_pk(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory()
-        event = WebhookEventFactory()
-        body = build_webhook_payload(event)
         headers = build_webhook_headers(body, endpoint, event)
 
         assert headers["webhook-id"] == str(event.pk)
-
-    @pytest.mark.django_db
-    def test_webhook_timestamp_is_integer_string(
-        self, mock_site_context: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory()
-        event = WebhookEventFactory()
-        body = build_webhook_payload(event)
-        headers = build_webhook_headers(body, endpoint, event)
-
-        # Should be parseable as int
-        int(headers["webhook-timestamp"])
-
-    @pytest.mark.django_db
-    def test_webhook_signature_starts_with_v1(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory()
-        event = WebhookEventFactory()
-        body = build_webhook_payload(event)
-        headers = build_webhook_headers(body, endpoint, event)
-
+        assert headers["webhook-timestamp"].isdigit()
         assert headers["webhook-signature"].startswith("v1,")
+        assert headers["Content-Type"] == "application/json"
 
 
 class TestCalculateNextRetry:
@@ -225,31 +173,18 @@ class TestIncrementFailureCountAndCheckBreaker:
         assert endpoint.is_active is True
         assert endpoint.disabled_at is not None
 
-    def test_trips_above_threshold(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory(failure_count=9, is_active=True)
-        _increment_failure_count_and_check_breaker(endpoint)
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 10
-        assert endpoint.is_active is True
-        assert endpoint.disabled_at is not None
-
-    def test_atomically_increments_failure_count(
-        self, mock_site_context: object
-    ) -> None:
-        """Verify F() expression is used for atomic increment."""
-        endpoint = WebhookEndpointFactory(failure_count=2, is_active=True)
-        _increment_failure_count_and_check_breaker(endpoint)
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 3
-
 
 @pytest.mark.django_db
 class TestAttemptDelivery:
-    def test_successful_delivery(self, mock_site_context: object) -> None:
-        delivery = WebhookDeliveryFactory()
-        endpoint = delivery.endpoint
-        endpoint.failure_count = 3
-        endpoint.save()
+    def test_success_records_the_response_and_resets_the_circuit_breaker(
+        self, mock_site_context: object
+    ) -> None:
+        endpoint = WebhookEndpointFactory(
+            failure_count=4,
+            disabled_at=timezone.now() - timedelta(hours=2),
+            is_active=True,
+        )
+        delivery = WebhookDeliveryFactory(endpoint=endpoint)
 
         mock_response = httpx.Response(
             status_code=200,
@@ -259,8 +194,13 @@ class TestAttemptDelivery:
 
         with patch(
             "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
+        ) as mock_request:
             attempt_delivery(delivery)
+
+        mock_request.assert_called_once()
+        assert mock_request.call_args.kwargs["method"] == "POST"
+        headers = mock_request.call_args.kwargs["headers"]
+        assert headers["Content-Type"] == "application/json"
 
         delivery.refresh_from_db()
         assert delivery.status == "success"
@@ -272,14 +212,18 @@ class TestAttemptDelivery:
         endpoint.refresh_from_db()
         assert endpoint.failure_count == 0
         assert endpoint.disabled_at is None
+        assert endpoint.is_active is True
 
-    def test_4xx_marks_permanent_failure(self, mock_site_context: object) -> None:
-        delivery = WebhookDeliveryFactory()
+    def test_4xx_fails_permanently_and_counts_against_the_endpoint(
+        self, mock_site_context: object
+    ) -> None:
+        endpoint = WebhookEndpointFactory(failure_count=4)
+        delivery = WebhookDeliveryFactory(endpoint=endpoint)
 
         mock_response = httpx.Response(
             status_code=400,
             content=b"Bad Request",
-            request=httpx.Request("POST", delivery.endpoint.url),
+            request=httpx.Request("POST", endpoint.url),
         )
 
         with patch(
@@ -292,7 +236,14 @@ class TestAttemptDelivery:
         assert delivery.attempt_count == 1
         assert delivery.last_status_code == 400
 
-    def test_429_schedules_retry(self, mock_site_context: object) -> None:
+        endpoint.refresh_from_db()
+        assert endpoint.failure_count == 5
+        assert endpoint.is_active is True
+        assert endpoint.disabled_at is not None
+
+    def test_429_schedules_a_retry_after_the_delay_the_response_names(
+        self, mock_site_context: object
+    ) -> None:
         delivery = WebhookDeliveryFactory()
 
         mock_response = httpx.Response(
@@ -310,38 +261,22 @@ class TestAttemptDelivery:
         delivery.refresh_from_db()
         assert delivery.status == "failed"
         assert delivery.attempt_count == 1
-        assert delivery.next_retry_at is not None
         assert delivery.last_status_code == 429
-
-    def test_429_uses_retry_after_header(self, mock_site_context: object) -> None:
-        delivery = WebhookDeliveryFactory()
-
-        mock_response = httpx.Response(
-            status_code=429,
-            content=b"Too Many Requests",
-            headers={"Retry-After": "120"},
-            request=httpx.Request("POST", delivery.endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            attempt_delivery(delivery)
-
-        delivery.refresh_from_db()
         now = timezone.now()
-        # Retry-After is 120 seconds
         expected_min = now + timedelta(seconds=118)
         expected_max = now + timedelta(seconds=122)
         assert expected_min <= delivery.next_retry_at <= expected_max
 
-    def test_5xx_schedules_retry(self, mock_site_context: object) -> None:
-        delivery = WebhookDeliveryFactory()
+    def test_5xx_schedules_a_retry_and_counts_against_the_endpoint(
+        self, mock_site_context: object
+    ) -> None:
+        endpoint = WebhookEndpointFactory(failure_count=4)
+        delivery = WebhookDeliveryFactory(endpoint=endpoint)
 
         mock_response = httpx.Response(
             status_code=500,
             content=b"Internal Server Error",
-            request=httpx.Request("POST", delivery.endpoint.url),
+            request=httpx.Request("POST", endpoint.url),
         )
 
         with patch(
@@ -354,8 +289,10 @@ class TestAttemptDelivery:
         assert delivery.attempt_count == 1
         assert delivery.next_retry_at is not None
 
-        delivery.endpoint.refresh_from_db()
-        assert delivery.endpoint.failure_count == 1
+        endpoint.refresh_from_db()
+        assert endpoint.failure_count == 5
+        assert endpoint.is_active is True
+        assert endpoint.disabled_at is not None
 
     def test_timeout_schedules_retry(self, mock_site_context: object) -> None:
         delivery = WebhookDeliveryFactory()
@@ -408,32 +345,6 @@ class TestAttemptDelivery:
         assert delivery.attempt_count == MAX_ATTEMPTS
         assert delivery.next_retry_at is None
 
-    def test_success_resets_endpoint_circuit_breaker_state(
-        self, mock_site_context: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory(
-            failure_count=4,
-            disabled_at=timezone.now() - timedelta(hours=2),
-            is_active=True,
-        )
-        delivery = WebhookDeliveryFactory(endpoint=endpoint)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b"OK",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            attempt_delivery(delivery)
-
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 0
-        assert endpoint.disabled_at is None
-        assert endpoint.is_active is True
-
     def test_success_does_not_reenable_user_disabled_endpoint(
         self, mock_site_context: object
     ) -> None:
@@ -461,110 +372,18 @@ class TestAttemptDelivery:
         assert endpoint.disabled_at is None
         assert endpoint.is_active is False
 
-    def test_retryable_failure_increments_failure_count(
-        self, mock_site_context: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory(failure_count=0)
-        delivery = WebhookDeliveryFactory(endpoint=endpoint)
-
-        mock_response = httpx.Response(
-            status_code=502,
-            content=b"Bad Gateway",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            attempt_delivery(delivery)
-
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 1
-
-    def test_4xx_increments_failure_count(self, mock_site_context: object) -> None:
-        """Issue #7: 4xx responses should increment failure_count on endpoint."""
-        endpoint = WebhookEndpointFactory(failure_count=4)
-        delivery = WebhookDeliveryFactory(endpoint=endpoint)
-
-        mock_response = httpx.Response(
-            status_code=400,
-            content=b"Bad Request",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            attempt_delivery(delivery)
-
-        delivery.refresh_from_db()
-        assert delivery.status == "permanent_failure"
-
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 5
-        assert endpoint.is_active is True
-        assert endpoint.disabled_at is not None
-
-    def test_retryable_failure_trips_circuit_breaker(
-        self, mock_site_context: object
-    ) -> None:
-        endpoint = WebhookEndpointFactory(failure_count=4)
-        delivery = WebhookDeliveryFactory(endpoint=endpoint)
-
-        mock_response = httpx.Response(
-            status_code=500,
-            content=b"Internal Server Error",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ):
-            attempt_delivery(delivery)
-
-        endpoint.refresh_from_db()
-        assert endpoint.failure_count == 5
-        assert endpoint.is_active is True
-        assert endpoint.disabled_at is not None
-
 
 @pytest.mark.django_db
 class TestAttemptDeliveryWithTransformation:
     """Tests for attempt_delivery with transformed endpoints."""
 
-    def test_without_transformation_works_as_before(
+    def test_sends_the_endpoints_method_content_type_and_rendered_body(
         self, mock_site_context: object
     ) -> None:
-        """Regression: endpoint without transformation uses standard delivery."""
-        delivery = WebhookDeliveryFactory()
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b'{"ok": true}',
-            request=httpx.Request("POST", delivery.endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ) as mock_request:
-            attempt_delivery(delivery)
-
-        delivery.refresh_from_db()
-        assert delivery.status == "success"
-        # Standard delivery uses POST and application/json
-        mock_request.assert_called_once()
-        call_kwargs = mock_request.call_args
-        assert call_kwargs.kwargs["method"] == "POST"
-        assert call_kwargs.kwargs["headers"]["Content-Type"] == "application/json"
-
-    def test_with_transformation_uses_rendered_body(
-        self, mock_site_context: object
-    ) -> None:
-        """Endpoint with transformation renders body_template."""
         endpoint = WebhookEndpointFactory(
             body_template='{"custom": "{{ event.type }}"}',
-            content_type="application/json",
-            http_method="POST",
+            content_type="application/xml",
+            http_method="PUT",
             auth_type="none",
         )
         event = WebhookEventFactory(event_type="user.signed_up")
@@ -573,7 +392,7 @@ class TestAttemptDeliveryWithTransformation:
         mock_response = httpx.Response(
             status_code=200,
             content=b"OK",
-            request=httpx.Request("POST", endpoint.url),
+            request=httpx.Request("PUT", endpoint.url),
         )
 
         with patch(
@@ -583,17 +402,17 @@ class TestAttemptDeliveryWithTransformation:
 
         delivery.refresh_from_db()
         assert delivery.status == "success"
-        sent_body = mock_request.call_args.kwargs["content"]
-        parsed = json.loads(sent_body)
-        assert parsed["custom"] == "user.signed_up"
+        sent = mock_request.call_args.kwargs
+        assert sent["method"] == "PUT"
+        assert sent["headers"]["Content-Type"] == "application/xml"
+        assert json.loads(sent["content"]) == {"custom": "user.signed_up"}
 
-    def test_with_transformation_uses_rendered_headers(
+    def test_rendered_headers_are_added_and_override_the_defaults(
         self, mock_site_context: object
     ) -> None:
-        """Endpoint with headers_template merges rendered headers."""
         endpoint = WebhookEndpointFactory(
             body_template="body content",
-            headers_template='{"X-Custom": "my-value"}',
+            headers_template='{"X-Custom": "my-value", "Content-Type": "text/html"}',
             content_type="text/plain",
             http_method="POST",
             auth_type="none",
@@ -614,6 +433,7 @@ class TestAttemptDeliveryWithTransformation:
 
         headers = mock_request.call_args.kwargs["headers"]
         assert headers["X-Custom"] == "my-value"
+        assert headers["Content-Type"] == "text/html"
 
     def test_body_template_render_failure_marks_delivery_failed(
         self, mock_site_context: object
@@ -682,57 +502,6 @@ class TestAttemptDeliveryWithTransformation:
         assert delivery.status == "permanent_failure"
         assert delivery.last_response_error_message != ""
 
-    def test_custom_http_method_used(self, mock_site_context: object) -> None:
-        """Custom HTTP method from endpoint is used in the request."""
-        endpoint = WebhookEndpointFactory(
-            body_template="body",
-            http_method="PUT",
-            content_type="text/plain",
-            auth_type="none",
-        )
-        event = WebhookEventFactory()
-        delivery = WebhookDeliveryFactory(endpoint=endpoint, event=event)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b"OK",
-            request=httpx.Request("PUT", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ) as mock_request:
-            attempt_delivery(delivery)
-
-        assert mock_request.call_args.kwargs["method"] == "PUT"
-
-    def test_custom_content_type_set_in_headers(
-        self, mock_site_context: object
-    ) -> None:
-        """Custom content_type from endpoint is set in headers."""
-        endpoint = WebhookEndpointFactory(
-            body_template="<xml>data</xml>",
-            http_method="POST",
-            content_type="application/xml",
-            auth_type="none",
-        )
-        event = WebhookEventFactory()
-        delivery = WebhookDeliveryFactory(endpoint=endpoint, event=event)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b"OK",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ) as mock_request:
-            attempt_delivery(delivery)
-
-        headers = mock_request.call_args.kwargs["headers"]
-        assert headers["Content-Type"] == "application/xml"
-
     def test_auth_type_signing_includes_hmac_headers(
         self, mock_site_context: object
     ) -> None:
@@ -790,35 +559,6 @@ class TestAttemptDeliveryWithTransformation:
         assert "webhook-id" not in headers
         assert "webhook-timestamp" not in headers
         assert "webhook-signature" not in headers
-
-    def test_rendered_headers_override_defaults(
-        self, mock_site_context: object
-    ) -> None:
-        """Rendered headers from headers_template override default headers."""
-        endpoint = WebhookEndpointFactory(
-            body_template="body",
-            headers_template='{"Content-Type": "text/html"}',
-            content_type="text/plain",
-            http_method="POST",
-            auth_type="none",
-        )
-        event = WebhookEventFactory()
-        delivery = WebhookDeliveryFactory(endpoint=endpoint, event=event)
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b"OK",
-            request=httpx.Request("POST", endpoint.url),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request", return_value=mock_response
-        ) as mock_request:
-            attempt_delivery(delivery)
-
-        headers = mock_request.call_args.kwargs["headers"]
-        # Rendered header overrides the default Content-Type
-        assert headers["Content-Type"] == "text/html"
 
     def test_json_content_type_with_invalid_json_body_still_proceeds(
         self, mock_site_context: object
@@ -885,73 +625,51 @@ class TestAttemptDeliveryWithTransformation:
 class TestBuildStandardRequest:
     """Tests for build_standard_request helper."""
 
-    def test_returns_post_method(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory()
-        event = WebhookEventFactory()
-        method, _body, _headers = build_standard_request(endpoint, event)
-        assert method == "POST"
-
-    def test_returns_json_content_type(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory()
-        event = WebhookEventFactory()
-        _method, _body, headers = build_standard_request(endpoint, event)
-        assert headers["Content-Type"] == "application/json"
-
-    def test_body_is_valid_json_envelope(self, mock_site_context: object) -> None:
+    def test_posts_the_json_envelope(self, mock_site_context: object) -> None:
         endpoint = WebhookEndpointFactory()
         event = WebhookEventFactory(event_type="test.event")
-        _method, body, _headers = build_standard_request(endpoint, event)
-        parsed = json.loads(body)
-        assert parsed["type"] == "test.event"
+
+        method, body, headers = build_standard_request(endpoint, event)
+
+        assert method == "POST"
+        assert headers["Content-Type"] == "application/json"
+        assert json.loads(body)["type"] == "test.event"
 
 
 @pytest.mark.django_db
 class TestBuildTransformedRequest:
     """Tests for build_transformed_request helper."""
 
-    def test_renders_body_template(self, mock_site_context: object) -> None:
+    def test_uses_the_endpoints_method_and_renders_its_body(
+        self, mock_site_context: object
+    ) -> None:
         endpoint = WebhookEndpointFactory(
             body_template='{"event": "{{ event.type }}"}',
-            http_method="POST",
+            http_method="PATCH",
             content_type="application/json",
             auth_type="none",
         )
         event = WebhookEventFactory(event_type="course.completed")
-        _method, body, _headers = build_transformed_request(endpoint, event)
-        parsed = json.loads(body)
-        assert parsed["event"] == "course.completed"
 
-    def test_uses_custom_http_method(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory(
-            body_template="body",
-            http_method="PATCH",
-            content_type="text/plain",
-            auth_type="none",
-        )
-        event = WebhookEventFactory()
-        method, _body, _headers = build_transformed_request(endpoint, event)
+        method, body, _headers = build_transformed_request(endpoint, event)
+
         assert method == "PATCH"
+        assert json.loads(body)["event"] == "course.completed"
 
-    def test_defaults_method_to_post(self, mock_site_context: object) -> None:
+    def test_unset_method_and_content_type_default_to_a_json_post(
+        self, mock_site_context: object
+    ) -> None:
         endpoint = WebhookEndpointFactory(
             body_template="body",
             http_method="",
-            content_type="text/plain",
-            auth_type="none",
-        )
-        event = WebhookEventFactory()
-        method, _body, _headers = build_transformed_request(endpoint, event)
-        assert method == "POST"
-
-    def test_defaults_content_type_to_json(self, mock_site_context: object) -> None:
-        endpoint = WebhookEndpointFactory(
-            body_template="body",
-            http_method="POST",
             content_type="",
             auth_type="none",
         )
         event = WebhookEventFactory()
-        _method, _body, headers = build_transformed_request(endpoint, event)
+
+        method, _body, headers = build_transformed_request(endpoint, event)
+
+        assert method == "POST"
         assert headers["Content-Type"] == "application/json"
 
 
@@ -1199,43 +917,3 @@ class TestSiteIsolation:
             assert "site_a_key" not in secrets_b
         finally:
             _thread_locals.request = old_request
-
-    def test_dispatch_event_only_delivers_to_own_site_endpoints(
-        self, mock_site_context: Site
-    ) -> None:
-        site_a = mock_site_context
-
-        # Endpoint for site A
-        WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-            is_active=True,
-            site=site_a,
-        )
-
-        # Endpoint for site B
-        site_b = SiteFactory(name="SiteB", domain="siteb.example.com")
-        WebhookEndpointFactory(
-            event_types=["user.signed_up"],
-            is_active=True,
-            site=site_b,
-        )
-
-        event = WebhookEventFactory(event_type="user.signed_up")
-
-        mock_response = httpx.Response(
-            status_code=200,
-            content=b"OK",
-            request=httpx.Request("POST", "https://example.com"),
-        )
-
-        with patch(
-            "freedom_ls.webhooks.delivery.httpx.request",
-            return_value=mock_response,
-        ):
-            dispatch_event(str(event.pk), site_a.pk)
-
-        # Only one delivery for site A's endpoint
-        assert WebhookDelivery.objects.count() == 1
-        delivery = WebhookDelivery.objects.first()
-        assert delivery is not None
-        assert delivery.endpoint.site_id == site_a.pk
