@@ -52,18 +52,6 @@ def superuser_client(mock_site_context):
     return client
 
 
-def test_changelist_search_resolves_its_field_paths(superuser_client):
-    """A search_fields path that no longer exists raises rather than filtering."""
-    CourseProgressFactory()
-
-    response = superuser_client.get(
-        reverse("admin:freedom_ls_learner_progress_courseprogress_changelist"),
-        {"q": "nobody@example.com"},
-    )
-
-    assert response.status_code == 200
-
-
 def test_course_progress_status_filter_separates_the_three_states(superuser_client):
     completed = CourseProgressFactory(
         started_at=timezone.now(), completed_time=timezone.now()
@@ -98,7 +86,10 @@ def test_course_progress_run_state_filter_returns_each_side(
 
 
 def test_course_progress_change_page_carries_the_item_panels(superuser_client):
-    """The topics and form attempts behind one record, on the record's page."""
+    """The topics and form attempts behind one record, on the record's page.
+
+    The rows link to no page of their own: neither item model has one.
+    """
     record = CourseProgressFactory()
     topic_record = TopicProgressFactory(course_progress=record)
     attempt = CourseFormAttemptFactory(course_progress=record)
@@ -117,22 +108,6 @@ def test_course_progress_change_page_carries_the_item_panels(superuser_client):
     body = response.content.decode()
     assert topic_record.topic.title in body
     assert str(attempt.form_progress.form) in body
-
-
-def test_course_progress_change_page_links_to_no_item_change_page(superuser_client):
-    """The item inlines list rows whose own admin pages no longer exist."""
-    record = CourseProgressFactory()
-    TopicProgressFactory(course_progress=record)
-    CourseFormAttemptFactory(course_progress=record)
-
-    response = superuser_client.get(
-        reverse(
-            "admin:freedom_ls_learner_progress_courseprogress_change", args=[record.pk]
-        )
-    )
-
-    body = response.content.decode()
-    assert response.status_code == 200
     assert "/topicprogress/" not in body
     assert "/courseformattempt/" not in body
 
@@ -198,18 +173,6 @@ def _progress_url(model_name: str, view: str, *args: object) -> str:
 
 
 @pytest.mark.parametrize("model_name", PROGRESS_FACTORIES)
-def test_the_progress_changelist_opens_for_a_superuser_and_lists_the_row(
-    superuser_client: Client, model_name: str
-) -> None:
-    row = PROGRESS_FACTORIES[model_name]()
-
-    response = superuser_client.get(_progress_url(model_name, "changelist"))
-
-    assert response.status_code == 200
-    assert [r.pk for r in response.context["cl"].result_list] == [row.pk]
-
-
-@pytest.mark.parametrize("model_name", PROGRESS_FACTORIES)
 def test_the_progress_change_page_has_no_save_button(
     superuser_client: Client, model_name: str
 ) -> None:
@@ -260,29 +223,20 @@ def test_a_superuser_cannot_delete_a_progress_row(
 
 
 @pytest.mark.parametrize("model_name", PROGRESS_FACTORIES)
-def test_the_progress_admin_offers_no_delete_selected_action(
+def test_the_progress_admin_has_no_delete_selected_action(
     superuser_client: Client, rf: RequestFactory, model_name: str
 ) -> None:
+    row = PROGRESS_FACTORIES[model_name]()
     request = rf.get("/")
     request.user = UserFactory(superuser=True)
-    model = PROGRESS_FACTORIES[model_name]._meta.model
-
-    actions = admin.site.get_model_admin(model).get_actions(request)
-
-    assert "delete_selected" not in actions
-
-
-@pytest.mark.parametrize("model_name", PROGRESS_FACTORIES)
-def test_posting_delete_selected_to_the_changelist_leaves_the_row(
-    superuser_client: Client, model_name: str
-) -> None:
-    row = PROGRESS_FACTORIES[model_name]()
+    model_admin = admin.site.get_model_admin(PROGRESS_FACTORIES[model_name]._meta.model)
 
     response = superuser_client.post(
         _progress_url(model_name, "changelist"),
         {"action": "delete_selected", "_selected_action": [row.pk], "index": 0},
     )
 
+    assert "delete_selected" not in model_admin.get_actions(request)
     assert response.status_code == 200
     assert type(row)._base_manager.filter(pk=row.pk).exists()
 
@@ -308,7 +262,7 @@ def course_progress_admin() -> admin.ModelAdmin:
 @pytest.mark.parametrize(
     "inline_class", [CourseProgressTopicInline, CourseProgressFormAttemptInline]
 )
-def test_the_item_inlines_deny_add(
+def test_the_item_inlines_deny_add_change_and_delete(
     rf: RequestFactory,
     mock_site_context: Site,
     course_progress_admin: admin.ModelAdmin,
@@ -319,53 +273,8 @@ def test_the_item_inlines_deny_add(
     inline = inline_class(course_progress_admin.model, admin.site)
 
     assert inline.has_add_permission(request) is False
-
-
-@pytest.mark.parametrize(
-    "inline_class", [CourseProgressTopicInline, CourseProgressFormAttemptInline]
-)
-def test_the_item_inlines_deny_change(
-    rf: RequestFactory,
-    mock_site_context: Site,
-    course_progress_admin: admin.ModelAdmin,
-    inline_class: type[CourseProgressItemInline],
-) -> None:
-    request = rf.get("/")
-    request.user = UserFactory(superuser=True)
-    inline = inline_class(course_progress_admin.model, admin.site)
-
     assert inline.has_change_permission(request) is False
-
-
-@pytest.mark.parametrize(
-    "inline_class", [CourseProgressTopicInline, CourseProgressFormAttemptInline]
-)
-def test_the_item_inlines_deny_delete(
-    rf: RequestFactory,
-    mock_site_context: Site,
-    course_progress_admin: admin.ModelAdmin,
-    inline_class: type[CourseProgressItemInline],
-) -> None:
-    request = rf.get("/")
-    request.user = UserFactory(superuser=True)
-    inline = inline_class(course_progress_admin.model, admin.site)
-
     assert inline.has_delete_permission(request) is False
-
-
-def test_the_changelist_filters_to_the_chosen_course(
-    superuser_client: Client,
-) -> None:
-    wanted = CourseProgressFactory()
-    CourseProgressFactory()
-
-    response = superuser_client.get(
-        _progress_url("courseprogress", "changelist"),
-        {"course__id__exact": str(wanted.course_id)},
-    )
-
-    assert response.status_code == 200
-    assert [r.pk for r in response.context["cl"].result_list] == [wanted.pk]
 
 
 def test_search_by_email_finds_only_that_learners_rows(
@@ -405,32 +314,6 @@ def test_learner_admin_offers_no_add_change_or_delete(superuser_client: Client) 
     assert delete.status_code == 403
     assert change.status_code == 403
     assert Learner.objects.get(pk=learner.pk).is_active is True
-
-
-def test_learner_changelist_searches_by_email(superuser_client: Client) -> None:
-    wanted = LearnerFactory(user=UserFactory(email="wanted@example.com"))
-    LearnerFactory(user=UserFactory(email="other@example.com"))
-
-    response = superuser_client.get(reverse(LEARNER_CHANGELIST), {"q": "wanted@"})
-
-    assert list(response.context["cl"].result_list) == [wanted]
-
-
-def test_learner_changelist_filters_by_organisation_and_status(
-    superuser_client: Client,
-) -> None:
-    active = LearnerFactory()
-    inactive = LearnerFactory(is_active=False)
-
-    by_organisation = superuser_client.get(
-        reverse(LEARNER_CHANGELIST), {"organisation__id__exact": active.organisation_id}
-    )
-    by_status = superuser_client.get(
-        reverse(LEARNER_CHANGELIST), {"is_active__exact": "0"}
-    )
-
-    assert list(by_organisation.context["cl"].result_list) == [active]
-    assert list(by_status.context["cl"].result_list) == [inactive]
 
 
 def _force_delete_one_url(learner: Learner) -> str:

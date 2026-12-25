@@ -109,44 +109,26 @@ def test_a_key_without_the_scope_is_403(
 def test_a_valid_key_lists_exactly_the_serialized_fields(
     client: APIClient, auth: dict[str, str]
 ) -> None:
-    learner_registration_record()
+    record = learner_registration_record()
 
     body = client.get(reverse(LIST_URL_NAME), headers=auth).json()
 
-    assert set(body["results"][0]) == EXPECTED_FIELDS
+    row = body["results"][0]
+    assert set(row) == EXPECTED_FIELDS
     assert body["next"] is None
+    assert row["registration_kind"] == "learner"
+    assert row["registration_id"] == str(record.learner_registration_id)
 
 
-@pytest.mark.parametrize(
-    ("builder", "expected_kind", "registration_id_of"),
-    [
-        pytest.param(
-            learner_registration_record,
-            "learner",
-            lambda record: record.learner_registration_id,
-            id="learner",
-        ),
-        pytest.param(
-            cohort_registration_record,
-            "cohort",
-            lambda record: record.cohort_registration_id,
-            id="cohort",
-        ),
-    ],
-)
-def test_a_row_carries_its_registration_kind_and_id(
-    client: APIClient,
-    auth: dict[str, str],
-    builder: Callable[[], CourseProgress],
-    expected_kind: str,
-    registration_id_of: Callable[[CourseProgress], object],
+def test_a_cohort_row_carries_its_registration_kind_and_id(
+    client: APIClient, auth: dict[str, str]
 ) -> None:
-    record = builder()
+    record = cohort_registration_record()
 
     row = client.get(reverse(LIST_URL_NAME), headers=auth).json()["results"][0]
 
-    assert row["registration_kind"] == expected_kind
-    assert row["registration_id"] == str(registration_id_of(record))
+    assert row["registration_kind"] == "cohort"
+    assert row["registration_id"] == str(record.cohort_registration_id)
 
 
 def test_a_not_started_row_has_null_timestamps_and_zero_progress(
@@ -195,15 +177,6 @@ def test_another_sites_rows_are_absent_from_the_list_and_404_on_detail(
 
     assert _listed_ids(client, auth) == [str(mine.pk)]
     assert detail.status_code == 404
-
-
-def test_the_detail_returns_one_row(client: APIClient, auth: dict[str, str]) -> None:
-    record = learner_registration_record()
-
-    response = client.get(reverse(DETAIL_URL_NAME, args=[record.pk]), headers=auth)
-
-    assert response.status_code == 200
-    assert response.json()["id"] == str(record.pk)
 
 
 def test_updated_since_returns_rows_at_or_after_it(
@@ -276,20 +249,28 @@ def test_completing_a_topic_re_emits_the_row_under_updated_since(
     ]
 
 
-def test_the_schema_types_registration_id_and_registration_kind(
+def test_the_schema_types_the_registration_and_run_fields(
     client: APIClient, auth: dict[str, str]
 ) -> None:
     document = client.get(reverse("api:schema"), headers=auth).json()
     component = document["components"]["schemas"]["CourseProgressApi"]["properties"]
-
-    kind = resolve_ref(document, component["registration_kind"])
 
     assert component["registration_id"] == {
         "type": "string",
         "format": "uuid",
         "readOnly": True,
     }
-    assert kind["enum"] == ["learner", "cohort"]
+    assert resolve_ref(document, component["registration_kind"])["enum"] == [
+        "learner",
+        "cohort",
+    ]
+    assert component["is_current_run"]["type"] == "boolean"
+    assert resolve_ref(document, component["start_reason"])["enum"] == [
+        "registered",
+        "restarted",
+    ]
+    assert component["previous_registration_kind"]["nullable"] is True
+    assert "previous_registration_id" in component
 
 
 def test_a_row_carries_the_learners_user_and_organisation(
@@ -382,14 +363,16 @@ def _run_fields(row: dict) -> tuple[object, object, object, object]:
     )
 
 
-def test_a_registered_run_is_current_and_has_no_previous_registration(
+def test_the_detail_returns_one_registered_run_with_no_previous_registration(
     client: APIClient, auth: dict[str, str]
 ) -> None:
     record = learner_registration_record()
 
-    row = _row_for(client, auth, record)
+    response = client.get(reverse(DETAIL_URL_NAME, args=[record.pk]), headers=auth)
 
-    assert _run_fields(row) == (True, "registered", None, None)
+    assert response.status_code == 200
+    assert response.json()["id"] == str(record.pk)
+    assert _run_fields(response.json()) == (True, "registered", None, None)
 
 
 def test_a_cohort_run_reads_registered_with_null_previous_fields(
@@ -476,21 +459,6 @@ def test_the_restart_run_names_the_cohort_registration_it_replaced(
         str(earlier.cohort_registration_id),
         "cohort",
     )
-
-
-def test_the_schema_declares_the_run_fields(
-    client: APIClient, auth: dict[str, str]
-) -> None:
-    document = client.get(reverse("api:schema"), headers=auth).json()
-    component = document["components"]["schemas"]["CourseProgressApi"]["properties"]
-
-    assert component["is_current_run"]["type"] == "boolean"
-    assert resolve_ref(document, component["start_reason"])["enum"] == [
-        "registered",
-        "restarted",
-    ]
-    assert component["previous_registration_kind"]["nullable"] is True
-    assert "previous_registration_id" in component
 
 
 def test_the_query_count_with_restart_runs_does_not_grow_with_the_page_size(

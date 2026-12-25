@@ -63,7 +63,7 @@ def _write_course(course_dir: Path, *, reference: bool) -> None:
 
 
 @pytest.mark.django_db
-def test_the_moved_parts_topics_no_longer_count_towards_course_progress(
+def test_moving_a_part_to_reference_takes_its_topics_out_of_course_progress(
     site: Site, mock_site_context: Site
 ) -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -71,11 +71,8 @@ def test_the_moved_parts_topics_no_longer_count_towards_course_progress(
         _write_course(course_dir, reference=False)
         save_content_to_db(course_dir, site.name)
         course = Course.objects.get(pk=_COURSE_UUID)
-        intro_item = next(
-            item
-            for item in course.viewable_collection_items()
-            if item.child.title == "Intro"
-        )
+        intro_item = _intro_item(course)
+        record = _record_with_intro_done(course)
         assert calculate_course_progress_percentage(course, {intro_item.id}) == 50
 
         _write_course(course_dir, reference=True)
@@ -83,6 +80,8 @@ def test_the_moved_parts_topics_no_longer_count_towards_course_progress(
 
     reloaded = Course.objects.get(pk=_COURSE_UUID)
     assert calculate_course_progress_percentage(reloaded, {intro_item.id}) == 100
+    record.refresh_from_db()
+    assert record.progress_percentage == 100
 
 
 def _intro_item(course: Course) -> ContentCollectionItem:
@@ -105,23 +104,6 @@ def _record_with_intro_done(course: Course) -> CourseProgress:
     )
     CourseProgress.objects.filter(pk=record.pk).update(progress_percentage=50)
     return record
-
-
-@pytest.mark.django_db
-def test_moving_a_part_to_reference_recalculates_the_stored_course_progress(
-    site: Site, mock_site_context: Site
-) -> None:
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "course"
-        _write_course(course_dir, reference=False)
-        save_content_to_db(course_dir, site.name)
-        record = _record_with_intro_done(Course.objects.get(pk=_COURSE_UUID))
-
-        _write_course(course_dir, reference=True)
-        save_content_to_db(course_dir, site.name)
-
-    record.refresh_from_db()
-    assert record.progress_percentage == 100
 
 
 @pytest.mark.django_db

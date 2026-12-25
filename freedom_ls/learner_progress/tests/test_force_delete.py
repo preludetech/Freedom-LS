@@ -96,7 +96,7 @@ def _plan(user: User, request: HttpRequest) -> ForceDeletePlan:
     )
 
 
-def test_plan_counts_each_model_once(
+def test_plan_counts_each_model_once_and_can_run_when_every_row_is_allowed(
     mock_site_context: Site, request_for: HttpRequest
 ) -> None:
     user: User = UserFactory()
@@ -107,16 +107,6 @@ def test_plan_counts_each_model_once(
 
     assert plan.counts()["users"] == 1
     assert plan.counts()["legal consents"] == 2
-
-
-def test_plan_can_run_for_a_user_whose_rows_are_all_allowed(
-    mock_site_context: Site, request_for: HttpRequest
-) -> None:
-    user: User = UserFactory()
-    LegalConsentFactory(user=user)
-
-    plan = _plan(user, request_for)
-
     assert plan.can_run is True
     assert plan.blocking_models == ()
 
@@ -367,12 +357,19 @@ def test_plan_leaves_auto_created_join_rows_out_of_counts_and_listing(
     assert not through.objects.exists()
 
 
-def test_force_delete_leaves_no_row_pointing_at_the_user(
-    loaded_user: LoadedUser, request_for: HttpRequest, actor: User
+def test_force_delete_of_a_loaded_user_removes_every_row_and_file_and_logs_it(
+    loaded_user: LoadedUser,
+    request_for: HttpRequest,
+    actor: User,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     user_pk = loaded_user.user.pk
+    answer_storage = loaded_user.answer_file.file.storage
+    answer_name = loaded_user.answer_file.file.name
+    picture_storage = loaded_user.user.profile_picture.storage
 
-    _delete(loaded_user, request_for, actor)
+    with django_capture_on_commit_callbacks(execute=True):
+        _delete(loaded_user, request_for, actor)
 
     assert _models_still_referencing(user_pk) == []
     assert not Learner._base_manager.filter(user_id=user_pk).exists()
@@ -382,30 +379,8 @@ def test_force_delete_leaves_no_row_pointing_at_the_user(
     assert not FormProgress._base_manager.filter(
         pk=loaded_user.standalone_form_progress.pk
     ).exists()
-
-
-def test_force_delete_removes_the_answer_file_and_profile_picture_on_commit(
-    loaded_user: LoadedUser,
-    request_for: HttpRequest,
-    actor: User,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
-) -> None:
-    answer_storage = loaded_user.answer_file.file.storage
-    answer_name = loaded_user.answer_file.file.name
-    picture_storage = loaded_user.user.profile_picture.storage
-
-    with django_capture_on_commit_callbacks(execute=True):
-        _delete(loaded_user, request_for, actor)
-
     assert answer_storage.exists(answer_name) is False
     assert picture_storage.exists(loaded_user.profile_picture_name) is False
-
-
-def test_force_delete_writes_a_user_entry_and_a_learner_entry_per_organisation(
-    loaded_user: LoadedUser, request_for: HttpRequest, actor: User
-) -> None:
-    _delete(loaded_user, request_for, actor)
-
     user_entry = AuditLogEntry.unscoped.get(action="user.deleted")
     learner_entries = AuditLogEntry.unscoped.filter(action="learner.removed")
     assert user_entry.organisation is None
@@ -418,14 +393,8 @@ def test_force_delete_writes_a_user_entry_and_a_learner_entry_per_organisation(
     }
     assert {e.reason for e in learner_entries} == {"Erasure requested"}
     assert all(e.details["counts"]["learners"] == 1 for e in learner_entries)
+    # No generic record-deleted entry: one for the user, one per learner.
     assert AuditLogEntry.unscoped.count() == 3
-
-
-def test_force_delete_writes_no_generic_record_deleted_entry(
-    loaded_user: LoadedUser, request_for: HttpRequest, actor: User
-) -> None:
-    _delete(loaded_user, request_for, actor)
-
     assert set(AuditLogEntry.unscoped.values_list("action", flat=True)) == {
         "user.deleted",
         "learner.removed",

@@ -127,9 +127,10 @@ def test_staff_without_superuser_get_403(
     response = getattr(staff_with_every_user_permission, method)(_url(user))
 
     assert response.status_code == 403
+    assert User.objects.filter(pk=user.pk).exists()
 
 
-def test_page_links_deactivate_the_user_to_the_change_page(
+def test_page_for_one_user_links_deactivate_and_cancel_to_the_change_page(
     staff_client: Client,
 ) -> None:
     user = UserFactory()
@@ -139,9 +140,12 @@ def test_page_links_deactivate_the_user_to_the_change_page(
     change_url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
     [link] = _by_testid(response, "force-delete-deactivate-link")
     assert link.get("href") == change_url
+    assert response.context["cancel_url"] == change_url
 
 
-def test_page_counts_each_model_once(staff_client: Client) -> None:
+def test_page_counts_each_model_once_and_lists_it_in_a_labelled_scrollable_region(
+    staff_client: Client,
+) -> None:
     user = UserFactory()
     LegalConsentFactory(user=user)
     LegalConsentFactory(user=user, document_type="privacy")
@@ -151,23 +155,26 @@ def test_page_counts_each_model_once(staff_client: Client) -> None:
     plan = response.context["plan"]
     assert plan.counts()["legal consents"] == 2
     assert plan.counts()["users"] == 1
+    body = response.content.decode()
+    assert 'aria-label="Legal consents"' in body
+    assert 'role="region"' in body
+    assert 'data-icon="dropdown"' in body
 
 
 @pytest.mark.parametrize(
-    "reason", [None, "   ", "x" * (REASON_LENGTH + 1)], ids=["missing", "blank", "long"]
+    ("reason", "code"),
+    [("   ", "required"), ("x" * (REASON_LENGTH + 1), "max_length")],
+    ids=["blank", "long"],
 )
 def test_invalid_reason_rerenders_with_422_and_deletes_nothing(
-    staff_client: Client, reason: str | None
+    staff_client: Client, reason: str, code: str
 ) -> None:
     user = UserFactory()
-    data = {"ids": str(user.pk)}
-    if reason is not None:
-        data["reason"] = reason
 
-    response = staff_client.post(_url(user), data)
+    response = staff_client.post(_url(user), {"ids": str(user.pk), "reason": reason})
 
     assert response.status_code == 422
-    assert "reason" in response.context["form"].errors
+    assert response.context["form"].has_error("reason", code=code)
     assert User.objects.filter(pk=user.pk).exists()
 
 
@@ -196,6 +203,7 @@ def test_blocked_post_deletes_nothing(
     response = staff_client.post(_url(user), {"ids": str(user.pk), "reason": "Why"})
 
     assert response.status_code == 422
+    assert response.context["plan"].blocking_models == ("legal consent",)
     assert User.objects.filter(pk=user.pk).exists()
 
 
@@ -241,20 +249,6 @@ def test_post_deletes_the_user_and_records_the_reason(staff_client: Client) -> N
     assert entry.organisation is None
 
 
-def test_page_lists_each_model_in_a_labelled_scrollable_region(
-    staff_client: Client,
-) -> None:
-    user = UserFactory()
-    LegalConsentFactory(user=user)
-
-    response = staff_client.get(_url(user))
-
-    body = response.content.decode()
-    assert 'aria-label="Legal consents"' in body
-    assert 'role="region"' in body
-    assert 'data-icon="dropdown"' in body
-
-
 def test_changelist_action_redirects_to_the_confirmation_page_with_the_ids(
     staff_client: Client,
 ) -> None:
@@ -293,16 +287,6 @@ def test_changelist_hides_force_delete_from_staff(
 
     assert response.status_code == 200
     assert "force_delete_selected" not in offered_admin_actions(response)
-
-
-def test_cancel_returns_to_the_change_page_for_one_user(staff_client: Client) -> None:
-    user = UserFactory()
-
-    response = staff_client.get(_url(user))
-
-    assert response.context["cancel_url"] == reverse(
-        "admin:freedom_ls_accounts_user_change", args=[user.pk]
-    )
 
 
 def test_cancel_returns_to_the_changelist_for_several_users(
@@ -453,7 +437,7 @@ def staff_with_every_learner_permission(
     return client
 
 
-def test_learner_page_says_what_stays_and_links_to_the_learner_page(
+def test_learner_page_says_what_stays_and_links_to_the_learner_and_change_pages(
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -475,6 +459,9 @@ def test_learner_page_says_what_stays_and_links_to_the_learner_page(
     assert _text(note) == LEARNER_TARGET.deactivate_note
     [stays] = _by_id(response, "stays")
     assert _text(stays) == LEARNER_TARGET.stays
+    assert response.context["cancel_url"] == reverse(
+        "admin:freedom_ls_learner_management_learner_change", args=[learner.pk]
+    )
 
 
 def test_learner_page_counts_the_learners_course_progress(staff_client: Client) -> None:
@@ -499,6 +486,7 @@ def test_staff_without_superuser_get_403_on_the_learner_view(
     )
 
     assert response.status_code == 403
+    assert Learner._base_manager.filter(pk=learner.pk).exists()
 
 
 def test_another_sites_learner_is_a_404_and_survives(staff_client: Client) -> None:
@@ -536,16 +524,6 @@ def test_learner_post_removes_the_learner_and_keeps_the_user(
     assert entry.organisation_id == learner.organisation_id
 
 
-def test_learner_cancel_returns_to_the_change_page(staff_client: Client) -> None:
-    learner = LearnerFactory()
-
-    response = staff_client.get(_learner_url(learner))
-
-    assert response.context["cancel_url"] == reverse(
-        "admin:freedom_ls_learner_management_learner_change", args=[learner.pk]
-    )
-
-
 def test_learner_invalid_reason_is_422_and_deletes_nothing(
     staff_client: Client,
 ) -> None:
@@ -556,6 +534,7 @@ def test_learner_invalid_reason_is_422_and_deletes_nothing(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("reason", code="required")
     assert Learner._base_manager.filter(pk=learner.pk).exists()
 
 

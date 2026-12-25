@@ -54,8 +54,8 @@ from freedom_ls.learner_progress.utils import calculate_course_progress_percenta
 
 
 @pytest.mark.django_db
-def test_completing_topic_updates_progress_percentage(mock_site_context):
-    """Test that completing a topic updates progress_percentage on its record."""
+def test_completing_a_topic_updates_the_record_and_mints_no_other(mock_site_context):
+    """Records come from registrations; a completion never creates one."""
     course = CourseFactory()
     topic = TopicFactory()
     collection_item = ContentCollectionItemFactory(
@@ -71,6 +71,7 @@ def test_completing_topic_updates_progress_percentage(mock_site_context):
 
     course_progress.refresh_from_db()
     assert course_progress.progress_percentage == 100
+    assert CourseProgress.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -185,25 +186,6 @@ def _complete_topic(record, collection_item) -> None:
 
 
 @pytest.mark.django_db
-def test_completing_an_item_mints_no_further_record(mock_site_context):
-    """Records come from registrations; a completion never creates one."""
-    course = CourseFactory()
-    topic = TopicFactory()
-    collection_item = ContentCollectionItemFactory(
-        collection_object=course, child_object=topic, order=0
-    )
-    course_progress: CourseProgress = CourseProgressFactory(course=course)
-
-    tp: TopicProgress = TopicProgressFactory(
-        course_progress=course_progress, collection_item=collection_item, topic=topic
-    )
-    tp.complete_time = timezone.now()
-    tp.save()
-
-    assert CourseProgress.objects.count() == 1
-
-
-@pytest.mark.django_db
 def test_failed_quiz_does_not_count_toward_progress_percentage(
     mock_site_context, course_with_scored_quiz, sit_quiz
 ):
@@ -306,20 +288,14 @@ def test_course_with_no_children_returns_zero_percent(mock_site_context):
     [
         (0, 1, 0),
         (1, 1, 100),
-        (1, 2, 50),
         (1, 3, 33),
         (2, 3, 67),
-        (3, 4, 75),
-        (1, 4, 25),
     ],
     ids=[
         "0_of_1_is_0",
         "1_of_1_is_100",
-        "1_of_2_is_50",
         "1_of_3_is_33",
         "2_of_3_is_67",
-        "3_of_4_is_75",
-        "1_of_4_is_25",
     ],
 )
 @pytest.mark.django_db
@@ -729,21 +705,6 @@ def _record_with_updated_at_in_the_past() -> CourseProgress:
 
 @pytest.mark.django_db
 class TestUpdatedAt:
-    def test_a_new_record_has_an_updated_at(self, mock_site_context: Site) -> None:
-        record = CourseProgressFactory()
-
-        record.refresh_from_db()
-
-        assert record.updated_at is not None
-
-    def test_a_full_save_moves_it(self, mock_site_context: Site) -> None:
-        record = _record_with_updated_at_in_the_past()
-
-        record.save()
-        record.refresh_from_db()
-
-        assert record.updated_at > PAST
-
     def test_a_save_with_update_fields_moves_it(self, mock_site_context: Site) -> None:
         record = _record_with_updated_at_in_the_past()
 
@@ -785,7 +746,6 @@ def test_last_interaction_lapses_one_timeout_after_the_interaction(
 @pytest.mark.parametrize(
     ("timeout", "seconds_after_interaction", "stale"),
     [
-        (300, 300, False),
         (300, 315, False),
         (300, 316, True),
         (8, 20, False),

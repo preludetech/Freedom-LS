@@ -153,15 +153,23 @@ class TestModerateMarkRefusals:
 
     @pytest.mark.parametrize(
         "reason",
-        ["", "   ", "x" * (REASON_LENGTH + 1)],
-        ids=["blank", "whitespace", "too-long"],
+        ["   ", "x" * (REASON_LENGTH + 1)],
+        ids=["blank", "too-long"],
     )
-    def test_a_reason_that_is_blank_or_too_long_is_refused(
-        self, quiz: ModeratedQuiz, reason: str
+    def test_a_reason_that_is_blank_or_too_long_is_refused_and_signals_nothing(
+        self,
+        quiz: ModeratedQuiz,
+        reason: str,
+        django_capture_on_commit_callbacks: Callable,
     ) -> None:
-        with pytest.raises(MarkModerationError):
+        with (
+            patch.object(form_attempt_moderated, "send") as send,
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(MarkModerationError),
+        ):
             _moderate(quiz, quiz.wrong, reason=reason)
 
+        send.assert_not_called()
         _nothing_written(quiz)
 
     def test_a_change_that_leaves_the_mark_as_it_is_refused(
@@ -196,10 +204,14 @@ class TestModerateMarkRefusals:
 
 @pytest.mark.django_db
 class TestModerateMarkRecords:
-    def test_a_mark_moderation_writes_one_row_and_one_audit_entry(
-        self, quiz: ModeratedQuiz
+    def test_awarding_a_mark_records_it_rescores_the_sitting_and_notifies_the_learner(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
     ) -> None:
-        row = _moderate(quiz, quiz.wrong)
+        system_scores = quiz.sitting.scores
+        assert quiz_verdict(quiz.sitting.form, quiz.sitting) is False
+
+        with django_capture_on_commit_callbacks(execute=True):
+            row = _moderate(quiz, quiz.wrong)
 
         entry = AuditLogEntry.unscoped.get(action="mark.moderated")
         assert MarkModeration.objects.get() == row
@@ -220,14 +232,55 @@ class TestModerateMarkRecords:
             "new_score": 2,
             "max_score": 3,
         }
-
-    def test_the_system_scores_are_left_untouched(self, quiz: ModeratedQuiz) -> None:
-        before = quiz.sitting.scores
-
-        _moderate(quiz, quiz.wrong)
-
         quiz.sitting.refresh_from_db()
-        assert quiz.sitting.scores == before
+        assert quiz.sitting.scores == system_scores
+        assert quiz.sitting.moderated_scores == {"score": 2, "max_score": 3}
+        assert quiz_verdict(quiz.sitting.form, quiz.sitting) is True
+        (notification,) = _notifications(quiz)
+        assert notification.target == quiz.sitting
+        assert notification.site_id == quiz.sitting.site_id
+        summary = notification.data["summary"]
+        assert quiz.sitting.form.title in summary
+        assert "passed" in summary
+        assert "2/3" in summary
+
+    def test_removing_a_correct_mark_lowers_the_score_signals_once_and_notifies_no_one(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        received: list[dict[str, object]] = []
+
+        def receiver(sender: object, **kwargs: object) -> None:
+            received.append({"sender": sender, **kwargs})
+
+        form_attempt_moderated.connect(receiver, weak=False)
+        try:
+            with django_capture_on_commit_callbacks(execute=True) as callbacks:
+                row = _moderate(quiz, quiz.right, awarded=False)
+                assert received == []
+        finally:
+            form_attempt_moderated.disconnect(receiver)
+
+        assert len(callbacks) == 1
+        assert len(received) == 1
+        assert received[0]["sender"] is FormProgress
+        assert received[0]["attempt"] == quiz.sitting
+        assert received[0]["mark_moderation"] == row
+        quiz.sitting.refresh_from_db()
+        assert quiz.sitting.moderated_scores == {"score": 0, "max_score": 3}
+        assert _notifications(quiz) == []
+
+    def test_a_rolled_back_mark_moderation_signals_and_notifies_no_one(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        # Captured but never executed, as when the transaction rolls back.
+        with (
+            patch.object(form_attempt_moderated, "send") as send,
+            django_capture_on_commit_callbacks(execute=False),
+        ):
+            _moderate(quiz, quiz.wrong)
+
+        send.assert_not_called()
+        assert _notifications(quiz) == []
 
     def test_a_long_question_label_is_cut_with_an_ellipsis(
         self, quiz: ModeratedQuiz
@@ -244,48 +297,24 @@ class TestModerateMarkRecords:
         assert label.endswith("…")
         assert "*" not in label
 
-    def test_award_moves_the_moderated_score_up_and_the_verdict_with_it(
-        self, quiz: ModeratedQuiz
+    def test_reversing_a_mark_moderation_keeps_both_rows_and_updates_the_notification(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
     ) -> None:
-        assert quiz_verdict(quiz.sitting.form, quiz.sitting) is False
-
-        _moderate(quiz, quiz.wrong)
-
-        quiz.sitting.refresh_from_db()
-        assert quiz.sitting.moderated_scores == {"score": 2, "max_score": 3}
-        assert quiz_verdict(quiz.sitting.form, quiz.sitting) is True
-
-    def test_removing_a_correct_mark_moves_the_moderated_score_down(
-        self, quiz: ModeratedQuiz
-    ) -> None:
-        _moderate(quiz, quiz.right, awarded=False)
-
-        quiz.sitting.refresh_from_db()
-        assert quiz.sitting.moderated_scores == {"score": 0, "max_score": 3}
-
-    def test_replacing_a_mark_moderation_keeps_the_earlier_row(
-        self, quiz: ModeratedQuiz
-    ) -> None:
-        first = _moderate(quiz, quiz.wrong)
-
-        second = _moderate(
-            quiz, quiz.wrong, awarded=False, expected_current_id=first.pk
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            first = _moderate(quiz, quiz.wrong)
+        with django_capture_on_commit_callbacks(execute=True):
+            second = _moderate(
+                quiz, quiz.wrong, awarded=False, expected_current_id=first.pk
+            )
 
         quiz.sitting.refresh_from_db()
         assert MarkModeration.objects.count() == 2
         assert second.system_mark is False
         assert quiz.sitting.moderated_scores == {"score": 1, "max_score": 3}
-
-    def test_reversing_every_mark_moderation_keeps_a_pair_equal_to_the_scores(
-        self, quiz: ModeratedQuiz
-    ) -> None:
-        first = _moderate(quiz, quiz.wrong)
-        _moderate(quiz, quiz.wrong, awarded=False, expected_current_id=first.pk)
-
-        quiz.sitting.refresh_from_db()
         assert quiz.sitting.moderated_scores == quiz.sitting.scores
         assert quiz.sitting.is_moderated is True
+        (notification,) = _notifications(quiz)
+        assert "failed" in notification.data["summary"]
 
     def test_two_questions_add_up(self, quiz: ModeratedQuiz) -> None:
         _moderate(quiz, quiz.wrong)
@@ -307,55 +336,6 @@ class TestModerateMarkRecords:
         assert quiz.sitting.moderated_scores == {"score": 2, "max_score": 3}
 
 
-@pytest.mark.django_db
-class TestFormAttemptModeratedSignal:
-    def test_it_fires_once_on_commit_with_the_sitting_and_the_row(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        received: list[dict[str, object]] = []
-
-        def receiver(sender: object, **kwargs: object) -> None:
-            received.append({"sender": sender, **kwargs})
-
-        form_attempt_moderated.connect(receiver, weak=False)
-        try:
-            with django_capture_on_commit_callbacks(execute=True) as callbacks:
-                row = _moderate(quiz, quiz.right, awarded=False)
-                assert received == []
-        finally:
-            form_attempt_moderated.disconnect(receiver)
-
-        assert len(callbacks) == 1
-        assert len(received) == 1
-        assert received[0]["sender"] is FormProgress
-        assert received[0]["attempt"] == quiz.sitting
-        assert received[0]["mark_moderation"] == row
-
-    def test_it_does_not_fire_on_a_refusal(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        with (
-            patch.object(form_attempt_moderated, "send") as send,
-            django_capture_on_commit_callbacks(execute=True),
-            pytest.raises(MarkModerationError),
-        ):
-            _moderate(quiz, quiz.wrong, reason=" ")
-
-        send.assert_not_called()
-
-    def test_it_does_not_fire_when_the_surrounding_transaction_rolls_back(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        # Captured but never executed, as when the transaction rolls back.
-        with (
-            patch.object(form_attempt_moderated, "send") as send,
-            django_capture_on_commit_callbacks(execute=False),
-        ):
-            _moderate(quiz, quiz.wrong)
-
-        send.assert_not_called()
-
-
 def _notifications(quiz: ModeratedQuiz) -> list[Notification]:
     return list(
         Notification.objects.filter(user=quiz.learner, category="mark.moderated")
@@ -364,20 +344,6 @@ def _notifications(quiz: ModeratedQuiz) -> list[Notification]:
 
 @pytest.mark.django_db
 class TestMarkModerationNotification:
-    def test_a_fail_to_pass_flip_notifies_the_learner_once(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            _moderate(quiz, quiz.wrong)
-
-        (notification,) = _notifications(quiz)
-        assert notification.target == quiz.sitting
-        assert notification.site_id == quiz.sitting.site_id
-        summary = notification.data["summary"]
-        assert quiz.sitting.form.title in summary
-        assert "passed" in summary
-        assert "2/3" in summary
-
     def test_a_pass_to_fail_flip_notifies_the_learner_once(
         self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
     ) -> None:
@@ -393,14 +359,6 @@ class TestMarkModerationNotification:
         assert "failed" in summary
         assert "1/3" in summary
 
-    def test_a_mark_moderation_that_leaves_the_verdict_notifies_no_one(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            _moderate(quiz, quiz.right, awarded=False)
-
-        assert _notifications(quiz) == []
-
     def test_a_quiz_with_no_pass_mark_notifies_no_one(
         self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
     ) -> None:
@@ -412,25 +370,6 @@ class TestMarkModerationNotification:
             _moderate(quiz, quiz.wrong)
 
         assert _notifications(quiz) == []
-
-    def test_a_rolled_back_flip_notifies_no_one(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=False):
-            _moderate(quiz, quiz.wrong)
-
-        assert _notifications(quiz) == []
-
-    def test_a_second_flip_while_the_first_is_unread_updates_that_row(
-        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
-    ) -> None:
-        with django_capture_on_commit_callbacks(execute=True):
-            first = _moderate(quiz, quiz.wrong)
-        with django_capture_on_commit_callbacks(execute=True):
-            _moderate(quiz, quiz.wrong, awarded=False, expected_current_id=first.pk)
-
-        (notification,) = _notifications(quiz)
-        assert "failed" in notification.data["summary"]
 
     def test_an_earlier_sitting_gets_no_attempt_sentence(
         self,

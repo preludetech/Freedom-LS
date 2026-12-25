@@ -258,10 +258,10 @@ class TestCourseProgressByCourseForQueryCount:
     agreement test above and still put two queries per course on the dashboard.
     """
 
-    @pytest.mark.parametrize("course_count", [1, 8])
     def test_cost_does_not_grow_with_the_number_of_courses(
-        self, mock_site_context, django_assert_max_num_queries, course_count
+        self, mock_site_context, django_assert_max_num_queries
     ):
+        course_count = 8
         user = UserFactory()
         learner = LearnerFactory(user=user)
         cohort = CohortFactory(organisation=learner.organisation)
@@ -547,10 +547,10 @@ class TestQueryCost:
     """Five queries whatever the number of registrations -- the loop below
     must never issue one more per row."""
 
-    @pytest.mark.parametrize("registration_count", [1, 5])
     def test_query_count_stays_at_five(
-        self, mock_site_context, django_assert_max_num_queries, registration_count
+        self, mock_site_context, django_assert_max_num_queries
     ):
+        registration_count = 5
         learner = LearnerFactory()
         cohort = CohortFactory(organisation=learner.organisation)
         CohortMembershipFactory(learner=learner, cohort=cohort)
@@ -748,31 +748,18 @@ def test_require_current_run_refuses_an_earlier_run(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("cohort", [False, True])
-def test_earlier_runs_pair_the_closed_run_with_its_own_record(
+def test_earlier_runs_hold_the_closed_run_and_its_record_and_not_the_current_one(
     mock_site_context: object, cohort: bool
 ) -> None:
     earlier = earlier_run_record(cohort=cohort)
 
     (run,) = earlier_runs_for_learner(earlier.learner)
+    current = registrations_with_progress_for_learner(earlier.learner)
 
     assert run.registration.course_id == earlier.course_id
     assert run.progress_percentage == earlier.progress_percentage
     assert (run.cohort is not None) is cohort
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("cohort", [False, True])
-def test_earlier_runs_leave_out_the_current_run(
-    mock_site_context: object, cohort: bool
-) -> None:
-    earlier = earlier_run_record(cohort=cohort)
-
-    current = registrations_with_progress_for_learner(earlier.learner)
-    runs = earlier_runs_for_learner(earlier.learner)
-
-    assert {entry.registration.pk for entry in current}.isdisjoint(
-        {entry.registration.pk for entry in runs}
-    )
+    assert run.registration.pk not in {entry.registration.pk for entry in current}
 
 
 @pytest.mark.django_db

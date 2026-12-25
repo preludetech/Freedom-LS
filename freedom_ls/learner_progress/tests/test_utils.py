@@ -45,22 +45,7 @@ from freedom_ls.tests.retire import retire
 
 @pytest.mark.django_db
 class TestEnsureCourseProgressRecord:
-    def test_calling_twice_creates_one_record(self, mock_site_context):
-        course = CourseFactory()
-        learner = LearnerFactory()
-        registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
-
-        ensure_course_progress_record(learner, course, registration)
-        ensure_course_progress_record(learner, course, registration)
-
-        assert (
-            CourseProgress.objects.filter(
-                learner=learner, learner_registration=registration
-            ).count()
-            == 1
-        )
-
-    def test_calling_twice_returns_the_same_row(self, mock_site_context):
+    def test_calling_twice_returns_the_one_record_it_created(self, mock_site_context):
         course = CourseFactory()
         learner = LearnerFactory()
         registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
@@ -69,6 +54,12 @@ class TestEnsureCourseProgressRecord:
         second = ensure_course_progress_record(learner, course, registration)
 
         assert first.pk == second.pk
+        assert (
+            CourseProgress.objects.filter(
+                learner=learner, learner_registration=registration
+            ).count()
+            == 1
+        )
 
     def test_an_existing_record_is_returned_untouched(self, mock_site_context):
         """No timestamp reset and no grant re-pointing -- the idempotency rule
