@@ -54,42 +54,21 @@ def test_another_users_recommendations_are_not_returned(mock_site_context):
     assert [r.course for r in result] == [courses[0]]
 
 
-@pytest.mark.django_db
-def test_clearing_deletes_a_recommendation_for_a_registered_course(mock_site_context):
-    registration = LearnerCourseRegistrationFactory()
-    user = registration.learner.user
-    RecommendedCourseFactory(user=user, course=registration.course)
-
-    clear_registered_recommendations(mock_site_context.pk, [user.pk])
-
-    assert not RecommendedCourse.objects.filter(user=user).exists()
-
-
-@pytest.mark.django_db
-def test_clearing_keeps_a_recommendation_for_an_unregistered_course(mock_site_context):
-    registration = LearnerCourseRegistrationFactory()
-    user = registration.learner.user
-    kept = RecommendedCourseFactory(user=user)
-
-    clear_registered_recommendations(mock_site_context.pk, [user.pk])
-
-    assert list(RecommendedCourse.objects.filter(user=user)) == [kept]
-
-
-@pytest.mark.django_db
-def test_clearing_returns_the_number_of_recommendations_deleted(mock_site_context):
+def test_clearing_deletes_and_counts_only_recommendations_for_registered_courses(
+    mock_site_context,
+):
     learner = LearnerFactory()
     registrations = LearnerCourseRegistrationFactory.create_batch(2, learner=learner)
     for registration in registrations:
         RecommendedCourseFactory(user=learner.user, course=registration.course)
-    RecommendedCourseFactory(user=learner.user)
+    kept = RecommendedCourseFactory(user=learner.user)
 
     deleted = clear_registered_recommendations(mock_site_context.pk, [learner.user_id])
 
     assert deleted == 2
+    assert list(RecommendedCourse.objects.filter(user=learner.user)) == [kept]
 
 
-@pytest.mark.django_db
 def test_clearing_leaves_another_sites_recommendations(mock_site_context):
     registration = LearnerCourseRegistrationFactory()
     user = registration.learner.user

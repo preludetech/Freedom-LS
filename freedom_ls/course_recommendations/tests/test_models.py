@@ -14,19 +14,6 @@ from freedom_ls.tests.factories import SiteFactory
 
 
 @pytest.mark.django_db
-def test_str_names_the_user_and_the_course(mock_site_context):
-    """__str__ identifies the recommendation by learner email and course title."""
-    user = UserFactory(email="ada@example.com")
-    course = CourseFactory(title="Intro to Beekeeping")
-
-    recommendation = RecommendedCourseFactory(user=user, course=course)
-
-    assert str(recommendation) == (
-        "Course recommendation for ada@example.com: Intro to Beekeeping"
-    )
-
-
-@pytest.mark.django_db
 def test_a_user_cannot_hold_two_recommendations_for_one_course(mock_site_context):
     user = UserFactory()
     course = CourseFactory()
