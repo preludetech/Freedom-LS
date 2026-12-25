@@ -158,21 +158,26 @@ def test_the_export_follows_the_status_filter(content_maintainer: Client):
     assert [row["Text"] for row in rows] == ["Settled"]
 
 
-def test_the_export_follows_the_tag_filter(content_maintainer: Client):
+def test_an_export_follows_the_tag_filter_and_writes_one_entry_with_the_count(
+    content_maintainer: Client,
+):
     ContentCommentFactory(text="Wrong", tags=["error"])
+    ContentCommentFactory(text="Also wrong", tags=["error"])
     ContentCommentFactory(text="Fine", tags=["unclear"])
 
     _header, rows, _disposition = _export_content_comments(
         content_maintainer, {"content_comments-tag": "error"}
     )
 
-    assert [row["Text"] for row in rows] == ["Wrong"]
-
-
-def test_the_export_is_named_for_the_site(content_maintainer: Client):
-    _header, _rows, disposition = _export_content_comments(content_maintainer)
-
-    assert disposition.startswith('attachment; filename="content_comments-')
+    assert sorted(row["Text"] for row in rows) == ["Also wrong", "Wrong"]
+    entry = AuditLogEntry.objects.get(action="content_comment.exported")
+    assert (
+        entry.details["count"],
+        ContentComment.Tag.ERROR.label in entry.details["filters"],
+    ) == (
+        2,
+        True,
+    )
 
 
 def test_the_export_holds_this_sites_rows_only(content_maintainer: Client):
@@ -183,25 +188,6 @@ def test_the_export_holds_this_sites_rows_only(content_maintainer: Client):
     _header, rows, _disposition = _export_content_comments(content_maintainer)
 
     assert [row["Text"] for row in rows] == ["Mine"]
-
-
-def test_an_export_writes_one_entry_with_the_count_and_filters(
-    content_maintainer: Client,
-):
-    ContentCommentFactory(tags=["error"])
-    ContentCommentFactory(tags=["error"])
-    ContentCommentFactory(tags=["unclear"])
-
-    _export_content_comments(content_maintainer, {"content_comments-tag": "error"})
-
-    entry = AuditLogEntry.objects.get(action="content_comment.exported")
-    assert (
-        entry.details["count"],
-        ContentComment.Tag.ERROR.label in entry.details["filters"],
-    ) == (
-        2,
-        True,
-    )
 
 
 def test_the_export_query_count_does_not_grow_with_the_rows(

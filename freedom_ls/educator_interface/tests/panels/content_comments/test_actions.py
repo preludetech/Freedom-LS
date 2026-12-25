@@ -80,7 +80,7 @@ def _reply(
     )
 
 
-def test_a_reply_is_saved_without_an_organisation_and_logged_once(
+def test_a_reply_is_saved_logged_once_and_answered_with_the_updated_thread(
     content_maintainer: Client, organisation: Organisation
 ):
     comment = ContentCommentFactory()
@@ -95,33 +95,20 @@ def test_a_reply_is_saved_without_an_organisation_and_logged_once(
         reply.organisation,
         [entry.organisation for entry in entries],
     ] == [200, "Fixed.", None, [None]]
-
-
-def test_the_answer_is_the_thread_with_the_new_reply(
-    content_maintainer: Client, organisation: Organisation
-):
-    comment = ContentCommentFactory()
-
-    content = _reply(
-        content_maintainer, organisation, comment, "Fixed.", **HTMX
-    ).content.decode()
-
+    content = response.content.decode()
     assert ['id="quick-view-message-box"' in content, "Fixed." in content] == [
         True,
         True,
     ]
-
-
-def test_the_answer_triggers_the_comments_changed_event(
-    content_maintainer: Client, organisation: Organisation
-):
-    comment = ContentCommentFactory()
-
-    response = _reply(content_maintainer, organisation, comment, "Fixed.", **HTMX)
-
     assert json.loads(response["HX-Trigger"]) == {
         CONTENT_COMMENTS_CHANGED: {"ids": [str(comment.pk)]}
     }
+    # An open comment offers reply and resolve together, and no reopen.
+    assert [
+        "reply_to_content_comment" in content,
+        "resolve_content_comment" in content,
+        "reopen_content_comment" in content,
+    ] == [True, True, False]
 
 
 @pytest.mark.parametrize("text", ["", "   "])
@@ -212,6 +199,15 @@ def _marked(response: HttpResponse, testid: str) -> list[html.HtmlElement]:
     return list(document.cssselect(f"[data-testid='{testid}']"))
 
 
+def _status_above_the_thread(response: HttpResponse) -> str:
+    """The status the answer swaps into the quick view's facts, which sit
+    outside the swapped thread and would otherwise keep the old value."""
+    (status,) = html.fromstring(f"<div>{response.content.decode()}</div>").cssselect(
+        "#content-comment-status[hx-swap-oob]"
+    )
+    return str(status.text_content().strip())
+
+
 def _resolve(client: Client, organisation: Organisation, comment, text: str = ""):
     return _act(client, organisation, "resolve_content_comment", comment, text, **HTMX)
 
@@ -220,22 +216,7 @@ def _reopen(client: Client, organisation: Organisation, comment, text: str = "")
     return _act(client, organisation, "reopen_content_comment", comment, text, **HTMX)
 
 
-def test_reply_and_resolve_are_offered_together_under_an_open_comment(
-    content_maintainer: Client, organisation: Organisation
-):
-    comment = ContentCommentFactory()
-
-    response = _reply(content_maintainer, organisation, comment, "Looking.", **HTMX)
-
-    content = response.content.decode()
-    assert [
-        "reply_to_content_comment" in content,
-        "resolve_content_comment" in content,
-        "reopen_content_comment" in content,
-    ] == [True, True, False]
-
-
-def test_a_resolve_with_a_note_resolves_and_triggers_the_comments_changed_event(
+def test_a_resolve_with_a_note_resolves_and_offers_only_reopen(
     content_maintainer: Client, organisation: Organisation
 ):
     comment = ContentCommentFactory()
@@ -254,6 +235,13 @@ def test_a_resolve_with_a_note_resolves_and_triggers_the_comments_changed_event(
         "Fixed.",
         {CONTENT_COMMENTS_CHANGED: {"ids": [str(comment.pk)]}},
     ]
+    content = response.content.decode()
+    assert [
+        "reopen_content_comment" in content,
+        "resolve_content_comment" in content.replace("reopen_content_comment", ""),
+        "reply_to_content_comment" in content,
+    ] == [True, False, False]
+    assert _status_above_the_thread(response) == ContentComment.Status.RESOLVED.label
 
 
 def test_a_resolve_with_an_empty_box_is_refused_and_saves_nothing(
@@ -287,62 +275,26 @@ def test_a_resolve_note_over_the_limit_is_refused_and_keeps_the_typed_text(
     ] == [422, True, True, 0]
 
 
-def test_the_box_after_a_resolve_offers_only_reopen(
-    content_maintainer: Client, organisation: Organisation
-):
-    comment = ContentCommentFactory()
-
-    content = _resolve(
-        content_maintainer, organisation, comment, "Fixed."
-    ).content.decode()
-
-    assert [
-        "reopen_content_comment" in content,
-        "resolve_content_comment" in content.replace("reopen_content_comment", ""),
-        "reply_to_content_comment" in content,
-    ] == [True, False, False]
-
-
-def test_a_resolve_after_a_resolve_is_refused(
+def test_a_reopen_without_a_note_reopens_and_offers_reply_and_resolve(
     content_maintainer: Client, organisation: Organisation
 ):
     comment = ContentCommentFactory()
     resolve_comment(comment=comment, note="Fixed.", changed_by=UserFactory())
 
-    response = _resolve(content_maintainer, organisation, comment, "Again")
-
-    assert response.status_code == 422
-
-
-@pytest.mark.parametrize("note", ["", "It came back."])
-def test_reopen_works_with_or_without_a_note(
-    content_maintainer: Client, organisation: Organisation, note: str
-):
-    comment = ContentCommentFactory()
-    resolve_comment(comment=comment, note="Fixed.", changed_by=UserFactory())
-
-    response = _reopen(content_maintainer, organisation, comment, note)
+    response = _reopen(content_maintainer, organisation, comment)
 
     comment.refresh_from_db()
     assert [response.status_code, comment.status] == [200, ContentComment.Status.OPEN]
-
-
-def test_the_box_after_a_reopen_offers_reply_and_resolve(
-    content_maintainer: Client, organisation: Organisation
-):
-    comment = ContentCommentFactory()
-    resolve_comment(comment=comment, note="Fixed.", changed_by=UserFactory())
-
-    content = _reopen(content_maintainer, organisation, comment).content.decode()
-
+    content = response.content.decode()
     assert [
         "reply_to_content_comment" in content,
         "resolve_content_comment" in content,
         "reopen_content_comment" in content,
     ] == [True, True, False]
+    assert _status_above_the_thread(response) == ContentComment.Status.OPEN.label
 
 
-def test_the_thread_shows_the_resolve_and_the_reopen_in_date_order(
+def test_a_reopen_with_a_note_is_shown_after_the_resolve_in_the_thread(
     content_maintainer: Client, organisation: Organisation
 ):
     comment = ContentCommentFactory()
@@ -350,6 +302,8 @@ def test_the_thread_shows_the_resolve_and_the_reopen_in_date_order(
 
     response = _reopen(content_maintainer, organisation, comment, "Still wrong.")
 
+    comment.refresh_from_db()
+    assert [response.status_code, comment.status] == [200, ContentComment.Status.OPEN]
     changes = _marked(response, "content-comment-status-change")
     content = response.content.decode()
     assert [
@@ -373,8 +327,9 @@ def test_a_resolve_after_someone_else_resolved_is_refused_and_keeps_the_typed_te
         "resolved" in response.context["conflict"],
         "Their note." in content,
         "My note." in content,
-        ContentCommentStatusChange.objects.count(),
-    ] == [422, 1, True, True, True, 1]
+        ContentCommentStatusChange.objects.get().note,
+    ] == [422, 1, True, True, True, "Their note."]
+    assert _status_above_the_thread(response) == ContentComment.Status.RESOLVED.label
 
 
 def test_a_reopen_after_someone_else_reopened_is_refused(
@@ -409,41 +364,6 @@ def test_a_reply_to_a_comment_resolved_in_the_meantime_is_handled_the_same_way(
         "My reply." in content,
         ContentCommentReply.objects.count(),
     ] == [422, 1, True, True, 0]
-
-
-@pytest.mark.parametrize(
-    ("resolved_first", "action", "status_code", "shown"),
-    [
-        (False, "resolve_content_comment", 200, ContentComment.Status.RESOLVED),
-        (True, "reopen_content_comment", 200, ContentComment.Status.OPEN),
-        (True, "resolve_content_comment", 422, ContentComment.Status.RESOLVED),
-    ],
-)
-def test_the_answer_replaces_the_status_shown_above_the_thread(
-    content_maintainer: Client,
-    organisation: Organisation,
-    resolved_first: bool,
-    action: str,
-    status_code: int,
-    shown: ContentComment.Status,
-):
-    """The status in the quick view's facts sits outside the swapped thread
-    and used to keep its old value."""
-    comment = ContentCommentFactory()
-    if resolved_first:
-        resolve_comment(comment=comment, note="Their note.", changed_by=UserFactory())
-
-    response = _act(
-        content_maintainer, organisation, action, comment, "My note.", **HTMX
-    )
-
-    (status,) = html.fromstring(f"<div>{response.content.decode()}</div>").cssselect(
-        "#content-comment-status[hx-swap-oob]"
-    )
-    assert [response.status_code, status.text_content().strip()] == [
-        status_code,
-        shown.label,
-    ]
 
 
 @pytest.mark.parametrize(

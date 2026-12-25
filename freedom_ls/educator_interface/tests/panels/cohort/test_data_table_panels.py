@@ -59,11 +59,11 @@ from freedom_ls.tests.site_context import drop_ambient_request
 
 
 @pytest.mark.django_db
-def test_the_learners_tab_url_renders_the_cohorts_learners(
+def test_an_active_cohorts_learners_tab_lists_its_members_with_their_controls(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
+    cohort = CohortFactory(organisation=organisation, name="Cohort Alpha")
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Lovelace"
     )
@@ -80,6 +80,43 @@ def test_the_learners_tab_url_renders_the_cohorts_learners(
     (region,) = document.cssselect("[data-tab-set]")
     assert "Lovelace" in region.text_content()
     assert not region.cssselect("section[data-panel='completion']")
+
+    # Each member's row offers Remove and Move, labelled so that a screen
+    # reader can tell one row's controls from the next.
+    buttons = document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    for action in ("remove_from_cohort", "__actions/move"):
+        named = {
+            trigger_url(button).split("?learner=")[1]
+            for button in buttons
+            if action in trigger_url(button)
+        }
+        assert named == {str(learner.pk)}
+    labels = {
+        button.get("aria-label")
+        for button in buttons
+        if f"?learner={learner.pk}" in trigger_url(button)
+    }
+    assert labels == {
+        f"Remove {learner.user.display_name} from Cohort Alpha",
+        f"Move {learner.user.display_name} to another cohort",
+    }
+
+    export_links = [
+        a for a in document.cssselect("a") if a.text_content().strip() == "Export CSV"
+    ]
+    assert export_links
+    assert all("learners-export=csv" in a.get("href") for a in export_links)
+
+    bulk_targets = [
+        str(button.get("formaction"))
+        for button in document.cssselect("button[formaction]")
+    ]
+    actions = {target.rsplit("/", 1)[-1].rstrip("?") for target in bulk_targets}
+    assert {"deactivate", "add_to_cohort", "extend_deadlines"} <= actions
+    assert all(
+        f"cohorts/{cohort.pk}/__tabs/learners/__actions/" in target
+        for target in bulk_targets
+    )
 
 
 # A cohort page holds two tables, its course registrations on the Courses
@@ -209,7 +246,7 @@ def _deactivate_triggers(document: lxml.html.HtmlElement, cohort: Cohort) -> lis
 
 
 @pytest.mark.django_db
-def test_the_courses_tab_offers_deactivate_only_on_active_registrations(
+def test_the_courses_tab_badges_each_status_and_offers_deactivate_only_when_active(
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -228,6 +265,9 @@ def test_the_courses_tab_offers_deactivate_only_on_active_registrations(
     # The table and its small-screen card list each render the trigger.
     (trigger,) = set(_deactivate_triggers(document, cohort))
     assert trigger.endswith(f"?registration={active.pk}")
+    (region,) = document.cssselect("[data-tab-set]")
+    tones = {badge.get("data-tone") for badge in region.cssselect("[data-tone]")}
+    assert tones == {"success", "muted"}
 
 
 @pytest.mark.django_db
@@ -323,55 +363,7 @@ def test_a_cohort_admin_gets_no_history_on_a_cohort_they_do_not_administer(
 
 
 @pytest.mark.django_db
-def test_an_active_cohorts_learners_tab_offers_remove_for_each_member(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    member = _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    triggers = {
-        trigger_url(button)
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "remove_from_cohort" in trigger_url(button)
-    }
-    assert {t.split("?learner=")[1] for t in triggers} == {str(member.pk)}
-
-
-@pytest.mark.django_db
-def test_a_learner_rows_remove_and_move_triggers_name_the_learner(
-    staff_client: Client,
-) -> None:
-    """Ten rows of bare 'Remove' and 'Move' are indistinguishable to a screen reader."""
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Cohort Alpha")
-    learner = _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    labels = {
-        button.get("aria-label")
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if f"?learner={learner.pk}" in trigger_url(button)
-    }
-    assert labels == {
-        f"Remove {learner.user.display_name} from Cohort Alpha",
-        f"Move {learner.user.display_name} to another cohort",
-    }
-
-
-@pytest.mark.django_db
-def test_a_registration_rows_deactivate_trigger_names_the_course(
+def test_the_courses_tab_lists_a_live_registration_and_names_it_in_its_trigger(
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -384,6 +376,9 @@ def test_a_registration_rows_deactivate_trigger_names_the_course(
         _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
     )
 
+    (region,) = document.cssselect("[data-tab-set]")
+    assert "Algebra" in region.text_content()
+    assert document.cssselect("[data-testid='retired-badge']") == []
     labels = {
         button.get("aria-label")
         for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
@@ -475,26 +470,7 @@ def test_the_learners_export_stays_scoped_when_the_site_thread_local_is_cleared(
 
 
 @pytest.mark.django_db
-def test_the_learners_tab_toolbar_offers_the_csv_export(staff_client: Client) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    links = [
-        a for a in document.cssselect("a") if a.text_content().strip() == "Export CSV"
-    ]
-    assert links
-    assert all("learners-export=csv" in a.get("href") for a in links)
-
-
-@pytest.mark.django_db
-def test_an_inactive_cohorts_learners_tab_renders_no_remove_control(
+def test_an_inactive_cohorts_learners_tab_renders_no_remove_or_move_control(
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -509,7 +485,9 @@ def test_an_inactive_cohorts_learners_tab_renders_no_remove_control(
 
     # The selection bar's bulk Remove from cohort shares the action name; only a row's
     # own control names its learner.
-    assert "remove_from_cohort?learner=" not in lxml.html.tostring(document).decode()
+    page = lxml.html.tostring(document).decode()
+    assert "remove_from_cohort?learner=" not in page
+    assert "__actions/move" not in page
 
 
 @pytest.mark.django_db
@@ -529,46 +507,7 @@ def test_an_inactive_cohorts_learners_tab_renders_no_add_learners_control(
 
 
 @pytest.mark.django_db
-def test_an_inactive_cohorts_learners_tab_renders_no_move_control(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
-    _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    assert "__actions/move" not in lxml.html.tostring(document).decode()
-
-
-@pytest.mark.django_db
-def test_an_active_cohorts_learners_tab_offers_move_for_each_member(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    member = _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    triggers = {
-        trigger_url(button)
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "__actions/move" in trigger_url(button)
-    }
-    assert {t.split("?learner=")[1] for t in triggers} == {str(member.pk)}
-
-
-@pytest.mark.django_db
-def test_the_cohort_history_panel_refreshes_on_member_changes(
+def test_an_empty_cohort_history_tab_shows_its_empty_state_and_refreshes_on_member_changes(
     staff_client: Client,
 ) -> None:
     """Adding a staff member from the Settings tab writes a role.assigned
@@ -576,13 +515,16 @@ def test_the_cohort_history_panel_refreshes_on_member_changes(
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
 
-    document = _get_document(
-        staff_client,
-        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/history"),
+    response = staff_client.get(
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/history")
     )
 
-    (card,) = document.cssselect("section[data-panel='history']")
+    (card,) = lxml.html.fromstring(response.content).cssselect(
+        "section[data-panel='history']"
+    )
     assert "staffChanged from:body" in card.get("hx-trigger")
+    template_names = [t.name for t in response.templates]
+    assert "panel_framework/partials/table_empty.html" in template_names
 
 
 @pytest.mark.django_db
@@ -625,18 +567,6 @@ def test_the_cohort_history_who_filter_names_only_this_cohorts_actors(
     labels = _who_choice_labels(_cohort_history_tab(staff_client, cohort))
 
     assert ("here actor" in labels, "elsewhere actor" in labels) == (True, False)
-
-
-@pytest.mark.django_db
-def test_the_cohort_history_tab_renders_its_empty_state(staff_client: Client) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-
-    response = staff_client.get(
-        _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/history")
-    )
-
-    template_names = [t.name for t in response.templates]
-    assert "panel_framework/partials/table_empty.html" in template_names
 
 
 @pytest.mark.django_db
@@ -768,10 +698,11 @@ def test_the_cohort_history_export_holds_only_entries_naming_the_cohort(
 
 
 @pytest.mark.django_db
-def test_the_cohort_history_export_is_named_for_the_cohort(
+def test_the_cohort_history_export_is_named_for_the_cohort_and_logged_in_the_audit_log_only(
     staff_client: Client,
 ) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Spring Intake")
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Spring Intake")
     _cohort_entry(cohort)
 
     _header, _rows, disposition = _export_audit_csv(
@@ -781,18 +712,6 @@ def test_the_cohort_history_export_is_named_for_the_cohort(
     assert disposition == (
         f'attachment; filename="history-spring-intake-{timezone.localdate():%Y-%m-%d}.csv"'
     )
-
-
-@pytest.mark.django_db
-def test_the_cohort_history_export_records_an_entry_for_the_audit_log_only(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Spring Intake")
-    _cohort_entry(cohort)
-
-    _export_audit_csv(staff_client, _cohort_history_url(cohort))
-
     entry = AuditLogEntry.objects.get(action="audit_log.exported")
     audit_rows = _audit_log_rows(
         _get_document(staff_client, _audit_log_url(organisation))
@@ -948,30 +867,3 @@ def test_a_cohort_admins_cohort_history_tab_stays_within_budget(
         response = client.get(url)
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_learners_tab_offers_the_organisations_bulk_actions_including_extend_deadlines(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    CohortMembershipFactory(
-        cohort=cohort, learner=LearnerFactory(organisation=organisation)
-    )
-
-    document = _get_document(
-        staff_client,
-        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"),
-    )
-
-    actions = {
-        str(button.get("formaction")).rsplit("/", 1)[-1].rstrip("?")
-        for button in document.cssselect("button[formaction]")
-    }
-    assert {"deactivate", "add_to_cohort", "extend_deadlines"} <= actions
-    assert all(
-        f"cohorts/{cohort.pk}/__tabs/learners/__actions/"
-        in str(button.get("formaction"))
-        for button in document.cssselect("button[formaction]")
-    )

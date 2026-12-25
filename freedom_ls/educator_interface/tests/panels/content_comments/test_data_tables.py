@@ -135,23 +135,11 @@ def test_the_age_column_sorts_oldest_first_when_ascending(content_maintainer: Cl
     assert "Ancient remark" in ascending[0]
 
 
-def test_the_age_gives_the_date_the_comment_was_made_as_help_text(
+def test_the_table_and_the_narrow_card_date_the_age_and_the_card_links_the_course(
     content_maintainer: Client,
 ):
-    """The elapsed time was shown with nothing to say which day it counted from."""
-    comment = ContentCommentFactory()
-    comment.created_at = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
-    comment.save(update_fields=["created_at"])
-
-    document = _document(content_maintainer)
-
-    assert document.xpath("//tbody//td//*[@title][.//time]/@title") == ["3 Nov 2026"]
-
-
-def test_a_narrow_card_links_the_course_and_dates_the_age_as_the_table_does(
-    content_maintainer: Client,
-):
-    """The card showed the course as plain text and the age as a date and time."""
+    """The elapsed time was shown with nothing to say which day it counted from,
+    and the card showed the course as plain text and the age as a date and time."""
     course = CourseFactory(title="Algebra")
     comment = ContentCommentFactory(course=course)
     comment.created_at = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
@@ -162,6 +150,7 @@ def test_a_narrow_card_links_the_course_and_dates_the_age_as_the_table_does(
         content_maintainer, _interface_url(organisation.slug, "content-comments")
     )
 
+    assert document.xpath("//tbody//td//*[@title][.//time]/@title") == ["3 Nov 2026"]
     [card] = document.cssselect(".panel-data-table-card")
     course_url = _interface_url(organisation.slug, f"courses/{course.pk}")
     assert [
@@ -300,9 +289,12 @@ def test_the_pages_query_count_stays_bounded_as_rows_grow(
         _document(content_maintainer)
 
 
-def test_the_export_has_the_documented_columns(content_maintainer: Client):
-    header, _rows, _disposition = _export_content_comments(content_maintainer)
+def test_the_export_is_named_for_the_site_and_has_the_documented_columns(
+    content_maintainer: Client,
+):
+    header, _rows, disposition = _export_content_comments(content_maintainer)
 
+    assert disposition.startswith('attachment; filename="content_comments-')
     assert header == [
         "Content title",
         "Content type",

@@ -596,6 +596,9 @@ class TestNeedsAttentionCard:
         assert row.cssselect("[data-flag]") == []
         assert _hooks(row, "flag-reason") == []
         assert region.get("aria-busy") is None
+        # A learner without a picture shows initials alone.
+        assert region.cssselect("img") == []
+        assert 'src="None"' not in lxml.html.tostring(region).decode()
 
     def test_a_cohort_with_nobody_flagged_says_so(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -626,7 +629,7 @@ class TestNeedsAttentionCard:
     def test_a_removed_learner_is_not_listed(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
-        cohort = CohortFactory()
+        cohort = _flag_cohort()
         CohortMembershipFactory(
             cohort=cohort,
             learner=LearnerFactory(organisation=cohort.organisation, is_active=False),
@@ -701,20 +704,6 @@ class TestNeedsAttentionPictures:
         sources = _attention_pictures(client, cohort)
 
         assert sources == [user.profile_picture_url]
-
-    def test_a_flagged_learner_without_a_picture_shows_initials_alone(
-        self, logged_in_client: Callable[[User], Client]
-    ) -> None:
-        cohort = _flag_cohort()
-        _flagged_membership(cohort)
-        client = logged_in_client(_org_admin(cohort.organisation))
-
-        region = _attention_region(
-            client, _attention_url(cohort.organisation.slug, cohort.pk)
-        )
-
-        assert region.cssselect("img") == []
-        assert 'src="None"' not in lxml.html.tostring(region).decode()
 
     def test_a_row_whose_learner_cannot_be_resolved_shows_initials(
         self,
@@ -1166,10 +1155,13 @@ class TestCohortReportBody:
         assert len(region.cssselect("[hx-trigger='load']")) == 1
 
     @time_machine.travel(datetime(2026, 3, 15, 10, 30, tzinfo=UTC), tick=False)
-    def test_the_at_a_glance_figures_equal_the_gather_and_the_seeded_literals(
+    def test_the_loaded_body_shows_the_figures_rows_and_refresh_control(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = _seeded_report_cohort()
+        membership = CohortMembership.objects.get(
+            cohort=cohort, learner__user__first_name="Ada"
+        )
         client = logged_in_client(_question_holder(cohort.organisation))
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
@@ -1189,6 +1181,29 @@ class TestCohortReportBody:
         }
         (as_of,) = region.cssselect("[data-testid='figures-as-of'] time")
         assert as_of.get("datetime").startswith("2026-03-15T10:30")
+
+        (link,) = region.cssselect("tbody a")[:1]
+        # The person link's visible text is the initials then the name.
+        (name,) = link.xpath(".//span[not(@aria-hidden)]/span[1]")
+        assert name.text_content().strip() == "Ada Able"
+        assert link.get("href").endswith(f"/learners/{membership.learner_id}")
+
+        first_row = region.cssselect("tbody tr")[0]
+        assert "Ada Able" in first_row.text_content()
+        (status,) = _hooks(first_row, "progress-status")
+        assert status.get("data-tone") == "success"
+        (count,) = _hooks(first_row, "items-count")
+        assert _numbers(count) == ["1", "1"]
+        assert count.text_content().split()[-1] == "item"
+
+        (button,) = region.cssselect("button[hx-get]")
+        assert button.get("hx-get").endswith("?loaded=1&refresh=1")
+        assert button.get("hx-target") == f"#{region.get('id')}"
+        assert button.get("hx-swap") == "outerHTML"
+
+        # No quiz has a wrong answer: the section says so and nothing is logged.
+        assert _hooks(region, "no-confusions")
+        assert _question_views() == []
 
     def test_a_retired_quiz_column_and_question_carry_a_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1297,27 +1312,7 @@ class TestCohortReportBody:
             False,
         ]
 
-    def test_a_retired_course_heading_carries_a_retired_badge(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        """The summary heading named a retired course with no Retired badge."""
-        cohort = CohortFactory()
-        client = logged_in_client(_org_admin(cohort.organisation))
-        cache.set(
-            _cache_key(cohort.site_id, cohort.pk, "report"),
-            cohort_report_data(
-                courses=[course_section(title="Astronomy", retired=True)]
-            ),
-        )
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        badges = region.cssselect(
-            "section[aria-labelledby='report-summary-title'] h4 [data-testid='retired-badge']"
-        )
-        assert len(badges) == 1
-
-    def test_a_retired_course_section_states_the_date_its_progress_is_as_of(
+    def test_a_retired_course_section_is_badged_and_dates_its_progress(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory()
@@ -1337,6 +1332,10 @@ class TestCohortReportBody:
 
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
+        badges = region.cssselect(
+            "section[aria-labelledby='report-summary-title'] h4 [data-testid='retired-badge']"
+        )
+        assert len(badges) == 1
         section = region.cssselect("section[aria-labelledby='report-course-1-title']")[
             0
         ]
@@ -1441,64 +1440,6 @@ class TestCohortReportBody:
         (count,) = _hooks(row, "items-count")
         assert _numbers(count) == ["4", "4"]
 
-    def test_a_live_course_section_has_no_progress_as_of_line(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = CohortFactory()
-        client = logged_in_client(_org_admin(cohort.organisation))
-        cache.set(
-            _cache_key(cohort.site_id, cohort.pk, "report"),
-            cohort_report_data(courses=[course_section(title="Astronomy")]),
-        )
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert _hooks(region, "progress-as-of") == []
-
-    def test_a_live_quiz_column_carries_no_retired_badge(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = CohortFactory()
-        client = logged_in_client(_org_admin(cohort.organisation))
-        _seed_report_cache(cohort, _confusion())
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert region.cssselect("[data-testid='retired-badge']") == []
-
-    def test_a_learner_name_in_a_summary_row_links_to_the_learner_page(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        membership = CohortMembership.objects.get(
-            cohort=cohort, learner__user__first_name="Ada"
-        )
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        (link,) = region.cssselect("tbody a")[:1]
-        # The person link's visible text is the initials then the name.
-        (name,) = link.xpath(".//span[not(@aria-hidden)]/span[1]")
-        assert name.text_content().strip() == "Ada Able"
-        assert link.get("href").endswith(f"/learners/{membership.learner_id}")
-
-    def test_the_summary_rows_carry_status_completion_and_the_items_count(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        first_row = region.cssselect("tbody tr")[0]
-        assert "Ada Able" in first_row.text_content()
-        (status,) = _hooks(first_row, "progress-status")
-        assert status.get("data-tone") == "success"
-        (count,) = _hooks(first_row, "items-count")
-        assert _numbers(count) == ["1", "1"]
-        assert count.text_content().split()[-1] == "item"
-
     def test_refresh_replaces_a_stale_cache_entry_with_fresh_figures(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
@@ -1515,36 +1456,6 @@ class TestCohortReportBody:
 
         assert _at_a_glance(stale)["glance-median-completion"] == "99%"
         assert _at_a_glance(fresh)["glance-median-completion"] == "50%"
-
-    def test_the_refresh_control_asks_for_a_regather_into_the_same_region(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        (button,) = region.cssselect("button[hx-get]")
-        assert button.get("hx-get").endswith("?loaded=1&refresh=1")
-        assert button.get("hx-target") == f"#{region.get('id')}"
-        assert button.get("hx-swap") == "outerHTML"
-
-    def test_a_quiz_with_enough_respondents_shows_a_percentage(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = CohortFactory()
-        client = logged_in_client(_question_holder(cohort.organisation))
-        _seed_report_cache(cohort, _confusion())
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        # The table and its phone cards both carry the figure.
-        figure = _hooks(region, "wrong-figure")[0]
-        assert _numbers(figure) == ["67", "12"]
-        assert "67%" in figure.text_content()
-        text = " ".join(region.text_content().split())
-        assert "A straight line \u00d75" in text
-        assert "A closed path around a body" in text
 
     def test_a_quiz_with_few_respondents_shows_counts_not_a_percentage(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1587,16 +1498,6 @@ class TestCohortReportBody:
         figure = _hooks(region, "wrong-figure")[0]
         assert _numbers(figure) == ["1", "1"]
         assert figure.text_content().split()[-1] == "learner"
-
-    def test_a_cohort_without_incorrect_answers_says_so(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert _hooks(region, "no-confusions")
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_a_cohort_over_the_limit_shows_the_message_and_no_tables(
@@ -1683,7 +1584,6 @@ class TestCohortReportQuestionDetail:
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
         (entry,) = _question_views()
-        assert _QUESTION_TEXT in region.text_content()
         assert (
             entry.target,
             entry.organisation,
@@ -1696,6 +1596,17 @@ class TestCohortReportQuestionDetail:
                 "forms": [{"id": str(quiz.form_id), "title": "Orbit Quiz"}],
             },
         )
+        text = " ".join(region.text_content().split())
+        assert _QUESTION_TEXT in text
+        assert "A straight line \u00d75" in text
+        assert "A closed path around a body" in text
+        # The table and its phone cards both carry the figure.
+        figure = _hooks(region, "wrong-figure")[0]
+        assert _numbers(figure) == ["67", "12"]
+        assert "67%" in figure.text_content()
+        # A live course and quiz carry no retired badge and no progress date.
+        assert region.cssselect("[data-testid='retired-badge']") == []
+        assert _hooks(region, "progress-as-of") == []
 
     def test_a_quiz_placed_in_two_courses_is_named_once_in_the_entry(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1754,17 +1665,6 @@ class TestCohortReportQuestionDetail:
         _body_region(client, url, query="loaded=1&refresh=1")
 
         assert len(_question_views()) == 2
-
-    def test_a_holders_load_of_a_cohort_without_incorrect_answers_writes_no_entry(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        cohort = _seeded_report_cohort()
-        client = logged_in_client(_question_holder(cohort.organisation))
-
-        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
-
-        assert _hooks(region, "no-confusions")
-        assert _question_views() == []
 
     def test_a_non_holder_sees_the_hidden_note_and_the_scores_but_no_question_text(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

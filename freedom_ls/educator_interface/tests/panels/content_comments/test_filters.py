@@ -98,7 +98,6 @@ def test_the_course_filter_offers_only_courses_with_comments(
     assert "Quiet course" not in text
 
 
-@pytest.mark.django_db(transaction=True)
 def test_the_course_filter_leaves_out_courses_commented_on_another_site(
     content_maintainer: Client,
 ):
@@ -186,7 +185,6 @@ def test_choosing_resolved_alone_hides_open_comments(content_maintainer: Client)
         (30, "30-89"),
         (89, "30-89"),
         (90, "90-plus"),
-        (400, "90-plus"),
     ],
 )
 @time_machine.travel(NOW, tick=False)

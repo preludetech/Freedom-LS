@@ -33,16 +33,19 @@ pytestmark = pytest.mark.usefixtures("mock_site_context")
 
 @pytest.mark.django_db
 class TestCohortReportDownload:
-    def test_a_ready_report_downloads_as_a_private_attachment_named_for_the_cohort(
+    def test_a_ready_report_downloads_privately_named_for_the_cohort_and_is_logged(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         organisation = OrganisationFactory(name="Acme School")
+        OrganisationFactory(name="Other School")
         cohort = CohortFactory(organisation=organisation, name="Year 9")
         report = _ready_report(cohort)
+        admin = _org_admin(organisation)
+        client = logged_in_client(admin)
+        table = Organisation._meta.db_table
 
-        response = logged_in_client(_org_admin(organisation)).get(
-            _pdf_url(organisation.slug, cohort.pk, report.pk)
-        )
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(_pdf_url(organisation.slug, cohort.pk, report.pk))
 
         assert response.status_code == 200
         assert response["Cache-Control"] == "private, no-store, must-revalidate"
@@ -50,16 +53,6 @@ class TestCohortReportDownload:
             "acme-school-year-9-progress-report.pdf" in response["Content-Disposition"]
         )
         assert b"".join(response.streaming_content) == b"%PDF-1.4 bytes"
-
-    def test_a_download_writes_an_exported_entry_for_the_educator_interface(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation = OrganisationFactory()
-        cohort = CohortFactory(organisation=organisation)
-        report = _ready_report(cohort)
-        admin = _org_admin(organisation)
-
-        logged_in_client(admin).get(_pdf_url(organisation.slug, cohort.pk, report.pk))
 
         entry = AuditLogEntry.objects.get(action="report.exported")
         assert entry.actor == admin
@@ -69,20 +62,7 @@ class TestCohortReportDownload:
             "surface": "educator_interface",
         }
 
-    def test_a_download_loads_no_organisation_but_the_one_named(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation = OrganisationFactory(name="Acme School")
-        OrganisationFactory(name="Other School")
-        cohort = CohortFactory(organisation=organisation, name="Year 9")
-        report = _ready_report(cohort)
-        client = logged_in_client(_org_admin(organisation))
-        table = Organisation._meta.db_table
-
-        with CaptureQueriesContext(connection) as queries:
-            response = client.get(_pdf_url(organisation.slug, cohort.pk, report.pk))
-
-        assert response.status_code == 200
+        # No organisation is loaded but the one the URL names.
         row_loads = [
             query["sql"]
             for query in queries.captured_queries

@@ -442,45 +442,7 @@ def test_the_cohorts_list_shows_created_as_day_month_year_and_24_hour_time(
 
 
 @pytest.mark.django_db
-def test_the_courses_tab_lists_the_course_registrations(staff_client: Client) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra")
-    )
-
-    document = _get_document(
-        staff_client,
-        _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
-    )
-
-    (region,) = document.cssselect("[data-tab-set]")
-    assert "Algebra" in region.text_content()
-
-
-@pytest.mark.django_db
-def test_the_courses_tab_shows_each_registrations_status_badge(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra"), is_active=True
-    )
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Geometry"), is_active=False
-    )
-
-    document = _get_document(
-        staff_client,
-        _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
-    )
-
-    (region,) = document.cssselect("[data-tab-set]")
-    tones = {badge.get("data-tone") for badge in region.cssselect("[data-tone]")}
-    assert tones == {"success", "muted"}
-
-
-@pytest.mark.django_db
-def test_a_members_page_renders_an_inactive_cohorts_row_without_any_action(
+def test_a_members_page_renders_an_inactive_cohorts_row_with_no_action_or_move(
     staff_client: Client,
 ):
     cohort = CohortFactory(
@@ -492,20 +454,6 @@ def test_a_members_page_renders_an_inactive_cohorts_row_without_any_action(
 
     (row,) = document.xpath("//tr[contains(., 'Dormant group')]")
     assert row.cssselect("button") == []
-
-
-@pytest.mark.django_db
-def test_a_members_page_renders_an_inactive_cohorts_row_with_no_move(
-    staff_client: Client,
-):
-    cohort = CohortFactory(
-        organisation=OrganisationFactory(), is_active=False, name="Dormant group"
-    )
-    learner = _add_member(cohort)
-
-    document = _learner_page(staff_client, learner)
-
-    (row,) = document.xpath("//tr[contains(., 'Dormant group')]")
     assert "__actions/move" not in lxml.html.tostring(row).decode()
 
 
@@ -566,23 +514,6 @@ def test_cohorts_list_marks_a_retired_course_in_the_courses_column(
     (row,) = document.xpath("//tr[contains(., 'Retire cohort')]")
     badges = row.cssselect("[data-testid='retired-badge']")
     assert len(badges) == 1
-
-
-@pytest.mark.django_db
-def test_the_courses_tab_marks_a_live_course_with_no_retired_badge(
-    staff_client: Client,
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    CohortCourseRegistrationFactory(
-        cohort=cohort, course=CourseFactory(title="Algebra")
-    )
-
-    document = _get_document(
-        staff_client,
-        _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
-    )
-
-    assert document.cssselect("[data-testid='retired-badge']") == []
 
 
 @pytest.mark.django_db

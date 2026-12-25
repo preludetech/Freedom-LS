@@ -220,16 +220,6 @@ def test_there_is_no_preview_link_once_the_content_is_no_longer_placed(
     assert _preview_links(_quick_view(content_maintainer, comment)) == []
 
 
-def test_a_quiz_comment_is_withheld_from_a_site_admin(site_admin: Client):
-    document = _quick_view(site_admin, _quiz_comment())
-
-    assert [
-        len(_hooked(document, "content-comment-withheld")),
-        "The answer to question three is B" in _text(document),
-        document.cssselect("form textarea"),
-    ] == [1, False, []]
-
-
 def _placed_quiz_comment() -> ContentComment:
     comment = _quiz_comment()
     ContentCollectionItemFactory(
@@ -259,26 +249,30 @@ def test_a_reply_on_a_withheld_quiz_comment_shows_its_author_without_its_text(
     ] == [True, 1, False]
 
 
-def test_a_withheld_quiz_comment_has_no_preview_link(site_admin: Client):
-    assert _preview_links(_quick_view(site_admin, _placed_quiz_comment())) == []
+def test_a_quiz_comment_is_withheld_from_a_site_admin_with_no_box_or_preview_link(
+    site_admin: Client,
+):
+    document = _quick_view(site_admin, _placed_quiz_comment())
+
+    assert [
+        len(_hooked(document, "content-comment-withheld")),
+        "The answer to question three is B" in _text(document),
+        document.cssselect("form textarea"),
+        _preview_links(document),
+    ] == [1, False, [], []]
 
 
-def test_a_quiz_comment_has_a_preview_link_for_a_content_maintainer(
+def test_a_quiz_comment_is_shown_to_a_content_maintainer_with_a_box_and_preview_link(
     content_maintainer: Client,
 ):
     document = _quick_view(content_maintainer, _placed_quiz_comment())
-
-    assert len(_preview_links(document)) == 1
-
-
-def test_a_quiz_comment_is_shown_to_a_content_maintainer(content_maintainer: Client):
-    document = _quick_view(content_maintainer, _quiz_comment())
 
     assert [
         len(_hooked(document, "content-comment-withheld")),
         "The answer to question three is B" in _text(document),
         len(document.cssselect("form textarea")),
-    ] == [0, True, 1]
+        len(_preview_links(document)),
+    ] == [0, True, 1, 1]
 
 
 def test_the_quick_view_of_a_comment_on_another_site_is_a_404(
