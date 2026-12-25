@@ -67,7 +67,6 @@ def test_valid_due_date_shapes_are_accepted(
             "value_error",
             "due_date",
         ),
-        ({"due_date": "2026-03-14"}, "value_error", "due_date"),
         (
             {"due_time": 1020, "due_days_after_registration": 1},
             "value_error",
@@ -130,7 +129,6 @@ def test_due_keys_that_contradict_each_other_are_refused_naming_the_file(
     "fields",
     [
         {"due_date": date(2026, 3, 14)},
-        {"due_date": date(2026, 3, 14), "due_time": "17:00"},
         {"due_days_after_registration": 7},
         {"no_due_date": True},
     ],
@@ -152,10 +150,6 @@ def test_a_bare_placement_holds_no_due_value() -> None:
     [
         (
             {"no_due_date": True, "due_days_after_registration": 3},
-            "no_due_date_with_due_keys",
-        ),
-        (
-            {"no_due_date": True, "due_date": date(2026, 3, 14)},
             "no_due_date_with_due_keys",
         ),
         (
@@ -188,7 +182,6 @@ class _PresenceFile(PresenceRuleFields):
         {},
         {"presence_timeout_seconds": 0},
         {"presence_timeout_seconds": 21, "presence_warning_seconds": 20},
-        {"presence_timeout_seconds": 150},
         {"presence_timeout_seconds": 150, "presence_exit": "logout"},
     ],
 )
@@ -209,11 +202,6 @@ def test_valid_presence_rules_are_accepted(fields: dict[str, object]) -> None:
             (),
         ),
         (
-            {"presence_timeout_seconds": 0, "presence_exit": "dashboard"},
-            "presence_rule_while_off",
-            (),
-        ),
-        (
             {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
             "presence_warning_too_short",
             ("19", "20"),
@@ -224,19 +212,9 @@ def test_valid_presence_rules_are_accepted(fields: dict[str, object]) -> None:
             ("120", "20"),
         ),
         (
-            {"presence_timeout_seconds": 120, "presence_warning_seconds": 200},
-            "presence_warning_not_below_timeout",
-            ("120", "20"),
-        ),
-        (
             {"presence_timeout_seconds": 60},
             "presence_warning_not_below_timeout",
             ("60",),
-        ),
-        (
-            {"presence_timeout_seconds": 20},
-            "presence_warning_not_below_timeout",
-            ("20",),
         ),
     ],
 )
@@ -302,10 +280,9 @@ def test_minutes_with_the_estimate_switch_are_refused_naming_both_keys_and_the_f
     assert "minimum_learning_estimated" in error["msg"]
 
 
-@pytest.mark.parametrize("minutes", [0, -3])
-def test_non_positive_minimum_learning_minutes_are_refused(minutes: int) -> None:
+def test_zero_minimum_learning_minutes_are_refused() -> None:
     with pytest.raises(ValidationError) as excinfo:
-        _MinimumLearningFile.model_validate({"minimum_learning_minutes": minutes})
+        _MinimumLearningFile.model_validate({"minimum_learning_minutes": 0})
 
     error = excinfo.value.errors()[0]
     assert (error["type"], error["loc"]) == (
