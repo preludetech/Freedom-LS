@@ -109,17 +109,33 @@ def _learners_url(organisation_slug: str, path_string: str = "learners") -> str:
 
 
 @pytest.mark.django_db
-def test_learners_section_lists_a_learner_visible_to_an_organisation_role_holder(
-    role_holder_client,
-):
+def test_learners_list_row_of_a_learner_with_no_courses(role_holder_client):
     organisation = OrganisationFactory()
-    _make_learner(organisation=organisation)
+    learner = _make_learner(organisation=organisation, email="ada@example.com")
+    learner_path = _learners_url(organisation.slug, f"learners/{learner.pk}")
 
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
     assert response.status_code == 200
-    content = response.content.decode()
-    assert "Ada" in content
+    document, links = _learner_cells(response, learner_path)
+    assert links
+    assert "Ada Lovelace" in links[0].text_content()
+    assert "ada@example.com" in links[0].text_content()
+    assert document.xpath(
+        f'//*[@hx-get="{learner_path}/__quick-view"]'
+        '[@aria-label="Quick view: Ada Lovelace"]'
+    )
+    # The status filter is at its default, so it has no remove control.
+    assert document.xpath("//*[@id='learners-table']//summary") != []
+    assert document.xpath("//a[@aria-label='Remove Status filter']") == []
+    assert document.xpath("//button[normalize-space()='Sort']")
+    assert document.xpath("//button[normalize-space()='Filter']")
+    # Empty Cohorts and Courses cells used to differ: an em dash and a hyphen.
+    dashes = document.xpath("//td//span[@role='img'][@aria-label='None']")
+    assert len(dashes) >= 2
+    assert {dash.text_content().strip() for dash in dashes} == {"—"}
+    for cell in document.xpath("//tbody//td"):
+        assert cell.text_content().strip() != "-"
 
 
 def _make_pending_learner(*, organisation: Organisation, **user_fields: str) -> Learner:
@@ -240,18 +256,6 @@ def test_learners_list_shows_the_first_use_state_when_there_are_no_learners(
 
 
 @pytest.mark.django_db
-def test_learners_status_chip_has_no_remove_control_at_its_default(role_holder_client):
-    organisation = OrganisationFactory()
-    _make_learner(organisation=organisation)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert document.xpath("//*[@id='learners-table']//summary") != []
-    assert document.xpath("//a[@aria-label='Remove Status filter']") == []
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize("link_text", ["Clear all", "Reset"])
 def test_clearing_the_status_filter_returns_to_active_and_pending(
     role_holder_client, link_text
@@ -334,7 +338,7 @@ def test_learners_search_matches_a_typed_full_name(role_holder_client):
 
 
 @pytest.mark.django_db
-def test_learner_detail_page_renders_the_underlying_users_name_and_email(
+def test_learner_detail_page_shows_the_user_and_its_panels_refresh_on_learner_changed(
     role_holder_client,
 ):
     organisation = OrganisationFactory()
@@ -348,36 +352,10 @@ def test_learner_detail_page_renders_the_underlying_users_name_and_email(
     content = response.content.decode()
     assert "Ada" in content
     assert "ada@example.com" in content
-
-
-@pytest.mark.django_db
-def test_learner_detail_pages_panels_refresh_on_learner_changed(role_holder_client):
-    organisation = OrganisationFactory()
-    learner = _make_learner(organisation=organisation)
-
-    response = role_holder_client(organisation).get(
-        _learners_url(organisation.slug, f"learners/{learner.pk}")
-    )
-
-    content = response.content.decode()
     assert content.count(f'hx-trigger="{LEARNER_CHANGED} from:body') >= 2
-
-
-@pytest.mark.django_db
-def test_learners_list_renders_a_registered_course_through_the_renamed_cell_template(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    LearnerCourseRegistrationFactory(
-        learner=_make_learner(organisation=organisation),
-        course=CourseFactory(title="Intro to Freedom"),
-        is_active=True,
-    )
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    assert response.status_code == 200
-    assert "Intro to Freedom" in response.content.decode()
+    document = lxml.html.fromstring(content)
+    assert document.cssselect("section[data-panel='cohorts']")
+    assert document.cssselect("section[data-panel='details'] dl dt")
 
 
 @pytest.mark.django_db
@@ -515,7 +493,7 @@ class TestLearnerDataTableQueryCost:
 
 
 @pytest.mark.django_db
-def test_learner_detail_cohorts_card_rows_end_with_a_decorative_open_page_icon(
+def test_learner_detail_cohorts_card_has_an_open_page_icon_and_no_filter_toolbar(
     role_holder_client,
 ):
     """The cohort name opens the cohort's page, so its card line ends with
@@ -535,34 +513,12 @@ def test_learner_detail_cohorts_card_rows_end_with_a_decorative_open_page_icon(
     (primary_line,) = row.cssselect("[data-card-primary-line]")
     (decoration,) = primary_line.xpath("./*[last()][@aria-hidden='true']")
     assert decoration.cssselect("svg")
-
-
-@pytest.mark.django_db
-def test_learners_mobile_toolbar_offers_sort_and_filter(role_holder_client):
-    organisation = OrganisationFactory()
-    _make_learner(organisation=organisation)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert document.xpath("//button[normalize-space()='Sort']")
-    assert document.xpath("//button[normalize-space()='Filter']")
-
-
-@pytest.mark.django_db
-def test_learner_detail_page_renders_details_and_cohorts_cards_with_definition_labels(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    learner = _make_learner(organisation=organisation)
-
-    response = role_holder_client(organisation).get(
-        _learners_url(organisation.slug, f"learners/{learner.pk}")
+    assert not document.xpath(
+        "//*[@id='cohorts-table']//*[contains(., 'Show inactive')]"
     )
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert document.cssselect("section[data-panel='cohorts']")
-    assert document.cssselect("section[data-panel='details'] dl dt")
+    assert not document.xpath(
+        "//*[@id='cohorts-table']//button[normalize-space()='Filter']"
+    )
 
 
 @pytest.mark.django_db
@@ -588,28 +544,7 @@ def test_learner_detail_cohorts_panel_lists_an_inactive_cohort_with_its_badge(
 
 
 @pytest.mark.django_db
-def test_learner_detail_cohorts_panel_renders_no_filter_toolbar(role_holder_client):
-    organisation = OrganisationFactory()
-    learner = _make_learner(organisation=organisation)
-    CohortMembershipFactory(
-        learner=learner, cohort=_make_cohort(organisation=organisation)
-    )
-
-    response = role_holder_client(organisation).get(
-        _learners_url(organisation.slug, f"learners/{learner.pk}")
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert not document.xpath(
-        "//*[@id='cohorts-table']//*[contains(., 'Show inactive')]"
-    )
-    assert not document.xpath(
-        "//*[@id='cohorts-table']//button[normalize-space()='Filter']"
-    )
-
-
-@pytest.mark.django_db
-def test_learners_list_links_a_learner_with_no_name_by_their_email(role_holder_client):
+def test_learners_list_names_a_nameless_learner_by_their_email(role_holder_client):
     organisation = OrganisationFactory()
     learner = _make_learner(
         organisation=organisation,
@@ -622,39 +557,22 @@ def test_learners_list_links_a_learner_with_no_name_by_their_email(role_holder_c
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
     assert response.status_code == 200
-    document = lxml.html.fromstring(response.content.decode())
-    links = document.xpath(f'//a[@href="{learner_path}"][not(@aria-controls)]')
+    document, links = _learner_cells(response, learner_path)
     # The desktop row and the mobile card both link the learner.
     assert {"nameless@example.com" in link.text_content() for link in links} == {True}
     assert document.xpath(
         f'//*[@hx-get="{learner_path}/__quick-view"]'
         '[@aria-label="Quick view: nameless@example.com"]'
     )
+    # The email is the card's primary line, with no secondary line repeating it.
+    (primary_line,) = document.cssselect("[data-card-primary-line]")
+    assert primary_line.text_content().count("nameless@example.com") == 1
+    assert document.xpath('//input[@aria-label="Select nameless@example.com"]')
 
 
 def _learner_cells(response, learner_path: str):
     document = lxml.html.fromstring(response.content.decode())
     return document, document.xpath(f'//a[@href="{learner_path}"][not(@aria-controls)]')
-
-
-@pytest.mark.django_db
-def test_learners_list_cell_links_the_row_and_carries_a_quick_view_trigger(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    learner = _make_learner(organisation=organisation, email="ada@example.com")
-    learner_path = _learners_url(organisation.slug, f"learners/{learner.pk}")
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document, links = _learner_cells(response, learner_path)
-    assert links
-    assert "Ada Lovelace" in links[0].text_content()
-    assert "ada@example.com" in links[0].text_content()
-    assert document.xpath(
-        f'//*[@hx-get="{learner_path}/__quick-view"]'
-        '[@aria-label="Quick view: Ada Lovelace"]'
-    )
 
 
 @pytest.mark.django_db
@@ -701,26 +619,6 @@ def test_course_direct_registrations_cell_links_the_row_and_carries_a_quick_view
         f'//*[@hx-get="{learner_path}/__quick-view"]'
         '[@aria-label="Quick view: Ada Lovelace"]'
     )
-
-
-@pytest.mark.django_db
-def test_nameless_learner_cell_has_no_secondary_line_and_the_email_is_the_card_primary_line(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    _make_learner(
-        organisation=organisation,
-        first_name="",
-        last_name="",
-        email="nameless@example.com",
-    )
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    (primary_line,) = document.cssselect("[data-card-primary-line]")
-    assert "nameless@example.com" in primary_line.text_content()
-    assert primary_line.text_content().count("nameless@example.com") == 1
 
 
 @pytest.mark.django_db
@@ -1093,6 +991,9 @@ def test_learners_list_courses_cell_caps_at_three_and_links_the_rest_to_the_cour
     assert more.get("href").endswith(f"learners/{learner.pk}/__tabs/courses")
     assert "Ada Lovelace" in more.get("aria-label")
     assert more.text_content().strip() == "+2 more"
+    document = lxml.html.fromstring(response.content.decode())
+    more_links = document.xpath("//a[starts-with(@aria-label, '+2 more')]")
+    assert len(more_links) == 2  # one in the desktop table, one in the phone card
 
 
 @pytest.mark.django_db
@@ -1110,7 +1011,7 @@ def test_learners_list_courses_cell_with_three_courses_has_no_more_link(
 
 
 @pytest.mark.django_db
-def test_learners_list_courses_cell_names_each_bar_after_its_course(
+def test_learners_list_courses_cell_reads_an_empty_named_bar_without_a_progress_record(
     role_holder_client,
 ):
     organisation = OrganisationFactory()
@@ -1118,36 +1019,13 @@ def test_learners_list_courses_cell_names_each_bar_after_its_course(
 
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
+    assert response.status_code == 200
     (cell,) = _row_cells(response, "Courses")
+    assert "Course 0" in cell.text_content()
     (bar,) = cell.cssselect("progress")
     assert bar.get("aria-label") == "Course 0 progress"
-
-
-@pytest.mark.django_db
-def test_learners_list_courses_cell_without_a_progress_record_reads_an_empty_bar(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    _learner_on_courses(organisation, 1)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    (cell,) = _row_cells(response, "Courses")
-    (bar,) = cell.cssselect("progress")
     assert bar.get("value") == "0"
     assert "0%" in cell.text_content()
-
-
-@pytest.mark.django_db
-def test_learners_list_phone_card_holds_the_capped_courses_cell(role_holder_client):
-    organisation = OrganisationFactory()
-    _learner_on_courses(organisation, 5)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    more_links = document.xpath("//a[starts-with(@aria-label, '+2 more')]")
-    assert len(more_links) == 2  # one in the desktop table, one in the phone card
 
 
 @pytest.mark.django_db
@@ -1228,24 +1106,6 @@ def test_learners_table_row_label_is_the_display_name():
 
 
 @pytest.mark.django_db
-def test_learners_list_row_checkbox_is_labelled_by_the_email_of_a_nameless_learner(
-    role_holder_client,
-):
-    organisation = OrganisationFactory()
-    _make_learner(
-        organisation=organisation,
-        first_name="",
-        last_name="",
-        email="nameless@example.com",
-    )
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert document.xpath('//input[@aria-label="Select nameless@example.com"]')
-
-
-@pytest.mark.django_db
 def test_a_nameless_learners_page_names_them_by_email_in_its_document_title(
     role_holder_client,
 ):
@@ -1263,25 +1123,6 @@ def test_a_nameless_learners_page_names_them_by_email_in_its_document_title(
 
     document = lxml.html.fromstring(response.content.decode())
     assert "nameless@example.com" in document.xpath("//title")[0].text_content()
-
-
-@pytest.mark.django_db
-def test_learners_list_empty_cohorts_and_courses_cells_read_the_same_em_dash(
-    role_holder_client,
-):
-    """A learner with no cohort and no registration used to show an em dash in
-    Cohorts but a plain hyphen in Courses."""
-    organisation = OrganisationFactory()
-    _make_learner(organisation=organisation)
-
-    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
-
-    document = lxml.html.fromstring(response.content.decode())
-    dashes = document.xpath("//td//span[@role='img'][@aria-label='None']")
-    assert len(dashes) >= 2
-    assert {dash.text_content().strip() for dash in dashes} == {"—"}
-    for cell in document.xpath("//tbody//td"):
-        assert cell.text_content().strip() != "-"
 
 
 def _add_learner_rows(organisation: Organisation, count: int) -> None:

@@ -170,9 +170,8 @@ def test_learner_course_filter_drops_a_member_of_an_inactive_cohort_registered()
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("row", "offered"), COURSE_REACH_ROWS)
 def test_learner_course_filter_offers_a_course_only_when_it_reaches_the_organisation(
-    site_aware_request, row: str, offered: bool
+    site_aware_request,
 ):
     organisation = OrganisationFactory()
     courses = course_per_reach_row(organisation)
@@ -180,4 +179,7 @@ def test_learner_course_filter_offers_a_course_only_when_it_reaches_the_organisa
 
     choices = _course_filter().get_choices(request)
 
-    assert (str(courses[row].pk) in [pk for pk, _ in choices]) is offered
+    offered = {pk for pk, _ in choices}
+    assert {row for row, _ in COURSE_REACH_ROWS if str(courses[row].pk) in offered} == {
+        row for row, expected in COURSE_REACH_ROWS if expected
+    }

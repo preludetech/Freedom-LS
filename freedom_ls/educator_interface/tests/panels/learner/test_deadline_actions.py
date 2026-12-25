@@ -218,9 +218,11 @@ def test_pause_with_a_planned_resume_and_no_reason_stores_both(
     assert (pause.reason, pause.planned_resume_on) == ("", resume)
 
 
-def test_a_planned_resume_of_today_answers_422_with_the_service_message(
+def test_a_planned_resume_of_today_is_refused_and_keeps_the_form_and_the_date(
     logged_in_client: Callable[[User], Client],
 ) -> None:
+    """A submit the service refuses re-renders the form with the message and the date
+    the educator typed. It used to swap the form for a message dialog with only Close."""
     page = _page()
     client = _admin(page, logged_in_client)
 
@@ -234,30 +236,11 @@ def test_a_planned_resume_of_today_answers_422_with_the_service_message(
         response.context["refusal_code"]
         == DeadlineActionCode.RESUME_DATE_NOT_AFTER_TODAY
     )
-    assert not CoursePause.objects.exists()
-
-
-def test_a_refused_pause_keeps_the_form_and_the_date_entered(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """A submit the service refuses re-renders the form with the message and the date
-    the educator typed. It used to swap the form for a message dialog with only Close."""
-    page = _page()
-    client = _admin(page, logged_in_client)
-
-    with time_machine.travel(NOW, tick=False):
-        response = page.post(
-            client, "pause_course", planned_resume_on=date(2026, 3, 10).isoformat()
-        )
-
     dialog = lxml.html.fromstring(response.content.decode())
     (field,) = dialog.cssselect("form input[name=planned_resume_on]")
     assert field.get("value") == "2026-03-10"
     assert dialog.cssselect("form [data-error-summary]")
-    assert (
-        response.context["refusal_code"]
-        == DeadlineActionCode.RESUME_DATE_NOT_AFTER_TODAY
-    )
+    assert not CoursePause.objects.exists()
 
 
 def test_the_pause_dialog_labels_the_date_with_the_site_zone(
@@ -518,8 +501,6 @@ def test_a_cohort_admin_pauses_and_resumes_a_learner_of_their_cohort(
     ) == {"course.paused", "course.resumed"}
 
 
-# Extend deadline
-
 DUE = date(2026, 3, 20)
 
 
@@ -633,21 +614,27 @@ def test_the_panel_shows_the_extension_row_and_the_reason_to_a_change_holder(
     assert "Surgery" in text
 
 
-def test_a_cohort_viewer_sees_the_extension_but_not_its_reason(
+def test_a_cohort_viewer_sees_an_extension_without_its_reason_and_cannot_revoke_it(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
-    extend = _extend_page(cohort)
-    DeadlineExtensionFactory(
-        course_progress=extend.page.record, days=4, reason="Surgery"
-    )
+    revoke, extension = _revoke_page(cohort, days=4, reason="Surgery")
     client = _client(logged_in_client, "cohort_viewer", cohort)
 
-    document = _get_document(client, extend.page.page_url)
+    document = _get_document(client, revoke.extend.page.page_url)
+    response = client.post(
+        revoke.url(),
+        {"extension": str(extension.pk), "deadline_state": ":"},
+        HTTP_HX_REQUEST="true",
+    )
 
     (table,) = document.cssselect("#learner_course_extensions-table")
     assert "4 days" in table.text_content()
     assert "Surgery" not in document.text_content()
+    assert _deadline_triggers(client, revoke.extend.page) == set()
+    assert response.status_code == 403
+    extension.refresh_from_db()
+    assert not extension.is_revoked
 
 
 def test_a_date_for_an_item_becomes_the_right_number_of_days(
@@ -725,6 +712,11 @@ def test_two_submits_of_the_same_dialog_add_one_extension(
 def test_the_preview_follows_the_target_and_the_way_to_extend(
     logged_in_client: Callable[[User], Client],
 ) -> None:
+    """The preview line also opts out of the form's hx-disabled-elt.
+
+    It used to inherit ``find button[type='submit']``, which matches nothing
+    inside the line, so htmx logged a console error on every preview request.
+    """
     SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
     extend = _extend_page()
     client = _admin(extend.page, logged_in_client)
@@ -747,6 +739,8 @@ def test_the_preview_follows_the_target_and_the_way_to_extend(
     whole_course = preview(target="course", extend_by="date", days="4")
     incomplete = preview(target=extend.item_target, extend_by="date", days="3")
 
+    assert by_days.get("id") == "extend-preview"
+    assert by_days.get("hx-disabled-elt") == "unset"
     before = "20 Mar 2026, 23:59 SAST"
     assert now_and_after(by_days) == [before, "23 Mar 2026, 23:59 SAST"]
     assert now_and_after(by_date) == [before, "25 Mar 2026, 23:59 SAST"]
@@ -755,24 +749,6 @@ def test_the_preview_follows_the_target_and_the_way_to_extend(
     assert "4 days" in moved.text_content()
     assert incomplete.text_content().strip() == ""
     assert not DeadlineExtension.objects.exists()
-
-
-def test_the_preview_line_does_not_inherit_the_forms_disabled_submit(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """The preview line opts out of the form's hx-disabled-elt.
-
-    It used to inherit ``find button[type='submit']``, which matches nothing
-    inside the line, so htmx logged a console error on every preview request.
-    """
-    extend = _extend_page()
-    client = _admin(extend.page, logged_in_client)
-
-    response = extend.post(client, preview="1", target=extend.item_target, days="3")
-
-    preview = lxml.html.fromstring(response.content.decode())
-    assert preview.get("id") == "extend-preview"
-    assert preview.get("hx-disabled-elt") == "unset"
 
 
 def test_the_row_dialog_opens_on_its_row_and_a_stranger_id_is_404(
@@ -791,7 +767,7 @@ def test_the_row_dialog_opens_on_its_row_and_a_stranger_id_is_404(
     assert stranger.status_code == 404
 
 
-def test_row_triggers_carry_distinct_accessible_names(
+def test_deadline_row_triggers_carry_distinct_accessible_names(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
@@ -799,28 +775,20 @@ def test_row_triggers_carry_distinct_accessible_names(
 
     document = _get_document(client, extend.page.page_url)
 
-    names = [
-        element.get("aria-label")
+    names = {
+        element.get("aria-label") or ""
         for element in document.cssselect(
             "#learner_course_deadlines-table a[aria-haspopup='dialog'][hx-get]"
         )
-        if (element.get("aria-label") or "").startswith("Extend deadline")
-    ]
-    assert sorted(set(names)) == [
+    }
+    assert sorted(n for n in names if n.startswith("Extend deadline")) == [
         "Extend deadline for Lift",
         "Extend deadline for Time limit",
     ]
-
-
-def test_a_cohort_viewer_gets_no_extend_trigger(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    extend = _extend_page(cohort)
-    client = _client(logged_in_client, "cohort_viewer", cohort)
-
-    assert "extend_deadline" not in _deadline_triggers(client, extend.page)
-    assert "extend_deadline_row" not in _deadline_triggers(client, extend.page)
+    assert sorted(n for n in names if n.startswith("Set deadline")) == [
+        "Set deadline for Lift",
+        "Set deadline for Time limit",
+    ]
 
 
 def test_a_cohort_admin_extends_for_a_learner_of_their_cohort(
@@ -833,9 +801,8 @@ def test_a_cohort_admin_extends_for_a_learner_of_their_cohort(
     response = extend.post(client, target="time_limit", days="2")
 
     assert response.status_code == 204
-
-
-# Revoke extension
+    extension = DeadlineExtension.objects.get(course_progress=extend.page.record)
+    assert extension.days == 2
 
 
 @dataclass
@@ -912,16 +879,18 @@ def test_revoking_moves_the_deadline_back_and_keeps_the_row_marked_revoked(
     assert Notification.objects.filter(category="deadline.revoked").count() == 1
 
 
-def test_a_revoked_row_shows_a_badge_who_and_when_and_no_trigger(
+def test_a_revoke_with_no_reason_leaves_a_row_with_a_badge_who_and_no_trigger(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     revoke, extension = _revoke_page()
     client = _admin(revoke.extend.page, logged_in_client)
-    revoke.post(client, extension)
 
+    response = revoke.post(client, extension)
     document = _get_document(client, revoke.extend.page.page_url)
 
+    assert response.status_code == 204
     extension.refresh_from_db()
+    assert extension.revoked_reason == ""
     assert extension.revoked_by is not None
     (row,) = document.cssselect("#learner_course_extensions-table table tbody tr")
     assert row.cssselect("[data-tone]")
@@ -1097,38 +1066,6 @@ def test_a_forced_revoke_on_a_completed_course_answers_422(
     assert not extension.is_revoked
 
 
-def test_an_empty_reason_is_accepted(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    revoke, extension = _revoke_page()
-    client = _admin(revoke.extend.page, logged_in_client)
-
-    response = revoke.post(client, extension)
-
-    assert response.status_code == 204
-    extension.refresh_from_db()
-    assert extension.revoked_reason == ""
-
-
-def test_a_cohort_viewer_gets_no_revoke_trigger_and_a_post_is_403(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    revoke, extension = _revoke_page(cohort)
-    client = _client(logged_in_client, "cohort_viewer", cohort)
-
-    response = client.post(
-        revoke.url(),
-        {"extension": str(extension.pk), "deadline_state": ":"},
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert "revoke_extension" not in _deadline_triggers(client, revoke.extend.page)
-    assert response.status_code == 403
-    extension.refresh_from_db()
-    assert not extension.is_revoked
-
-
 def test_a_cohort_admin_revokes_for_a_learner_of_their_cohort(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1139,6 +1076,8 @@ def test_a_cohort_admin_revokes_for_a_learner_of_their_cohort(
     response = revoke.post(client, extension)
 
     assert response.status_code == 204
+    extension.refresh_from_db()
+    assert extension.is_revoked
 
 
 def test_a_cohort_admin_of_another_cohort_cannot_revoke_and_gets_404(
@@ -1179,7 +1118,7 @@ def _post_set(
     )
 
 
-def test_the_set_deadline_dialog_opens_on_inherit_with_each_time_after_its_date(
+def test_the_set_deadline_dialog_opens_on_inherit_and_leaves_checking_to_the_server(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     extend = _extend_page()
@@ -1199,6 +1138,8 @@ def test_the_set_deadline_dialog_opens_on_inherit_with_each_time_after_its_date(
         "due_days_after_registration",
         "due_time",
     ]
+    (button,) = dialog.cssselect("button[type=submit]")
+    assert button.get("formnovalidate") is not None
 
 
 def test_the_time_limit_dialog_has_no_time_field_and_names_the_inherited_days(
@@ -1355,19 +1296,6 @@ def test_saving_the_same_value_closes_the_dialog_with_no_event_and_no_entry(
     )
 
 
-def test_the_save_button_leaves_the_checking_to_the_server(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    extend = _extend_page()
-    client = _admin(extend.page, logged_in_client)
-
-    response = _open_set(client, extend, str(extend.item.pk))
-
-    dialog = lxml.html.fromstring(response.content.decode())
-    (button,) = dialog.cssselect("button[type=submit]")
-    assert button.get("formnovalidate") is not None
-
-
 def test_an_invalid_value_answers_422_and_stays_beside_its_error(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1445,27 +1373,6 @@ def test_a_failed_set_deadline_without_javascript_focuses_a_summary_of_every_fie
     (days,) = document.cssselect("input[name=due_days_after_registration]")
     assert days.get("value") == "-5"
     assert not LearnerDeadlineOverride.objects.exists()
-
-
-def test_set_deadline_triggers_carry_distinct_accessible_names(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    extend = _extend_page()
-    client = _admin(extend.page, logged_in_client)
-
-    document = _get_document(client, extend.page.page_url)
-
-    names = [
-        element.get("aria-label")
-        for element in document.cssselect(
-            "#learner_course_deadlines-table a[aria-haspopup='dialog'][hx-get]"
-        )
-        if (element.get("aria-label") or "").startswith("Set deadline")
-    ]
-    assert sorted(set(names)) == [
-        "Set deadline for Lift",
-        "Set deadline for Time limit",
-    ]
 
 
 def test_a_cohort_viewer_sees_the_rows_and_the_pause_line_but_no_trigger_or_reason(

@@ -252,44 +252,27 @@ def test_the_dialog_names_the_learner_and_quiz_and_shows_the_standing() -> None:
     ) == (2, 2, 0)
     (count,) = dialog.cssselect("input[name=count]")
     assert count.get("value") == "1"
+    (hidden,) = dialog.cssselect("input[type=hidden][name=course_progress]")
+    assert hidden.get("value") == str(review.record.pk)
+    # No wait runs, so there is none to end.
+    assert dialog.cssselect("input[name=start_now]") == []
 
 
 def _with_a_running_wait(review: Review) -> None:
     Form.objects.filter(pk=review.form.pk).update(retry_wait_minutes=[60])
 
 
-def test_the_start_now_box_shows_only_while_a_wait_runs() -> None:
-    review = _review()
-    client = _admin(review)
-
-    without_wait = lxml.html.fromstring(review.open(client).content.decode())
-    _with_a_running_wait(review)
-    with_wait = lxml.html.fromstring(review.open(client).content.decode())
-
-    assert without_wait.cssselect("input[name=start_now]") == []
-    assert len(with_wait.cssselect("input[name=start_now]")) == 1
-
-
-def test_the_start_now_box_sits_inside_its_label() -> None:
-    """The box shares one label with its text, so the text is part of its target."""
+def test_the_start_now_box_and_its_hint_show_while_a_wait_runs() -> None:
+    """The box shares one label with its text, so the text is part of its target.
+    The hint used to render a space between the time and the full stop."""
     review = _review()
     _with_a_running_wait(review)
 
     dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
 
     (box,) = dialog.cssselect("input[name=start_now]")
-    label = box.getparent()
-    assert label.tag == "label"
+    assert box.getparent().tag == "label"
     assert dialog.cssselect("label[for=id_start_now]") == []
-
-
-def test_the_start_now_hint_puts_the_full_stop_straight_after_the_time() -> None:
-    """The hint used to render a space between the time and the full stop."""
-    review = _review()
-    _with_a_running_wait(review)
-
-    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
-
     (hint,) = [
         p
         for p in dialog.cssselect("p")
@@ -374,46 +357,43 @@ def test_a_field_error_keeps_the_start_now_tick_and_the_reason() -> None:
     assert reason.get("value") == "Power cut"
 
 
-def test_the_dialog_carries_the_run_it_opened_on() -> None:
+def test_a_give_writes_the_entry_refreshes_and_shows_in_the_page_and_history() -> None:
     review = _review()
+    client = _admin(review)
 
-    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
-
-    (hidden,) = dialog.cssselect("input[type=hidden][name=course_progress]")
-    assert hidden.get("value") == str(review.record.pk)
-
-
-def test_a_give_writes_the_entry_and_tells_the_page_to_refresh() -> None:
-    review = _review()
-
-    response = review.post(_admin(review), count="2", reason="Power cut")
+    response = review.post(client, count="2", reason="Power cut during the quiz")
 
     entry = ExtraAttemptEntry.objects.get()
     assert (entry.count, entry.reason, entry.course_progress) == (
         2,
-        "Power cut",
+        "Power cut during the quiz",
         review.record,
     )
     assert response.status_code == 204
     assert json.loads(response["HX-Trigger"])[EXTRA_ATTEMPTS_CHANGED] == {
         "ids": [str(review.record.pk)]
     }
-
-
-def test_after_a_give_the_review_standing_row_shows_the_raised_allowance() -> None:
-    review = _review()
-    client = _admin(review)
-
-    review.post(client, count="1", reason="Power cut")
-
     (panel,) = _page(client, review).cssselect("section[data-panel='summary']")
-    rows = {
+    standing = {
         " ".join(row.cssselect("dt")[0].text_content().split()): " ".join(
             row.cssselect("dd")[0].text_content().split()
         )
         for row in panel.cssselect("dl > div")
     }
-    assert rows["Attempts (current standing)"] == "2 of 3 used"
+    assert standing["Attempts (current standing)"] == "2 of 4 used"
+    history = _get_document(
+        client,
+        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
+        + "/__tabs/history",
+    )
+    given = [
+        row
+        for row in _history_rows(history)
+        if "Extra quiz attempts given" in " ".join(row)
+    ]
+    assert len(given) == 1
+    assert "Power cut during the quiz" in history.text_content()
+    assert AuditLogEntry.objects.filter(action="extra_attempts.given").count() == 1
 
 
 @pytest.mark.parametrize("count", ["0", "6", "", "many"])
@@ -510,27 +490,6 @@ def test_a_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
         response,
         restarted_message(review.record.learner.user.display_name, "give"),
     )
-
-
-def test_a_give_shows_in_the_learners_history_with_the_reason() -> None:
-    review = _review()
-    client = _admin(review)
-    review.post(client, reason="Power cut during the quiz")
-
-    document = _get_document(
-        client,
-        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
-        + "/__tabs/history",
-    )
-
-    given = [
-        row
-        for row in _history_rows(document)
-        if "Extra quiz attempts given" in " ".join(row)
-    ]
-    assert len(given) == 1
-    assert "Power cut during the quiz" in document.text_content()
-    assert AuditLogEntry.objects.filter(action="extra_attempts.given").count() == 1
 
 
 def _course_url(review: Review) -> str:
@@ -725,11 +684,12 @@ def test_the_revoke_dialog_names_the_learner_and_quiz_and_defaults_to_the_unused
     assert count.get("max") is None
 
 
-def test_a_revoke_writes_the_entry_and_tells_the_page_to_refresh() -> None:
+def test_a_revoke_writes_the_entry_refreshes_and_shows_in_the_history() -> None:
     review = _review()
     placement = _given(review, 3)
+    client = _admin(review)
 
-    response = _revoke(_admin(review), review, placement, count="2")
+    response = _revoke(client, review, placement, count="2")
 
     entry = ExtraAttemptEntry.objects.get(kind=ExtraAttemptEntry.Kind.REVOKED)
     trigger = json.loads(response["HX-Trigger"])
@@ -740,6 +700,18 @@ def test_a_revoke_writes_the_entry_and_tells_the_page_to_refresh() -> None:
         "Given by mistake",
     )
     assert trigger[EXTRA_ATTEMPTS_CHANGED] == {"ids": [str(review.record.pk)]}
+    history = _get_document(
+        client,
+        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
+        + "/__tabs/history",
+    )
+    revoked = [
+        row
+        for row in _history_rows(history)
+        if "Extra quiz attempts revoked" in " ".join(row)
+    ]
+    assert len(revoked) == 1
+    assert "Given by mistake" in history.text_content()
 
 
 @pytest.mark.parametrize("count", ["0", "4", "", "many"])
@@ -876,27 +848,6 @@ def test_a_revoke_dialog_gone_stale_is_refused_with_the_unused_count_not_a_field
         ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
         == 0
     )
-
-
-def test_a_revoke_shows_in_the_learners_history_with_the_reason() -> None:
-    review = _review()
-    placement = _given(review, 3)
-    client = _admin(review)
-    _revoke(client, review, placement, reason="Given by mistake")
-
-    document = _get_document(
-        client,
-        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
-        + "/__tabs/history",
-    )
-
-    revoked = [
-        row
-        for row in _history_rows(document)
-        if "Extra quiz attempts revoked" in " ".join(row)
-    ]
-    assert len(revoked) == 1
-    assert "Given by mistake" in document.text_content()
 
 
 def _cohort_admin(review: Review, *, of_learners_cohort: bool) -> Client:

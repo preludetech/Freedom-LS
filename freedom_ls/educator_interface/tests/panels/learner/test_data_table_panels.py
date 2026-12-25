@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, cast
+from typing import cast
 from uuid import uuid4
 
 import lxml.html
@@ -33,7 +33,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _card_summary,
     _cohort_admin_with_history,
     _export_audit_csv,
-    _get_document,
     _history_entry,
     _history_export_url,
     _history_rows,
@@ -67,17 +66,15 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.panel_triggers import trigger_url
 
-if TYPE_CHECKING:
-    pass
-
 
 @pytest.mark.django_db
-def test_the_learner_cohorts_card_shows_the_join_date(staff_client: Client):
+def test_a_cohorts_card_row_shows_the_join_date_and_triggers_naming_the_cohort(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
-    membership = CohortMembershipFactory(
-        learner=learner, cohort=CohortFactory(organisation=organisation)
-    )
+    cohort = CohortFactory(organisation=organisation, name="Evening group")
+    membership = CohortMembershipFactory(learner=learner, cohort=cohort)
     CohortMembership.objects.filter(pk=membership.pk).update(
         created_at=datetime(2024, 3, 5, tzinfo=UTC)
     )
@@ -86,6 +83,12 @@ def test_the_learner_cohorts_card_shows_the_join_date(staff_client: Client):
 
     (table,) = document.cssselect("#cohorts-table")
     assert "5 Mar 2024, 00:00" in " ".join(table.text_content().split())
+    labels = {
+        button.get("aria-label")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if f"?cohort={cohort.pk}" in trigger_url(button)
+    }
+    assert labels == {"Remove from Evening group", "Move from Evening group"}
 
 
 @pytest.mark.django_db
@@ -153,13 +156,30 @@ def test_the_history_tab_pages_stably_when_entries_share_a_timestamp(
 
 
 @pytest.mark.django_db
-def test_the_history_tab_names_the_system_when_there_is_no_actor(staff_client: Client):
+def test_the_history_tab_of_an_entry_with_no_actor_or_reason(staff_client: Client):
+    """Read by a superuser, whose list is not narrowed, so it has no scope line."""
     learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner, actor_label="")
+    when = datetime(2026, 3, 4, 10, 14, tzinfo=UTC)
+    _history_entry(learner, created_at=when)
 
-    rows = _history_rows(_learner_page(staff_client, learner, "history"))
+    document = _learner_page(staff_client, learner, "history")
 
-    assert rows[0][1] == "System"
+    assert _history_rows(document)[0][1] == "System"
+    assert (
+        document.cssselect("[data-tab-set] tbody button[aria-expanded]"),
+        document.cssselect("[data-tab-set] tbody tr[data-row-detail]"),
+    ) == ([], [])
+    (time_element,) = document.cssselect("[data-tab-set] tbody time")
+    stamp = datetime.fromisoformat(time_element.get("datetime"))
+    assert (
+        stamp.utcoffset() is not None,
+        stamp == when,
+        " ".join(time_element.text_content().split()).startswith("4 Mar 2026, "),
+        # The date and the time share a colour.
+        time_element.cssselect(".text-muted"),
+    ) == (True, True, True, [])
+    assert document.cssselect('a[href*="history-export=csv"]')
+    assert not document.cssselect(SCOPE_LINE_HOOK)
 
 
 @pytest.mark.django_db
@@ -180,11 +200,11 @@ def test_the_history_tab_escapes_user_derived_text(staff_client: Client):
 
 
 @pytest.mark.django_db
-def test_a_history_row_has_three_cells_and_a_toggle_with_the_reason_in_its_detail(
+def test_a_history_entry_with_a_reason_has_three_cells_a_toggle_and_a_card(
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner, reason="Asked to leave")
+    _history_entry(learner, actor_label="Ada Admin", reason="Asked to leave")
 
     document = _learner_page(staff_client, learner, "history")
 
@@ -209,41 +229,11 @@ def test_a_history_row_has_three_cells_and_a_toggle_with_the_reason_in_its_detai
         True,
         False,
     )
-
-
-@pytest.mark.django_db
-def test_an_entry_with_no_description_reason_or_run_entries_has_no_toggle(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner, reason="")
-
-    document = _learner_page(staff_client, learner, "history")
-
-    assert (
-        document.cssselect("[data-tab-set] tbody button[aria-expanded]"),
-        document.cssselect("[data-tab-set] tbody tr[data-row-detail]"),
-    ) == ([], [])
-
-
-@pytest.mark.django_db
-def test_the_when_cell_has_an_iso_datetime_and_reads_as_one_run_of_date_then_time(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner, created_at=datetime(2026, 3, 4, 10, 14, tzinfo=UTC))
-
-    document = _learner_page(staff_client, learner, "history")
-
-    (time_element,) = document.cssselect("[data-tab-set] tbody time")
-    stamp = datetime.fromisoformat(time_element.get("datetime"))
-    assert (
-        stamp.utcoffset() is not None,
-        stamp == datetime(2026, 3, 4, 10, 14, tzinfo=UTC),
-        " ".join(time_element.text_content().split()).startswith("4 Mar 2026, "),
-        # The date and the time share a colour.
-        time_element.cssselect(".text-muted"),
-    ) == (True, True, True, [])
+    (card,) = document.cssselect("[data-tab-set] ul > li")
+    title, labels, values, reason_is_in_the_detail = _card_summary(card)
+    assert title
+    assert len(labels) == 2
+    assert (values, reason_is_in_the_detail) == (["Ada Admin"], True)
 
 
 @pytest.mark.django_db
@@ -258,6 +248,9 @@ def test_the_history_tab_shows_the_code_of_a_deactivated_action(
     rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
     assert rows[0][2] == "widget.exploded"
+
+
+SCOPE_LINE_HOOK = '[data-testid="history-scope-line"]'
 
 
 def _cohort_educator(organisation: Organisation, role: str, cohort: Cohort) -> User:
@@ -313,7 +306,7 @@ def test_a_cohort_admin_of_the_learners_cohort_gets_the_history_tab(
 
 
 @pytest.mark.django_db
-def test_a_cohort_admin_sees_an_entry_naming_their_cohort_and_another(
+def test_a_cohort_admin_exports_only_the_entries_naming_their_cohort(
     mock_site_context, logged_in_client
 ):
     organisation = OrganisationFactory()
@@ -399,21 +392,7 @@ def test_a_learner_in_two_cohorts_shows_a_cohort_admin_only_their_own_cohorts_en
 
 
 @pytest.mark.django_db
-def test_a_cohort_admin_does_not_see_an_entry_naming_no_cohort_of_theirs(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    learner = LearnerFactory(organisation=organisation)
-    CohortMembershipFactory(cohort=cohort, learner=learner)
-    _history_entry(learner, reason="attempts")
-    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
-
-    assert _history_reasons(client, learner) == set()
-
-
-@pytest.mark.django_db
-def test_a_cohort_admin_reads_only_the_filtered_entries_in_the_history_table(
+def test_a_cohort_admins_history_tab_shows_only_their_entries_and_the_scope_line(
     mock_site_context, logged_in_client
 ):
     organisation = OrganisationFactory()
@@ -424,9 +403,11 @@ def test_a_cohort_admin_reads_only_the_filtered_entries_in_the_history_table(
     _scoped_entry(learner, "dropped")
     client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
 
-    details = _row_details(_learner_page(client, learner, "history"), "[data-tab-set]")
+    document = _learner_page(client, learner, "history")
 
+    details = _row_details(document, "[data-tab-set]")
     assert [("kept" in d, "dropped" in d) for d in details] == [(True, False)]
+    assert len(document.cssselect(SCOPE_LINE_HOOK)) == 1
 
 
 @pytest.mark.django_db
@@ -542,17 +523,19 @@ def test_the_history_tab_renders_within_a_query_budget(
 
 
 @pytest.mark.django_db
-def test_the_learner_history_export_holds_every_entry_naming_the_learner(
+def test_the_learner_history_export_holds_every_entry_is_named_and_is_recorded(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
     other = LearnerFactory(organisation=organisation)
     for number in range(30):
         _history_entry(learner, reason=f"reason {number}")
     _history_entry(other, reason="not ours")
 
-    header, rows, _disposition = _export_audit_csv(
+    header, rows, disposition = _export_audit_csv(
         staff_client, _history_export_url(learner)
     )
 
@@ -568,23 +551,18 @@ def test_the_learner_history_export_holds_every_entry_naming_the_learner(
         "Run ID",
     ]
     assert (len(rows), "not ours" in {row[7] for row in rows}) == (30, False)
-
-
-@pytest.mark.django_db
-def test_the_learner_history_export_is_named_for_the_learner(staff_client: Client):
-    learner = LearnerFactory(
-        organisation=OrganisationFactory(),
-        user__first_name="Ada",
-        user__last_name="Able",
-    )
-    _history_entry(learner)
-
-    _header, _rows, disposition = _export_audit_csv(
-        staff_client, _history_export_url(learner)
-    )
-
     assert disposition == (
         f'attachment; filename="history-ada-able-{timezone.localdate():%Y-%m-%d}.csv"'
+    )
+    entry = AuditLogEntry.objects.get(action="audit_log.exported")
+    assert (
+        entry.actor_id,
+        entry.target_object_id,
+        entry.details,
+    ) == (
+        User.objects.get(is_superuser=True).pk,
+        str(organisation.pk),
+        {"scope": "learner", "scope_label": "Ada Able", "count": 30, "filters": ""},
     )
 
 
@@ -609,7 +587,7 @@ def test_a_cohort_role_gets_a_404_on_the_learner_history_export(
 
 
 @pytest.mark.django_db
-def test_the_learner_history_export_neutralises_a_formula_and_keeps_unicode(
+def test_a_system_entry_export_neutralises_a_formula_and_keeps_unicode(
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -619,21 +597,8 @@ def test_the_learner_history_export_neutralises_a_formula_and_keeps_unicode(
         staff_client, _history_export_url(learner)
     )
 
-    assert (row[7], row[5]) == ("'=1+1", "Zoë Ångström")
-
-
-@pytest.mark.django_db
-def test_the_learner_history_export_leaves_actor_email_empty_for_a_system_entry(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner, actor=None, actor_label="")
-
-    _header, (row,), _disposition = _export_audit_csv(
-        staff_client, _history_export_url(learner)
-    )
-
     assert (row[1], row[2]) == ("System", "")
+    assert (row[7], row[5]) == ("'=1+1", "Zoë Ångström")
 
 
 @pytest.mark.django_db
@@ -650,41 +615,6 @@ def test_the_learner_history_export_leaves_actor_email_empty_for_a_deleted_actor
     )
 
     assert (row[1], row[2]) == ("Gone Person", "")
-
-
-@pytest.mark.django_db
-def test_the_learner_history_toolbar_offers_the_csv_export(staff_client: Client):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner)
-
-    document = _learner_page(staff_client, learner, "history")
-
-    assert document.cssselect('a[href*="history-export=csv"]')
-
-
-@pytest.mark.django_db
-def test_the_learner_history_export_records_one_entry_for_the_organisation(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(
-        organisation=organisation, user__first_name="Ada", user__last_name="Able"
-    )
-    for _ in range(3):
-        _history_entry(learner)
-
-    _export_audit_csv(staff_client, _history_export_url(learner))
-
-    entry = AuditLogEntry.objects.get(action="audit_log.exported")
-    assert (
-        entry.actor_id,
-        entry.target_object_id,
-        entry.details,
-    ) == (
-        User.objects.get(is_superuser=True).pk,
-        str(organisation.pk),
-        {"scope": "learner", "scope_label": "Ada Able", "count": 3, "filters": ""},
-    )
 
 
 @pytest.mark.django_db
@@ -706,25 +636,6 @@ def test_the_learner_history_export_omits_its_own_entry_and_a_second_export_adds
 
 
 @pytest.mark.django_db
-def test_a_cohort_rows_remove_and_move_triggers_name_the_cohort(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-    CohortMembershipFactory(learner=learner, cohort=cohort)
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    labels = {
-        button.get("aria-label")
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if f"?cohort={cohort.pk}" in trigger_url(button)
-    }
-    assert labels == {"Remove from Evening group", "Move from Evening group"}
-
-
-@pytest.mark.django_db
 def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(staff_client: Client):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
@@ -737,29 +648,6 @@ def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(staff_client: Cl
 
     (row,) = rows
     assert row[2].index("Alpha") < row[2].index("Beta")
-
-
-@pytest.mark.django_db
-def test_the_learner_history_card_shows_the_label_then_labelled_when_and_who(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    AuditLogEntryFactory(
-        target=learner,
-        organisation=learner.organisation,
-        action="learner.deactivated",
-        actor_label="Ada Admin",
-        target_label="Lee Learner",
-        reason="Asked to leave",
-    )
-
-    document = _learner_page(staff_client, learner, "history")
-
-    (card,) = document.cssselect("[data-tab-set] ul > li")
-    title, labels, values, reason_is_in_the_detail = _card_summary(card)
-    assert title
-    assert len(labels) == 2
-    assert (values, reason_is_in_the_detail) == (["Ada Admin"], True)
 
 
 @pytest.mark.django_db
@@ -854,37 +742,6 @@ def test_the_registration_dialogs_answer_404_for_a_superseded_row(
     assert response.status_code == 404
 
 
-SCOPE_LINE_HOOK = '[data-testid="history-scope-line"]'
-
-
-def _history_tab(client: Client, learner: Learner) -> lxml.html.HtmlElement:
-    return _get_document(client, _history_export_url(learner))
-
-
-@pytest.mark.django_db
-def test_a_cohort_admins_history_tab_shows_the_scope_line(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    learner = LearnerFactory(organisation=organisation)
-    CohortMembershipFactory(cohort=cohort, learner=learner)
-    _scoped_entry(learner, "mine", cohort)
-    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
-
-    assert len(_history_tab(client, learner).cssselect(SCOPE_LINE_HOOK)) == 1
-
-
-@pytest.mark.django_db
-def test_an_organisation_admins_history_tab_shows_no_scope_line(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    _history_entry(learner)
-
-    assert not _history_tab(staff_client, learner).cssselect(SCOPE_LINE_HOOK)
-
-
 @pytest.mark.django_db
 def test_a_cohort_admin_with_no_matching_entries_sees_the_empty_message_and_the_line(
     mock_site_context, logged_in_client
@@ -896,7 +753,7 @@ def test_a_cohort_admin_with_no_matching_entries_sees_the_empty_message_and_the_
     _scoped_entry(learner, "no cohort")
     client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
 
-    document = _history_tab(client, learner)
+    document = _learner_page(client, learner, "history")
 
     assert len(document.cssselect(SCOPE_LINE_HOOK)) == 1
     assert not document.cssselect("tbody time")

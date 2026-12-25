@@ -445,14 +445,18 @@ def _paused_page(
     return _get_document(client, _url(organisation, record))
 
 
-def test_a_paused_course_shows_since_the_start_with_the_zone(
+def test_a_paused_course_shows_its_start_with_the_zone_the_system_and_the_reason(
     logged_in_client: Callable[[User], Client],
 ) -> None:
+    """A pause with no recorded actor, read by a holder of change_deadlines."""
     started = datetime(2026, 3, 9, 8, 30, tzinfo=UTC)
 
-    document = _paused_page(logged_in_client, started_at=started, reason="")
+    document = _paused_page(logged_in_client, started_at=started, reason="Surgery")
 
-    assert "9 Mar 2026, 08:30 UTC" in _pause_line(document)
+    line = _pause_line(document)
+    assert "9 Mar 2026, 08:30 UTC" in line
+    assert "System" in line
+    assert "Surgery" in line
 
 
 def test_the_pause_start_shows_in_the_site_zone_not_utc(
@@ -480,14 +484,6 @@ def test_a_planned_resume_shows_its_date_with_no_time(
     assert "20 Mar 2099," not in line
 
 
-def test_a_pause_with_no_recorded_actor_reads_system(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    document = _paused_page(logged_in_client, started_by=None)
-
-    assert "System" in _pause_line(document)
-
-
 def test_a_pause_names_the_educator_who_made_it(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -496,14 +492,6 @@ def test_a_pause_names_the_educator_who_made_it(
     document = _paused_page(logged_in_client, started_by=educator)
 
     assert "Grace Hopper" in _pause_line(document)
-
-
-def test_the_pause_reason_shows_to_a_holder_of_change_deadlines(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    document = _paused_page(logged_in_client, reason="Surgery")
-
-    assert "Surgery" in _pause_line(document)
 
 
 def test_the_pause_reason_is_hidden_from_a_viewer_without_change_deadlines(
@@ -539,16 +527,19 @@ def test_a_viewer_on_their_own_record_is_told_what_staff_can_do(
     assert _pause_notes(document) == ["pause-note-staff"]
 
 
-def test_a_course_that_is_not_paused_says_so(
+def test_an_unpaused_course_with_no_policy_says_so_and_shows_no_limit(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     record = _record(_learner(organisation), CourseFactory())
     client = _client_with_role(logged_in_client, "organisation_admin", organisation)
 
-    document = _get_document(client, _url(organisation, record))
+    response = client.get(_url(organisation, record))
 
-    assert not _is_paused(document)
+    assert response.status_code == 200
+    assert not _is_paused(lxml.html.fromstring(response.content.decode()))
+    _, allowed, longest, _ = [row.value for row in response.context["policy_rows"]]
+    assert (allowed, longest) == ("No limit", "No limit")
 
 
 def test_the_policy_shows_the_limits_and_the_pauses_used(
@@ -603,13 +594,3 @@ def test_pauses_used_counts_staff_pauses_when_learners_may_not_pause(
     *_, pauses_used = _policy_values(logged_in_client, organisation, record)
 
     assert pauses_used == "1"
-
-
-def test_a_policy_with_no_limits_says_no_limit(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation), CourseFactory())
-    _, allowed, longest, _ = _policy_values(logged_in_client, organisation, record)
-
-    assert (allowed, longest) == ("No limit", "No limit")
