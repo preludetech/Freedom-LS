@@ -2644,9 +2644,10 @@ def test_config_without_an_ignore_key_ignores_nothing(tmp_path: Path) -> None:
     """A repo config with no ignore: key leaves every file validated."""
     write_invalid_topic(tmp_path / "broken.md")
 
-    result = run_validator(tmp_path)
+    result = run_validator(tmp_path, repo_root=tmp_path)
 
     assert result.returncode != 0
+    assert "broken.md" in result.stdout + result.stderr
 
 
 def test_page_file_without_a_form_page_section_fails(tmp_path: Path) -> None:
