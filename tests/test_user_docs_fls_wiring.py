@@ -18,6 +18,7 @@ USER_DOCS = plugin_directory("user-docs directory")
 SETTINGS = ROOT / ".claude/settings.json"
 CONFIG = ROOT / ".claude/user-docs/config.md"
 TEMPLATE = USER_DOCS / "templates/config.md"
+SCRIPTS = sorted((USER_DOCS / "scripts").glob("*.sh"))
 KEY_LINE = re.compile(r"^- ([^:|]+):", re.MULTILINE)
 
 
@@ -38,22 +39,25 @@ def _template_keys() -> list[str]:
     return KEY_LINE.findall(TEMPLATE.read_text())
 
 
-def test_settings_enable_the_plugin_and_allow_its_skills() -> None:
+def unallowed_script_commands(allow: list[str]) -> list[str]:
+    return [
+        command
+        for script in SCRIPTS
+        for command in (f"Bash({script}:*)", f"Bash(bash {script}:*)")
+        if command not in allow
+    ]
+
+
+def test_settings_enable_the_plugin_and_allow_its_skills_scripts_and_browser() -> None:
     enabled = _settings()["enabledPlugins"]
+    allow = _allow()
 
     assert isinstance(enabled, dict)
     assert enabled["user-docs"] is True
-    assert "Skill(user-docs:*)" in _allow()
-
-
-@pytest.mark.parametrize(
-    "script", sorted((USER_DOCS / "scripts").glob("*.sh")), ids=lambda p: p.name
-)
-def test_settings_allow_each_script_by_absolute_path(script: Path) -> None:
-    allow = _allow()
-
-    assert f"Bash({script}:*)" in allow
-    assert f"Bash(bash {script}:*)" in allow
+    assert "Skill(user-docs:*)" in allow
+    assert "mcp__plugin_ds_playwright__*" in allow
+    assert SCRIPTS, f"no scripts under {USER_DOCS / 'scripts'}"
+    assert unallowed_script_commands(allow) == []
 
 
 def test_settings_hooks_match_main() -> None:
@@ -150,10 +154,6 @@ def test_init_command_names_every_template_key() -> None:
 
     missing = [key for key in _template_keys() if f"`{key}`" not in init]
     assert missing == []
-
-
-def test_settings_allow_the_browser_mcp_prefix() -> None:
-    assert "mcp__plugin_ds_playwright__*" in _allow()
 
 
 MANUAL = ROOT / "docs/user_manual"

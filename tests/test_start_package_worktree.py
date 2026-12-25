@@ -72,7 +72,7 @@ def start(project: Path, stub_tools: StubTools) -> subprocess.CompletedProcess[s
     )
 
 
-def test_creates_a_branch_and_worktree_named_after_the_host_branch(
+def test_creates_a_worktree_on_the_host_branch_sets_it_up_and_links_it(
     project: Path, package_repo: Path, stub_tools: StubTools
 ) -> None:
     # Act
@@ -83,16 +83,6 @@ def test_creates_a_branch_and_worktree_named_after_the_host_branch(
     assert result.returncode == 0, result.stderr
     assert git(worktree, "branch", "--show-current") == HOST_BRANCH
     assert git(worktree, "rev-parse", "HEAD") == git(package_repo, "rev-parse", "main")
-
-
-def test_runs_the_setup_command_in_the_new_worktree_then_links_it(
-    project: Path, package_repo: Path, stub_tools: StubTools
-) -> None:
-    # Act
-    start(project, stub_tools)
-
-    # Assert
-    worktree = package_repo / HOST_BRANCH
     assert (worktree / "set_up_ran").exists()
     assert stub_tools.log_lines() == [f"uv pip install --no-deps -e {worktree}"]
 

@@ -75,7 +75,7 @@ def test_rebuild_runs_first_with_the_wrappers_arguments(
     assert stub_tools.log_lines()[0] == "rebuild_after_rebase.sh --one two"
 
 
-def test_venv_python_runs_the_xpkg_pin_check_against_the_project_lock(
+def test_venv_python_runs_the_xpkg_pin_check_without_uv_run(
     project: Path, stub_tools: StubTools
 ) -> None:
     # Act
@@ -86,6 +86,7 @@ def test_venv_python_runs_the_xpkg_pin_check_against_the_project_lock(
         f"python {XPKG_DIRECTORY}/scripts/check_package_pins.py "
         "--project . --lock uv.lock --landing"
     )
+    assert not [line for line in stub_tools.log_lines() if line.startswith("uv")]
 
 
 def test_blank_xpkg_directory_runs_only_the_rebuild(
@@ -127,14 +128,6 @@ def test_failing_check_sets_the_wrappers_exit_code(
 
     # Assert
     assert result.returncode == 7
-
-
-def test_log_holds_no_uv_run(project: Path, stub_tools: StubTools) -> None:
-    # Act
-    run_script(_wrapper(project), project, stub_tools.env())
-
-    # Assert
-    assert not [line for line in stub_tools.log_lines() if line.startswith("uv")]
 
 
 def test_template_and_wrapper_differ_only_in_the_plugin_and_db_prefix_lines() -> None:

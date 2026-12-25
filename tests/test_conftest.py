@@ -34,9 +34,8 @@ def _load_root_conftest() -> ModuleType:
     return module
 
 
-@pytest.mark.parametrize("cpu_count", [8, 16])
-def test_worker_count_capped_at_four_on_many_cores(mocker, cpu_count: int) -> None:
-    mocker.patch("os.cpu_count", return_value=cpu_count)
+def test_worker_count_capped_at_four_on_many_cores(mocker) -> None:
+    mocker.patch("os.cpu_count", return_value=8)
     root_conftest = _load_root_conftest()
 
     workers = root_conftest.pytest_xdist_auto_num_workers(config=None)

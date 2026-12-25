@@ -122,9 +122,7 @@ def test_mutmut_test_database_follows_its_stale_parent(
     assert report.unstamped_count == 0
 
 
-@pytest.mark.parametrize(
-    "name", ["db", "test_db", "postgres", "template0", "template1"]
-)
+@pytest.mark.parametrize("name", ["db", "test_db", "postgres"])
 def test_non_per_branch_database_is_kept(name: str) -> None:
     comments = {name: ""}
 

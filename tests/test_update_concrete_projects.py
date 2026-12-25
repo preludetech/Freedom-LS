@@ -78,75 +78,72 @@ def first_lines_of_command_forms() -> list[str]:
     ]
 
 
-@pytest.mark.parametrize(
-    "entry",
-    [
-        "Bash(git -C * status*)",
-        "Bash(git -C * rev-parse *)",
-        "Bash(git -C * log*)",
-        "Bash(git -C * diff*)",
-        "Bash(git -C * fetch origin main)",
-        "Bash(git -C * remote get-url *)",
-        "Bash(git -C * add *)",
-        "Bash(git -C * branch --show-current)",
-        "Bash(git -C * rm *)",
-        "Bash(git -C * checkout -- *)",
-        "Bash(git -C * checkout HEAD -- *)",
-        "Bash(uv run --directory * pytest*)",
-        "Bash(uv run --directory * python manage.py migrate --check*)",
-        "Bash(git -C * submodule update*)",
-        "Bash(uv run --directory * python manage.py check*)",
-        "Bash(uv run --directory * python manage.py makemigrations --check*)",
-        "Bash(uv run --directory * git commit *)",
-        "Bash(uv sync *)",
-        "Bash(npm --prefix * run tailwind_build*)",
-        "Bash(claude_plugins/fls-dev/scripts/concrete_pointer_move.sh:*)",
-        "Bash(claude_plugins/fls-dev/scripts/concrete_rollback.sh:*)",
-        "Bash(uv run --directory * python manage.py runserver*)",
-        "Bash(uv run --directory * python manage.py shell -c "
-        '"from django.conf import settings as s; print(list(s.INSTALLED_APPS)); '
-        "print([str(d) for t in s.TEMPLATES for d in t.get('DIRS', [])])\")",
-    ],
-)
-def test_every_new_allow_verb_matches_a_spelled_command_form(entry: str) -> None:
+ALLOW_VERBS = [
+    "Bash(git -C * status*)",
+    "Bash(git -C * rev-parse *)",
+    "Bash(git -C * log*)",
+    "Bash(git -C * diff*)",
+    "Bash(git -C * fetch origin main)",
+    "Bash(git -C * remote get-url *)",
+    "Bash(git -C * add *)",
+    "Bash(git -C * branch --show-current)",
+    "Bash(git -C * rm *)",
+    "Bash(git -C * checkout -- *)",
+    "Bash(git -C * checkout HEAD -- *)",
+    "Bash(uv run --directory * pytest*)",
+    "Bash(uv run --directory * python manage.py migrate --check*)",
+    "Bash(git -C * submodule update*)",
+    "Bash(uv run --directory * python manage.py check*)",
+    "Bash(uv run --directory * python manage.py makemigrations --check*)",
+    "Bash(uv run --directory * git commit *)",
+    "Bash(uv sync *)",
+    "Bash(npm --prefix * run tailwind_build*)",
+    "Bash(claude_plugins/fls-dev/scripts/concrete_pointer_move.sh:*)",
+    "Bash(claude_plugins/fls-dev/scripts/concrete_rollback.sh:*)",
+    "Bash(uv run --directory * python manage.py runserver*)",
+    "Bash(uv run --directory * python manage.py shell -c "
+    '"from django.conf import settings as s; print(list(s.INSTALLED_APPS)); '
+    "print([str(d) for t in s.TEMPLATES for d in t.get('DIRS', [])])\")",
+]
+
+NO_VERIFY_DENIES = [
+    "Bash(git -C * commit --no-verify*)",
+    "Bash(uv run --directory * git commit --no-verify*)",
+    "Bash(git -C * commit * --no-verify*)",
+    "Bash(uv run --directory * git commit * --no-verify*)",
+]
+
+
+def bash_regex(entry: str) -> re.Pattern[str]:
+    return allow_pattern_to_regex(entry.removeprefix("Bash(").removesuffix(")"))
+
+
+def matches_a_form(entry: str, forms: list[str]) -> bool:
+    pattern = bash_regex(entry)
+    return any(pattern.fullmatch(form) for form in forms)
+
+
+def test_allow_list_and_the_spelled_command_forms_cover_each_other() -> None:
     allow = json.loads(SETTINGS.read_text())["permissions"]["allow"]
-    pattern = allow_pattern_to_regex(entry.removeprefix("Bash(").removesuffix(")"))
-
-    assert entry in allow
-    assert any(pattern.fullmatch(line) for line in first_lines_of_command_forms())
-
-
-def test_every_spelled_project_command_form_is_allowed_or_prompts_by_design() -> None:
-    allow = json.loads(SETTINGS.read_text())["permissions"]["allow"]
-    allowed = [
-        allow_pattern_to_regex(entry.removeprefix("Bash(").removesuffix(")"))
-        for entry in allow
-        if entry.startswith("Bash(")
-    ]
+    forms = first_lines_of_command_forms()
+    allowed = [bash_regex(entry) for entry in allow if entry.startswith("Bash(")]
     # A form with an ellipsis is prose shorthand, not a command the run executes.
-    forms = [
+    project_forms = [
         line
-        for line in first_lines_of_command_forms()
+        for line in forms
         if line.startswith(PROJECT_FORM_PREFIXES) and "…" not in line
     ]
 
+    assert [entry for entry in ALLOW_VERBS if entry not in allow] == []
+    assert [entry for entry in ALLOW_VERBS if not matches_a_form(entry, forms)] == []
     assert [
         line
-        for line in forms
+        for line in project_forms
         if not any(p.fullmatch(line) for p in allowed + PROMPTS_BY_DESIGN)
     ] == []
 
 
-@pytest.mark.parametrize(
-    "entry",
-    [
-        "Bash(git -C * commit --no-verify*)",
-        "Bash(uv run --directory * git commit --no-verify*)",
-        "Bash(git -C * commit * --no-verify*)",
-        "Bash(uv run --directory * git commit * --no-verify*)",
-    ],
-)
-def test_deny_list_blocks_no_verify_in_projects(entry: str) -> None:
+def test_deny_list_blocks_no_verify_in_projects() -> None:
     deny = json.loads(SETTINGS.read_text())["permissions"]["deny"]
 
-    assert entry in deny
+    assert [entry for entry in NO_VERIFY_DENIES if entry not in deny] == []

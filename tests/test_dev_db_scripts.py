@@ -58,35 +58,8 @@ def stub_tools(tmp_path: Path) -> StubTools:
     return StubTools(bin_dir=bin_dir, log_file=tmp_path / "log.txt")
 
 
-@pytest.mark.parametrize(
-    "worker_db", ["test_db_fls_feature_x_gw0", "test_db_fls_feature_x_gw1"]
-)
-def test_worker_test_databases_are_dropped_with_force(
-    stub_tools: StubTools, repo_on_branch: Path, worker_db: str
-) -> None:
-    # Arrange
-    env = stub_tools.env(
-        STUB_PSQL_OUTPUT="test_db_fls_feature_x_gw0\ntest_db_fls_feature_x_gw1",
-        **SCRIPT_ENV,
-    )
-
-    # Act
-    result = run_script(DELETE_SCRIPT, repo_on_branch, env)
-
-    # Assert
-    assert result.returncode == 0
-    assert (
-        f"DROP DATABASE IF EXISTS {worker_db} WITH (FORCE);"
-        in stub_tools.log_file.read_text()
-    )
-
-
-@pytest.mark.parametrize(
-    "db_name",
-    ["db_fls_feature_x", "test_db_fls_feature_x", "test_db_fls_feature_x_mutmut"],
-)
 def test_branch_databases_are_dropped_with_force(
-    stub_tools: StubTools, repo_on_branch: Path, db_name: str
+    stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
     env = stub_tools.env(**SCRIPT_ENV)
@@ -95,14 +68,14 @@ def test_branch_databases_are_dropped_with_force(
     result = run_script(DELETE_SCRIPT, repo_on_branch, env)
 
     # Assert
+    log = stub_tools.log_file.read_text()
     assert result.returncode == 0
-    assert (
-        f"DROP DATABASE IF EXISTS {db_name} WITH (FORCE);"
-        in stub_tools.log_file.read_text()
-    )
+    assert "DROP DATABASE IF EXISTS db_fls_feature_x WITH (FORCE);" in log
+    assert "DROP DATABASE IF EXISTS test_db_fls_feature_x WITH (FORCE);" in log
+    assert "DROP DATABASE IF EXISTS test_db_fls_feature_x_mutmut WITH (FORCE);" in log
 
 
-def test_summary_line_lists_all_dropped_databases_on_one_line(
+def test_worker_test_databases_are_dropped_with_force_and_listed_in_the_summary(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
@@ -115,11 +88,13 @@ def test_summary_line_lists_all_dropped_databases_on_one_line(
     result = run_script(DELETE_SCRIPT, repo_on_branch, env)
 
     # Assert
+    log = stub_tools.log_file.read_text()
     assert result.returncode == 0
-    summary_lines = [
+    assert "DROP DATABASE IF EXISTS test_db_fls_feature_x_gw0 WITH (FORCE);" in log
+    assert "DROP DATABASE IF EXISTS test_db_fls_feature_x_gw1 WITH (FORCE);" in log
+    [summary] = [
         line for line in result.stdout.splitlines() if line.startswith("Dropped:")
     ]
-    [summary] = summary_lines
     assert summary.removeprefix("Dropped: ").split(", ") == [
         "db_fls_feature_x",
         "test_db_fls_feature_x",
@@ -143,7 +118,7 @@ def test_failing_psql_stops_the_script_before_any_drop_runs(
     assert "DROP DATABASE" not in stub_tools.log_file.read_text()
 
 
-def test_init_creates_fls_dev_role_only_if_missing(
+def test_init_on_an_empty_server_creates_the_role_and_stamps_the_databases(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
@@ -158,43 +133,19 @@ def test_init_creates_fls_dev_role_only_if_missing(
     assert "IF NOT EXISTS" in log
     assert "CREATE ROLE fls_dev LOGIN PASSWORD 'password' CREATEDB" in log
     assert "$$" in log
+    assert "ALTER ROLE fls_dev SET idle_in_transaction_session_timeout = '15min'" in log
+    assert "CREATE DATABASE db_fls_feature_x OWNER fls_dev" in log
+    assert "CREATE DATABASE test_db_fls_feature_x OWNER fls_dev" in log
+    assert "GRANT" not in log
+    match = re.search(r"COMMENT ON DATABASE db_fls_feature_x IS '(.*)';", log)
+    assert match is not None
+    stamp = json.loads(match.group(1))
+    assert stamp["repo"] == str(repo_on_branch.resolve() / ".git")
+    assert stamp["worktree"] == str(repo_on_branch.resolve())
 
 
-def test_init_sets_idle_in_transaction_timeout_on_the_role(
-    stub_tools: StubTools, repo_on_branch: Path
-) -> None:
-    # Arrange
-    env = stub_tools.env(**SCRIPT_ENV)
-
-    # Act
-    result = run_script(INIT_SCRIPT, repo_on_branch, env)
-
-    # Assert
-    assert result.returncode == 0
-    assert (
-        "ALTER ROLE fls_dev SET idle_in_transaction_session_timeout = '15min'"
-        in stub_tools.log_file.read_text()
-    )
-
-
-@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
-def test_init_creates_missing_databases_owned_by_fls_dev(
-    stub_tools: StubTools, repo_on_branch: Path, db_name: str
-) -> None:
-    # Arrange
-    env = stub_tools.env(**SCRIPT_ENV)
-
-    # Act
-    result = run_script(INIT_SCRIPT, repo_on_branch, env)
-
-    # Assert
-    assert result.returncode == 0
-    assert f"CREATE DATABASE {db_name} OWNER fls_dev" in stub_tools.log_file.read_text()
-
-
-@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
 def test_init_reassigns_owner_of_existing_databases_to_fls_dev(
-    stub_tools: StubTools, repo_on_branch: Path, db_name: str
+    stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
     env = stub_tools.env(STUB_PSQL_OUTPUT="1", **SCRIPT_ENV)
@@ -205,66 +156,31 @@ def test_init_reassigns_owner_of_existing_databases_to_fls_dev(
     # Assert
     log = stub_tools.log_file.read_text()
     assert result.returncode == 0
-    assert f"ALTER DATABASE {db_name} OWNER TO fls_dev" in log
+    assert "ALTER DATABASE db_fls_feature_x OWNER TO fls_dev" in log
+    assert "ALTER DATABASE test_db_fls_feature_x OWNER TO fls_dev" in log
     assert "CREATE DATABASE" not in log
 
 
-def test_init_never_grants_privileges_to_pguser(
-    stub_tools: StubTools, repo_on_branch: Path
-) -> None:
-    # Arrange
-    env = stub_tools.env(**SCRIPT_ENV)
-
-    # Act
-    result = run_script(INIT_SCRIPT, repo_on_branch, env)
-
-    # Assert
-    assert result.returncode == 0
-    assert "GRANT" not in stub_tools.log_file.read_text()
-
-
-def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
-    stub_tools: StubTools, repo_on_branch: Path
-) -> None:
-    # Arrange
-    env = stub_tools.env(**SCRIPT_ENV)
-
-    # Act
-    result = run_script(INIT_SCRIPT, repo_on_branch, env)
-
-    # Assert
-    assert result.returncode == 0
-    match = re.search(
-        r"COMMENT ON DATABASE db_fls_feature_x IS '(.*)';",
-        stub_tools.log_file.read_text(),
-    )
-    assert match is not None
-    stamp = json.loads(match.group(1))
-    assert stamp["repo"] == str(repo_on_branch.resolve() / ".git")
-    assert stamp["worktree"] == str(repo_on_branch.resolve())
-
-
 @pytest.mark.parametrize(
-    ("script", "expected_sql"),
+    ("script", "expected_sqls"),
     [
         (
             INIT_SCRIPT,
-            "CREATE DATABASE db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
+            ["CREATE DATABASE db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b "],
         ),
         (
             DELETE_SCRIPT,
-            "DROP DATABASE IF EXISTS "
-            "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
-        ),
-        (
-            DELETE_SCRIPT,
-            "DROP DATABASE IF EXISTS "
-            "test_db_fls_user_manual_bugs_render_2026_12_09__2852f562_mutmut ",
+            [
+                "DROP DATABASE IF EXISTS "
+                "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
+                "DROP DATABASE IF EXISTS "
+                "test_db_fls_user_manual_bugs_render_2026_12_09__2852f562_mutmut ",
+            ],
         ),
     ],
 )
 def test_long_branch_name_is_cut_to_a_prefix_and_a_hash_of_the_full_name(
-    stub_tools: StubTools, tmp_path: Path, script: Path, expected_sql: str
+    stub_tools: StubTools, tmp_path: Path, script: Path, expected_sqls: list[str]
 ) -> None:
     # Arrange
     repo = tmp_path / "repo"
@@ -289,7 +205,8 @@ def test_long_branch_name_is_cut_to_a_prefix_and_a_hash_of_the_full_name(
 
     # Assert
     assert result.returncode == 0
-    assert expected_sql in stub_tools.log_file.read_text()
+    log = stub_tools.log_file.read_text()
+    assert [sql for sql in expected_sqls if sql not in log] == []
 
 
 def test_init_does_not_stamp_the_fallback_database_with_no_branch(

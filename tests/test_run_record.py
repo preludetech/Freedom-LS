@@ -101,40 +101,59 @@ def outcome_lines(events: list[dict[str, object]]) -> list[dict[str, object]]:
     return [event for event in events if event["event"] == "outcome"]
 
 
-@pytest.mark.parametrize(
-    ("nodeid", "expected"),
-    [
-        ("test_sample.py::test_pass", "passed"),
+def collected_nodeids(events: list[dict[str, object]]) -> list[list[str]]:
+    """The sorted node IDs of each `collected` event."""
+    return [
+        sorted(str(nodeid) for nodeid in event["nodeids"])
+        for event in events
+        if event["event"] == "collected"
+    ]
+
+
+def outcome_for(events: list[dict[str, object]], nodeid: str) -> dict[str, object]:
+    (line,) = [line for line in outcome_lines(events) if line["nodeid"] == nodeid]
+    return line
+
+
+def test_a_serial_run_records_the_collection_each_outcome_and_the_finish(
+    tmp_path: Path,
+) -> None:
+    """Plugin autoload is off and xdist is not loaded, so this run is without it."""
+    events, stderr = run_pytest(tmp_path)
+
+    assert "unrecognized arguments" not in stderr
+    assert collected_nodeids(events) == [ALL_NODEIDS]
+    assert sorted(
+        (str(line["nodeid"]), line["outcome"]) for line in outcome_lines(events)
+    ) == [
         ("test_sample.py::test_fail", "failed"),
+        ("test_sample.py::test_pass", "passed"),
         ("test_sample.py::test_skip_in_setup", "skipped"),
         ("test_sample.py::test_teardown_error", "failed"),
-    ],
-)
-def test_each_test_gets_one_outcome_line(
-    tmp_path: Path, nodeid: str, expected: str
-) -> None:
-    events, _ = run_pytest(tmp_path)
-
-    matching = [
-        line["outcome"] for line in outcome_lines(events) if line["nodeid"] == nodeid
     ]
-    assert matching == [expected]
+    assert "longrepr" not in outcome_for(events, "test_sample.py::test_pass")
+    assert "longrepr" not in outcome_for(events, "test_sample.py::test_skip_in_setup")
+    failed = outcome_for(events, "test_sample.py::test_fail")
+    assert "assert False" in str(failed["longrepr"])
+    torn_down = outcome_for(events, "test_sample.py::test_teardown_error")
+    assert "teardown boom" in str(torn_down["longrepr"])
+    assert [event["event"] for event in events].count("finished") == 1
 
 
-@pytest.mark.parametrize(
-    "extra",
-    [[], XDIST, XDIST_WITHOUT_WORKERS],
-    ids=["no_xdist", "xdist", "xdist_without_workers"],
-)
-def test_collected_line_lists_every_nodeid_once(
-    tmp_path: Path, extra: list[str]
+def test_an_xdist_run_records_each_nodeid_once(tmp_path: Path) -> None:
+    """A worker writes nothing, so nothing is recorded twice."""
+    events, _ = run_pytest(tmp_path, *XDIST)
+
+    assert collected_nodeids(events) == [ALL_NODEIDS]
+    assert sorted(str(line["nodeid"]) for line in outcome_lines(events)) == ALL_NODEIDS
+
+
+def test_collected_line_lists_every_nodeid_once_with_xdist_and_no_workers(
+    tmp_path: Path,
 ) -> None:
-    events, _ = run_pytest(tmp_path, *extra)
+    events, _ = run_pytest(tmp_path, *XDIST_WITHOUT_WORKERS)
 
-    collected = [event for event in events if event["event"] == "collected"]
-    assert [sorted(str(i) for i in event["nodeids"]) for event in collected] == [
-        ALL_NODEIDS
-    ]
+    assert collected_nodeids(events) == [ALL_NODEIDS]
 
 
 @pytest.mark.parametrize("extra", [[], XDIST], ids=["no_xdist", "xdist"])
@@ -180,63 +199,10 @@ def test_only_nodeids_filters_after_a_plugin_that_splits_the_collection(
     ]
 
 
-def test_plugin_records_with_xdist_absent(tmp_path: Path) -> None:
-    events, stderr = run_pytest(tmp_path)
-
-    assert (len(outcome_lines(events)), "unrecognized arguments" in stderr) == (
-        4,
-        False,
-    )
-
-
-def test_xdist_worker_writes_nothing_so_each_outcome_appears_once(
-    tmp_path: Path,
-) -> None:
-    events, _ = run_pytest(tmp_path, *XDIST)
-
-    assert sorted(str(line["nodeid"]) for line in outcome_lines(events)) == ALL_NODEIDS
-
-
-def test_finished_line_written_once(tmp_path: Path) -> None:
-    events, _ = run_pytest(tmp_path)
-
-    assert [event["event"] for event in events].count("finished") == 1
-
-
 def test_finished_line_written_when_exitfirst_stops_the_session(tmp_path: Path) -> None:
     events, _ = run_pytest(tmp_path, "-x")
 
     assert [event["event"] for event in events].count("finished") == 1
-
-
-def outcome_for(events: list[dict[str, object]], nodeid: str) -> dict[str, object]:
-    (line,) = [line for line in outcome_lines(events) if line["nodeid"] == nodeid]
-    return line
-
-
-def test_failed_outcome_carries_the_failure_text(tmp_path: Path) -> None:
-    events, _ = run_pytest(tmp_path, "--tb=short")
-
-    failed = outcome_for(events, "test_sample.py::test_fail")
-    assert "assert False" in str(failed["longrepr"])
-
-
-@pytest.mark.parametrize(
-    "nodeid", ["test_sample.py::test_pass", "test_sample.py::test_skip_in_setup"]
-)
-def test_passed_and_skipped_outcomes_have_no_failure_text(
-    tmp_path: Path, nodeid: str
-) -> None:
-    events, _ = run_pytest(tmp_path)
-
-    assert "longrepr" not in outcome_for(events, nodeid)
-
-
-def test_teardown_failure_carries_the_teardown_text(tmp_path: Path) -> None:
-    events, _ = run_pytest(tmp_path)
-
-    failed = outcome_for(events, "test_sample.py::test_teardown_error")
-    assert "teardown boom" in str(failed["longrepr"])
 
 
 def test_a_project_run_tests_module_does_not_shadow_the_plugin(tmp_path: Path) -> None:

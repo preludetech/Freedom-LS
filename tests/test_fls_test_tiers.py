@@ -119,24 +119,34 @@ def test_test_files_reading_demo_content_sit_under_the_demo_content_targets() ->
     assert offenders == []
 
 
-@pytest.mark.parametrize("index", range(RECENT_COMMIT_COUNT))
-def test_wide_selection_matches_no_narrow_key_for_recent_commit(
-    clone: Path, index: int
-) -> None:
-    # Arrange
-    commit = recent_commit(clone, index)
+def narrow_and_wide_selections(
+    project: Path, index: int
+) -> tuple[tuple[str, str], tuple[str, str]]:
+    """The selection without the `narrow` key, then the `--wide` selection with it, for the
+    commit `index` steps back."""
+    commit = recent_commit(project, index)
     configured = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     without_key = configured.replace(NARROW_SETTING, "")
     with_key = without_key.replace(
         "[tool.test_tiers]\n", f"[tool.test_tiers]\n{NARROW_SETTING}", 1
     )
     range_args = ("--range", f"{commit}^..{commit}")
-    (clone / "pyproject.toml").write_text(without_key, encoding="utf-8")
-    expected = selection(clone, *range_args)
-    (clone / "pyproject.toml").write_text(with_key, encoding="utf-8")
+    (project / "pyproject.toml").write_text(without_key, encoding="utf-8")
+    without_narrowing = selection(project, *range_args)
+    (project / "pyproject.toml").write_text(with_key, encoding="utf-8")
+    return without_narrowing, selection(project, "--wide", *range_args)
 
+
+def test_wide_selection_matches_no_narrow_key_for_recent_commits(clone: Path) -> None:
     # Act
-    actual = selection(clone, "--wide", *range_args)
+    selections = {
+        f"HEAD~{index}": narrow_and_wide_selections(clone, index)
+        for index in range(RECENT_COMMIT_COUNT)
+    }
 
     # Assert
-    assert actual == expected
+    assert {
+        commit: (expected, actual)
+        for commit, (expected, actual) in selections.items()
+        if actual != expected
+    } == {}

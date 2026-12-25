@@ -11,6 +11,8 @@ from freedom_ls.tests.playwright_fixtures import (
 pytestmark = pytest.mark.dev_tooling
 
 
+# When Playwright's loop is already running at setup, the test's own connection is the one
+# closed, and Django keeps a connection open when it is closed inside a transaction.
 @pytest.mark.django_db(transaction=True)
 def test_closes_connection_opened_while_playwright_loop_is_current() -> None:
     # Arrange: mark a loop as running on this thread, as Playwright's sync API

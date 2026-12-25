@@ -45,10 +45,13 @@ def _load_pristine_settings_dev() -> ModuleType:
     return module
 
 
-def test_test_database_name_is_test_prefixed_db_name() -> None:
+def test_a_test_run_prefixes_the_database_name_and_the_application_name() -> None:
     pristine = _load_pristine_settings_dev()
+
     test_config = cast("dict[str, str]", pristine.DATABASES["default"]["TEST"])
+    options = cast("dict[str, str]", pristine.DATABASES["default"]["OPTIONS"])
     assert test_config["NAME"] == f"test_{pristine._db_name}"
+    assert options["application_name"].startswith("pytest:")
 
 
 def test_db_name_carries_the_project_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,12 +60,6 @@ def test_db_name_carries_the_project_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     pristine = _load_pristine_settings_dev()
 
     assert pristine._db_name.startswith("db_fls")
-
-
-def test_application_name_starts_with_pytest() -> None:
-    pristine = _load_pristine_settings_dev()
-    options = cast("dict[str, str]", pristine.DATABASES["default"]["OPTIONS"])
-    assert options["application_name"].startswith("pytest:")
 
 
 def test_build_application_name_for_test_worker_truncates_to_63_chars() -> None:
@@ -100,18 +97,6 @@ def test_build_test_db_name_under_mutmut_is_its_own_database() -> None:
     assert build_test_db_name(db_name="db_x", under_mutmut=True) == "test_db_x_mutmut"
 
 
-def test_build_test_db_name_under_mutmut_fits_postgres_limit_for_a_long_branch() -> (
-    None
-):
-    db_name = branch_to_db_name("fls_" + "a" * 50)
-
-    name = build_test_db_name(db_name=db_name, under_mutmut=True)
-
-    assert len(name) == 63
-    assert name.startswith("test_db_fls_")
-    assert name.endswith("_mutmut")
-
-
 def test_a_run_from_the_mutants_copy_with_a_mutant_set_is_a_mutmut_run() -> None:
     assert is_mutmut_run(
         environ={"MUTANT_UNDER_TEST": "x"}, base_dir=Path("/repo/mutants")
@@ -134,15 +119,17 @@ def test_build_test_db_name_leaves_an_overlong_name_for_django_to_reject() -> No
     assert name == f"test_{db_name}"
 
 
-def test_build_test_db_name_under_mutmut_keeps_two_cut_names_apart() -> None:
+def test_build_test_db_name_under_mutmut_cuts_long_names_to_distinct_ones() -> None:
     first = branch_to_db_name("fls_" + "a" * 44 + "a1")
     second = branch_to_db_name("fls_" + "a" * 44 + "a2")
 
     first_name = build_test_db_name(db_name=first, under_mutmut=True)
     second_name = build_test_db_name(db_name=second, under_mutmut=True)
 
+    assert len(first_name) == 63
+    assert first_name.startswith("test_db_fls_")
+    assert first_name.endswith("_mutmut")
     assert first_name != second_name
-    assert len(first_name) <= 63
 
 
 def test_dev_server_keeps_the_base_password_validators(

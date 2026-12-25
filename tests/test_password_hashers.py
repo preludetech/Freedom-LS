@@ -10,6 +10,11 @@ pytestmark = pytest.mark.dev_tooling
 
 
 def test_get_hasher_by_default_is_md5() -> None:
+    """Also fails if an opt-in to the configured hashers leaked past its test.
+
+    Under random ordering it runs after an opt-in test in some runs, and fails
+    there if that opt-in was not undone.
+    """
     assert get_hasher().algorithm == "md5"
 
 
@@ -33,7 +38,7 @@ def test_get_hasher_with_production_password_hashers_is_argon2(
 
 
 @pytest.mark.django_db
-def test_set_password_with_production_password_hashers_is_argon2_hash(
+def test_set_password_with_production_password_hashers_stores_a_verifiable_argon2_hash(
     mock_site_context, production_password_hashers
 ) -> None:
     user = UserFactory()
@@ -41,22 +46,4 @@ def test_set_password_with_production_password_hashers_is_argon2_hash(
     user.set_password("a-password")
 
     assert user.password.startswith("argon2")
-
-
-@pytest.mark.django_db
-def test_check_password_with_production_password_hashers_accepts_set_password(
-    mock_site_context, production_password_hashers
-) -> None:
-    user = UserFactory()
-    user.set_password("a-password")
-
     assert user.check_password("a-password") is True
-
-
-def test_get_hasher_after_production_password_hashers_test_is_md5() -> None:
-    """Fails if an opt-in to the configured hashers leaked past its test.
-
-    It holds in any order. Under random ordering it runs after an opt-in test
-    in some runs, and fails there if that opt-in was not undone.
-    """
-    assert get_hasher().algorithm == "md5"

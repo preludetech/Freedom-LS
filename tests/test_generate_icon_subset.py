@@ -91,9 +91,10 @@ def complete_source(tmp_path: Path) -> Path:
 
 @pytest.mark.dev_tooling
 class TestBuildSubset:
-    def test_keeps_prefix_and_root_size(self) -> None:
+    def test_keeps_prefix_and_root_size_and_drops_aliases_and_info(self) -> None:
         result = build_subset(UPSTREAM, {"house"})
 
+        assert sorted(result) == ["height", "icons", "prefix", "width"]
         assert result["prefix"] == "demo"
         assert result["width"] == 24
         assert result["height"] == 24
@@ -102,11 +103,6 @@ class TestBuildSubset:
         result = build_subset(UPSTREAM, {"house", "x", "not-upstream"})
 
         assert sorted(result["icons"]) == ["house", "x"]
-
-    def test_drops_aliases_and_info(self) -> None:
-        result = build_subset(UPSTREAM, {"house"})
-
-        assert sorted(result) == ["height", "icons", "prefix", "width"]
 
     def test_copies_an_entrys_own_size_verbatim(self) -> None:
         result = build_subset(UPSTREAM, {"house-solid"})
@@ -128,7 +124,9 @@ class TestBuildSubset:
 @pytest.mark.dev_tooling
 @pytest.mark.usefixtures("demo_set")
 class TestMain:
-    def test_writes_manifest(self, complete_source: Path, tmp_path: Path) -> None:
+    def test_writes_the_manifest_and_subset_icons_file_but_no_license_file(
+        self, complete_source: Path, tmp_path: Path
+    ) -> None:
         output = tmp_path / "out"
 
         exit_code = main(["--source", str(complete_source), "--output", str(output)])
@@ -145,18 +143,11 @@ class TestMain:
                 "missing_glyphs": [],
             }
         }
-
-    def test_writes_subset_icons_file(
-        self, complete_source: Path, tmp_path: Path
-    ) -> None:
-        output = tmp_path / "out"
-
-        main(["--source", str(complete_source), "--output", str(output)])
-
         written = json.loads((output / "demo" / "icons.json").read_text())
         assert sorted(written["icons"]) == ["house", "house-solid", "x", "x-solid"]
+        assert not (output / "demo" / "LICENSE").exists()
 
-    def test_missing_base_glyph_fails_naming_semantic_name_set_and_glyph(
+    def test_missing_base_glyph_fails_naming_it_and_writes_nothing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         source = tmp_path / "source"
@@ -166,13 +157,6 @@ class TestMain:
 
         assert exit_code == 1
         assert "demo: close -> x" in capsys.readouterr().out
-
-    def test_missing_base_glyph_writes_nothing(self, tmp_path: Path) -> None:
-        source = tmp_path / "source"
-        write_package(source, "demo", {"house": {"body": "h"}})
-
-        main(["--source", str(source), "--output", str(tmp_path / "out")])
-
         assert not (tmp_path / "out" / "manifest.json").exists()
 
     def test_missing_variant_glyph_is_recorded_and_succeeds(
@@ -245,36 +229,18 @@ class TestMain:
 
         assert exit_code == 0
 
-    def test_second_run_gives_byte_identical_icons_file(
+    def test_second_run_gives_byte_identical_files(
         self, complete_source: Path, tmp_path: Path
     ) -> None:
         output = tmp_path / "out"
         main(["--source", str(complete_source), "--output", str(output)])
-        first = (output / "demo" / "icons.json").read_bytes()
+        first_icons = (output / "demo" / "icons.json").read_bytes()
+        first_manifest = (output / "manifest.json").read_bytes()
 
         main(["--source", str(complete_source), "--output", str(output)])
 
-        assert (output / "demo" / "icons.json").read_bytes() == first
-
-    def test_second_run_gives_byte_identical_manifest(
-        self, complete_source: Path, tmp_path: Path
-    ) -> None:
-        output = tmp_path / "out"
-        main(["--source", str(complete_source), "--output", str(output)])
-        first = (output / "manifest.json").read_bytes()
-
-        main(["--source", str(complete_source), "--output", str(output)])
-
-        assert (output / "manifest.json").read_bytes() == first
-
-    def test_never_writes_a_license_file(
-        self, complete_source: Path, tmp_path: Path
-    ) -> None:
-        output = tmp_path / "out"
-
-        main(["--source", str(complete_source), "--output", str(output)])
-
-        assert not (output / "demo" / "LICENSE").exists()
+        assert (output / "demo" / "icons.json").read_bytes() == first_icons
+        assert (output / "manifest.json").read_bytes() == first_manifest
 
 
 @pytest.mark.dev_tooling
