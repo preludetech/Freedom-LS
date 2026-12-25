@@ -38,8 +38,7 @@ class TestGoogleTagConfig:
 
         assert result["google_analytics_measurement_id"] == "G-TEST"
         assert result["google_ads_conversion_id"] == "AW-TEST"
-        # The codes themselves are EU_CONSENT_POLICY_COUNTRIES's own contract,
-        # covered by TestEuConsentPolicyCountries in base/tests/test_analytics_events.py.
+        # The snippet test below checks which codes the page carries.
         assert isinstance(result["consent_mode_denied_regions"], list)
 
     @override_settings(
