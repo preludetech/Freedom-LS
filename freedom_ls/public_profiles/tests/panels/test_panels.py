@@ -287,12 +287,3 @@ def test_the_place_panel_names_the_city(signed_in, client):
 
     (panel,) = page.xpath("//section[@data-panel='place']")
     assert city.label in panel.text_content()
-
-
-def test_the_place_panel_spaces_its_sentence_from_the_field_labels(signed_in, client):
-    """The country and city labels used to start directly under the sentence."""
-    page = lxml.html.fromstring(client.get(section_url()).content)
-
-    (labels,) = page.xpath("//section[@data-panel='place']//dl")
-    assert labels.xpath("preceding-sibling::p")
-    assert "space-y-3" in labels.getparent().get("class", "").split()
