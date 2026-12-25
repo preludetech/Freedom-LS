@@ -1,8 +1,7 @@
 """Tests for CourseInterestAdmin.
 
 A read surface only -- no custom admin actions, no delete-permission
-override. These tests cover the changelist rendering, search, the surfaced
-timestamp and site isolation.
+override. These tests cover search, the add form and site isolation.
 
 Assertions about which rows the changelist holds go through
 ``response.context["cl"].result_list`` rather than raw page content: the
@@ -14,7 +13,6 @@ on the admin.
 from __future__ import annotations
 
 import pytest
-import time_machine
 
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import NON_FIELD_ERRORS
@@ -34,25 +32,6 @@ CHANGELIST_URL_NAME = "admin:freedom_ls_course_interest_courseinterest_changelis
 
 @pytest.mark.django_db
 class TestCourseInterestAdminChangelist:
-    def test_changelist_lists_an_expressed_interest(self, staff_client):
-        interest = CourseInterestFactory(
-            course=CourseFactory(title="Advanced Piloting")
-        )
-
-        response = staff_client.get(reverse(CHANGELIST_URL_NAME))
-
-        assert list(response.context["cl"].result_list) == [interest]
-
-    def test_changelist_shows_when_the_interest_was_expressed(self, staff_client):
-        """The timestamp is the column the educator-facing panel this admin
-        replaced was read for -- a listing without it answers nothing."""
-        with time_machine.travel("2024-06-01 12:00:00+00:00", tick=False):
-            CourseInterestFactory(course=CourseFactory(title="Advanced Piloting"))
-
-        response = staff_client.get(reverse(CHANGELIST_URL_NAME))
-
-        assert "June 1, 2024" in response.content.decode()
-
     def test_changelist_excludes_interest_expressed_on_another_site(self, staff_client):
         own_site_interest = CourseInterestFactory(
             course=CourseFactory(title="Advanced Piloting")

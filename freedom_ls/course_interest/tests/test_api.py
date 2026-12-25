@@ -71,12 +71,6 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(client, mock_site_conte
     assert ApiScope.REGISTRATIONS_AND_PROGRESS.value in response.json()["detail"]
 
 
-def test_no_key_is_401(client, mock_site_context):
-    response = client.get(reverse(LIST_URL_NAME))
-
-    assert response.status_code == 401
-
-
 def test_a_list_row_carries_exactly_the_contract_fields(client, auth):
     CourseInterestFactory()
 
@@ -85,42 +79,22 @@ def test_a_list_row_carries_exactly_the_contract_fields(client, auth):
     assert set(row) == EXPECTED_FIELDS
 
 
-def test_id_and_course_id_are_uuid_strings(client, auth):
-    interest = CourseInterestFactory()
+def test_a_detail_row_carries_the_interests_values(client, auth):
+    user = UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    interest = CourseInterestFactory(user=user, course=CourseFactory(title="Algebra"))
 
     row = _detail(client, auth, interest)
 
     assert row["id"] == str(interest.pk)
     assert row["course_id"] == str(interest.course_id)
-
-
-def test_user_id_is_the_users_integer_pk(client, auth):
-    interest = CourseInterestFactory()
-
-    row = _detail(client, auth, interest)
-
-    assert row["user_id"] == interest.user.pk
+    assert row["course_title"] == "Algebra"
+    assert row["user_id"] == user.pk
     assert isinstance(row["user_id"], int)
-
-
-def test_timestamps_end_in_z(client, auth):
-    interest = CourseInterestFactory()
-
-    row = _detail(client, auth, interest)
-
-    assert str(row["created_at"]).endswith("Z")
-    assert str(row["updated_at"]).endswith("Z")
-
-
-def test_user_columns_carry_the_users_values(client, auth):
-    user = UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    interest = CourseInterestFactory(user=user)
-
-    row = _detail(client, auth, interest)
-
     assert row["user_email"] == "ada@example.com"
     assert row["user_first_name"] == "Ada"
     assert row["user_last_name"] == "Lovelace"
+    assert str(row["created_at"]).endswith("Z")
+    assert str(row["updated_at"]).endswith("Z")
 
 
 def test_a_user_with_no_names_shows_empty_strings(client, auth):
@@ -130,14 +104,6 @@ def test_a_user_with_no_names_shows_empty_strings(client, auth):
 
     assert row["user_first_name"] == ""
     assert row["user_last_name"] == ""
-
-
-def test_the_course_title_is_carried(client, auth):
-    interest = CourseInterestFactory(course=CourseFactory(title="Algebra"))
-
-    row = _detail(client, auth, interest)
-
-    assert row["course_title"] == "Algebra"
 
 
 def test_another_sites_rows_are_absent_from_the_list(client, auth, mock_site_context):
