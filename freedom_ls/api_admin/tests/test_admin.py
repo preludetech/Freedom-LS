@@ -17,7 +17,7 @@ from freedom_ls.api.factories import ApiKeyFactory
 from freedom_ls.api.models import ApiKey, ApiKeyStatus
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api_admin.admin import ApiKeyAdmin
-from freedom_ls.api_admin.tests.helpers import offset_from
+from freedom_ls.api_admin.tests.helpers import offered_actions, offset_from
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.tests.audit_assertions import assert_entry
 
@@ -42,76 +42,26 @@ def issue(staff_client):
     return _issue
 
 
-def test_issuing_a_key_shows_its_key_text_once_without_a_redirect(issue):
+def test_issuing_a_key_shows_its_key_text_once_and_records_the_issue(
+    issue, admin_user, mock_site_context
+):
     # Act
     response = issue()
 
     # Assert
     key = ApiKey.objects.get()
+    key_text = response.context["key_text"]
     assert response.status_code == 200
     assert key.issued_key is None
-    assert response.context["key_text"].startswith(f"flsk_{key.key_prefix}.")
-    assert response.context["key_text"].encode() in response.content
+    assert key.site == mock_site_context
+    assert key_text.startswith(f"flsk_{key.key_prefix}.")
+    assert key_text.encode() in response.content
     assert list(get_messages(response.wsgi_request)) == []
     assert "messages" not in response.cookies
     assert "no-store" in response["Cache-Control"]
-
-
-def test_the_issued_key_belongs_to_the_host_site(issue, mock_site_context):
-    # Act
-    issue()
-
-    # Assert
-    assert ApiKey.objects.get().site == mock_site_context
-
-
-def test_a_key_name_is_escaped_on_the_issued_page(issue):
-    # Act
-    response = issue("<script>x</script>")
-
-    # Assert
-    body = response.content.decode()
-    assert "&lt;script&gt;x&lt;/script&gt;" in body
-    assert "<script>x</script>" not in body
-
-
-@pytest.mark.parametrize(
-    ("url_name", "needs_pk"),
-    [
-        ("admin:freedom_ls_api_apikey_changelist", False),
-        ("admin:freedom_ls_api_apikey_change", True),
-    ],
-)
-def test_the_key_text_is_absent_from_the_page(issue, staff_client, url_name, needs_pk):
-    # Arrange
-    key_text = issue().context["key_text"]
-    args = [ApiKey.objects.get().pk] if needs_pk else []
-
-    # Act
-    response = staff_client.get(reverse(url_name, args=args))
-
-    # Assert
-    assert key_text.encode() not in response.content
-
-
-def test_the_admin_log_entry_points_at_the_saved_key(issue):
-    # Act
-    issue()
-
-    # Assert
     log = LogEntry.objects.get()
     assert log.action_flag == ADDITION
-    assert log.object_id == str(ApiKey.objects.get().pk)
-
-
-def test_issuing_a_key_writes_an_audit_entry_without_the_key_text_or_hash(
-    issue, admin_user
-):
-    # Act
-    key_text = issue().context["key_text"]
-
-    # Assert
-    key = ApiKey.objects.get()
+    assert log.object_id == str(key.pk)
     entry = assert_entry(
         action="api_key.issued",
         actor=admin_user,
@@ -129,20 +79,39 @@ def test_issuing_a_key_writes_an_audit_entry_without_the_key_text_or_hash(
     assert key.key_hash not in str(entry.details)
 
 
-def test_an_invalid_add_issues_no_key(staff_client):
+def test_a_key_name_is_escaped_on_the_issued_page(issue):
+    # Act
+    response = issue("<script>x</script>")
+
+    # Assert
+    body = response.content.decode()
+    assert "&lt;script&gt;x&lt;/script&gt;" in body
+    assert "<script>x</script>" not in body
+
+
+def test_the_changelist_offers_revoke_and_shows_no_key_text_or_hash(
+    issue, staff_client
+):
+    # Arrange
+    key_text = issue().context["key_text"]
+    key = ApiKey.objects.get()
+
+    # Act
+    response = staff_client.get(reverse("admin:freedom_ls_api_apikey_changelist"))
+
+    # Assert
+    assert "revoke_selected" in offered_actions(response.context["action_form"])
+    assert key_text.encode() not in response.content
+    assert key.key_hash.encode() not in response.content
+
+
+def test_an_invalid_add_issues_no_key_and_writes_no_audit_entry(staff_client):
     # Act
     response = staff_client.post(reverse(ADD_URL), {"name": "Reporting"})
 
     # Assert
     assert response.status_code == 200
     assert ApiKey.objects.count() == 0
-
-
-def test_an_invalid_add_writes_no_audit_entry(staff_client):
-    # Act
-    staff_client.post(reverse(ADD_URL), {"name": "Reporting"})
-
-    # Assert
     assert AuditLogEntry.unscoped.count() == 0
 
 
@@ -220,7 +189,7 @@ def test_a_malformed_id_on_the_change_page_is_not_found(staff_client):
     assert response.url == reverse("admin:index")
 
 
-def test_a_live_keys_change_form_accepts_a_new_name(
+def test_renaming_a_live_key_saves_the_name_and_writes_a_record_changed_entry(
     staff_client, mock_site_context, change_url
 ):
     # Arrange
@@ -232,6 +201,9 @@ def test_a_live_keys_change_form_accepts_a_new_name(
     # Assert
     key.refresh_from_db()
     assert key.name == "After"
+    entry = AuditLogEntry.unscoped.get()
+    assert entry.action == "record.changed"
+    assert [change["field"] for change in entry.details["fields"]] == ["name"]
 
 
 def test_a_live_keys_change_form_ignores_posted_scopes(
@@ -269,9 +241,10 @@ def test_a_live_keys_change_form_ignores_a_posted_expiry(
     ("revoked_delta", "expires_delta"),
     [(timedelta(0), None), (None, timedelta(days=-1))],
 )
-def test_a_revoked_or_expired_key_has_no_editable_field(
+def test_a_revoked_or_expired_key_offers_nothing_to_edit_save_or_revoke(
     staff_client, mock_site_context, change_url, revoked_delta, expires_delta
 ):
+    """A revoked key's change page used to render Save buttons for a form with no fields."""
     # Arrange
     now = timezone.now()
     key = ApiKeyFactory(
@@ -284,23 +257,10 @@ def test_a_revoked_or_expired_key_has_no_editable_field(
 
     # Assert
     assert list(response.context["adminform"].form.fields) == []
-
-
-@pytest.mark.parametrize(
-    "save_button", ["show_save", "show_save_and_continue", "show_save_and_add_another"]
-)
-def test_a_revoked_keys_change_page_offers_no_save_button(
-    staff_client, mock_site_context, change_url, save_button
-):
-    """A revoked key's change page used to render Save buttons for a form with no fields."""
-    # Arrange
-    key = ApiKeyFactory(revoked_at=timezone.now())
-
-    # Act
-    response = staff_client.get(change_url(key))
-
-    # Assert
-    assert response.context[save_button] is False
+    assert response.context["show_save"] is False
+    assert response.context["show_save_and_continue"] is False
+    assert response.context["show_save_and_add_another"] is False
+    assert response.context["actions_detail"] == []
 
 
 def test_posting_to_a_revoked_keys_change_page_saves_nothing(
@@ -318,20 +278,7 @@ def test_posting_to_a_revoked_keys_change_page_saves_nothing(
     assert ApiKey.objects.get(pk=key.pk).updated_at == before
 
 
-def test_the_key_hash_appears_on_no_page(staff_client, mock_site_context, change_url):
-    # Arrange
-    key = ApiKeyFactory()
-
-    # Act
-    changelist = staff_client.get(reverse("admin:freedom_ls_api_apikey_changelist"))
-    change = staff_client.get(change_url(key))
-
-    # Assert
-    assert key.key_hash.encode() not in changelist.content
-    assert key.key_hash.encode() not in change.content
-
-
-def test_delete_is_forbidden(staff_client, mock_site_context, change_url):
+def test_delete_is_forbidden(staff_client, mock_site_context):
     # Arrange
     key = ApiKeyFactory()
 
@@ -345,61 +292,20 @@ def test_delete_is_forbidden(staff_client, mock_site_context, change_url):
     assert ApiKey.objects.filter(pk=key.pk).exists()
 
 
-def test_the_change_page_offers_no_delete_link(
-    staff_client, mock_site_context, change_url
+def test_an_active_keys_change_page_offers_revoke_not_delete_and_shows_no_secret(
+    issue, staff_client, change_url
 ):
     # Arrange
-    key = ApiKeyFactory()
+    key_text = issue().context["key_text"]
+    key = ApiKey.objects.get()
 
     # Act
     response = staff_client.get(change_url(key))
 
     # Assert
-    assert response.context["has_delete_permission"] is False
-
-
-def test_an_active_keys_page_offers_revoke(staff_client, mock_site_context):
-    key = ApiKeyFactory()
-
-    response = staff_client.get(
-        reverse("admin:freedom_ls_api_apikey_change", args=[key.pk])
-    )
-
     assert [a["path"] for a in response.context["actions_detail"]] == [
         reverse("admin:freedom_ls_api_apikey_revoke_key", args=[key.pk])
     ]
-
-
-def test_a_revoked_keys_page_offers_no_actions(staff_client, mock_site_context):
-    key = ApiKeyFactory(revoked_at=timezone.now())
-
-    response = staff_client.get(
-        reverse("admin:freedom_ls_api_apikey_change", args=[key.pk])
-    )
-
-    assert response.context["actions_detail"] == []
-
-
-def test_an_issue_writes_only_the_api_key_issued_entry(issue):
-    # Act
-    issue()
-
-    # Assert
-    assert list(AuditLogEntry.unscoped.values_list("action", flat=True)) == [
-        "api_key.issued"
-    ]
-
-
-def test_a_rename_writes_a_record_changed_entry(
-    staff_client, change_url, mock_site_context
-):
-    # Arrange
-    key = ApiKeyFactory(name="Old name")
-
-    # Act
-    staff_client.post(change_url(key), {"name": "New name"})
-
-    # Assert
-    entry = AuditLogEntry.unscoped.get()
-    assert entry.action == "record.changed"
-    assert [change["field"] for change in entry.details["fields"]] == ["name"]
+    assert response.context["has_delete_permission"] is False
+    assert key_text.encode() not in response.content
+    assert key.key_hash.encode() not in response.content

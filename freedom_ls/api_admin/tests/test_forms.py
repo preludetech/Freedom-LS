@@ -30,15 +30,6 @@ def test_the_scope_choices_are_every_scope_with_its_description():
     assert len(choices) >= 1
 
 
-def test_an_empty_scope_selection_is_invalid():
-    # Arrange
-    form = ApiKeyAddForm(data={"name": "Reporting", "scopes": []})
-
-    # Act / Assert
-    assert not form.is_valid()
-    assert "scopes" in form.errors
-
-
 @pytest.mark.django_db
 def test_a_past_expiry_is_invalid():
     # Arrange

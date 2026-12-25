@@ -13,6 +13,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.api.factories import ApiKeyFactory
 from freedom_ls.api.models import ApiKey
+from freedom_ls.api_admin.tests.helpers import offered_actions
 from freedom_ls.api_admin.views import _revoke
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.tests.factories import SiteFactory
@@ -48,56 +49,38 @@ def view_only_client(mock_site_context, logged_in_client):
     return logged_in_client(user)
 
 
-def test_get_lists_active_keys_under_to_revoke(staff_client, active_key, revoked_key):
-    # Act
-    response = staff_client.get(_revoke_url(active_key, revoked_key))
-
-    # Assert
-    assert response.context["to_revoke"] == [active_key]
-
-
-def test_get_lists_revoked_keys_under_already_revoked(
+def test_get_lists_each_key_under_its_state_and_revokes_nothing(
     staff_client, active_key, revoked_key
 ):
     # Act
     response = staff_client.get(_revoke_url(active_key, revoked_key))
 
     # Assert
+    content = response.content.decode()
+    assert response.context["to_revoke"] == [active_key]
     assert response.context["already_revoked"] == [revoked_key]
-
-
-def test_get_revokes_nothing(staff_client, active_key):
-    # Act
-    staff_client.get(_revoke_url(active_key))
-
-    # Assert
+    assert 'id="to-revoke"' in content
+    assert 'name="ids"' in content
     active_key.refresh_from_db()
     assert active_key.revoked_at is None
     assert _revoked_entries() == 0
 
 
-def test_post_revokes_each_active_key(staff_client, active_key, mock_site_context):
-    # Arrange
-    other = ApiKeyFactory()
-
-    # Act
-    staff_client.post(reverse(REVOKE_URL), {"ids": f"{active_key.pk},{other.pk}"})
-
-    # Assert
-    assert ApiKey.objects.filter(revoked_at__isnull=False).count() == 2
-
-
-def test_post_writes_one_entry_per_revoked_key(
+def test_posting_two_active_keys_revokes_both_and_returns_to_the_changelist(
     staff_client, active_key, mock_site_context
 ):
     # Arrange
     other = ApiKeyFactory()
 
     # Act
-    staff_client.post(reverse(REVOKE_URL), {"ids": f"{active_key.pk},{other.pk}"})
+    response = staff_client.post(
+        reverse(REVOKE_URL), {"ids": f"{active_key.pk},{other.pk}"}
+    )
 
     # Assert
+    assert ApiKey.objects.filter(revoked_at__isnull=False).count() == 2
     assert _revoked_entries() == 2
+    assert response.url == reverse("admin:freedom_ls_api_apikey_changelist")
 
 
 def test_post_writes_no_entry_for_a_revoked_key(staff_client, active_key, revoked_key):
@@ -108,47 +91,7 @@ def test_post_writes_no_entry_for_a_revoked_key(staff_client, active_key, revoke
     assert _revoked_entries() == 1
 
 
-def test_post_with_only_a_revoked_key_writes_nothing(staff_client, revoked_key):
-    # Act
-    staff_client.post(reverse(REVOKE_URL), {"ids": str(revoked_key.pk)})
-
-    # Assert
-    assert _revoked_entries() == 0
-
-
-def test_get_with_only_revoked_keys_lists_nothing_to_revoke(staff_client, revoked_key):
-    # Act
-    response = staff_client.get(_revoke_url(revoked_key))
-
-    # Assert
-    content = response.content.decode()
-    assert 'id="already-revoked"' in content
-    assert 'id="to-revoke"' not in content
-
-
-def test_get_with_only_revoked_keys_offers_no_revoke_button(staff_client, revoked_key):
-    # Act
-    response = staff_client.get(_revoke_url(revoked_key))
-
-    # Assert
-    content = response.content.decode()
-    assert 'name="ids"' not in content
-    assert f'href="{response.context["cancel_url"]}"' in content
-
-
-def test_get_with_an_active_key_offers_the_revoke_button(
-    staff_client, active_key, revoked_key
-):
-    # Act
-    response = staff_client.get(_revoke_url(active_key, revoked_key))
-
-    # Assert
-    content = response.content.decode()
-    assert 'name="ids"' in content
-    assert 'id="to-revoke"' in content
-
-
-def test_post_with_only_a_revoked_key_warns_that_nothing_was_revoked(
+def test_post_with_only_a_revoked_key_writes_nothing_and_warns(
     staff_client, revoked_key
 ):
     # Act
@@ -157,7 +100,20 @@ def test_post_with_only_a_revoked_key_warns_that_nothing_was_revoked(
     )
 
     # Assert
+    assert _revoked_entries() == 0
     assert [m.level for m in response.context["messages"]] == [messages.WARNING]
+
+
+def test_get_with_only_revoked_keys_offers_nothing_to_revoke(staff_client, revoked_key):
+    # Act
+    response = staff_client.get(_revoke_url(revoked_key))
+
+    # Assert
+    content = response.content.decode()
+    assert 'id="already-revoked"' in content
+    assert 'id="to-revoke"' not in content
+    assert 'name="ids"' not in content
+    assert f'href="{response.context["cancel_url"]}"' in content
 
 
 def test_post_without_the_csrf_token_is_forbidden(staff_client, active_key):
@@ -174,28 +130,12 @@ def test_post_without_the_csrf_token_is_forbidden(staff_client, active_key):
     assert active_key.revoked_at is None
 
 
-def _offered_actions(response) -> list[str]:
-    # The admin passes no action form at all when a user has no action.
-    form = response.context["action_form"]
-    if form is None:
-        return []
-    return [name for name, _label in form.fields["action"].choices]
-
-
-def test_the_changelist_offers_the_revoke_action_to_a_user_who_can_change(
-    staff_client, active_key
-):
-    response = staff_client.get(reverse("admin:freedom_ls_api_apikey_changelist"))
-
-    assert "revoke_selected" in _offered_actions(response)
-
-
 def test_the_changelist_hides_the_revoke_action_from_a_view_only_user(
     view_only_client, active_key
 ):
     response = view_only_client.get(reverse("admin:freedom_ls_api_apikey_changelist"))
 
-    assert "revoke_selected" not in _offered_actions(response)
+    assert "revoke_selected" not in offered_actions(response.context["action_form"])
 
 
 def test_revoking_a_stale_instance_of_a_revoked_key_writes_nothing(active_key, rf):
@@ -264,21 +204,6 @@ def test_revoking_one_key_redirects_to_its_change_page(staff_client, active_key)
     assert response.url == reverse(
         "admin:freedom_ls_api_apikey_change", args=[active_key.pk]
     )
-
-
-def test_revoking_several_keys_redirects_to_the_changelist(
-    staff_client, active_key, mock_site_context
-):
-    # Arrange
-    other = ApiKeyFactory()
-
-    # Act
-    response = staff_client.post(
-        reverse(REVOKE_URL), {"ids": f"{active_key.pk},{other.pk}"}
-    )
-
-    # Assert
-    assert response.url == reverse("admin:freedom_ls_api_apikey_changelist")
 
 
 def test_a_key_name_is_escaped_on_the_confirmation_page(
