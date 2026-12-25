@@ -28,43 +28,38 @@ def _request_with_session(path: str = "/") -> HttpRequest:
 
 
 class TestGoogleTagConfig:
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_returns_configured_measurement_id(self) -> None:
+    @override_settings(
+        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID="AW-TEST"
+    )
+    def test_configured_ids_and_denied_regions_reach_the_context(self) -> None:
         request = _request_with_session()
 
         result = google_tag_config(request)
 
         assert result["google_analytics_measurement_id"] == "G-TEST"
+        assert result["google_ads_conversion_id"] == "AW-TEST"
+        # The codes themselves are EU_CONSENT_POLICY_COUNTRIES's own contract,
+        # covered by TestEuConsentPolicyCountries in base/tests/test_analytics_events.py.
+        assert isinstance(result["consent_mode_denied_regions"], list)
 
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID=None)
-    def test_returns_none_when_unset(self) -> None:
+    @override_settings(
+        GOOGLE_ANALYTICS_MEASUREMENT_ID=None, GOOGLE_ADS_CONVERSION_ID=None
+    )
+    def test_unset_ids_reach_the_context_as_none(self) -> None:
         request = _request_with_session()
 
         result = google_tag_config(request)
 
         assert result["google_analytics_measurement_id"] is None
-
-    @override_settings(GOOGLE_ADS_CONVERSION_ID="AW-TEST")
-    def test_returns_configured_google_ads_conversion_id(self) -> None:
-        request = _request_with_session()
-
-        result = google_tag_config(request)
-
-        assert result["google_ads_conversion_id"] == "AW-TEST"
-
-    @override_settings(GOOGLE_ADS_CONVERSION_ID=None)
-    def test_returns_none_google_ads_conversion_id_when_unset(self) -> None:
-        request = _request_with_session()
-
-        result = google_tag_config(request)
-
         assert result["google_ads_conversion_id"] is None
 
 
 @pytest.mark.django_db
-class TestGoogleAnalyticsSnippetRendering:
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_loader_and_config_call_render_with_measurement_id_set(
+class TestGoogleTagSnippetRendering:
+    @override_settings(
+        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID=None
+    )
+    def test_the_analytics_tag_loads_with_consent_denied_for_the_listed_regions(
         self, client: Client, mock_site_context: object
     ) -> None:
         response = client.get("/")
@@ -74,24 +69,52 @@ class TestGoogleAnalyticsSnippetRendering:
         # The template escapes the ID for use inside a JS string literal, so a
         # hyphen in the ID (every real GA4 ID has one) is not literal here.
         assert f"gtag('config', '{escapejs('G-TEST')}'" in content
+        assert "user_id" not in content
+        assert "AW-" not in content
+        start = content.index("gtag('consent', 'default', {")
+        consent_call = content[start : content.index(");", start)]
+        for storage in (
+            "ad_storage",
+            "ad_user_data",
+            "ad_personalization",
+            "analytics_storage",
+        ):
+            assert f"{storage}: 'denied'" in consent_call
+        assert '"DE"' in consent_call
+        assert '"ZA"' not in consent_call
 
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID=None)
-    def test_nothing_renders_with_measurement_id_unset(
+    @override_settings(
+        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID="AW-TEST"
+    )
+    def test_consent_default_then_the_analytics_and_ads_config_calls_render(
         self, client: Client, mock_site_context: object
     ) -> None:
+        response = client.get("/")
+
+        content = response.content.decode()
+        consent_default = content.index("gtag('consent', 'default', {")
+        analytics_config = content.index(f"gtag('config', '{escapejs('G-TEST')}'")
+        ads_config = content.index(f"gtag('config', '{escapejs('AW-TEST')}');")
+        assert consent_default < analytics_config < ads_config
+
+    @override_settings(
+        GOOGLE_ANALYTICS_MEASUREMENT_ID=None, GOOGLE_ADS_CONVERSION_ID="AW-TEST"
+    )
+    def test_nothing_renders_without_a_measurement_id(
+        self, client: Client, mock_site_context: object
+    ) -> None:
+        session = client.session
+        session["google_analytics_events"] = [_PENDING_SIGN_UP]
+        session.save()
+
+        # The Ads tag rides on the GA4 loader; alone it loads nothing.
         response = client.get("/")
 
         content = response.content.decode()
         assert "googletagmanager.com" not in content
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_no_user_id_for_an_anonymous_request(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert "user_id" not in content
+        assert "AW-" not in content
+        assert "gtag('consent'" not in content
+        assert "gtag('event'" not in content
 
     @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
     def test_user_id_is_the_pk_for_a_logged_in_user(
@@ -109,108 +132,19 @@ class TestGoogleAnalyticsSnippetRendering:
         assert user.email not in content[script_start:script_end]
 
     @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_nothing_renders_on_a_token_bearing_page(
+    def test_nothing_renders_and_event_stays_on_a_token_bearing_page(
         self, client: Client, mock_site_context: object
     ) -> None:
+        session = client.session
+        session["google_analytics_events"] = [_PENDING_SIGN_UP]
+        session.save()
+
         response = client.get(reverse("account_confirm_email", args=["some-key"]))
 
         content = response.content.decode()
         assert "googletagmanager.com" not in content
-
-
-@pytest.mark.django_db
-class TestGoogleAdsSnippetRendering:
-    @override_settings(
-        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID="AW-TEST"
-    )
-    def test_ads_config_call_renders_after_the_analytics_one(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        analytics_config = content.index(f"gtag('config', '{escapejs('G-TEST')}'")
-        ads_config = content.index(f"gtag('config', '{escapejs('AW-TEST')}');")
-        assert analytics_config < ads_config
-
-    @override_settings(
-        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID=None
-    )
-    def test_no_ads_config_call_when_conversion_id_unset(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert "AW-" not in content
-        assert "gtag('config'" in content
-
-    @override_settings(
-        GOOGLE_ANALYTICS_MEASUREMENT_ID=None, GOOGLE_ADS_CONVERSION_ID="AW-TEST"
-    )
-    def test_nothing_renders_without_a_measurement_id(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        # The Ads tag rides on the GA4 loader; alone it loads nothing.
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert "googletagmanager.com" not in content
-        assert "AW-" not in content
-
-
-class TestConsentModeDeniedRegions:
-    # The codes themselves are EU_CONSENT_POLICY_COUNTRIES's own contract,
-    # covered by TestEuConsentPolicyCountries in base/tests/test_analytics_events.py.
-    def test_context_value_is_a_list(self) -> None:
-        request = _request_with_session()
-
-        regions = google_tag_config(request)["consent_mode_denied_regions"]
-
-        assert isinstance(regions, list)
-
-
-@pytest.mark.django_db
-class TestConsentModeDefaultRendering:
-    @override_settings(
-        GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST", GOOGLE_ADS_CONVERSION_ID="AW-TEST"
-    )
-    def test_consent_default_renders_before_either_config_call(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        consent_default = content.index("gtag('consent', 'default', {")
-        assert consent_default < content.index("gtag('config'")
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_consent_default_denies_every_storage_type_for_the_listed_regions(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        start = content.index("gtag('consent', 'default', {")
-        consent_call = content[start : content.index(");", start)]
-        for storage in (
-            "ad_storage",
-            "ad_user_data",
-            "ad_personalization",
-            "analytics_storage",
-        ):
-            assert f"{storage}: 'denied'" in consent_call
-        assert '"DE"' in consent_call
-        assert '"ZA"' not in consent_call
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID=None)
-    def test_nothing_renders_with_measurement_id_unset(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert "gtag('consent'" not in content
+        assert "gtag('event'" not in content
+        assert client.session["google_analytics_events"] == [_PENDING_SIGN_UP]
 
 
 @pytest.fixture
@@ -226,78 +160,6 @@ def course_player_url_and_learner(mock_site_context: object) -> tuple[str, User]
         kwargs={"course_slug": "ga-events-course", "index": 1},
     )
     return url, user
-
-
-@pytest.mark.django_db
-class TestGtagEventsPartial:
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_event_recorded_in_session_renders_as_gtag_event(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        session = client.session
-        session["google_analytics_events"] = [_PENDING_SIGN_UP]
-        session.save()
-
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert _SIGN_UP_SCRIPT in content
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_event_is_removed_from_session_after_rendering(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        session = client.session
-        session["google_analytics_events"] = [_PENDING_SIGN_UP]
-        session.save()
-
-        client.get("/")
-
-        assert "google_analytics_events" not in client.session
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_event_renders_once_on_a_course_layout_page(
-        self,
-        client: Client,
-        course_player_url_and_learner: tuple[str, User],
-    ) -> None:
-        url, user = course_player_url_and_learner
-        client.force_login(user)
-        session = client.session
-        session["google_analytics_events"] = [_PENDING_SIGN_UP]
-        session.save()
-
-        response = client.get(url)
-
-        content = response.content.decode()
-        assert content.count(_SIGN_UP_SCRIPT) == 1
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID=None)
-    def test_no_event_renders_when_measurement_id_unset(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        session = client.session
-        session["google_analytics_events"] = [_PENDING_SIGN_UP]
-        session.save()
-
-        response = client.get("/")
-
-        content = response.content.decode()
-        assert "gtag('event'" not in content
-
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_nothing_renders_and_event_stays_on_a_token_bearing_page(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        session = client.session
-        session["google_analytics_events"] = [_PENDING_SIGN_UP]
-        session.save()
-
-        response = client.get(reverse("account_confirm_email", args=["some-key"]))
-
-        content = response.content.decode()
-        assert "gtag('event'" not in content
-        assert client.session["google_analytics_events"] == [_PENDING_SIGN_UP]
 
 
 _ADS_SETTINGS = {
@@ -340,7 +202,7 @@ class TestGoogleAdsConversionRendering:
         assert "'conversion'" not in content
 
     @override_settings(**{**_ADS_SETTINGS, "GOOGLE_ADS_CONVERSION_ID": None})
-    def test_a_label_without_a_conversion_id_sends_no_conversion(
+    def test_without_a_conversion_id_the_event_is_sent_alone_and_leaves_the_session(
         self, client: Client, mock_site_context: object
     ) -> None:
         session = client.session
@@ -352,9 +214,10 @@ class TestGoogleAdsConversionRendering:
         content = response.content.decode()
         assert _SIGN_UP_SCRIPT in content
         assert "'conversion'" not in content
+        assert "google_analytics_events" not in client.session
 
     @override_settings(**_ADS_SETTINGS)
-    def test_the_conversion_renders_once_on_a_course_layout_page(
+    def test_the_event_and_conversion_render_once_on_a_course_layout_page(
         self,
         client: Client,
         course_player_url_and_learner: tuple[str, User],
@@ -367,7 +230,9 @@ class TestGoogleAdsConversionRendering:
 
         response = client.get(url)
 
-        assert response.content.decode().count(_SIGN_UP_CONVERSION_SCRIPT) == 1
+        content = response.content.decode()
+        assert content.count(_SIGN_UP_SCRIPT) == 1
+        assert content.count(_SIGN_UP_CONVERSION_SCRIPT) == 1
 
     @override_settings(**_ADS_SETTINGS)
     def test_a_boosted_request_keeps_the_conversion_inside_interface_main(

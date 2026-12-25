@@ -14,15 +14,6 @@ class TestParseConversionLabels:
     def test_empty_string_gives_no_labels(self) -> None:
         assert parse_conversion_labels("") == {}
 
-    def test_one_pair(self) -> None:
-        assert parse_conversion_labels("sign_up=AbCdEf") == {"sign_up": "AbCdEf"}
-
-    def test_several_pairs(self) -> None:
-        assert parse_conversion_labels("sign_up=AbCdEf,course_registered=GhIjKl") == {
-            "sign_up": "AbCdEf",
-            "course_registered": "GhIjKl",
-        }
-
     def test_whitespace_around_pairs_and_sides_is_ignored(self) -> None:
         assert parse_conversion_labels(
             " sign_up = AbCdEf , course_registered=GhIjKl "
