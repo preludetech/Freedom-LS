@@ -104,7 +104,7 @@ def _summaries(record: CourseProgress) -> list[str]:
 
 @pytest.mark.django_db
 class TestRemindDeadlinesMissed:
-    def test_a_passed_deadline_inserts_one_reminder_row(
+    def test_a_passed_deadline_claims_a_row_notifies_the_learner_and_fires_an_event(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         record, [item] = _record_with_passed_deadlines()
@@ -118,14 +118,6 @@ class TestRemindDeadlinesMissed:
             row.kind,
             row.days_before,
         ) == (record.pk, item.pk, DeadlineReminderKind.MISSED, 0)
-
-    def test_a_passed_deadline_notifies_the_learner_about_the_course(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, _ = _record_with_passed_deadlines()
-
-        _run(record, django_capture_on_commit_callbacks)
-
         notification = Notification._base_manager.get()
         assert (
             notification.user_id,
@@ -136,8 +128,14 @@ class TestRemindDeadlinesMissed:
         assert "Loops" in summary
         assert "Python" in summary
         assert "3 Nov 2026" in summary
+        payload = webhook_events().get(event_type="deadline.missed").payload
+        assert (
+            payload["target_kind"],
+            payload["collection_item_id"],
+            payload["course_progress_id"],
+        ) == ("collection_item", str(item.pk), str(record.pk))
 
-    def test_the_row_and_notification_take_the_records_site_without_a_request(
+    def test_the_row_notification_and_event_take_the_records_site_without_a_request(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         record, _ = _record_with_passed_deadlines()
@@ -148,12 +146,13 @@ class TestRemindDeadlinesMissed:
         assert (
             DeadlineReminder._base_manager.get().site_id,
             Notification._base_manager.get().site_id,
-        ) == (record.site_id, record.site_id)
+            webhook_events().get().site_id,
+        ) == (record.site_id, record.site_id, record.site_id)
 
-    def test_a_second_run_raises_nothing(
+    def test_a_second_run_raises_and_fires_nothing_more(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
-        record, _ = _record_with_passed_deadlines()
+        record, _ = _record_with_passed_deadlines(count=2)
         _run(record, django_capture_on_commit_callbacks)
 
         _run(record, django_capture_on_commit_callbacks)
@@ -161,7 +160,8 @@ class TestRemindDeadlinesMissed:
         assert (
             DeadlineReminder._base_manager.count(),
             Notification._base_manager.count(),
-        ) == (1, 1)
+            webhook_events().count(),
+        ) == (2, 1, 2)
 
     def test_a_reminder_already_claimed_raises_no_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -177,7 +177,7 @@ class TestRemindDeadlinesMissed:
 
         assert Notification._base_manager.count() == 0
 
-    def test_items_sharing_a_date_raise_one_notification_with_the_count(
+    def test_items_sharing_a_date_raise_one_notification_and_an_event_each(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         record, _ = _record_with_passed_deadlines(count=3)
@@ -187,6 +187,13 @@ class TestRemindDeadlinesMissed:
         [summary] = _summaries(record)
         assert "3 items" in summary
         assert "3 Nov 2026" in summary
+        payloads = [
+            event.payload
+            for event in webhook_events().filter(event_type="deadline.missed")
+        ]
+        assert [set(payload) for payload in payloads] == [
+            set(WEBHOOK_EVENT_TYPE_SAMPLES["deadline.missed"])
+        ] * 3
 
     def test_items_on_two_dates_raise_two_notifications(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -232,7 +239,7 @@ class TestRemindDeadlinesMissed:
 
         assert DeadlineReminder._base_manager.count() == 0
 
-    def test_a_course_time_limit_that_has_passed_names_the_course(
+    def test_a_passed_course_time_limit_names_the_course_and_has_no_collection_item(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         course = CourseFactory(title="Python", time_limit_days=7)
@@ -244,6 +251,11 @@ class TestRemindDeadlinesMissed:
         [summary] = _summaries(record)
         assert "Python" in summary
         assert "27 Oct 2026" in summary
+        payload = webhook_events().get(event_type="deadline.missed").payload
+        assert (payload["target_kind"], payload["collection_item_id"]) == (
+            "time_limit",
+            None,
+        )
 
     def test_the_selects_do_not_grow_with_the_number_of_records(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -345,73 +357,6 @@ class TestRemindDeadlinesSurvivesFailures:
         ) == (1, [healthy.learner.user_id])
 
 
-@pytest.mark.django_db
-class TestRemindDeadlinesFiresMissedWebhook:
-    def test_each_missed_item_fires_an_event_with_the_samples_keys(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, _ = _record_with_passed_deadlines(count=3)
-
-        _run(record, django_capture_on_commit_callbacks)
-
-        payloads = [
-            event.payload
-            for event in webhook_events().filter(event_type="deadline.missed")
-        ]
-        assert [set(payload) for payload in payloads] == [
-            set(WEBHOOK_EVENT_TYPE_SAMPLES["deadline.missed"])
-        ] * 3
-
-    def test_an_item_event_names_the_item_and_its_due_instant(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, [item] = _record_with_passed_deadlines()
-
-        _run(record, django_capture_on_commit_callbacks)
-
-        payload = webhook_events().get(event_type="deadline.missed").payload
-        assert (
-            payload["target_kind"],
-            payload["collection_item_id"],
-            payload["course_progress_id"],
-        ) == ("collection_item", str(item.pk), str(record.pk))
-
-    def test_a_time_limit_event_has_no_collection_item(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        course = CourseFactory(time_limit_days=7)
-        with time_machine.travel(datetime(2026, 10, 20, tzinfo=UTC), tick=False):
-            record = CourseProgressFactory(course=course)
-
-        _run(record, django_capture_on_commit_callbacks)
-
-        payload = webhook_events().get(event_type="deadline.missed").payload
-        assert (payload["target_kind"], payload["collection_item_id"]) == (
-            "time_limit",
-            None,
-        )
-
-    def test_a_second_run_fires_nothing_more(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, _ = _record_with_passed_deadlines(count=2)
-        _run(record, django_capture_on_commit_callbacks)
-
-        _run(record, django_capture_on_commit_callbacks)
-
-        assert webhook_events().count() == 2
-
-    def test_the_event_takes_the_records_site_without_a_request(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record, _ = _record_with_passed_deadlines()
-        drop_ambient_request()
-
-        _run(record, django_capture_on_commit_callbacks)
-
-        assert webhook_events().get().site_id == record.site_id
-
-
 TODAY = date(2026, 11, 10)
 
 
@@ -435,7 +380,7 @@ class TestRemindDeadlinesDueToday:
         assert "Loops" in missed.data["summary"]
         assert "3 Nov 2026" in missed.data["summary"]
 
-    def test_a_deadline_today_inserts_a_due_today_row(
+    def test_a_deadline_today_inserts_a_due_today_row_and_fires_no_missed_event(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         course = CourseFactory()
@@ -450,16 +395,6 @@ class TestRemindDeadlinesDueToday:
             DeadlineReminderKind.DUE_TODAY,
             0,
         )
-
-    def test_a_due_today_reminder_fires_no_missed_webhook_event(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        course = CourseFactory()
-        _place(course, TopicFactory(), TODAY)
-        record = CourseProgressFactory(course=course)
-
-        _run(record, django_capture_on_commit_callbacks)
-
         assert webhook_events().filter(event_type="deadline.missed").count() == 0
 
     def test_a_deadline_with_a_time_names_the_time(
@@ -558,7 +493,7 @@ def _approaching_in(days: int) -> date:
 
 @pytest.mark.django_db
 class TestRemindDeadlinesApproaching:
-    def test_a_deadline_seven_days_out_raises_an_approaching_notification(
+    def test_a_deadline_seven_days_out_raises_an_approaching_reminder(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         course = CourseFactory(title="Python")
@@ -574,28 +509,8 @@ class TestRemindDeadlinesApproaching:
         )
         assert "17 Nov 2026" in notification.data["summary"]
         assert "7 days" in notification.data["summary"]
-
-    def test_a_deadline_seven_days_out_inserts_a_row_for_the_seven_day_value(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        course = CourseFactory()
-        _place(course, TopicFactory(), _approaching_in(7))
-        record = CourseProgressFactory(course=course)
-
-        _run(record, django_capture_on_commit_callbacks)
-
         row = DeadlineReminder._base_manager.get()
         assert (row.kind, row.days_before) == (DeadlineReminderKind.APPROACHING, 7)
-
-    def test_an_approaching_reminder_fires_no_missed_webhook_event(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        course = CourseFactory()
-        _place(course, TopicFactory(), _approaching_in(7))
-        record = CourseProgressFactory(course=course)
-
-        _run(record, django_capture_on_commit_callbacks)
-
         assert webhook_events().filter(event_type="deadline.missed").count() == 0
 
     def test_a_run_between_two_values_raises_nothing_more(
@@ -774,7 +689,7 @@ class TestRemindDeadlinesWithMarkOverdueOff:
         _place(course, TopicFactory(), _approaching_in(7))
         return CourseProgressFactory(course=course)
 
-    def test_no_missed_notification_is_raised_but_the_other_kinds_are(
+    def test_the_missed_row_is_claimed_and_fires_but_raises_no_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         record = self._record()
@@ -784,14 +699,6 @@ class TestRemindDeadlinesWithMarkOverdueOff:
         assert sorted(
             Notification._base_manager.values_list("category", flat=True)
         ) == ["deadline.approaching", "deadline.due_today"]
-
-    def test_the_missed_row_is_claimed_and_the_webhook_fires(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        record = self._record()
-
-        _run(record, django_capture_on_commit_callbacks)
-
         assert (
             DeadlineReminder._base_manager.filter(
                 kind=DeadlineReminderKind.MISSED
@@ -905,19 +812,7 @@ class TestNotifyEducatorsOfMissedDeadlines:
         assert "1 learner " in summary
         assert "Cohort A" in summary
         assert "Python" in summary
-
-    def test_the_learner_is_not_notified_as_an_educator(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        registration = _cohort_registration()
-        _educator(registration.cohort)
-        record = _cohort_record(registration)
-
-        _run_for([record], django_capture_on_commit_callbacks)
-
-        assert not Notification._base_manager.filter(
-            user=record.learner.user, category="deadline.learners_missed"
-        ).exists()
+        assert _educator_notifications(record.learner.user) == []
 
     def test_the_task_is_enqueued_once_for_a_registration_whatever_the_learner_count(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1208,22 +1103,6 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
         assert [len(call.args[0]) for call in batch_state.call_args_list] == [2, 1]
         [notification] = _educator_notifications(educator)
         assert "3 learners" in notification.data["summary"]
-
-    def test_a_cohort_learner_raises_no_course_notification(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        registration = _cohort_registration()
-        educator = UserFactory()
-        grant_object_role(
-            educator, registration.cohort.organisation, "organisation_admin"
-        )
-        record = _cohort_record(registration)
-
-        _run_for([record], django_capture_on_commit_callbacks)
-
-        assert [
-            notification.target for notification in _educator_notifications(educator)
-        ] == []
 
     def test_the_default_policy_raises_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks

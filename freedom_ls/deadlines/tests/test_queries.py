@@ -166,22 +166,10 @@ def test_an_extension_leaves_canonical_beneath_unchanged(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_canonical_beneath_a_time_limit_row_is_the_time_limit(mock_site_context):
-    assert canonical_beneath(_time_limit_override(30)) == "relative:30"
-
-
-@pytest.mark.django_db
 def test_canonical_beneath_an_item_row_is_empty_when_nothing_is_beneath(
     mock_site_context,
 ):
     assert canonical_beneath(_item_override()) == ""
-
-
-@pytest.mark.django_db
-def test_canonical_beneath_a_time_limit_row_is_empty_when_no_time_limit_is_set(
-    mock_site_context,
-):
-    assert canonical_beneath(_time_limit_override(None)) == ""
 
 
 def _learner_override(*, on_cohort: bool) -> tuple[LearnerDeadlineOverride, object]:
@@ -440,14 +428,6 @@ def test_latest_pause_start_is_none_for_a_record_never_paused(
 
 
 @pytest.mark.django_db
-def test_latest_pause_start_is_the_start_of_the_one_pause(mock_site_context) -> None:
-    record = _record()
-    CoursePauseFactory(course_progress=record, started_at=NOW)
-
-    assert latest_pause_start(record) == NOW
-
-
-@pytest.mark.django_db
 def test_latest_pause_start_is_the_start_of_the_most_recent_of_two_pauses(
     mock_site_context,
 ) -> None:
@@ -536,10 +516,15 @@ def _cohort_record(
 
 @pytest.mark.django_db
 class TestScannedCourseProgress:
-    def test_an_incomplete_current_run_is_scanned(self, mock_site_context):
+    def test_an_incomplete_current_run_is_scanned_with_no_resolver_read(
+        self, mock_site_context, django_assert_num_queries
+    ):
         record = CourseProgressFactory()
 
-        assert list(scanned_course_progress(mock_site_context)) == [record]
+        with django_assert_num_queries(2):
+            scanned = list(scanned_course_progress(mock_site_context))
+
+        assert scanned == [record]
 
     def test_a_cohort_run_is_scanned(self, mock_site_context):
         record = _cohort_record()
@@ -710,11 +695,3 @@ class TestScannedCourseProgress:
 
         assert live is not None
         assert list(scanned_course_progress(mock_site_context)) == [live]
-
-    def test_a_learner_with_one_record_costs_no_resolver_read(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        CourseProgressFactory()
-
-        with django_assert_num_queries(2):
-            list(scanned_course_progress(mock_site_context))

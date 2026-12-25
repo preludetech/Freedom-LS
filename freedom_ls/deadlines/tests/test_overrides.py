@@ -72,9 +72,9 @@ def _codes() -> list[str]:
     )
 
 
-def test_setting_where_none_existed_writes_a_created_entry() -> None:
+def test_setting_where_none_existed_writes_the_row_and_a_created_entry() -> None:
     course = cast(Course, CourseFactory())
-    item = _item(course)
+    item = _item(course, due_date=date(2026, 4, 1))
     record = cast(CourseProgress, CourseProgressFactory(course=course))
     actor = UserFactory()
 
@@ -83,6 +83,12 @@ def test_setting_where_none_existed_writes_a_created_entry() -> None:
     )
 
     assert changed is True
+    row = LearnerDeadlineOverride.objects.get()
+    assert (row.set_by, row.reason, row.replaced_value) == (
+        actor,
+        "Illness",
+        "fixed:2026-04-01",
+    )
     assert_entry(
         action="deadline_override.created",
         actor=actor,
@@ -128,22 +134,6 @@ def test_clearing_deletes_the_row_and_writes_a_deleted_entry() -> None:
     last = AuditLogEntry.unscoped.latest("created_at")
     assert last.details["value_before"] == "fixed:2026-05-01"
     assert last.details["value_after"] is None
-
-
-def test_set_by_and_the_content_default_are_stamped() -> None:
-    course = cast(Course, CourseFactory())
-    item = _item(course, due_date=date(2026, 4, 1))
-    record = cast(CourseProgress, CourseProgressFactory(course=course))
-    actor = UserFactory()
-
-    set_learner_deadline_override(record, item, FIXED, actor=actor, reason="Why")
-
-    row = LearnerDeadlineOverride.objects.get()
-    assert (row.set_by, row.reason, row.replaced_value) == (
-        actor,
-        "Why",
-        "fixed:2026-04-01",
-    )
 
 
 def test_replaced_value_is_the_cohort_value_when_the_record_came_through_a_cohort() -> (

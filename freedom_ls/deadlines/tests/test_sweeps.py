@@ -272,6 +272,8 @@ class TestSweepAnnouncesPlannedResumes:
 
         assert (result.announced, self._resumed_notifications()) == (0, 0)
 
+    # transaction=True: captured callbacks would raise the notification after the
+    # reminder task is enqueued, which is the order under test.
     @pytest.mark.django_db(transaction=True)
     def test_the_announcement_is_made_before_the_reminder_task_is_enqueued(
         self, mock_site_context, database_task_backend

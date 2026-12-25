@@ -83,14 +83,7 @@ def test_the_time_limit_is_unmet_until_the_course_is_complete() -> None:
 def test_a_deadline_set_to_none_is_not_a_deadline() -> None:
     summary = _summary(_deadlines({uuid4(): NO_DEADLINE}))
 
-    assert summary.next_due_at is None
-    assert not summary.is_overdue
-
-
-def test_no_deadlines_gives_an_empty_summary() -> None:
-    assert _summary(_deadlines()) == DeadlineSummary(
-        next_due_at=None, is_overdue=False, pause=None
-    )
+    assert summary == DeadlineSummary(next_due_at=None, is_overdue=False, pause=None)
 
 
 def test_the_open_pause_is_carried_with_and_without_a_planned_resume() -> None:

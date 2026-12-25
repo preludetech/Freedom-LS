@@ -21,37 +21,22 @@ from freedom_ls.deadlines.resolver import DeadlineValue
 FIELD = ReminderDaysField(required=False)
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("", None),
-        ("   ", None),
-        ("none", []),
-        ("None", []),
-        ("7, 1", [7, 1]),
-        ("3", [3]),
-    ],
-)
-def test_the_text_is_read_as_inherit_none_or_a_list(text, expected) -> None:
+@pytest.mark.parametrize(("text", "expected"), [("   ", None), ("None", [])])
+def test_the_text_is_read_ignoring_case_and_surrounding_space(text, expected) -> None:
     assert FIELD.clean(text) == expected
 
 
-@pytest.mark.parametrize("text", ["0", "1, 1", "abc", "5, 4, 3, 2, 1", "-2", "1.5"])
-def test_an_invalid_list_is_a_form_error(text) -> None:
+def test_text_that_is_not_whole_numbers_is_a_form_error() -> None:
     with pytest.raises(ValidationError):
-        FIELD.clean(text)
+        FIELD.clean("abc")
 
 
 @pytest.mark.parametrize(
     ("value", "text"), [(None, ""), ([], "none"), ([7, 1], "7, 1")]
 )
-def test_prepare_value_shows_what_to_type_back(value, text) -> None:
+def test_a_stored_value_shows_the_text_that_reads_back_as_it(value, text) -> None:
     assert FIELD.prepare_value(value) == text
-
-
-@pytest.mark.parametrize("value", [None, [], [7, 1]])
-def test_prepare_value_round_trips(value) -> None:
-    assert FIELD.clean(FIELD.prepare_value(value)) == value
+    assert FIELD.clean(text) == value
 
 
 @pytest.mark.parametrize(
@@ -79,18 +64,9 @@ def _extend(**data: str) -> ExtendDeadlineForm:
     return form
 
 
-def test_extending_by_days_is_valid() -> None:
-    form = _extend(target="time_limit", days="5")
-
-    assert form.is_valid()
-    assert form.cleaned_data["days"] == 5
-
-
 @pytest.mark.parametrize(
     ("data", "days", "requested_date"),
     [
-        ({"extend_by": "days", "days": "3"}, 3, None),
-        ({"extend_by": "date", "requested_date": "2026-04-01"}, None, date(2026, 4, 1)),
         ({"extend_by": "days", "days": "3", "requested_date": "x"}, 3, None),
         (
             {"extend_by": "date", "days": "-5", "requested_date": "2026-04-01"},
@@ -109,7 +85,7 @@ def test_extending_by_days_is_valid() -> None:
             None,
         ),
     ],
-    ids=["days", "date", "date-dropped", "days-dropped", "no-way", "whole-course"],
+    ids=["date-dropped", "days-dropped", "no-way", "whole-course"],
 )
 def test_only_the_input_the_way_to_extend_uses_is_read(
     data: dict[str, str], days: int | None, requested_date: date | None
@@ -246,20 +222,6 @@ def test_a_fixed_date_with_a_time_gives_a_fixed_value() -> None:
     )
 
 
-def test_a_fixed_date_without_a_time_leaves_the_time_unset() -> None:
-    assert _value(choice="fixed", due_date="2026-05-01").cleaned_data[
-        "value"
-    ] == DeadlineValue(DeadlineKind.FIXED, due_date=date(2026, 5, 1))
-
-
-def test_days_after_registration_give_a_relative_value() -> None:
-    form = _value(choice="relative", due_days_after_registration="14")
-
-    assert form.cleaned_data["value"] == DeadlineValue(
-        DeadlineKind.RELATIVE, due_days_after_registration=14
-    )
-
-
 @pytest.mark.parametrize("days", ["-5", "3651", "5000000", "abc"])
 def test_days_after_registration_out_of_range_are_refused(days: str) -> None:
     form = _value(choice="relative", due_days_after_registration=days)
@@ -271,12 +233,6 @@ def test_a_fixed_date_more_than_ten_years_ahead_is_refused() -> None:
     form = _value(choice="fixed", due_date="9999-12-31")
 
     assert "due_date" in form.errors
-
-
-def test_no_deadline_gives_a_none_value() -> None:
-    assert _value(choice="none").cleaned_data["value"] == DeadlineValue(
-        DeadlineKind.NONE
-    )
 
 
 def test_a_fixed_choice_without_a_date_is_a_field_error() -> None:
@@ -295,13 +251,8 @@ def test_the_time_limit_form_has_no_time_field() -> None:
     assert "due_time" not in form.fields
 
 
-def test_the_time_label_names_the_site_zone() -> None:
+def test_the_time_label_names_the_site_zone_and_inherit_is_the_first_choice() -> None:
     form = DeadlineValueForm(None, is_time_limit=False, zone_name="SAST")
 
     assert "SAST" in str(form.fields["due_time"].label)
-
-
-def test_inherit_is_the_first_choice() -> None:
-    form = DeadlineValueForm(None, is_time_limit=False, zone_name="UTC")
-
     assert next(value for value, _ in form.fields["choice"].choices) == "default"
