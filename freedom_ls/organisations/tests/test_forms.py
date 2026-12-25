@@ -13,13 +13,16 @@ from freedom_ls.organisations.models import Organisation
 
 @pytest.mark.django_db
 class TestOrganisationCreateForm:
-    def test_the_slug_is_derived_from_the_name(self, mock_site_context: Site) -> None:
+    def test_the_organisation_is_saved_on_the_current_site_with_a_slug_from_its_name(
+        self, mock_site_context: Site
+    ) -> None:
         form = OrganisationCreateForm({"name": "Acme Academy"})
 
         assert form.is_valid(), form.errors
         organisation = form.save()
 
         assert organisation.slug == "acme-academy"
+        assert organisation.site == mock_site_context
         assert Organisation.objects.filter(pk=organisation.pk).exists()
 
     def test_a_name_that_slugifies_the_same_gets_a_numbered_slug(
@@ -55,7 +58,7 @@ class TestOrganisationCreateForm:
 
         assert organisation.slug == "ffi" * 50
 
-    def test_a_duplicate_name_is_an_error_on_name(
+    def test_a_duplicate_name_is_an_error_on_name_and_creates_nothing(
         self, mock_site_context: Site
     ) -> None:
         OrganisationFactory(name="Acme Academy")
@@ -64,25 +67,7 @@ class TestOrganisationCreateForm:
         assert not form.is_valid()
 
         assert list(form.errors) == ["name"]
-
-    def test_a_duplicate_name_creates_no_second_organisation(
-        self, mock_site_context: Site
-    ) -> None:
-        OrganisationFactory(name="Acme Academy")
-        form = OrganisationCreateForm({"name": "Acme Academy"})
-
-        form.is_valid()
-
         assert Organisation.objects.filter(name="Acme Academy").count() == 1
-
-    def test_the_organisation_is_saved_on_the_current_site(
-        self, mock_site_context: Site
-    ) -> None:
-        form = OrganisationCreateForm({"name": "Acme Academy"})
-
-        assert form.is_valid(), form.errors
-
-        assert form.save().site == mock_site_context
 
     def test_a_name_in_another_script_keeps_its_script_in_the_slug(
         self, mock_site_context: Site

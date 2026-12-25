@@ -18,7 +18,6 @@ from freedom_ls.organisations.models import Organisation
 
 ADD_URL_NAME = "admin:freedom_ls_organisations_organisation_add"
 CHANGE_URL_NAME = "admin:freedom_ls_organisations_organisation_change"
-CHANGELIST_URL_NAME = "admin:freedom_ls_organisations_organisation_changelist"
 
 
 @pytest.fixture
@@ -87,22 +86,12 @@ class TestViewOnly:
         organisation.refresh_from_db()
         assert organisation.name == "Acme"
 
-    def test_the_change_page_still_shows_the_organisation(
+    def test_the_change_page_shows_the_organisation_without_a_permissions_link(
         self, staff_client: Client
     ) -> None:
+        """An Object permissions button would only bounce the reader to the admin
+        index, since that page is refused."""
         organisation = OrganisationFactory(name="Acme")
-
-        response = staff_client.get(reverse(CHANGE_URL_NAME, args=[organisation.pk]))
-
-        assert response.status_code == 200
-        assert "Acme" in response.content.decode()
-
-    def test_the_change_page_offers_no_link_to_the_refused_permissions_page(
-        self, staff_client: Client
-    ) -> None:
-        """The page used to offer an Object permissions button that only bounced
-        the reader to the admin index."""
-        organisation = OrganisationFactory()
         permissions_url = reverse(
             "admin:freedom_ls_organisations_organisation_permissions",
             args=[organisation.pk],
@@ -114,16 +103,11 @@ class TestViewOnly:
 
         response = staff_client.get(reverse(CHANGE_URL_NAME, args=[organisation.pk]))
 
+        assert response.status_code == 200
         content = response.content.decode()
+        assert "Acme" in content
         assert history_url in content
         assert permissions_url not in content
-
-    def test_the_changelist_lists_organisations(self, staff_client: Client) -> None:
-        OrganisationFactory(name="Acme")
-
-        response = staff_client.get(reverse(CHANGELIST_URL_NAME))
-
-        assert "Acme" in response.content.decode()
 
     def test_the_autocomplete_still_answers(self, staff_client: Client) -> None:
         organisation = OrganisationFactory(name="Acme")

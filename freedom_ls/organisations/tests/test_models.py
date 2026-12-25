@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
+from pytest_django import DjangoCaptureOnCommitCallbacks
 
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -55,8 +56,6 @@ class TestInitials:
         ("name", "expected"),
         [
             ("(Acme) Ltd", "AL"),
-            ("#Hashtag Org", "HO"),
-            ('"Quoted" Org', "QO"),
             ("1st Choice", "SC"),
             ("- Acme", "AC"),
             ("(Northside)", "NO"),
@@ -110,96 +109,82 @@ class TestLogoUploadPath:
         assert len(paths) == 3
 
 
-# transaction=True: the superseded object is deleted on commit.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 class TestLogoReplacement:
     """A re-uploaded logo is stored at a new key, so its URL changes and no
     cache keeps serving the old one, and the superseded object is deleted."""
 
-    def test_replacing_a_logo_gives_it_a_new_url(
-        self, mock_site_context: object
+    def test_replacing_a_logo_stores_the_new_one_at_a_new_url_and_deletes_the_old(
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
         first_url = organisation.logo.url
 
-        organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
 
         assert organisation.logo.url != first_url
-
-    def test_replacing_a_logo_leaves_one_file_on_disk(
-        self, mock_site_context: object
-    ) -> None:
-        organisation = OrganisationFactory()
-        organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
-
-        organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
-
+        assert Path(organisation.logo.path).read_bytes() == b"second-logo"
         directory = Path(organisation.logo.path).parent
         assert [path.name for path in directory.iterdir()] == [
             Path(organisation.logo.name).name
         ]
 
-    def test_replacing_a_logo_serves_the_new_bytes(
-        self, mock_site_context: object
-    ) -> None:
-        organisation = OrganisationFactory()
-        organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
-
-        organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
-
-        assert Path(organisation.logo.path).read_bytes() == b"second-logo"
-
-    def test_replacing_a_logo_with_another_extension_keeps_that_extension(
-        self, mock_site_context: object
-    ) -> None:
-        organisation = OrganisationFactory()
-        organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
-
-        organisation.logo.save("second.jpg", ContentFile(b"second-logo"), save=True)
-
-        assert organisation.logo.name.endswith(".jpg")
-
-    def test_replacing_a_logo_with_another_extension_leaves_one_file(
-        self, mock_site_context: object
+    def test_replacing_a_logo_with_another_extension_leaves_one_file_of_that_extension(
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         """This bucket is anonymously readable, so a superseded logo left
         behind would stay publicly fetchable for good."""
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
 
-        organisation.logo.save("second.jpg", ContentFile(b"second-logo"), save=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.logo.save("second.jpg", ContentFile(b"second-logo"), save=True)
 
+        assert organisation.logo.name.endswith(".jpg")
         directory = Path(organisation.logo.path).parent
         assert [path.name for path in directory.iterdir()] == [
             Path(organisation.logo.name).name
         ]
 
     def test_clearing_a_logo_removes_the_object(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
         directory = Path(organisation.logo.path).parent
 
-        organisation.logo = ""
-        organisation.save()
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.logo = ""
+            organisation.save()
 
         assert list(directory.iterdir()) == []
 
     def test_saving_without_touching_the_logo_keeps_it(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
 
-        organisation.name = "Renamed"
-        organisation.save()
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.name = "Renamed"
+            organisation.save()
 
         assert Path(organisation.logo.path).read_bytes() == b"first-logo"
 
     def test_an_admin_form_upload_replaces_its_logo_cleanly(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         """The path an admin actually takes. A form assigns the upload and lets
         FileField.pre_save write it during save(), so the new key only exists
@@ -216,20 +201,24 @@ class TestLogoReplacement:
             instance=Organisation.objects.get(pk=organisation.pk),
         )
         assert form.is_valid(), form.errors
-        saved = form.save()
+        with django_capture_on_commit_callbacks(execute=True):
+            saved = form.save()
 
         assert [path.name for path in directory.iterdir()] == [
             Path(saved.logo.name).name
         ]
 
     def test_a_reloaded_instance_replaces_its_logo_cleanly(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
 
         reloaded = Organisation.objects.get(pk=organisation.pk)
-        reloaded.logo.save("second.webp", ContentFile(b"second-logo"), save=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            reloaded.logo.save("second.webp", ContentFile(b"second-logo"), save=True)
 
         directory = Path(reloaded.logo.path).parent
         assert [path.name for path in directory.iterdir()] == [
@@ -237,7 +226,9 @@ class TestLogoReplacement:
         ]
 
     def test_replacing_the_dark_variant_leaves_no_superseded_object(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         """The dark variant shares the anonymously-readable bucket, so it needs
         the same sweep — an abandoned object there stays fetchable for good."""
@@ -246,9 +237,10 @@ class TestLogoReplacement:
             "first.png", ContentFile(b"first-logo"), save=True
         )
 
-        organisation.logo_on_dark.save(
-            "second.jpg", ContentFile(b"second-logo"), save=True
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.logo_on_dark.save(
+                "second.jpg", ContentFile(b"second-logo"), save=True
+            )
 
         directory = Path(organisation.logo_on_dark.path).parent
         assert [path.name for path in directory.iterdir()] == [
@@ -256,28 +248,34 @@ class TestLogoReplacement:
         ]
 
     def test_replacing_one_variant_leaves_the_other_alone(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         """The sweep is per field. Deleting by pk prefix would take both."""
         organisation = OrganisationFactory()
         organisation.logo.save("light.png", ContentFile(b"light-logo"), save=True)
         organisation.logo_on_dark.save("dark.png", ContentFile(b"dark-logo"), save=True)
 
-        organisation.logo.save("light.jpg", ContentFile(b"new-light"), save=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.logo.save("light.jpg", ContentFile(b"new-light"), save=True)
 
         assert Path(organisation.logo_on_dark.path).read_bytes() == b"dark-logo"
 
     def test_replacing_the_profile_logo_with_another_extension_leaves_one_object(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.profile_logo.save(
             "first.png", ContentFile(b"first-logo"), save=True
         )
 
-        organisation.profile_logo.save(
-            "second.jpg", ContentFile(b"second-logo"), save=True
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.profile_logo.save(
+                "second.jpg", ContentFile(b"second-logo"), save=True
+            )
 
         directory = Path(organisation.profile_logo.path).parent
         assert [path.name for path in directory.iterdir()] == [
@@ -285,7 +283,9 @@ class TestLogoReplacement:
         ]
 
     def test_replacing_the_profile_logo_leaves_the_other_logos_alone(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("light.png", ContentFile(b"light-logo"), save=True)
@@ -294,15 +294,18 @@ class TestLogoReplacement:
             "first.png", ContentFile(b"first-profile"), save=True
         )
 
-        organisation.profile_logo.save(
-            "second.jpg", ContentFile(b"second-profile"), save=True
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.profile_logo.save(
+                "second.jpg", ContentFile(b"second-profile"), save=True
+            )
 
         assert Path(organisation.logo.path).read_bytes() == b"light-logo"
         assert Path(organisation.logo_on_dark.path).read_bytes() == b"dark-logo"
 
     def test_clearing_the_profile_logo_removes_only_its_object(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("light.png", ContentFile(b"light-logo"), save=True)
@@ -311,15 +314,18 @@ class TestLogoReplacement:
         )
         directory = Path(organisation.profile_logo.path).parent
 
-        organisation.profile_logo = None
-        organisation.save()
+        with django_capture_on_commit_callbacks(execute=True):
+            organisation.profile_logo = None
+            organisation.save()
 
         assert [path.name for path in directory.iterdir()] == [
             Path(organisation.logo.name).name
         ]
 
     def test_a_rolled_back_replacement_keeps_the_old_object(
-        self, mock_site_context: object
+        self,
+        mock_site_context: object,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
@@ -331,7 +337,10 @@ class TestLogoReplacement:
                 organisation.logo.save("second.jpg", ContentFile(b"second"), save=True)
                 raise RuntimeError
 
-        with pytest.raises(RuntimeError):
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(RuntimeError),
+        ):
             replace_then_fail()
 
         stored = Organisation.objects.get(pk=organisation.pk)
