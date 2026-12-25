@@ -11,6 +11,7 @@ from freedom_ls.content_engine.factories import FileFactory
 from freedom_ls.content_engine.models import File
 from freedom_ls.content_engine.tests.components.helpers import (
     audio_file,
+    content_errors,
     render,
     render_tree,
 )
@@ -108,45 +109,47 @@ class TestErrorLine:
     ) -> None:
         audio_file("audio/bravo.mp3")
 
-        html = render('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
+        tree = render_tree('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
 
-        status_line = (
-            '<p role="status" x-text="failed ? '
-            "'Audio could not be played. Try again.' : ''\""
-        )
-        assert status_line in html
-        assert 'x-show="failed"' not in html
+        (status,) = tree.xpath("//p[@role='status']")
+        assert status.get("x-text").startswith("failed ?")
+        assert status.get("x-show") is None
 
 
 class TestAuthorMistakes:
     def test_missing_file_renders_a_red_box_naming_the_src(
         self, mock_site_context: object
     ) -> None:
-        html = render('<c-audio src="audio/nope.mp3" label="Nope"></c-audio>')
+        tree = render_tree('<c-audio src="audio/nope.mp3" label="Nope"></c-audio>')
 
-        assert "Audio not found: audio/nope.mp3" in html
-        assert "bg-error/10" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-not-found"
+        assert "audio/nope.mp3" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
     def test_non_audio_file_renders_a_red_box_naming_the_src(
         self, mock_site_context: object
     ) -> None:
         FileFactory(file_path="notes.txt", file_type=File.FileType.OTHER)
 
-        html = render('<c-audio src="notes.txt" label="Notes"></c-audio>')
+        tree = render_tree('<c-audio src="notes.txt" label="Notes"></c-audio>')
 
-        assert "Audio not found: notes.txt" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-not-found"
+        assert "notes.txt" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
     def test_empty_label_renders_a_red_box_naming_the_src(
         self, mock_site_context: object
     ) -> None:
         audio_file("audio/bravo.mp3")
 
-        html = render('<c-audio src="audio/bravo.mp3"></c-audio>')
+        tree = render_tree('<c-audio src="audio/bravo.mp3"></c-audio>')
 
-        assert "Audio needs a label: audio/bravo.mp3" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-missing-label"
+        assert "audio/bravo.mp3" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
 
 class TestInsideGrid:

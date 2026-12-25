@@ -1,53 +1,38 @@
-"""Regression guard for the demo-content link that reaches a Form.
+"""The demo content holds a content link that reaches a Form.
 
-`get_content_by_path` tries Topic first and falls back to Form. The fallback went
-unexercised for as long as every `<c-content-link>` in the demo content pointed at
-`01-what-is-git-for.md`, a file that exists in no course: a link to nowhere renders
-the not-found span, which looks the same whichever branch failed to match. This
-pins one link that does resolve to a form, so the branch keeps a fixture.
+`get_content_by_path` tries Topic first and falls back to Form. A link to a file
+that is in no course renders the same whichever lookup failed, so only a link
+that resolves to a form exercises the fallback.
+
+Marked `fls_internal`: it reads `demo_content/`, which only this repo ships.
 """
 
-import re
-from pathlib import PurePosixPath
+from __future__ import annotations
 
+import lxml.html
 import pytest
 
-from config.settings_base import BASE_DIR
+from django.contrib.sites.models import Site
+
+from freedom_ls.content_engine.models import Topic
+from freedom_ls.content_engine.templatetags.content_tags import get_content_by_path
+from freedom_ls.form_engine.models import Form
 
 pytestmark = pytest.mark.fls_internal
 
-QUIZ_COURSE = BASE_DIR / "demo_content" / "functionality_demo_end_with_quiz"
-TOPIC_BEFORE_QUIZ = QUIZ_COURSE / "2. topic" / "content.md"
-
-_CONTENT_LINK_PATH_RE = re.compile(
-    r'<c-content-link\b[^>]*?\bpath="([^"]*)"', re.IGNORECASE
-)
+TOPIC_BEFORE_QUIZ = "functionality_demo_end_with_quiz/2. topic/content.md"
 
 
-def _resolve_from(source: PurePosixPath, relative_path: str) -> PurePosixPath:
-    """Mirror `BaseContent.calculate_path_from_root` for a path on disk."""
-    result = source.parent
-    for part in PurePosixPath(relative_path).parts:
-        result = result.parent if part == ".." else result / part
-    return result
-
-
-def test_topic_before_the_quiz_links_to_a_form():
-    """At least one c-content-link in the demo topic resolves to a form.md."""
-    markdown = TOPIC_BEFORE_QUIZ.read_text(encoding="utf-8")
-    source = PurePosixPath("2. topic/content.md")
+@pytest.mark.django_db
+def test_topic_before_the_quiz_links_to_a_form(
+    site: Site, loaded_demo_content: Site, mock_site_context: object
+) -> None:
+    topic = Topic.objects.get(site=site, file_path=TOPIC_BEFORE_QUIZ)
+    body = lxml.html.fragment_fromstring(topic.content, create_parent=True)
 
     targets = [
-        _resolve_from(source, path) for path in _CONTENT_LINK_PATH_RE.findall(markdown)
-    ]
-    form_targets = [
-        target
-        for target in targets
-        if target.name == "form.md" and (QUIZ_COURSE / target).is_file()
+        get_content_by_path(path, topic)
+        for path in body.xpath("//c-content-link/@path")
     ]
 
-    assert form_targets, (
-        "No c-content-link in '2. topic/content.md' resolves to an existing "
-        f"form.md, so the Form branch of get_content_by_path has no fixture. "
-        f"Resolved targets: {[str(t) for t in targets]}"
-    )
+    assert [target for target in targets if isinstance(target, Form)]

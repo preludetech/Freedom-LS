@@ -143,6 +143,7 @@ Styling:
 </style>
 
 <div x-data="flashcard"
+     data-size="{% if size == 'wide' %}wide{% else %}standard{% endif %}"
      class="my-6 lg:mx-auto {% if size == 'wide' %}lg:max-w-4xl{% else %}lg:max-w-2xl{% endif %}">
     <div class="relative perspective-[1400px] min-h-11">
         {% comment %}

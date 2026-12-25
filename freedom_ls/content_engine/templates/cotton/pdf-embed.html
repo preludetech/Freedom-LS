@@ -39,6 +39,6 @@ Usage:
             </figure>
         </div>
     {% else %}
-        <c-content-error message="PDF not found: {{ src }}" />
+        <c-content-error fault="pdf-not-found" message="PDF not found: {{ src }}" />
     {% endif %}
 {% endwith %}

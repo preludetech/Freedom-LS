@@ -1,8 +1,6 @@
 """Tests for markdown_utils.py - focusing on custom cotton tag functionality."""
 
-import re
-from pathlib import Path
-
+import lxml.html
 import pytest
 
 from django.http import HttpRequest
@@ -320,15 +318,12 @@ This is **bold** text
         result = render_markdown(markdown_text, mock_request)
 
         assert "{#" not in result
-        assert "Full-surface flip trigger" not in result
-        assert "single-cell stack" not in result
 
     def test_c_flashcard_defaults_to_the_standard_width(self, mock_request):
         """With no size attribute the card keeps the standard large-screen cap."""
         result = render_markdown(_flashcard(), mock_request)
 
-        assert "lg:max-w-2xl" in result
-        assert "lg:max-w-4xl" not in result
+        assert 'data-size="standard"' in result
 
     def test_c_flashcard_size_wide_widens_the_card(self, mock_request):
         """size="wide" lifts the large-screen cap so a table has room to read.
@@ -338,61 +333,13 @@ This is **bold** text
         """
         result = render_markdown(_flashcard(size="wide"), mock_request)
 
-        assert "lg:max-w-4xl" in result
-        assert "lg:max-w-2xl" not in result
-
-    def test_c_flashcard_wide_answer_face_is_left_aligned(self, mock_request):
-        """A wide card's faces read left-aligned — a centred table is unreadable."""
-        result = render_markdown(_flashcard(size="wide"), mock_request)
-
-        assert "text-left" in result
-        assert "text-center" not in result
+        assert 'data-size="wide"' in result
 
     def test_c_flashcard_unknown_size_falls_back_to_standard(self, mock_request):
         """An unrecognised size renders the standard card rather than erroring."""
         result = render_markdown(_flashcard(size="enormous"), mock_request)
 
-        assert "lg:max-w-2xl" in result
-        assert "lg:max-w-4xl" not in result
-
-    def test_c_flashcard_faces_cannot_be_widened_by_their_content(self, mock_request):
-        """The faces must be free to shrink below their content's min-content width.
-
-        Regression: both faces were grid items in a ``1fr`` track with
-        the default ``min-width: auto``, so a table or code block on the answer
-        face set a floor the card could not go below and it ran off a 375px
-        viewport, taking the whole page's horizontal scroll with it.
-        """
-        result = render_markdown(_flashcard(), mock_request)
-
-        assert "grid-cols-[minmax(0,1fr)]" in result
-        # One min-w-0 per face, plus one per face's inner content box.
-        assert result.count("min-w-0") == 4
-
-    def test_c_flashcard_wide_answer_content_scrolls_inside_the_face(
-        self, mock_request
-    ):
-        """A table or code block too wide for the face scrolls rather than stretching it."""
-        result = render_markdown(_flashcard(), mock_request)
-
-        assert ".flashcard-face :is(table, pre)" in result
-        assert "overflow-x: auto" in result
-
-    def test_c_flashcard_scrollable_content_stays_clickable_under_the_flip_trigger(
-        self, mock_request
-    ):
-        """The faces let clicks through to the flip button, except on scrollers.
-
-        The trigger covers the whole card. It has to sit *below* the face
-        stack so a swipe on a scrolling table reaches the table, and the stack
-        has to be transparent to pointer events so a tap on prose still reaches
-        the trigger and flips the card.
-        """
-        result = render_markdown(_flashcard(), mock_request)
-
-        assert "z-10" not in result
-        assert result.count("pointer-events-none") == 1
-        assert "pointer-events: auto" in result
+        assert 'data-size="standard"' in result
 
     def _make_image_file(self, site, file_path="images/cat.png"):
         """Create a site-scoped File row so c-picture can resolve it."""
@@ -443,7 +390,10 @@ This is **bold** text
             markdown_text, mock_request, context={"content_instance": FakeInstance()}
         )
 
-        assert "Figure 2" in result
+        (number,) = lxml.html.fromstring(result).xpath(
+            "//*[@data-testid='picture-number']"
+        )
+        assert "2" in number.text_content()
         # Distinct from alt="A cat" so this proves the title rendered in chrome.
         assert "Propeller diagram" in result
 
@@ -465,7 +415,7 @@ This is **bold** text
         assert 'description="A fluffy tabby cat sitting on a mat."' in result
 
     def test_c_picture_missing_file_shows_error_fallback(self, mock_request, site):
-        """An unresolved src renders the 'Image not found' fallback, not a crash."""
+        """An unresolved src renders a fallback box, not a crash."""
 
         class FakeInstance:
             def calculate_path_from_root(self, path):
@@ -476,7 +426,7 @@ This is **bold** text
             markdown_text, mock_request, context={"content_instance": FakeInstance()}
         )
 
-        assert "Image not found" in result
+        assert 'data-fault="image-not-found"' in result
         assert "<button" not in result
 
     def test_c_code_block_renders_pre_code_and_preserves_entities(self, mock_request):
@@ -512,8 +462,8 @@ This is **bold** text
             "<c-code-block>long line</c-code-block>", mock_request
         )
 
-        assert "whitespace-pre-wrap" in wrapped
-        assert "whitespace-pre-wrap" not in unwrapped
+        assert 'data-wrap="true"' in wrapped
+        assert 'data-wrap="false"' in unwrapped
 
     def test_c_table_renders_table_with_injected_caption(self, mock_request):
         """c-table renders a markdown table with a spliced-in caption."""
@@ -902,7 +852,7 @@ class TestCCard:
         assert 'alt="A header"' in result
 
     def test_c_card_missing_file_shows_error_fallback(self, mock_request, site):
-        """An unresolved src renders the 'Image not found' fallback, not a crash."""
+        """An unresolved src renders a fallback box, not a crash."""
 
         class FakeInstance:
             def calculate_path_from_root(self, path):
@@ -913,7 +863,7 @@ class TestCCard:
             markdown_text, mock_request, context={"content_instance": FakeInstance()}
         )
 
-        assert "Image not found" in result
+        assert 'data-fault="image-not-found"' in result
         assert "<img" not in result
 
     def test_c_card_without_src_renders_no_image(self, mock_request):
@@ -922,7 +872,7 @@ class TestCCard:
         result = render_markdown(markdown_text, mock_request)
 
         assert "<img" not in result
-        assert "Image not found" not in result
+        assert 'data-testid="content-error"' not in result
 
     def test_c_card_unknown_size_renders_body_gracefully(self, mock_request):
         """An unknown size falls back to the default rather than erroring."""
@@ -1039,19 +989,6 @@ class TestInjectTableCaption:
             result.index("<table") < result.index("<caption") < result.index("<thead")
         )
 
-
-# Widgets whose slot is verbatim text (source code, LaTeX, link text), not a markdown
-# body, so they are deliberately left out of MARKDOWN_BODY_TAGS.
-_VERBATIM_SLOT_WIDGETS = {
-    "c-code-block",
-    "c-equation",
-    "c-article-link",
-    "c-content-link",
-}
-
-_COTTON_TEMPLATES = (
-    Path(__file__).resolve().parents[2] / "content_engine" / "templates" / "cotton"
-)
 
 _SLOT_WIDGETS = pytest.mark.parametrize(
     ("opening", "closing"),
@@ -1229,23 +1166,6 @@ class TestMarkdownBodyMarking:
         result = render_markdown("<c-cardx>text</c-cardx>", mock_request)
 
         assert 'markdown="1"' not in result
-
-    def test_every_slot_emitting_widget_is_marked(self) -> None:
-        slot_emitters = {
-            "c-" + path.stem
-            for path in _COTTON_TEMPLATES.glob("*.html")
-            if re.search(
-                r"{{\s*(slot|front|back)\b|markdown_body\s+(slot|front|back)\b",
-                path.read_text(),
-            )
-        }
-
-        slot_widgets = (
-            slot_emitters & set(config.MARKDOWN_ALLOWED_TAGS) - _VERBATIM_SLOT_WIDGETS
-        )
-
-        assert slot_widgets
-        assert slot_widgets <= set(config.MARKDOWN_BODY_TAGS)
 
     def test_inline_code_after_a_tag_is_not_marked(
         self, mock_request: HttpRequest

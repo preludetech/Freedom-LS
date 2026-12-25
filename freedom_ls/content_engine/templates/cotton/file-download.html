@@ -22,6 +22,6 @@ Usage:
             </c-button>
         </div>
     {% else %}
-        <c-content-error message="File not found: {{ src }}" />
+        <c-content-error fault="file-not-found" message="File not found: {{ src }}" />
     {% endif %}
 {% endwith %}

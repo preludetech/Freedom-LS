@@ -12,6 +12,6 @@ Until a topic has a page of its own to link to, the text stands alone.
 {% if content_obj %}
 <span>{{ slot }} </span>
 {% else %}
-<span class="text-error" title="Content not found: {{ path }}">{{ slot }}</span>
+<span data-testid="content-link-unresolved" class="text-error" title="Content not found: {{ path }}">{{ slot }}</span>
 {% endif %}
 {% endwith %}

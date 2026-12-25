@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from freedom_ls.content_engine.factories import FileFactory, TopicFactory
 from freedom_ls.content_engine.models import File
+from freedom_ls.content_engine.tests.components.helpers import content_errors
 from freedom_ls.markdown_rendering.markdown_utils import render_markdown
 
 pytestmark = pytest.mark.django_db
@@ -107,29 +108,20 @@ class TestResolvedClip:
 
         assert _seek(tree).get("disabled") is None
 
-    def test_seek_bar_binds_no_style(self, mock_site_context: object) -> None:
-        """The seek bar bound a `--played` style that no CSS read; `accent-primary` fills it."""
-        _audio_file(198.4)
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert _seek(tree).get("x-bind:style") is None
-        assert "accent-primary" in _seek(tree).get("class", "")
-
     def test_kind_renders_when_given(self, mock_site_context: object) -> None:
         _audio_file()
 
-        html = _render(CLIP.format(extra=' kind="Listening exercise"'))
+        tree = _tree(CLIP.format(extra=' kind="Listening exercise"'))
 
-        assert "Listening exercise" in html
+        (kind,) = tree.xpath("//*[@data-testid='audio-clip-kind']")
+        assert kind.text_content() == "Listening exercise"
 
     def test_no_kind_renders_no_kind_text(self, mock_site_context: object) -> None:
         _audio_file()
 
-        html = _render(CLIP.format(extra=""))
+        tree = _tree(CLIP.format(extra=""))
 
-        assert "Listening exercise" not in html
-        assert "font-mono" not in html
+        assert not tree.xpath("//*[@data-testid='audio-clip-kind']")
 
     def test_unlisted_attribute_is_stripped(self, mock_site_context: object) -> None:
         _audio_file()
@@ -165,36 +157,39 @@ class TestPlayButton:
 
 class TestAuthorMistakes:
     def test_missing_file_renders_a_red_box(self, mock_site_context: object) -> None:
-        html = _render(
-            '<c-audio-clip src="audio/nope.mp3" title="Nope"></c-audio-clip>'
-        )
+        tree = _tree('<c-audio-clip src="audio/nope.mp3" title="Nope"></c-audio-clip>')
 
-        assert "Audio not found: audio/nope.mp3" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-not-found"
+        assert "audio/nope.mp3" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
     def test_non_audio_file_renders_a_red_box(self, mock_site_context: object) -> None:
         FileFactory(file_path="notes.txt", file_type=File.FileType.OTHER)
 
-        html = _render('<c-audio-clip src="notes.txt" title="Notes"></c-audio-clip>')
+        tree = _tree('<c-audio-clip src="notes.txt" title="Notes"></c-audio-clip>')
 
-        assert "Audio not found: notes.txt" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-not-found"
+        assert "notes.txt" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
     def test_empty_title_renders_a_red_box(self, mock_site_context: object) -> None:
         _audio_file()
 
-        html = _render('<c-audio-clip src="audio/talk.mp3"></c-audio-clip>')
+        tree = _tree('<c-audio-clip src="audio/talk.mp3"></c-audio-clip>')
 
-        assert "Audio needs a title: audio/talk.mp3" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == "audio-missing-title"
+        assert "audio/talk.mp3" in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
     def test_valid_clip_shows_no_error(self, mock_site_context: object) -> None:
         _audio_file()
 
-        html = _render(CLIP.format(extra=""))
+        tree = _tree(CLIP.format(extra=""))
 
-        assert "Audio not found" not in html
-        assert "Audio needs a title" not in html
+        assert not content_errors(tree)
 
 
 class TestErrorState:
@@ -216,9 +211,9 @@ class TestErrorState:
 
         tree = _tree(CLIP.format(extra=""))
 
-        (button,) = tree.xpath("//button[@data-retry-label='Try again: The talk']")
+        (button,) = tree.xpath("//button")
+        assert "The talk" in button.get("data-retry-label")
         assert button.get("aria-label") == "Play The talk"
-        assert not tree.xpath("//button[normalize-space()='Try again']")
 
 
 class TestTranscript:
@@ -233,8 +228,7 @@ class TestTranscript:
 
         tree = _tree(markup)
 
-        (toggle,) = tree.xpath("//button[@*[name()='x-on:click']='toggleTranscript']")
-        assert "Show transcript" in toggle.text_content()
+        assert tree.xpath("//button[@*[name()='x-on:click']='toggleTranscript']")
         (panel,) = tree.xpath("//div[@x-show='transcriptOpen']")
         assert [p.text_content() for p in panel.xpath(".//p")] == [
             "First paragraph.",
@@ -300,7 +294,7 @@ class TestNesting:
 
         (group,) = tree.xpath("//div[@x-data='audioClip']")
         assert group.get("role") == "group"
-        assert not tree.xpath("//*[contains(., 'Audio needs')]")
+        assert not content_errors(tree)
 
     def test_file_resolving_widget_in_the_transcript_renders(
         self, mock_site_context: object

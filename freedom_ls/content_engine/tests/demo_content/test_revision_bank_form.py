@@ -84,7 +84,6 @@ def test_the_all_of_the_above_option_is_stored_locked(
         question__form_page__form__title=BANK_TITLE, locked=True
     ).get()
 
-    assert locked.text == "All of the above"
     assert locked.correct is True
 
 

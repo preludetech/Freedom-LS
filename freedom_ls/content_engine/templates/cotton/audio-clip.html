@@ -50,9 +50,9 @@ chevron starts on the title's left edge; the padding stays for the focus ring.
 
 {% with file_obj=src|get_file_by_path:content_instance %}
   {% if not file_obj or file_obj.file_type != "AUDIO" %}
-    <c-content-error message="Audio not found: {{ src }}" />
+    <c-content-error fault="audio-not-found" message="Audio not found: {{ src }}" />
   {% elif not title %}
-    <c-content-error message="Audio needs a title: {{ src }}" />
+    <c-content-error fault="audio-missing-title" message="Audio needs a title: {{ src }}" />
   {% else %}
     <div class="group my-6"
          x-data="audioClip"
@@ -76,7 +76,7 @@ chevron starts on the title's left edge; the padding stays for the focus ring.
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline gap-2">
               <span x-bind:id="$id('audio-clip-title')" title="{{ title }}" class="min-w-0 flex-1 truncate font-bold group-data-[state=failed]:overflow-visible group-data-[state=failed]:whitespace-normal">{{ title }}</span>
-              {% if kind.strip %}<span class="shrink-0 font-mono text-xs text-muted">{{ kind }}</span>{% endif %}
+              {% if kind.strip %}<span data-testid="audio-clip-kind" class="shrink-0 font-mono text-xs text-muted">{{ kind }}</span>{% endif %}
             </div>
             <div class="flex items-center gap-3" x-show="!failed" x-transition>
               <input type="range" min="0" step="any" value="0"

@@ -52,7 +52,7 @@ the stretched link.
         its spacing are skipped then.{% endcomment %}
         {% with eyebrow_text=eyebrow|striptags %}
             {% if eyebrow_text.strip %}
-                <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">{{ eyebrow }}</div>
+                <div data-testid="course-row-eyebrow" class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">{{ eyebrow }}</div>
             {% endif %}
         {% endwith %}
         {{ slot }}

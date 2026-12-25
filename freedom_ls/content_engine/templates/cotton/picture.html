@@ -50,7 +50,7 @@ open the image.
                                 {# Mono and brand-coloured so the reference reads as a #}
                                 {# label rather than part of the caption sentence —    #}
                                 {# colour and face do the separating, not punctuation. #}
-                                <span class="shrink-0 font-mono text-xs font-medium tracking-wide text-primary mr-2">Figure {{ number }}</span>
+                                <span data-testid="picture-number" class="shrink-0 font-mono text-xs font-medium tracking-wide text-primary mr-2">Figure {{ number }}</span>
                             {% endif %}
                             <span class="text-on-surface font-medium">{{ title }}</span>
                         </p>
@@ -164,7 +164,7 @@ open the image.
         </div>
 
     {% else %}
-        <c-content-error message="Image not found: {{ src }}" />
+        <c-content-error fault="image-not-found" message="Image not found: {{ src }}" />
     {% endif %}
 
 {% endwith %}

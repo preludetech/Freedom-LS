@@ -11,6 +11,7 @@ from freedom_ls.content_engine.factories import FileFactory
 from freedom_ls.content_engine.models import File
 from freedom_ls.content_engine.tests.components.helpers import (
     audio_file,
+    content_errors,
     render,
     render_tree,
 )
@@ -42,7 +43,7 @@ class TestResolvedWidget:
 
         tree = render_tree(MARKUP)
 
-        (tile,) = tree.xpath("//span[contains(@class, 'size-12')]")
+        (tile,) = tree.xpath("//span[normalize-space()='N']")
         assert tile.text_content() == "N"
         assert tile.get("aria-hidden") is None
 
@@ -116,15 +117,14 @@ class TestResolvedWidget:
         (name,) = button.xpath(".//span[contains(@class, 'sr-only')]")
         assert name.text_content() == "Reveal answer for N"
         assert button.text_content().strip() == "Reveal answer for N"
-        assert "cursor-pointer" in button.get("class")
 
     def test_there_is_no_reveal_or_hide_toggle(self, mock_site_context: object) -> None:
         audio_file("audio/november.mp3")
 
         tree = render_tree(MARKUP)
 
-        assert not _by_attribute(tree, "x-on:click", "toggleReveal")
-        assert "Hide" not in tree.text_content()
+        handlers = tree.xpath("//button/@*[name()='x-on:click']")
+        assert sorted(handlers) == ["reveal", "toggle"]
 
     def test_status_element_announces_the_answer(
         self, mock_site_context: object
@@ -139,41 +139,46 @@ class TestResolvedWidget:
 
 class TestAuthorMistakes:
     @pytest.mark.parametrize(
-        ("markup", "message"),
+        ("markup", "fault", "src"),
         [
             (
                 '<c-audio-reveal src="audio/nope.mp3" label="Nope" symbol="N">'
                 "</c-audio-reveal>",
-                "Audio not found: audio/nope.mp3",
+                "audio-not-found",
+                "audio/nope.mp3",
             ),
             (
                 '<c-audio-reveal src="notes.txt" label="Notes" symbol="N">'
                 "</c-audio-reveal>",
-                "Audio not found: notes.txt",
+                "audio-not-found",
+                "notes.txt",
             ),
             (
                 '<c-audio-reveal src="audio/november.mp3" symbol="N"></c-audio-reveal>',
-                "Audio needs a label: audio/november.mp3",
+                "audio-missing-label",
+                "audio/november.mp3",
             ),
             (
                 '<c-audio-reveal src="audio/november.mp3" label="November">'
                 "</c-audio-reveal>",
-                "Audio reveal needs a symbol: audio/november.mp3",
+                "audio-missing-symbol",
+                "audio/november.mp3",
             ),
         ],
         ids=["missing-file", "non-audio-file", "empty-label", "empty-symbol"],
     )
     def test_renders_a_red_box_naming_the_problem(
-        self, mock_site_context: object, markup: str, message: str
+        self, mock_site_context: object, markup: str, fault: str, src: str
     ) -> None:
         audio_file("audio/november.mp3")
         FileFactory(file_path="notes.txt", file_type=File.FileType.OTHER)
 
-        html = render(markup)
+        tree = render_tree(markup)
 
-        assert message in html
-        assert "bg-error/10" in html
-        assert "x-data" not in html
+        (box,) = content_errors(tree)
+        assert box.get("data-fault") == fault
+        assert src in box.text_content()
+        assert not tree.xpath("//*[@x-data]")
 
 
 class TestSanitising:

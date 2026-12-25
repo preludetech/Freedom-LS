@@ -34,7 +34,7 @@ value slot rather than plain text.{% endcomment %}
 {% endpartialdef %}
 
 {% comment %}Hero{% endcomment %}
-<section class="course-accent-{{ course.accent_slot_key }} relative overflow-hidden py-6 sm:py-8 lg:py-10 {% if in_modal %}rounded-lg{% else %}w-screen left-1/2 right-1/2 -ml-[50vw] -mr-[50vw]{% endif %}">
+<section data-testid="course-hero" data-layout="{% if in_modal %}modal{% else %}page{% endif %}" class="course-accent-{{ course.accent_slot_key }} relative overflow-hidden py-6 sm:py-8 lg:py-10 {% if in_modal %}rounded-lg{% else %}w-screen left-1/2 right-1/2 -ml-[50vw] -mr-[50vw]{% endif %}">
     {% comment %}Spotlight: a solid accent "to" base with a "from"-coloured radial
     overlay that's transparent at the centre, so the "to" colour glows through the
     spotlight at 80%/35% and fades into the "from" colour around it. The theme's

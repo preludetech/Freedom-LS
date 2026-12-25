@@ -26,6 +26,4 @@ def test_the_interactive_widgets_topic_renders_four_audio_reveals_and_one_flashc
 
     assert rendered.count('x-data="audioReveal"') == 4
     assert rendered.count('x-data="audioFile"') == 1
-    assert "Audio not found" not in rendered
-    assert "Audio needs a label" not in rendered
-    assert "Audio reveal needs a symbol" not in rendered
+    assert 'data-testid="content-error"' not in rendered

@@ -14,7 +14,7 @@ import pytest
 from django.conf import settings
 from django.contrib.sites.models import Site
 
-from freedom_ls.content_engine.validate import validate
+from freedom_ls.content_engine.validate import ContentValidationError, validate
 from freedom_ls.form_engine.models import Form
 
 pytestmark = pytest.mark.fls_internal
@@ -73,13 +73,12 @@ def test_a_draw_above_the_number_of_questions_fails_validation(tmp_path: Path) -
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        ValueError,
-        match=re.escape(
-            "draw is 7, but this page has 6 questions or groups to draw from."
-        ),
-    ):
+    with pytest.raises(ContentValidationError) as exc_info:
         validate(tmp_path)
+
+    assert [problem.code for problem in exc_info.value.problems] == [
+        "draw_above_unit_count"
+    ]
 
 
 def test_a_group_with_an_extra_question_fails_validation(tmp_path: Path) -> None:
@@ -92,5 +91,9 @@ def test_a_group_with_an_extra_question_fails_validation(tmp_path: Path) -> None
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="must each hold the same number of questions"):
+    with pytest.raises(ContentValidationError) as exc_info:
         validate(tmp_path)
+
+    assert [problem.code for problem in exc_info.value.problems] == [
+        "draw_uneven_units"
+    ]

@@ -13,7 +13,7 @@ escape <, > and & in the source markdown so the outer sanitiser does not
 treat them as tags.
 {% endcomment %}
 
-<figure class="my-6 rounded-lg border border-border overflow-hidden">
+<figure data-wrap="{% if wrap %}true{% else %}false{% endif %}" class="my-6 rounded-lg border border-border overflow-hidden">
     {% if title or language %}
         <figcaption class="flex items-center justify-between px-4 py-2 bg-surface-2 text-muted text-sm font-mono">
             <span>{{ title }}</span>{% if language %}<span class="uppercase tracking-wide">{{ language }}</span>{% endif %}

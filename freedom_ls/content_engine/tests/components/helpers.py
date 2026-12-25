@@ -18,6 +18,11 @@ def render_tree(markup: str) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(render(markup))
 
 
+def content_errors(tree: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    """The red boxes naming an author's mistake."""
+    return list(tree.xpath("//*[@data-testid='content-error']"))
+
+
 def audio_file(file_path: str) -> File:
     file_obj: File = FileFactory(
         file_path=file_path,

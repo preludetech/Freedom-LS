@@ -35,9 +35,9 @@ readers announce each failure.
 
 {% with file_obj=src|get_file_by_path:content_instance %}
   {% if not file_obj or file_obj.file_type != "AUDIO" %}
-    <c-content-error message="Audio not found: {{ src }}" />
+    <c-content-error fault="audio-not-found" message="Audio not found: {{ src }}" />
   {% elif not label %}
-    <c-content-error message="Audio needs a label: {{ src }}" />
+    <c-content-error fault="audio-missing-label" message="Audio needs a label: {{ src }}" />
   {% else %}
     <div class="my-6" x-data="audioFile"{% if respelling %} x-id="['audio-respelling']"{% endif %}>
       <div class="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition-colors has-aria-pressed:border-primary has-aria-pressed:bg-primary/5">

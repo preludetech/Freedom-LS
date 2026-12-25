@@ -37,7 +37,7 @@ regardless of the source image's aspect ratio.
                      class="w-full {{ img_h }} object-cover"
                      loading="lazy" />
             {% else %}
-                <div class="p-4 bg-error/10 border-b border-error/20">
+                <div data-testid="content-error" data-fault="image-not-found" class="p-4 bg-error/10 border-b border-error/20">
                     <p class="text-error">Image not found: {{ src }}</p>
                 </div>
             {% endif %}

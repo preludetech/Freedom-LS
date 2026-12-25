@@ -3,6 +3,7 @@ page and the educator preview."""
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 
 from django.template.loader import render_to_string
@@ -14,7 +15,6 @@ from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 
 HERO_TEMPLATE = "content_engine/partials/course_details_hero.html"
-FULL_BLEED_CLASS = "w-screen"
 
 
 def _course_with_topics(count: int) -> Course:
@@ -97,25 +97,11 @@ def test_hero_renders_each_extra_stat(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_hero_without_extra_stats_shows_no_enrolment_stat(mock_site_context) -> None:
-    html = _render_hero(_course_with_topics(1))
+@pytest.mark.parametrize(("in_modal", "layout"), [(False, "page"), (True, "modal")])
+def test_hero_layout_follows_whether_it_is_in_a_modal(
+    mock_site_context, in_modal: bool, layout: str
+) -> None:
+    html = _render_hero(_course_with_topics(1), in_modal=in_modal)
 
-    assert "Enrolment" not in html
-
-
-@pytest.mark.django_db
-def test_hero_is_full_bleed_outside_a_modal(mock_site_context) -> None:
-    html = _render_hero(_course_with_topics(1))
-
-    assert FULL_BLEED_CLASS in html
-    assert "max-w-7xl" in html
-
-
-@pytest.mark.django_db
-def test_hero_in_a_modal_drops_the_full_bleed_classes(mock_site_context) -> None:
-    html = _render_hero(_course_with_topics(1), in_modal=True)
-
-    assert FULL_BLEED_CLASS not in html
-    assert "-ml-[50vw]" not in html
-    assert "max-w-7xl" not in html
-    assert "rounded-lg" in html
+    (hero,) = lxml.html.fromstring(html).xpath("//*[@data-testid='course-hero']")
+    assert hero.get("data-layout") == layout

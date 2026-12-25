@@ -7,7 +7,7 @@ from django.template import Context, Template
 
 _cotton_compiler = CottonCompiler()
 
-ROW_EYEBROW_WRAPPER = "justify-between"
+ROW_EYEBROW_WRAPPER = 'data-testid="course-row-eyebrow"'
 
 
 def _render(component: str, eyebrow: str) -> str:

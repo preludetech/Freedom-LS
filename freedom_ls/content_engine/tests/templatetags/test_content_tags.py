@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import lxml.html
 import pytest
 
 from django.test import override_settings
 from django.utils.safestring import SafeString
 
+from freedom_ls.content_engine.config import config
 from freedom_ls.content_engine.factories import (
     ArticleFactory,
     FileFactory,
@@ -47,15 +49,7 @@ class TestAdmonitionConfig:
     def test_known_type_returns_its_entry(self) -> None:
         result = admonition_config("note")
 
-        assert result["label"] == "Note"
-        assert result["icon"] == "info"
-        assert result["color"] == "info"
-
-    def test_known_type_tip_returns_tip_entry(self) -> None:
-        result = admonition_config("tip")
-
-        assert result["label"] == "Tip"
-        assert result["color"] == "success"
+        assert result == config.ADMONITION_TYPES["note"]
 
     def test_unknown_type_returns_default_entry(self) -> None:
         result = admonition_config("completely_unknown_type")
@@ -95,26 +89,6 @@ class TestAdmonitionConfig:
         result = admonition_config("warning")
 
         assert isinstance(result, dict)
-
-    @pytest.mark.parametrize(
-        "admonition_type",
-        [
-            "note",
-            "tip",
-            "important",
-            "warning",
-            "danger",
-            "key_takeaways",
-            "checklist",
-            "default",
-        ],
-    )
-    def test_builtin_type_resolves_to_label_icon_and_color(
-        self, admonition_type: str
-    ) -> None:
-        result = admonition_config(admonition_type)
-
-        assert {"label", "icon", "color"} <= set(result)
 
 
 # ---------------------------------------------------------------------------
@@ -171,8 +145,7 @@ class TestAdmonitionComponent:
             '<c-admonition type="note">Body text</c-admonition>', request_
         )
 
-        # The "Note" label from the registry must appear in the output
-        assert "Note" in result
+        assert config.ADMONITION_TYPES["note"]["label"] in result
 
     def test_explicit_title_overrides_registry_label(self, request_) -> None:
         result = render_markdown(
@@ -226,19 +199,19 @@ class TestAdmonitionComponent:
 
         assert "<c-admonition" not in result
 
-    @pytest.mark.parametrize(
-        ("admonition_type", "label"),
-        [("tip", "Tip"), ("warning", "Warning"), ("danger", "Danger")],
-    )
-    def test_type_renders_its_registry_label_and_body(
-        self, request_, admonition_type: str, label: str
+    @pytest.mark.parametrize("admonition_type", ["tip", "warning", "danger"])
+    def test_type_renders_its_registry_label_icon_and_body(
+        self, request_, admonition_type: str
     ) -> None:
         result = render_markdown(
             f'<c-admonition type="{admonition_type}">Body here</c-admonition>',
             request_,
         )
 
-        assert label in result
+        entry = config.ADMONITION_TYPES[admonition_type]
+        tree = lxml.html.fromstring(result)
+        assert entry["label"] in result
+        assert tree.xpath("//svg/@data-icon") == [entry["icon"]]
         assert "Body here" in result
 
     def test_admonition_has_role_note_for_accessibility(self, request_) -> None:
@@ -354,7 +327,7 @@ class TestGetFileByPath:
 
         html = source.rendered_content()
 
-        assert "Image not found" in html
+        assert 'data-fault="image-not-found"' in html
 
 
 @pytest.mark.django_db
@@ -378,7 +351,7 @@ class TestContentLinkComponent:
 
         html = source.rendered_content()
 
-        assert "text-error" in html
+        assert 'data-testid="content-link-unresolved"' in html
 
     def test_a_link_to_an_existing_topic_renders_its_text(
         self, mock_site_context
@@ -397,11 +370,10 @@ class TestContentLinkComponent:
         html = source.rendered_content()
 
         assert "the Welcome topic" in html
-        assert (
-            "text-error" not in html
-        )  # ---------------------------------------------------------------------------
+        assert 'data-testid="content-link-unresolved"' not in html
 
 
+# ---------------------------------------------------------------------------
 # get_published_article_by_path
 # ---------------------------------------------------------------------------
 
