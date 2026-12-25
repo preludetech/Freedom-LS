@@ -18,9 +18,9 @@ nothing else the person wrote or uploaded.
                 <c-back-link href="{{ back_url }}">Back to {{ display_name }}</c-back-link>
                 <c-callout tone="info" title="Preview of your page" data-testid="preview-note">
                     {% if profile.public_name %}
-                        This is what visitors see when your page is on. Only you can see this preview.
+                        <p>This is what visitors see when your page is on. Only you can see this preview.</p>
                     {% else %}
-                        Only you can see this preview. Your page has no name yet. Add it in <a href="{{ personal_details_url }}">Personal details</a> before you switch your page on.
+                        <p>Only you can see this preview. Your page has no name yet. Add it in <a href="{{ personal_details_url }}">Personal details</a> before you switch your page on.</p>
                     {% endif %}
                 </c-callout>
             {% endif %}

@@ -1,6 +1,7 @@
 {% comment %}
 The "Change link" dialog. It has the shape of the framework's
-modal/form.html, with a warning above the field. Context: form, form_title,
+modal/form.html, with a warning above the field that gives way to the error
+summary: a dialog shows one message at a time. Context: form, form_title,
 action_url, submit_buttons and field_error_count.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
@@ -18,8 +19,9 @@ action_url, submit_buttons and field_error_count.
         {% include "panel_framework/partials/request_error.html" only %}
         {% if form.errors %}
             {% include "panel_framework/partials/error_summary.html" with autofocus_summary=return_url %}
+        {% else %}
+            <c-panel-callout-form tone="warning">Your old link will stop working. Anyone who has the new link can see your page.</c-panel-callout-form>
         {% endif %}
-        <c-panel-callout-form tone="warning">Your old link will stop working. Anyone who has the new link can see your page.</c-panel-callout-form>
         {% include "panel_framework/partials/form.html" with hide_non_field_errors=True %}
     </c-modal-body>
 
