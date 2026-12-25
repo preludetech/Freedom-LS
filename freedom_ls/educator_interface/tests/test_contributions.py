@@ -118,6 +118,7 @@ def test_a_contributed_panel_is_addressed_by_its_name(staff_client: Client) -> N
     )
 
     assert response.status_code == 200
+    assert "stub" in _panel_names(response.content.decode())
 
 
 @pytest.mark.django_db

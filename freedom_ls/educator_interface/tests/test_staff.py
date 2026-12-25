@@ -291,25 +291,7 @@ def _staff_page(
 
 
 @pytest.mark.django_db
-def test_the_members_table_and_its_scroll_region_are_named_members(
-    staff_client: Client,
-) -> None:
-    """The caption and region name follow the page, not the User model."""
-    organisation = OrganisationFactory()
-    assign_role(
-        UserFactory(superuser=True), UserFactory(), "organisation_admin", organisation
-    )
-
-    document = _staff_page(staff_client, organisation)
-
-    (caption,) = document.cssselect("[data-table-region] table caption")
-    (region,) = document.cssselect("[data-table-region] [role='region']")
-    assert caption.text_content().strip() == "Staff members"
-    assert region.get("aria-label") == "Staff members"
-
-
-@pytest.mark.django_db
-def test_a_member_rows_deactivate_trigger_names_the_member(
+def test_a_members_row_sits_in_the_staff_members_table_with_its_triggers(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -318,6 +300,13 @@ def test_a_member_rows_deactivate_trigger_names_the_member(
 
     document = _staff_page(staff_client, organisation)
 
+    # The caption and region name follow the page, not the User model.
+    (caption,) = document.cssselect("[data-table-region] table caption")
+    (region,) = document.cssselect("[data-table-region] [role='region']")
+    assert caption.text_content().strip() == "Staff members"
+    assert region.get("aria-label") == "Staff members"
+    assert document.cssselect(f"[hx-get$='/staff/{member.pk}/__quick-view']")
+    assert _row_triggers(document, member) == ["edit_roles", "deactivate"]
     (button,) = [
         button
         for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
@@ -456,17 +445,6 @@ def test_the_staff_quick_view_of_an_account_with_no_name_has_no_subtitle(
 
 
 @pytest.mark.django_db
-def test_each_staff_row_opens_its_quick_view(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    member = UserFactory()
-    assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    assert document.cssselect(f"[hx-get$='/staff/{member.pk}/__quick-view']")
-
-
-@pytest.mark.django_db
 def test_the_staff_quick_view_is_a_404_for_someone_not_on_the_staff(
     staff_client: Client,
 ) -> None:
@@ -546,20 +524,6 @@ def _row_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
         trigger_url(button).split("__actions/")[1].split("?")[0]
         for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
         if f"user={user.pk}" in trigger_url(button)
-    ]
-
-
-@pytest.mark.django_db
-def test_edit_roles_is_the_first_row_trigger(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    member = UserFactory()
-    assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    assert _row_triggers(document, member) == [
-        "edit_roles",
-        "deactivate",
     ]
 
 

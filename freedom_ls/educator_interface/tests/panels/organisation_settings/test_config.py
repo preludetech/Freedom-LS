@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
@@ -37,7 +38,7 @@ def test_an_admin_sees_the_menu_entry_and_opens_the_page(
     logged_in_client: Callable[..., Client],
     holder: str,
 ) -> None:
-    organisation = OrganisationFactory()
+    organisation = OrganisationFactory(name="Northside")
     grantor = UserFactory(superuser=True)
     if holder == "superuser":
         user = UserFactory(superuser=True)
@@ -51,6 +52,16 @@ def test_an_admin_sees_the_menu_entry_and_opens_the_page(
 
     assert response.status_code == 200
     assert _settings_url(organisation) in _menu_hrefs(client, organisation)
+    # The organisation is the current scope, so the tab title names the page
+    # first instead of repeating the organisation.
+    document = lxml.html.fromstring(response.content)
+    (title,) = document.cssselect("title")
+    page_name, scope, site_name = title.text_content().strip().split(" — ")
+    assert page_name != scope
+    assert (scope, site_name) == ("Northside", mock_site_context.name)
+    assert (
+        document.cssselect("#main-content h1")[0].text_content().strip() == "Northside"
+    )
 
 
 @pytest.mark.django_db
@@ -108,24 +119,3 @@ def test_the_default_organisation_is_editable(
     )
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_the_tab_title_names_the_page_instead_of_repeating_the_organisation(
-    mock_site_context: Site, logged_in_client: Callable[..., Client]
-) -> None:
-    """The organisation is the current scope, so a tab title led by its name
-    read "Northside — Northside — Site" and nothing in it named the page."""
-    organisation = OrganisationFactory(name="Northside")
-
-    document = _get_document(
-        logged_in_client(UserFactory(superuser=True)), _settings_url(organisation)
-    )
-
-    (title,) = document.cssselect("title")
-    page_name, scope, site_name = title.text_content().strip().split(" — ")
-    assert page_name != scope
-    assert (scope, site_name) == ("Northside", mock_site_context.name)
-    assert (
-        document.cssselect("#main-content h1")[0].text_content().strip() == "Northside"
-    )

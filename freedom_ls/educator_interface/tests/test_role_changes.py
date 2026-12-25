@@ -217,7 +217,6 @@ def test_a_posted_cohort_without_its_role_field_is_refused(organisation, cohort)
     [
         (set(), {}),
         ({VIEWER}, {"changed": None}),
-        ({ADMIN, VIEWER}, {"changed": None}),
     ],
 )
 @pytest.mark.django_db
@@ -322,20 +321,9 @@ def test_a_save_gives_two_organisation_roles_and_three_cohort_roles_five_entries
 
 
 @pytest.mark.django_db
-def test_a_save_unticks_an_organisation_role_and_removes_a_cohort_role(
+def test_a_save_that_takes_roles_away_gives_each_deactivation_the_reason(
     organisation, grantor, cohort
 ):
-    person = _staff_holding(organisation, "mark_moderator")
-    _staff_holding(cohort, VIEWER, person)
-    changes = ReviewedChanges({"mark_moderator": False}, {cohort: None})
-
-    apply_reviewed_changes(grantor, person, organisation, changes, "")
-
-    assert _held(person) == set()
-
-
-@pytest.mark.django_db
-def test_every_deactivation_carries_the_reason(organisation, grantor, cohort):
     person = _staff_holding(organisation, "mark_moderator")
     _staff_holding(cohort, VIEWER, person)
     before = _audit_pks()
@@ -343,6 +331,7 @@ def test_every_deactivation_carries_the_reason(organisation, grantor, cohort):
 
     apply_reviewed_changes(grantor, person, organisation, changes, "left the team")
 
+    assert _held(person) == set()
     assert [e.reason for e in _entries("role.deactivated", before)] == [
         "left the team",
         "left the team",

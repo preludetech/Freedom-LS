@@ -48,7 +48,13 @@ def test_the_root_redirects_into_the_organisation_an_existing_session_remembers(
     response = client.get(reverse("educator_interface:root"))
 
     assert response.status_code == 302
-    assert f"/{organisation_b.slug}/" in response["Location"]
+    assert response["Location"] == reverse(
+        INTERFACE_URL_NAME,
+        kwargs={
+            "organisation_slug": organisation_b.slug,
+            "path_string": "dashboard",
+        },
+    )
 
 
 @pytest.mark.django_db

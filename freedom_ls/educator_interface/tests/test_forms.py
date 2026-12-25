@@ -263,12 +263,16 @@ def test_the_extra_attempts_form_reads_a_ticked_start_now() -> None:
     assert form.cleaned_data["start_now"] is True
 
 
-def test_the_extra_attempts_form_lists_the_number_above_the_reason() -> None:
-    assert list(_extra_attempts_form(None).fields) == ["count", "reason"]
+def test_a_new_extra_attempts_form_asks_for_the_number_then_the_reason() -> None:
+    form = _extra_attempts_form(None)
 
-
-def test_the_extra_attempts_form_starts_at_the_initial_count() -> None:
-    assert _extra_attempts_form(None).fields["count"].initial == 1
+    assert list(form.fields) == ["count", "reason"]
+    assert form.fields["count"].initial == 1
+    # A min or max makes the browser block an out-of-range count with its own
+    # bubble, and the server's bound message never shows.
+    html = str(form["count"])
+    assert "min=" not in html
+    assert "max=" not in html
 
 
 def test_the_extra_attempts_form_accepts_a_count_within_bounds_and_a_reason() -> None:
@@ -285,17 +289,6 @@ def test_the_extra_attempts_form_words_every_count_error_as_the_bound(
     form = _extra_attempts_form({"count": count, "reason": "Power cut"})
 
     assert form.errors["count"] == [BOUND]
-
-
-def test_the_extra_attempts_input_has_no_native_min_or_max() -> None:
-    """The browser used to block an out-of-range count with its own bubble.
-
-    The server's bound message never showed, so the input carries no min or max.
-    """
-    html = str(_extra_attempts_form(None)["count"])
-
-    assert "min=" not in html
-    assert "max=" not in html
 
 
 def test_the_extra_attempts_form_requires_the_reason() -> None:
@@ -345,17 +338,19 @@ def test_line_break_normalising_textarea_returns_none_for_a_missing_value() -> N
     assert widget.value_from_datadict({}, MultiValueDict(), "bio") is None
 
 
-@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
-def test_a_logo_form_holds_its_one_field_and_names_the_formats_for_a_non_image(
-    field_name: str,
-) -> None:
-    form = organisation_logo_form(field_name)()
+def test_each_logo_form_holds_its_one_field_and_names_the_formats_for_a_non_image() -> (
+    None
+):
+    forms = {name: organisation_logo_form(name)() for name in LOGO_FIELD_NAMES}
 
-    assert list(form.fields) == [field_name]
-    assert form.fields[field_name].error_messages["invalid_image"] == (
-        INVALID_IMAGE_MESSAGE
-    )
-    assert form.fields[field_name].help_text == ""
+    assert {
+        name: (
+            list(form.fields),
+            form.fields[name].error_messages["invalid_image"],
+            form.fields[name].help_text,
+        )
+        for name, form in forms.items()
+    } == {name: ([name], INVALID_IMAGE_MESSAGE, "") for name in LOGO_FIELD_NAMES}
 
 
 @pytest.mark.django_db

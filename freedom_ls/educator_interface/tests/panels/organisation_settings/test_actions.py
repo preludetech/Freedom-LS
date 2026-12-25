@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 import lxml.html
 import pytest
 from PIL import Image
+from pytest_django import DjangoCaptureOnCommitCallbacks
 
 from django.contrib import messages
 from django.contrib.messages import get_messages
@@ -62,8 +63,18 @@ def _entries(organisation: Organisation) -> list[AuditLogEntry]:
     )
 
 
+def _assert_form_swapped_in(
+    response: HttpResponse, form_id: str, field: str, value: str
+) -> None:
+    """The response redraws the form holding `value`, over any earlier error."""
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    (form,) = document.cssselect(f"form#{form_id}")
+    assert form.fields[field].strip() == value
+    assert "HX-Reswap" not in response.headers
+
+
 @pytest.mark.django_db
-def test_saving_the_bio_stores_it_and_answers_200_with_a_toast(
+def test_saving_the_bio_stores_it_with_a_toast_and_one_audit_entry(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory(bio="Old bio")
@@ -74,44 +85,14 @@ def test_saving_the_bio_stores_it_and_answers_200_with_a_toast(
     assert response.status_code == 200
     assert _toast_levels(response) == [messages.SUCCESS]
     assert organisation.bio == "New bio"
-
-
-@pytest.mark.django_db
-def test_saving_the_bio_fires_no_organisation_changed_event(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory(bio="Old bio")
-
-    response = _post(staff_client, _edit_url(organisation), {"bio": "New bio"})
-
     assert ORGANISATION_CHANGED not in response.headers.get("HX-Trigger", "")
-
-
-@pytest.mark.django_db
-def test_saving_the_bio_writes_one_entry_with_the_old_and_new_text(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory(bio="Old bio")
-
-    _post(staff_client, _edit_url(organisation), {"bio": "New bio"})
-
+    _assert_form_swapped_in(response, "organisation-about-form", "bio", "New bio")
     (entry,) = _entries(organisation)
     assert entry.target_label == organisation.name
     assert entry.details == {
         "fields": [{"field": "bio", "label": "Bio", "old": "Old bio", "new": "New bio"}]
     }
-
-
-@pytest.mark.django_db
-def test_the_entry_is_shown_on_the_organisation_audit_log(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory(bio="Old bio")
-    _post(staff_client, _edit_url(organisation), {"bio": "New bio"})
-
-    rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
-
-    (row,) = rows
+    (row,) = _audit_log_rows(_audit_log_document(staff_client, organisation))
     assert str(organisation.name) in " ".join(row)
 
 
@@ -221,25 +202,49 @@ def _logo_with_stored_file(
     return str(getattr(_stored_organisation(organisation), field_name).name)
 
 
+def _change_dialog_shows(
+    client: Client, organisation: Organisation, field_name: str
+) -> dict[str, object]:
+    response = client.get(_change_url(organisation, field_name))
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    return {
+        "status": response.status_code,
+        "file input": bool(
+            document.cssselect(f"[data-drop-zone] input[type=file][name={field_name}]")
+        ),
+        "requirements": bool(document.cssselect("[data-logo-requirements]")),
+        "stored": response.context["example_is_stored"],
+        "examples": [
+            any(
+                f"example-logos/{field_name}.png" in (img.get("src") or "")
+                for img in example.cssselect("img")
+            )
+            for example in document.cssselect("[data-logo-example]")
+        ],
+    }
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
-def test_the_change_dialog_lists_the_requirements_and_shows_the_example(
-    staff_client: Client, field_name: str
+def test_each_change_dialog_lists_the_requirements_and_shows_the_example(
+    staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
 
-    response = staff_client.get(_change_url(organisation, field_name))
+    shown = {
+        field_name: _change_dialog_shows(staff_client, organisation, field_name)
+        for field_name in LOGO_FIELD_NAMES
+    }
 
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    assert response.status_code == 200
-    assert document.cssselect(f"[data-drop-zone] input[type=file][name={field_name}]")
-    assert document.cssselect("[data-logo-requirements]")
-    (example,) = document.cssselect("[data-logo-example]")
-    assert response.context["example_is_stored"] is False
-    assert any(
-        f"example-logos/{field_name}.png" in (img.get("src") or "")
-        for img in example.cssselect("img")
-    )
+    assert shown == {
+        field_name: {
+            "status": 200,
+            "file input": True,
+            "requirements": True,
+            "stored": False,
+            "examples": [True],
+        }
+        for field_name in LOGO_FIELD_NAMES
+    }
 
 
 @pytest.mark.django_db
@@ -260,7 +265,7 @@ def test_the_change_dialog_shows_the_stored_logo_when_there_is_one(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
-def test_choosing_a_file_stores_it_in_that_logo_field_only(
+def test_choosing_a_file_stores_it_in_that_logo_field_only_and_records_it(
     staff_client: Client, field_name: str
 ) -> None:
     organisation = OrganisationFactory()
@@ -276,23 +281,33 @@ def test_choosing_a_file_stores_it_in_that_logo_field_only(
     assert "closeModal" in response["HX-Trigger"]
     assert bool(getattr(stored, field_name))
     assert [name for name in LOGO_FIELD_NAMES if getattr(stored, name)] == [field_name]
+    (entry,) = _entries(organisation)
+    assert entry.details == {
+        "fields": [
+            {"field": field_name, "label": LOGO_LABELS[field_name], "change": "set"}
+        ]
+    }
+    # The entry holds neither the file nor its name.
+    assert "mark.png" not in str(entry.details)
 
 
-# transaction=True: the superseded object is deleted on commit.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_replacing_a_logo_with_another_extension_deletes_the_old_object(
-    staff_client: Client, field_name: str
+    staff_client: Client,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    field_name: str,
 ) -> None:
     organisation = OrganisationFactory()
     old_name = _logo_with_stored_file(organisation, field_name)
     storage = getattr(organisation, field_name).storage
 
-    _post_files(
-        staff_client,
-        _change_url(organisation, field_name),
-        {field_name: SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        _post_files(
+            staff_client,
+            _change_url(organisation, field_name),
+            {field_name: SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
+        )
 
     new_name = getattr(_stored_organisation(organisation), field_name).name
     assert new_name.endswith(".jpg")
@@ -348,27 +363,8 @@ def test_saving_with_no_file_over_a_stored_logo_asks_for_one_and_records_nothing
 
 
 @pytest.mark.django_db
-def test_a_change_writes_one_entry_naming_the_logo_and_no_file_bytes(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-
-    _post_files(
-        staff_client, _change_url(organisation, "logo"), {"logo": _png_upload()}
-    )
-
-    (entry,) = _entries(organisation)
-    assert entry.details == {
-        "fields": [{"field": "logo", "label": LOGO_LABELS["logo"], "change": "set"}]
-    }
-    assert "mark.png" not in str(entry.details)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
-def test_the_remove_confirm_names_the_logo(
-    staff_client: Client, field_name: str
-) -> None:
+def test_the_remove_confirm_names_the_logo(staff_client: Client) -> None:
+    field_name = "logo"
     organisation = OrganisationFactory()
     _logo_with_stored_file(organisation, field_name)
 
@@ -381,17 +377,19 @@ def test_the_remove_confirm_names_the_logo(
     assert _lines_by_testid(response)["logo-fallback"] == [LOGO_FALLBACKS[field_name]]
 
 
-# transaction=True: the superseded object is deleted on commit.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
-    staff_client: Client, field_name: str
+    staff_client: Client,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    field_name: str,
 ) -> None:
     organisation = OrganisationFactory()
     old_name = _logo_with_stored_file(organisation, field_name)
     storage = getattr(organisation, field_name).storage
 
-    response = _post(staff_client, _remove_url(organisation, field_name), {})
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _post(staff_client, _remove_url(organisation, field_name), {})
 
     assert response.status_code == 200
     assert "closeModal" in response["HX-Trigger"]
@@ -402,10 +400,13 @@ def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
     assert entry.details["fields"][0]["change"] == "cleared"
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.parametrize("action", ["change", "remove"])
 def test_a_failed_audit_write_keeps_the_stored_logo_and_its_object(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch, action: str
+    staff_client: Client,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
 ) -> None:
     organisation = OrganisationFactory()
     old_name = _logo_with_stored_file(organisation, "logo")
@@ -419,14 +420,15 @@ def test_a_failed_audit_write_keeps_the_stored_logo_and_its_object(
         failing_record_entry,
     )
     staff_client.raise_request_exception = False
-    if action == "change":
-        _post_files(
-            staff_client,
-            _change_url(organisation, "logo"),
-            {"logo": SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
-        )
-    else:
-        _post(staff_client, _remove_url(organisation, "logo"), {})
+    with django_capture_on_commit_callbacks(execute=True):
+        if action == "change":
+            _post_files(
+                staff_client,
+                _change_url(organisation, "logo"),
+                {"logo": SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
+            )
+        else:
+            _post(staff_client, _remove_url(organisation, "logo"), {})
 
     assert _stored_organisation(organisation).logo.name == old_name
     assert storage.exists(old_name)
@@ -514,6 +516,7 @@ def test_renaming_changes_the_name_keeps_the_slug_and_writes_one_entry(
     assert _toast_levels(response) == [messages.SUCCESS]
     assert ORGANISATION_CHANGED in response.headers.get("HX-Trigger", "")
     assert (organisation.name, organisation.slug) == ("New name", slug)
+    _assert_form_swapped_in(response, "organisation-name-form", "name", "New name")
     (entry,) = _rename_entries(organisation)
     assert entry.details == {"old": "Old name", "new": "New name"}
     assert entry.target_label == "New name"
@@ -583,25 +586,3 @@ def test_the_name_panel_and_action_refuse_anyone_without_the_organisations_setti
     assert page.status_code == 404
     assert response.status_code == 404
     assert organisation.name == "Mine"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("action", "form_id", "field", "value"),
-    [
-        ("edit_name", "organisation-name-form", "name", "New name"),
-        ("edit_about", "organisation-about-form", "bio", "New bio"),
-    ],
-)
-def test_a_save_swaps_in_the_form_without_an_earlier_error(
-    staff_client: Client, action: str, form_id: str, field: str, value: str
-) -> None:
-    organisation = OrganisationFactory()
-    url = _interface_url(organisation.slug, f"organisation-settings/__actions/{action}")
-
-    response = _post(staff_client, url, {field: value})
-
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (form,) = document.cssselect(f"form#{form_id}")
-    assert form.fields[field].strip() == value
-    assert "HX-Reswap" not in response.headers

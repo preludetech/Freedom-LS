@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.django_db
-def test_an_instance_page_marks_its_section_current_without_naming_the_instance(
+def test_an_instance_page_marks_its_section_current_and_links_back_to_the_list(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -63,68 +63,25 @@ def test_an_instance_page_marks_its_section_current_without_naming_the_instance(
     assert current.get("href") == _interface_url(organisation.slug, "cohorts")
     assert current.get("aria-current") == "true"
     assert "Evening group" not in nav.text_content()
-
-
-@pytest.mark.django_db
-def test_an_instance_page_offers_a_back_link_to_its_list(staff_client: Client):
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
-    )
-
     (back,) = document.cssselect("#breadcrumbs a")
     assert back.get("href") == _interface_url(organisation.slug, "cohorts")
-
-
-@pytest.mark.django_db
-def test_an_instance_page_has_one_back_link_inside_the_main_content(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation, name="Evening group")
-
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
-    )
-
-    assert len(document.cssselect("#breadcrumbs a")) == 1
     assert len(document.cssselect("#main-content #breadcrumbs a")) == 1
 
 
 @pytest.mark.django_db
-def test_a_list_page_shows_no_breadcrumb(staff_client: Client):
+def test_a_list_page_has_the_navigation_toggle_in_its_heading_row_and_no_breadcrumb(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
 
     document = _get_document(staff_client, _interface_url(organisation.slug, "cohorts"))
 
     assert not document.cssselect("#breadcrumbs a")
     assert not document.cssselect("#breadcrumbs nav")
-
-
-@pytest.mark.django_db
-def test_navigation_toggle_shows_a_menu_icon_not_a_panel_chevron(
-    staff_client: Client,
-):
-    """The content header's navigation toggle drew a chevron instead of a menu icon."""
-    organisation = OrganisationFactory()
-
-    document = _get_document(staff_client, _interface_url(organisation.slug, "cohorts"))
-
     (toggle,) = document.cssselect("button[aria-label='Open navigation panel']")
     (icon,) = toggle.cssselect("svg")
     assert icon.get("data-icon") == "menu"
-
-
-@pytest.mark.django_db
-def test_navigation_toggle_sits_in_the_page_heading_row(staff_client: Client):
-    """On mobile the toggle took a row of its own above the page heading."""
-    organisation = OrganisationFactory()
-
-    document = _get_document(staff_client, _interface_url(organisation.slug, "cohorts"))
-
-    (toggle,) = document.cssselect("button[aria-label='Open navigation panel']")
+    # On a phone the toggle takes no row of its own above the page heading.
     (heading,) = document.cssselect("#main-content h1")
     assert toggle.getparent() is heading.getparent().getparent()
 
@@ -183,11 +140,7 @@ def test_a_cohort_admin_still_sees_the_dashboard(role_holder_client):
 
 @pytest.mark.django_db
 @messages_section
-@pytest.mark.parametrize("messaging_enabled", [True, False])
-def test_the_messages_section_paths_are_404s(
-    msg_client_for, settings, messaging_enabled
-):
-    settings.MESSAGING_ENABLED = messaging_enabled
+def test_the_messages_section_paths_are_404s(msg_client_for):
     organisation = OrganisationFactory()
     educator = _msg_educator(organisation)
     learner = _msg_learner(organisation)
@@ -231,12 +184,15 @@ def _title_text(html: str) -> str:
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_site_context")
-def test_full_page_load_titles_the_tab_with_page_organisation_and_site(
+def test_a_full_load_and_an_htmx_navigation_title_the_tab_alike(
     cohorts_page: tuple[Client, str, Organisation], mock_site_context: Site
 ) -> None:
+    """The base template's head block and the out-of-band navigation fragment
+    are two separate code paths that must agree."""
     client, url, organisation = cohorts_page
 
     response = client.get(url)
+    navigation = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="main-content")
 
     assert response.status_code == 200
     document = lxml.html.fromstring(response.content)
@@ -246,24 +202,7 @@ def test_full_page_load_titles_the_tab_with_page_organisation_and_site(
         f"{heading.text_content().strip()} — {organisation.name} — "
         f"{mock_site_context.name}"
     )
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_site_context")
-def test_htmx_navigation_title_matches_the_full_page_title(
-    cohorts_page: tuple[Client, str, Organisation],
-) -> None:
-    """The base template's head block and the out-of-band navigation fragment
-    are two separate code paths that must agree. What the shared title should
-    actually say is pinned by the full-page test above."""
-    client, url, _organisation = cohorts_page
-
-    full_page = client.get(url)
-    navigation = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="main-content")
-
-    assert _title_text(navigation.content.decode()) == _title_text(
-        full_page.content.decode()
-    )
+    assert _title_text(navigation.content.decode()) == title
 
 
 @pytest.mark.django_db
@@ -339,21 +278,6 @@ class TestInterfaceRoot:
 
         assert response.status_code == 302
         assert response["Location"] == _interface_url(organisation_a.slug, "dashboard")
-
-    def test_redirects_to_the_remembered_organisation_over_the_alphabetical_default(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        user = UserFactory(staff=True)
-        organisation_a = OrganisationFactory(name="Alpha")
-        organisation_b = OrganisationFactory(name="Beta")
-        assign_object_role(user, organisation_a, "organisation_admin")
-        assign_object_role(user, organisation_b, "organisation_admin")
-        client = logged_in_client(user)
-        _remember(client, organisation_b.slug)
-
-        response = client.get(reverse("educator_interface:root"))
-
-        assert response["Location"] == _interface_url(organisation_b.slug, "dashboard")
 
     def test_remembered_organisation_is_ignored_if_no_longer_accessible(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -471,7 +395,7 @@ class TestDetailSegmentThatIsNotAUuid:
         assign_object_role(user, organisation, "organisation_admin")
         return organisation, logged_in_client(user)
 
-    @pytest.mark.parametrize("segment", ["create", "new", "__create"])
+    @pytest.mark.parametrize("segment", ["create", "__create"])
     def test_non_uuid_segment_404s(
         self, organisation_and_client: tuple[Organisation, Client], segment: str
     ) -> None:
@@ -541,7 +465,7 @@ def _two_organisation_educator() -> tuple[Organisation, Organisation, Cohort, Us
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_site_context")
 class TestSwitchOnAListPage:
-    def test_switching_to_another_organisations_list_shows_its_content(
+    def test_a_switch_shows_the_other_organisations_list_and_names_it(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         _organisation_a, organisation_b, _cohort_a, educator = (
@@ -554,17 +478,6 @@ class TestSwitchOnAListPage:
 
         assert response.status_code == 200
         assert b"Cohort B Only" in response.content
-
-    def test_switch_response_carries_the_live_region_announcement(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        _organisation_a, organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = _switch(client, _interface_url(organisation_b.slug, "cohorts"))
-
         (announcement,) = [
             element
             for element in lxml.html.fragments_fromstring(response.content.decode())
@@ -572,17 +485,6 @@ class TestSwitchOnAListPage:
             and element.get("hx-swap-oob") == "innerHTML:#scope-announcer"
         ]
         assert "Org B" in announcement.text_content()
-
-    def test_switch_response_carries_the_updated_switcher_label(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        _organisation_a, organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = _switch(client, _interface_url(organisation_b.slug, "cohorts"))
-
         assert "Org B" in _switcher(response)
 
     def test_switching_to_an_organisation_without_the_section_lands_on_one_it_shows(
@@ -634,10 +536,9 @@ class TestSwitchOnAForeignDetailPage:
     being left: the detail row does not exist in the new organisation, so the
     switch softens to that organisation's list rather than 404ing."""
 
-    @pytest.fixture
-    def switch_response(
+    def test_a_switch_lands_on_the_new_organisations_list_with_a_toast(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> _MonkeyPatchedWSGIResponse:
+    ) -> None:
         _organisation_a, organisation_b, cohort_a, educator = (
             _two_organisation_educator()
         )
@@ -647,55 +548,28 @@ class TestSwitchOnAForeignDetailPage:
         response = _switch(
             client, _interface_url(organisation_b.slug, f"cohorts/{cohort_a.pk}")
         )
-        response.organisation_b = organisation_b
-        response.cohort_a = cohort_a
-        return response
 
-    def test_returns_the_new_organisations_list_instead_of_a_404(
-        self, switch_response: _MonkeyPatchedWSGIResponse
-    ) -> None:
-        assert switch_response.status_code == 200
-        content = switch_response.content.decode()
+        assert response.status_code == 200
+        content = response.content.decode()
         assert "Cohort B Only" in content
         assert "Cohort A Only" not in content
-
-    def test_list_urls_hang_off_the_list_not_the_foreign_detail(
-        self, switch_response: _MonkeyPatchedWSGIResponse
-    ) -> None:
-        content = switch_response.content.decode()
-
-        assert f"cohorts/{switch_response.cohort_a.pk}/cohorts" not in content
-
-    def test_sets_hx_push_url_to_the_list(
-        self, switch_response: _MonkeyPatchedWSGIResponse
-    ) -> None:
-        assert switch_response["HX-Push-Url"] == _interface_url(
-            switch_response.organisation_b.slug, "cohorts"
-        )
-
-    def test_shows_an_info_toast_naming_the_new_organisation(
-        self, switch_response: _MonkeyPatchedWSGIResponse
-    ) -> None:
-        fragments = lxml.html.fragments_fromstring(switch_response.content.decode())
-        toasts = [
+        # The list's own URLs hang off the list, not the foreign detail.
+        assert f"cohorts/{cohort_a.pk}/cohorts" not in content
+        assert response["HX-Push-Url"] == _interface_url(organisation_b.slug, "cohorts")
+        (toast,) = [
             toast
-            for fragment in fragments
+            for fragment in lxml.html.fragments_fromstring(content)
             if isinstance(fragment, lxml.html.HtmlElement)
             for toast in fragment.xpath(
                 'descendant-or-self::div[@hx-swap-oob="beforeend:#toast-region-polite"]'
                 '/div[@x-data="toast"][@data-severity="info"]'
             )
         ]
-
-        (toast,) = toasts
         text = toast.text_content()
         assert "Org B" in text
         assert "cohort" in text
-
-    def test_queues_no_message_for_the_next_page_load(
-        self, switch_response: _MonkeyPatchedWSGIResponse
-    ) -> None:
-        assert list(get_messages(switch_response.wsgi_request)) == []
+        # Nothing is left queued for the next page load.
+        assert list(get_messages(response.wsgi_request)) == []
 
     def test_foreign_detail_without_the_switch_header_still_404s(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -735,36 +609,7 @@ class TestSwitchOnAForeignDetailPage:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_site_context")
 class TestSwitcherRendering:
-    def test_single_accessible_organisation_renders_static_text_not_a_dropdown(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation = OrganisationFactory(name="Solo Org")
-        educator = UserFactory(staff=True)
-        assign_object_role(educator, organisation, "organisation_admin")
-        client = logged_in_client(educator)
-
-        response = client.get(_interface_url(organisation.slug, "cohorts"))
-
-        switcher = _switcher(response)
-        assert "Solo Org" in switcher
-        assert 'role="menuitemradio"' not in switcher
-
-    def test_two_accessible_organisations_renders_current_one_as_checked(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation_a, _organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = client.get(_interface_url(organisation_a.slug, "cohorts"))
-
-        switcher = _switcher(response)
-        assert 'role="menuitemradio"' in switcher
-        assert 'aria-checked="true"' in switcher
-        assert 'aria-checked="false"' in switcher
-
-    def test_the_trigger_opens_a_menu_of_radio_options_with_only_the_current_checked(
+    def test_two_organisations_give_a_menu_of_radio_options_with_the_current_checked(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         organisation_a, _organisation_b, _cohort_a, educator = (
@@ -777,6 +622,9 @@ class TestSwitcherRendering:
         switcher = lxml.html.fromstring(_switcher(response))
         (trigger,) = switcher.cssselect("button[aria-haspopup='menu']")
         assert trigger.get("aria-label") == "Switch organisation"
+        (trigger_tile,) = trigger.cssselect("[data-scope-initials]")
+        assert trigger_tile.text_content().strip() == "OA"
+        assert trigger_tile.get("aria-hidden") == "true"
         (menu,) = switcher.cssselect("[role='menu']")
         assert menu.get("aria-label") == "Switch organisation"
         options = menu.cssselect("[role='menuitemradio']")
@@ -784,27 +632,13 @@ class TestSwitcherRendering:
             (" ".join(option.text_content().split()), option.get("aria-checked"))
             for option in options
         ] == [("OA Org A", "true"), ("OB Org B", "false")]
-
-    def test_the_trigger_and_every_option_carry_an_initials_tile(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation_a, _organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = client.get(_interface_url(organisation_a.slug, "cohorts"))
-
-        switcher = lxml.html.fromstring(_switcher(response))
-        (trigger,) = switcher.cssselect("button[aria-haspopup='menu']")
-        (trigger_tile,) = trigger.cssselect("[data-scope-initials]")
-        assert trigger_tile.text_content().strip() == "OA"
-        assert trigger_tile.get("aria-hidden") == "true"
-        options = switcher.cssselect("[role='menuitemradio']")
         assert [
             option.cssselect("[data-scope-initials]")[0].text_content().strip()
             for option in options
         ] == ["OA", "OB"]
+        # Only a superuser is offered the item that creates an organisation.
+        assert switcher.cssselect("[role='menuitem']") == []
+        assert switcher.cssselect("[role='separator']") == []
 
     def test_the_tiles_draw_the_letters_the_organisation_mark_draws(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -865,7 +699,7 @@ class TestSwitcherRendering:
         assert switcher.cssselect("[data-scope-icon] svg[data-icon='unknown']")
         assert switcher.cssselect("[data-scope-initials]") == []
 
-    def test_the_single_organisation_shell_carries_the_tile_but_no_caret(
+    def test_a_single_organisation_renders_its_tile_and_name_and_no_dropdown(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         organisation = OrganisationFactory(name="Solo Org")
@@ -875,7 +709,10 @@ class TestSwitcherRendering:
 
         response = client.get(_interface_url(organisation.slug, "cohorts"))
 
-        switcher = lxml.html.fromstring(_switcher(response))
+        markup = _switcher(response)
+        assert "Solo Org" in markup
+        assert 'role="menuitemradio"' not in markup
+        switcher = lxml.html.fromstring(markup)
         (tile,) = switcher.cssselect("[data-scope-initials]")
         assert tile.text_content().strip() == "SO"
         assert not switcher.cssselect("button")
@@ -913,36 +750,27 @@ class TestSwitchFromAnAttemptReview:
         )
 
 
-@pytest.fixture
-def sidebar(
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_messaging_on")
+def test_the_sidebar_lists_the_sections_above_the_signed_in_users_block(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> tuple[lxml.html.HtmlElement, str]:
-    """The rendered #sidebar-nav and the whole page, for a logged-in educator."""
+) -> None:
     organisation = OrganisationFactory()
     user = UserFactory(
         staff=True, first_name="Ada", last_name="Lovelace", email="ada@example.com"
     )
     assign_object_role(user, organisation, "organisation_admin")
+
     response = logged_in_client(user).get(
         reverse(
             "educator_interface:interface",
             kwargs={"organisation_slug": organisation.slug, "path_string": "cohorts"},
         )
     )
-    document = lxml.html.fromstring(response.content)
-    (nav,) = document.cssselect("#sidebar-nav")
-    return nav, response.content.decode()
 
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_messaging_on")
-def test_sidebar_lists_the_seven_sections_each_with_an_icon(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
+    page = response.content.decode()
+    (nav,) = lxml.html.fromstring(page).cssselect("#sidebar-nav")
     links = nav.cssselect("a[href^='/educator/']")
-
     assert sorted(
         link.get("href").rstrip("/").rsplit("/", 1)[-1] for link in links
     ) == [
@@ -955,65 +783,17 @@ def test_sidebar_lists_the_seven_sections_each_with_an_icon(
         "staff",
     ]
     assert all(link.cssselect("svg") for link in links)
-
-
-@pytest.mark.django_db
-def test_sidebar_link_icons_are_hidden_so_each_link_is_named_by_its_label_alone(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
+    # Each link is named by its label alone.
     icons = nav.cssselect("ul > li > a svg")
-
     assert icons
     assert all(icon.get("aria-hidden") == "true" for icon in icons)
     assert not any(icon.get("aria-label") for icon in icons)
-
-
-@pytest.mark.django_db
-def test_sidebar_footer_names_the_signed_in_user(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    _nav, page = sidebar
-
-    assert "Ada Lovelace" in page
-    assert "ada@example.com" in page
-
-
-@pytest.mark.django_db
-def test_user_block_follows_the_nav_inside_the_sidebar_dialog(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
     dialog = nav.xpath("ancestor::dialog[@aria-label='Navigation']")[0]
-
+    # The sheet closes by a backdrop tap or Esc, with no close control.
+    assert not dialog.xpath(".//button[@aria-label='Close navigation']")
     (user_block,) = dialog.cssselect("#sidebar-user")
-
     assert user_block.getparent() is nav.getparent()
     assert nav in user_block.itersiblings(preceding=True)
-
-
-@pytest.mark.django_db
-def test_navigation_dialog_has_no_close_control(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    """The navigation sheet used to carry a "Close navigation" button. It has no
-    header or close control and closes by a backdrop tap or Esc."""
-    nav, _page = sidebar
-    dialog = nav.xpath("ancestor::dialog[@aria-label='Navigation']")[0]
-
-    assert not dialog.xpath(".//button[@aria-label='Close navigation']")
-
-
-@pytest.mark.django_db
-def test_the_user_block_shows_an_initials_avatar_the_name_the_email_and_a_settings_link(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-    dialog = nav.xpath("ancestor::dialog[@aria-label='Navigation']")[0]
-
-    (user_block,) = dialog.cssselect("#sidebar-user")
-
     (avatar,) = user_block.cssselect("span[aria-hidden='true']")
     assert avatar.text_content().strip() == "AL"
     assert "Ada Lovelace" in user_block.text_content()
@@ -1021,6 +801,9 @@ def test_the_user_block_shows_an_initials_avatar_the_name_the_email_and_a_settin
     (settings_link,) = user_block.cssselect("a[aria-label='Account settings']")
     assert settings_link.get("href") == reverse("accounts:account_profile")
     assert settings_link.cssselect("svg")
+    # A user without a picture gets initials alone.
+    assert not user_block.cssselect("img")
+    assert 'src="None"' not in page
 
 
 @pytest.mark.django_db
@@ -1060,14 +843,14 @@ def _sidebar_user_blocks(
 
 
 @pytest.mark.django_db
-def test_the_user_block_shows_the_picture_of_a_user_who_has_one(
+def test_the_user_block_shows_a_users_picture_with_its_fallback_script(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
     organisation = OrganisationFactory()
     user = UserFactory(staff=True, with_profile_picture=True)
     assign_object_role(user, organisation, "organisation_admin")
 
-    blocks, _page = _sidebar_user_blocks(logged_in_client(user), organisation.slug)
+    blocks, page = _sidebar_user_blocks(logged_in_client(user), organisation.slug)
 
     sources = [
         image.get("src")
@@ -1076,33 +859,6 @@ def test_the_user_block_shows_the_picture_of_a_user_who_has_one(
     ]
     assert blocks
     assert sources == [user.profile_picture_url] * len(blocks)
-
-
-@pytest.mark.django_db
-def test_the_user_block_shows_initials_alone_for_a_user_without_a_picture(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    user = UserFactory(staff=True, first_name="Ada", last_name="Lovelace")
-    assign_object_role(user, organisation, "organisation_admin")
-
-    blocks, page = _sidebar_user_blocks(logged_in_client(user), organisation.slug)
-
-    assert blocks
-    assert not [image for block in blocks for image in block.cssselect("img")]
-    assert 'src="None"' not in page
-
-
-@pytest.mark.django_db
-def test_the_educator_shell_loads_the_profile_picture_fallback_script(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    user = UserFactory(staff=True, with_profile_picture=True)
-    assign_object_role(user, organisation, "organisation_admin")
-
-    _blocks, page = _sidebar_user_blocks(logged_in_client(user), organisation.slug)
-
     scripts = lxml.html.fromstring(page).cssselect(
         "head script[src$='base/js/profile-picture-fallback.js']"
     )
@@ -1124,32 +880,6 @@ class TestCreateOrganisationInTheSwitcher:
         switcher = _switcher(response)
         (create_item,) = lxml.html.fromstring(switcher).cssselect("[role='menuitem']")
         assert create_item.get("hx-get") == reverse("educator_interface:scope_create")
-
-    def test_an_organisation_admin_is_offered_no_create_item(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation_a, _organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = client.get(_interface_url(organisation_a.slug, "cohorts"))
-
-        document = lxml.html.fromstring(_switcher(response))
-        assert document.cssselect("[role='menuitem']") == []
-
-    def test_an_organisation_admin_is_offered_no_separator(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        organisation_a, _organisation_b, _cohort_a, educator = (
-            _two_organisation_educator()
-        )
-        client = logged_in_client(educator)
-
-        response = client.get(_interface_url(organisation_a.slug, "cohorts"))
-
-        document = lxml.html.fromstring(_switcher(response))
-        assert document.cssselect("[role='separator']") == []
 
 
 @pytest.mark.django_db
@@ -1215,7 +945,7 @@ class TestScopeCreate:
         assert response.status_code == 200
         assert 'name="name"' in response.content.decode()
 
-    def test_a_valid_post_creates_the_organisation(
+    def test_a_valid_post_creates_the_organisation_and_navigates_into_it(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         OrganisationFactory()
@@ -1224,16 +954,6 @@ class TestScopeCreate:
         response = client.post(reverse(self.url_name), {"name": "Brand New"})
 
         assert response.status_code == 204
-        assert Organisation.objects.filter(name="Brand New").count() == 1
-
-    def test_a_valid_post_navigates_into_the_new_organisation(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        OrganisationFactory()
-        client = logged_in_client(UserFactory(superuser=True))
-
-        response = client.post(reverse(self.url_name), {"name": "Brand New"})
-
         organisation = Organisation.objects.get(name="Brand New")
         assert json.loads(response["HX-Location"]) == {
             "path": _interface_url(organisation.slug, "dashboard"),
@@ -1265,7 +985,7 @@ def _no_organisations(mock_site_context: Site) -> None:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_no_organisations")
 class TestLandingWithNoOrganisations:
-    def test_a_superuser_sees_the_landing_with_a_create_button(
+    def test_a_superuser_sees_a_create_button_and_no_switcher(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         client = logged_in_client(UserFactory(superuser=True))
@@ -1276,15 +996,6 @@ class TestLandingWithNoOrganisations:
         document = lxml.html.fromstring(response.content)
         create_url = reverse("educator_interface:scope_create")
         assert document.cssselect(f"[hx-get^='{create_url}']")
-
-    def test_a_superuser_sees_no_switcher_on_the_landing(
-        self, logged_in_client: Callable[[AbstractBaseUser], Client]
-    ) -> None:
-        client = logged_in_client(UserFactory(superuser=True))
-
-        response = client.get(reverse("educator_interface:root"))
-
-        document = lxml.html.fromstring(response.content)
         assert document.cssselect("#scope-switcher") == []
 
     def test_a_staff_user_gets_a_404(
