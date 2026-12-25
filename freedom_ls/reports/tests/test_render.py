@@ -178,7 +178,8 @@ class TestBuildReportHtml:
     def test_inactive_course_section_carries_marker(self) -> None:
         html = build_report_html(full_report_data())
 
-        assert len(_elements(html, "report-inactive-course")) >= 1
+        # Once on the title page and once on the course's own section.
+        assert len(_elements(html, "report-inactive-course")) == 2
         assert "Retired Course" in html
 
     def test_timezone_appears_on_title_page(self) -> None:
@@ -2383,7 +2384,6 @@ class TestRenderReportPdf:
 
         titles = _flatten_outline_titles(reader.outline)
 
-        # One entry for each section, course and learner, and no other.
         assert len(titles) == len(_section_headings(data)) + len(data.courses) + len(
             data.learners
         )
