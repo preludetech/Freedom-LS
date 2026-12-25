@@ -58,20 +58,22 @@ def _audited_and_writable() -> list[ModelAdmin]:
     ]
 
 
-def _ids(model_admins: list[ModelAdmin]) -> list[str]:
-    return [type(model_admin).__qualname__ for model_admin in model_admins]
+def _mixin_comes_first(model_admin: ModelAdmin) -> bool:
+    mro = type(model_admin).__mro__
+    return AuditedAdminMixin in mro and mro.index(AuditedAdminMixin) < mro.index(
+        ModelAdmin
+    )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "model_admin", _audited_and_writable(), ids=_ids(_audited_and_writable())
-)
-def test_the_mixin_sits_ahead_of_the_admin_base(
-    mock_site_context: object, model_admin: ModelAdmin
-) -> None:
-    mro = type(model_admin).__mro__
+def test_the_mixin_sits_ahead_of_the_admin_base(mock_site_context: object) -> None:
+    misordered = [
+        type(model_admin).__qualname__
+        for model_admin in _audited_and_writable()
+        if not _mixin_comes_first(model_admin)
+    ]
 
-    assert mro.index(AuditedAdminMixin) < mro.index(ModelAdmin)
+    assert misordered == []
 
 
 @pytest.mark.django_db
@@ -104,24 +106,22 @@ def _allowlisted() -> list[tuple[ModelAdmin, str]]:
     ]
 
 
-def _allowlist_ids() -> list[str]:
-    return [
+def _is_concrete_field(model_admin: ModelAdmin, name: str) -> bool:
+    return name in {
+        field.name for field in model_admin.model._meta.get_fields() if field.concrete
+    }
+
+
+def test_an_allowlisted_name_is_a_concrete_field_with_no_secret_looking_part() -> None:
+    secret_looking = [
         f"{type(model_admin).__qualname__}.{name}"
         for model_admin, name in _allowlisted()
+        if FORBIDDEN_NAME_PARTS.intersection(name.split("_"))
+    ]
+    not_concrete = [
+        f"{type(model_admin).__qualname__}.{name}"
+        for model_admin, name in _allowlisted()
+        if not _is_concrete_field(model_admin, name)
     ]
 
-
-@pytest.mark.parametrize(("model_admin", "name"), _allowlisted(), ids=_allowlist_ids())
-def test_an_allowlisted_name_has_no_secret_looking_part(
-    model_admin: ModelAdmin, name: str
-) -> None:
-    assert not FORBIDDEN_NAME_PARTS.intersection(name.split("_"))
-
-
-@pytest.mark.parametrize(("model_admin", "name"), _allowlisted(), ids=_allowlist_ids())
-def test_an_allowlisted_name_is_a_concrete_field_of_the_model(
-    model_admin: ModelAdmin, name: str
-) -> None:
-    field = model_admin.model._meta.get_field(name)
-
-    assert field.concrete
+    assert (secret_looking, not_concrete) == ([], [])

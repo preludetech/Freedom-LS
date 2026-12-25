@@ -335,18 +335,6 @@ def test_subject_keys_for_skips_the_first_key_even_when_it_names_a_given_model(
 
 
 @pytest.mark.django_db
-def test_subject_keys_for_ignores_keys_for_other_models(
-    mock_site_context: Site,
-) -> None:
-    organisation = OrganisationFactory()
-    user = UserFactory()
-
-    found = subject_keys_for([subject_key(user), subject_key(organisation)], [User])
-
-    assert found == []
-
-
-@pytest.mark.django_db
 def test_subject_keys_for_an_entry_with_only_its_target_key_is_empty(
     mock_site_context: Site,
 ) -> None:

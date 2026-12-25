@@ -50,14 +50,6 @@ def test_adding_a_row_writes_one_record_created_entry(admin_client):
         str(widget.pk),
         "Sprocket",
     )
-
-
-def test_the_entry_names_the_admin_the_model_and_the_fields_set(admin_client):
-    admin_client.post(
-        _add_url(), {**{"name": "Sprocket", "colour": "red"}, **_inline_payload()}
-    )
-
-    [entry] = _entries()
     assert entry.details == {
         "via": "django_admin",
         "model": "stub widget",
@@ -66,28 +58,9 @@ def test_the_entry_names_the_admin_the_model_and_the_fields_set(admin_client):
             {"field": "colour", "label": "Colour"},
         ],
     }
-
-
-def test_the_entry_names_the_acting_user(admin_client):
-    admin_client.post(_add_url(), {**{"name": "Sprocket"}, **_inline_payload()})
-
-    [entry] = _entries()
     assert entry.actor is not None
-
-
-def test_the_description_names_the_fields_set(admin_client):
-    admin_client.post(
-        _add_url(), {**{"name": "Sprocket", "colour": "red"}, **_inline_payload()}
-    )
-
-    [entry] = _entries()
     assert "Widget name" in entry.description
     assert "Colour" in entry.description
-
-
-def test_djangos_own_log_entry_is_still_written(admin_client):
-    admin_client.post(_add_url(), {**{"name": "Sprocket"}, **_inline_payload()})
-
     assert LogEntry.objects.filter(action_flag=ADDITION).count() == 1
 
 
@@ -138,21 +111,13 @@ def test_a_change_writes_record_changed_naming_only_the_changed_fields(
     )
 
     [entry] = _entries_for("record.changed")
+    # `colour` is off the value allowlist, so only its name is stored.
     assert entry.details == {
         "via": "django_admin",
         "model": "stub widget",
         "fields": [{"field": "colour", "label": "Colour"}],
         "inlines": [],
     }
-
-
-def test_a_change_entry_describes_the_changed_field(admin_client, widget):
-    admin_client.post(
-        _change_url(widget),
-        {"name": "Sprocket", "colour": "blue", **_inline_payload()},
-    )
-
-    [entry] = _entries_for("record.changed")
     assert "Colour" in entry.description
     assert "Widget name" not in entry.description
 
@@ -247,12 +212,6 @@ def test_a_single_delete_writes_one_record_deleted_entry(admin_client, widget):
         "Sprocket",
         "stub widget",
     )
-
-
-def test_a_deleted_entry_describes_the_model(admin_client, widget):
-    admin_client.post(_delete_url(widget), {"post": "yes"})
-
-    [entry] = _entries_for("record.deleted")
     assert "stub widget" in entry.description
 
 
@@ -283,18 +242,6 @@ def test_a_change_stores_old_and_new_for_an_allowlisted_field(admin_client, widg
     ]
 
 
-def test_a_change_stores_only_the_name_for_a_field_off_the_allowlist(
-    admin_client, widget
-):
-    admin_client.post(
-        _change_url(widget),
-        {"name": "Sprocket", "colour": "blue", **_inline_payload()},
-    )
-
-    [entry] = _entries_for("record.changed")
-    assert entry.details["fields"] == [{"field": "colour", "label": "Colour"}]
-
-
 def test_a_create_stores_value_for_an_allowlisted_field(admin_client):
     admin_client.post(
         _add_url(),
@@ -307,16 +254,6 @@ def test_a_create_stores_value_for_an_allowlisted_field(admin_client):
         {"field": "colour", "label": "Colour"},
         {"field": "note", "label": "Note", "value": "hi"},
     ]
-
-
-def test_the_description_of_a_create_names_the_allowed_value(admin_client):
-    """An add entry used to read "Note", leaving out what the note was set to."""
-    admin_client.post(
-        _add_url(),
-        {"name": "Sprocket", "colour": "red", "note": "hi", **_inline_payload()},
-    )
-
-    [entry] = _entries()
     assert "Widget name" in entry.description
     assert "hi" in entry.description.split("Note")[1]
 
@@ -374,13 +311,18 @@ def _summaries() -> dict[Organisation | None, AuditLogEntry]:
     }
 
 
-def test_deleting_one_selected_row_writes_its_entry_and_a_summary(admin_client, widget):
+def test_deleting_one_selected_row_writes_its_entry_and_a_site_summary(
+    admin_client, widget
+):
     _delete_selected(admin_client, widget)
 
     [entry] = _entries_for("record.deleted")
-    [summary] = _summaries().values()
+    summaries = _summaries()
+    summary = summaries[None]
+    assert len(summaries) == 1
     assert entry.run_id is not None
     assert (entry.run_id, summary.details["counts"]["changed"]) == (summary.run_id, 1)
+    assert summary.target_label == Site.objects.get_current().name
 
 
 def test_deleting_selected_rows_writes_one_summary_per_organisation(
@@ -411,13 +353,6 @@ def test_deleting_selected_rows_writes_one_summary_per_organisation(
         {"record.deleted"},
         {summaries[first].run_id},
     )
-
-
-def test_the_site_level_summary_targets_the_site(admin_client, widget):
-    _delete_selected(admin_client, widget)
-
-    summary = _summaries()[None]
-    assert summary.target_label == Site.objects.get_current().name
 
 
 def test_a_pinned_site_names_the_runs_site_whatever_the_host(
@@ -522,7 +457,7 @@ def _list_editable_payload(*widgets: StubWidget, **colours: str) -> dict[str, st
     return payload
 
 
-def test_a_list_editable_save_writes_a_change_entry_per_changed_row(
+def test_a_list_editable_save_writes_an_entry_per_changed_row_and_a_summary(
     admin_client, mock_site_context
 ):
     first = StubWidget.objects.create(name="A", colour="red")
@@ -535,30 +470,16 @@ def test_a_list_editable_save_writes_a_change_entry_per_changed_row(
     )
 
     entries = _entries_for("record.changed")
-    assert (
-        {entry.target_label for entry in entries},
-        len({entry.run_id for entry in entries}),
-        entries[0].details["fields"],
-    ) == ({"A", "C"}, 1, [{"field": "colour", "label": "Colour"}])
-
-
-def test_a_list_editable_save_writes_a_summary_sharing_the_run(
-    admin_client, mock_site_context
-):
-    first = StubWidget.objects.create(name="A", colour="red")
-    second = StubWidget.objects.create(name="B", colour="red")
-
-    admin_client.post(
-        _changelist_url(), _list_editable_payload(first, second, A="blue", B="blue")
-    )
-
-    entries = _entries_for("record.changed")
     [summary] = _summaries().values()
     assert (
+        {entry.target_label for entry in entries},
         {entry.run_id for entry in entries},
-        summary.details["counts"]["changed"],
-        summary.details["bulk_action"],
-    ) == ({summary.run_id}, 2, "record.changed")
+        entries[0].details["fields"],
+    ) == ({"A", "C"}, {summary.run_id}, [{"field": "colour", "label": "Colour"}])
+    assert (summary.details["counts"]["changed"], summary.details["bulk_action"]) == (
+        2,
+        "record.changed",
+    )
 
 
 def test_a_list_editable_save_that_changed_nothing_writes_nothing(admin_client, widget):
