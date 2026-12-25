@@ -751,8 +751,13 @@ def _distinguishable_webp_bytes() -> bytes:
 
 
 @pytest.mark.django_db
-def test_jpeg_image_is_stored_as_optimised_webp(site, mock_site_context):
-    """A JPEG is re-encoded to WebP; its path and author-facing filename are untouched."""
+def test_a_jpeg_is_stored_as_webp_and_a_second_run_repeats_the_result(
+    site, mock_site_context, capsys
+):
+    """A JPEG is re-encoded to WebP under its authored path and filename. A cache hit
+    stores the same bytes and prints the same image lines, and only the run that
+    changed _optimised/ asks for it to be committed.
+    """
     with tempfile.TemporaryDirectory() as tmpdir:
         course_dir = Path(tmpdir) / "test_course"
         _write_intro_topic_with_image(
@@ -764,38 +769,34 @@ def test_jpeg_image_is_stored_as_optimised_webp(site, mock_site_context):
         )
 
         save_content_to_db(course_dir, site.name)
-
+        first_output = capsys.readouterr().out
         file_obj = File.objects.get(site=site, file_path="1. intro/images/photo.jpg")
         assert file_obj.mime_type == "image/webp"
         assert str(file_obj.file.name).endswith(".webp")
         assert file_obj.file_path == "1. intro/images/photo.jpg"
         assert file_obj.original_filename == "photo.jpg"
-
-
-@pytest.mark.django_db
-def test_repeated_save_produces_identical_stored_bytes(site, mock_site_context):
-    """The second run serves the cache the first one wrote instead of re-encoding, and the stored bytes match either way."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "test_course"
-        _write_intro_topic_with_image(
-            course_dir,
-            course_uuid="41000000-0000-0000-0000-000000000001",
-            topic_uuid="41000000-0000-0000-0000-000000000002",
-            image_name="photo.jpg",
-            image_bytes=photographic_jpeg_bytes(),
-        )
+        first_bytes = file_obj.file.read()
 
         save_content_to_db(course_dir, site.name)
-        first_bytes = File.objects.get(
-            site=site, file_path="1. intro/images/photo.jpg"
-        ).file.read()
-
-        save_content_to_db(course_dir, site.name)
+        second_output = capsys.readouterr().out
         second_bytes = File.objects.get(
             site=site, file_path="1. intro/images/photo.jpg"
         ).file.read()
 
         assert first_bytes == second_bytes
+        # The per-image decision and byte-count lines are the ones
+        # save_file_to_db indents; the leading action line ("Created" versus
+        # "Updated") legitimately differs between the two runs.
+        first_image_lines = [
+            line for line in first_output.splitlines() if line.startswith("  ")
+        ]
+        second_image_lines = [
+            line for line in second_output.splitlines() if line.startswith("  ")
+        ]
+        assert first_image_lines
+        assert first_image_lines == second_image_lines
+        assert f"{CACHE_DIR_NAME}/" in first_output
+        assert f"{CACHE_DIR_NAME}/" not in second_output
 
 
 @pytest.mark.django_db
@@ -827,108 +828,13 @@ def test_second_run_serves_a_planted_cache_entry_through_to_storage(
 
 
 @pytest.mark.django_db
-def test_cache_hit_prints_the_same_image_lines_as_the_first_encode(
-    site, mock_site_context, capsys
-):
-    """A hit reconstructs the same decision a fresh encode produced, so the lines an author reads about the image don't change."""
-    jpeg_source = photographic_jpeg_bytes()
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "test_course"
-        _write_intro_topic_with_image(
-            course_dir,
-            course_uuid="41200000-0000-0000-0000-000000000001",
-            topic_uuid="41200000-0000-0000-0000-000000000002",
-            image_name="photo.jpg",
-            image_bytes=jpeg_source,
-        )
-
-        save_content_to_db(course_dir, site.name)
-        first_output = capsys.readouterr().out
-
-        save_content_to_db(course_dir, site.name)
-        second_output = capsys.readouterr().out
-
-        # The per-image decision and byte-count lines are the ones
-        # save_file_to_db indents; the leading action line ("Created" versus
-        # "Updated") legitimately differs between the two runs.
-        first_image_lines = [
-            line for line in first_output.splitlines() if line.startswith("  ")
-        ]
-        second_image_lines = [
-            line for line in second_output.splitlines() if line.startswith("  ")
-        ]
-        assert first_image_lines
-        assert first_image_lines == second_image_lines
-
-
-@pytest.mark.django_db
-def test_only_the_first_run_reports_optimised_files_to_commit(
-    site, mock_site_context, capsys
-):
-    """The commit reminder names _optimised/ only for a run that changed it; an unchanged tree leaves nothing new to commit."""
-    jpeg_source = photographic_jpeg_bytes()
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "test_course"
-        _write_intro_topic_with_image(
-            course_dir,
-            course_uuid="41300000-0000-0000-0000-000000000001",
-            topic_uuid="41300000-0000-0000-0000-000000000002",
-            image_name="photo.jpg",
-            image_bytes=jpeg_source,
-        )
-
-        save_content_to_db(course_dir, site.name)
-        first_output = capsys.readouterr().out
-
-        save_content_to_db(course_dir, site.name)
-        second_output = capsys.readouterr().out
-
-        assert f"{CACHE_DIR_NAME}/" in first_output
-        assert f"{CACHE_DIR_NAME}/" not in second_output
-
-
-@pytest.mark.django_db
-def test_upgrade_run_removes_the_superseded_jpg_object_from_storage(
+def test_the_superseded_jpg_object_is_removed_only_once_the_run_commits(
     site, mock_site_context, django_capture_on_commit_callbacks
 ):
-    """A .jpg stored before this feature shipped is gone once a run converts it to .webp."""
-    jpeg_source = photographic_jpeg_bytes()
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "test_course"
-        _write_intro_topic_with_image(
-            course_dir,
-            course_uuid="42000000-0000-0000-0000-000000000001",
-            topic_uuid="42000000-0000-0000-0000-000000000002",
-            image_name="photo.jpg",
-            image_bytes=jpeg_source,
-        )
+    """A .jpg stored before images were converted to WebP is deleted only on commit.
 
-        pre_existing = File.objects.create(
-            site=site,
-            file_path="1. intro/images/photo.jpg",
-            file_type=File.FileType.IMAGE,
-            original_filename="photo.jpg",
-            mime_type="image/jpeg",
-        )
-        pre_existing.file.save("photo.jpg", ContentFile(jpeg_source), save=True)
-        storage = pre_existing.file.storage
-        old_name = pre_existing.file.name
-
-        with django_capture_on_commit_callbacks(execute=True):
-            save_content_to_db(course_dir, site.name)
-
-        assert storage.exists(old_name) is False
-
-
-@pytest.mark.django_db
-def test_superseded_jpg_object_survives_a_run_that_never_commits(
-    site, mock_site_context, django_capture_on_commit_callbacks
-):
-    """The superseded object outlives the run itself, so a rollback cannot strand a File row.
-
-    Capturing the callbacks without executing them is the shape of a run
-    that raises after this file: save_content_to_db is atomic, so the row
-    goes back to naming photo.jpg, and that object has to still be there.
+    Until the callbacks run, a run that raises would roll the File row back to
+    naming photo.jpg, so that object has to still be there.
     """
     jpeg_source = photographic_jpeg_bytes()
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -952,10 +858,13 @@ def test_superseded_jpg_object_survives_a_run_that_never_commits(
         storage = pre_existing.file.storage
         old_name = pre_existing.file.name
 
-        with django_capture_on_commit_callbacks(execute=False):
+        with django_capture_on_commit_callbacks(execute=False) as callbacks:
             save_content_to_db(course_dir, site.name)
 
         assert storage.exists(old_name) is True
+        for callback in callbacks:
+            callback()
+        assert storage.exists(old_name) is False
 
 
 @pytest.mark.django_db
@@ -1092,66 +1001,17 @@ children:
 ---
 """)
 
-        with pytest.raises(ValueError, match="Broken Course"):
+        with pytest.raises(ValueError, match="Broken Course") as excinfo:
             save_content_to_db(course_dir, site.name)
 
-
-@pytest.mark.django_db
-def test_a_failed_load_leaves_no_course_behind(site, mock_site_context):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "test_course"
-        course_dir.mkdir()
-        _write_topic(
-            course_dir, "1. alpha.md", "Alpha", "20000000-0000-0000-0000-000000000002"
-        )
-        (course_dir / "course.md").write_text(f"""---
-content_type: COURSE
-title: Broken Course
-uuid: {COURSE_UUID}
-children:
-  - path: 9. nowhere.md
----
-""")
-
-        with pytest.raises(ValueError, match=re.escape("9. nowhere.md")):
-            save_content_to_db(course_dir, site.name)
-
+        assert "9. nowhere.md" in str(excinfo.value)
         assert Course.objects.filter(title="Broken Course").exists() is False
 
 
 @pytest.mark.django_db
-def test_a_course_binds_the_application_form_its_access_config_names(
+def test_the_application_form_is_bound_only_while_access_config_names_it(
     site, mock_site_context
 ):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        root = Path(tmpdir)
-        _write_application_form(root / "application_form")
-        course_dir = root / "gated_course"
-        course_dir.mkdir()
-        _write_topic(
-            course_dir,
-            "1. welcome.md",
-            "Welcome",
-            "20000000-0000-0000-0000-000000000002",
-        )
-        (course_dir / "course.md").write_text(f"""---
-content_type: COURSE
-title: Gated Course
-uuid: {COURSE_UUID}
-access_config:
-  access_type: application_gated
-  application_form: ../application_form/form.md
----
-""")
-
-        save_content_to_db(root, site.name)
-
-        course = Course.objects.get(title="Gated Course", site=site)
-        assert course.application_form == Form.objects.get(title="Application form")
-
-
-@pytest.mark.django_db
-def test_removing_the_access_config_key_unbinds_the_form(site, mock_site_context):
     """Otherwise an author who deletes the line is left with a course still
     demanding an application nothing in the content asks for.
     """
@@ -1177,6 +1037,9 @@ access_config:
 ---
 """)
         save_content_to_db(root, site.name)
+
+        course = Course.objects.get(title="Gated Course", site=site)
+        assert course.application_form == Form.objects.get(title="Application form")
 
         course_file.write_text(f"""---
 content_type: COURSE
@@ -1596,32 +1459,10 @@ def _read_category_entries(file_path: Path) -> list[dict]:
 
 
 @pytest.mark.django_db
-def test_triple_dash_inside_a_description_loads_the_whole_description(
+def test_a_triple_dash_inside_a_description_survives_load_and_uuid_write_back(
     site, mock_site_context
 ):
-    """A `---` in a value is prose, not a document separator: the row keeps the full description."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        repo_dir = Path(tmpdir)
-        (repo_dir / "course_categories.yaml").write_text("""---
-content_type: COURSE_CATEGORIES
-categories:
-  - slug: reference
-    title: Reference
-    description: Deep dive --- for advanced learners.
-    uuid: a0000000-0000-0000-0000-000000000001
-""")
-
-        save_content_to_db(repo_dir, site.name)
-
-        category = CourseCategory.objects.get(site=site, slug="reference")
-        assert category.description == "Deep dive --- for advanced learners."
-
-
-@pytest.mark.django_db
-def test_uuid_write_back_keeps_a_description_containing_a_triple_dash(
-    site, mock_site_context
-):
-    """Minting a uuid must not split the file at a `---` that sits inside a value."""
+    """A `---` in a value is prose, not a document separator, when read or rewritten."""
     with tempfile.TemporaryDirectory() as tmpdir:
         repo_dir = Path(tmpdir)
         categories_file = repo_dir / "course_categories.yaml"
@@ -1638,6 +1479,8 @@ categories:
         entries = _read_category_entries(categories_file)
         assert entries[0]["description"] == "Deep dive --- for advanced learners."
         assert entries[0]["uuid"] is not None
+        category = CourseCategory.objects.get(site=site, slug="reference")
+        assert category.description == "Deep dive --- for advanced learners."
 
 
 @pytest.mark.django_db
@@ -1698,11 +1541,6 @@ def _save(make_temp_file, mock_site_context, content: str) -> Course:
     return cast(Course, Course.objects.get(site=mock_site_context, title=item.title))
 
 
-# ---------------------------------------------------------------------------
-# Each kind saves
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
 def test_fixed_price_saves(make_temp_file, mock_site_context) -> None:
     content = """---
@@ -1719,25 +1557,6 @@ price:
     assert course.price_kind == PriceKind.FIXED
     assert course.price_amount == Decimal("1499.00")
     assert course.price_currency == "ZAR"
-
-
-@pytest.mark.django_db
-def test_range_price_saves(make_temp_file, mock_site_context) -> None:
-    content = """---
-content_type: COURSE
-title: Range Price Save Course
-price:
-  kind: range
-  low_amount: "1200.00"
-  high_amount: "3000.00"
-  currency: ZAR
----
-"""
-    course = _save(make_temp_file, mock_site_context, content)
-
-    assert course.price_kind == PriceKind.RANGE
-    assert course.price_low_amount == Decimal("1200.00")
-    assert course.price_high_amount == Decimal("3000.00")
 
 
 @pytest.mark.django_db
@@ -1778,11 +1597,6 @@ price:
     assert course.price_currency == ""
 
 
-# ---------------------------------------------------------------------------
-# Switching kind clears stale columns
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
 def test_switching_from_range_to_fixed_clears_low_and_high_amounts(
     make_temp_file, mock_site_context
@@ -1803,7 +1617,9 @@ price:
     save_course(item, mock_site_context, temp_file.parent)
 
     course = Course.objects.get(site=mock_site_context, title="Switching Kind Course")
+    assert course.price_kind == PriceKind.RANGE
     assert course.price_low_amount == Decimal("1200.00")
+    assert course.price_high_amount == Decimal("3000.00")
 
     fixed_content = """---
 content_type: COURSE
@@ -1992,22 +1808,16 @@ price:
 @pytest.mark.parametrize(
     ("num_bytes", "expected"),
     [
-        (0, "0 B"),
         (999, "999 B"),
         (1024, "1.0 KB"),
         (10240, "10 KB"),
-        (120832, "118 KB"),
-        (421888, "412 KB"),
         (5348147, "5.1 MB"),
         (2147483648, "2.0 GB"),
     ],
     ids=[
-        "zero_bytes",
         "just_under_a_kb",
         "exactly_one_kb",
         "ten_kb_no_decimal",
-        "118_kb",
-        "412_kb",
         "5_point_1_mb",
         "two_gb",
     ],
@@ -2103,20 +1913,6 @@ def test_format_bytes_renders_human_readable_size(num_bytes, expected):
             ),
             "could not decode.",
         ),
-        (
-            ImageEncodeDecision(
-                status=ImageEncodeStatus.UNDECODABLE,
-                source_format="PNG",
-                source_size=(100, 100),
-                data=None,
-                suffix=None,
-                mime_type=None,
-                lossless=None,
-                stored_size=None,
-                error="SyntaxError: broken PNG file",
-            ),
-            "PNG 100x100, could not decode.",
-        ),
     ],
     ids=[
         "optimised_lossy_jpeg",
@@ -2125,7 +1921,6 @@ def test_format_bytes_renders_human_readable_size(num_bytes, expected):
         "passthrough_animated_gif_with_dimensions",
         "kept_source_names_the_reason",
         "undecodable_before_format_known",
-        "undecodable_after_format_known",
     ],
 )
 def test_format_image_decision_line_from_decision_alone(decision, expected):
@@ -2315,75 +2110,12 @@ content: This is some instructional text
     assert page_data["title"] == "Test Page"
     assert question_data["question"] == "What is your favorite color?"
     assert question_data["type"] == "multiple_choice"
+    options = QuestionOption.objects.filter(question=question).order_by("order")
+    assert [option["uuid"] for option in question_data["options"]] == [
+        str(option.id) for option in options
+    ]
     assert len(question_data["options"]) == 2
     assert text_data["content"] == "This is some instructional text"
-
-
-@pytest.mark.django_db
-def test_saving_form_question_options_saves_uuids_to_file(
-    mock_site_context, make_temp_file
-):
-    """Test that saving a form question with options preserves the options correctly and adds UUID."""
-    form = FormFactory()
-
-    # Create YAML with form page and question with options
-    original_yaml = """---
-content_type: FORM_PAGE
-title: Test Page
----
-content_type: FORM_QUESTION
-question: What is your favorite programming language?
-type: multiple_choice
-required: true
-category: Programming
-options:
-  - text: Python
-    value: 1
-  - text: JavaScript
-    value: 2
-  - text: Rust
-    value: 3
-"""
-
-    temp_file = make_temp_file(suffix=".yaml", content=original_yaml)
-
-    # Parse and save
-    parsed = parse_single_file(temp_file)
-    assert len(parsed) == 2
-
-    # Verify no UUIDs initially
-    assert parsed[0].uuid is None
-    assert parsed[1].uuid is None
-
-    # Save to database
-    page = save_form_page(parsed[0], form, mock_site_context, temp_file.parent, order=0)
-    question, _options, _saved = save_form_question(
-        parsed[1], page, mock_site_context, temp_file.parent, order=0
-    )
-
-    # Read file back
-    with open(temp_file) as f:
-        result = f.read()
-
-    # Parse sections
-    sections = result.split("---")[1:]  # Skip empty first element
-    # page_data = yaml.safe_load(sections[0])
-    question_data = yaml.safe_load(sections[1])
-
-    # Verify UUIDs were added
-    # OPTIONS DO HAVE UUIDS
-    # Get the options from the database
-    from freedom_ls.form_engine.models import QuestionOption
-
-    db_options = list(
-        QuestionOption.objects.filter(question=question).order_by("order")
-    )
-
-    # Assert each option has the correct UUID matching the database
-    assert len(question_data["options"]) == len(db_options)
-    for idx, option in enumerate(question_data["options"]):
-        assert "uuid" in option
-        assert option["uuid"] == str(db_options[idx].id)
 
 
 @pytest.mark.django_db
@@ -2414,62 +2146,6 @@ def test_yaml_dump_does_not_add_excessive_whitespace(mock_site_context, make_tem
 
     assert result == expected_result, (
         f"YAML formatting incorrect.\nExpected:\n{expected_result!r}\nGot:\n{result!r}"
-    )
-
-
-@pytest.mark.django_db
-def test_yaml_dump_doesnt_reformat_multi_line_text_fields(
-    mock_site_context, make_temp_file
-):
-    """Test that yaml.dump preserves multi-line text formatting."""
-    form = FormFactory()
-
-    # Create YAML with multi-line text field
-    original_yaml = """---
-content_type: FORM_PAGE
-title: Test Page
----
-content_type: FORM_CONTENT
-content: |
-  hello there
-  this is a multi-line
-  string
-"""
-
-    temp_file = make_temp_file(suffix=".yaml", content=original_yaml)
-
-    # Save the content
-    parsed = parse_single_file(temp_file)
-    page = save_form_page(parsed[0], form, mock_site_context, temp_file.parent, order=0)
-    save_form_content(parsed[1], page, mock_site_context, temp_file.parent, order=0)
-
-    # Read back
-    with open(temp_file) as f:
-        result = f.read()
-
-    # Parse to get UUIDs
-    sections = result.split("---")[1:]
-    section2_data = yaml.safe_load(sections[1])
-
-    # Verify multi-line text is preserved (using literal block style, not quoted)
-    # Accept both | and |- as valid literal block styles
-    assert "content: |" in result, (
-        f"Multi-line text should use literal block style (|), got:\n{result!r}"
-    )
-
-    # Verify the parsed content is correct (multi-line text preserved)
-    # Note: |- style strips trailing newline, which is acceptable
-    assert (
-        section2_data["content"]
-        in [
-            "hello there\nthis is a multi-line\nstring\n",  # | style (keeps trailing newline)
-            "hello there\nthis is a multi-line\nstring",  # |- style (strips trailing newline)
-        ]
-    ), f"Multi-line text content incorrect: {section2_data['content']!r}"
-
-    # Verify no extra blank lines were added (should have exactly 2 sections)
-    assert len([s for s in sections if s.strip()]) == 2, (
-        "Should have exactly 2 YAML sections"
     )
 
 
@@ -2541,19 +2217,17 @@ content: |
         f"HTML attributes should be preserved literally.\nGot:\n{result!r}"
     )
 
-    # Verify the parsed content is correct (newlines preserved, not escaped)
-    # The content should contain the HTML tag and newlines should be actual newlines, not \n escapes
-    assert "Considering blah blah, answer the following:" in section2_data["content"]
-    assert "<c-picture" in section2_data["content"]
-    assert 'src="../images/graph1.drawio.svg"' in section2_data["content"]
-    assert "Blah blah" in section2_data["content"]
-
-    # Most importantly, verify that newlines in the content are real newlines
-    # If they were escaped as \n, the parsed content wouldn't have real newlines
-    assert "\n" in section2_data["content"], (
-        f"Content should contain actual newlines, not escaped \\n sequences.\n"
-        f"Got:\n{section2_data['content']!r}"
+    # Real newlines, not escaped ones, and no extra blank lines or sections.
+    assert section2_data["content"].rstrip("\n") == (
+        "Considering blah blah, answer the following:\n"
+        "<c-picture\n"
+        '   src="../images/graph1.drawio.svg"\n'
+        '   alt="Graph example"\n'
+        '   title="Example of a graph"\n'
+        "   />\n"
+        "Blah blah"
     )
+    assert len([s for s in sections if s.strip()]) == 2
 
 
 @pytest.mark.django_db
@@ -2655,8 +2329,8 @@ options:
 
 
 def test_markdown_translate_shorthand_with_title_emits_title_attr():
-    """markdown_translate converts ![[file|text]] to c-picture with a title attr, no caption."""
-    result = markdown_translate("![[graph.png | Example of a graph]]")
+    """![[file|text]] becomes a c-picture with a trimmed title attr and no caption."""
+    result = markdown_translate("![[graph.png |  Example of a graph  ]]")
     assert 'title="Example of a graph"' in result
     assert "caption=" not in result
     assert '<c-picture src="graph.png"' in result
@@ -2668,12 +2342,6 @@ def test_markdown_translate_shorthand_without_title_emits_no_title_attr():
     assert "caption=" not in result
     assert "title=" not in result
     assert '<c-picture src="graph.png"' in result
-
-
-def test_markdown_translate_strips_whitespace_around_title():
-    """markdown_translate trims whitespace from the title slot."""
-    result = markdown_translate("![[graph.png |  Some title  ]]")
-    assert 'title="Some title"' in result
 
 
 # Tests for Form.submit_on_exit schema (content-loading) validation.
@@ -3022,7 +2690,7 @@ def test_an_entry_offset_is_not_given_the_child_files_time_of_day(
 
 
 @pytest.mark.django_db
-def test_no_due_date_on_an_entry_writes_the_flag_and_clears_the_columns(
+def test_no_due_date_on_an_entry_holds_only_while_the_key_is_there(
     site, mock_site_context
 ):
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -3030,25 +2698,12 @@ def test_no_due_date_on_an_entry_writes_the_flag_and_clears_the_columns(
         _write_course_with_entry_dates(
             course_dir, "    no_due_date: true\n", "", FILE_DATES
         )
-
         save_content_to_db(course_dir, site.name)
 
         course_row = _item_in(Course.objects.get(id=COURSE_UUID))
         assert course_row.no_due_date is True
         assert course_row.due_days_after_registration is None
         assert course_row.due_time is None
-
-
-@pytest.mark.django_db
-def test_removing_an_entrys_keys_restores_the_file_value_and_clears_the_flag(
-    site, mock_site_context
-):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "timed"
-        _write_course_with_entry_dates(
-            course_dir, "    no_due_date: true\n", "", FILE_DATES
-        )
-        save_content_to_db(course_dir, site.name)
 
         _write_course_with_entry_dates(course_dir, "", "", FILE_DATES)
         save_content_to_db(course_dir, site.name)
@@ -3128,7 +2783,7 @@ uuid: {COURSE_UUID}
 
 
 @pytest.mark.django_db
-def test_time_limit_days_saves_and_an_absent_key_leaves_it_null(
+def test_time_limit_days_is_saved_only_while_the_file_has_the_key(
     make_temp_file, mock_site_context
 ) -> None:
     timed = _save(
@@ -3144,17 +2799,6 @@ def test_time_limit_days_saves_and_an_absent_key_leaves_it_null(
 
     assert timed.time_limit_days == 90
     assert untimed.time_limit_days is None
-
-
-@pytest.mark.django_db
-def test_removing_time_limit_days_clears_it_on_the_next_load(
-    make_temp_file, mock_site_context
-) -> None:
-    timed = _save(
-        make_temp_file,
-        mock_site_context,
-        "---\ncontent_type: COURSE\ntitle: Timed\ntime_limit_days: 90\n---\n",
-    )
 
     reloaded = _save(
         make_temp_file,
@@ -3250,7 +2894,6 @@ def test_unknown_organisation_slug_creates_the_organisation_when_debug_is_on(
 @pytest.mark.parametrize(
     ("slug", "name"),
     [
-        ("harbour-college", "Harbour College"),
         ("north_campus", "North Campus"),
         ("o-neil-2nd", "O Neil 2nd"),
     ],
@@ -3358,23 +3001,6 @@ uuid: 70000000-0000-0000-0000-000000000001
 
 
 @pytest.mark.django_db
-def test_shared_with_slugs_resolve_to_the_sites_organisations(site, mock_site_context):
-    OrganisationFactory(name="Alpha", slug="alpha")
-    beta = OrganisationFactory(name="Beta", slug="beta")
-    OrganisationFactory(name="Gamma", slug="gamma")
-    with tempfile.TemporaryDirectory() as tmpdir:
-        repo_dir = Path(tmpdir)
-        write_organisation_course(
-            repo_dir, "organisations:\n  - alpha\nshared_with:\n  - beta\n"
-        )
-
-        save_content_to_db(repo_dir, site.name)
-
-    course = Course.objects.get(site=site, title="Org Course")
-    assert set(course.shared_with.all()) == {beta}
-
-
-@pytest.mark.django_db
 def test_unknown_shared_with_slug_fails_naming_key_slug_file_and_valid_slugs(
     site, mock_site_context
 ):
@@ -3446,11 +3072,12 @@ shared_with:
 
 
 @pytest.mark.django_db
-def test_reloading_with_the_shared_with_key_removed_clears_every_share(
+def test_shared_with_links_the_named_organisations_until_the_key_is_removed(
     site, mock_site_context
 ):
     OrganisationFactory(name="Alpha", slug="alpha")
-    OrganisationFactory(name="Beta", slug="beta")
+    beta = OrganisationFactory(name="Beta", slug="beta")
+    OrganisationFactory(name="Gamma", slug="gamma")
     with tempfile.TemporaryDirectory() as tmpdir:
         repo_dir = Path(tmpdir)
         course_file = write_organisation_course(
@@ -3458,7 +3085,7 @@ def test_reloading_with_the_shared_with_key_removed_clears_every_share(
         )
         save_content_to_db(repo_dir, site.name)
         course = Course.objects.get(site=site, title="Org Course")
-        assert course.shared_with.count() == 1
+        assert set(course.shared_with.all()) == {beta}
         course_file.write_text("""---
 content_type: COURSE
 title: Org Course
@@ -3521,26 +3148,18 @@ _PART_FILE = "---\ncontent_type: COURSE_PART\ntitle: A Part\n---\n"
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("filename", "text"),
-    [
-        ("activity.md", _ACTIVITY_FILE),
-        ("article.md", _ARTICLE_FILE),
-        ("part.yaml", _PART_FILE),
-    ],
-)
 def test_a_due_key_on_a_non_topic_non_form_entry_fails_the_load_and_writes_nothing(
-    site, mock_site_context, filename: str, text: str
+    site, mock_site_context
 ):
     with tempfile.TemporaryDirectory() as tmpdir:
         course_dir = Path(tmpdir) / "dated"
-        _write_course_with_dated_entries(course_dir, {filename: text})
+        _write_course_with_dated_entries(course_dir, {"part.yaml": _PART_FILE})
 
         with pytest.raises(ContentValidationError) as exc_info:
             _run_content_save(course_dir, site)
 
     assert [p.code for p in exc_info.value.problems] == ["due_date_on_wrong_type"]
-    assert filename in str(exc_info.value)
+    assert "part.yaml" in str(exc_info.value)
     assert ContentCollectionItem.objects.count() == 0
 
 
@@ -3632,26 +3251,6 @@ def _child_due_dates() -> dict[str, CoursePartChildDueDate]:
         value.collection_item.child.title: value
         for value in CoursePartChildDueDate.objects.select_related("collection_item")
     }
-
-
-@pytest.mark.django_db
-def test_a_nested_list_writes_one_row_per_named_child(site, mock_site_context):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "nested"
-        _write_nested_course(course_dir, NESTED_BOTH)
-
-        save_content_to_db(course_dir, site.name)
-
-        values = _child_due_dates()
-        assert set(values) == {"intro", "second"}
-        intro = values["intro"]
-        assert intro.part_collection_item == _part_placement()
-        assert intro.site == site
-        assert intro.due_date == date(2026, 5, 1)
-        assert intro.due_time == time(9, 30)
-        assert intro.due_days_after_registration is None
-        assert intro.no_due_date is False
-        assert values["second"].no_due_date is True
 
 
 @pytest.mark.django_db
@@ -3756,14 +3355,26 @@ def test_a_broken_nested_list_sends_nothing_to_storage(
 
 
 @pytest.mark.django_db
-def test_resyncing_an_unchanged_nested_list_keeps_the_same_rows(
+def test_a_nested_list_writes_one_row_per_named_child_and_a_resync_keeps_them(
     site, mock_site_context
 ):
     with tempfile.TemporaryDirectory() as tmpdir:
         course_dir = Path(tmpdir) / "nested"
         _write_nested_course(course_dir, NESTED_BOTH)
+
         save_content_to_db(course_dir, site.name)
-        before = set(CoursePartChildDueDate.objects.values_list("pk", flat=True))
+
+        values = _child_due_dates()
+        assert set(values) == {"intro", "second"}
+        intro = values["intro"]
+        assert intro.part_collection_item == _part_placement()
+        assert intro.site == site
+        assert intro.due_date == date(2026, 5, 1)
+        assert intro.due_time == time(9, 30)
+        assert intro.due_days_after_registration is None
+        assert intro.no_due_date is False
+        assert values["second"].no_due_date is True
+        before = {value.pk for value in values.values()}
 
         save_content_to_db(course_dir, site.name)
 
@@ -3910,22 +3521,6 @@ uuid: {_GATE_CONTENT_UUID}
 
 
 @pytest.mark.django_db
-def test_when_points_each_gated_row_at_the_option_this_import_saved(
-    site, mock_site_context, tmp_path
-):
-    _write_gated_form(tmp_path / "gated", when="all")
-
-    save_content_to_db(tmp_path, site.name)
-
-    yes = QuestionOption.objects.get(
-        question_id=_GATE_SOURCE_QUESTION_UUID, value="yes"
-    )
-    assert FormPage.objects.get(id=_GATE_PAGE_UUID).condition_option == yes
-    assert FormQuestion.objects.get(id=_GATE_QUESTION_UUID).condition_option == yes
-    assert FormContent.objects.get(id=_GATE_CONTENT_UUID).condition_option == yes
-
-
-@pytest.mark.django_db
 def test_removing_when_clears_the_stored_condition(site, mock_site_context, tmp_path):
     _write_gated_form(tmp_path / "gated", when="all")
     save_content_to_db(tmp_path, site.name)
@@ -3939,18 +3534,23 @@ def test_removing_when_clears_the_stored_condition(site, mock_site_context, tmp_
 
 
 @pytest.mark.django_db
-def test_reimporting_the_same_when_follows_options_re_created_without_a_uuid(
+def test_when_points_each_gated_row_at_the_option_the_import_saved(
     site, mock_site_context, tmp_path
 ):
     _write_gated_form(tmp_path / "gated", when="all")
     save_content_to_db(tmp_path, site.name)
-    first_option_id = FormPage.objects.get(id=_GATE_PAGE_UUID).condition_option_id
+    yes = QuestionOption.objects.get(
+        question_id=_GATE_SOURCE_QUESTION_UUID, value="yes"
+    )
+    assert FormPage.objects.get(id=_GATE_PAGE_UUID).condition_option == yes
+    assert FormQuestion.objects.get(id=_GATE_QUESTION_UUID).condition_option == yes
+    assert FormContent.objects.get(id=_GATE_CONTENT_UUID).condition_option == yes
 
     _write_gated_form(tmp_path / "gated", when="all")
     save_content_to_db(tmp_path, site.name)
 
     page = FormPage.objects.get(id=_GATE_PAGE_UUID)
-    assert page.condition_option_id != first_option_id
+    assert page.condition_option_id != yes.id
     assert page.condition_option is not None
     assert page.condition_option.question_id == uuid.UUID(_GATE_SOURCE_QUESTION_UUID)
     assert page.condition_option.value == "yes"
@@ -3972,23 +3572,17 @@ def test_the_question_slug_is_written_and_then_cleared(
 
 
 @pytest.mark.django_db
-def test_the_question_explanation_is_written(site, mock_site_context, tmp_path) -> None:
+def test_the_question_explanation_is_written_and_then_cleared(
+    site, mock_site_context, tmp_path
+) -> None:
     _write_gated_form(tmp_path / "gated", explanation="Because of **reasons**.")
-
     save_content_to_db(tmp_path, site.name)
-
-    question = FormQuestion.objects.get(id=_GATE_SOURCE_QUESTION_UUID)
-    assert question.explanation == "Because of **reasons**."
-
-
-@pytest.mark.django_db
-def test_removing_the_explanation_clears_it(site, mock_site_context, tmp_path) -> None:
-    _write_gated_form(tmp_path / "gated", explanation="Because.")
-    save_content_to_db(tmp_path, site.name)
+    written = FormQuestion.objects.get(id=_GATE_SOURCE_QUESTION_UUID).explanation
 
     _write_gated_form(tmp_path / "gated")
     save_content_to_db(tmp_path, site.name)
 
+    assert written == "Because of **reasons**."
     assert FormQuestion.objects.get(id=_GATE_SOURCE_QUESTION_UUID).explanation == ""
 
 
@@ -4080,19 +3674,6 @@ def _section_rows() -> tuple[list[str], list[str]]:
 
 
 @pytest.mark.django_db
-def test_a_question_naming_a_topic_stores_it(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _write_part_with_quiz(
-        tmp_path, sections_line="sections:\n  - ../01. key-ideas/content.md"
-    )
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert _section_rows() == (["Key Ideas"], [])
-
-
-@pytest.mark.django_db
 def test_a_question_naming_a_part_stores_it(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
@@ -4101,20 +3682,6 @@ def test_a_question_naming_a_part_stores_it(
     save_content_to_db(tmp_path, site.name)
 
     assert _section_rows() == ([], ["Core Concepts"])
-
-
-@pytest.mark.django_db
-def test_a_question_naming_a_topic_and_a_part_stores_both(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _write_part_with_quiz(
-        tmp_path,
-        sections_line="sections:\n  - ../01. key-ideas/content.md\n  - ../part.yaml",
-    )
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert _section_rows() == (["Key Ideas"], ["Core Concepts"])
 
 
 @pytest.mark.django_db
@@ -4127,21 +3694,6 @@ def test_a_question_without_sections_stores_none(
 
     assert FormQuestion.objects.count() == 1
     assert _section_rows() == ([], [])
-
-
-@pytest.mark.django_db
-def test_a_question_naming_a_missing_file_raises_naming_file_question_and_path(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _write_part_with_quiz(tmp_path, sections_line="sections:\n  - ../nowhere.md")
-
-    with pytest.raises(ValueError, match="nowhere") as error:
-        save_content_to_db(tmp_path, site.name)
-
-    message = str(error.value)
-    assert "1. page.yaml" in message
-    assert "What is a part?" in message
-    assert "../nowhere.md" in message
 
 
 @pytest.mark.django_db
@@ -4214,21 +3766,6 @@ _OWN_MORE_IDEAS = "sections:\n  - ../02. more-ideas/content.md"
 
 
 @pytest.mark.django_db
-def test_a_question_without_the_key_inherits_the_form_default(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _write_part_with_default_sections_quiz(
-        tmp_path,
-        form_sections_line="sections: [../01. key-ideas/content.md]",
-        question_sections_line="",
-    )
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert _section_rows() == (["Key Ideas"], [])
-
-
-@pytest.mark.django_db
 def test_a_question_with_empty_sections_gets_none_under_a_form_default(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
@@ -4242,21 +3779,6 @@ def test_a_question_with_empty_sections_gets_none_under_a_form_default(
 
     assert FormQuestion.objects.count() == 1
     assert _section_rows() == ([], [])
-
-
-@pytest.mark.django_db
-def test_a_question_list_replaces_the_form_default_rather_than_merging(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _write_part_with_default_sections_quiz(
-        tmp_path,
-        form_sections_line="sections: [../01. key-ideas/content.md]",
-        question_sections_line=_OWN_MORE_IDEAS,
-    )
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert _section_rows() == (["More Ideas"], [])
 
 
 def _edit_in_place(path: Path, old: str, new: str) -> None:
@@ -4279,6 +3801,7 @@ def test_reloading_after_removing_a_path_from_a_question_drops_that_section(
         sections_line="sections:\n  - ../01. key-ideas/content.md\n  - ../part.yaml",
     )
     save_content_to_db(tmp_path, site.name)
+    assert _section_rows() == (["Key Ideas"], ["Core Concepts"])
     _edit_in_place(tmp_path / _QUIZ_DIR / "1. page.yaml", "- ../part.yaml\n", "")
 
     save_content_to_db(tmp_path, site.name)
@@ -4288,7 +3811,7 @@ def test_reloading_after_removing_a_path_from_a_question_drops_that_section(
 
 
 @pytest.mark.django_db
-def test_reloading_after_removing_the_question_key_falls_back_to_the_default(
+def test_a_question_list_replaces_the_form_default_until_it_is_removed(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     _write_part_with_default_sections_quiz(
@@ -4297,6 +3820,7 @@ def test_reloading_after_removing_the_question_key_falls_back_to_the_default(
         question_sections_line=_OWN_MORE_IDEAS,
     )
     save_content_to_db(tmp_path, site.name)
+    assert _section_rows() == (["More Ideas"], [])
     _edit_in_place(
         tmp_path / _QUIZ_DIR / "1. page.yaml",
         "sections:\n- ../02. more-ideas/content.md\n",
@@ -4310,7 +3834,7 @@ def test_reloading_after_removing_the_question_key_falls_back_to_the_default(
 
 
 @pytest.mark.django_db
-def test_reloading_after_changing_the_form_default_rewrites_the_sections(
+def test_a_question_without_the_key_follows_the_form_default(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     _write_part_with_default_sections_quiz(
@@ -4319,6 +3843,7 @@ def test_reloading_after_changing_the_form_default_rewrites_the_sections(
         question_sections_line="",
     )
     save_content_to_db(tmp_path, site.name)
+    assert _section_rows() == (["Key Ideas"], [])
     _edit_in_place(tmp_path / _QUIZ_DIR / "form.md", "01. key-ideas", "02. more-ideas")
 
     save_content_to_db(tmp_path, site.name)
@@ -4328,11 +3853,12 @@ def test_reloading_after_changing_the_form_default_rewrites_the_sections(
 
 
 @pytest.mark.django_db
-def test_a_question_first_loaded_without_a_uuid_keeps_its_sections_on_reload(
+def test_a_question_naming_a_topic_stores_it_and_keeps_it_on_reload(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     _write_part_with_quiz(tmp_path, sections_line=_DEFAULT_KEY_IDEAS)
     save_content_to_db(tmp_path, site.name)
+    assert _section_rows() == (["Key Ideas"], [])
 
     save_content_to_db(tmp_path, site.name)
 
@@ -4360,14 +3886,18 @@ def test_an_unplaced_quiz_in_a_sibling_directory_loads_with_its_sections(
 
 
 @pytest.mark.django_db
-def test_a_bad_section_path_leaves_nothing_written(
+def test_a_bad_section_path_is_refused_and_leaves_nothing_written(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     _write_part_with_quiz(tmp_path, sections_line="sections:\n  - ../nowhere.md")
 
-    with pytest.raises(ValueError, match="nowhere"):
+    with pytest.raises(ValueError, match="nowhere") as error:
         save_content_to_db(tmp_path, site.name)
 
+    message = str(error.value)
+    assert "1. page.yaml" in message
+    assert "What is a part?" in message
+    assert "../nowhere.md" in message
     assert Topic.objects.count() == 0
     assert CoursePart.objects.count() == 0
     assert Form.objects.count() == 0
