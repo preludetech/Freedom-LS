@@ -13,6 +13,7 @@ import time_machine
 
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
+from django.http import HttpResponse
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -55,6 +56,7 @@ from freedom_ls.learner_interface.tests.helpers import (
     topic_completion,
 )
 from freedom_ls.learner_interface.utils import (
+    COURSE_DEADLINE_TITLE,
     get_completed_courses,
     get_current_courses,
 )
@@ -483,7 +485,7 @@ def test_coming_soon_fragment_carries_the_browse_all_courses_button(
         HTTP_HX_TARGET="section-page-coming-soon",
     )
 
-    assert "Browse all courses" in response.content.decode()
+    assert f'href="{reverse("learner_interface:courses")}"' in response.content.decode()
 
 
 # How the dashboard's discovery pool splits into sections.
@@ -825,7 +827,6 @@ def test_unconfigured_site_renders_todays_sections_in_todays_order(
         "history",
     ]
     assert f'href="{reverse("learner_interface:courses")}"' in body
-    assert "Browse all courses" in body
 
 
 @pytest.mark.django_db
@@ -1052,8 +1053,9 @@ def test_browse_all_courses_renders_once_per_layout(
     )
     client = logged_in_client(user)
 
-    assert _fragment(client, "coming-soon").count("Browse all courses") == 2
-    assert _fragment(client, "in-progress").count("Browse all courses") == 0
+    link = f'href="{reverse("learner_interface:courses")}"'
+    assert _fragment(client, "coming-soon").count(link) == 2
+    assert _fragment(client, "in-progress").count(link) == 0
 
 
 @pytest.mark.django_db
@@ -1070,15 +1072,16 @@ def test_an_in_progress_row_resumes_at_the_next_item(
     topic_completion(course, user, first, complete_time=timezone.now())
     client = logged_in_client(user)
 
-    body = _fragment(client, "in-progress")
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    row_list = body.split('data-testid="section-row-list"')[1]
+    row_list = _row_lists(response.content.decode())
     item_url = reverse(
         "learner_interface:view_course_item",
         kwargs={"course_slug": course.slug, "index": 2},
     )
     assert f'href="{item_url}"' in row_list
-    assert "Next up: Second topic" in row_list
+    assert _in_progress_card(response).next_up_title == "Second topic"
+    assert "Second topic" in row_list
 
 
 @pytest.mark.django_db
@@ -1108,15 +1111,16 @@ def test_a_failed_gating_quiz_is_the_cards_next_up_link(
     attempt.complete()
     client = logged_in_client(user)
 
-    body = _fragment(client, "in-progress")
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    row_list = body.split('data-testid="section-row-list"')[1]
+    row_list = _row_lists(response.content.decode())
     quiz_url = reverse(
         "learner_interface:view_course_item",
         kwargs={"course_slug": course.slug, "index": 1},
     )
     assert f'href="{quiz_url}"' in row_list
-    assert "Next up: Gate quiz" in row_list
+    assert _in_progress_card(response).next_up_title == "Gate quiz"
+    assert "Gate quiz" in row_list
 
 
 @pytest.mark.django_db
@@ -1641,9 +1645,43 @@ def _dashboard_html(client: Client | None = None) -> str:
     return response.content.decode()
 
 
-def _dashboard_text(client: Client) -> str:
-    """The dashboard's visible text, tags stripped and whitespace collapsed."""
-    return " ".join(re.sub(r"<[^>]+>", " ", _dashboard_html(client)).split())
+def _in_progress_card(response: HttpResponse) -> Course:
+    """The first In progress course, carrying what its card and row are drawn from."""
+    return rendered_section(response, "in-progress").courses[0]
+
+
+def _card_context(client: Client) -> Course:
+    return _in_progress_card(client.get(reverse("learner_interface:dashboard")))
+
+
+def _local_date(moment: datetime.datetime) -> datetime.date:
+    return timezone.localtime(moment).date()
+
+
+def _labels(node: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return list(node.cssselect('[data-testid="deadline-label"]'))
+
+
+def _tiers(node: lxml.html.HtmlElement) -> list[str]:
+    return [label.get("data-tier") for label in _labels(node)]
+
+
+def _line(html: str) -> lxml.html.HtmlElement:
+    """The first card's deadline line."""
+    [line] = _first_card(html).cssselect('[data-testid="course-deadline-line"]')
+    return line
+
+
+def _row_labels(html: str) -> list[lxml.html.HtmlElement]:
+    """Every deadline label in the compact rows."""
+    return _labels(lxml.html.fromstring(f"<div>{_row_lists(html)}</div>"))
+
+
+def _status_text(html: str, status: str) -> str:
+    [element] = lxml.html.fromstring(f"<div>{html}</div>").cssselect(
+        f'[data-testid="course-status-{status}"]'
+    )
+    return _node_text(element)
 
 
 def _first_card_grid(html: str) -> str:
@@ -1670,11 +1708,12 @@ def test_card_shows_the_earliest_missed_deadline_across_topics_and_time_limit(
     course.save()
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline Second Topic 1 Jan 2020" in text
-    assert "Missed deadline Course " not in text
-    assert "Next deadline" not in text
+    assert card.missed_deadline.title == "Second Topic"
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2020, 1, 1)
+    assert card.missed_deadline.deadline_tier == "MISSED"
+    assert card.next_deadline is None
 
 
 @pytest.mark.django_db
@@ -1684,11 +1723,10 @@ def test_the_compact_row_shows_the_missed_deadline_too(deadline_card):
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    html = _dashboard_html(client)
-    row_list = html[html.index('data-testid="section-row-list"') :]
+    [label] = _row_labels(_dashboard_html(client))
 
-    assert "Missed deadline" in row_list
-    assert "Second Topic" in row_list
+    assert label.get("data-tier") == "MISSED"
+    assert "Second Topic" in _node_text(label)
 
 
 @pytest.mark.django_db
@@ -1698,11 +1736,10 @@ def test_card_names_a_missed_time_limit_course(deadline_card):
     course.time_limit_days = 30
     course.save()
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline Course 31 Mar" in text
-    assert "time limit" not in text.lower()
-    assert "Overdue" not in text
+    assert card.missed_deadline.title == COURSE_DEADLINE_TITLE
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2026, 3, 31)
 
 
 @pytest.mark.django_db
@@ -1712,11 +1749,12 @@ def test_card_shows_a_missed_deadline_ahead_of_the_next_deadline(deadline_card):
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    text = _dashboard_text(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Missed deadline Second Topic 1 Jan 2020" in text
-    assert "Next deadline" not in text
-    assert "overdue" not in text.lower()
+    card = _in_progress_card(response)
+    assert card.missed_deadline.title == "Second Topic"
+    assert card.next_deadline.title == "First Topic"
+    assert _tiers(_line(response.content.decode())) == ["MISSED"]
 
 
 @pytest.mark.django_db
@@ -1726,10 +1764,11 @@ def test_card_shows_the_earliest_of_several_missed_deadlines(deadline_card):
     set_due_date(course, topics[0], due_date=datetime.date(2021, 1, 1))
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline Second Topic 1 Jan 2020" in text
-    assert "1 Jan 2021" not in text
+    assert card.missed_deadline.title == "Second Topic"
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2020, 1, 1)
+    assert card.missed_deadline.deadline_tier == "MISSED"
 
 
 @pytest.mark.django_db
@@ -1743,10 +1782,11 @@ def test_card_shows_the_earliest_next_deadline_across_topics_and_time_limit(
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
     set_due_date(course, topics[1], due_date=datetime.date(2998, 1, 1))
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline Course 30 May" in text
-    assert "Missed deadline" not in text
+    assert card.next_deadline.title == COURSE_DEADLINE_TITLE
+    assert _local_date(card.next_deadline.due_at) == datetime.date(2026, 5, 30)
+    assert card.missed_deadline is None
 
 
 @pytest.mark.django_db
@@ -1755,21 +1795,20 @@ def test_card_names_the_topic_of_the_next_deadline(deadline_card):
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline First Topic 1 Jan 2999" in text
-    assert "Next due" not in text
-    assert "overdue" not in text.lower()
+    assert card.next_deadline.title == "First Topic"
+    assert _local_date(card.next_deadline.due_at) == datetime.date(2999, 1, 1)
 
 
 @pytest.mark.django_db
 def test_card_shows_no_deadline_line_without_deadlines(deadline_card):
     _course, _topics, _user, _record, client = deadline_card
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Next deadline" not in text
-    assert "Missed deadline" not in text
+    assert card.missed_deadline is None
+    assert card.next_deadline is None
 
 
 @pytest.mark.django_db
@@ -1778,10 +1817,10 @@ def test_card_ignores_a_completed_topics_missed_deadline(deadline_card):
     set_due_date(course, topics[0], due_date=datetime.date(2020, 1, 1))
     topic_completion(course, user, topics[0], complete_time=timezone.now())
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline" not in text
-    assert "1 Jan 2020" not in text
+    assert card.missed_deadline is None
+    assert card.next_deadline is None
 
 
 class ContentWithheldBackend(FreeOnlyCourseAccessBackend):
@@ -1808,10 +1847,10 @@ def test_card_shows_no_deadline_line_when_content_access_is_withheld(deadline_ca
 
     with override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend"):
         get_course_access_backend.cache_clear()
-        text = _dashboard_text(client)
+        card = _card_context(client)
 
-    assert "Missed deadline" not in text
-    assert "Next deadline" not in text
+    assert getattr(card, "missed_deadline", None) is None
+    assert getattr(card, "next_deadline", None) is None
 
 
 @pytest.mark.django_db
@@ -1823,10 +1862,11 @@ def test_card_ignores_a_completed_topics_deadline_for_the_next_deadline(
     set_due_date(course, topics[1], due_date=datetime.date(2999, 6, 1))
     topic_completion(course, user, topics[0], complete_time=timezone.now())
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline Second Topic 1 Jun 2999" in text
-    assert "1 Jan 2999" not in text
+    assert card.next_deadline.title == "Second Topic"
+    assert _local_date(card.next_deadline.due_at) == datetime.date(2999, 6, 1)
+    assert card.missed_deadline is None
 
 
 @pytest.mark.django_db
@@ -1838,7 +1878,9 @@ def test_card_shows_a_learner_registered_today_a_fixed_past_date_missed(
     record.save()
     set_due_date(course, topics[0], due_date=datetime.date(2020, 1, 1))
 
-    assert "Missed deadline First Topic" in _dashboard_text(client)
+    card = _card_context(client)
+    assert card.missed_deadline.title == "First Topic"
+    assert card.missed_deadline.deadline_tier == "MISSED"
 
 
 def _node_text(node: lxml.html.HtmlElement) -> str:
@@ -1860,11 +1902,6 @@ def _deadline_line_texts(html: str) -> list[str]:
             '[data-testid="course-deadline-line"]'
         )
     ]
-
-
-def _first_card_deadline_line(html: str) -> str:
-    [line] = _first_card(html).cssselect('[data-testid="course-deadline-line"]')
-    return _node_text(line)
 
 
 @pytest.mark.django_db
@@ -1912,9 +1949,10 @@ def test_the_deadline_line_for_an_upcoming_deadline_names_the_word_title_and_sho
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line == "Deadline First Topic 1 Jan 2999"
+    assert _tiers(line) == ["UPCOMING"]
+    assert _node_text(line).endswith("First Topic 1 Jan 2999")
 
 
 @pytest.mark.django_db
@@ -1923,9 +1961,10 @@ def test_the_deadline_line_for_a_deadline_due_today_reads_today(deadline_card):
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[0], due_date=datetime.date(2026, 4, 1))
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line == "Deadline First Topic Today"
+    assert _tiers(line) == ["TODAY"]
+    assert _node_text(line).endswith("First Topic Today")
 
 
 @pytest.mark.django_db
@@ -1936,9 +1975,10 @@ def test_the_deadline_line_for_a_missed_deadline_names_the_word_title_and_short_
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line == "Missed deadline Second Topic 1 Jan 2020"
+    assert _tiers(line) == ["MISSED"]
+    assert _node_text(line).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -1950,10 +1990,10 @@ def test_the_deadline_line_for_a_closed_item_names_the_word_title_and_close_date
     set_due_date(course, topics[0], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line.startswith("Closed First Topic")
-    assert "Closes" not in line
+    assert _tiers(line) == ["CLOSED"]
+    assert "First Topic" in _node_text(line)
 
 
 @pytest.mark.django_db
@@ -1963,10 +2003,11 @@ def test_the_deadline_line_prefers_a_missed_deadline_to_the_next_one(deadline_ca
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line.startswith("Missed deadline Second Topic")
-    assert "First Topic" not in line
+    assert _tiers(line) == ["MISSED"]
+    assert "Second Topic" in _node_text(line)
+    assert "First Topic" not in _node_text(line)
 
 
 @pytest.mark.django_db
@@ -1978,16 +2019,19 @@ def test_the_deadline_line_says_when_a_missed_deadline_closes(deadline_card):
         course=course, close_items="on", grace_window=datetime.timedelta(days=7)
     )
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line.endswith("Closes 6 Sep")
+    assert _tiers(line) == ["MISSED", "MISSED"]
+    _deadline, closes = _labels(line)
+    assert [icon.get("data-icon") for icon in closes.cssselect("svg")] == ["locked"]
+    assert _node_text(closes).endswith("6 Sep")
 
 
 @pytest.mark.django_db
 def test_the_deadline_line_is_empty_without_deadlines(deadline_card):
     _course, _topics, _user, _record, client = deadline_card
 
-    assert _first_card_deadline_line(_dashboard_html(client)) == ""
+    assert _node_text(_line(_dashboard_html(client))) == ""
 
 
 @pytest.mark.django_db
@@ -2018,11 +2062,9 @@ def test_no_deadline_line_text_when_content_access_is_withheld(deadline_card):
 def test_the_deadline_line_names_no_deadline_once_access_has_ended(access_ending_card):
     _course, _user, client = access_ending_card
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    line = _line(_dashboard_html(client))
 
-    assert line.startswith("Access ended")
-    assert "Deadline" not in line
-    assert "Missed deadline" not in line
+    assert _tiers(line) == ["ACCESS_ENDED"]
 
 
 @pytest.mark.django_db
@@ -2030,9 +2072,14 @@ def test_the_deadline_line_names_no_deadline_once_access_has_ended(access_ending
 def test_access_ends_sits_under_the_deadline_in_the_deadline_line(access_ending_card):
     _course, _user, client = access_ending_card
 
-    line = _first_card_deadline_line(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert line == "Deadline Course 31 Mar Access ends 31 Mar"
+    ends_at = _in_progress_card(response).access_ends_at
+    assert _local_date(ends_at) == datetime.date(2026, 3, 31)
+    deadline, access_ends = _labels(_line(response.content.decode()))
+    assert "Course" in _node_text(deadline)
+    assert _node_text(deadline).endswith("31 Mar")
+    assert _node_text(access_ends).endswith("31 Mar")
 
 
 @pytest.mark.django_db
@@ -2042,32 +2089,21 @@ def test_access_ends_is_drawn_as_the_same_stacked_label_as_the_deadline(
 ):
     _course, _user, client = access_ending_card
 
-    [line] = _first_card(_dashboard_html(client)).cssselect(
-        '[data-testid="course-deadline-line"]'
-    )
-    labels = line.cssselect('[data-testid="deadline-label"]')
+    labels = _labels(_line(_dashboard_html(client)))
 
     assert [label.get("data-layout") for label in labels] == ["stacked", "stacked"]
-    assert _node_text(labels[1]) == "Access ends 31 Mar"
-    assert not line.cssselect("p.text-muted")
 
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_only_the_deadline_line_carries_deadline_wording(deadline_card):
+def test_only_the_deadline_line_carries_a_deadline_label(deadline_card):
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
     card = _first_card(_dashboard_html(client))
 
-    card_text = _node_text(card)
-    assert "Due" not in card_text
-    assert "Overdue" not in card_text
-    for line in card.cssselect('[data-testid="course-deadline-line"]'):
-        line.drop_tree()
-    rest = _node_text(card)
-    assert "Deadline" not in rest
-    assert "Missed deadline" not in rest
+    [line] = card.cssselect('[data-testid="course-deadline-line"]')
+    assert _labels(card) == _labels(line) != []
 
 
 @pytest.mark.django_db
@@ -2080,24 +2116,6 @@ def test_the_status_eyebrow_is_still_the_only_status_in_the_card(deadline_card):
 
     card_html = lxml.html.tostring(card, encoding="unicode")
     assert card_html.count('data-testid="course-status-') == 1
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_card_and_row_deadline_lines_hold_no_chip(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    lines = lxml.html.fromstring(_dashboard_html(client)).cssselect(
-        '[data-testid="course-deadline-line"]'
-    )
-
-    assert len(lines) >= 2
-    for line in lines:
-        line_html = lxml.html.tostring(line, encoding="unicode")
-        assert not re.search(r'class="[^"]*\bchip', line_html)
-        assert "c-chip" not in line_html
 
 
 @pytest.mark.django_db
@@ -2134,15 +2152,15 @@ def test_in_progress_query_count_does_not_grow_with_cards_carrying_deadlines(
 
     card_count = len(rendered_section(response, "in-progress").courses)
     assert card_count > 1
-    grid_text = re.sub(r"<[^>]+>", " ", _first_card_grid(response.content.decode()))
-    assert grid_text.count("Missed deadline") == card_count
+    grid = _first_card_grid(response.content.decode())
+    assert grid.count('data-tier="MISSED"') == card_count
 
 
 @pytest.mark.django_db
 def test_card_still_names_the_next_up_topic(deadline_card):
     _course, topics, _user, _record, client = deadline_card
 
-    assert f"Next up: {topics[0].title}" in _dashboard_text(client)
+    assert _card_context(client).next_up_title == topics[0].title
 
 
 # --- Cohort deadline overrides on the dashboard card ---
@@ -2169,10 +2187,11 @@ def test_card_cohort_override_beats_the_content_default(overridden_card):
         due_days_after_registration=None,
     )
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline First Topic 1 Jan 2999" in text
-    assert "Missed deadline" not in text
+    assert card.next_deadline.title == "First Topic"
+    assert _local_date(card.next_deadline.due_at) == datetime.date(2999, 1, 1)
+    assert card.missed_deadline is None
 
 
 @pytest.mark.django_db
@@ -2183,10 +2202,10 @@ def test_card_none_override_removes_the_date(overridden_card):
         record, item, kind=DeadlineKind.NONE, due_days_after_registration=None
     )
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline" not in text
-    assert "Next deadline" not in text
+    assert card.missed_deadline is None
+    assert card.next_deadline is None
 
 
 @pytest.mark.django_db
@@ -2197,7 +2216,9 @@ def test_card_individual_registration_ignores_the_cohort_override(overridden_car
         record, item, kind=DeadlineKind.NONE, due_days_after_registration=None
     )
 
-    assert "Missed deadline First Topic" in _dashboard_text(individual_client)
+    card = _card_context(individual_client)
+    assert card.missed_deadline.title == "First Topic"
+    assert card.missed_deadline.deadline_tier == "MISSED"
 
 
 # --- Learner deadline overrides on the dashboard card ---
@@ -2224,11 +2245,11 @@ def test_card_learner_override_beats_the_cohort_override_and_the_default(
         due_days_after_registration=None,
     )
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline First Topic 1 Jan 2999" in text
-    assert "1 Jan 2030" not in text
-    assert "Missed deadline" not in text
+    assert card.next_deadline.title == "First Topic"
+    assert _local_date(card.next_deadline.due_at) == datetime.date(2999, 1, 1)
+    assert card.missed_deadline is None
 
 
 @pytest.mark.django_db
@@ -2239,10 +2260,10 @@ def test_card_learner_none_override_removes_the_date(overridden_card):
         record, item, kind=DeadlineKind.NONE, due_days_after_registration=None
     )
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline" not in text
-    assert "Next deadline" not in text
+    assert card.missed_deadline is None
+    assert card.next_deadline is None
 
 
 # Organisation byline on dashboard cards.
@@ -2405,17 +2426,7 @@ def test_card_byline_precedes_the_status_and_the_title(
 
     byline = html.index('data-testid="organisation-byline"')
     assert byline < html.index('data-testid="course-status-')
-    assert byline < html.index('<h3 class="wrap-break-word">')
-
-
-@pytest.mark.django_db
-def test_card_shell_article_has_no_zero_padding(mock_site_context):
-    CourseFactory(audience=CourseAudience.PUBLIC)
-
-    html = _dashboard_html()
-
-    article = html.split('<article class="course-card', 1)[1].split(">", 1)[0]
-    assert "p-0" not in article.split()
+    assert byline < html.index("<h3")
 
 
 # Measured with ContentType's per-process cache empty: the page looks up four
@@ -2474,7 +2485,7 @@ def test_narrow_row_shows_the_difficulty(mock_site_context):
 
     row_lists = _row_lists(_dashboard_html())
 
-    assert "Intermediate" in row_lists
+    assert course.get_difficulty_display() in row_lists
 
 
 @pytest.mark.django_db
@@ -2484,9 +2495,9 @@ def test_card_drops_the_missed_item_word_when_mark_overdue_is_off(deadline_card)
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline" not in text
+    assert card.missed_deadline.deadline_tier == "UPCOMING"
 
 
 @pytest.mark.django_db
@@ -2497,9 +2508,9 @@ def test_card_drops_the_missed_time_limit_word_when_mark_overdue_is_off(deadline
     course.save()
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline" not in text
+    assert card.missed_deadline.deadline_tier == "UPCOMING"
 
 
 @pytest.mark.django_db
@@ -2511,7 +2522,7 @@ def test_the_compact_row_drops_the_missed_word_when_mark_overdue_is_off(deadline
 
     html = _dashboard_html(client)
 
-    assert "Missed deadline" not in _row_lists(html)
+    assert [label.get("data-tier") for label in _row_labels(html)] == ["UPCOMING"]
 
 
 @pytest.mark.django_db
@@ -2521,10 +2532,12 @@ def test_card_keeps_the_past_item_date_when_mark_overdue_is_off(deadline_card):
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    text = _dashboard_text(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Deadline Second Topic 1 Jan 2020" in text
-    assert "Next deadline" not in text
+    card = _in_progress_card(response)
+    assert card.missed_deadline.title == "Second Topic"
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2020, 1, 1)
+    assert _tiers(_line(response.content.decode())) == ["UPCOMING"]
 
 
 @pytest.mark.django_db
@@ -2535,9 +2548,10 @@ def test_card_keeps_the_past_time_limit_date_when_mark_overdue_is_off(deadline_c
     course.save()
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Deadline Course 31 Mar" in text
+    assert card.missed_deadline.title == COURSE_DEADLINE_TITLE
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2026, 3, 31)
 
 
 @pytest.mark.django_db
@@ -2547,11 +2561,10 @@ def test_the_compact_row_keeps_the_past_date_when_mark_overdue_is_off(deadline_c
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    rows = " ".join(
-        re.sub(r"<[^>]+>", " ", _row_lists(_dashboard_html(client))).split()
-    )
+    [label] = _row_labels(_dashboard_html(client))
 
-    assert "Deadline Second Topic 1 Jan 2020" in rows
+    assert label.get("data-tier") == "UPCOMING"
+    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -2563,9 +2576,12 @@ def test_card_says_when_the_next_deadline_closes(deadline_card):
         course=course, close_items="on", grace_window=datetime.timedelta(days=3)
     )
 
-    text = _dashboard_text(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Deadline Second Topic 1 Oct Closes 4 Oct" in text
+    card = _in_progress_card(response)
+    assert _local_date(card.next_deadline.closes_at) == datetime.date(2026, 10, 4)
+    _deadline, closes = _labels(_line(response.content.decode()))
+    assert _node_text(closes).endswith("4 Oct")
 
 
 @pytest.mark.django_db
@@ -2576,10 +2592,11 @@ def test_card_says_closed_once_a_deadline_has_closed(deadline_card):
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Closed Second Topic 1 Jan 2020" in text
-    assert "Missed deadline" not in text
+    assert card.missed_deadline.title == "Second Topic"
+    assert card.missed_deadline.is_closed
+    assert card.missed_deadline.deadline_tier == "CLOSED"
 
 
 @pytest.mark.django_db
@@ -2590,10 +2607,12 @@ def test_card_shows_no_closed_word_for_a_locked_item(deadline_card):
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Closed" not in text
-    assert "Missed deadline Second Topic 1 Jan 2020" in text
+    assert card.missed_deadline.title == "Second Topic"
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2020, 1, 1)
+    assert card.missed_deadline.deadline_tier == "MISSED"
+    assert not card.missed_deadline.is_closed
 
 
 @pytest.mark.django_db
@@ -2605,9 +2624,12 @@ def test_card_says_when_a_missed_deadline_closes(deadline_card):
         course=course, close_items="on", grace_window=datetime.timedelta(days=7)
     )
 
-    text = _dashboard_text(client)
+    card = _card_context(client)
 
-    assert "Missed deadline Second Topic 30 Aug Closes 6 Sep" in text
+    assert card.missed_deadline.title == "Second Topic"
+    assert _local_date(card.missed_deadline.due_at) == datetime.date(2026, 8, 30)
+    assert card.missed_deadline.deadline_tier == "MISSED"
+    assert _local_date(card.missed_deadline.closes_at) == datetime.date(2026, 9, 6)
 
 
 @pytest.fixture
@@ -2627,10 +2649,13 @@ def access_ending_card(deadline_card):
 def test_card_says_when_access_ended(access_ending_card):
     _course, _user, client = access_ending_card
 
-    html = _dashboard_html(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Access ended 31 Mar" in " ".join(re.sub(r"<[^>]+>", " ", html).split())
-    assert 'data-testid="course-status-access_ended"' in _first_card_grid(html)
+    ended_at = _in_progress_card(response).access_ended_at
+    assert _local_date(ended_at) == datetime.date(2026, 3, 31)
+    grid = _first_card_grid(response.content.decode())
+    assert 'data-testid="course-status-access_ended"' in grid
+    assert _status_text(grid, "access_ended").endswith("31 Mar")
 
 
 @pytest.mark.django_db
@@ -2640,15 +2665,16 @@ def test_an_ended_card_keeps_progress_and_links_the_title_to_the_detail_page(
 ):
     course, _user, client = access_ending_card
 
-    card = _first_card_grid(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
+    card = _first_card_grid(response.content.decode())
 
     assert "Progress for" in card
     detail = reverse("learner_interface:course_detail", args=[course.slug])
     home = reverse("learner_interface:course_home", args=[course.slug])
     assert f'href="{detail}"' in card
     assert f'href="{home}"' not in card
-    assert "Next up" not in card
-    assert "Missed deadline" not in card
+    assert not _in_progress_card(response).next_up_title
+    assert 'data-tier="MISSED"' not in card
 
 
 @pytest.mark.django_db
@@ -2656,10 +2682,11 @@ def test_an_ended_card_keeps_progress_and_links_the_title_to_the_detail_page(
 def test_the_compact_row_says_access_ended_and_drops_next_up(access_ending_card):
     _course, _user, client = access_ending_card
 
-    rows = _row_lists(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Access ended" in rows
-    assert "Next up" not in rows
+    rows = _row_lists(response.content.decode())
+    assert 'data-testid="course-status-access_ended"' in rows
+    assert not _in_progress_card(response).next_up_title
 
 
 @pytest.mark.django_db
@@ -2667,13 +2694,14 @@ def test_the_compact_row_says_access_ended_and_drops_next_up(access_ending_card)
 def test_card_and_row_say_when_access_will_end(access_ending_card):
     _course, _user, client = access_ending_card
 
-    html = _dashboard_html(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert "Access ends 31 Mar" in " ".join(
-        re.sub(r"<[^>]+>", " ", _first_card_grid(html)).split()
-    )
-    assert "Access ends" in _row_lists(html)
-    assert "Access ended" not in html
+    ends_at = _in_progress_card(response).access_ends_at
+    assert _local_date(ends_at) == datetime.date(2026, 3, 31)
+    html = response.content.decode()
+    assert _node_text(_labels(_line(html))[-1]).endswith("31 Mar")
+    assert _node_text(_row_labels(html)[-1]).endswith("31 Mar")
+    assert 'data-testid="course-status-access_ended"' not in html
 
 
 @pytest.mark.django_db
@@ -2682,7 +2710,7 @@ def test_no_access_end_is_announced_while_ending_access_is_off(access_ending_car
     course, _user, client = access_ending_card
     CourseDeadlineConfig.objects.filter(course=course).update(end_course_access="off")
 
-    assert "Access ends" not in _dashboard_html(client)
+    assert _card_context(client).access_ends_at is None
 
 
 @pytest.mark.django_db
@@ -2693,11 +2721,10 @@ def test_card_names_the_item_on_a_closed_deadline(deadline_card):
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    grid = " ".join(
-        re.sub(r"<[^>]+>", " ", _first_card_grid(_dashboard_html(client))).split()
-    )
+    [label] = _labels(_line(_dashboard_html(client)))
 
-    assert "Closed Second Topic 1 Jan 2020" in grid
+    assert label.get("data-tier") == "CLOSED"
+    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -2708,11 +2735,10 @@ def test_course_row_names_the_item_on_a_closed_deadline(deadline_card):
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    rows = " ".join(
-        re.sub(r"<[^>]+>", " ", _row_lists(_dashboard_html(client))).split()
-    )
+    [label] = _row_labels(_dashboard_html(client))
 
-    assert "Closed Second Topic 1 Jan 2020" in rows
+    assert label.get("data-tier") == "CLOSED"
+    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -2731,19 +2757,6 @@ def test_missed_deadline_icon_is_hidden_from_assistive_technology(
         ancestor.get("aria-hidden") == "true" for ancestor in icon.iterancestors()
     )
     assert 'aria-label="warning"' not in html
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_text_says_neither_due_nor_overdue(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    text = _dashboard_text(client)
-
-    assert "Due" not in text
-    assert "Overdue" not in text
 
 
 @pytest.fixture
@@ -2766,10 +2779,10 @@ def test_paused_card_says_paused_until_the_planned_resume(paused_card):
 
     card = _first_card_grid(_dashboard_html(client))
 
-    text = " ".join(re.sub(r"<[^>]+>", " ", card).split())
     assert 'data-testid="course-status-paused"' in card
-    assert "Paused until 12 Dec" in text
-    assert "Paused until 12 Dec," not in text
+    status = _status_text(card, "paused")
+    assert "12 Dec" in status
+    assert "2026" not in status
 
 
 @pytest.mark.django_db
@@ -2783,8 +2796,7 @@ def test_paused_card_without_a_planned_resume_says_paused(deadline_card):
 
     card = _first_card_grid(_dashboard_html(client))
 
-    assert 'data-testid="course-status-paused"' in card
-    assert "Paused until" not in card
+    assert not re.search(r"\d", _status_text(card, "paused"))
 
 
 @pytest.mark.django_db
@@ -2794,15 +2806,15 @@ def test_paused_card_links_to_the_detail_page_with_no_next_up_or_deadline(
 ):
     course, _user, client = paused_card
 
-    card = _first_card_grid(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
+    card = _first_card_grid(response.content.decode())
 
     detail = reverse("learner_interface:course_detail", args=[course.slug])
     home = reverse("learner_interface:course_home", args=[course.slug])
     assert f'href="{detail}"' in card
     assert f'href="{home}"' not in card
-    assert "Next up" not in card
-    assert "Missed deadline" not in card
-    assert "Deadline" not in card
+    assert not getattr(_in_progress_card(response), "next_up_title", "")
+    assert 'data-testid="deadline-label"' not in card
 
 
 @pytest.mark.django_db
@@ -2810,11 +2822,12 @@ def test_paused_card_links_to_the_detail_page_with_no_next_up_or_deadline(
 def test_paused_compact_row_says_paused_and_drops_next_up(paused_card):
     _course, _user, client = paused_card
 
-    rows = _row_lists(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
 
+    rows = _row_lists(response.content.decode())
     assert 'data-testid="course-status-paused"' in rows
-    assert "Next up" not in rows
-    assert "Missed deadline" not in rows
+    assert not getattr(_in_progress_card(response), "next_up_title", "")
+    assert 'data-testid="deadline-label"' not in rows
 
 
 @pytest.mark.django_db

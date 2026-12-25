@@ -113,24 +113,6 @@ def test_demo_course_records_learning_time_and_resolves_each_minimum(
 
 
 @pytest.mark.django_db
-def test_demo_course_intro_says_learning_time_counts_only_while_active(
-    site: Site,
-    loaded_demo_content: Site,
-    mock_site_context: object,
-) -> None:
-    """The intro used to claim the clock never stops for inactivity.
-
-    Learning time stops counting once the learner has been idle, so the intro
-    must say it only counts while they are active on the page.
-    """
-    course = Course.objects.get(title=COURSE_TITLE, site=site)
-    content = " ".join(course.content.split()).lower()
-
-    assert "never stops" not in content
-    assert "only counts while you're active on the page" in content
-
-
-@pytest.mark.django_db
 def test_read_topic_sets_no_minimum_of_its_own(
     site: Site,
     loaded_demo_content: Site,

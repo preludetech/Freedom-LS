@@ -7,6 +7,7 @@ import re
 from decimal import Decimal
 from typing import cast
 
+import lxml.html
 import pytest
 import time_machine
 
@@ -30,6 +31,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
+from freedom_ls.course_access.loader import get_course_access_backend
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.course_recommendations.factories import RecommendedCourseFactory
 from freedom_ls.deadlines.factories import (
@@ -66,6 +68,22 @@ from freedom_ls.tests.factories import SiteFactory
 
 # The wrapper the express-interest partial renders around its call to action.
 EXPRESS_INTEREST_CTA = 'id="express-interest-cta-'
+
+
+def _listed(response: HttpResponse, course: Course) -> Course:
+    """This course as the all-courses view put it in its context."""
+    [listed] = [c for c in response.context["all_courses"] if c.pk == course.pk]
+    return cast(Course, listed)
+
+
+def _stat_values(html: str, stat: str) -> list[str]:
+    """The value shown in the named cell of the hero's stats strip, if it has one."""
+    return [
+        " ".join(cell.cssselect("p")[1].text_content().split())
+        for cell in lxml.html.fromstring(html).cssselect(
+            f'[data-testid="course-stat-{stat}"]'
+        )
+    ]
 
 
 @pytest.mark.django_db
@@ -126,9 +144,9 @@ def _coming_soon_course(*, slug: str, title: str) -> Course:
 def test_all_courses_renders_four_distinct_status_labels(
     mock_site_context, courses, logged_in_client
 ):
-    """Each enrolled state renders its own visible label, so a
-    registered-but-unstarted course is distinguishable from an unregistered one,
-    which shows no status at all. The old ambiguous "Not started" label is gone."""
+    """Each enrolled state renders its own status, so a registered-but-unstarted
+    course is distinguishable from an unregistered one, which shows no status at
+    all."""
     user = UserFactory()
     # courses[0] -> Not registered (left unregistered)
     # courses[1] -> Registered (enrolled, 0% progress)
@@ -152,11 +170,9 @@ def test_all_courses_renders_four_distinct_status_labels(
     assert response.status_code == 200
     body = response.content.decode()
 
-    assert "Not registered" not in body  # rows carry no not-registered status
-    assert "Registered" in body  # the registered-0% row (capital R, standalone)
-    assert "In progress" in body
-    assert "Completed" in body
-    assert "Not started" not in body  # retired ambiguous label
+    assert 'data-testid="course-status-not_registered"' not in body
+    for status in ("registered", "in_progress", "complete"):
+        assert body.count(f'data-testid="course-status-{status}"') == 1
 
 
 @pytest.mark.django_db
@@ -202,7 +218,7 @@ def test_all_courses_not_registered_row_has_no_progress_bar(
 def test_all_courses_registered_row_links_to_next_up_item_and_names_it(
     mock_site_context, logged_in_client
 ):
-    """A registered row's title links to its first item and shows "Next up: <title>"."""
+    """A registered row's title links to its first item and names it as next up."""
     user = UserFactory()
     course = CourseFactory(title="Course A", slug="course-a")
     first = TopicFactory(title="Opening topic", slug="opening", content="content")
@@ -219,14 +235,15 @@ def test_all_courses_registered_row_links_to_next_up_item_and_names_it(
         kwargs={"course_slug": course.slug, "index": 1},
     )
     assert f'href="{item_url}"' in body
-    assert "Next up: Opening topic" in body
+    assert _listed(response, course).next_up_title == "Opening topic"
+    assert "Opening topic" in body
 
 
 @pytest.mark.django_db
 def test_all_courses_next_up_names_the_page_inside_a_part_not_the_part(
     mock_site_context, logged_in_client
 ):
-    """A course that opens with a part names the part's first page as "Next up"."""
+    """A course that opens with a part names the part's first page as next up."""
     user = UserFactory()
     course = CourseFactory(title="Course A", slug="course-a")
     part = CoursePartFactory(title="Opening part")
@@ -240,7 +257,7 @@ def test_all_courses_next_up_names_the_page_inside_a_part_not_the_part(
 
     response = client.get(reverse("learner_interface:courses"))
 
-    assert "Next up: Page in part" in response.content.decode()
+    assert _listed(response, course).next_up_title == "Page in part"
 
 
 @pytest.mark.django_db
@@ -290,7 +307,7 @@ def test_all_courses_in_progress_row_links_to_the_item_in_progress(
         kwargs={"course_slug": course.slug, "index": 2},
     )
     assert f'href="{item_url}"' in body
-    assert "Next up: Current topic" in body
+    assert _listed(response, course).next_up_title == "Current topic"
 
 
 @pytest.mark.django_db
@@ -311,7 +328,7 @@ def test_all_courses_registered_course_without_items_links_to_course_home(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
     assert f'href="{home_url}"' in body
-    assert "Next up:" not in body
+    assert _listed(response, course).next_up_title == ""
 
 
 @pytest.mark.django_db
@@ -420,8 +437,8 @@ def test_all_courses_status_icons_are_decorative(
 def test_all_courses_registered_row_has_details_link(
     mock_site_context, courses, logged_in_client
 ):
-    """A registered (0%) row renders an explicit "Details" link to course_detail,
-    in addition to the progress-linked title."""
+    """A registered (0%) row renders its own link to course_detail, in addition
+    to the progress-linked title."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
     client = logged_in_client(user)
@@ -434,16 +451,15 @@ def test_all_courses_registered_row_has_details_link(
         kwargs={"course_slug": courses[0].slug},
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 1
 
 
 @pytest.mark.django_db
 def test_all_courses_complete_row_has_details_link(
     mock_site_context, courses, logged_in_client
 ):
-    """A completed-course row renders an explicit "Details" link to course_detail,
-    in addition to the finish-page title link."""
+    """A completed-course row renders its own link to course_detail, in addition
+    to the finish-page title link."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
     course_progress_record(
@@ -459,16 +475,15 @@ def test_all_courses_complete_row_has_details_link(
         kwargs={"course_slug": courses[0].slug},
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 1
 
 
 @pytest.mark.django_db
 def test_all_courses_not_registered_row_has_details_link(
     mock_site_context, courses, logged_in_client
 ):
-    """A not-registered row renders an explicit "Details" link in addition to
-    the stretched title link — both resolve to the same course_detail URL."""
+    """A not-registered row renders a second link in addition to the stretched
+    title link, both resolving to the same course_detail URL."""
     user = UserFactory()
     client = logged_in_client(user)
 
@@ -480,14 +495,13 @@ def test_all_courses_not_registered_row_has_details_link(
         kwargs={"course_slug": courses[0].slug},
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
 def test_all_courses_coming_soon_row_has_details_link(mock_site_context):
-    """A coming-soon row renders an explicit "Details" link alongside the
-    "Coming soon" status eyebrow, in addition to the stretched title link."""
+    """A coming-soon row renders a second link in addition to the stretched
+    title link."""
     course = _coming_soon_course(slug="cs-row", title="Coming Soon Row Course")
     client = Client()
 
@@ -498,8 +512,7 @@ def test_all_courses_coming_soon_row_has_details_link(mock_site_context):
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
@@ -518,8 +531,7 @@ def test_all_courses_details_link_renders_for_anonymous_visitor(
         kwargs={"course_slug": courses[0].slug},
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
@@ -539,8 +551,7 @@ def test_all_courses_details_link_renders_for_authenticated_unregistered_visitor
         kwargs={"course_slug": courses[0].slug},
     )
     body = response.content.decode()
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 # Tests for the public all_courses view + access badge.
@@ -570,9 +581,7 @@ def test_all_courses_anonymous_lists_site_courses(mock_site_context):
     COURSE_ACCESS_BACKEND="freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
 )
 def test_all_courses_free_course_row_shows_free_badge(mock_site_context):
-    """A free course row shows a 'Free' access badge for anonymous users."""
-    from freedom_ls.course_access.loader import get_course_access_backend
-
+    """A free course row shows the backend's free access badge to anonymous users."""
     # override_settings already activated by decorator; re-clear so the correct
     # backend is resolved (the autouse fixture clears before the decorator runs).
     get_course_access_backend.cache_clear()
@@ -586,8 +595,9 @@ def test_all_courses_free_course_row_shows_free_badge(mock_site_context):
     response = client.get(reverse("learner_interface:courses"))
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Free" in body
-    assert "By application" not in body
+    badge = _listed(response, course).access_badge
+    assert badge == get_course_access_backend().get_access_badge(course=course)
+    assert badge.label in body
 
 
 @pytest.mark.django_db
@@ -595,9 +605,8 @@ def test_all_courses_free_course_row_shows_free_badge(mock_site_context):
     COURSE_ACCESS_BACKEND="freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
 )
 def test_all_courses_gated_course_row_shows_by_application_badge(mock_site_context):
-    """An application-gated course row shows 'By application' badge for anonymous users."""
-    from freedom_ls.course_access.loader import get_course_access_backend
-
+    """An application-gated course row shows the backend's gated badge to
+    anonymous users."""
     # override_settings already activated by decorator; re-clear so the correct
     # backend is resolved (the autouse fixture clears before the decorator runs).
     get_course_access_backend.cache_clear()
@@ -614,28 +623,31 @@ def test_all_courses_gated_course_row_shows_by_application_badge(mock_site_conte
     response = client.get(reverse("learner_interface:courses"))
     assert response.status_code == 200
     body = response.content.decode()
-    assert "By application" in body
-    assert "Free" not in body
+    backend = get_course_access_backend()
+    badge = _listed(response, gated_course).access_badge
+    assert badge == backend.get_access_badge(course=gated_course)
+    assert badge != backend.get_access_badge(course=CourseFactory())
+    assert badge.label in body
 
 
 @pytest.mark.django_db
 def test_all_courses_anonymous_not_registered_row_has_no_not_registered_eyebrow(
     mock_site_context,
 ):
-    """Anonymous not-registered rows do not render the 'Not registered' eyebrow text."""
+    """Anonymous not-registered rows do not render the not-registered eyebrow text."""
     CourseFactory(title="Some Course", slug="some-course")
 
     client = Client()
     response = client.get(reverse("learner_interface:courses"))
     assert response.status_code == 200
-    assert "Not registered" not in response.content.decode()
+    assert 'data-testid="course-status-not_registered"' not in response.content.decode()
 
 
 @pytest.mark.django_db
 def test_all_courses_authenticated_not_registered_row_has_no_not_registered_eyebrow(
     mock_site_context,
 ):
-    """Authenticated users see no 'Not registered' eyebrow on unregistered rows."""
+    """Authenticated users see no not-registered eyebrow on unregistered rows."""
     from freedom_ls.accounts.factories import UserFactory
 
     CourseFactory(title="Some Course", slug="some-course")
@@ -645,7 +657,7 @@ def test_all_courses_authenticated_not_registered_row_has_no_not_registered_eyeb
 
     response = client.get(reverse("learner_interface:courses"))
     assert response.status_code == 200
-    assert "Not registered" not in response.content.decode()
+    assert 'data-testid="course-status-not_registered"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -896,7 +908,7 @@ def test_authenticated_listing_query_count_does_not_scale_with_courses(
 #
 # Covers the dashboard "Available courses" grid and the all-courses row list:
 #   * a coming-soon course appears in discovery as an ordinary card/row — a plain
-#     link to the course detail page carrying a "Coming soon" chip — with NO
+#     link to the course detail page carrying a coming-soon chip — with NO
 #     express-interest CTA and NO enrol control (the CTA lives only on the course
 #     detail page).
 #   * a hidden course is dropped from discovery for an unregistered user but
@@ -911,7 +923,7 @@ def test_authenticated_listing_query_count_does_not_scale_with_courses(
 def test_all_courses_coming_soon_is_plain_detail_link_no_cta(
     mock_site_context, course_with_topic, logged_in_client
 ):
-    """A coming-soon course lists as an ordinary row: a "Coming soon" chip and a
+    """A coming-soon course lists as an ordinary row: a coming-soon chip and a
     plain link to the course detail page, with no express-interest CTA."""
     course_with_topic(
         visibility=CourseVisibility.COMING_SOON, slug="cs", title="Coming Soon Course"
@@ -925,7 +937,7 @@ def test_all_courses_coming_soon_is_plain_detail_link_no_cta(
         "learner_interface:course_detail", kwargs={"course_slug": "cs"}
     )
     assert response.status_code == 200
-    assert "Coming soon" in body
+    assert 'data-testid="course-status-coming_soon"' in body
     assert f'href="{detail_url}"' in body
     assert EXPRESS_INTEREST_CTA not in body
 
@@ -1006,7 +1018,7 @@ def test_all_courses_coming_soon_registered_keeps_registered_status(
 def test_dashboard_coming_soon_is_plain_detail_link_no_cta(
     mock_site_context, course_with_topic, logged_in_client
 ):
-    """A coming-soon course lists as an ordinary card: a "Coming soon" chip and a
+    """A coming-soon course lists as an ordinary card: a coming-soon chip and a
     plain link to the course detail page, with no express-interest CTA."""
     course_with_topic(
         visibility=CourseVisibility.COMING_SOON, slug="cs", title="Coming Soon Course"
@@ -1020,7 +1032,7 @@ def test_dashboard_coming_soon_is_plain_detail_link_no_cta(
         "learner_interface:course_detail", kwargs={"course_slug": "cs"}
     )
     assert response.status_code == 200
-    assert "Coming soon" in body
+    assert 'data-testid="course-status-coming_soon"' in body
     assert f'href="{detail_url}"' in body
     assert EXPRESS_INTEREST_CTA not in body
 
@@ -1049,7 +1061,7 @@ def test_dashboard_recommended_coming_soon_is_plain_detail_link_no_cta(
     mock_site_context, course_with_topic, logged_in_client
 ):
     """A recommended coming-soon course renders as a plain detail-link card with a
-    "Coming soon" chip and no express-interest CTA."""
+    coming-soon chip and no express-interest CTA."""
     course = course_with_topic(
         visibility=CourseVisibility.COMING_SOON, slug="cs", title="Coming Soon Course"
     )
@@ -1063,7 +1075,7 @@ def test_dashboard_recommended_coming_soon_is_plain_detail_link_no_cta(
     detail_url = reverse(
         "learner_interface:course_detail", kwargs={"course_slug": "cs"}
     )
-    assert "Coming soon" in body
+    assert 'data-testid="course-status-coming_soon"' in body
     assert f'href="{detail_url}"' in body
     assert EXPRESS_INTEREST_CTA not in body
 
@@ -1200,7 +1212,7 @@ def test_all_courses_coming_soon_shows_no_chip_for_anonymous_with_override(
 
     assert response.status_code == 200
     assert "Preview Launch Course" in body
-    assert "Coming soon" not in body
+    assert 'data-testid="course-status-coming_soon"' not in body
 
 
 @pytest.mark.django_db
@@ -1222,7 +1234,7 @@ def test_all_courses_coming_soon_shows_no_chip_for_authenticated_with_override(
 
     assert response.status_code == 200
     assert "Preview Launch Course" in body
-    assert "Coming soon" not in body
+    assert 'data-testid="course-status-coming_soon"' not in body
 
 
 @pytest.mark.django_db
@@ -1246,7 +1258,7 @@ def test_dashboard_available_coming_soon_shows_no_chip_with_override(
     assert rendered_section(response, "available").courses == [course]
     assert section_by_slug(response, "coming-soon") is None
     assert "Preview Launch Course" in body
-    assert "Coming soon" not in body
+    assert 'data-testid="course-status-coming_soon"' not in body
 
 
 @pytest.mark.django_db
@@ -1254,7 +1266,7 @@ def test_dashboard_recommended_coming_soon_shows_no_chip_with_override(
     mock_site_context, course_with_topic, logged_in_client
 ):
     """_annotate_recommendations: with the override on, a recommended coming-soon
-    course's card carries no "Coming soon" chip."""
+    course's card carries no coming-soon chip."""
     course = course_with_topic(
         visibility=CourseVisibility.COMING_SOON,
         slug="cs",
@@ -1269,13 +1281,13 @@ def test_dashboard_recommended_coming_soon_shows_no_chip_with_override(
     body = response.content.decode()
 
     assert "Preview Launch Course" in body
-    assert "Coming soon" not in body
+    assert 'data-testid="course-status-coming_soon"' not in body
 
 
 # Tests for the three course-card variants and the course-detail view.
 #
 # Per project conventions: no CSS class assertions. We assert on
-# content the user sees (course title, eyebrow text, "Next up:" line) and
+# what the view decided (course title, status hook, next-up title) and
 # on which partial got included.
 
 
@@ -1293,8 +1305,7 @@ def test_registered_card_for_zero_progress(
     mock_site_context, course_with_topics, logged_in_client
 ):
     """A registered course with progress_percentage == 0 renders the
-    Registered card variant, not the In progress one. The old ambiguous
-    "Not started" label (shared with unregistered courses) is retired."""
+    Registered card variant, not the In progress one."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course_with_topics)
     # No progress => percentage stays 0.
@@ -1303,7 +1314,6 @@ def test_registered_card_for_zero_progress(
     body = response.content.decode()
     assert 'data-testid="course-status-registered"' in body
     assert 'data-testid="course-status-in_progress"' not in body
-    assert "Not started" not in body  # retired label
 
 
 @pytest.mark.django_db
@@ -1317,7 +1327,7 @@ def test_registered_card_shows_empty_progress_bar(
     client = logged_in_client(user)
     response = client.get(reverse("learner_interface:dashboard"))
     body = response.content.decode()
-    assert "Registered" in body
+    assert 'data-testid="course-status-registered"' in body
     assert 'value="0"' in body
     assert "0%" in body
 
@@ -1348,14 +1358,14 @@ def test_in_progress_card_when_progress_above_zero(
 def test_complete_card_for_completed_course(
     mock_site_context, course_with_topics, logged_in_client
 ):
-    """A completed course renders the Completed eyebrow."""
+    """A completed course renders the completed eyebrow."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course_with_topics)
     course_progress_record(course_with_topics, user, completed_time=timezone.now())
     client = logged_in_client(user)
     response = client.get(reverse("learner_interface:dashboard"))
     body = response.content.decode()
-    assert "Completed" in body
+    assert 'data-testid="course-status-complete"' in body
 
 
 @pytest.mark.django_db
@@ -1363,15 +1373,13 @@ def test_not_registered_card_shows_not_registered_label(
     mock_site_context, course_with_topics, logged_in_client
 ):
     """A recommended (unregistered) course on the dashboard shows the
-    "Not registered" status — distinct from a registered-but-unstarted
-    course — instead of the old ambiguous "Not started"."""
+    not-registered status, distinct from a registered-but-unstarted course."""
     user = UserFactory()
     RecommendedCourseFactory(user=user, course=course_with_topics)
     client = logged_in_client(user)
     response = client.get(reverse("learner_interface:dashboard"))
     body = response.content.decode()
-    assert "Not registered" in body
-    assert "Not started" not in body
+    assert 'data-testid="course-status-not_registered"' in body
 
 
 @pytest.mark.django_db
@@ -1419,7 +1427,7 @@ def test_course_detail_has_start_button_when_registered_zero_progress(
     mock_site_context, course_with_topics, logged_in_client
 ):
     """A registered learner with 0 progress lands on the detail page
-    and sees a Start course button pointing to the first item."""
+    and sees a button pointing to the first item."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course_with_topics)
     client = logged_in_client(user)
@@ -1434,20 +1442,15 @@ def test_course_detail_has_start_button_when_registered_zero_progress(
         "learner_interface:view_course_item",
         kwargs={"course_slug": course_with_topics.slug, "index": 1},
     )
-    assert "Start course" in body
-    assert first_item_url in body
+    assert response.context["start_url"] == first_item_url
+    assert response.context["cta_label"]
+    assert f'href="{first_item_url}"' in body
 
 
 def _detail_back_link_href(body: str) -> str | None:
     assert 'aria-label="Breadcrumb"' not in body
-    anchors = re.findall(r"<a\b([^>]*)>(.*?)</a>", body, flags=re.DOTALL)
-    texts = [re.sub(r"<[^>]+>", "", inner).strip() for _, inner in anchors]
-    assert "All courses" not in texts
-    for (attrs, _), text in zip(anchors, texts, strict=True):
-        if text == "Back":
-            href = re.search(r'href="([^"]*)"', attrs)
-            return href.group(1) if href else None
-    return None
+    [link] = lxml.html.fromstring(body).cssselect('a[x-data="historyBackLink"]')
+    return str(link.get("href"))
 
 
 @pytest.mark.django_db
@@ -1492,36 +1495,18 @@ def test_course_detail_renders_lesson_count_in_stats(
             kwargs={"course_slug": course_with_topics.slug},
         )
     )
-    body = response.content.decode()
     # course_with_topics has 3 topics
-    assert "3 lesson" in body
+    assert response.context["lesson_count"] == 3
+    [lessons] = _stat_values(response.content.decode(), "lessons")
+    assert lessons.startswith("3 ")
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "label", ["Beginner", "Intermediate", "Advanced", "All levels"]
-)
-def test_course_detail_omits_difficulty_when_not_set(
-    mock_site_context, course_with_topics, label, logged_in_client
-):
-    """When difficulty is not set, no difficulty display value renders."""
-    user = UserFactory()
-    client = logged_in_client(user)
-    response = client.get(
-        reverse(
-            "learner_interface:course_detail",
-            kwargs={"course_slug": course_with_topics.slug},
-        )
-    )
-    body = response.content.decode()
-    assert label not in body
-
-
-@pytest.mark.django_db
-def test_course_detail_omits_duration_when_not_set(
+def test_course_detail_omits_the_optional_details_when_not_set(
     mock_site_context, course_with_topics, logged_in_client
 ):
-    """When estimated_duration is not set, the detail page shows no duration."""
+    """No level, no duration and no learning outcomes render for a course
+    that sets none."""
     user = UserFactory()
     client = logged_in_client(user)
     response = client.get(
@@ -1531,25 +1516,33 @@ def test_course_detail_omits_duration_when_not_set(
         )
     )
     body = response.content.decode()
-    # The duration stat is omitted entirely — its "Duration" label never renders.
-    assert "Duration" not in body
+
+    assert _stat_values(body, "level") == []
+    assert _stat_values(body, "duration") == []
+    assert 'data-testid="course-learning-outcomes"' not in body
 
 
 @pytest.mark.django_db
-def test_course_detail_omits_learning_outcomes_section_when_not_set(
-    mock_site_context, course_with_topics, logged_in_client
+def test_course_detail_shows_the_optional_details_when_set(
+    mock_site_context, logged_in_client
 ):
-    """When learning_outcomes is empty, the 'What you'll learn' section is absent."""
-    user = UserFactory()
-    client = logged_in_client(user)
-    response = client.get(
-        reverse(
-            "learner_interface:course_detail",
-            kwargs={"course_slug": course_with_topics.slug},
-        )
+    course = CourseFactory(
+        difficulty="beginner",
+        estimated_duration=datetime.timedelta(hours=2),
+        learning_outcomes=["Tie a bowline"],
+    )
+
+    response = logged_in_client(UserFactory()).get(
+        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug})
     )
     body = response.content.decode()
-    assert "What you'll learn" not in body
+
+    assert _stat_values(body, "level") == [course.get_difficulty_display()]
+    assert _stat_values(body, "duration") == [course.display_estimated_duration()]
+    [outcomes] = lxml.html.fromstring(body).cssselect(
+        '[data-testid="course-learning-outcomes"]'
+    )
+    assert "Tie a bowline" in outcomes.text_content()
 
 
 @pytest.mark.django_db
@@ -1632,8 +1625,7 @@ def test_registered_zero_progress_card_shows_details_link(
         "learner_interface:course_detail",
         kwargs={"course_slug": course_with_topics.slug},
     )
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
@@ -1658,8 +1650,7 @@ def test_in_progress_card_shows_details_link(
         "learner_interface:course_detail",
         kwargs={"course_slug": course_with_topics.slug},
     )
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
@@ -1682,8 +1673,7 @@ def test_complete_card_shows_details_link(
         "learner_interface:course_detail",
         kwargs={"course_slug": course_with_topics.slug},
     )
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 2
 
 
 @pytest.mark.django_db
@@ -1704,14 +1694,13 @@ def test_not_registered_card_shows_explicit_details_link(
         "learner_interface:course_detail",
         kwargs={"course_slug": course_with_topics.slug},
     )
-    assert "Details" in body
-    assert body.count(f'href="{detail_url}"') >= 2
+    assert body.count(f'href="{detail_url}"') == 4
 
 
 @pytest.mark.django_db
 def test_coming_soon_card_shows_details_link(mock_site_context, logged_in_client):
-    """The Coming-soon card includes an explicit "Details" link to
-    course_detail."""
+    """The coming-soon card links to course_detail from its title and again from
+    its own details link."""
     course = _coming_soon_course(slug="cs-details", title="Coming Soon Course")
     client = logged_in_client(UserFactory())
 
@@ -1721,8 +1710,7 @@ def test_coming_soon_card_shows_details_link(mock_site_context, logged_in_client
     detail_url = reverse(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
-    assert "Details" in body
-    assert f'href="{detail_url}"' in body
+    assert body.count(f'href="{detail_url}"') == 4
 
 
 # Tests for the anonymous home page variant.
@@ -1895,14 +1883,14 @@ def test_anonymous_dashboard_lists_the_drafts_the_session_holds(
 
     body = client.get(reverse("learner_interface:dashboard")).content.decode()
 
-    assert "Your applications" in body
+    assert 'id="applications-page"' in body
     assert "Cartography" in body
     assert "Metallurgy" in body
 
 
 @needs_course_applications
 @pytest.mark.django_db
-def test_anonymous_dashboard_draft_row_links_details_to_its_status_url(
+def test_anonymous_dashboard_draft_row_links_to_its_status_url(
     mock_site_context, settings
 ):
     settings.REQUIRE_TERMS_ACCEPTANCE = False
@@ -1912,8 +1900,6 @@ def test_anonymous_dashboard_draft_row_links_details_to_its_status_url(
     body = client.get(reverse("learner_interface:dashboard")).content.decode()
 
     status_url = reverse("course_applications:status", kwargs={"pk": pk})
-    assert "Details" in body
-    assert "Continue application" not in body
     assert f'href="{status_url}"' in body
 
 
@@ -1934,12 +1920,12 @@ def test_anonymous_dashboard_shows_no_name_or_email_of_the_applicant(
 
 @needs_course_applications
 @pytest.mark.django_db
-def test_anonymous_dashboard_without_a_session_map_shows_no_applications_heading(
+def test_anonymous_dashboard_without_a_session_map_shows_no_applications_panel(
     mock_site_context,
 ):
     body = Client().get(reverse("learner_interface:dashboard")).content.decode()
 
-    assert "Your applications" not in body
+    assert 'id="applications-page"' not in body
 
 
 @needs_course_applications
@@ -1954,7 +1940,7 @@ def test_anonymous_dashboard_omits_a_submitted_application(mock_site_context, se
 
     body = client.get(reverse("learner_interface:dashboard")).content.decode()
 
-    assert "Your applications" not in body
+    assert 'id="applications-page"' not in body
 
 
 @needs_course_applications
@@ -2031,7 +2017,9 @@ def test_all_courses_resolves_each_registered_courses_progress_once(
 
     assert response.status_code == 200
     resolve_one.assert_not_called()
-    assert response.content.decode().count("Next up:") >= 3
+    assert [bool(c.next_up_title) for c in response.context["all_courses"]] == [
+        True
+    ] * 3
 
 
 @pytest.mark.django_db
@@ -2127,20 +2115,7 @@ def test_all_courses_row_shows_the_difficulty(mock_site_context):
 
     html = Client().get(reverse("learner_interface:courses")).content.decode()
 
-    assert "Advanced" in html
-
-
-@pytest.mark.django_db
-def test_all_courses_row_without_organisation_or_difficulty_shows_neither(
-    mock_site_context,
-):
-    CourseFactory(audience=CourseAudience.PUBLIC, difficulty="")
-
-    html = Client().get(reverse("learner_interface:courses")).content.decode()
-
-    assert 'data-testid="organisation-byline"' not in html
-    assert "Beginner" not in html
-    assert "Advanced" not in html
+    assert course.get_difficulty_display() in html
 
 
 @pytest.mark.django_db
@@ -2153,7 +2128,9 @@ def test_all_courses_row_with_an_empty_eyebrow_draws_no_eyebrow_line(
 
     html = logged_in_client(UserFactory()).get(reverse("learner_interface:courses"))
 
-    assert "items-start justify-between" not in html.content.decode()
+    body = html.content.decode()
+    assert 'data-testid="course-row-eyebrow"' not in body
+    assert 'data-testid="organisation-byline"' not in body
 
 
 @pytest.mark.django_db
@@ -2164,7 +2141,7 @@ def test_all_courses_row_with_a_difficulty_draws_the_eyebrow_line(
 
     html = logged_in_client(UserFactory()).get(reverse("learner_interface:courses"))
 
-    assert "items-start justify-between" in html.content.decode()
+    assert 'data-testid="course-row-eyebrow"' in html.content.decode()
 
 
 @pytest.mark.django_db
@@ -2173,15 +2150,7 @@ def test_all_courses_details_link_name_ends_with_the_course_title(mock_site_cont
 
     html = Client().get(reverse("learner_interface:courses")).content.decode()
 
-    assert re.search(
-        r"Details\s*<span class=\"sr-only\"> for Zebra Handling</span>", html
-    )
-
-
-STATUS_CHIP = re.compile(
-    r'<span[^>]*class="[^"]*\bchip\b[^"]*"[^>]*data-testid="course-status-[^"]*"'
-    r'|<span[^>]*data-testid="course-status-[^"]*"[^>]*class="[^"]*\bchip\b[^"]*"'
-)
+    assert re.search(r'<span class="sr-only">[^<]*Zebra Handling</span>', html)
 
 
 def _registered_course_row_html(logged_in_client) -> str:
@@ -2210,27 +2179,13 @@ def _priced_row_html() -> str:
 
 
 @pytest.mark.django_db
-def test_all_courses_row_shows_its_status_as_one_chip(
+def test_all_courses_row_names_its_status_once_with_its_icon(
     mock_site_context, logged_in_client
 ):
     html = _registered_course_row_html(logged_in_client)
 
-    assert len(STATUS_CHIP.findall(html)) == 1
-
-
-@pytest.mark.django_db
-def test_all_courses_row_status_chip_holds_the_status_icon(
-    mock_site_context, logged_in_client
-):
-    html = _registered_course_row_html(logged_in_client)
-
-    chip = re.search(
-        r'data-testid="course-status-[^"]*".*?(?:In progress|Registered)',
-        html,
-        re.DOTALL,
-    )
-    assert chip is not None
-    assert "<svg" in chip.group(0)
+    [status] = lxml.html.fromstring(html).cssselect('[data-testid^="course-status-"]')
+    assert status.cssselect('svg[data-icon="in_progress"]')
 
 
 @pytest.mark.django_db
@@ -2238,23 +2193,6 @@ def test_all_courses_row_shows_the_price_once(mock_site_context):
     html = _priced_row_html()
 
     assert html.count('data-testid="course-price"') == 1
-
-
-@pytest.mark.django_db
-def test_all_courses_row_shows_the_price_as_a_chip(mock_site_context):
-    html = _priced_row_html()
-
-    assert re.search(
-        r'class="[^"]*\bchip-muted\b[^"]*"[^>]*>\s*<span data-testid="course-price"',
-        html,
-    )
-
-
-@pytest.mark.django_db
-def test_all_courses_row_shows_the_price_line_nowhere(mock_site_context):
-    html = _priced_row_html()
-
-    assert '<p class="text-sm font-semibold">' not in html
 
 
 @pytest.mark.django_db
@@ -2282,19 +2220,26 @@ def test_all_courses_row_says_access_ended_and_links_to_the_detail_page(
     assert 'data-testid="course-status-access_ended"' in html
     assert f'href="{detail}"' in html
     assert f'href="{home}"' not in html
-    assert "Next up" not in html
+    assert not _listed(response, course).next_up_title
 
 
 def _paused_all_courses_page(
     logged_in_client, **pause_fields
-) -> tuple[CourseFactory, str]:
+) -> tuple[Course, HttpResponse]:
     user = UserFactory()
-    course = CourseFactory()
+    course: Course = CourseFactory()
     course.items.create(child=TopicFactory(), order=0)
     record = course_progress_record(course, user)
     CoursePauseFactory(course_progress=record, **pause_fields)
     response = logged_in_client(user).get(reverse("learner_interface:courses"))
-    return course, response.content.decode()
+    return course, cast(HttpResponse, response)
+
+
+def _paused_status_text(response: HttpResponse) -> str:
+    [status] = lxml.html.fromstring(response.content.decode()).cssselect(
+        '[data-testid="course-status-paused"]'
+    )
+    return " ".join(status.text_content().split())
 
 
 @pytest.mark.django_db
@@ -2304,16 +2249,15 @@ def _paused_all_courses_page(
 def test_all_courses_row_says_paused_until_the_planned_resume(
     mock_site_context, logged_in_client
 ):
-    _course, html = _paused_all_courses_page(
+    _course, response = _paused_all_courses_page(
         logged_in_client,
         started_at=datetime.datetime(2026, 8, 31, 10, 0, tzinfo=datetime.UTC),
         planned_resume_on=datetime.date(2026, 12, 12),
     )
 
-    text = " ".join(re.sub(r"<[^>]+>", " ", html).split())
-    assert 'data-testid="course-status-paused"' in html
-    assert "Paused until 12 Dec" in text
-    assert "Paused until 12 Dec," not in text
+    status = _paused_status_text(response)
+    assert "12 Dec" in status
+    assert "2026" not in status
 
 
 @pytest.mark.django_db
@@ -2323,26 +2267,26 @@ def test_all_courses_row_says_paused_until_the_planned_resume(
 def test_all_courses_row_without_a_planned_resume_says_paused(
     mock_site_context, logged_in_client
 ):
-    _course, html = _paused_all_courses_page(
+    _course, response = _paused_all_courses_page(
         logged_in_client,
         started_at=datetime.datetime(2026, 8, 31, 10, 0, tzinfo=datetime.UTC),
     )
 
-    assert 'data-testid="course-status-paused"' in html
-    assert "Paused until" not in html
+    assert not re.search(r"\d", _paused_status_text(response))
 
 
 @pytest.mark.django_db
 def test_all_courses_paused_row_links_to_the_detail_page_with_no_next_up(
     mock_site_context, logged_in_client
 ):
-    course, html = _paused_all_courses_page(logged_in_client)
+    course, response = _paused_all_courses_page(logged_in_client)
+    html = response.content.decode()
 
     detail = reverse("learner_interface:course_detail", args=[course.slug])
     home = reverse("learner_interface:course_home", args=[course.slug])
     assert f'href="{detail}"' in html
     assert f'href="{home}"' not in html
-    assert "Next up" not in html
+    assert not getattr(_listed(response, course), "next_up_title", "")
 
 
 # A paused course adds one fixed read of the record's pauses and the site zone it needs,

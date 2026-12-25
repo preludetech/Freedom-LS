@@ -1,13 +1,12 @@
 """Tests for the <c-course-card-shell /> eyebrow slot."""
 
+import lxml.html
 import pytest
 from django_cotton.compiler_regex import CottonCompiler
 
 from django.template import Context, Template
 
 _cotton_compiler = CottonCompiler()
-
-CARD_BODY_START = '<div class="pt-3 flex-1 flex flex-col space-y-2">'
 
 
 def _render(component: str, eyebrow: str) -> str:
@@ -26,13 +25,15 @@ def test_card_shell_skips_the_eyebrow_wrapper_for_a_whitespace_slot(
 ):
     result = _render("course-card-shell", "\n    \n")
 
-    body = result.split(CARD_BODY_START, 1)[1]
-    assert body.lstrip().startswith("<h3>")
+    [title] = lxml.html.fromstring(result).cssselect("h3")
+    assert title.getprevious() is None
 
 
 @pytest.mark.django_db
 def test_card_shell_wraps_an_eyebrow_with_text(mock_site_context):
     result = _render("course-card-shell", "<p>Registered</p>")
 
-    body = result.split(CARD_BODY_START, 1)[1]
-    assert body.lstrip().startswith("<div><p>Registered</p></div>")
+    [title] = lxml.html.fromstring(result).cssselect("h3")
+    wrapper = title.getprevious()
+    assert wrapper.tag == "div"
+    assert [child.text for child in wrapper] == ["Registered"]

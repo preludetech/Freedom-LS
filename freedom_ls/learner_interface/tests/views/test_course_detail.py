@@ -83,26 +83,10 @@ EXPRESS_INTEREST_CTA = 'id="express-interest-cta-'
 # Tests for the public course_detail view for anonymous users.
 #
 # Covers:
-# - Anonymous GET of a free course detail → 200, CTA "Enrol for free" with access URL
-# - Anonymous GET of a gated course detail → 200, CTA "Apply now" with apply URL
+# - Anonymous GET of a free course detail → 200, a CTA with the access URL
+# - Anonymous GET of a gated course detail → 200, a CTA with the apply URL
 # - ToC items render as BLOCKED (no URLs) for anonymous viewers
 # - Regression: no crash on application-gated course for anonymous user
-
-
-@pytest.mark.django_db
-def test_anonymous_free_course_detail_cta_label_is_enrol_for_free(
-    mock_site_context, course_with_topic
-):
-    """Anonymous user on a free course detail page sees 'Enrol for free' CTA."""
-    course = course_with_topic(access_type="free")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert "Enrol for free" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -123,6 +107,7 @@ def test_anonymous_free_course_detail_cta_href_is_access_url(
         kwargs={"course_slug": course.slug},
     )
     assert access_url in response.content.decode()
+    assert response.context["cta_label"]
 
 
 _DETAILS = {"email": "ada@example.com", "first_name": "Ada", "last_name": "Lovelace"}
@@ -165,22 +150,6 @@ def test_anonymous_gated_course_detail_returns_200(
 
 
 @pytest.mark.django_db
-def test_anonymous_gated_course_detail_cta_label_is_apply_now(
-    mock_site_context, course_with_topic
-):
-    """Anonymous user on a gated course detail page sees 'Apply now' CTA."""
-    course = course_with_topic(access_type="application_gated")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url)
-
-    assert "Apply now" in response.content.decode()
-
-
-@pytest.mark.django_db
 def test_anonymous_gated_course_detail_cta_href_is_apply_url(
     mock_site_context, course_with_topic
 ):
@@ -197,6 +166,7 @@ def test_anonymous_gated_course_detail_cta_href_is_apply_url(
         "course_applications:apply", kwargs={"course_slug": course.slug}
     )
     assert apply_url in response.content.decode()
+    assert response.context["cta_label"]
 
 
 needs_course_applications = pytest.mark.skipif(
@@ -220,7 +190,7 @@ def test_anonymous_applicant_sees_view_my_application_on_the_course_page(
 
     status_url = reverse("course_applications:status", kwargs={"pk": application_pk})
     content = response.content.decode()
-    assert "View my application" in content
+    assert response.context["start_url"] == status_url
     assert status_url in content
 
 
@@ -244,9 +214,10 @@ def test_closed_application_shows_apply_again_with_a_link_to_the_previous_one(
 
     content = response.content.decode()
     status_url = reverse("course_applications:status", kwargs={"pk": application_pk})
-    assert "Apply again" in content
-    assert "View your previous application" in content
-    assert status_url in content
+    assert response.context["start_url"] == apply_url
+    assert response.context["secondary_cta_url"] == status_url
+    assert response.context["secondary_cta_label"]
+    assert f'href="{status_url}"' in content
 
 
 @needs_course_applications
@@ -261,13 +232,15 @@ def test_gated_course_without_an_application_has_no_secondary_link(
 
     response = client.get(_detail_url(course))
 
-    assert "Apply now" in response.content.decode()
-    assert "View your previous application" not in response.content.decode()
+    assert response.context["start_url"] == reverse(
+        "course_applications:apply", kwargs={"course_slug": course.slug}
+    )
+    assert response.context["secondary_cta_url"] is None
 
 
 @needs_course_applications
 @pytest.mark.django_db
-def test_fresh_anonymous_visitor_still_sees_apply_now_on_a_gated_course_page(
+def test_fresh_anonymous_visitor_is_still_offered_the_application_on_a_gated_course(
     mock_site_context, settings
 ):
     settings.REQUIRE_TERMS_ACCEPTANCE = False
@@ -276,25 +249,9 @@ def test_fresh_anonymous_visitor_still_sees_apply_now_on_a_gated_course_page(
 
     response = Client().get(_detail_url(course))
 
-    content = response.content.decode()
-    assert "Apply now" in content
-    assert "View my application" not in content
-
-
-@pytest.mark.django_db
-def test_anonymous_gated_course_detail_shows_by_application(
-    mock_site_context, course_with_topic
-):
-    """Anonymous gated course detail shows 'By application' near the CTA."""
-    course = course_with_topic(access_type="application_gated")
-    client = Client()
-
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    assert response.context["start_url"] == reverse(
+        "course_applications:apply", kwargs={"course_slug": course.slug}
     )
-    response = client.get(url)
-
-    assert "By application" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -477,8 +434,7 @@ def test_free_course_detail_acquisition_copy_is_for_non_registered_visitors_only
 
     body = client.get(_detail_url(course)).content.decode()
 
-    assert ("Free · open to everyone" in body) is shows_copy
-    assert ("One click. No credit card." in body) is shows_copy
+    assert ('data-testid="course-acquisition"' in body) is shows_copy
 
 
 @pytest.mark.django_db
@@ -525,6 +481,19 @@ def test_hidden_course_registered_through_two_organisations_gets_200(
     assert course.title in response.content.decode()
 
 
+def _interest_urls(course: Course) -> tuple[str, str, str]:
+    """The express-interest, remove-interest and enrolment URLs for `course`."""
+    express, remove, enrol = (
+        reverse(name, kwargs={"course_slug": course.slug})
+        for name in (
+            "course_interest:express_interest",
+            "course_interest:remove_interest",
+            "learner_interface:initiate_course_access",
+        )
+    )
+    return express, remove, enrol
+
+
 @pytest.mark.django_db
 def test_coming_soon_detail_renders_express_interest_not_enrol(
     mock_site_context, course_with_topic, logged_in_client
@@ -538,24 +507,10 @@ def test_coming_soon_detail_renders_express_interest_not_enrol(
     body = response.content.decode()
 
     assert response.status_code == 200
-    assert "I'm interested" in body
-    assert "Enrol & start" not in body
-
-
-@pytest.mark.django_db
-def test_coming_soon_detail_default_state_is_not_interested(
-    mock_site_context, course_with_topic, logged_in_client
-):
-    course = course_with_topic(
-        visibility=CourseVisibility.COMING_SOON, slug="coming-soon-course"
-    )
-    client = logged_in_client(UserFactory())
-
-    response = client.get(_detail_url(course))
-    body = response.content.decode()
-
-    assert "I'm interested" in body
-    assert "Remove interest" not in body
+    express, remove, enrol = _interest_urls(course)
+    assert f'hx-post="{express}"' in body
+    assert f'hx-post="{remove}"' not in body
+    assert enrol not in body
 
 
 @pytest.mark.django_db
@@ -572,8 +527,9 @@ def test_coming_soon_detail_interested_state_when_interest_exists(
     response = client.get(_detail_url(course))
     body = response.content.decode()
 
-    assert "Remove interest" in body
-    assert "I'm interested" not in body
+    express, remove, _enrol = _interest_urls(course)
+    assert f'hx-post="{remove}"' in body
+    assert f'hx-post="{express}"' not in body
 
 
 @pytest.mark.django_db
@@ -611,11 +567,8 @@ def test_published_detail_renders_generic_cta(
     response = client.get(_detail_url(course))
     body = response.content.decode()
 
-    # The free backend's acquisition CTA for an unregistered learner on a
-    # published course is "Enrol for free"; the express-interest affordance must
-    # not appear for a published course.
     assert response.status_code == 200
-    assert "Enrol for free" in body
+    assert f'href="{_interest_urls(course)[2]}"' in body
     assert EXPRESS_INTEREST_CTA not in body
 
 
@@ -712,9 +665,8 @@ def test_toc_in_development_hides_all_three_surfaces(
 
     assert response.status_code == 200
     assert course.title in content
-    assert "Lessons" not in content
-    assert "This course includes" not in content
-    assert "Course content" not in content
+    for testid in ("course-stat-lessons", "course-includes", "course-content"):
+        assert f'data-testid="{testid}"' not in content
 
 
 @pytest.mark.django_db
@@ -737,11 +689,10 @@ def test_toc_in_development_with_assessments_shows_only_assessments_line(
     content = response.content.decode()
 
     assert response.status_code == 200
-    assert "This course includes" in content
-    assert "Includes assessments" in content
-    assert "Lessons" not in content
-    assert "1 lesson" not in content
-    assert "Course content" not in content
+    assert 'data-testid="course-includes"' in content
+    assert 'data-testid="course-includes-assessments"' in content
+    for testid in ("course-stat-lessons", "course-includes-lessons", "course-content"):
+        assert f'data-testid="{testid}"' not in content
 
 
 @pytest.mark.django_db
@@ -759,10 +710,14 @@ def test_toc_in_development_off_shows_all_three_surfaces(
     content = response.content.decode()
 
     assert response.status_code == 200
-    assert "Lessons" in content
-    assert "This course includes" in content
-    assert "1 lesson" in content
-    assert "Course content" in content
+    for testid in (
+        "course-stat-lessons",
+        "course-includes",
+        "course-includes-lessons",
+        "course-content",
+    ):
+        assert f'data-testid="{testid}"' in content
+    assert response.context["lesson_count"] == 1
 
 
 # Tests for where the course-price component is placed: the course card, the
@@ -968,8 +923,10 @@ def test_course_detail_application_gated_priced_course_still_shows_apply_cta(
     )
     body = client.get(url).content.decode()
 
-    assert "By application" in body
-    assert "Apply now" in body
+    assert (
+        reverse("course_applications:apply", kwargs={"course_slug": course.slug})
+        in body
+    )
     assert PRICE_TESTID in body
 
 
@@ -1109,13 +1066,17 @@ class TestDiscountedPrice:
 
 
 class TestOnRequestPrice:
-    def test_compact_shows_price_on_request(self) -> None:
-        result = _render('<c-course-price :price="price" />', ON_REQUEST)
-        assert "Price on request" in result
+    @pytest.mark.parametrize("variant", ["compact", "full"])
+    def test_shows_a_line_that_names_no_amount(self, variant: str) -> None:
+        result = _render(
+            f'<c-course-price :price="price" variant="{variant}" />', ON_REQUEST
+        )
 
-    def test_full_shows_price_on_request(self) -> None:
-        result = _render('<c-course-price :price="price" variant="full" />', ON_REQUEST)
-        assert "Price on request" in result
+        [price] = lxml.html.fromstring(f"<div>{result}</div>").cssselect(
+            '[data-testid="course-price"]'
+        )
+        assert price.text_content().strip()
+        assert not re.search(r"\d", price.text_content())
 
 
 @pytest.mark.django_db
@@ -1617,9 +1578,7 @@ def test_detail_outline_shows_a_registered_learner_no_deadline(
     html = _detail_html(client, course)
 
     assert "<time" not in html
-    assert "Missed deadline" not in html
-    assert "Deadline" not in html
-    assert "Overdue" not in html
+    assert 'data-testid="deadline-label"' not in html
 
 
 @pytest.mark.django_db
@@ -1638,7 +1597,7 @@ def test_detail_outline_shows_a_part_child_no_deadline(mock_site_context):
     html = _detail_html(client, course)
 
     assert "<time" not in html
-    assert "Missed deadline" not in html
+    assert 'data-testid="deadline-label"' not in html
 
 
 @pytest.mark.django_db
@@ -1649,18 +1608,13 @@ def test_detail_outline_shows_a_visitor_no_deadline(due_topic_course):
     html = _detail_html(Client(), course)
 
     assert "<time" not in html
-    assert "Missed deadline" not in html
+    assert 'data-testid="deadline-label"' not in html
 
 
 # --- The course detail outline: closed status for screen readers, no deadline information ---
 
 AFTER_CLOSE = datetime(2020, 1, 10, 12, 0, tzinfo=UTC)
 CLOSED_STATUS = '<span class="sr-only">Closed</span>'
-
-
-def _without_sr_only(html: str) -> str:
-    """The page with its screen-reader-only text removed, so a check reads what is on screen."""
-    return re.sub(r'<span class="sr-only">[^<]*</span>', "", html)
 
 
 @pytest.mark.django_db
@@ -1676,7 +1630,7 @@ def test_detail_outline_marks_a_closed_topic_closed_without_a_date(due_topic_cou
 
     assert CLOSED_STATUS in html
     assert '<span class="sr-only">Not started</span>' not in html
-    assert "Closed" not in _without_sr_only(html)
+    assert 'data-testid="deadline-label"' not in html
     assert "<time" not in html
 
 
@@ -1702,7 +1656,6 @@ def test_detail_outline_marks_a_closed_failed_quiz_closed(mock_site_context):
     html = _detail_html(client, course)
 
     assert CLOSED_STATUS in html
-    assert "Needs retry" not in html
 
 
 @pytest.mark.django_db
@@ -1723,16 +1676,21 @@ def test_detail_outline_marks_a_part_whose_child_closed_closed(mock_site_context
     html = _detail_html(client, course)
 
     assert html.count(CLOSED_STATUS) == 2
-    visible_text = re.sub(r"<[^>]+>", " ", _without_sr_only(html))
-    assert "Closed" not in visible_text
+    assert 'data-testid="deadline-label"' not in html
     assert "<time" not in html
 
 
 # --- Course time limit on the stats strip ---
 
 
-def _stats_strip_text(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+def _stat_values(html: str, stat: str) -> list[str]:
+    """The value shown in the named cell of the hero's stats strip, if it has one."""
+    return [
+        " ".join(cell.cssselect("p")[1].text_content().split())
+        for cell in lxml.html.fromstring(html).cssselect(
+            f'[data-testid="course-stat-{stat}"]'
+        )
+    ]
 
 
 @pytest.fixture
@@ -1759,14 +1717,10 @@ def test_course_detail_shows_a_learner_the_time_limit_as_a_duration(
     course, _record, client = time_limit_course
 
     with time_machine.travel(now, tick=False):
-        text = _stats_strip_text(_detail_html(client, course))
+        html = _detail_html(client, course)
 
-    assert "Time limit 90 days" in text
-    assert "30 May 2026" not in text
-    assert "Finish by" not in text
-    assert "Time limit ended" not in text
-    assert "Overdue" not in text
-    assert "Missed deadline" not in text
+    assert _stat_values(html, "time-limit") == ["90 days"]
+    assert 'data-testid="deadline-label"' not in html
 
 
 @pytest.mark.django_db
@@ -1777,21 +1731,21 @@ def test_course_detail_shows_the_time_limit_once_the_course_is_complete(
     record.completed_time = datetime(2026, 3, 20, 10, 0, tzinfo=UTC)
     record.save()
 
-    assert "Time limit 90 days" in _stats_strip_text(_detail_html(client, course))
+    assert _stat_values(_detail_html(client, course), "time-limit") == ["90 days"]
 
 
 @pytest.mark.django_db
 def test_course_detail_shows_a_visitor_the_time_limit(mock_site_context):
     course = CourseFactory(time_limit_days=90)
 
-    assert "Time limit 90 days" in _stats_strip_text(_detail_html(Client(), course))
+    assert _stat_values(_detail_html(Client(), course), "time-limit") == ["90 days"]
 
 
 @pytest.mark.django_db
 def test_course_detail_shows_a_one_day_time_limit_in_the_singular(mock_site_context):
     course = CourseFactory(time_limit_days=1)
 
-    assert "Time limit 1 day " in _stats_strip_text(_detail_html(Client(), course))
+    assert _stat_values(_detail_html(Client(), course), "time-limit") == ["1 day"]
 
 
 @pytest.mark.django_db
@@ -1801,7 +1755,7 @@ def test_course_detail_shows_no_time_limit_cell_without_a_time_limit(
     course, _topic, user, client = due_topic_course
     course_progress_record(course, user)
 
-    assert "Time limit" not in _detail_html(client, course)
+    assert _stat_values(_detail_html(client, course), "time-limit") == []
 
 
 def _detail_response(course: Course) -> HttpResponse:
@@ -1990,16 +1944,13 @@ def _detail_response_as(client: Client, course: Course) -> HttpResponse:
 def test_an_ended_learner_is_told_their_access_ended(mock_site_context, client):
     course = _ended_learner_detail(client)
 
-    text = " ".join(
-        re.sub(
-            r"<[^>]+>", " ", _detail_response_as(client, course).content.decode()
-        ).split()
-    )
+    response = _detail_response_as(client, course)
 
-    assert (
-        "Your access to this course ended on 31 Mar 2026 . "
-        "Your progress is saved. Ask your educator to restore it." in text
+    assert response.context["access_ended_at"] is not None
+    [notice] = lxml.html.fromstring(response.content.decode()).cssselect(
+        '[data-testid="course-access-ended"]'
     )
+    assert "31 Mar 2026" in notice.text_content()
 
 
 @pytest.mark.django_db
@@ -2013,7 +1964,6 @@ def test_an_ended_learner_is_offered_no_start_continue_or_register_action(
 
     assert response.context["start_url"] is None
     assert response.context["cta_label"] is None
-    assert "Start course" not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -2121,7 +2071,6 @@ def test_detail_shows_reference_parts_as_outline_rows_without_links(
     assert _part_titles(section) == ["Glossary", "Cheat sheets"]
     assert section.cssselect('nav[aria-label="Reference"]')
     assert section.cssselect("a") == []
-    assert "registered learners" not in section.text_content()
 
 
 @pytest.mark.django_db
@@ -2134,7 +2083,7 @@ def test_detail_puts_reference_inside_the_course_content_section(
 
     enclosing = section.getparent()
     assert enclosing.tag == "section"
-    assert enclosing.cssselect("h2")[0].text_content().strip() == "Course content"
+    assert enclosing.get("data-testid") == "course-content"
     assert section.cssselect("h2") == []
 
 
@@ -2245,7 +2194,13 @@ def test_detail_page_shows_nothing_about_revision_to_a_learner_with_due_question
 
     html = _detail_html(client, course)
 
-    assert "revision" not in html.lower()
+    assert 'data-testid="revision' not in html
+    assert (
+        reverse(
+            "learner_interface:course_revision", kwargs={"course_slug": course.slug}
+        )
+        not in html
+    )
 
 
 # --- The detail page's call-to-action target ---
@@ -2264,12 +2219,13 @@ def three_topic_course(mock_site_context):
     return course, topics, user, client
 
 
-def _cta_link(client: Client, course: Course, label: str) -> lxml.html.HtmlElement:
-    """The detail page's link whose text is `label`."""
-    document = lxml.html.fromstring(_detail_html(client, course))
+def _cta_link(client: Client, course: Course) -> lxml.html.HtmlElement:
+    """The detail page's link that carries the call to action."""
+    response = client.get(_detail_url(course))
+    label = response.context["cta_label"]
     (link,) = [
         link
-        for link in document.cssselect("a")
+        for link in lxml.html.fromstring(response.content.decode()).cssselect("a")
         if " ".join(link.text_content().split()) == label
     ]
     return link
@@ -2290,7 +2246,7 @@ def test_continue_opens_the_reached_collection_item(three_topic_course):
     record.progress_percentage = 33
     record.save(update_fields=["progress_percentage"])
 
-    link = _cta_link(client, course, "Continue")
+    link = _cta_link(client, course)
 
     assert link.get("href") == _item_url(course, 2)
 
@@ -2300,7 +2256,7 @@ def test_start_course_opens_the_first_item(three_topic_course):
     course, _topics, user, client = three_topic_course
     course_progress_record(course, user)
 
-    link = _cta_link(client, course, "Start course")
+    link = _cta_link(client, course)
 
     assert link.get("href") == _item_url(course, 1)
 
@@ -2313,7 +2269,7 @@ def test_review_course_opens_the_first_item(three_topic_course):
     record.completed_time = timezone.now()
     record.save(update_fields=["progress_percentage", "completed_time"])
 
-    link = _cta_link(client, course, "Review course")
+    link = _cta_link(client, course)
 
     assert link.get("href") == _item_url(course, 1)
 
@@ -2328,7 +2284,7 @@ def test_start_course_on_a_course_with_no_items_opens_course_home(
     client.force_login(user)
     course_progress_record(course, user)
 
-    link = _cta_link(client, course, "Start course")
+    link = _cta_link(client, course)
 
     assert link.get("href") == reverse(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}

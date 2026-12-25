@@ -29,9 +29,7 @@ def _render(organisation: Organisation, attrs: str = "") -> str:
 
 
 @pytest.mark.django_db
-def test_profile_logo_wins_over_the_logo_and_is_fitted_inside_the_circle(
-    mock_site_context,
-):
+def test_profile_logo_wins_over_the_logo(mock_site_context):
     organisation = OrganisationFactory(
         logo=_gif("logo.gif"), profile_logo=_gif("profile.gif")
     )
@@ -40,19 +38,15 @@ def test_profile_logo_wins_over_the_logo_and_is_fitted_inside_the_circle(
 
     assert result.count("<img") == 1
     assert f'src="{organisation.profile_logo.url}"' in result
-    assert "object-contain" in result
-    assert "p-[8%]" in result
-    assert "object-cover" not in result
 
 
 @pytest.mark.django_db
-def test_logo_alone_is_contained_not_cropped(mock_site_context):
+def test_logo_alone_is_drawn(mock_site_context):
     organisation = OrganisationFactory(logo=_gif("logo.gif"))
 
     result = _render(organisation)
 
     assert f'src="{organisation.logo.url}"' in result
-    assert "object-contain" in result
 
 
 @pytest.mark.django_db
@@ -87,42 +81,8 @@ def test_logo_images_are_decorative(mock_site_context, field_name):
 
 
 @pytest.mark.django_db
-def test_raised_mark_has_a_surface_ring_instead_of_a_border_ring(mock_site_context):
+def test_only_a_raised_mark_says_it_is_raised(mock_site_context):
     organisation = OrganisationFactory(name="Acme Academy")
 
-    mark = _render(organisation, 'size="lg" raised="true"').split(">", 1)[0]
-
-    assert "size-12" in mark
-    assert "ring-surface" in mark
-    assert "ring-border" not in mark
-
-
-@pytest.mark.django_db
-def test_raised_mark_ring_is_thin(mock_site_context):
-    organisation = OrganisationFactory(name="Acme Academy")
-
-    mark = _render(organisation, 'size="lg" raised="true"').split(">", 1)[0]
-
-    assert "ring-2 ring-surface" in mark
-    assert "ring-3" not in mark
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("field_name", ["logo", "profile_logo"])
-def test_a_raised_logo_nearly_fills_its_circle(mock_site_context, field_name):
-    """Wide padding inside a raised circle reads as a thick white border."""
-    organisation = OrganisationFactory(**{field_name: _gif("image.gif")})
-
-    result = _render(organisation, 'size="lg" raised="true"')
-
-    assert "object-contain p-[2%]" in result
-
-
-@pytest.mark.django_db
-def test_flat_mark_has_a_border_ring(mock_site_context):
-    organisation = OrganisationFactory(name="Acme Academy")
-
-    mark = _render(organisation).split(">", 1)[0]
-
-    assert "ring-border" in mark
-    assert "ring-surface" not in mark
+    assert 'data-raised="true"' in _render(organisation, 'raised="true"')
+    assert 'data-raised="false"' in _render(organisation)

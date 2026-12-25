@@ -27,7 +27,7 @@
             <div class="mb-8 space-y-2">
                 {% if quiz_verdict == "failed" %}
                     <c-outcome-header icon="error" tone="error" heading="Quiz failed">
-                        You needed {{ form.quiz_pass_percentage }}% to pass.{% if access_ended %} Your access to this course has ended.{% elif item_closed %} This quiz has closed.{% endif %}
+                        You needed {{ form.quiz_pass_percentage }}% to pass.{% if access_ended %} <span data-testid="results-access-ended">Your access to this course has ended.</span>{% elif item_closed %} This quiz has closed.{% endif %}
                     </c-outcome-header>
                 {% elif quiz_verdict == "passed" %}
                     <c-outcome-header icon="success" tone="success" heading="Quiz passed" />

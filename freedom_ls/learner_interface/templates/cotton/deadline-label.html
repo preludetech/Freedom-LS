@@ -35,7 +35,7 @@ The icon is decorative: the main text, visible or sr-only, carries the meaning.
 {% if closes or tier == "CLOSED" or tier == "ACCESS_ENDED" %}{% firstof "locked" as icon_name %}{% elif tier == "MISSED" %}{% firstof "warning" as icon_name %}{% else %}{% firstof "deadline" as icon_name %}{% endif %}
 
 {% if layout == "stacked" %}
-    <div class="flex items-start gap-2.5 text-sm text-on-surface {{ class }}" data-testid="deadline-label" data-layout="stacked">
+    <div class="flex items-start gap-2.5 text-sm text-on-surface {{ class }}" data-testid="deadline-label" data-layout="stacked" data-tier="{{ tier }}">
         <span aria-hidden="true" class="inline-flex shrink-0 {{ tone }}"><c-icon :name="icon_name" class="size-5" /></span>
         <span class="flex min-w-0 flex-col">
             <span class="font-semibold {{ tone }}">{{ main_text }}</span>
@@ -44,7 +44,7 @@ The icon is decorative: the main text, visible or sr-only, carries the meaning.
         </span>
     </div>
 {% elif layout == "minimal" %}
-    <span class="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold {{ tone }} {{ class }}" data-testid="deadline-label" data-layout="minimal">
+    <span class="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold {{ tone }} {{ class }}" data-testid="deadline-label" data-layout="minimal" data-tier="{{ tier }}">
         <span aria-hidden="true" class="inline-flex shrink-0"><c-icon :name="icon_name" class="size-4" /></span>
         {% if date_text.strip %}
             <span class="sr-only">{{ main_text }}{% if detail %} {{ detail }}{% endif %}</span>
@@ -54,7 +54,7 @@ The icon is decorative: the main text, visible or sr-only, carries the meaning.
         {% endif %}
     </span>
 {% else %}
-    <p class="text-sm text-on-surface {{ class }}" data-testid="deadline-label" data-layout="inline">
+    <p class="text-sm text-on-surface {{ class }}" data-testid="deadline-label" data-layout="inline" data-tier="{{ tier }}">
         <span aria-hidden="true" class="inline-flex align-text-bottom mr-1 {{ tone }}"><c-icon :name="icon_name" class="size-4" /></span><span class="font-semibold {{ tone }}">{{ main_text }}</span>{% if detail %} <span>{{ detail }}</span>{% endif %}{% if date_text.strip %} <span class="font-mono text-muted">{{ slot }}</span>{% endif %}
     </p>
 {% endif %}

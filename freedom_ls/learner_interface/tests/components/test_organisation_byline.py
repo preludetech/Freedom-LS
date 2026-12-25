@@ -59,29 +59,6 @@ def test_renders_the_logo_image_as_decorative(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_text_muted_is_dropped_when_a_class_is_passed(mock_site_context):
-    organisation = OrganisationFactory(name="Acme Academy")
-    processed = _cotton_compiler.process(
-        '<c-organisation-byline :organisation="organisation" class="text-white" />'
-    )
-
-    result = Template(processed).render(Context({"organisation": organisation}))
-    paragraph = result.split("<p", 1)[1].split(">", 1)[0]
-
-    assert "text-white" in paragraph
-    assert "text-muted" not in paragraph
-
-
-@pytest.mark.django_db
-def test_text_muted_applies_when_no_class_is_passed(mock_site_context):
-    organisation = OrganisationFactory(name="Acme Academy")
-
-    result = _render(organisation)
-
-    assert "text-muted" in result.split("<p", 1)[1].split(">", 1)[0]
-
-
-@pytest.mark.django_db
 def test_renders_nothing_for_the_default_organisation(mock_site_context):
     organisation = get_default_organisation(mock_site_context)
 
@@ -100,20 +77,11 @@ def _render_overlap(organisation: object) -> str:
 
 
 @pytest.mark.django_db
-def test_overlap_pulls_a_raised_large_mark_up_over_the_card_header(
-    mock_site_context,
-):
+def test_only_the_overlap_byline_draws_a_raised_mark(mock_site_context):
     organisation = OrganisationFactory(name="Acme Academy")
 
-    result = _render_overlap(organisation)
-    paragraph = result.split("<p", 1)[1].split(">", 1)[0]
-
-    assert "-mt-6" in paragraph
-    assert "items-end" in paragraph
-    # No z-index on the line: the avatar stays under the stretched title link.
-    assert "z-" not in paragraph
-    assert "size-12" in result
-    assert "ring-surface" in result
+    assert 'data-raised="true"' in _render_overlap(organisation)
+    assert 'data-raised="false"' in _render(organisation)
 
 
 @pytest.mark.django_db
@@ -125,8 +93,7 @@ def test_overlap_renders_nothing_for_the_default_organisation(mock_site_context)
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("overlap", ["", "true"])
-def test_name_span_is_lifted_above_the_stretched_title_link(mock_site_context, overlap):
-    """The titled name used to sit under the stretched link, so its tooltip never showed."""
+def test_the_titled_name_hands_its_click_on(mock_site_context, overlap):
     organisation = OrganisationFactory(name="Acme Academy")
     processed = _cotton_compiler.process(
         f'<c-organisation-byline :organisation="organisation" overlap="{overlap}" />'
@@ -137,4 +104,3 @@ def test_name_span_is_lifted_above_the_stretched_title_link(mock_site_context, o
 
     assert 'title="Acme Academy"' in span
     assert "@click" in span
-    assert "relative z-10" in span

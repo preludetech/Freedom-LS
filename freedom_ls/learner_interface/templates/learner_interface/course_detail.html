@@ -58,7 +58,7 @@
                             {% endwith %}
                         {% endif %}
                         {% if not is_registered and acquisition_heading or not is_registered and acquisition_subtext %}
-                            <div>
+                            <div data-testid="course-acquisition">
                                 {% if acquisition_heading %}
                                     <p class="font-semibold text-base">
                                         {{ acquisition_heading }}
@@ -72,7 +72,7 @@
                             </div>
                         {% endif %}
                         {% if access_ended_at %}
-                            <c-callout tone="warning">
+                            <c-callout tone="warning" data-testid="course-access-ended">
                                 Your access to this course ended on {% local_time access_ended_at %}. Your progress is saved. Ask your educator to restore it.
                             </c-callout>
                         {% elif is_coming_soon and not is_registered %}
@@ -99,18 +99,18 @@
                             {% endif %}
                         {% endif %}
                         {% if not course.table_of_contents_in_development or includes_assessments %}
-                            <div class="pt-2 border-t border-border">
+                            <div class="pt-2 border-t border-border" data-testid="course-includes">
                                 <h3 class="text-sm font-semibold uppercase tracking-wide text-muted mb-2">
                                     This course includes
                                 </h3>
                                 <ul class="space-y-1 text-sm">
                                     {% if not course.table_of_contents_in_development %}
-                                        <li>
+                                        <li data-testid="course-includes-lessons">
                                             {{ lesson_count }} lesson{{ lesson_count|pluralize }}
                                         </li>
                                     {% endif %}
                                     {% if includes_assessments %}
-                                        <li>
+                                        <li data-testid="course-includes-assessments">
                                             Includes assessments
                                         </li>
                                     {% endif %}
@@ -149,7 +149,7 @@
                     learning-path rows. The Reference sub-section does not share that condition: an
                     ended learner still sees what the course offered, under the same heading.{% endcomment %}
                     {% if not course.table_of_contents_in_development %}{% if children or not access_ended_at or reference_outline %}
-                        <section>
+                        <section data-testid="course-content">
                             <h2>
                                 Course content
                             </h2>

@@ -24,6 +24,7 @@ Params:
   class — extra classes merged onto the circle
 {% endcomment %}
 <span data-testid="organisation-mark"
+      data-raised="{% if raised %}true{% else %}false{% endif %}"
       class="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface {% if raised %}ring-2 ring-surface shadow-md{% else %}ring-1 ring-border{% endif %} {% if size == 'lg' %}size-12 text-lg{% elif size == 'md' %}size-10 text-base{% else %}size-8 text-sm{% endif %} {{ class }}">
     {% if organisation.profile_logo %}
         <img src="{{ organisation.profile_logo.url }}" alt="" class="size-full object-contain {% if raised %}p-[2%]{% else %}p-[8%]{% endif %}" />
