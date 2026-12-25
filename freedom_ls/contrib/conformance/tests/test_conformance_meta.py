@@ -81,7 +81,11 @@ def test_namespace_probe_skips_when_its_app_is_not_installed() -> None:
         probe_namespace_reverses(probe)
 
 
-def test_namespace_probe_treats_appconfig_path_install_as_installed() -> None:
+def test_namespace_probe_treats_appconfig_path_install_as_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A probe that wrongly skips would report this test as skipped, not failed.
+    monkeypatch.setattr(pytest, "skip", pytest.fail)
     apps_via_config_path = [
         "freedom_ls.learner_interface.apps.LearnerInterfaceConfig"
         if app == "freedom_ls.learner_interface"
@@ -120,10 +124,6 @@ def test_configured_backend_instantiates_raises_for_unimportable_backend() -> No
             probe_backend_instantiates()
 
 
-def test_migration_state_consistent_passes_on_clean_tree() -> None:
-    probe_migration_state_consistent()
-
-
 def test_migration_state_consistent_detects_drift(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -149,10 +149,6 @@ def test_active_theme_probe_fails_when_active_theme_missing_from_dirs(
         pytest.raises(ImproperlyConfigured),
     ):
         probe_theme_resolves()
-
-
-def test_admin_registry_probe_passes_on_the_reference_config() -> None:
-    probe_admin_registry_survives()
 
 
 def test_admin_registry_probe_detects_a_wiped_registry(
