@@ -105,6 +105,40 @@ def test_switching_on_is_disabled_for_an_owner_with_no_name(signed_in, client):
     assert reason.xpath(".//a/@href") == [_details_url()]
 
 
+def _preview_comes_before_switching_on(panel: lxml.html.HtmlElement) -> bool:
+    controls = cast(list[lxml.html.HtmlElement], panel.xpath(".//a[@href] | .//button"))
+    (preview,) = panel.xpath(
+        ".//a[@href=$href]", href=reverse("public_profiles:preview")
+    )
+    (switch_on,) = [
+        control
+        for control in controls
+        if control.get("disabled") is not None
+        or "__actions/switch_on" in "".join(control.values())
+    ]
+    return controls.index(preview) < controls.index(switch_on)
+
+
+@pytest.mark.parametrize("first_name", ["Ada", ""])
+def test_a_page_that_is_off_offers_a_preview_before_switching_on(
+    signed_in, client, first_name
+):
+    _profile(signed_in, is_on=False)
+    User.objects.filter(pk=signed_in.pk).update(first_name=first_name, last_name="")
+
+    panel = _panel(client)
+
+    assert _preview_comes_before_switching_on(panel)
+
+
+def test_a_page_that_is_on_offers_no_preview(signed_in, client):
+    _profile(signed_in, is_on=True)
+
+    panel = _panel(client)
+
+    assert not panel.xpath(".//a[@href=$href]", href=reverse("public_profiles:preview"))
+
+
 def _details_url() -> str:
     return reverse(
         "accounts:account_profile", kwargs={"path_string": "personal-details"}

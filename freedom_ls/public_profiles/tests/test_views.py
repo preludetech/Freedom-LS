@@ -1,20 +1,25 @@
-"""The public page at a learner's own address."""
+"""The public page at a learner's own address, and the owner's preview of it."""
 
 from typing import cast
 
 import pytest
 from lxml import html
 
+from django.conf import settings
 from django.http import HttpResponse
+from django.shortcuts import resolve_url
+from django.test import Client
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
 )
-from freedom_ls.public_profiles.models import ProfileHandle
+from freedom_ls.public_profiles.models import ProfileHandle, PublicProfile
+from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -159,3 +164,136 @@ def test_an_empty_field_leaves_no_element_behind(mock_site_context, client):
     page = html.fromstring(response.content)
     assert _by_testid(page, "public-profile-blurb") is None
     assert _by_testid(page, "public-profile-open-to-work") is None
+
+
+def _preview(client: Client) -> html.HtmlElement:
+    response = client.get(reverse("public_profiles:preview"))
+    assert response.status_code == 200
+    _assert_never_cached(response)
+    return html.fromstring(response.content)
+
+
+def _own_content(page: html.HtmlElement) -> str:
+    """The markup of the page itself, without the site's header and footer."""
+    return str(html.tostring(page.find(".//main"), encoding="unicode"))
+
+
+def _back_links(page: html.HtmlElement) -> list[html.HtmlElement]:
+    return cast(
+        list[html.HtmlElement],
+        page.xpath(".//main//a[@href=$href]", href=section_url()),
+    )
+
+
+@pytest.mark.django_db
+def test_the_owner_previews_their_own_page_while_it_is_off(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    user = signed_in_learner(client)
+    PublicProfileFactory(user=user, is_on=False, blurb="Mine")
+
+    page = _preview(client)
+
+    name = _by_testid(page, "public-profile-name").text_content().strip()
+    assert name == "Ada Lovelace"
+    assert _by_testid(page, "public-profile-blurb").text_content().strip() == "Mine"
+    assert len(_back_links(page)) == 1
+    assert _meta(page, "name", "robots") == "noindex"
+
+
+@pytest.mark.django_db
+def test_another_learner_previews_their_own_page_and_never_the_first_ones(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    PublicProfileFactory(user__first_name="Grace", blurb="Hers")
+    signed_in_learner(client)
+
+    page = _preview(client)
+
+    assert "Grace" not in _own_content(page)
+    assert "Hers" not in _own_content(page)
+    name = _by_testid(page, "public-profile-name").text_content().strip()
+    assert name == "Ada Lovelace"
+
+
+@pytest.mark.django_db
+def test_an_anonymous_visitor_is_sent_from_the_preview_to_log_in(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+
+    response = client.get(reverse("public_profiles:preview"))
+
+    assert response.status_code == 302
+    assert response["Location"].startswith(resolve_url(settings.LOGIN_URL))
+
+
+@pytest.mark.django_db
+def test_a_user_who_may_not_use_the_section_has_no_preview(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    client.force_login(UserFactory())
+
+    response = client.get(reverse("public_profiles:preview"))
+
+    assert response.status_code == 404
+    assert not PublicProfile.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_public_page_has_no_back_link(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle()
+    client.force_login(handle.profile.user)
+
+    response = client.get(_url(handle.handle))
+
+    assert _back_links(html.fromstring(response.content)) == []
+
+
+@pytest.mark.django_db
+def test_a_preview_without_a_name_shows_no_heading_and_no_part_of_the_email(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    user = UserFactory(email="quill.secret@example.com", first_name="", last_name="")
+    LearnerFactory(user=user)
+    client.force_login(user)
+
+    page = _preview(client)
+
+    assert "quill" not in _own_content(page)
+    assert "quill" not in page.findtext(".//title")
+    assert page.find(".//main//h1") is None
+    picture = _by_testid(page, "public-profile-picture")
+    assert picture.find(".//*[@data-icon='user']") is not None
+
+
+@pytest.mark.django_db
+def test_a_preview_without_a_name_still_shows_the_picture(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    user = UserFactory(first_name="", last_name="", with_profile_picture=True)
+    LearnerFactory(user=user)
+    client.force_login(user)
+
+    page = _preview(client)
+
+    picture = _by_testid(page, "public-profile-picture")
+    assert picture.find(".//img").get("src") == user.profile_picture_url
+    assert picture.find(".//*[@data-icon='user']") is None
+
+
+@pytest.mark.django_db
+def test_a_renamed_feature_names_the_back_link_and_the_public_page(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True, display_name="Talent")
+    user = signed_in_learner(client)
+    handle = ProfileHandleFactory(profile__user=user, profile__is_on=True)
+
+    preview = _preview(client)
+    public = html.fromstring(client.get(_url(handle.handle)).content)
+
+    (back_link,) = _back_links(preview)
+    assert "Talent" in back_link.text_content()
+    assert "Public profile" not in back_link.text_content()
+    assert _meta(public, "name", "description") == "Talent"

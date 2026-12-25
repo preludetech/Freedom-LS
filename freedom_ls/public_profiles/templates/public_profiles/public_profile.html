@@ -5,7 +5,7 @@ A link preview carries the name and the site's name for the feature, and
 nothing else the person wrote or uploaded.
 {% endcomment %}
 
-{% block head_title %}{{ profile.public_name }}{% endblock head_title %}
+{% block head_title %}{% firstof profile.public_name display_name %}{% endblock head_title %}
 {% block meta_description %}{{ display_name }}{% endblock meta_description %}
 {% block meta_robots %}noindex{% endblock meta_robots %}
 {% block og_title %}{{ profile.public_name }}{% endblock og_title %}
@@ -13,13 +13,18 @@ nothing else the person wrote or uploaded.
 
 {% block content %}
     <c-page width="narrow">
+        {% if back_url %}
+            <c-back-link href="{{ back_url }}">Back to {{ display_name }}</c-back-link>
+        {% endif %}
         <div class="space-y-6">
             <div class="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
                 <div data-testid="public-profile-picture">
-                    <c-panel-avatar-chip :name="profile.public_name" name_hidden="true" size="xl" :picture_url="profile.user.profile_picture_url" />
+                    <c-panel-avatar-chip :name="profile.public_name" name_hidden="true" size="xl" :picture_url="profile.user.profile_picture_url" fallback_icon="{{ avatar_fallback_icon }}" />
                 </div>
-                <h1 class="min-w-0 wrap-break-word"
-                    data-testid="public-profile-name">{{ profile.public_name }}</h1>
+                {% if profile.public_name %}
+                    <h1 class="min-w-0 wrap-break-word"
+                        data-testid="public-profile-name">{{ profile.public_name }}</h1>
+                {% endif %}
             </div>
             {% if profile.open_to_work %}
                 <div data-testid="public-profile-open-to-work">

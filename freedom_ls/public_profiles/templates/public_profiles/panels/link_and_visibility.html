@@ -20,6 +20,9 @@
 {% endblock panel_body %}
 
 {% block panel_actions %}
+    {% if preview_url %}
+        <c-panel-button-footer href="{{ preview_url }}">Preview</c-panel-button-footer>
+    {% endif %}
     {% if needs_name %}
         <c-panel-callout-text id="{{ region_id }}-needs-name">Add your name in <a href="{{ personal_details_url }}" class="panel-text-link no-underline font-semibold">Personal details</a> first.</c-panel-callout-text>
         <c-panel-button-footer type="button" variant="primary" disabled="disabled" aria_describedby="{{ region_id }}-needs-name">Switch on</c-panel-button-footer>

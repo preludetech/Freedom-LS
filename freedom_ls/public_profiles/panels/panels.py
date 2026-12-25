@@ -54,6 +54,7 @@ class LinkAndVisibilityPanel(Panel):
             "link": link,
             "is_hidden": profile.is_on and not has_name,
             "needs_name": not profile.is_on and not has_name,
+            "preview_url": "" if profile.is_on else reverse("public_profiles:preview"),
             "personal_details_url": reverse(
                 "accounts:account_profile",
                 kwargs={"path_string": "personal-details"},

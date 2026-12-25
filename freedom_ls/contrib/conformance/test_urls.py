@@ -89,6 +89,7 @@ FLS_NAMESPACE_PROBES: list[_Probe] = [
         True,
         {"handle": "x"},
     ),
+    _Probe("freedom_ls.public_profiles", "public_profiles:preview", True),
     _Probe("freedom_ls.blog", "blog:index", False),
     _Probe("freedom_ls.blog", "blog:article_detail", True, {"slug": "x"}),
 ]
