@@ -120,7 +120,6 @@ def test_a_signed_in_visitor_who_has_not_completed_signup_gets_the_page(
 ):
     SitePublicProfileConfigFactory(enabled=True)
     SiteSignupPolicyFactory(
-        site=mock_site_context,
         additional_registration_forms=[
             "freedom_ls.public_profiles.tests.helpers.AlwaysIncompleteForm"
         ],

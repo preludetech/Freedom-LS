@@ -246,12 +246,10 @@ def test_health_path_exempt(mock_site_context, site):
 
 @pytest.mark.django_db
 def test_a_url_name_exempted_by_another_app_passes_the_gate(
-    mock_site_context, site, monkeypatch
+    mock_site_context, monkeypatch
 ):
     monkeypatch.setattr(middleware, "CONTRIBUTED_EXEMPT_URL_NAMES", set())
-    SiteSignupPolicyFactory(
-        site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
-    )
+    SiteSignupPolicyFactory(additional_registration_forms=[ALWAYS_INCOMPLETE_PATH])
     client = Client()
     client.force_login(UserFactory())
 
