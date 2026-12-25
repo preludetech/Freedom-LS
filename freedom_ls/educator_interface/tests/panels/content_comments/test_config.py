@@ -19,6 +19,7 @@ from freedom_ls.content_comments.factories import (
     ContentCommentFactory,
     ContentCommentStatusChangeFactory,
 )
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.panels.content_comments.config import (
     ContentCommentConfig,
@@ -38,10 +39,12 @@ from freedom_ls.tests.site_context import site_context
 pytestmark = pytest.mark.django_db
 
 
-def _nav_labels(client: Client, organisation: Organisation, path: str) -> list[str]:
+def _nav_links(
+    client: Client, organisation: Organisation, path: str
+) -> list[str | None]:
     page = _get_document(client, _interface_url(organisation.slug, path))
     (nav,) = page.cssselect("#sidebar-nav")
-    return [a.text_content().strip() for a in nav.cssselect("a")]
+    return [a.get("href") for a in nav.cssselect("a")]
 
 
 @pytest.fixture
@@ -63,8 +66,8 @@ def test_a_content_maintainer_sees_the_section_in_every_organisation(
             content_maintainer.get(
                 _interface_url(organisation.slug, "content-comments")
             ).status_code,
-            "Content comments"
-            in _nav_labels(content_maintainer, organisation, "content-comments"),
+            _interface_url(organisation.slug, "content-comments")
+            in _nav_links(content_maintainer, organisation, "content-comments"),
         )
         for organisation in organisations
     ]
@@ -115,9 +118,9 @@ def test_an_organisation_admin_has_no_content_comments_menu_entry(
     user = UserFactory(staff=True)
     assign_role(UserFactory(superuser=True), user, "organisation_admin", organisation)
 
-    labels = _nav_labels(logged_in_client(user), organisation, "courses")
+    links = _nav_links(logged_in_client(user), organisation, "courses")
 
-    assert "Content comments" not in labels
+    assert _interface_url(organisation.slug, "content-comments") not in links
 
 
 def test_a_comment_on_another_site_is_not_authorised(mock_site_context):
@@ -192,7 +195,13 @@ def test_an_export_writes_one_entry_with_the_count_and_filters(
     _export_content_comments(content_maintainer, {"content_comments-tag": "error"})
 
     entry = AuditLogEntry.objects.get(action="content_comment.exported")
-    assert (entry.details["count"], "Error" in entry.details["filters"]) == (2, True)
+    assert (
+        entry.details["count"],
+        ContentComment.Tag.ERROR.label in entry.details["filters"],
+    ) == (
+        2,
+        True,
+    )
 
 
 def test_the_export_query_count_does_not_grow_with_the_rows(

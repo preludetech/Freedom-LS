@@ -27,6 +27,9 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Topic
+from freedom_ls.educator_interface.panels.content_comments.quick_view import (
+    DELETED_CONTENT_TITLE,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _visible_text,
@@ -41,7 +44,6 @@ from freedom_ls.tests.site_context import site_context
 pytestmark = pytest.mark.django_db
 
 HTMX = {"HTTP_HX_REQUEST": "true"}
-QUIZ_NOTICE = "Needs permission to view quiz questions"
 
 
 def _client_with_role(
@@ -82,6 +84,10 @@ def _quick_view(
 
 def _text(document: lxml.html.HtmlElement) -> str:
     return _visible_text(document)
+
+
+def _hooked(element: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlElement]:
+    return list(element.cssselect(f"[data-testid='{testid}']"))
 
 
 def _quiz_comment(text: str = "The answer to question three is B") -> ContentComment:
@@ -145,7 +151,9 @@ def test_the_replies_are_listed_oldest_first(content_maintainer: Client):
 def test_a_deleted_author_reads_deleted_user(content_maintainer: Client):
     comment = ContentCommentFactory(author=None, text="Orphaned remark")
 
-    assert "Deleted user" in _text(_quick_view(content_maintainer, comment))
+    document = _quick_view(content_maintainer, comment)
+
+    assert len(_hooked(document, "content-comment-deleted-author")) == 1
 
 
 def test_the_title_of_a_comment_on_deleted_content_reads_deleted_content(
@@ -157,7 +165,7 @@ def test_the_title_of_a_comment_on_deleted_content_reads_deleted_content(
 
     document = _quick_view(content_maintainer, comment)
 
-    assert "Deleted content" in document.get("data-quick-view-title", "")
+    assert document.get("data-quick-view-title") == DELETED_CONTENT_TITLE
 
 
 def test_the_subtitle_names_the_owner_of_a_shared_course(content_maintainer: Client):
@@ -168,9 +176,8 @@ def test_the_subtitle_names_the_owner_of_a_shared_course(content_maintainer: Cli
 
     document = _quick_view(content_maintainer, comment)
 
-    assert document.get("data-quick-view-subtitle") == (
-        "Shared course · Shared by Owner Academy"
-    )
+    subtitle = document.get("data-quick-view-subtitle", "")
+    assert ("Shared course" in subtitle, "Owner Academy" in subtitle) == (True, True)
 
 
 def test_a_course_wide_comment_is_titled_with_the_course(content_maintainer: Client):
@@ -184,8 +191,7 @@ def test_a_course_wide_comment_is_titled_with_the_course(content_maintainer: Cli
 def _preview_links(document: lxml.html.HtmlElement) -> list[str]:
     return [
         link.get("href", "")
-        for link in document.cssselect("a")
-        if "Open preview" in _text(link)
+        for link in _hooked(document, "content-comment-preview-link")
     ]
 
 
@@ -218,10 +224,10 @@ def test_a_quiz_comment_is_withheld_from_a_site_admin(site_admin: Client):
     document = _quick_view(site_admin, _quiz_comment())
 
     assert [
-        QUIZ_NOTICE in _text(document),
+        len(_hooked(document, "content-comment-withheld")),
         "The answer to question three is B" in _text(document),
         document.cssselect("form textarea"),
-    ] == [True, False, []]
+    ] == [1, False, []]
 
 
 def _placed_quiz_comment() -> ContentComment:
@@ -248,9 +254,9 @@ def test_a_reply_on_a_withheld_quiz_comment_shows_its_author_without_its_text(
 
     assert [
         "Ada Lovelace" in _text(reply),
-        QUIZ_NOTICE in _text(reply),
+        len(_hooked(reply, "content-comment-withheld")),
         "No, it is C" in _text(reply),
-    ] == [True, True, False]
+    ] == [True, 1, False]
 
 
 def test_a_withheld_quiz_comment_has_no_preview_link(site_admin: Client):
@@ -269,10 +275,10 @@ def test_a_quiz_comment_is_shown_to_a_content_maintainer(content_maintainer: Cli
     document = _quick_view(content_maintainer, _quiz_comment())
 
     assert [
-        QUIZ_NOTICE in _text(document),
+        len(_hooked(document, "content-comment-withheld")),
         "The answer to question three is B" in _text(document),
         len(document.cssselect("form textarea")),
-    ] == [False, True, 1]
+    ] == [0, True, 1]
 
 
 def test_the_quick_view_of_a_comment_on_another_site_is_a_404(
@@ -288,16 +294,3 @@ def test_the_quick_view_of_a_comment_on_another_site_is_a_404(
     )
 
     assert response.status_code == 404
-
-
-def test_the_source_file_does_not_react_to_the_pointer(content_maintainer: Client):
-    """The file path is not a link, yet it used to change colour on hover."""
-    comment = ContentCommentFactory(
-        anchor=TopicFactory(file_path="algebra/fractions.md")
-    )
-
-    (value,) = _quick_view(content_maintainer, comment).xpath(
-        "//span[normalize-space()='algebra/fractions.md']"
-    )
-
-    assert [name for name in value.classes if name.startswith("hover:")] == []

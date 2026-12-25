@@ -7,18 +7,24 @@ from typing import cast
 import lxml.html
 import pytest
 import pytest_django.fixtures
+from panel_framework.tables import BadgeColumn
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.core.paginator import Page
 from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.course_interest.factories import CourseInterestFactory
+from freedom_ls.educator_interface.panels.common.badges import (
+    active_status_badge,
+    retired_badge,
+)
 from freedom_ls.educator_interface.panels.course.data_tables import (
     CourseDataTable,
     CourseLearnerRegistrationDataTable,
@@ -147,23 +153,14 @@ def test_course_table_renders_visibility_and_interest_columns(
         cohort=CohortFactory(organisation=organisation), course=course
     )
 
-    html = (
-        logged_in_client(educator)
-        .get(
-            reverse(
-                "educator_interface:interface",
-                kwargs={
-                    "organisation_slug": organisation.slug,
-                    "path_string": "courses",
-                },
-            )
-        )
-        .content.decode()
+    document = _get_document(
+        logged_in_client(educator), _interface_url(organisation.slug, "courses")
     )
 
-    assert "Coming soon" in html
-    assert "Interest" in html
-    assert "Visibility" in html
+    (row,) = document.cssselect("#courses-table tbody tr")
+    cells = [cell.text_content().strip() for cell in row.cssselect("td")]
+    assert CourseVisibility.COMING_SOON.label in cells
+    assert "1" in cells
 
 
 # -- Query cost: total_learner_count must not grow with N ---------------
@@ -259,12 +256,12 @@ def test_course_page_cohort_table_shows_cohort_status_and_registration_status(
         .content.decode()
     )
 
-    headers = [th.text_content().strip() for th in document.cssselect("th")]
-    badges = [b.text_content().strip() for b in document.cssselect("td span")]
-    assert "Cohort status" in headers
-    assert "Status" in headers
-    assert "Inactive" in badges
-    assert "Active" in badges
+    (row,) = document.cssselect("section[data-panel='cohorts'] tbody tr")
+    cells = [cell.text_content().strip() for cell in row.cssselect("td")]
+    assert cells[1:3] == [
+        active_status_badge(False).label,
+        active_status_badge(True).label,
+    ]
 
 
 @pytest.mark.django_db
@@ -301,11 +298,27 @@ def test_courses_list_names_the_owner_under_a_shared_course_only(
         element.text_content().strip()
         for element in document.cssselect("[data-testid='shared-by']")
     }
-    assert notes == {"Shared by Northwind Logistics"}
+    (note,) = notes
+    assert "Northwind Logistics" in note
+
+
+def _status_column() -> BadgeColumn:
+    (column,) = [
+        column
+        for column in CourseDataTable.get_columns()
+        if isinstance(column, BadgeColumn)
+    ]
+    return column
+
+
+def _retired_label() -> str:
+    badge = retired_badge(timezone.now())
+    assert badge is not None
+    return badge.label
 
 
 def _badge_labels(page: Page, course: Course) -> list[str]:
-    column = next(c for c in CourseDataTable.get_columns() if c.header == "Status")
+    column = _status_column()
     badge = column.badge(_find_row(page, course))
     return [badge.label] if badge else []
 
@@ -324,7 +337,7 @@ def test_course_table_lists_a_retired_course_with_a_retired_badge(
         request, CourseDataTable.get_queryset(request), query
     )
 
-    assert _badge_labels(page, course) == ["Retired"]
+    assert _badge_labels(page, course) == [_retired_label()]
 
 
 @pytest.mark.django_db
@@ -360,15 +373,16 @@ def test_course_cards_leave_out_the_status_label_for_a_live_course(
         + "?courses-status=live&courses-status=retired",
     )
 
+    status_header = _status_column().header
     status_labels_by_card = {
         "Gone Safety" in card.text_content(): [
             dt.text_content().strip()
             for dt in card.cssselect("dt")
-            if dt.text_content().strip() == "Status"
+            if dt.text_content().strip() == status_header
         ]
         for card in document.cssselect("li.panel-data-table-card")
     }
-    assert status_labels_by_card == {True: ["Status"], False: []}
+    assert status_labels_by_card == {True: [status_header], False: []}
 
 
 @pytest.mark.django_db
@@ -463,7 +477,8 @@ class TestCourseStatusFilter:
 
         assert "Gone Safety" in content
         assert "Live Safety" not in content
-        assert "Retired" in content
+        cells = lxml.html.fromstring(content).cssselect("#courses-table tbody td")
+        assert _retired_label() in [cell.text_content().strip() for cell in cells]
 
     def test_both_statuses_list_every_course(
         self,
@@ -529,12 +544,12 @@ class TestCourseStatusFilter:
 
         content = _courses_content(client, organisation, {})
 
-        assert "No courses match these filters." in content
+        assert CourseDataTable.empty_no_results in content
         assert CourseDataTable.empty_message not in content
         document = lxml.html.fromstring(content)
         (href,) = {
             link.get("href")
-            for link in document.xpath("//a[normalize-space()='Show all courses']")
+            for link in document.cssselect("#courses-table tbody a[href]")
         }
         assert "Gone Safety" in client.get(href).content.decode()
 
@@ -554,9 +569,6 @@ def test_the_course_search_matches_part_of_a_title(
     assert "Python Basics" not in content
 
 
-COHORT_FACT_HEADERS = {"Interest", "Active Learners", "Active Cohorts", "Cohorts"}
-
-
 def _course_list_headers(client: Client, organisation: Organisation) -> set[str]:
     document = _get_document(client, _interface_url(organisation.slug, "courses"))
     return {th.text_content().strip() for th in document.cssselect("thead th")}
@@ -572,8 +584,11 @@ def test_a_content_maintainers_course_list_has_no_cohort_or_learner_columns(
 
     headers = _course_list_headers(content_maintainer, organisation)
 
-    assert {"Title", "Status", "Visibility"} <= headers
-    assert not headers & COHORT_FACT_HEADERS
+    assert headers == {
+        column.header
+        for column in CourseDataTable.get_columns()
+        if column.header not in CourseDataTable.COHORT_COLUMN_HEADERS
+    }
 
 
 @pytest.mark.django_db
@@ -587,4 +602,4 @@ def test_an_organisation_admins_course_list_keeps_the_cohort_and_learner_columns
 
     headers = _course_list_headers(client, organisation)
 
-    assert headers >= COHORT_FACT_HEADERS
+    assert headers >= CourseDataTable.COHORT_COLUMN_HEADERS

@@ -8,7 +8,7 @@ opened this page, so the comment's Preview opens over it.
 {% block panel_header %}
     {% if preview_available and course.table_of_contents_in_development %}
         <div class="px-4 pt-4 pb-4 sm:px-6">
-            <c-panel-callout tone="info">Learners can't see this outline yet. The course is marked as still in development.</c-panel-callout>
+            <c-panel-callout tone="info" data-testid="outline-in-development">Learners can't see this outline yet. The course is marked as still in development.</c-panel-callout>
         </div>
     {% endif %}
 {% endblock panel_header %}

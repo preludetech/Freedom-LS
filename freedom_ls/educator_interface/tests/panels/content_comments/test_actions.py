@@ -35,7 +35,6 @@ from freedom_ls.role_based_permissions.utils import assign_site_role
 pytestmark = pytest.mark.django_db
 
 HTMX = {"HTTP_HX_REQUEST": "true"}
-REQUIRED = "This field is required."
 
 
 def _client_with_role(
@@ -135,7 +134,7 @@ def test_an_empty_reply_is_refused_with_the_required_message_and_saves_nothing(
 
     assert [
         response.status_code,
-        REQUIRED in response.content.decode(),
+        response.context["box"].has_error("body", code="required"),
         ContentCommentReply.objects.count(),
     ] == [422, True, 0]
 
@@ -207,6 +206,12 @@ def _act(
     )
 
 
+def _marked(response: HttpResponse, testid: str) -> list[html.HtmlElement]:
+    """The elements of the answered thread that carry the hook `testid`."""
+    document = html.fromstring(f"<div>{response.content.decode()}</div>")
+    return list(document.cssselect(f"[data-testid='{testid}']"))
+
+
 def _resolve(client: Client, organisation: Organisation, comment, text: str = ""):
     return _act(client, organisation, "resolve_content_comment", comment, text, **HTMX)
 
@@ -261,7 +266,7 @@ def test_a_resolve_with_an_empty_box_is_refused_and_saves_nothing(
     comment.refresh_from_db()
     assert [
         response.status_code,
-        "Write a note to resolve this comment." in response.content.decode(),
+        response.context["box"].has_error("body", code="required"),
         comment.status,
         ContentCommentStatusChange.objects.count(),
     ] == [422, True, ContentComment.Status.OPEN, 0]
@@ -276,7 +281,7 @@ def test_a_resolve_note_over_the_limit_is_refused_and_keeps_the_typed_text(
 
     assert [
         response.status_code,
-        "at most 500 characters" in response.content.decode(),
+        response.context["box"].has_error("body", code="max_length"),
         "x" * 501 in response.content.decode(),
         ContentCommentStatusChange.objects.count(),
     ] == [422, True, True, 0]
@@ -343,14 +348,14 @@ def test_the_thread_shows_the_resolve_and_the_reopen_in_date_order(
     comment = ContentCommentFactory()
     _resolve(content_maintainer, organisation, comment, "Fixed in v2.")
 
-    content = _reopen(
-        content_maintainer, organisation, comment, "Still wrong."
-    ).content.decode()
+    response = _reopen(content_maintainer, organisation, comment, "Still wrong.")
 
+    changes = _marked(response, "content-comment-status-change")
+    content = response.content.decode()
     assert [
-        content.index("Resolved by") < content.index("Reopened by"),
+        [change.get("data-status") for change in changes],
         content.index("Fixed in v2.") < content.index("Still wrong."),
-    ] == [True, True]
+    ] == [[ContentComment.Status.RESOLVED, ContentComment.Status.OPEN], True]
 
 
 def test_a_resolve_after_someone_else_resolved_is_refused_and_keeps_the_typed_text(
@@ -364,11 +369,12 @@ def test_a_resolve_after_someone_else_resolved_is_refused_and_keeps_the_typed_te
     content = response.content.decode()
     assert [
         response.status_code,
-        "Someone else has already resolved this comment." in content,
+        len(_marked(response, "content-comment-conflict")),
+        "resolved" in response.context["conflict"],
         "Their note." in content,
         "My note." in content,
         ContentCommentStatusChange.objects.count(),
-    ] == [422, True, True, True, 1]
+    ] == [422, 1, True, True, True, 1]
 
 
 def test_a_reopen_after_someone_else_reopened_is_refused(
@@ -381,9 +387,10 @@ def test_a_reopen_after_someone_else_reopened_is_refused(
     content = response.content.decode()
     assert [
         response.status_code,
-        "Someone else has already reopened this comment." in content,
+        len(_marked(response, "content-comment-conflict")),
+        "reopened" in response.context["conflict"],
         "My note." in content,
-    ] == [422, True, True]
+    ] == [422, 1, True, True]
 
 
 def test_a_reply_to_a_comment_resolved_in_the_meantime_is_handled_the_same_way(
@@ -397,18 +404,19 @@ def test_a_reply_to_a_comment_resolved_in_the_meantime_is_handled_the_same_way(
     content = response.content.decode()
     assert [
         response.status_code,
-        "Someone else has already resolved this comment." in content,
+        len(_marked(response, "content-comment-conflict")),
+        "resolved" in response.context["conflict"],
         "My reply." in content,
         ContentCommentReply.objects.count(),
-    ] == [422, True, True, 0]
+    ] == [422, 1, True, True, 0]
 
 
 @pytest.mark.parametrize(
-    ("resolved_first", "action", "status_code", "label"),
+    ("resolved_first", "action", "status_code", "shown"),
     [
-        (False, "resolve_content_comment", 200, "Resolved"),
-        (True, "reopen_content_comment", 200, "Open"),
-        (True, "resolve_content_comment", 422, "Resolved"),
+        (False, "resolve_content_comment", 200, ContentComment.Status.RESOLVED),
+        (True, "reopen_content_comment", 200, ContentComment.Status.OPEN),
+        (True, "resolve_content_comment", 422, ContentComment.Status.RESOLVED),
     ],
 )
 def test_the_answer_replaces_the_status_shown_above_the_thread(
@@ -417,7 +425,7 @@ def test_the_answer_replaces_the_status_shown_above_the_thread(
     resolved_first: bool,
     action: str,
     status_code: int,
-    label: str,
+    shown: ContentComment.Status,
 ):
     """The status in the quick view's facts sits outside the swapped thread
     and used to keep its old value."""
@@ -432,7 +440,10 @@ def test_the_answer_replaces_the_status_shown_above_the_thread(
     (status,) = html.fromstring(f"<div>{response.content.decode()}</div>").cssselect(
         "#content-comment-status[hx-swap-oob]"
     )
-    assert [response.status_code, status.text_content().strip()] == [status_code, label]
+    assert [response.status_code, status.text_content().strip()] == [
+        status_code,
+        shown.label,
+    ]
 
 
 @pytest.mark.parametrize(

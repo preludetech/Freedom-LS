@@ -83,10 +83,10 @@ def test_a_course_quick_view_404s_since_courses_declare_none(role_holder_client)
     assert response.status_code == 404
 
 
-def _nav_labels(client: Client, organisation: Organisation) -> list[str]:
+def _nav_links(client: Client, organisation: Organisation) -> list[str | None]:
     page = _get_document(client, _interface_url(organisation.slug, "courses"))
     (nav,) = page.cssselect("#sidebar-nav")
-    return [a.text_content().strip() for a in nav.cssselect("a")]
+    return [a.get("href") for a in nav.cssselect("a")]
 
 
 @pytest.mark.django_db
@@ -140,7 +140,9 @@ def test_the_courses_entry_shows_for_a_content_maintainer(
 ) -> None:
     organisation = OrganisationFactory()
 
-    assert "Courses" in _nav_labels(content_maintainer, organisation)
+    assert _interface_url(organisation.slug, "courses") in _nav_links(
+        content_maintainer, organisation
+    )
 
 
 @pytest.mark.django_db

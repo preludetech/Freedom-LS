@@ -1,5 +1,5 @@
 {% if object.kind == "course" %}
-    <c-panel-empty-state message="{{ object.note }}" />
+    <c-panel-empty-state message="{{ object.note }}" data-testid="outline-note" data-kind="{{ object.kind }}" />
 {% else %}
-    <span class="text-sm text-muted">{{ object.note }}</span>
+    <span class="text-sm text-muted" data-testid="outline-note" data-kind="{{ object.kind }}">{{ object.note }}</span>
 {% endif %}

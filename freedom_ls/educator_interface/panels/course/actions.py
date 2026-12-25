@@ -55,6 +55,8 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_management.utils import register_cohort_for_course
 
 __all__ = [
+    "NO_COHORT_TO_REGISTER_MESSAGE",
+    "NO_LEARNER_TO_REGISTER_MESSAGE",
     "CourseRegisterAction",
     "DeactivateCourseCohortRegistrationAction",
     "DeactivateCourseLearnerRegistrationAction",
@@ -62,6 +64,12 @@ __all__ = [
     "RegisterCohortOnCourseAction",
     "RegisterLearnerOnCourseAction",
 ]
+
+
+NO_COHORT_TO_REGISTER_MESSAGE = "Every cohort you can register already has this course."
+NO_LEARNER_TO_REGISTER_MESSAGE = (
+    "Every learner you can register already has this course."
+)
 
 
 class DeactivateCourseCohortRegistrationAction(
@@ -222,9 +230,7 @@ class RegisterCohortOnCourseAction(CourseRegisterAction):
         )
 
     def get_empty_message(self, ctx: PanelContext, form: forms.BaseForm) -> str | None:
-        return _empty_message(
-            form, "cohort", "Every cohort you can register already has this course."
-        )
+        return _empty_message(form, "cohort", NO_COHORT_TO_REGISTER_MESSAGE)
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         cohort = cast(Cohort, form.cleaned_data["cohort"])
@@ -292,9 +298,7 @@ class RegisterLearnerOnCourseAction(CourseRegisterAction):
         )
 
     def get_empty_message(self, ctx: PanelContext, form: forms.BaseForm) -> str | None:
-        return _empty_message(
-            form, "learner", "Every learner you can register already has this course."
-        )
+        return _empty_message(form, "learner", NO_LEARNER_TO_REGISTER_MESSAGE)
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         learner = cast(Learner, form.cleaned_data["learner"])

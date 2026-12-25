@@ -10,7 +10,9 @@ from django.utils.html import format_html, format_html_join
 
 from freedom_ls.content_engine.models import Course
 
-__all__ = ["CourseDetailsPanel"]
+__all__ = ["RETIRED_ON_LABEL", "CourseDetailsPanel"]
+
+RETIRED_ON_LABEL = "Retired on"
 
 
 class CourseDetailsPanel(InstanceDetailsPanel):
@@ -56,5 +58,5 @@ class CourseDetailsPanel(InstanceDetailsPanel):
                 )
             rows.append({**row, "label": self.labels.get(name, row["label"])})
         if course.is_retired:
-            rows.append(self.detail_row("Retired on", course.retired_at, "date"))
+            rows.append(self.detail_row(RETIRED_ON_LABEL, course.retired_at, "date"))
         return rows

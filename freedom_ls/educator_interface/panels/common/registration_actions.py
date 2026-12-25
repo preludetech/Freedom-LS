@@ -64,7 +64,9 @@ from freedom_ls.organisations.utils import get_default_organisation
 __all__ = [
     "ADD_COHORT_REGISTRATION",
     "ADD_LEARNER_REGISTRATION",
+    "ALREADY_DEACTIVATED_MESSAGE",
     "ALREADY_DEACTIVATED_TITLE",
+    "ALREADY_REACTIVATED_MESSAGE",
     "ALREADY_REACTIVATED_TITLE",
     "CHANGE_COHORT_REGISTRATION",
     "CHANGE_LEARNER_REGISTRATION",
@@ -89,6 +91,12 @@ KEEPING_NAMES_SHOWN = 10
 
 ALREADY_DEACTIVATED_TITLE = "Registration already deactivated"
 ALREADY_REACTIVATED_TITLE = "Registration already reactivated"
+ALREADY_DEACTIVATED_MESSAGE = (
+    "Someone else already deactivated this registration, so nothing was changed."
+)
+ALREADY_REACTIVATED_MESSAGE = (
+    "Someone else already reactivated this registration, so nothing was changed."
+)
 
 
 def _refuse_already_deactivated(
@@ -96,7 +104,7 @@ def _refuse_already_deactivated(
 ) -> HttpResponse:
     return action.refuse(
         ctx,
-        "Someone else already deactivated this registration, so nothing was changed.",
+        ALREADY_DEACTIVATED_MESSAGE,
         title=ALREADY_DEACTIVATED_TITLE,
     )
 
@@ -293,8 +301,7 @@ class LearnerRegistrationReactivation(ConfirmAction):
     def _refuse_already_reactivated(self, ctx: PanelContext) -> HttpResponse:
         return self.refuse(
             ctx,
-            "Someone else already reactivated this registration, so nothing was "
-            "changed.",
+            ALREADY_REACTIVATED_MESSAGE,
             title=ALREADY_REACTIVATED_TITLE,
         )
 

@@ -15,7 +15,7 @@ that was already sent.
     <article class="flex flex-col gap-2">
         {% include "educator_interface/partials/content_comment_author.html" with author=comment.author written_at=comment.created_at only %}
         {% if withheld %}
-            <p class="text-sm text-muted">Needs permission to view quiz questions</p>
+            <p class="text-sm text-muted" data-testid="content-comment-withheld">Needs permission to view quiz questions</p>
         {% else %}
             {% if comment.quote %}
                 <blockquote class="text-sm text-muted italic wrap-anywhere">“{{ comment.quote|linebreaksbr }}”</blockquote>
@@ -32,7 +32,7 @@ that was already sent.
                     <li data-testid="content-comment-reply" class="flex flex-col gap-1 py-0">
                         {% include "educator_interface/partials/content_comment_author.html" with author=item.author written_at=item.created_at only %}
                         {% if withheld %}
-                            <p class="text-sm text-muted">Needs permission to view quiz questions</p>
+                            <p class="text-sm text-muted" data-testid="content-comment-withheld">Needs permission to view quiz questions</p>
                         {% else %}
                             <p class="wrap-anywhere">{{ item.text|linebreaksbr }}</p>
                         {% endif %}
@@ -48,7 +48,7 @@ that was already sent.
               aria-label="Reply or resolve"
               class="flex flex-col gap-2">
             <input type="hidden" name="comment" value="{{ comment.pk }}">
-            {% if conflict %}<c-panel-callout tone="warning">{{ conflict }}</c-panel-callout>{% endif %}
+            {% if conflict %}<c-panel-callout tone="warning" data-testid="content-comment-conflict">{{ conflict }}</c-panel-callout>{% endif %}
             {% include "panel_framework/partials/request_error.html" only %}
             <label for="{{ box.body.id_for_label }}" class="sr-only">{{ box_label }}</label>
             {{ box.body }}

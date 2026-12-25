@@ -7,15 +7,15 @@ several.
 {% partialdef form_page %}
     <section class="flex flex-col gap-4">
         {% if page_position %}
-            <h3 class="text-lg font-semibold">Page {{ page_position }} of {{ total_pages }}: {{ entry.page.title }}</h3>
+            <h3 class="text-lg font-semibold" data-testid="preview-page-heading">Page {{ page_position }} of {{ total_pages }}: {{ entry.page.title }}</h3>
         {% else %}
             <h3 class="text-lg font-semibold">{{ entry.page.title }}</h3>
         {% endif %}
         {% if entry.drawing %}
-            <p class="text-muted">{{ entry.drawing.summary }}</p>
+            <p class="text-muted" data-testid="drawing-summary">{{ entry.drawing.summary }}</p>
         {% endif %}
         {% if entry.page.condition_option %}
-            <p class="text-muted">Shown only if {{ entry.condition_question }} is answered {{ entry.page.condition_option.text }}</p>
+            <p class="text-muted" data-testid="page-condition">Shown only if {{ entry.condition_question }} is answered {{ entry.page.condition_option.text }}</p>
         {% endif %}
         {% with page_children=entry.page_children %}
             {% include "form_engine/partials/page_children.html" %}
@@ -31,8 +31,8 @@ several.
             {% if child.content %}<c-markdown-container width="full">{{ child.rendered_content }}</c-markdown-container>{% endif %}
             {% if quiz_facts %}
                 <c-panel-definition-list>
-                    {% for label, value in quiz_facts %}
-                        <c-panel-definition-row label="{{ label }}">{{ value }}</c-panel-definition-row>
+                    {% for name, label, value in quiz_facts %}
+                        <c-panel-definition-row label="{{ label }}" data-testid="quiz-fact" data-fact="{{ name }}">{{ value }}</c-panel-definition-row>
                     {% endfor %}
                 </c-panel-definition-list>
             {% endif %}

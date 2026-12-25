@@ -9,7 +9,7 @@ deleted, and written_at.
         <c-panel-avatar-chip name="Deleted user" fallback_icon="user" name_hidden="true" />
     {% endif %}
     <div class="min-w-0">
-        <p class="font-semibold wrap-anywhere">{% if author %}{{ author.display_name }}{% else %}Deleted user{% endif %}</p>
+        <p class="font-semibold wrap-anywhere"{% if not author %} data-testid="content-comment-deleted-author"{% endif %}>{% if author %}{{ author.display_name }}{% else %}Deleted user{% endif %}</p>
         <p class="text-xs text-muted"><c-panel-datetime :value="written_at" /></p>
     </div>
 </header>

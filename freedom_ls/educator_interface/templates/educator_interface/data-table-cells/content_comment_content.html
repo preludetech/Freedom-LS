@@ -10,17 +10,17 @@ text. `object` is the comment, with the facts `attach_anchor_facts` sets and
         {% if object.anchor_row %}
             <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium wrap-anywhere text-on-surface no-underline hover:text-primary">{{ object.anchor_row.title }}</c-quick-view-trigger>
         {% else %}
-            <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium text-muted no-underline hover:text-primary">Deleted content</c-quick-view-trigger>
+            <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium text-muted no-underline hover:text-primary" data-testid="deleted-content">Deleted content</c-quick-view-trigger>
         {% endif %}
     {% else %}
         <c-quick-view-trigger url="{{ comments_url }}/{{ object.pk }}/__quick-view" class="font-medium wrap-anywhere text-on-surface no-underline hover:text-primary">{{ object.course.title }}</c-quick-view-trigger>
-        <span class="text-xs text-muted">Whole course</span>
+        <span class="text-xs text-muted" data-testid="whole-course">Whole course</span>
     {% endif %}
     {% if object.withheld %}
-        <span class="text-sm text-muted">Needs permission to view quiz questions</span>
+        <span class="text-sm text-muted" data-testid="content-comment-withheld">Needs permission to view quiz questions</span>
     {% else %}
         <span class="text-sm text-muted wrap-anywhere">{{ object.text|truncatechars:120 }}</span>
     {% endif %}
-    {% if object.content_changed %}<span class="text-xs text-muted">Content changed</span>{% endif %}
-    {% if object.content_retired and object.anchor_row %}<span class="text-xs text-muted">Content retired</span>{% endif %}
+    {% if object.content_changed %}<span class="text-xs text-muted" data-testid="content-changed">Content changed</span>{% endif %}
+    {% if object.content_retired and object.anchor_row %}<span class="text-xs text-muted" data-testid="content-retired">Content retired</span>{% endif %}
 </div>

@@ -8,7 +8,9 @@ from datetime import timedelta
 import pytest
 
 from django.contrib.sites.models import Site
+from django.db.models import Field
 from django.test import Client
+from django.utils.text import capfirst
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
@@ -32,13 +34,28 @@ def test_course_details_panel_does_not_edit_visibility() -> None:
     assert "visibility" not in CourseDetailsPanel.fields
 
 
-def _course_details_text(client: Client, course: CourseModel) -> str:
+def _course_details_rows(client: Client, course: CourseModel) -> dict[str, str]:
+    """Each row of the Details panel, its value by its label."""
     organisation = OrganisationFactory()
     document = _get_document(
         client, _interface_url(organisation.slug, f"courses/{course.pk}")
     )
     (panel,) = document.cssselect("section[data-panel='details']")
-    return " ".join(panel.text_content().split())
+    return {
+        row.cssselect("dt")[0].text_content().strip(): " ".join(
+            row.cssselect("dd")[0].text_content().split()
+        )
+        for row in panel.cssselect("dl > div")
+    }
+
+
+def _label(field: str) -> str:
+    """The label the Details panel gives a course field's row."""
+    if field in CourseDetailsPanel.labels:
+        return CourseDetailsPanel.labels[field]
+    model_field = CourseModel._meta.get_field(field)
+    assert isinstance(model_field, Field)
+    return capfirst(str(model_field.verbose_name))
 
 
 @pytest.mark.django_db
@@ -52,26 +69,36 @@ def test_course_details_show_each_set_field_with_the_learner_label(
         estimated_duration=timedelta(hours=2),
         time_limit_days=90,
         learning_outcomes=["Solve equations", "Plot graphs"],
+        dashboard_category=CourseCategoryFactory(title="Maths"),
     )
     ContentCollectionItemFactory(
         collection_object=course, child_object=TopicFactory(), order=0
     )
 
-    text = _course_details_text(staff_client, course)
+    rows = _course_details_rows(staff_client, course)
 
-    for expected in (
-        "Subtitle",
-        "Start here",
-        "Visibility",
-        "Level",
-        "Beginner",
-        "Duration ~2 hours",
-        "Time limit 90 days",
-        "Solve equations",
-        "Plot graphs",
-        "Lessons 1",
-    ):
-        assert expected in text
+    assert {
+        field: rows[_label(field)]
+        for field in (
+            "subtitle",
+            "dashboard_category",
+            "get_difficulty_display",
+            "display_estimated_duration",
+            "display_time_limit",
+            "lesson_count",
+        )
+    } == {
+        "subtitle": "Start here",
+        "dashboard_category": "Maths",
+        "get_difficulty_display": "Beginner",
+        "display_estimated_duration": "~2 hours",
+        "display_time_limit": "90 days",
+        "lesson_count": "1",
+    }
+    assert rows[_label("get_visibility_display")] == course.get_visibility_display()
+    outcomes = rows[_label("learning_outcomes")]
+    assert "Solve equations" in outcomes
+    assert "Plot graphs" in outcomes
 
 
 @pytest.mark.django_db
@@ -95,18 +122,6 @@ def test_course_details_list_each_learning_outcome_on_its_own(
 
 
 @pytest.mark.django_db
-def test_course_details_label_the_category_row_category(staff_client: Client) -> None:
-    """The category row read "Dashboard category" (the model field's verbose
-    name) instead of the learner page's word, "Category"."""
-    course = CourseFactory(dashboard_category=CourseCategoryFactory(title="Maths"))
-
-    text = _course_details_text(staff_client, course)
-
-    assert "Category Maths" in text
-    assert "Dashboard category" not in text
-
-
-@pytest.mark.django_db
 def test_course_details_leave_out_rows_without_a_value(staff_client: Client) -> None:
     course = CourseFactory(
         subtitle="",
@@ -115,11 +130,16 @@ def test_course_details_leave_out_rows_without_a_value(staff_client: Client) -> 
         learning_outcomes=[],
     )
 
-    text = _course_details_text(staff_client, course)
+    rows = _course_details_rows(staff_client, course)
 
-    for label in ("Subtitle", "Duration", "Time limit", "Learning outcomes"):
-        assert label not in text
-    assert "Lessons 0" in text
+    for field in (
+        "subtitle",
+        "display_estimated_duration",
+        "display_time_limit",
+        "learning_outcomes",
+    ):
+        assert _label(field) not in rows
+    assert rows[_label("lesson_count")] == "0"
 
 
 @pytest.mark.django_db
@@ -132,7 +152,7 @@ def test_course_details_lesson_count_reads_the_number_of_topics(
             collection_object=course, child_object=TopicFactory(), order=order
         )
 
-    assert "Lessons 3" in _course_details_text(staff_client, course)
+    assert _course_details_rows(staff_client, course)[_label("lesson_count")] == "3"
 
 
 @pytest.mark.django_db

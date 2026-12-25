@@ -20,7 +20,7 @@ script to open; without JavaScript they all show.
 </div>
 
 {% if resolved_count %}
-    <label data-show-resolved-box hidden class="mt-2 mb-3 flex cursor-pointer items-center gap-2 text-sm">
+    <label data-show-resolved-box data-resolved-count="{{ resolved_count }}" hidden class="mt-2 mb-3 flex cursor-pointer items-center gap-2 text-sm">
         <input type="checkbox" data-show-resolved-toggle{% if show_resolved %} checked{% endif %}>
         Show resolved ({{ resolved_count }})
     </label>

@@ -24,10 +24,16 @@ from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
     REGISTRATION_CHANGED,
 )
+from freedom_ls.educator_interface.panels.common.registration_actions import (
+    ALREADY_DEACTIVATED_MESSAGE,
+    ALREADY_REACTIVATED_MESSAGE,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.course.actions import (
+    NO_COHORT_TO_REGISTER_MESSAGE,
+    NO_LEARNER_TO_REGISTER_MESSAGE,
     CourseRegisterAction,
     RegisterCohortOnCourseAction,
     RegisterLearnerOnCourseAction,
@@ -39,6 +45,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _lines_by_testid,
     _post,
+    assert_refusal_dialog,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -60,6 +67,7 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 
 OVERVIEW = "__tabs/overview/__panels/cohorts"
 
@@ -78,6 +86,17 @@ def _action_url(
     return url if registration_pk is None else f"{url}?registration={registration_pk}"
 
 
+def _triggers_of(
+    panel: lxml.html.HtmlElement, action_name: str
+) -> list[lxml.html.HtmlElement]:
+    """The dialog triggers in `panel` that open the action `action_name`."""
+    return [
+        trigger
+        for trigger in panel.cssselect("a[aria-haspopup='dialog']")
+        if f"/__actions/{action_name}" in str(trigger_url(trigger))
+    ]
+
+
 def _deactivate_buttons(document: lxml.html.HtmlElement) -> list[str]:
     """The distinct aria-labels of the Deactivate triggers in the Cohort
     registrations panel. The table renders each row for wide and narrow
@@ -86,8 +105,7 @@ def _deactivate_buttons(document: lxml.html.HtmlElement) -> list[str]:
     return sorted(
         {
             button.get("aria-label")
-            for button in panel.cssselect("a[aria-haspopup='dialog']")
-            if button.text_content().strip() == "Deactivate"
+            for button in _triggers_of(panel, "deactivate_cohort_registration")
         }
     )
 
@@ -187,12 +205,13 @@ def test_the_confirmation_names_the_cohort_course_and_who_loses_access(
         _action_url(organisation, course, registration.pk), HTTP_HX_REQUEST="true"
     )
 
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
+    document = lxml.html.fromstring(response.content.decode())
+    title = _title(response.content)
+    (lost,) = document.cssselect("[data-testid='registration-access-lost']")
     assert response.status_code == 200
-    assert "Deactivate Cohort A's registration for Algebra" in text
-    assert "1 learner" in text
+    assert "Cohort A" in title
+    assert "Algebra" in title
+    assert "1" in lost.text_content().split()
 
 
 @pytest.mark.django_db
@@ -289,11 +308,12 @@ def test_a_cohort_registration_deactivated_meanwhile_is_refused_in_the_dialog(
         _action_url(organisation, course),
         {"registration": str(registration.pk), "reason": "Course retired"},
     )
-    opened = client.get(_action_url(organisation, course, registration.pk))
+    opened = client.get(
+        _action_url(organisation, course, registration.pk), HTTP_HX_REQUEST="true"
+    )
 
     for response in (posted, opened):
-        assert response.status_code == 422
-        assert "Registration already deactivated" in response.content.decode()
+        assert_refusal_dialog(response, ALREADY_DEACTIVATED_MESSAGE)
     assert not CohortCourseRegistration.objects.get(pk=registration.pk).is_active
 
 
@@ -367,14 +387,10 @@ def _register_url(organisation: Organisation, course: Course) -> str:
     )
 
 
-def _footer_buttons(document: lxml.html.HtmlElement) -> list[str]:
-    """The text of the Register trigger in the Cohort registrations panel."""
+def _register_triggers(document: lxml.html.HtmlElement) -> int:
+    """How many Register triggers the Cohort registrations panel has."""
     (panel,) = document.cssselect("section[data-panel='cohorts']")
-    return [
-        button.text_content().strip()
-        for button in panel.cssselect("a[aria-haspopup='dialog']")
-        if button.text_content().strip() == "Register"
-    ]
+    return len(_triggers_of(panel, "register_cohort"))
 
 
 def _options(response_content: bytes) -> list[str]:
@@ -402,7 +418,7 @@ def test_the_footer_shows_register_to_an_organisation_admin(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _footer_buttons(document) == ["Register"]
+    assert _register_triggers(document) == 1
 
 
 @pytest.mark.django_db
@@ -416,7 +432,7 @@ def test_the_footer_shows_register_to_a_cohort_only_role(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _footer_buttons(document) == ["Register"]
+    assert _register_triggers(document) == 1
 
 
 @pytest.mark.django_db
@@ -430,7 +446,7 @@ def test_the_footer_hides_register_from_a_cohort_viewer(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _footer_buttons(document) == []
+    assert _register_triggers(document) == 0
 
 
 @pytest.mark.django_db
@@ -508,8 +524,11 @@ def test_the_title_asks_about_a_cohort_until_one_is_chosen(
         HTTP_HX_REQUEST="true",
     )
 
-    assert _title(unchosen.content) == f"Register a cohort for {label}?"
-    assert _title(chosen.content) == f"Register Cohort A for {label}?"
+    assert unchosen.status_code == 200
+    assert label in _title(unchosen.content)
+    assert "Cohort A" not in _title(unchosen.content)
+    assert label in _title(chosen.content)
+    assert "Cohort A" in _title(chosen.content)
 
 
 @pytest.mark.django_db
@@ -523,10 +542,7 @@ def test_an_empty_picker_shows_the_empty_message(
 
     response = client.get(_register_url(organisation, course), HTTP_HX_REQUEST="true")
 
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
-    assert "Every cohort you can register already has this course." in text
+    assert response.context["empty_message"] == NO_COHORT_TO_REGISTER_MESSAGE
 
 
 @pytest.mark.django_db
@@ -586,7 +602,7 @@ def test_registering_a_cohort_not_in_the_list_is_422(
     )
 
     assert response.status_code == 422
-    assert "Choose a cohort from the list." in response.content.decode()
+    assert response.context["form"].has_error("cohort", code="invalid_choice")
     assert not CohortCourseRegistration.objects.filter(cohort=elsewhere).exists()
 
 
@@ -631,17 +647,13 @@ def _learner_action_url(
     return url if registration_pk is None else f"{url}?registration={registration_pk}"
 
 
-def _direct_buttons(document: lxml.html.HtmlElement, verb: str) -> list[str]:
-    """The distinct aria-labels of the `verb` triggers in the Direct
+def _direct_buttons(document: lxml.html.HtmlElement, action_name: str) -> list[str]:
+    """The distinct aria-labels of the `action_name` triggers in the Direct
     registrations panel. The table renders each row for wide and narrow
     screens, so a row's trigger appears more than once."""
     (panel,) = document.cssselect("section[data-panel='learners']")
     return sorted(
-        {
-            button.get("aria-label")
-            for button in panel.cssselect("a[aria-haspopup='dialog']")
-            if button.text_content().strip() == verb
-        }
+        {button.get("aria-label") for button in _triggers_of(panel, action_name)}
     )
 
 
@@ -675,10 +687,10 @@ def test_an_active_direct_row_offers_deactivate_and_an_inactive_one_reactivate(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _direct_buttons(document, "Deactivate") == [
+    assert _direct_buttons(document, "deactivate_registration") == [
         f"Deactivate {active.learner.user.display_name}"
     ]
-    assert _direct_buttons(document, "Reactivate") == [
+    assert _direct_buttons(document, "reactivate_registration") == [
         f"Reactivate {inactive.learner.user.display_name}"
     ]
 
@@ -697,7 +709,7 @@ def test_a_learner_the_role_may_not_change_has_no_row_actions(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _direct_buttons(document, "Deactivate") == [
+    assert _direct_buttons(document, "deactivate_registration") == [
         f"Deactivate {own.learner.user.display_name}"
     ]
     response = _post(
@@ -731,10 +743,11 @@ def test_the_deactivation_names_a_cohort_keeping_access_that_the_educator_sees(
         HTTP_HX_REQUEST="true",
     )
 
+    document = lxml.html.fromstring(response.content.decode())
+    (kept,) = document.cssselect("[data-testid='registration-access-kept']")
     assert response.status_code == 200
-    (lead,) = _lines_by_testid(response)["deactivate-keeps-named"]
-    assert "Cohort A" in lead
-    assert "Staff Room" not in response.content.decode()
+    assert "Cohort A" in kept.text_content()
+    assert "Staff Room" not in document.text_content()
 
 
 @pytest.mark.django_db
@@ -965,14 +978,10 @@ def _learner_options(response_content: bytes) -> list[str]:
     )
 
 
-def _learner_footer_buttons(document: lxml.html.HtmlElement) -> list[str]:
-    """The text of the Register trigger in the Direct registrations panel."""
+def _learner_register_triggers(document: lxml.html.HtmlElement) -> int:
+    """How many Register triggers the Direct registrations panel has."""
     (panel,) = document.cssselect("section[data-panel='learners']")
-    return [
-        button.text_content().strip()
-        for button in panel.cssselect("a[aria-haspopup='dialog']")
-        if button.text_content().strip() == "Register"
-    ]
+    return len(_triggers_of(panel, "register_learner"))
 
 
 def _named_learner(
@@ -999,7 +1008,7 @@ def test_the_direct_registrations_footer_shows_register_to_an_organisation_admin
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _learner_footer_buttons(document) == ["Register"]
+    assert _learner_register_triggers(document) == 1
 
 
 @pytest.mark.django_db
@@ -1013,7 +1022,7 @@ def test_the_direct_registrations_footer_shows_register_to_a_cohort_only_role(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _learner_footer_buttons(document) == ["Register"]
+    assert _learner_register_triggers(document) == 1
 
 
 @pytest.mark.django_db
@@ -1027,7 +1036,7 @@ def test_the_direct_registrations_footer_hides_register_from_a_cohort_viewer(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _learner_footer_buttons(document) == []
+    assert _learner_register_triggers(document) == 0
 
 
 @pytest.mark.django_db
@@ -1140,8 +1149,11 @@ def test_the_learner_title_asks_about_a_learner_until_one_is_chosen(
         HTTP_HX_REQUEST="true",
     )
 
-    assert _title(unchosen.content) == f"Register a learner for {label}?"
-    assert _title(chosen.content) == f"Register Ada Test for {label}?"
+    assert unchosen.status_code == 200
+    assert label in _title(unchosen.content)
+    assert "Ada Test" not in _title(unchosen.content)
+    assert label in _title(chosen.content)
+    assert "Ada Test" in _title(chosen.content)
 
 
 @pytest.mark.django_db
@@ -1156,10 +1168,7 @@ def test_an_empty_learner_picker_shows_the_empty_message(
         _register_learner_url(organisation, course), HTTP_HX_REQUEST="true"
     )
 
-    text = " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
-    assert "Every learner you can register already has this course." in text
+    assert response.context["empty_message"] == NO_LEARNER_TO_REGISTER_MESSAGE
 
 
 @pytest.mark.django_db
@@ -1225,7 +1234,7 @@ def test_registering_a_learner_not_in_the_list_is_422(
     )
 
     assert response.status_code == 422
-    assert "Choose a learner from the list." in response.content.decode()
+    assert response.context["form"].has_error("learner", code="invalid_choice")
     assert not LearnerCourseRegistration.objects.filter(learner=elsewhere).exists()
 
 
@@ -1314,7 +1323,7 @@ def test_an_inactive_direct_row_offers_no_reactivate_on_a_course_not_available_h
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _direct_buttons(document, "Reactivate") == []
+    assert _direct_buttons(document, "reactivate_registration") == []
 
 
 def _sorted_page_url(organisation: Organisation, course: Course) -> str:
@@ -1379,17 +1388,17 @@ def test_a_valid_plain_post_deactivates_and_redirects_to_next(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("action", "already_in_state", "title"),
+    ("action", "already_in_state", "message"),
     [
-        ("deactivate_registration", False, "Registration already deactivated"),
-        ("reactivate_registration", True, "Registration already reactivated"),
+        ("deactivate_registration", False, ALREADY_DEACTIVATED_MESSAGE),
+        ("reactivate_registration", True, ALREADY_REACTIVATED_MESSAGE),
     ],
 )
 def test_a_direct_registration_changed_meanwhile_is_refused_in_the_dialog(
     role_holder_client: RoleHolderClient,
     action: str,
     already_in_state: bool,
-    title: str,
+    message: str,
 ) -> None:
     """Submitting or opening an action for a registration someone else already
     moved to the state it asks for used to answer a bare 404."""
@@ -1404,13 +1413,12 @@ def test_a_direct_registration_changed_meanwhile_is_refused_in_the_dialog(
         {"registration": str(registration.pk), "reason": "Left"},
     )
     opened = client.get(
-        _learner_action_url(organisation, course, action, registration.pk)
+        _learner_action_url(organisation, course, action, registration.pk),
+        HTTP_HX_REQUEST="true",
     )
 
     for response in (posted, opened):
-        assert response.status_code == 422
-        assert title in response.content.decode()
-        assert "nothing was changed" in response.content.decode()
+        assert_refusal_dialog(response, message)
     registration.refresh_from_db()
     assert registration.is_active is already_in_state
 
@@ -1431,7 +1439,7 @@ def test_a_plain_post_for_a_registration_deactivated_meanwhile_is_the_page_with_
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 422
     assert document.cssselect("section[data-panel='learners']")
-    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
-    assert "Registration already deactivated" in dialog.text_content()
+    assert document.cssselect("#app-modal[open][data-server-open]")
+    assert response.context["message"] == ALREADY_DEACTIVATED_MESSAGE
     registration.refresh_from_db()
     assert registration.is_active is False

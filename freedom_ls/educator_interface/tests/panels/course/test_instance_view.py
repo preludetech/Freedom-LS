@@ -12,6 +12,8 @@ from django.test import Client
 
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.panels.common.badges import retired_badge
+from freedom_ls.educator_interface.panels.course.panels import RETIRED_ON_LABEL
 from freedom_ls.educator_interface.tests.helpers import _get_document, _interface_url
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.retire import retire
@@ -22,6 +24,17 @@ def _panel_keys(document: lxml.html.HtmlElement) -> list[str | None]:
         section.get("data-panel")
         for section in document.cssselect("section[data-panel]")
     ]
+
+
+def _details_rows(document: lxml.html.HtmlElement) -> dict[str, str]:
+    """Each row of the Details panel, its value by its label."""
+    (details,) = document.cssselect("section[data-panel='details']")
+    return {
+        row.cssselect("dt")[0].text_content().strip(): " ".join(
+            row.cssselect("dd")[0].text_content().split()
+        )
+        for row in details.cssselect("dl > div")
+    }
 
 
 @pytest.mark.django_db
@@ -35,7 +48,10 @@ def test_the_course_page_has_overview_then_content_tabs(staff_client: Client) ->
 
     (nav,) = document.cssselect("nav[aria-label='Course sections']")
     links = nav.cssselect("a")
-    assert [link.text_content().strip() for link in links] == ["Overview", "Content"]
+    assert [link.get("href").rsplit("/", 1)[1] for link in links] == [
+        "overview",
+        "content",
+    ]
     assert links[0].get("aria-current") == "page"
     assert links[1].get("aria-current") is None
 
@@ -81,9 +97,13 @@ def test_a_retired_course_page_has_a_retired_header_badge_and_a_retired_on_row(
     )
 
     (badge,) = document.cssselect("span[data-tone]")
-    (details,) = document.cssselect("section[data-panel='details']")
-    assert badge.text_content().strip() == "Retired"
-    assert "Retired on 5 Mar 2026" in " ".join(details.text_content().split())
+    expected = retired_badge(course.retired_at)
+    assert expected is not None
+    assert (badge.get("data-tone"), badge.text_content().strip()) == (
+        expected.tone,
+        expected.label,
+    )
+    assert _details_rows(document)[RETIRED_ON_LABEL] == "5 Mar 2026"
 
 
 @pytest.mark.django_db
@@ -97,4 +117,5 @@ def test_a_live_course_page_has_no_retired_badge_and_no_retired_on_row(
         _interface_url(OrganisationFactory().slug, f"courses/{course.pk}"),
     )
 
-    assert "Retired" not in document.text_content()
+    assert document.cssselect("span[data-tone]") == []
+    assert RETIRED_ON_LABEL not in _details_rows(document)

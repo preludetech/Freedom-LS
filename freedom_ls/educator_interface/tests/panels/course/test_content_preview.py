@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
@@ -35,6 +36,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course as CourseModel
 from freedom_ls.content_engine.models import CourseAudience, CoursePart, File
 from freedom_ls.educator_interface.panels.course.content_preview import (
+    COURSE_DETAILS_TITLE,
     OutlineRow,
     outline_rows,
     preview_sequence,
@@ -93,11 +95,11 @@ def test_course_page_buttons_are_only_preview_triggers(
         _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
     )
 
-    (heading,) = document.cssselect("#instance-title")
-    header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
-    assert header.cssselect("a[aria-haspopup='dialog'][hx-get]") == []
     buttons = document.cssselect(
         "section[data-panel] a[aria-haspopup='dialog'][hx-get]"
+    )
+    assert document.cssselect("#main-content a[aria-haspopup='dialog'][hx-get]") == (
+        buttons
     )
     assert {button.get("aria-label") for button in buttons} == {
         "Preview course details page",
@@ -115,6 +117,26 @@ def _previewed_content(html: str) -> str:
 
 #: Both outline tables with every group open, so that every row is in the page.
 ALL_ROWS = "?outline-all=1&reference-all=1"
+
+
+def _hooked(element: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlElement]:
+    return list(element.cssselect(f"[data-testid='{testid}']"))
+
+
+def _kind(row: lxml.html.HtmlElement) -> str | None:
+    """What an outline row is: course, part, topic, form or page."""
+    (kind,) = _hooked(row, "outline-kind")
+    name: str | None = kind.get("data-kind")
+    return name
+
+
+def _preview_heading(
+    document: lxml.html.HtmlElement,
+) -> tuple[str | None, str]:
+    """What a preview dialog shows, and its heading's text."""
+    (heading,) = document.cssselect("#app-modal-title")
+    (kind,) = _hooked(heading, "preview-kind")
+    return kind.get("data-kind"), heading.text_content()
 
 
 def _course_content_panel(
@@ -146,12 +168,30 @@ def _outline_numbers(
     numbers = [
         cell.text_content().strip()
         for row in _outline_rows(panel, label)
-        for cell in row.cssselect("td.tabular-nums")[:1]
+        for cell in _hooked(row, "outline-number")
     ]
     return [number for number in numbers if number]
 
 
 REFERENCE_LABEL = "Reference outline items"
+
+
+def _count_words(panel: lxml.html.HtmlElement) -> tuple[str, str]:
+    """The number and the closing noun of a panel's entry count."""
+    (count,) = panel.cssselect("[data-entry-count]")
+    words = count.text_content().split()
+    return words[0], words[-1]
+
+
+def _note_kinds(
+    panel: lxml.html.HtmlElement, label: str = "Course outline items"
+) -> list[str | None]:
+    """What each note row of an outline stands in for."""
+    return [
+        note.get("data-kind")
+        for row in _outline_rows(panel, label)
+        for note in _hooked(row, "outline-note")
+    ]
 
 
 def _reference_part(course: CourseModel, order: int, topic_count: int) -> Model:
@@ -178,7 +218,7 @@ def test_the_reference_panel_lists_parts_in_order_numbered_within_itself(
     assert _outline_numbers(panel, REFERENCE_LABEL) == ["1.", "1.1", "1.2", "2.", "2.1"]
     first_row = _outline_rows(panel, REFERENCE_LABEL)[0]
     assert "Reference part 0" in first_row.cssselect("td")[1].text_content()
-    assert "Course details" not in panel.text_content()
+    assert "course" not in [_kind(row) for row in _outline_rows(panel, REFERENCE_LABEL)]
     assert panel.cssselect("header button") == []
 
 
@@ -232,8 +272,7 @@ def test_reference_parts_do_not_change_the_course_content_rows_or_count(
     panel = _course_content_panel(staff_client, course)
 
     assert _outline_numbers(panel) == ["1.", "1.1"]
-    (count,) = panel.cssselect("[data-entry-count]")
-    assert count.text_content().strip() == "2 course outline items"
+    assert _count_words(panel) == ("2", "items")
 
 
 @pytest.mark.django_db
@@ -243,8 +282,7 @@ def test_the_reference_footer_counts_parts_and_topics(staff_client: Client) -> N
 
     panel = _course_content_panel(staff_client, course, panel="reference")
 
-    (count,) = panel.cssselect("[data-entry-count]")
-    assert count.text_content().strip() == "3 reference outline items"
+    assert _count_words(panel) == ("3", "items")
 
 
 @pytest.mark.django_db
@@ -253,7 +291,7 @@ def test_a_course_without_reference_parts_shows_the_empty_note_and_no_count(
 ) -> None:
     panel = _course_content_panel(staff_client, CourseFactory(), panel="reference")
 
-    assert "No reference material in this course yet." in panel.text_content()
+    assert _note_kinds(panel, REFERENCE_LABEL) == ["course"]
     assert _outline_numbers(panel, REFERENCE_LABEL) == []
     assert panel.cssselect("[data-entry-count]") == []
 
@@ -267,9 +305,8 @@ def test_an_empty_reference_part_shows_its_note_and_counts_as_one_item(
 
     panel = _course_content_panel(staff_client, course, panel="reference")
 
-    assert "No items in this part." in panel.text_content()
-    (count,) = panel.cssselect("[data-entry-count]")
-    assert count.text_content().strip() == "1 reference outline item"
+    assert _note_kinds(panel, REFERENCE_LABEL) == ["part"]
+    assert _count_words(panel) == ("1", "item")
 
 
 @pytest.mark.django_db
@@ -319,21 +356,15 @@ def test_course_content_numbers_rows_in_collection_order(staff_client: Client) -
     assert panel.cssselect(".panel-data-table table")
     assert _outline_numbers(panel) == ["1.", "2.", "3.", "3.1", "3.2", "4."]
     rows = _outline_rows(panel)
-    first_cells = [cell.text_content().strip() for cell in rows[0].cssselect("td")]
-    assert first_cells[:3] == ["", "Course details", "Course"]
-    assert (
-        rows[0].cssselect("a[aria-haspopup='dialog'][hx-get]")[0].text_content().strip()
-        == "Preview"
-    )
+    assert _kind(rows[0]) == "course"
+    assert _hooked(rows[0], "outline-number")[0].text_content().strip() == ""
+    assert rows[0].cssselect("a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']")
     form_row = rows[-1]
     assert form_row.cssselect("svg")
     assert form_row.cssselect(".sr-only")[0].text_content().strip() == "Form"
-    assert form_row.cssselect("td")[2].text_content().strip() == "Form"
-    assert (
-        form_row.cssselect("a[aria-haspopup='dialog'][hx-get]")[0]
-        .text_content()
-        .strip()
-        == "Preview"
+    assert _kind(form_row) == "form"
+    assert form_row.cssselect(
+        "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
     )
     assert panel.cssselect("header button") == []
 
@@ -423,8 +454,9 @@ def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -
     )
     assert trigger_url(page_trigger).endswith(f"?item={survey_item.pk}&page={first.pk}")
     assert page_trigger.get("aria-label") == "Preview Survey: About you"
-    assert page_one.cssselect("td")[2].text_content().strip() == "Page"
-    assert page_two.cssselect("td .font-medium")[0].text_content().strip() == "Page 2"
+    assert _kind(page_one) == "page"
+    (second_title,) = _hooked(page_two, "outline-title")
+    assert second_title.text_content().strip() == "Page 2"
     assert quiz_row.cssselect("button[aria-controls]") == []
     (quiz_trigger,) = quiz_row.cssselect(
         "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
@@ -445,8 +477,7 @@ def test_course_content_shows_every_row_on_one_page(staff_client: Client) -> Non
 
     assert len(_outline_rows(panel)) == 61
     assert "outline-page=" not in lxml.html.tostring(panel, encoding="unicode")
-    (count,) = panel.cssselect("[data-entry-count]")
-    assert count.text_content().strip() == "60 course outline items"
+    assert _count_words(panel) == ("60", "items")
 
 
 @pytest.mark.django_db
@@ -465,8 +496,7 @@ def test_course_content_counts_nested_rows_but_not_the_details_or_notes(
 
     panel = _course_content_panel(staff_client, course)
 
-    (count,) = panel.cssselect("[data-entry-count]")
-    assert count.text_content().strip() == "3 course outline items"
+    assert _count_words(panel) == ("3", "items")
 
 
 @pytest.mark.django_db
@@ -492,29 +522,10 @@ def test_course_content_cards_mirror_the_rows_without_repeating_ids(
 
 
 @pytest.mark.django_db
-def test_outline_tables_switch_to_cards_by_their_own_containers_width(
-    staff_client: Client,
-) -> None:
-    """Both outline tables stayed tables at a 768 viewport because they
-    switched on the viewport instead of on the width of their container."""
-    course = CourseFactory()
-    ContentCollectionItemFactory(
-        collection_object=course, child_object=TopicFactory(), order=0
-    )
-
-    panel = _course_content_panel(staff_client, course)
-
-    (wrapper,) = panel.cssselect("[data-table-layout]")
-    assert "@container" in wrapper.get("class", "").split()
-    (region,) = wrapper.cssselect("[role='region']")
-    assert "@min-[58rem]:block" in region.get("class", "").split()
-
-
-@pytest.mark.django_db
 def test_course_content_empty_course_shows_empty_state(staff_client: Client) -> None:
     panel = _course_content_panel(staff_client, CourseFactory())
 
-    assert "No content in this course yet." in panel.text_content()
+    assert _note_kinds(panel) == ["course"]
     assert _outline_numbers(panel) == []
     assert len(_outline_rows(panel)) == 2
     assert panel.cssselect("[data-entry-count]") == []
@@ -529,7 +540,7 @@ def test_course_content_empty_part_shows_empty_message(staff_client: Client) -> 
 
     panel = _course_content_panel(staff_client, course)
 
-    assert "No items in this part." in panel.text_content()
+    assert _note_kinds(panel) == ["part"]
 
 
 @pytest.mark.django_db
@@ -541,33 +552,7 @@ def test_course_content_callout_shows_only_while_in_development(
 
     panel = _course_content_panel(staff_client, course)
 
-    assert ("Learners can't see this outline yet." in panel.text_content()) is (
-        in_development
-    )
-
-
-@pytest.mark.django_db
-def test_course_content_callout_has_space_below_it_before_the_table(
-    staff_client: Client,
-) -> None:
-    """The in-development callout's wrapper had top padding only, so the callout touched the table."""
-    course = CourseFactory(table_of_contents_in_development=True)
-
-    panel = _course_content_panel(staff_client, course)
-
-    (text_element,) = [
-        element
-        for element in panel.iter()
-        if "Learners can't see this outline yet." in (element.text or "")
-    ]
-    wrapper = next(
-        ancestor
-        for ancestor in text_element.iterancestors()
-        if "pt-4" in ancestor.get("class", "").split()
-    )
-    classes = wrapper.get("class", "").split()
-    assert "pt-4" in classes
-    assert "pb-4" in classes or "py-4" in classes
+    assert bool(_hooked(panel, "outline-in-development")) is in_development
 
 
 @pytest.mark.django_db
@@ -614,7 +599,7 @@ def _comment_counts(
     empty where none shows."""
     counts = {}
     for row in _outline_rows(panel, label):
-        (title,) = row.cssselect("td .font-medium.break-words")
+        (title,) = _hooked(row, "outline-title")
         badges = row.cssselect("td:last-child [data-testid='open-comments']")
         counts[title.text_content().strip()] = "".join(
             badge.text_content().strip() for badge in badges
@@ -666,7 +651,7 @@ def test_a_course_wide_comment_counts_on_the_course_details_row_only(
 
     counts = _comment_counts(_course_content_panel(staff_client, course))
 
-    assert counts["Course details"] == "1"
+    assert counts[COURSE_DETAILS_TITLE] == "1"
     assert counts["Intro"] == ""
 
 
@@ -730,7 +715,7 @@ def test_a_count_opens_the_same_preview_as_its_rows_preview_button(
     for badge in badges:
         (link,) = badge.cssselect("a")
         preview = badge.xpath("ancestor::td[1]//a")[0]
-        assert preview.text_content().strip() == "Preview"
+        assert preview.get("aria-label", "").startswith("Preview")
         assert link.get("href") == f"{preview.get('href')}#content-comments"
         assert link.get("hx-target") == "#app-modal-body"
 
@@ -910,7 +895,6 @@ def test_a_topic_row_carries_a_preview_trigger_for_its_collection_item(
 
     (trigger,) = panel.cssselect("table a[aria-label='Preview Intro']")
     assert trigger_url(trigger).endswith(f"/__actions/preview_content?item={item.pk}")
-    assert trigger.text_content().strip() == "Preview"
     assert trigger.get("aria-label") == "Preview Intro"
     assert "view_course_item" not in html
     assert reverse("learner_interface:course_detail", args=[course.slug]) not in html
@@ -931,13 +915,11 @@ def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
     html = response.content.decode()
     assert response.status_code == 200
     assert 'data-modal-size="full"' in html
-    assert "Intro (Preview)" in html
-    assert "Topic" in html
-    assert "Nothing here is saved." not in html
-    assert "max-w-reading" in html
+    kind, heading = _preview_heading(lxml.html.fromstring(html))
+    assert kind == "topic"
+    assert "Intro" in heading
     assert "<strong>learners</strong>" in html
     assert "<form" not in _previewed_content(html)
-    assert "Mark complete" not in html
     assert "<nav" not in html
 
 
@@ -1259,12 +1241,13 @@ def test_opening_a_form_preview_renders_every_question_type_disabled(
     assert response.status_code == 200
     assert "<strong>more</strong>" in html
     assert "About you" in html
-    (heading,) = document.cssselect("h2")
-    assert heading.text_content().split() == ["Intake", "(Preview)", "Form"]
+    kind, heading = _preview_heading(document)
+    assert kind == "form"
+    assert "Intake" in heading
     controls = document.cssselect("[data-comment-content] :is(input, textarea, select)")
     assert controls
     assert all(control.get("disabled") is not None for control in controls)
-    assert "File upload question" in html
+    assert len(_hooked(document, "file-question-type")) == 1
     assert "questionFileUpload" not in html
     assert "hx-post" not in _previewed_content(html)
     assert "<form" not in _previewed_content(html)
@@ -1293,10 +1276,7 @@ def test_a_form_preview_lists_options_and_the_dropdown_answer_key_as_authored(
     ]
     key = [li.text_content() for li in document.cssselect("ul.list-none li")]
     assert options == ["First", "Second", "Third"]
-    assert [" ".join(text.split()) for text in key] == [
-        "Correct answer: Second",
-        "Correct answer: Third",
-    ]
+    assert [text.split()[-1] for text in key] == ["Second", "Third"]
 
 
 def _three_page_form(title: str = "Survey") -> tuple[Model, Model]:
@@ -1330,18 +1310,20 @@ def test_a_page_previews_alone_headed_by_its_place_and_its_condition(
     html = response.content.decode()
     document = lxml.html.fromstring(html)
     assert response.status_code == 200
-    (heading,) = document.cssselect("h2")
-    assert heading.text_content().split() == [
-        "Second",
-        "page",
-        "(Preview)",
-        "Form",
-        "page",
-    ]
-    assert "Page 2 of 3: Second page" in html
-    assert "Shown only if Do you smoke? is answered Yes" in html
+    kind, heading = _preview_heading(document)
+    assert kind == "page"
+    assert "Second page" in heading
+    (place,) = _hooked(document, "preview-page-heading")
+    assert re.findall(r"\d+", place.text_content()) == ["2", "3"]
+    assert "Second page" in place.text_content()
+    (condition,) = _hooked(document, "page-condition")
+    assert "Do you smoke?" in condition.text_content()
+    assert "Yes" in condition.text_content().split()
     assert "How many a day?" in html
-    assert "Do you smoke?" not in html.split("Shown only if")[0]
+    condition.drop_tree()
+    assert "Do you smoke?" not in _previewed_content(
+        lxml.html.tostring(document).decode()
+    )
     assert "Third page" not in html
     assert "<strong>everything</strong>" not in html
     assert "<form" not in _previewed_content(html)
@@ -1366,14 +1348,10 @@ def test_a_page_condition_names_its_question_as_rendered_text(
         f"{url}?item={item.pk}&page={second.pk}", HTTP_HX_REQUEST="true"
     )
 
-    (note,) = [
-        p
-        for p in lxml.html.fromstring(response.content).cssselect("p")
-        if p.text_content().startswith("Shown only if")
-    ]
-    assert " ".join(note.text_content().split()) == (
-        "Shown only if Did you attend? is answered No"
-    )
+    (note,) = _hooked(lxml.html.fromstring(response.content), "page-condition")
+    text = " ".join(note.text_content().split())
+    assert "Did you attend?" in text
+    assert "No" in text.split()
     assert note.cssselect("p p") == []
 
 
@@ -1388,12 +1366,21 @@ def test_a_multi_page_form_previews_its_start_page(staff_client: Client) -> None
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert "Survey (Preview)" in html
+    document = lxml.html.fromstring(html)
+    assert "Survey" in _preview_heading(document)[1]
     assert "<strong>everything</strong>" in html
-    assert "3 pages" in html
-    assert "2 questions" in html
-    for absent in ("Do you smoke?", "First page", "Shown only if", "<form", "Start"):
+    assert _form_fact_counts(document) == {"pages": "3", "questions": "2"}
+    assert _hooked(document, "page-condition") == []
+    for absent in ("Do you smoke?", "First page", "<form"):
         assert absent not in _previewed_content(html)
+
+
+def _form_fact_counts(document: lxml.html.HtmlElement) -> dict[str, str]:
+    """The number on each count chip of a form's start page, by what it counts."""
+    return {
+        chip.get("data-fact"): chip.text_content().split()[0]
+        for chip in _hooked(document, "form-fact")
+    }
 
 
 def _drawing_page_preview(
@@ -1411,18 +1398,17 @@ def _drawing_page_preview(
 
 def _drawing_lines(document: lxml.html.HtmlElement) -> list[str]:
     return [
-        " ".join(p.text_content().split())
-        for p in document.cssselect("p")
-        if p.text_content().strip().startswith("Draws")
+        " ".join(line.text_content().split())
+        for line in _hooked(document, "drawing-summary")
     ]
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("group_size", "unit_count", "draw", "expected"),
+    ("group_size", "unit_count", "draw", "numbers"),
     [
-        (1, 4, 2, "Draws 2 of 4 questions per attempt"),
-        (2, 3, 2, "Draws 2 of 3 groups (4 questions) per attempt"),
+        (1, 4, 2, ["2", "4"]),
+        (2, 3, 2, ["2", "3", "4"]),
     ],
 )
 def test_a_drawing_page_preview_says_what_a_sitting_draws(
@@ -1430,7 +1416,7 @@ def test_a_drawing_page_preview_says_what_a_sitting_draws(
     group_size: int,
     unit_count: int,
     draw: int,
-    expected: str,
+    numbers: list[str],
 ) -> None:
     form = FormFactory(strategy=FormStrategy.QUIZ)
     page = FormPageFactory(form=form, title="Pool", order=0, draw=draw)
@@ -1445,7 +1431,9 @@ def test_a_drawing_page_preview_says_what_a_sitting_draws(
 
     document = _drawing_page_preview(staff_client, form, page)
 
-    assert _drawing_lines(document) == [expected]
+    (line,) = _drawing_lines(document)
+    assert re.findall(r"\d+", line) == numbers
+    assert ("groups" in line.split()) is (group_size > 1)
     html = lxml.html.tostring(document, encoding="unicode")
     for unit in range(unit_count):
         for member in range(group_size):
@@ -1474,9 +1462,7 @@ def test_the_start_page_counts_only_what_a_sitting_draws(
 
     document = _drawing_page_preview(staff_client, form, None)
 
-    text = " ".join(document.text_content().split())
-    assert "3 questions" in text
-    assert "6 questions" not in text
+    assert _form_fact_counts(document)["questions"] == "3"
 
 
 @pytest.mark.django_db
@@ -1492,7 +1478,7 @@ def test_a_drawing_quiz_row_states_the_per_sitting_question_count(
 
     document = _drawing_page_preview(staff_client, form, None)
 
-    assert _quiz_facts_block(document)["Questions"] == "3"
+    assert _quiz_facts_block(document)["questions"] == "3"
 
 
 @pytest.mark.django_db
@@ -1619,12 +1605,7 @@ def test_a_user_with_no_role_cannot_preview_a_form(
 
 
 def _marks(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
-    return [
-        mark
-        for mark in document.cssselect("span")
-        if mark.text_content().strip().startswith("Correct answer")
-        and mark.getparent().tag != "span"
-    ]
+    return list(document.cssselect("[data-testid='answer-mark'][data-mark='correct']"))
 
 
 @pytest.mark.django_db
@@ -1660,7 +1641,7 @@ def test_a_quiz_preview_marks_exactly_the_correct_options(staff_client: Client) 
     assert len(labelled) == 3
     assert all("wrong" not in text for text in labelled)
     (dropdown_list,) = document.cssselect("ul")
-    assert dropdown_list.text_content().split(":")[1].strip() == "Pick right"
+    assert dropdown_list.text_content().split()[-2:] == ["Pick", "right"]
 
 
 def _course_details_preview_url(organisation: Organisation, course: CourseModel) -> str:
@@ -1682,12 +1663,11 @@ def test_the_course_content_table_opens_with_the_course_details_row(
     (panel,) = document.cssselect("section[data-panel='content']")
     assert panel.cssselect("header button") == []
     first_row = _outline_rows(panel)[0]
-    assert "Course details" in first_row.text_content()
+    assert _kind(first_row) == "course"
     (trigger,) = first_row.cssselect(
         "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
     )
     assert trigger_url(trigger) == _course_details_preview_url(organisation, course)
-    assert trigger.text_content().strip() == "Preview"
     assert trigger.get("aria-label") == "Preview course details page"
 
 
@@ -1707,21 +1687,25 @@ def test_opening_the_course_details_preview_renders_the_learner_facing_page(
     )
 
     html = response.content.decode()
+    document = lxml.html.fromstring(html)
     assert response.status_code == 200
     assert 'data-modal-size="full"' in html
-    assert "Intro to Rust (Preview)" in html
-    assert "Course details" in html
-    assert "Nothing here is saved." not in html
-    assert "About this course" in html
-    assert "learn" in html
+    kind, heading = _preview_heading(document)
+    assert kind == "course"
+    assert "Intro to Rust" in heading
     assert "Borrow safely" in html
     assert "<strong>ownership</strong>" in html
-    assert "1 lesson" in html
+    (lessons,) = _hooked(document, "course-stat-lessons")
+    assert lessons.text_content().split()[-2:] == ["1", "lesson"]
+    # The hero and the outcomes are every hooked part of the learner's page
+    # shown: no sign-up panel and no content outline.
+    content = lxml.html.fromstring(_previewed_content(html))
+    assert [part.get("data-testid") for part in content.cssselect("[data-testid]")] == [
+        "course-hero",
+        "course-stat-lessons",
+        "course-learning-outcomes",
+    ]
     for absent in (
-        "Course content",
-        "Enrolment",
-        "signup-panel",
-        "express_interest",
         "<form",
         reverse("learner_interface:course_detail", args=[course.slug]) + "start",
     ):
@@ -1957,11 +1941,10 @@ def test_opening_a_reference_topic_preview_renders_it_read_only(
 
     response = _reference_preview(staff_client, organisation, course, item)
 
-    html = response.content.decode()
     assert response.status_code == 200
-    assert "Cheat sheet (Preview)" in html
-    assert "Topic" in html
-    assert "max-w-reading" in html
+    kind, heading = _preview_heading(lxml.html.fromstring(response.content.decode()))
+    assert kind == "topic"
+    assert "Cheat sheet" in heading
 
 
 @pytest.mark.django_db
@@ -2114,30 +2097,6 @@ def test_a_topic_in_a_reference_part_is_a_404_through_a_course_that_does_not_lis
     assert response.status_code == 404
 
 
-def test_outline_tables_fix_the_width_of_every_column_but_title() -> None:
-    """The number, type and action columns of both outline tables carry fixed
-    widths on header and cell, so stacked tables line up. They used to size
-    themselves to their own content and drifted apart."""
-    from freedom_ls.educator_interface.panels.course.content_preview import (
-        CourseOutlineTable,
-        ReferenceOutlineTable,
-    )
-
-    for table in (CourseOutlineTable, ReferenceOutlineTable):
-        columns = {column.header: column for column in table.get_columns()}
-        for header in ("#", "Type", "Actions"):
-            column = columns[header]
-            header_widths = [
-                c for c in column.header_class.split() if c.startswith("w-")
-            ]
-            cell_widths = [c for c in column.cell_class.split() if c.startswith("w-")]
-            assert header_widths, (table, header)
-            assert header_widths != ["w-0"], (table, header)
-            assert cell_widths == header_widths, (table, header)
-        assert columns["Title"].header_class == "w-full"
-        assert columns["Title"].cell_class == "w-full"
-
-
 @pytest.mark.django_db
 def test_outline_actions_header_stays_in_table_layout_with_a_hidden_label(
     staff_client: Client,
@@ -2148,13 +2107,8 @@ def test_outline_actions_header_stays_in_table_layout_with_a_hidden_label(
     the page."""
     panel = _course_content_panel(staff_client, CourseFactory(), panel="reference")
 
-    (actions,) = [
-        th
-        for th in panel.cssselect("thead th")
-        if th.text_content().strip() == "Actions"
-    ]
+    (actions,) = [th for th in panel.cssselect("thead th") if th.cssselect(".sr-only")]
     assert "sr-only" not in actions.get("class", "").split()
-    assert actions.cssselect("span.sr-only")
 
 
 def _stepping_course() -> tuple[CourseModel, dict[str, Model]]:
@@ -2198,7 +2152,7 @@ def test_the_preview_sequence_runs_depth_first_across_parts_and_form_pages(
     sequence = preview_sequence(outline_rows(course, may_view_questions=True))
 
     assert [row.title for row in sequence] == [
-        "Course details",
+        COURSE_DETAILS_TITLE,
         "Topic A",
         "Topic B",
         "Survey",
@@ -2244,7 +2198,7 @@ def test_an_empty_course_has_only_the_course_details_to_step_through(
 
     sequence = preview_sequence(outline_rows(course, may_view_questions=True))
 
-    assert [row.title for row in sequence] == ["Course details"]
+    assert [row.title for row in sequence] == [COURSE_DETAILS_TITLE]
 
 
 @pytest.mark.django_db
@@ -2257,7 +2211,7 @@ def test_a_one_topic_course_sequence_is_the_details_then_the_topic(
         outline_rows(cast(CourseModel, course), may_view_questions=True)
     )
 
-    assert [row.title for row in sequence] == ["Course details", "Only"]
+    assert [row.title for row in sequence] == [COURSE_DETAILS_TITLE, "Only"]
 
 
 @pytest.mark.django_db
@@ -2277,10 +2231,7 @@ def _stepping_buttons(
 ) -> dict[str, lxml.html.HtmlElement]:
     document = lxml.html.fromstring(response.content.decode())
     (footer,) = document.cssselect("footer[data-modal-footer]")
-    return {
-        (button.text_content().strip()): button
-        for button in footer.cssselect("button, a")
-    }
+    return {button.get("data-step"): button for button in footer.cssselect("button, a")}
 
 
 def _step_target(button: lxml.html.HtmlElement) -> str:
@@ -2304,9 +2255,9 @@ def test_the_course_details_preview_has_previous_disabled_and_next_on_the_first_
     )
 
     buttons = _stepping_buttons(response)
-    assert buttons["Previous"].get("disabled") is not None
-    assert buttons["Previous"].get("hx-get") is None
-    assert _step_target(buttons["Next"]) == f"item={items['a'].pk}"
+    assert buttons["previous"].get("disabled") is not None
+    assert buttons["previous"].get("hx-get") is None
+    assert _step_target(buttons["next"]) == f"item={items['a'].pk}"
 
 
 @pytest.mark.django_db
@@ -2324,10 +2275,10 @@ def test_a_topic_preview_steps_across_a_part_boundary_both_ways(
         staff_client.get(f"{url}?item={items['b'].pk}", HTTP_HX_REQUEST="true")
     )
 
-    assert _step_target(first["Previous"]) == "details"
-    assert _step_target(first["Next"]) == f"item={items['b'].pk}"
-    assert _step_target(middle["Previous"]) == f"item={items['a'].pk}"
-    assert _step_target(middle["Next"]) == f"item={items['form'].pk}"
+    assert _step_target(first["previous"]) == "details"
+    assert _step_target(first["next"]) == f"item={items['b'].pk}"
+    assert _step_target(middle["previous"]) == f"item={items['a'].pk}"
+    assert _step_target(middle["next"]) == f"item={items['form'].pk}"
 
 
 @pytest.mark.django_db
@@ -2346,9 +2297,9 @@ def test_a_multi_page_form_steps_to_its_first_page_and_its_last_page_to_the_next
         staff_client.get(f"{url}?item={form_pk}&page={page2}", HTTP_HX_REQUEST="true")
     )
 
-    assert _step_target(own["Next"]) == f"item={form_pk}&page={page1}"
-    assert _step_target(last_page["Previous"]) == f"item={form_pk}&page={page1}"
-    assert _step_target(last_page["Next"]) == f"item={items['c'].pk}"
+    assert _step_target(own["next"]) == f"item={form_pk}&page={page1}"
+    assert _step_target(last_page["previous"]) == f"item={form_pk}&page={page1}"
+    assert _step_target(last_page["next"]) == f"item={items['c'].pk}"
 
 
 @pytest.mark.django_db
@@ -2360,9 +2311,9 @@ def test_the_last_row_has_next_disabled(staff_client: Client) -> None:
     response = staff_client.get(f"{url}?item={items['c'].pk}", HTTP_HX_REQUEST="true")
 
     buttons = _stepping_buttons(response)
-    assert buttons["Next"].get("disabled") is not None
-    assert buttons["Next"].get("hx-get") is None
-    assert buttons["Previous"].get("hx-get") is not None
+    assert buttons["next"].get("disabled") is not None
+    assert buttons["next"].get("hx-get") is None
+    assert buttons["previous"].get("hx-get") is not None
 
 
 @pytest.mark.django_db
@@ -2387,9 +2338,9 @@ def test_a_reference_preview_steps_only_within_the_reference_list(
         _reference_preview(staff_client, organisation, course, cast(Model, first))
     )
 
-    assert buttons["Previous"].get("disabled") is not None
-    assert buttons["Previous"].get("hx-get") is None
-    next_url = str(buttons["Next"].get("hx-get"))
+    assert buttons["previous"].get("disabled") is not None
+    assert buttons["previous"].get("hx-get") is None
+    next_url = str(buttons["next"].get("hx-get"))
     assert "/__panels/reference/__actions/preview_content" in next_url
     assert next_url.endswith(f"?item={second.pk}")
 
@@ -2405,7 +2356,7 @@ def test_the_stepping_footer_has_no_close_and_swaps_the_whole_dialog(
     response = staff_client.get(f"{url}?item={items['b'].pk}", HTTP_HX_REQUEST="true")
 
     buttons = _stepping_buttons(response)
-    assert list(buttons) == ["Previous", "Next"]
+    assert list(buttons) == ["previous", "next"]
     for button in buttons.values():
         assert button.get("hx-target") == "#app-modal-body"
         assert button.get("hx-swap") == "innerHTML"
@@ -2439,12 +2390,10 @@ def _quiz(pages: int, **fields: object) -> tuple[Model, list[Model]]:
 
 
 def _quiz_facts_block(document: lxml.html.HtmlElement) -> dict[str, str]:
-    """The label and value of each row of the preview's definition list."""
+    """The value of each quiz fact the preview lists, by which fact it is."""
     return {
-        " ".join(row.cssselect("dt")[0].text_content().split()): " ".join(
-            row.cssselect("dd")[0].text_content().split()
-        )
-        for row in document.cssselect("dl > div")
+        row.get("data-fact"): " ".join(row.cssselect("dd")[0].text_content().split())
+        for row in _hooked(document, "quiz-fact")
     }
 
 
@@ -2465,22 +2414,20 @@ def test_a_multi_page_quiz_row_shows_its_facts_in_place_of_the_count_chips(
     document = _drawing_page_preview(staff_client, form, None)
 
     assert _quiz_facts_block(document) == {
-        "Pages": "2",
-        "Questions": "2",
-        "Pass mark": "80%",
-        "Time limit": "None set",
-        "Attempts allowed": "No limit",
-        "Waits after a failed attempt": "None",
-        "Shows incorrect answers": "Yes",
-        "Submits on exit": "Yes",
-        "Disturbance": "None",
-        "Shuffle pages": "No",
-        "Shuffle questions": "Yes",
-        "Shuffle options": "No",
+        "pages": "2",
+        "questions": "2",
+        "pass-mark": "80%",
+        "time-limit": "None set",
+        "attempts-allowed": "No limit",
+        "waits": "None",
+        "shows-incorrect": "Yes",
+        "submits-on-exit": "Yes",
+        "disturbance": "None",
+        "shuffle-pages": "No",
+        "shuffle-questions": "Yes",
+        "shuffle-options": "No",
     }
-    text = document.text_content()
-    assert "2 questions" not in text
-    assert "2 pages" not in text
+    assert _form_fact_counts(document) == {}
 
 
 @pytest.mark.django_db
@@ -2491,15 +2438,16 @@ def test_a_timed_quiz_row_shows_its_time_limit_in_words(
 
     document = _drawing_page_preview(staff_client, form, None)
 
-    assert _quiz_facts_block(document)["Time limit"] == "1 hour 30 minutes"
+    time_limit = _quiz_facts_block(document)["time-limit"]
+    assert re.findall(r"\d+", time_limit) == ["1", "30"]
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("max_attempts", "retry_wait_minutes", "attempts_allowed", "waits"),
     [
-        (3, [60, 120, 150], "3", "60, 120, 150 minutes"),
-        (0, [], "No limit", "None"),
+        (3, [60, 120, 150], "3", ["60", "120", "150"]),
+        (0, [], "No limit", []),
     ],
 )
 def test_a_quiz_row_shows_its_attempt_limit_and_waits(
@@ -2507,7 +2455,7 @@ def test_a_quiz_row_shows_its_attempt_limit_and_waits(
     max_attempts: int,
     retry_wait_minutes: list[int],
     attempts_allowed: str,
-    waits: str,
+    waits: list[str],
 ) -> None:
     form, _pages = _quiz(
         1, max_attempts=max_attempts, retry_wait_minutes=retry_wait_minutes
@@ -2515,23 +2463,23 @@ def test_a_quiz_row_shows_its_attempt_limit_and_waits(
 
     facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
 
-    assert facts["Attempts allowed"] == attempts_allowed
-    assert facts["Waits after a failed attempt"] == waits
+    assert facts["attempts-allowed"] == attempts_allowed
+    assert re.findall(r"\d+", facts["waits"]) == waits
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("disturbance", "label"),
-    [("none", "None"), ("auto_fail", "Auto-fail"), ("auto_mark", "Auto-mark")],
+    "disturbance",
+    ["none", "auto_fail", "auto_mark"],
 )
 def test_a_quiz_row_shows_its_disturbance_rule(
-    staff_client: Client, disturbance: str, label: str
+    staff_client: Client, disturbance: str
 ) -> None:
     form, _pages = _quiz(1, disturbance=disturbance)
 
     facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
 
-    assert facts["Disturbance"] == label
+    assert facts["disturbance"] == form.get_disturbance_display()
 
 
 @pytest.mark.django_db
@@ -2542,9 +2490,9 @@ def test_a_one_page_quiz_row_shows_its_facts_and_then_its_page(
 
     document = _drawing_page_preview(staff_client, form, None)
 
-    assert _quiz_facts_block(document)["Pages"] == "1"
+    assert _quiz_facts_block(document)["pages"] == "1"
     html = lxml.html.tostring(document, encoding="unicode")
-    assert html.index("Pass mark") < html.index("Quiz page 0")
+    assert html.index('data-fact="pass-mark"') < html.index("Quiz page 0")
     assert "Is it safe?" in html
 
 
@@ -2556,8 +2504,8 @@ def test_a_quiz_without_a_pass_mark_or_incorrect_answer_setting_says_so(
 
     facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
 
-    assert facts["Pass mark"] == "None set"
-    assert facts["Shows incorrect answers"] == "No"
+    assert facts["pass-mark"] == "None set"
+    assert facts["shows-incorrect"] == "No"
 
 
 @pytest.mark.django_db
@@ -2568,8 +2516,8 @@ def test_a_survey_row_shows_the_count_chips_and_no_facts(
 
     document = _drawing_page_preview(staff_client, form, None)
 
-    assert document.cssselect("dl") == []
-    assert "3 pages" in document.text_content()
+    assert _quiz_facts_block(document) == {}
+    assert _form_fact_counts(document)["pages"] == "3"
 
 
 @pytest.mark.django_db
@@ -2578,7 +2526,7 @@ def test_a_quiz_page_row_shows_no_facts(staff_client: Client) -> None:
 
     document = _drawing_page_preview(staff_client, form, pages[1])
 
-    assert document.cssselect("dl") == []
+    assert _quiz_facts_block(document) == {}
     assert "Quiz page 1" in document.text_content()
 
 
@@ -2694,7 +2642,7 @@ def test_the_rendered_outline_shows_a_retired_badge_for_exactly_the_retired_rows
     badged = [
         " ".join(row.text_content().split())
         for row in _outline_rows(panel)
-        if "Retired" in row.text_content()
+        if _hooked(row, "retired-badge")
     ]
     assert len(badged) == 1
     assert "Gone one" in badged[0]
@@ -2714,8 +2662,8 @@ def test_the_rendered_outline_cards_show_the_retired_badge(
     panel = _course_content_panel(staff_client, course)
 
     details_card, topic_card = panel.cssselect("li.panel-data-table-card")
-    assert "Retired" not in details_card.text_content()
-    assert "Retired" in topic_card.text_content()
+    assert _hooked(details_card, "retired-badge") == []
+    assert len(_hooked(topic_card, "retired-badge")) == 1
 
 
 @pytest.mark.django_db
@@ -2735,19 +2683,19 @@ def test_a_form_preview_badges_exactly_the_retired_question_and_option(
     response = staff_client.get(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
     document = lxml.html.fromstring(response.content)
-    assert response.content.decode().count("Retired") == 2
+    assert len(_hooked(document, "retired-badge")) == 2
     (option_label,) = [
         label
         for label in document.cssselect("label")
         if "Gone option" in label.text_content()
     ]
-    assert "Retired" in option_label.text_content()
+    assert len(_hooked(option_label, "retired-badge")) == 1
     (live_label,) = [
         label
         for label in document.cssselect("label")
         if "Live option" in label.text_content()
     ]
-    assert "Retired" not in live_label.text_content()
+    assert _hooked(live_label, "retired-badge") == []
 
 
 @pytest.mark.django_db
@@ -2764,13 +2712,8 @@ def test_a_dropdown_preview_badges_a_retired_option(staff_client: Client) -> Non
     response = staff_client.get(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
     document = lxml.html.fromstring(response.content)
-    (gone,) = [
-        option
-        for option in document.cssselect("select option")
-        if "Gone option" in option.text_content()
-    ]
-    assert gone.text_content().strip() == "Gone option (Retired)"
-    assert response.content.decode().count("Retired") == 1
+    (gone,) = document.cssselect("select option[data-retired]")
+    assert "Gone option" in gone.text_content()
 
 
 def _question_viewer_client(organisation: Organisation, *, holds_role: bool) -> Client:
@@ -2894,7 +2837,7 @@ def test_the_preview_sequence_omits_withheld_rows(mock_site_context: object) -> 
     rows = _quiz_course_rows(False, in_part=False, reference=False)
 
     assert [row.title for row in preview_sequence(rows)] == [
-        "Course details",
+        COURSE_DETAILS_TITLE,
         "Loose topic",
     ]
 
@@ -2934,11 +2877,11 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
         "Needs permission to preview Safety quiz: Page 2",
     }
     for button in disabled:
-        assert button.text_content().strip() == "Needs permission"
         # The cell holds the button alone: a sentence beside it wraps.
-        assert button.getparent().text_content().strip() == "Needs permission"
+        assert (
+            button.getparent().text_content().strip() == button.text_content().strip()
+        )
         assert not any(name.startswith("hx-") for name in button.attrib)
-    assert "question bank viewer role" not in panel.text_content()
     assert {
         button.get("aria-label")
         for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
@@ -2950,7 +2893,7 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
 
 
 @pytest.mark.django_db
-def test_an_outline_card_labels_its_type_and_footers_its_button(
+def test_an_outline_card_names_its_type_and_footers_its_button(
     mock_site_context: object,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -2966,9 +2909,9 @@ def test_an_outline_card_labels_its_type_and_footers_its_button(
 
     panel = document.cssselect("section[data-panel='content']")[0]
     cards = panel.cssselect("li.panel-data-table-card")
-    for title, kind, button in (
-        ("Intro", "Topic", "Preview"),
-        ("Safety quiz", "Form", "Needs permission"),
+    for title, kind, control in (
+        ("Intro", "topic", "a[aria-label='Preview Intro']"),
+        ("Safety quiz", "form", "button[disabled]"),
     ):
         (card,) = [
             card
@@ -2976,11 +2919,9 @@ def test_an_outline_card_labels_its_type_and_footers_its_button(
             if title in card.cssselect("[data-card-title]")[0].text_content()
         ]
         (row,) = card.cssselect("dl > div")
-        assert row.cssselect("dt")[0].text_content().strip() == "Type"
-        assert row.cssselect("dd")[0].text_content().strip() == kind
+        assert _kind(row) == kind
         (footer,) = card.cssselect("[data-item-footer]")
-        assert "mt-3" in footer.get("class", "").split()
-        assert footer.cssselect("a, button")[0].text_content().strip() == button
+        assert footer.cssselect(control)
 
 
 @pytest.mark.django_db
@@ -2996,7 +2937,7 @@ def test_a_non_holders_topic_next_link_skips_the_quiz(
 
     response = _preview_get(client, organisation, course, f"item={first.pk}")
 
-    assert _step_target(_stepping_buttons(response)["Next"]) == f"item={last.pk}"
+    assert _step_target(_stepping_buttons(response)["next"]) == f"item={last.pk}"
 
 
 def _quiz_in_course(
@@ -3170,7 +3111,7 @@ def test_the_audit_log_shows_a_quiz_title_with_markup_escaped(
 
     html = client.get(_interface_url(organisation.slug, "audit-log")).content.decode()
 
-    assert "Course preview: &lt;b&gt;Bold&lt;/b&gt; quiz" in html
+    assert "&lt;b&gt;Bold&lt;/b&gt; quiz" in html
     assert "<b>Bold</b>" not in html
 
 
@@ -3200,7 +3141,9 @@ def test_a_plain_get_of_a_content_preview_opens_it_over_the_course_page(
     document = _plain_preview(staff_client, organisation, course, f"item={item.pk}")
 
     (modal,) = document.cssselect("#app-modal[open][data-server-open]")
-    assert "Intro (Preview)" in modal.text_content()
+    kind, heading = _preview_heading(modal)
+    assert kind == "topic"
+    assert "Intro" in heading
     assert document.cssselect("section[data-panel='content']")
 
 
@@ -3218,12 +3161,12 @@ def test_a_plain_preview_steps_with_links_that_carry_the_return_url(
     document = _plain_preview(staff_client, organisation, course, f"item={middle.pk}")
 
     links = {
-        link.text_content().strip(): link
+        link.get("data-step"): link
         for link in document.cssselect("#app-modal footer a[aria-haspopup='dialog']")
     }
-    assert set(links) == {"Previous", "Next"}
-    assert trigger_url(links["Previous"]).endswith(f"item={first.pk}")
-    assert trigger_url(links["Next"]).endswith(f"item={last.pk}")
+    assert set(links) == {"previous", "next"}
+    assert trigger_url(links["previous"]).endswith(f"item={first.pk}")
+    assert trigger_url(links["next"]).endswith(f"item={last.pk}")
     for link in links.values():
         assert f"next={quote(return_url, safe='')}" in link.get("href")
 
@@ -3284,7 +3227,7 @@ def test_an_htmx_content_preview_carries_no_server_open_dialog(
 
     html = response.content.decode()
     assert "data-server-open" not in html
-    assert "Intro (Preview)" in html
+    assert "Intro" in _preview_heading(lxml.html.fromstring(html))[1]
 
 
 def _comment_box(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement:

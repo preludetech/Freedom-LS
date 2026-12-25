@@ -5,6 +5,6 @@
             <span class="sr-only">{{ object.kind_label }}</span>
         </span>
     {% endif %}
-    <span class="min-w-0 font-medium break-words">{{ object.title }}</span>
+    <span class="min-w-0 font-medium break-words" data-testid="outline-title">{{ object.title }}</span>
     {% if object.retired %}<c-panel-status-badge label="Retired" class="shrink-0" data-testid="retired-badge" />{% endif %}
 </div>

@@ -6,7 +6,7 @@ otherwise closes on a backdrop click.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
 <div data-modal-size="full" class="content-comments-dialog">
-    <c-modal-header focus_title="true" close_href="{{ return_url }}">{{ course.title }} (Preview) <c-chip size="xs">Course details</c-chip></c-modal-header>
+    <c-modal-header focus_title="true" close_href="{{ return_url }}">{{ course.title }} (Preview) <c-chip size="xs" data-testid="preview-kind" data-kind="course">Course details</c-chip></c-modal-header>
     <c-modal-body>
         {% include "educator_interface/partials/content_with_comments.html" with content_template="educator_interface/partials/course_details_preview_body.html" %}
     </c-modal-body>

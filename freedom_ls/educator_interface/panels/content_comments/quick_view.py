@@ -30,10 +30,14 @@ from freedom_ls.educator_interface.panels.course.course_lists import (
 from freedom_ls.educator_interface.paths import interface_path
 
 __all__ = [
+    "DELETED_CONTENT_TITLE",
     "ContentCommentQuickView",
     "comment_thread_context",
     "read_comment_thread",
 ]
+
+
+DELETED_CONTENT_TITLE = "Deleted content"
 
 
 def read_comment_thread(request: HttpRequest, pk: UUID) -> ContentComment:
@@ -113,7 +117,7 @@ class ContentCommentQuickView(QuickView):
         if comment.content_type_id is None:
             return str(comment.course.title)
         if comment.anchor_row is None:
-            return "Deleted content"
+            return DELETED_CONTENT_TITLE
         return str(comment.anchor_row.title)
 
     def get_subtitle(self) -> str:

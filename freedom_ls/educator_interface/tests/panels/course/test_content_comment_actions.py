@@ -546,7 +546,12 @@ def test_a_card_shows_a_named_author_by_name_without_email_or_organisation(
     (entry,) = _entries(_preview(staff_client, course, item))
 
     text = " ".join(entry.text_content().split())
-    for expected in ("Ada Lovelace", "Please add an example.", "Unclear", "Urgent"):
+    for expected in (
+        "Ada Lovelace",
+        "Please add an example.",
+        ContentComment.Tag.UNCLEAR.label,
+        ContentComment.Tag.URGENT.label,
+    ):
         assert expected in text
     assert len(entry.cssselect("time")) == 2
     html = lxml.html.tostring(entry).decode()
@@ -573,8 +578,8 @@ def test_an_author_with_no_name_or_picture_shows_as_email_and_initials(
     (entry,) = _entries(_preview(staff_client, course, item))
 
     assert "quiet@example.com" in entry.text_content()
-    (avatar,) = entry.cssselect("[class*='panel-avatar-']")
-    assert avatar.text_content().strip() == author.initials
+    (header,) = entry.cssselect("header")
+    assert author.initials in header.text_content().split()
     assert entry.cssselect("svg[data-icon='user']") == []
 
 
@@ -584,7 +589,7 @@ def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:
 
     (entry,) = _entries(_preview(staff_client, course, item))
 
-    assert "Deleted user" in entry.text_content()
+    assert len(entry.cssselect("[data-testid=content-comment-deleted-author]")) == 1
 
 
 def test_a_comment_carries_its_quote_and_the_text_around_it_for_the_highlight(
@@ -655,9 +660,9 @@ def test_markup_in_a_text_or_quote_is_escaped_and_line_breaks_kept(
 def test_an_empty_column_says_no_one_has_commented(staff_client: Client) -> None:
     course, item = _topic_course()
 
-    body = _preview(staff_client, course, item).content.decode()
+    document = _document(_preview(staff_client, course, item))
 
-    assert "No one has commented yet." in body
+    assert len(document.cssselect("[data-comments-empty]")) == 1
 
 
 def test_a_preview_shows_only_the_comments_on_its_own_content_in_its_own_course(
@@ -744,7 +749,7 @@ def test_an_educator_of_another_organisation_sees_a_resolved_comment_and_its_not
     assert response.status_code == 200
     (entry,) = _entries(response)
     assert entry.get("data-comment-resolved") is not None
-    assert "Resolved" in entry.text_content()
+    assert len(entry.cssselect("[data-testid=content-comment-resolved]")) == 1
     assert "Fixed in the new draft." in entry.text_content()
 
 
@@ -757,7 +762,7 @@ def test_the_column_counts_its_resolved_comments(staff_client: Client) -> None:
     document = _document(_preview(staff_client, course, item))
 
     (box,) = document.cssselect("[data-show-resolved-box]")
-    assert "Show resolved (2)" in " ".join(box.text_content().split())
+    assert box.get("data-resolved-count") == "2"
     assert box.get("hidden") is not None
     assert document.cssselect("[data-no-open-comments]") == []
 
@@ -770,9 +775,8 @@ def test_a_column_of_only_resolved_comments_says_no_open_comments(
 
     document = _document(_preview(staff_client, course, item))
 
-    (message,) = document.cssselect("[data-no-open-comments]")
-    assert message.text_content().strip() == "No open comments."
-    assert "No one has commented yet." not in document.text_content()
+    assert len(document.cssselect("[data-no-open-comments]")) == 1
+    assert document.cssselect("[data-comments-empty]") == []
 
 
 def test_a_column_without_resolved_comments_has_no_tick_box(
@@ -864,7 +868,7 @@ def test_a_reply_to_a_comment_resolved_since_the_preview_opened_answers_422_with
     assert comment.replies.count() == 0
     (box,) = _document(response).cssselect("[data-reply-box]")
     assert "Late thought." in box.cssselect("textarea")[0].text_content()
-    assert "resolved" in box.text_content()
+    assert response.context["reply_form"].has_error("text", code="comment_resolved")
 
 
 @pytest.mark.parametrize("posted", ["1", ""])

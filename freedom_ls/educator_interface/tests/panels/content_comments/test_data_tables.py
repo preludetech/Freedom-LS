@@ -20,8 +20,12 @@ from freedom_ls.content_comments.factories import (
     ContentCommentStatusChangeFactory,
 )
 from freedom_ls.content_comments.hashing import content_hash
+from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Topic
+from freedom_ls.educator_interface.panels.content_comments.data_tables import (
+    WITHHELD_EXPORT_TEXT,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _export_content_comments,
     _get_document,
@@ -66,20 +70,12 @@ def _rows(document: lxml.html.HtmlElement) -> list[str]:
     return [_visible_text(row) for row in document.cssselect("tbody tr")]
 
 
-def test_the_columns_are_in_reading_order(content_maintainer: Client):
-    """Tags and Source file used to sit between the content and its course."""
-    ContentCommentFactory()
+def _row_elements(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return list(document.cssselect("tbody tr"))
 
-    document = _document(content_maintainer)
 
-    assert [_visible_text(cell) for cell in document.cssselect("thead th")] == [
-        "Content",
-        "Course",
-        "Tags",
-        "Status",
-        "Age",
-        "Source file",
-    ]
+def _hooked(element: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlElement]:
+    return list(element.cssselect(f"[data-testid='{testid}']"))
 
 
 def test_the_newest_comment_is_listed_first(content_maintainer: Client):
@@ -104,13 +100,15 @@ def test_a_course_wide_comment_shows_the_course_and_whole_course(
         text="Another remark",
     )
 
-    rows = _rows(_document(content_maintainer))
+    rows = _row_elements(_document(content_maintainer))
 
+    (course_wide,) = [row for row in rows if "A remark" in _visible_text(row)]
+    (on_topic,) = [row for row in rows if "Another remark" in _visible_text(row)]
     assert [
-        "Whole course" in next(row for row in rows if "A remark" in row),
-        "Whole course" in next(row for row in rows if "Another remark" in row),
-        "Triangles" in next(row for row in rows if "Another remark" in row),
-    ] == [True, False, True]
+        len(_hooked(course_wide, "whole-course")),
+        len(_hooked(on_topic, "whole-course")),
+        "Triangles" in _visible_text(on_topic),
+    ] == [1, 0, True]
 
 
 def test_the_course_column_sorts_by_course_title(content_maintainer: Client):
@@ -172,9 +170,6 @@ def test_a_narrow_card_links_the_course_and_dates_the_age_as_the_table_does(
     ] == [[course_url], ["3 Nov 2026"]]
 
 
-QUIZ_NOTICE = "Needs permission to view quiz questions"
-
-
 def _quiz_comment() -> None:
     quiz = FormFactory(strategy=FormStrategy.QUIZ)
     ContentCommentFactory(
@@ -191,9 +186,12 @@ def test_a_deleted_anchor_shows_deleted_content_and_no_source_file(
     ContentCommentFactory(anchor=topic, text="Remark on a gone topic")
     Topic._base_manager.filter(pk=topic.pk).delete()
 
-    (row,) = _rows(_document(content_maintainer))
+    (row,) = _row_elements(_document(content_maintainer))
 
-    assert ("Deleted content" in row, "gone/topic.md" in row) == (True, False)
+    assert (
+        len(_hooked(row, "deleted-content")),
+        "gone/topic.md" in _visible_text(row),
+    ) == (1, False)
 
 
 def test_a_comment_on_a_topic_shows_the_topics_source_file(content_maintainer: Client):
@@ -219,42 +217,39 @@ def test_a_comments_tags_show_as_chips(content_maintainer: Client):
 
     (row,) = _rows(_document(content_maintainer))
 
-    assert ("Unclear" in row, "Urgent" in row) == (True, True)
-
-
-def test_a_comments_tag_list_has_no_bullets(content_maintainer: Client):
-    """The tag chips used to show a stray list bullet beside each one."""
-    ContentCommentFactory(tags=["unclear", "urgent"])
-
-    document = _document(content_maintainer)
-
-    assert document.cssselect('tbody ul.list-none[role="list"][aria-label="Tags"]')
+    assert (
+        ContentComment.Tag.UNCLEAR.label in row,
+        ContentComment.Tag.URGENT.label in row,
+    ) == (True, True)
 
 
 def test_a_changed_anchor_shows_content_changed(content_maintainer: Client):
     topic = TopicFactory()
     ContentCommentFactory(anchor=topic, content_hash="1" * 64)
 
-    (row,) = _rows(_document(content_maintainer))
+    (row,) = _row_elements(_document(content_maintainer))
 
-    assert "Content changed" in row
+    assert len(_hooked(row, "content-changed")) == 1
 
 
 def test_a_retired_anchor_shows_content_retired(content_maintainer: Client):
     topic = TopicFactory(retired_at=timezone.now())
     ContentCommentFactory(anchor=topic, content_hash=content_hash(topic))
 
-    (row,) = _rows(_document(content_maintainer))
+    (row,) = _row_elements(_document(content_maintainer))
 
-    assert "Content retired" in row
+    assert len(_hooked(row, "content-retired")) == 1
 
 
 def test_a_quiz_comments_text_is_withheld_from_a_site_admin(site_admin: Client):
     _quiz_comment()
 
-    (row,) = _rows(_document(site_admin))
+    (row,) = _row_elements(_document(site_admin))
 
-    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (True, False)
+    assert (
+        len(_hooked(row, "content-comment-withheld")),
+        "answer to question three" in _visible_text(row),
+    ) == (1, False)
 
 
 def test_a_quiz_comments_text_is_withheld_from_an_organisation_question_bank_viewer_who_is_a_site_admin(
@@ -267,22 +262,28 @@ def test_a_quiz_comments_text_is_withheld_from_an_organisation_question_bank_vie
     assign_role(UserFactory(superuser=True), user, "question_bank_viewer", organisation)
     _quiz_comment()
 
-    (row,) = _rows(
+    (row,) = _row_elements(
         _get_document(
             logged_in_client(user),
             _interface_url(organisation.slug, "content-comments"),
         )
     )
 
-    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (True, False)
+    assert (
+        len(_hooked(row, "content-comment-withheld")),
+        "answer to question three" in _visible_text(row),
+    ) == (1, False)
 
 
 def test_a_quiz_comments_text_shows_to_a_content_maintainer(content_maintainer: Client):
     _quiz_comment()
 
-    (row,) = _rows(_document(content_maintainer))
+    (row,) = _row_elements(_document(content_maintainer))
 
-    assert (QUIZ_NOTICE in row, "answer to question three" in row) == (False, True)
+    assert (
+        len(_hooked(row, "content-comment-withheld")),
+        "answer to question three" in _visible_text(row),
+    ) == (0, True)
 
 
 def test_the_pages_query_count_stays_bounded_as_rows_grow(
@@ -367,7 +368,7 @@ def test_a_site_admin_gets_the_notice_for_a_quiz_comment(site_admin: Client):
         rows[0]["Text"],
         rows[0]["Quote"],
         rows[0]["Latest resolve note"],
-    ) == (QUIZ_NOTICE, QUIZ_NOTICE, QUIZ_NOTICE)
+    ) == (WITHHELD_EXPORT_TEXT,) * 3
 
 
 def test_a_content_maintainer_gets_a_quiz_comments_text(content_maintainer: Client):

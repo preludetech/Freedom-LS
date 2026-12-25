@@ -7,7 +7,7 @@ comments, so it shows alone.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
 <div data-modal-size="full" class="content-comments-dialog">
-    <c-modal-header focus_title="true" close_href="{{ return_url }}">{% if preview_page %}{{ preview_title }} (Preview) <c-chip size="xs">Form page</c-chip>{% else %}{{ child.title }} (Preview) <c-chip size="xs">{% if child.content_type == "FORM" %}Form{% else %}Topic{% endif %}</c-chip>{% endif %}</c-modal-header>
+    <c-modal-header focus_title="true" close_href="{{ return_url }}">{% if preview_page %}{{ preview_title }} (Preview) <c-chip size="xs" data-testid="preview-kind" data-kind="page">Form page</c-chip>{% else %}{{ child.title }} (Preview) <c-chip size="xs" data-testid="preview-kind" data-kind="{% if child.content_type == "FORM" %}form{% else %}topic{% endif %}">{% if child.content_type == "FORM" %}Form{% else %}Topic{% endif %}</c-chip>{% endif %}</c-modal-header>
     <c-modal-body>
         {% if comment_url %}
             {% include "educator_interface/partials/content_with_comments.html" with content_template="educator_interface/partials/content_preview_body.html" %}

@@ -155,7 +155,11 @@ class _CommentThreadAction(PanelAction):
         except CommentStatusConflict:
             return self.conflict_response(ctx, comment, form)
         except ValidationError as error:
-            form.add_error("body", error.messages)
+            # The errors themselves, not their messages, so their codes survive.
+            form.add_error(
+                "body",
+                [each for errors in error.error_dict.values() for each in errors],
+            )
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.thread_response(ctx, comment)
 
@@ -172,7 +176,12 @@ class ReplyToCommentFromListAction(_CommentThreadAction):
         form = TriageBoxForm(ctx.request.POST)
         text = form.cleaned_data["body"] if form.is_valid() else ""
         if form.is_valid() and not text:
-            form.add_error("body", form.fields["body"].error_messages["required"])
+            form.add_error(
+                "body",
+                ValidationError(
+                    form.fields["body"].error_messages["required"], code="required"
+                ),
+            )
         if form.errors:
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.change_status(
@@ -199,7 +208,12 @@ class ResolveCommentAction(_CommentThreadAction):
         form = TriageBoxForm(ctx.request.POST)
         note = form.cleaned_data["body"] if form.is_valid() else ""
         if form.is_valid() and not note:
-            form.add_error("body", "Write a note to resolve this comment.")
+            form.add_error(
+                "body",
+                ValidationError(
+                    "Write a note to resolve this comment.", code="required"
+                ),
+            )
         if form.errors:
             return self.thread_response(ctx, comment, form=form, status=422)
         return self.change_status(

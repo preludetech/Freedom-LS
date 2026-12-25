@@ -10,6 +10,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.return_url import RETURN_URL_PARAM
 
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
@@ -230,7 +231,11 @@ class ReplyToContentCommentAction(_CommentsColumnAction):
             )
         except CommentStatusConflict:
             form.add_error(
-                "text", "This comment was resolved since you opened the preview."
+                "text",
+                ValidationError(
+                    "This comment was resolved since you opened the preview.",
+                    code="comment_resolved",
+                ),
             )
             return self.refused_response(
                 ctx,

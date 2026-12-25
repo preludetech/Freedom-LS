@@ -80,6 +80,7 @@ from freedom_ls.learner_management.capabilities import (
 from freedom_ls.learner_management.queries import is_course_available_to_organisation
 
 __all__ = [
+    "COURSE_DETAILS_TITLE",
     "CourseContentPanel",
     "CourseOutlineTable",
     "CourseReferencePanel",
@@ -97,6 +98,9 @@ __all__ = [
     "preview_sequence",
     "reference_rows",
 ]
+
+
+COURSE_DETAILS_TITLE = "Course details"
 
 
 @dataclass(frozen=True)
@@ -334,7 +338,7 @@ def outline_rows(
     rows = [
         OutlineRow(
             number="",
-            title="Course details",
+            title=COURSE_DETAILS_TITLE,
             kind="course",
             open_comments=open_counts.get(None, 0),
         )
@@ -709,8 +713,9 @@ def _form_preview_context(form: Form, page_pk: UUID | None) -> dict[str, object]
 
 def _quiz_facts(
     form: Form, total_pages: int, question_count: int
-) -> list[tuple[str, str]]:
-    """What an educator checks about a quiz before learners sit it."""
+) -> list[tuple[str, str, str]]:
+    """What an educator checks about a quiz before learners sit it: each
+    fact's name, its label and its value."""
 
     def yes_no(value: bool | None) -> str:
         return "Yes" if value else "No"
@@ -733,18 +738,22 @@ def _quiz_facts(
         else "None"
     )
     return [
-        ("Pages", str(total_pages)),
-        ("Questions", str(question_count)),
-        ("Pass mark", pass_mark),
-        ("Time limit", time_limit),
-        ("Attempts allowed", attempts_allowed),
-        ("Waits after a failed attempt", waits_text),
-        ("Shows incorrect answers", yes_no(form.quiz_show_incorrect)),
-        ("Submits on exit", yes_no(form.submit_on_exit)),
-        ("Disturbance", form.get_disturbance_display()),
-        ("Shuffle pages", yes_no(form.shuffle_pages)),
-        ("Shuffle questions", yes_no(form.shuffle_questions)),
-        ("Shuffle options", yes_no(form.shuffle_options)),
+        ("pages", "Pages", str(total_pages)),
+        ("questions", "Questions", str(question_count)),
+        ("pass-mark", "Pass mark", pass_mark),
+        ("time-limit", "Time limit", time_limit),
+        ("attempts-allowed", "Attempts allowed", attempts_allowed),
+        ("waits", "Waits after a failed attempt", waits_text),
+        (
+            "shows-incorrect",
+            "Shows incorrect answers",
+            yes_no(form.quiz_show_incorrect),
+        ),
+        ("submits-on-exit", "Submits on exit", yes_no(form.submit_on_exit)),
+        ("disturbance", "Disturbance", form.get_disturbance_display()),
+        ("shuffle-pages", "Shuffle pages", yes_no(form.shuffle_pages)),
+        ("shuffle-questions", "Shuffle questions", yes_no(form.shuffle_questions)),
+        ("shuffle-options", "Shuffle options", yes_no(form.shuffle_options)),
     ]
 
 

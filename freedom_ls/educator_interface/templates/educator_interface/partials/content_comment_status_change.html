@@ -3,11 +3,11 @@ One resolve or reopen in a comment thread. Context: change, a
 ContentCommentStatusChange, and withheld, true when the viewer may not read
 the quiz comment it belongs to, which hides the note.
 {% endcomment %}
-<li data-testid="content-comment-status-change" class="flex flex-col gap-1 py-0">
+<li data-testid="content-comment-status-change" data-status="{{ change.status }}" class="flex flex-col gap-1 py-0">
     <p class="text-sm font-semibold">{% if change.status == "resolved" %}Resolved by{% else %}Reopened by{% endif %}</p>
     {% include "educator_interface/partials/content_comment_author.html" with author=change.changed_by written_at=change.created_at only %}
     {% if withheld %}
-        <p class="text-sm text-muted">Needs permission to view quiz questions</p>
+        <p class="text-sm text-muted" data-testid="content-comment-withheld">Needs permission to view quiz questions</p>
     {% elif change.note %}
         <p class="wrap-anywhere">{{ change.note|linebreaksbr }}</p>
     {% endif %}
