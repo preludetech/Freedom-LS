@@ -296,6 +296,7 @@ def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_resu
     (note_time,) = note.cssselect("time")
     assert review_time.get("datetime") == note_time.get("datetime")
     assert review_time.get("x-data") == "localTime"
+    assert note_time.get("x-data") == "localTime"
     assert _text(review_time) == _text(note_time)
 
 
