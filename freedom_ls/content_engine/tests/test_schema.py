@@ -362,9 +362,6 @@ def test_course_categories_entry_forbids_unknown_keys():
         )
 
 
-# Tests for the `price:` frontmatter field on the Course content schema.
-
-
 def _parse_refusal(path: Path) -> ErrorDetails:
     """The first schema error behind a file's refusal, which names that file."""
     with pytest.raises(ValueError, match=re.escape(str(path))) as excinfo:
