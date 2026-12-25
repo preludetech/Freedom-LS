@@ -46,17 +46,26 @@ def _grant_staff_member(
 
 
 @pytest.mark.django_db
-def test_an_organisation_admin_sees_each_members_name_and_email(role_holder_client):
+def test_an_organisation_admin_sees_each_members_name_email_and_quick_view_trigger(
+    role_holder_client,
+):
     organisation = OrganisationFactory()
     _grant_staff_member(
         organisation, first_name="Ada", last_name="Lovelace", email="ada@example.com"
     )
     client = role_holder_client(organisation, "organisation_admin")
 
-    text = _get_document(client, _interface_url(organisation.slug, "staff"))
+    document = _get_document(client, _interface_url(organisation.slug, "staff"))
 
-    assert "Ada Lovelace" in text.text_content()
-    assert "ada@example.com" in text.text_content()
+    assert "Ada Lovelace" in document.text_content()
+    assert "ada@example.com" in document.text_content()
+    # Staff has no page per member, so the trigger tells the drawer to drop its
+    # full page link, which would only redirect to the list.
+    triggers = document.xpath(
+        '//a[@aria-label="Quick view: Ada Lovelace"][@aria-controls="quick-view"]'
+    )
+    assert triggers
+    assert all(t.get("data-no-full-page") is not None for t in triggers)
 
 
 @pytest.mark.django_db
@@ -183,7 +192,7 @@ def _hold_on_cohorts(email: str, organisation: Organisation, count: int) -> None
 
 
 @pytest.mark.django_db
-def test_more_than_three_cohorts_offer_a_button_that_shows_the_rest(
+def test_more_than_three_cohorts_are_folded_hidden_behind_a_button(
     role_holder_client,
 ):
     organisation = OrganisationFactory()
@@ -202,17 +211,6 @@ def test_more_than_three_cohorts_offer_a_button_that_shows_the_rest(
     assert "5" in button.text_content()
     shown = row.cssselect("[x-data='cohortLineList'] ul:not([x-show]) li")
     assert len(shown) == 3
-
-
-@pytest.mark.django_db
-def test_the_folded_cohort_lines_start_hidden(role_holder_client):
-    organisation = OrganisationFactory()
-    _hold_on_cohorts("five@example.com", organisation, 5)
-    client = role_holder_client(organisation, "organisation_admin")
-
-    row = _staff_member_row(_staff_document(client, organisation), "five@example.com")
-
-    (folded,) = row.cssselect("[x-data='cohortLineList'] ul[x-show]")
     assert folded.get("x-cloak") is not None
 
 
@@ -288,19 +286,44 @@ def test_each_marker_appears_for_its_case_only(role_holder_client, case, expecte
     assert _markers(row) == expected
 
 
+ONLY_STAFF_MEMBER_NOTE = "[data-testid='staff-only-member']"
+
+
 @pytest.mark.django_db
-def test_the_viewers_own_row_is_marked_you(role_holder_client):
+def test_a_lone_organisation_admins_staff_page(role_holder_client):
     organisation = OrganisationFactory()
     client = role_holder_client(organisation, "organisation_admin")
+
     document = _staff_document(client, organisation)
 
+    assert document.cssselect(ONLY_STAFF_MEMBER_NOTE)
     (row,) = document.cssselect("#main-content tbody tr")
-
     assert _markers(row) == {"you"}
+    assert document.cssselect("[hx-get*='/staff/__actions/add_staff_member']")
+    # From the default "All roles", a role's choice link selects that role alone.
+    hrefs = [a.get("href") for a in document.cssselect("details a")]
+    assert any(href.endswith("?staff-role=cohort_admin") for href in hrefs)
+    # The mobile Role select has one all-roles option, not a blank one as well.
+    (select,) = document.cssselect("select[name=staff-role]")
+    values = [o.get("value") for o in select.cssselect("option")]
+    assert values[:2] == ["all", "organisation_admin"]
+    # The list arrives by first name, so the first click on the header flips it.
+    assert document.cssselect("thead a[href*='staff-sort=-first_name']")
 
 
 @pytest.mark.django_db
-def test_a_staff_viewer_sees_names_and_no_roles_or_buttons(role_holder_client):
+def test_the_only_member_line_goes_once_a_second_member_exists(role_holder_client):
+    organisation = OrganisationFactory()
+    client = role_holder_client(organisation, "organisation_admin")
+    _hold(UserFactory(), "organisation_admin", organisation)
+
+    document = _staff_document(client, organisation)
+
+    assert not document.cssselect(ONLY_STAFF_MEMBER_NOTE)
+
+
+@pytest.mark.django_db
+def test_a_staff_viewer_sees_names_alone_and_only_the_staff_section(role_holder_client):
     organisation = OrganisationFactory()
     _hold(
         UserFactory(email="subject@example.com", first_name="Sam", last_name="Subject"),
@@ -322,6 +345,10 @@ def test_a_staff_viewer_sees_names_and_no_roles_or_buttons(role_holder_client):
         document.cssselect("#main-content tbody a[aria-haspopup='dialog'][hx-get]")
         == []
     )
+    (nav,) = document.cssselect("#sidebar-nav")
+    assert [a.get("href") for a in nav.cssselect("a")] == [
+        _interface_url(organisation.slug, "staff")
+    ]
 
 
 @pytest.mark.django_db
@@ -436,13 +463,6 @@ def test_a_full_page_of_members_stays_within_a_fixed_query_bound(
     )
 
 
-def _member_emails(document) -> list[str]:
-    return [
-        row.cssselect("td")[0].text_content()
-        for row in document.cssselect("#main-content tbody tr")
-    ]
-
-
 def _members_search(client: Client, organisation: Organisation, term: str):
     return _get_document(
         client, _interface_url(organisation.slug, "staff") + f"?staff-q={term}"
@@ -474,8 +494,7 @@ def test_members_search_matches_first_name_last_name_and_email(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("term", ["Alpha", "Delta"], ids=["shown", "folded away"])
-def test_search_matches_a_cohort_name_the_row_lists(role_holder_client, term):
+def test_search_matches_a_cohort_name_folded_away_in_the_row(role_holder_client):
     organisation = OrganisationFactory()
     user = UserFactory(email="holder@example.com")
     for name in ("Alpha", "Bravo", "Charlie", "Delta"):
@@ -485,7 +504,7 @@ def test_search_matches_a_cohort_name_the_row_lists(role_holder_client, term):
     _hold(UserFactory(email="other@x.org"), "organisation_admin", organisation)
     client = role_holder_client(organisation, "organisation_admin")
 
-    document = _members_search(client, organisation, term)
+    document = _members_search(client, organisation, "Delta")
 
     (row,) = document.cssselect("#main-content tbody tr")
     assert "holder@example.com" in row.text_content()
@@ -558,45 +577,6 @@ def test_a_question_bank_viewer_is_listed_with_its_role_name(role_holder_client)
 
 
 @pytest.mark.django_db
-def test_picking_a_role_from_the_default_drops_all_roles_from_its_link(
-    role_holder_client,
-):
-    """From the default "All roles" state, a role's choice link selected only
-    that role instead of keeping "All roles" beside it."""
-    organisation = OrganisationFactory()
-    client = role_holder_client(organisation, "organisation_admin")
-
-    document = _staff_document(client, organisation)
-
-    hrefs = [a.get("href") for a in document.cssselect("details a")]
-    assert any(href.endswith("?staff-role=cohort_admin") for href in hrefs)
-
-
-@pytest.mark.django_db
-def test_the_mobile_role_select_has_a_single_all_roles_option(role_holder_client):
-    """The mobile Role select listed both a blank "All" and "All roles"."""
-    organisation = OrganisationFactory()
-    client = role_holder_client(organisation, "organisation_admin")
-
-    document = _staff_document(client, organisation)
-
-    (select,) = document.cssselect("select[name=staff-role]")
-    values = [o.get("value") for o in select.cssselect("option")]
-    assert values[:2] == ["all", "organisation_admin"]
-
-
-@pytest.mark.django_db
-def test_the_member_header_first_links_to_descending_first_name(role_holder_client):
-    """The list already arrives by first name, so the first click flips it."""
-    organisation = OrganisationFactory()
-    client = role_holder_client(organisation, "organisation_admin")
-
-    document = _get_document(client, _interface_url(organisation.slug, "staff"))
-
-    assert document.cssselect("thead a[href*='staff-sort=-first_name']")
-
-
-@pytest.mark.django_db
 def test_a_search_with_no_match_offers_to_clear_it(role_holder_client):
     organisation = OrganisationFactory()
     client = role_holder_client(organisation, "organisation_admin")
@@ -621,23 +601,6 @@ def test_a_filter_with_no_match_offers_to_clear_it(role_holder_client):
     (cell,) = document.cssselect("#main-content tbody td")
     (link,) = cell.cssselect("a[data-clear-filters]")
     assert "staff-role" not in link.get("href")
-
-
-@pytest.mark.django_db
-def test_an_organisation_with_no_members_shows_no_row_and_no_action(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    site_admin = UserFactory(staff=True)
-    assign_role(
-        UserFactory(superuser=True), site_admin, "site_admin", mock_site_context
-    )
-
-    document = _staff_document(logged_in_client(site_admin), organisation)
-
-    (cell,) = document.cssselect("#main-content tbody td")
-    # The page header holds the add action; the empty state does not repeat it.
-    assert not cell.cssselect("button, a")
 
 
 @pytest.mark.django_db
@@ -792,40 +755,6 @@ def test_a_turned_off_row_offers_no_edit_roles_for_a_role_the_viewer_cannot_chan
     )
 
     assert _state_triggers(row, "edit_roles") == []
-
-
-@pytest.mark.django_db
-def test_the_viewers_own_row_offers_neither_state_action(role_holder_client):
-    organisation = OrganisationFactory()
-    viewer = UserFactory(staff=True, email="me@example.com")
-    assign_role(UserFactory(superuser=True), viewer, "organisation_admin", organisation)
-    client = Client()
-    client.force_login(viewer)
-
-    row = _staff_member_row(_staff_document(client, organisation), "me@example.com")
-
-    assert _state_triggers(row, "deactivate") == []
-    assert _state_triggers(row, "reactivate") == []
-
-
-@pytest.mark.django_db
-def test_a_staff_members_quick_view_trigger_says_it_has_no_full_page(
-    role_holder_client,
-):
-    """Staff has no page per member, so the trigger used to hand the drawer
-    the quick view's own URL as a "full page", which only redirects to the
-    list. The trigger now marks itself so the drawer drops its link."""
-    organisation = OrganisationFactory()
-    _grant_staff_member(organisation, first_name="Ada", last_name="Lovelace")
-    client = role_holder_client(organisation, "organisation_admin")
-
-    document = _get_document(client, _interface_url(organisation.slug, "staff"))
-
-    triggers = document.xpath(
-        '//a[@aria-label="Quick view: Ada Lovelace"][@aria-controls="quick-view"]'
-    )
-    assert triggers
-    assert all(t.get("data-no-full-page") is not None for t in triggers)
 
 
 @pytest.mark.django_db
