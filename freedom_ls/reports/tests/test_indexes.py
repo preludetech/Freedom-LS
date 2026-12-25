@@ -253,10 +253,10 @@ class TestLoadRoster:
         CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
         CohortMembershipFactory(cohort=cohort, learner__user=UserFactory())
 
-        with pytest.raises(
-            ReportTooLargeError, match="over the report's learner limit"
-        ):
+        with pytest.raises(ReportTooLargeError) as refusal:
             load_roster(cohort, mock_site_context.pk)
+
+        assert (refusal.value.learner_count, refusal.value.limit) == (2, 1)
 
     @override_settings(REPORTS_MAX_LEARNERS=2)
     def test_a_cohort_exactly_at_the_limit_is_allowed(self, mock_site_context):

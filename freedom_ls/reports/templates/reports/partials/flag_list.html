@@ -12,9 +12,9 @@ from another, which is a stronger signal than a second glyph would be.
 {% if flags %}
 <ul class="flag-list">
   {% for flag in flags %}
-  <li class="flag-item"><span class="badge badge-{{ flag.severity }}"><span class="status-glyph">▲</span>{{ flag.label }}</span>{% if flag.reason_adds_information %}<span class="flag-reason">{{ flag.reason }}</span>{% endif %}</li>
+  <li class="flag-item"><span class="badge badge-{{ flag.severity }}" data-testid="report-flag" data-severity="{{ flag.severity }}"><span class="status-glyph">▲</span>{{ flag.label }}</span>{% if flag.reason_adds_information %}<span class="flag-reason" data-testid="report-flag-reason">{{ flag.reason }}</span>{% endif %}</li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="flag-list-empty"><span class="status-glyph status-na">—</span>No flags</p>
+<p class="flag-list-empty" data-testid="report-flag-list-empty"><span class="status-glyph status-na">—</span>No flags</p>
 {% endif %}

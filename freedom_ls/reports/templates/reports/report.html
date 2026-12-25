@@ -51,9 +51,9 @@ first and the cohort the second. Set as one line the two names overrun the box
 for all but the shortest organisation, and the break falls wherever the text
 happens to reach the edge — stranding a lone word under the names.
 {% endcomment %}
-<div class="footer-identity">
-  <span class="footer-org">{{ data.organisation.footer_name }}</span>
-  <span class="footer-doc">{{ data.footer_cohort_name }}</span>
+<div class="footer-identity" data-testid="report-footer-identity">
+  <span class="footer-org" data-testid="report-footer-organisation">{{ data.organisation.footer_name }}</span>
+  <span class="footer-doc" data-testid="report-footer-document">{{ data.footer_cohort_name }}</span>
 </div>
 {% comment %}The platform's attribution, drawn in its own footer margin box so
 it never competes with the identity line above for one line's width. A running
@@ -67,7 +67,7 @@ stays as text beside it — the mark is provenance on an extracted page, and a
 page extracted by somebody who does not recognise the mark still has to say
 who generated it.{% endcomment %}
 {% if data.show_powered_by %}
-<div class="footer-powered-by">{% if site_logo_url %}<img class="footer-logo" src="{{ site_logo_url }}" alt="">{% endif %}Powered by {{ data.site_name }}</div>
+<div class="footer-powered-by" data-testid="report-footer-powered-by">{% if site_logo_url %}<img class="footer-logo" data-testid="report-footer-logo" src="{{ site_logo_url }}" alt="">{% endif %}Powered by {{ data.site_name }}</div>
 {% endif %}
 {% comment %}site_logo_on_dark_url is passed through explicitly because the
 include is sealed with `only`: the cover band is the one slot painted in the

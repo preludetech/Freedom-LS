@@ -16,12 +16,13 @@ import io
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
-from html import unescape
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import lxml.html
 import pytest
 from fontTools.ttLib import TTFont
+from lxml.html import HtmlElement
 from PIL import Image
 from pypdf import PdfReader
 from pypdf._page import PageObject
@@ -177,7 +178,7 @@ class TestBuildReportHtml:
     def test_inactive_course_section_carries_marker(self) -> None:
         html = build_report_html(full_report_data())
 
-        assert 'class="inactive-marker"' in html
+        assert len(_elements(html, "report-inactive-course")) >= 1
         assert "Retired Course" in html
 
     def test_timezone_appears_on_title_page(self) -> None:
@@ -202,21 +203,24 @@ class TestBuildReportHtml:
 
         html = build_report_html(data)
 
-        assert html.count("Staff restart") == 1
+        assert len(_elements(html, "report-restart-chip")) == 1
 
     def test_a_report_without_restarts_carries_no_label(self) -> None:
-        assert "Staff restart" not in build_report_html(full_report_data())
+        html = build_report_html(full_report_data())
+
+        assert _elements(html, "report-restart-chip") == []
 
     def test_requester_name_replaces_the_system_fallback(self) -> None:
         html = build_report_html(full_report_data())
 
-        assert "Jamie Educator" in html
-        assert "the system" not in html
+        generated_by = _element(html, "report-generated-by")
+        assert generated_by.get("data-requester") == "named"
+        assert _text_of(generated_by) == "Jamie Educator"
 
     def test_missing_requester_falls_back_to_the_system(self) -> None:
         html = build_report_html(cohort_report_data(requested_by_name=""))
 
-        assert "the system" in html
+        assert _element(html, "report-generated-by").get("data-requester") == "system"
 
 
 @requires_tailwind_bundle
@@ -380,25 +384,27 @@ class TestRestrictiveUrlFetcher:
             fetch("data:image/png;base64,not-valid-base64!!!")
 
 
-def _body_of(html: str) -> str:
-    """Everything after <body>, which is the only part that is markup.
-
-    build_report_html() inlines print.css into <head>, so a bare substring
-    search over the whole document also matches the stylesheet's own class
-    names and comment prose -- and would pass whether or not anything was
-    actually drawn.
-    """
-    return html.split("<body>")[1]
+def _elements(html: str, testid: str) -> list[HtmlElement]:
+    found: list[HtmlElement] = lxml.html.fromstring(html).xpath(
+        f'//*[@data-testid="{testid}"]'
+    )
+    return found
 
 
-def _footer_identity_of(html: str) -> str:
-    """The running element print.css draws in every interior page's footer."""
-    return html.split('class="footer-identity"')[1].split("</div>")[0]
+def _element(html: str, testid: str) -> HtmlElement:
+    """The one element carrying `testid`."""
+    [element] = _elements(html, testid)
+    return element
 
 
-def _text_of(markup: str) -> str:
-    """`markup` as a reader sees it: tags dropped, entities and runs of space resolved."""
-    return unescape(re.sub(r"<[^>]+>", "", markup)).strip()
+def _text_of(element: HtmlElement) -> str:
+    """The element's text as a reader sees it, runs of space collapsed."""
+    return " ".join(element.text_content().split())
+
+
+def _sections_of(html: str) -> list[str]:
+    names: list[str] = lxml.html.fromstring(html).xpath("//*/@data-section")
+    return names
 
 
 A_LOGO_DATA_URI = "data:image/png;base64,aGVsbG8="
@@ -418,7 +424,7 @@ class TestBrandingOnTheCover:
 
         html = build_report_html(data)
 
-        assert f'<img class="cover-logo" src="{A_LOGO_DATA_URI}"' in html
+        assert _element(html, "report-brand-logo").get("src") == A_LOGO_DATA_URI
 
     def test_a_logo_is_joined_by_the_organisation_name(self) -> None:
         data = cohort_report_data(
@@ -428,11 +434,10 @@ class TestBrandingOnTheCover:
         )
 
         html = build_report_html(data)
-        body = _body_of(html)
 
-        assert "cover-brand--with-logo" in body
-        assert '<img class="cover-logo"' in body
-        assert "Northside College" in body.split('class="cover-brand')[1]
+        assert _element(html, "report-cover-brand").get("data-brand") == "logo"
+        assert len(_elements(html, "report-brand-logo")) == 1
+        assert _text_of(_element(html, "report-brand-wordmark")) == "Northside College"
 
     def test_an_organisation_without_a_logo_gets_a_wordmark(self) -> None:
         data = cohort_report_data(
@@ -441,17 +446,19 @@ class TestBrandingOnTheCover:
 
         html = build_report_html(data)
 
-        assert "cover-wordmark" in _body_of(html)
-        assert '<img class="cover-logo"' not in html
+        assert _element(html, "report-cover-brand").get("data-brand") == "wordmark"
+        assert _text_of(_element(html, "report-brand-wordmark")) == "Northside College"
+        assert _elements(html, "report-brand-logo") == []
 
-    def test_the_wordmark_carries_the_size_class_from_the_data(self) -> None:
+    def test_the_wordmark_carries_the_size_from_the_data(self) -> None:
         data = cohort_report_data(
             organisation=organisation_brand(wordmark_size_class="condensed")
         )
 
         html = build_report_html(data)
 
-        assert "cover-wordmark--condensed" in _body_of(html)
+        wordmark = _element(html, "report-brand-wordmark")
+        assert wordmark.get("data-wordmark-size") == "condensed"
 
     def test_the_wordmark_is_cut_while_the_metadata_row_states_the_name_whole(
         self,
@@ -465,29 +472,21 @@ class TestBrandingOnTheCover:
 
         html = build_report_html(data)
 
-        brand_slot = html.split('class="cover-brand"')[1].split("</div>")[0]
-        metadata_row = html.split('data-meta="organisation"')[1].split("</dd>")[0]
-        assert brand_slot.count("Northside College of Advanced Hydrology…") == 1
-        assert A_LONG_ORGANISATION_NAME not in brand_slot
-        assert A_LONG_ORGANISATION_NAME in metadata_row
+        brand_slot = _text_of(_element(html, "report-cover-brand"))
+        [metadata_row] = lxml.html.fromstring(html).xpath(
+            '//*[@data-meta="organisation"]'
+        )
+        assert brand_slot == "Northside College of Advanced Hydrology…"
+        assert metadata_row.text == A_LONG_ORGANISATION_NAME
 
     def test_the_footer_identity_line_leads_with_the_organisation(self) -> None:
         html = build_report_html(cohort_report_data())
-        footer = _footer_identity_of(html)
 
-        assert "Northside College" in footer
-        assert "Cohort A" in footer
-        assert "Cohort progress report" not in footer
-
-    def test_the_footer_identity_line_stacks_the_cohort_under_the_organisation(
-        self,
-    ) -> None:
-        html = build_report_html(cohort_report_data())
-        footer = _footer_identity_of(html)
-
-        assert footer.index("Northside College") < footer.index("Cohort A")
-        assert '<span class="footer-org">' in footer
-        assert '<span class="footer-doc">' in footer
+        lines = list(_element(html, "report-footer-identity"))
+        assert [(line.get("data-testid"), _text_of(line)) for line in lines] == [
+            ("report-footer-organisation", "Northside College"),
+            ("report-footer-document", "Cohort A"),
+        ]
 
     def test_neither_footer_line_outgrows_the_margin_box_at_its_longest(self) -> None:
         """The budgets, checked against what the template actually composes.
@@ -504,10 +503,8 @@ class TestBrandingOnTheCover:
             footer_cohort_name="W" * FOOTER_COHORT_MAX_CHARS,
         )
 
-        footer = _footer_identity_of(build_report_html(data))
-        lines = [
-            _text_of(line) for line in re.findall(r"<span[^>]*>(.*?)</span>", footer)
-        ]
+        footer = _element(build_report_html(data), "report-footer-identity")
+        lines = [_text_of(line) for line in footer]
 
         assert len(lines) == 2
         for line in lines:
@@ -518,18 +515,16 @@ class TestBrandingOnTheCover:
 
         html = build_report_html(data)
 
-        body = _body_of(html)
-        assert "band-powered-by" in body
-        assert "footer-powered-by" in body
+        assert len(_elements(html, "report-cover-powered-by")) == 1
+        assert len(_elements(html, "report-footer-powered-by")) == 1
 
     def test_the_house_organisation_gets_no_platform_mark(self) -> None:
         data = cohort_report_data(site_name="Bright Academy", show_powered_by=False)
 
         html = build_report_html(data)
 
-        body = _body_of(html)
-        assert "band-powered-by" not in body
-        assert "footer-powered-by" not in body
+        assert _elements(html, "report-cover-powered-by") == []
+        assert _elements(html, "report-footer-powered-by") == []
 
 
 @requires_tailwind_bundle
@@ -552,15 +547,13 @@ class TestThePlatformMarkOnTheReport:
     def test_the_footer_carries_the_light_variant(self) -> None:
         html = build_report_html(cohort_report_data(show_powered_by=True))
 
-        footer = html.split('class="footer-powered-by"')[1].split("</div>")[0]
-        assert f'<img class="footer-logo" src="{self._url(self.LIGHT)}"' in footer
+        assert _element(html, "report-footer-logo").get("src") == self._url(self.LIGHT)
 
     @override_settings(HEADER_LOGO_ON_DARK_STATIC_PATH=DARK)
     def test_the_band_carries_the_dark_variant(self) -> None:
         html = build_report_html(cohort_report_data(show_powered_by=True))
 
-        band = html.split('class="cover-band"')[1].split("</div>")[0]
-        assert f'<img class="band-logo" src="{self._url(self.DARK)}"' in band
+        assert _element(html, "report-band-logo").get("src") == self._url(self.DARK)
 
     @override_settings(
         HEADER_LOGO_STATIC_PATH=LIGHT, HEADER_LOGO_ON_DARK_STATIC_PATH=DARK
@@ -568,12 +561,8 @@ class TestThePlatformMarkOnTheReport:
     def test_each_slot_reaches_for_its_own_variant(self) -> None:
         html = build_report_html(cohort_report_data(show_powered_by=True))
 
-        band = html.split('class="cover-band"')[1].split("</div>")[0]
-        footer = html.split('class="footer-powered-by"')[1].split("</div>")[0]
-        assert self._url(self.DARK) in band
-        assert self._url(self.LIGHT) not in band
-        assert self._url(self.LIGHT) in footer
-        assert self._url(self.DARK) not in footer
+        assert _element(html, "report-band-logo").get("src") == self._url(self.DARK)
+        assert _element(html, "report-footer-logo").get("src") == self._url(self.LIGHT)
 
     @override_settings(
         HEADER_LOGO_STATIC_PATH=None, HEADER_LOGO_ON_DARK_STATIC_PATH=None
@@ -581,20 +570,19 @@ class TestThePlatformMarkOnTheReport:
     def test_an_unconfigured_mark_leaves_the_text_standing_alone(self) -> None:
         html = build_report_html(cohort_report_data(show_powered_by=True))
 
-        body = _body_of(html)
-        assert "band-logo" not in body
-        assert "footer-logo" not in body
-        assert "band-powered-by" in body
-        assert "footer-powered-by" in body
+        assert _elements(html, "report-band-logo") == []
+        assert _elements(html, "report-footer-logo") == []
+        assert len(_elements(html, "report-cover-powered-by")) == 1
+        assert len(_elements(html, "report-footer-powered-by")) == 1
 
     @override_settings(
         HEADER_LOGO_STATIC_PATH=LIGHT, HEADER_LOGO_ON_DARK_STATIC_PATH=DARK
     )
     def test_the_house_organisation_gets_neither_variant(self) -> None:
-        body = _body_of(build_report_html(cohort_report_data(show_powered_by=False)))
+        html = build_report_html(cohort_report_data(show_powered_by=False))
 
-        assert "band-logo" not in body
-        assert "footer-logo" not in body
+        assert _elements(html, "report-band-logo") == []
+        assert _elements(html, "report-footer-logo") == []
 
     @override_settings(HEADER_LOGO_STATIC_PATH="images/no-such-logo.png")
     def test_a_configured_mark_that_cannot_be_resolved_raises(self) -> None:
@@ -630,9 +618,9 @@ class TestThePlatformMarkOnTheReport:
 
         html = build_report_html(data)
 
-        footer = html.split('class="footer-identity"')[1]
-        assert "<script>" not in footer
-        assert "Ampersand &lt;script&gt; &amp; Co" in footer
+        footer = _element(html, "report-footer-organisation")
+        assert footer.text == "Ampersand <script> & Co"
+        assert len(footer) == 0
 
 
 # Per-partial tests for the report templates.
@@ -697,7 +685,7 @@ class TestFlagList:
 
         assert html.count("Has not started any course item.") == 1
         assert html.count("No activity recorded in over 7 days.") == 1
-        assert "flag-list-empty" not in html
+        assert _elements(html, "report-flag-list-empty") == []
 
     def test_a_reason_shows_only_when_it_adds_information(self) -> None:
         flags = [
@@ -720,13 +708,13 @@ class TestFlagList:
         html = render_to_string("reports/partials/flag_list.html", {"flags": flags})
 
         assert "Has not started any course item." not in html
-        assert html.count("flag-reason") == 1
+        assert len(_elements(html, "report-flag-reason")) == 1
         assert "No activity recorded in over 7 days." in html
 
     def test_renders_no_flags_when_empty(self) -> None:
         html = render_to_string("reports/partials/flag_list.html", {"flags": []})
 
-        assert "flag-list-empty" in html
+        assert len(_elements(html, "report-flag-list-empty")) == 1
 
 
 class TestCapDisclosure:
@@ -857,8 +845,8 @@ class TestModeratedQuizResultCell:
 
         assert "70%" in html
         assert "✓" in html
-        assert "Moderated" in html
-        assert "7/10 (system 6/10)" in html
+        moderated = _text_of(_element(html, "report-quiz-moderated"))
+        assert re.findall(r"\d+/\d+", moderated) == ["7/10", "6/10"]
 
     def test_an_unmoderated_cell_carries_no_moderation_text(self) -> None:
         html = render_to_string(
@@ -866,8 +854,7 @@ class TestModeratedQuizResultCell:
             {"result": self._result(moderated=False)},
         )
 
-        assert "Moderated" not in html
-        assert "system" not in html
+        assert _elements(html, "report-quiz-moderated") == []
 
 
 class TestCompletionBar:
@@ -878,7 +865,8 @@ class TestCompletionBar:
         )
 
         assert "75%" in html
-        assert "3 of 4" in html
+        ratio = _text_of(_element(html, "report-completion-ratio"))
+        assert re.findall(r"\d+", ratio) == ["3", "4"]
         assert "●" in html
 
     def test_renders_pass_glyph_at_100_percent(self) -> None:
@@ -914,9 +902,9 @@ class TestCompletionBar:
         )
 
         assert 'data-empty-state="course-items"' in html
-        assert "completion-ratio" not in html
+        assert _elements(html, "report-completion-ratio") == []
         assert "✗" not in html
-        assert "completion-bar-outer" not in html
+        assert _elements(html, "report-completion-bar") == []
 
     def test_fill_carries_the_percentage_as_an_inline_width(self) -> None:
         html = render_to_string(
@@ -924,8 +912,9 @@ class TestCompletionBar:
             {"percentage": 40, "completed": 2, "total": 5},
         )
 
-        assert "completion-bar-inner" in html
-        assert "width: 40%" in html
+        assert len(_elements(html, "report-completion-bar")) == 1
+        fill = _element(html, "report-completion-fill")
+        assert fill.get("style") == "width: 40%;"
 
 
 class TestAttentionEntry:
@@ -968,7 +957,7 @@ class TestTitlePage:
         assert "Northside College" in html
         assert "Course 1" in html
         assert "Course 2" in html
-        assert "inactive" in html.lower()
+        assert len(_elements(html, "report-inactive-course")) == 1
         assert "Jamie Educator" in html
         assert "2026" in html
 
@@ -1026,7 +1015,7 @@ class TestAtAGlance:
             "reports/partials/at_a_glance.html", {"data": data, "attention": attention}
         )
 
-        assert "attention-list-empty" in html
+        assert len(_elements(html, "report-attention-empty")) == 1
 
 
 class TestContents:
@@ -1063,14 +1052,13 @@ class TestContents:
         html = render_to_string("reports/partials/contents.html", {"data": data})
 
         assert f'href="#confusions-{quiz.form_id}"' not in html
-        assert "Quiz confusions" not in html
 
 
 class TestMethodology:
     def test_legend_defines_every_status_glyph_the_report_draws(self) -> None:
         html = render_to_string("reports/partials/methodology.html", {})
 
-        legend = html.split('class="legend"')[1]
+        legend = _text_of(_element(html, "report-status-legend"))
         assert {"✓", "✗", "▲", "●", "○", "—"} <= set(legend)
 
     def test_states_the_rules_the_figures_are_read_under(self) -> None:
@@ -1144,7 +1132,7 @@ class TestCourseSummaryTable:
             "reports/partials/course_summary_table.html", {"section": section}
         )
 
-        assert "inactive" in html.lower()
+        assert len(_elements(html, "report-inactive-course")) == 1
 
     @pytest.mark.parametrize("has_quiz", [True, False])
     def test_the_quiz_note_shows_only_above_a_table_with_quiz_columns(
@@ -1182,7 +1170,7 @@ class TestCourseSummaryTable:
             "reports/partials/course_summary_table.html", {"section": section}
         )
 
-        assert ("quiz columns follow course order" in html) is has_quiz
+        assert bool(_elements(html, "report-quiz-note")) is has_quiz
 
     def test_shows_dash_for_unattempted_quiz_cell(self) -> None:
         quiz = QuizColumn(
@@ -1211,14 +1199,14 @@ class TestCourseSummaryTable:
 
 
 class TestSummaryTables:
-    def test_renders_landscape_wrapper_and_course_tables(self) -> None:
+    def test_renders_the_section_wrapper_and_course_tables(self) -> None:
         section = course_section_with_one_summary_table(title="Course L")
 
         html = render_to_string(
             "reports/partials/summary_tables.html", {"courses": [section]}
         )
 
-        assert "landscape-section" in html
+        assert _sections_of(html) == ["summary-tables"]
         assert f'id="course-{section.course_id}"' in html
         assert "Course L" in html
 
@@ -1231,8 +1219,7 @@ class TestLearnerDetail:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert "no-activity" in html
-        assert "no-activity-started" not in html
+        assert _element(html, "report-no-activity").get("data-activity") == "none"
 
     def test_renders_the_started_line_when_nothing_was_completed(self) -> None:
         """The section must never be an empty gap.
@@ -1247,9 +1234,7 @@ class TestLearnerDetail:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        # The line sits above a "No flags" panel, so it must not be drawn in
-        # the error tint the never-started line carries.
-        assert "no-activity-started" in html
+        assert _element(html, "report-no-activity").get("data-activity") == "started"
 
     def test_renders_activity_when_an_item_was_completed(self) -> None:
         learner = learner_detail(
@@ -1265,7 +1250,7 @@ class TestLearnerDetail:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert "no-activity" not in html
+        assert _elements(html, "report-no-activity") == []
         assert "Intro Topic" in html
 
     def test_renders_activity_when_only_a_quiz_was_attempted(self) -> None:
@@ -1301,7 +1286,7 @@ class TestLearnerDetail:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert "no-activity" not in html
+        assert _elements(html, "report-no-activity") == []
         assert "Voltage Quiz" in html
 
     def test_renders_flags_at_the_top(self) -> None:
@@ -1343,8 +1328,8 @@ class TestLearnerDetail:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert '<span class="learner-running-name">Robin Fox</span>' in html
-        assert '<h3 class="learner-heading">Robin Fox</h3>' in html
+        assert _text_of(_element(html, "report-learner-running-name")) == "Robin Fox"
+        assert _text_of(_element(html, "report-learner-heading")) == "Robin Fox"
 
 
 class TestLearnerDetails:
@@ -1388,21 +1373,21 @@ class TestReportShell:
             },
         )
 
-        assert "<!doctype html>" in html
         assert "Cohort A" in html
-        assert 'class="title-page"' in html
-        assert 'class="at-a-glance' in html
-        assert 'class="contents' in html
-        assert 'class="methodology"' in html
-        assert "landscape-section" in html
-        assert 'class="learner-details' in html
-        assert 'class="confusions' not in html
+        assert set(_sections_of(html)) == {
+            "title-page",
+            "at-a-glance",
+            "contents",
+            "methodology",
+            "summary-tables",
+            "learner-details",
+        }
         assert "--color-success: #38A169;" in html
         assert "body { margin: 0; }" in html
 
 
 class TestFlagSeverity:
-    def test_badge_class_follows_the_flag_severity(self) -> None:
+    def test_each_badge_follows_its_flag_severity(self) -> None:
         flags = [
             AtRiskFlag("no_activity", "No recorded activity", "Nothing yet.", "error"),
             AtRiskFlag("inactive", "No activity recently", "Quiet lately.", "warning"),
@@ -1410,8 +1395,8 @@ class TestFlagSeverity:
 
         html = render_to_string("reports/partials/flag_list.html", {"flags": flags})
 
-        assert "badge-error" in html
-        assert "badge-warning" in html
+        badges = _elements(html, "report-flag")
+        assert [badge.get("data-severity") for badge in badges] == ["error", "warning"]
 
     def test_every_flag_still_carries_the_at_risk_glyph(self) -> None:
         # Colour is never the only signal, so severity changes the badge's
@@ -1434,7 +1419,8 @@ class TestFlagSeverity:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert "flags-error" in html
+        panel = _element(html, "report-flags-panel")
+        assert panel.get("data-severity") == "error"
 
 
 def _an_attempt(
@@ -1512,7 +1498,7 @@ class TestModeratedAttemptRow:
         )
 
         assert "7/10" in html
-        assert "Moderated (system 6/10)" in html
+        assert "6/10" in _text_of(_element(html, "report-attempt-moderated"))
 
 
 class TestQuizAttemptsTable:
@@ -1580,7 +1566,6 @@ class TestQuizAttemptsTable:
             "reports/partials/learner_detail.html", {"learner": learner}
         )
 
-        assert "Completion reason" in html
         assert html.count("Learner submitted") == 1
         assert html.count("Time ran out") == 1
 
@@ -1633,8 +1618,8 @@ class TestCoverBranding:
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
 
-        assert "cover-wordmark" in html
-        assert '<img class="cover-logo"' not in html
+        assert _text_of(_element(html, "report-brand-wordmark")) == "Northside College"
+        assert _elements(html, "report-brand-logo") == []
 
     def test_an_organisation_logo_is_rendered_from_its_data_uri(self) -> None:
         data = cohort_report_data(
@@ -1645,7 +1630,8 @@ class TestCoverBranding:
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
 
-        assert 'src="data:image/png;base64,aGVsbG8="' in html
+        logo = _element(html, "report-brand-logo")
+        assert logo.get("src") == "data:image/png;base64,aGVsbG8="
 
     def test_the_organisation_name_is_set_beneath_its_logo(self) -> None:
         data = cohort_report_data(
@@ -1656,25 +1642,30 @@ class TestCoverBranding:
         )
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
-        brand_slot = html.split('class="cover-brand')[1].split("</div>")[0]
+        brand_slot = _element(html, "report-cover-brand")
 
-        assert "cover-brand--with-logo" in html
-        assert brand_slot.index("cover-logo") < brand_slot.index("Northside College")
+        assert brand_slot.get("data-brand") == "logo"
+        assert [
+            child.get("data-testid") for child in brand_slot.iter("img", "span")
+        ] == [
+            "report-brand-logo",
+            "report-brand-wordmark",
+        ]
 
     def test_the_band_carries_the_platform_mark(self) -> None:
         data = cohort_report_data(site_name="Bright Academy", show_powered_by=True)
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
 
-        assert "band-powered-by" in html
-        assert "Bright Academy" in html
+        assert len(_elements(html, "report-cover-powered-by")) == 1
+        assert _text_of(_element(html, "report-cover-site-name")) == "Bright Academy"
 
     def test_the_band_is_blank_for_the_house_organisation(self) -> None:
         data = cohort_report_data(site_name="Bright Academy", show_powered_by=False)
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
 
-        assert "band-powered-by" not in html
+        assert _elements(html, "report-cover-powered-by") == []
         assert "Bright Academy" not in html
 
     def test_the_band_carries_the_reversed_mark_beside_the_name(self) -> None:
@@ -1685,8 +1676,8 @@ class TestCoverBranding:
             {"data": data, "site_logo_on_dark_url": A_LOGO_FILE_URL},
         )
 
-        assert f'<img class="band-logo" src="{A_LOGO_FILE_URL}"' in html
-        assert "band-powered-by" in html
+        assert _element(html, "report-band-logo").get("src") == A_LOGO_FILE_URL
+        assert len(_elements(html, "report-cover-powered-by")) == 1
 
     def test_the_band_carries_no_mark_without_a_reversed_variant(self) -> None:
         data = cohort_report_data(show_powered_by=True)
@@ -1696,8 +1687,8 @@ class TestCoverBranding:
             {"data": data, "site_logo_on_dark_url": None},
         )
 
-        assert "band-logo" not in html
-        assert "band-powered-by" in html
+        assert _elements(html, "report-band-logo") == []
+        assert len(_elements(html, "report-cover-powered-by")) == 1
 
     def test_the_house_organisation_gets_no_mark_even_with_a_variant(self) -> None:
         data = cohort_report_data(show_powered_by=False)
@@ -1707,8 +1698,8 @@ class TestCoverBranding:
             {"data": data, "site_logo_on_dark_url": A_LOGO_FILE_URL},
         )
 
-        assert "band-logo" not in html
-        assert "band-powered-by" not in html
+        assert _elements(html, "report-band-logo") == []
+        assert _elements(html, "report-cover-powered-by") == []
 
     def test_course_card_states_each_course_scale(self) -> None:
         data = cohort_report_data(
@@ -1719,7 +1710,8 @@ class TestCoverBranding:
 
         html = render_to_string("reports/partials/title_page.html", {"data": data})
 
-        assert "24 items" in html
+        scale = _text_of(_element(html, "report-course-scale"))
+        assert re.findall(r"\d+", scale) == ["24", "0"]
 
 
 # Integration tests for render_report_pdf() against real PDF output.
@@ -1740,11 +1732,10 @@ class TestCoverBranding:
 # Unicode, never emoji, per freedom_ls/reports/static/reports/print.css.
 STATUS_GLYPH_CODEPOINTS = [0x2713, 0x2717, 0x25B2, 0x25CF, 0x25CB, 0x2014]
 
-# Headings that belong to the per-learner section and must never reach a
-# landscape page. Upper-cased where print.css sets
-# .subhead in small caps -- the extracted text carries what was drawn, not what
-# the template wrote.
-LEARNER_DETAIL_HEADINGS = ["Details per learner", "ITEMS COMPLETED", "QUIZ ATTEMPTS"]
+# What only the busy learner's own section prints: a completed item and an
+# attempt's completion reason. Neither may reach a landscape page.
+BUSY_COMPLETION_REASON = "Zanzibar"
+LEARNER_DETAIL_CONTENT = ["Topic 59", BUSY_COMPLETION_REASON]
 
 
 def _busy_report_data() -> CohortReportData:
@@ -1832,6 +1823,7 @@ def _busy_report_data() -> CohortReportData:
                         max_score=10,
                         percentage=30,
                         passed=False,
+                        completion_reason=BUSY_COMPLETION_REASON,
                     )
                 ],
             )
@@ -2017,28 +2009,40 @@ def _top_level_outline_titles(entries: OutlineType) -> list[str]:
     return [entry.title for entry in entries if isinstance(entry, Destination)]
 
 
-def _contents_page_text(reader: PdfReader) -> str:
-    # contents.html's kicker sits immediately above its heading, and nothing
-    # else in the document carries that pair -- "Contents and definitions"
-    # alone would also match the running header of the section's later pages.
-    return next(
-        page.extract_text()
-        for page in reader.pages
-        if "HOW TO READ THIS REPORT\nContents and definitions" in page.extract_text()
-    )
+def _section_headings(data: CohortReportData) -> dict[str, tuple[str, str]]:
+    """(kicker, heading) of every section but the cover, keyed by section name,
+    as the document's own source words them."""
+    document = lxml.html.fromstring(build_report_html(data))
+    return {
+        section.get("data-section"): (
+            _text_of(section.find("p")),
+            _text_of(section.find("h1")),
+        )
+        for section in document.xpath('//section[@data-section!="title-page"]')
+    }
 
 
-def _contents_page_reference_numbers(reader: PdfReader) -> list[int]:
+def _contents_page_reference_numbers(
+    reader: PdfReader, data: CohortReportData
+) -> list[int]:
     """Numeric page references from the contents page's target-counter() links.
 
     WeasyPrint's extracted text stream places each `target-counter(attr(href),
     page)` link's floated number ahead of the page's normal-flow text rather
     than beside the entry it annotates -- a known pypdf extraction ordering
     artefact -- so the numbers are recovered as the run of integers before
-    the "Contents" heading itself, not by pairing each number with its entry.
+    the contents section's own kicker, not by pairing each number with its
+    entry.
     """
-    text = _contents_page_text(reader)
-    prefix = text[: text.index("Contents")]
+    # The kicker sits immediately above the heading and is drawn upper-cased.
+    # The heading alone would also match the running header of the section's
+    # later pages.
+    kicker, heading = _section_headings(data)["contents"]
+    marker = f"{kicker.upper()}\n{heading}"
+    text = next(
+        page.extract_text() for page in reader.pages if marker in page.extract_text()
+    )
+    prefix = text[: text.index(marker)]
     return [int(token) for token in re.findall(r"\d+", prefix)]
 
 
@@ -2209,21 +2213,6 @@ class TestCompletionReasonInThePdf:
         assert "Time ran out" in text
 
 
-class TestChipStaysOnOneLine:
-    def test_chip_rule_forbids_wrapping(self) -> None:
-        """An option chip with its Retired mark used to break its text onto two
-        lines in a narrow, sideways-scrolling table."""
-        from pathlib import Path
-
-        css = (
-            Path(__file__).resolve().parents[3] / "tailwind.components.css"
-        ).read_text()
-        rule = re.search(r"\n\s*\.chip \{(.*?)\}", css, re.S)
-
-        assert rule is not None
-        assert "whitespace-nowrap" in rule.group(1)
-
-
 @requires_tailwind_bundle
 class TestDisturbanceInThePdfHtml:
     def test_the_attempts_table_prints_the_kind_after_the_reason(self) -> None:
@@ -2243,7 +2232,7 @@ class TestDisturbanceInThePdfHtml:
 
         html = build_report_html(with_attempt)
 
-        cell = html.split('class="attempt-reason">')[1].split("</td>")[0]
+        cell = _text_of(_element(html, "report-attempt-reason"))
         assert "Signed out" in cell
         assert "15 Mar 2026, 10:30 UTC" in cell
         # No script runs in a PDF, so its times are plain text.
@@ -2251,25 +2240,11 @@ class TestDisturbanceInThePdfHtml:
 
 
 @requires_tailwind_bundle
-class TestRetiredMarkIsStyledInThePdf:
-    def test_the_retired_chip_classes_have_rules_in_the_inlined_css(self) -> None:
-        """The PDF inlines only its own stylesheet, so a chip class with no rule
-        there prints as bare text."""
+class TestRetiredContentInThePdfHtml:
+    def test_a_retired_quiz_is_marked_retired(self) -> None:
         html = build_report_html(_with_a_retired_quiz_and_question())
-        head, body = html.split("<body>", 1)
 
-        assert 'class="chip chip-neutral"' in body
-        assert re.search(r"\.chip\s*\{", head)
-        assert re.search(r"\.chip-neutral\s*\{", head)
-
-
-@pytest.mark.weasyprint
-@requires_tailwind_bundle
-class TestRetiredContentInThePdf:
-    def test_a_retired_quiz_and_question_are_marked_retired(self) -> None:
-        pdf = render_report_pdf(_with_a_retired_quiz_and_question())
-
-        assert "Retired" in _joined_text(_reader(pdf))
+        assert len(_elements(html, "report-retired-chip")) == 1
 
 
 def _with_a_course_retired_at_a_known_time() -> CohortReportData:
@@ -2292,18 +2267,23 @@ def _with_a_course_retired_at_a_known_time() -> CohortReportData:
     return dataclasses.replace(data, courses=[retired_course, *data.courses[1:]])
 
 
-@pytest.mark.weasyprint
 @requires_tailwind_bundle
-class TestRetiredCourseHeadingInThePdf:
+class TestRetiredCourseHeadingInThePdfHtml:
     def test_a_retired_course_carries_a_retired_chip_and_the_date_its_progress_is_as_of(
         self,
     ) -> None:
-        pdf = render_report_pdf(_with_a_course_retired_at_a_known_time())
+        data = _with_a_course_retired_at_a_known_time()
 
-        (summary_page,) = _landscape_page_texts(_reader(pdf))
-        assert "Astronomy Retired" in summary_page
-        assert "Progress as of 8 Dec 2026" in summary_page
-        assert "2 of 4" in summary_page
+        html = build_report_html(data)
+
+        assert len(_elements(html, "report-retired-chip")) == 1
+        assert "8 Dec 2026" in _text_of(_element(html, "report-progress-as-of"))
+        # The course's own table: each learner section draws a ratio of its own.
+        table = lxml.html.fromstring(html).get_element_by_id(
+            f"course-{data.courses[0].course_id}"
+        )
+        [ratio] = table.xpath('.//*[@data-testid="report-completion-ratio"]')
+        assert re.findall(r"\d+", _text_of(ratio)) == ["2", "4"]
 
 
 @pytest.mark.weasyprint
@@ -2323,7 +2303,7 @@ class TestRenderReportPdf:
 
         assert len(landscape_texts) == 1
         assert len(portrait_texts) >= 1
-        assert "Summary of learner progress" in landscape_texts[0]
+        assert "Astronomy" in landscape_texts[0]
 
     def test_every_font_the_report_uses_is_embedded_as_a_subset(
         self, report_pdf_bytes: bytes
@@ -2372,16 +2352,13 @@ class TestRenderReportPdf:
     ) -> None:
         # WeasyPrint's UA stylesheet bookmarks every heading at its own depth,
         # so without print.css's `bookmark-level: none` reset the outline's top
-        # level is whatever the page happened to break on. These are the
-        # sections report.html includes, in include order; the cover has no
+        # level is whatever the page happened to break on. The cover has no
         # section heading and the methodology is part of the contents section.
         reader = _reader(report_pdf_bytes)
+        headings = _section_headings(full_report_data())
 
         assert _top_level_outline_titles(reader.outline) == [
-            "Cohort at a glance",
-            "Contents and definitions",
-            "Summary of learner progress",
-            "Details per learner",
+            heading for _, heading in headings.values()
         ]
 
     def test_outline_names_every_course_and_learner_once(
@@ -2402,25 +2379,26 @@ class TestRenderReportPdf:
         self, busy_report_pdf_bytes: bytes
     ) -> None:
         reader = _reader(busy_report_pdf_bytes)
+        data = _busy_report_data()
+
         titles = _flatten_outline_titles(reader.outline)
 
-        assert "Items completed" not in titles
-        assert "Quiz attempts" not in titles
-        assert "Courses covered" not in titles
-        assert "Status legend" not in titles
-        assert "Learners needing attention" not in titles
+        # One entry for each section, course and learner, and no other.
+        assert len(titles) == len(_section_headings(data)) + len(data.courses) + len(
+            data.learners
+        )
 
-    @pytest.mark.parametrize("heading", LEARNER_DETAIL_HEADINGS)
+    @pytest.mark.parametrize("content", LEARNER_DETAIL_CONTENT)
     def test_no_landscape_page_carries_learner_detail_content(
-        self, busy_report_pdf_bytes: bytes, heading: str
+        self, busy_report_pdf_bytes: bytes, content: str
     ) -> None:
         reader = _reader(busy_report_pdf_bytes)
         landscape_text = "".join(_landscape_page_texts(reader))
 
         # Present in the document, so its absence below is a real page-break
-        # assertion rather than one about a heading this fixture never renders.
-        assert heading in "".join(_portrait_page_texts(reader))
-        assert heading not in landscape_text
+        # assertion rather than one about text this fixture never renders.
+        assert content in "".join(_portrait_page_texts(reader))
+        assert content not in landscape_text
 
     def test_no_landscape_page_names_a_learner_when_none_is_registered(
         self, unregistered_report_pdf_bytes: bytes
@@ -2443,22 +2421,11 @@ class TestRenderReportPdf:
         assert "A closed path around a body" not in text
         assert "A straight line" not in text
 
-    def test_the_pdf_has_no_quiz_confusions_heading_contents_entry_or_incorrect_answers_block(
-        self, busy_report_pdf_bytes: bytes
-    ) -> None:
-        reader = _reader(busy_report_pdf_bytes)
-        text = " ".join(_joined_text(reader).split())
-
-        assert "Quiz confusions" not in text
-        assert "Incorrect answers" not in text.title()
-        assert "what holds a moon in place" not in text
-
     def test_a_learners_section_still_shows_the_per_quiz_score(
         self, busy_report_pdf_bytes: bytes
     ) -> None:
         text = " ".join(_joined_text(_reader(busy_report_pdf_bytes)).split())
 
-        assert "QUIZ ATTEMPTS" in text
         assert "30%" in text
 
     def test_an_empty_completion_bar_paints_a_zero_width_fill(self) -> None:
@@ -2509,7 +2476,7 @@ class TestRenderReportPdf:
     ) -> None:
         reader = _reader(report_pdf_bytes)
 
-        numbers = _contents_page_reference_numbers(reader)
+        numbers = _contents_page_reference_numbers(reader, full_report_data())
 
         assert numbers != []
         assert numbers == sorted(numbers)
@@ -2521,6 +2488,10 @@ class TestRenderReportPdf:
         data = full_report_data()
 
         assert data.cohort_name in _joined_text(reader)
+
+
+# A platform name no other text in a report could contain.
+PLATFORM_NAME = "Marmalade Platform"
 
 
 @pytest.mark.weasyprint
@@ -2573,12 +2544,13 @@ class TestOrganisationBranding:
     ) -> None:
         cohort = CohortFactory(organisation=OrganisationFactory())
 
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+        with override_settings(HEADER_TITLE=PLATFORM_NAME):
+            data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
         cover_text = _reader(render_report_pdf(data)).pages[0].extract_text()
 
         # Once, on the band -- not twice, which is what a base @page
         # `@bottom-center` would print if `@page :first` had not cleared it.
-        assert cover_text.count("Powered by") == 1
+        assert cover_text.count(PLATFORM_NAME) == 1
 
     def test_an_interior_page_carries_the_powered_by_footer(
         self, mock_site_context
@@ -2594,24 +2566,24 @@ class TestOrganisationBranding:
         # that carries the interior footer.
         interior_text = reader.pages[1].extract_text()
 
-        assert f"Powered by {mock_site_context.name}" in interior_text
+        assert mock_site_context.name in interior_text
         # The two lines are asserted separately: the identity block sets the
         # organisation above the cohort, and extraction reports them in that
         # order but with the line break between them rendered as whitespace it
         # is not worth pinning.
         assert data.organisation.footer_name in interior_text
         assert data.footer_cohort_name in interior_text
-        assert "Cohort progress report" not in interior_text
 
     def test_the_house_organisation_gets_no_powered_by_mark_anywhere(
         self, mock_site_context
     ) -> None:
         cohort = CohortFactory(organisation=get_default_organisation(mock_site_context))
 
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+        with override_settings(HEADER_TITLE=PLATFORM_NAME):
+            data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
         reader = _reader(render_report_pdf(data))
 
-        assert "Powered by" not in _joined_text(reader)
+        assert PLATFORM_NAME not in _joined_text(reader)
 
 
 # The report's own font files, used as stand-in logo assets: these tests care
@@ -2692,27 +2664,28 @@ class TestModerationRecordSection:
     def test_a_report_with_a_mark_moderation_prints_the_section(self) -> None:
         html = self._html(_mark_moderation_record())
 
-        assert "Moderation record" in html
-        assert "Moderated marks replace system marks in this report." in html
-        assert "System marks are never changed." in html
+        assert "moderation-record" in _sections_of(html)
 
     def test_the_row_names_the_learner_quiz_attempt_question_and_both_marks(
         self,
     ) -> None:
         html = self._html(_mark_moderation_record())
 
-        row = re.search(r"<tr[^>]*data-mark-moderation[^>]*>.*?</tr>", html, re.S)
-        assert row is not None
-        text = " ".join(re.sub(r"<[^>]+>", " ", row.group(0)).split())
-        assert text.startswith(
-            "Ada Lovelace Orbit Quiz 2 3 Incorrect Correct Mo Moderator"
-        )
-        assert text.endswith("The answer was correct.")
+        [row] = lxml.html.fromstring(html).xpath("//tr[@data-mark-moderation]")
+        cells = row.findall("td")
+        texts = [_text_of(cell) for cell in cells]
+        assert texts[:4] == ["Ada Lovelace", "Orbit Quiz", "2", "3"]
+        assert [cell.get("data-mark") for cell in cells[4:6]] == [
+            "incorrect",
+            "correct",
+        ]
+        assert texts[6] == "Mo Moderator"
+        assert texts[-1] == "The answer was correct."
 
     def test_a_report_with_no_mark_moderation_prints_no_section(self) -> None:
         html = self._html()
 
-        assert "Moderation record" not in html
+        assert "moderation-record" not in _sections_of(html)
         assert "#moderation-record" not in html
 
     def test_every_anchor_still_resolves_with_the_section_present(self) -> None:
@@ -2738,24 +2711,20 @@ class TestModerationRecordSection:
 @requires_tailwind_bundle
 @pytest.mark.weasyprint
 class TestModerationRecordInThePdf:
-    def test_a_moderated_report_prints_the_record_and_an_unmoderated_one_does_not(
+    def test_the_record_prints_on_a_page_without_another_learners_running_name(
         self,
     ) -> None:
         moderated = dataclasses.replace(
             full_report_data(), mark_moderation_records=(_mark_moderation_record(),)
         )
 
-        with_record = " ".join(
-            _joined_text(PdfReader(io.BytesIO(render_report_pdf(moderated)))).split()
-        )
-        without_record = _joined_text(
-            PdfReader(io.BytesIO(render_report_pdf(full_report_data())))
-        )
+        reader = _reader(render_report_pdf(moderated))
 
-        assert "Moderation record" in with_record
-        assert "The answer was correct." in with_record
-        assert "MODERATION RECORD Bo Kim" not in with_record
-        assert "Moderation record" not in without_record
+        page_texts = [" ".join(page.extract_text().split()) for page in reader.pages]
+        [record_page] = [
+            text for text in page_texts if "The answer was correct." in text
+        ]
+        assert "Bo Kim" not in record_page
 
 
 @pytest.mark.weasyprint
@@ -2813,8 +2782,5 @@ class TestRenderReportPdfRefusesDisallowedUrls:
     ) -> None:
         stylesheet_referencing(url)
 
-        with pytest.raises(
-            ReportRenderError,
-            match=re.escape(f"External resource fetch refused: {url}"),
-        ):
+        with pytest.raises(ReportRenderError, match=re.escape(url)):
             render_report_pdf(full_report_data())

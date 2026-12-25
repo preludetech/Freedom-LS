@@ -9,16 +9,16 @@ arrive in registry order and the base registry runs its two error rules ahead
 of its warning rule, so the first flag is the most serious one a learner has.
 {% endcomment %}
 <div class="learner-section" id="learner-{{ learner.learner_id }}">
-  <span class="learner-running-name">{{ learner.full_name }}</span>
+  <span class="learner-running-name" data-testid="report-learner-running-name">{{ learner.full_name }}</span>
   {% comment %}The floated last-activity note precedes the heading for the same
   reason the at-a-glance count does: a float needs an open line box.{% endcomment %}
   <div class="learner-head">
     {% if learner.last_completed_at %}<span class="learner-last-active">Last activity {{ learner.last_completed_at|display_date }}</span>{% endif %}
-    <h3 class="learner-heading">{{ learner.full_name }}{% if learner.restarted %} <span class="chip chip-neutral">Staff restart</span>{% endif %}</h3>
+    <h3 class="learner-heading" data-testid="report-learner-heading">{{ learner.full_name }}{% if learner.restarted %} <span class="chip chip-neutral" data-testid="report-restart-chip">Staff restart</span>{% endif %}</h3>
   </div>
 
   {% if learner.flags %}
-  <div class="flags-panel flags-{{ learner.flags.0.severity }}">
+  <div class="flags-panel flags-{{ learner.flags.0.severity }}" data-testid="report-flags-panel" data-severity="{{ learner.flags.0.severity }}">
     {% include "reports/partials/flag_list.html" with flags=learner.flags only %}
   </div>
   {% else %}
@@ -71,12 +71,12 @@ of its warning rule, so the first flag is the most serious one a learner has.
         <td class="attempt-quiz">{{ result.title }}</td>
         <td class="numeric">{{ attempt.attempt_number }}</td>
         <td class="attempt-date">{{ attempt.completed_at|display_date }}</td>
-        <td class="attempt-reason">{{ attempt.completion_reason }}{% if attempt.disturbance_kind %} · {{ attempt.disturbance_kind }}, {{ attempt.disturbed_at|display_datetime }}{% endif %}</td>
+        <td class="attempt-reason" data-testid="report-attempt-reason">{{ attempt.completion_reason }}{% if attempt.disturbance_kind %} · {{ attempt.disturbance_kind }}, {{ attempt.disturbed_at|display_datetime }}{% endif %}</td>
         <td class="numeric {% if attempt.passed is True %}status-pass-cell{% elif attempt.passed is False %}status-fail-cell{% else %}status-no-verdict-cell{% endif %}">
           {% if attempt.passed is True %}<span class="status-glyph status-pass">✓</span>{% elif attempt.passed is False %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-no-verdict">○</span>{% endif %}
           {% if attempt.percentage is not None %}{{ attempt.percentage }}%{% endif %}
           {% if attempt.score is not None and attempt.max_score is not None %}<span class="attempt-raw">{{ attempt.score }}/{{ attempt.max_score }}</span>{% endif %}
-          {% if attempt.moderated %}<span class="attempt-moderated">Moderated{% if attempt.system_score is not None and attempt.system_max_score is not None %} (system {{ attempt.system_score }}/{{ attempt.system_max_score }}){% endif %}</span>{% endif %}
+          {% if attempt.moderated %}<span class="attempt-moderated" data-testid="report-attempt-moderated">Moderated{% if attempt.system_score is not None and attempt.system_max_score is not None %} (system {{ attempt.system_score }}/{{ attempt.system_max_score }}){% endif %}</span>{% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -86,8 +86,8 @@ of its warning rule, so the first flag is the most serious one a learner has.
   {% endif %}
 
   {% elif learner.has_any_progress %}
-  <p class="no-activity no-activity-started">Started, but nothing completed yet.</p>
+  <p class="no-activity no-activity-started" data-testid="report-no-activity" data-activity="started">Started, but nothing completed yet.</p>
   {% else %}
-  <p class="no-activity">No activity recorded.</p>
+  <p class="no-activity" data-testid="report-no-activity" data-activity="none">No activity recorded.</p>
   {% endif %}
 </div>

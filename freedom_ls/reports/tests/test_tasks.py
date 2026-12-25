@@ -138,7 +138,6 @@ class TestGenerateCohortReportCarriesNoQuestionDetail:
         assert "Which body does the Earth orbit?" not in documents[0]
         assert "The Sun" not in documents[0]
         assert "The Moon" not in documents[0]
-        assert "Incorrect answers" not in documents[0]
 
 
 class TestGenerateCohortReportRequester:

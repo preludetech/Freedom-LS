@@ -5,8 +5,8 @@ an attempts column would halve the number of quizzes a landscape page can carry,
 and the column budget is the constraint that decides whether a table splits.
 {% endcomment %}
 <div class="course-summary-table" id="course-{{ section.course_id }}">
-  <h2 class="course-heading">{{ section.title }}{% if section.retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% if not section.is_active %} <span class="inactive-marker">(inactive registration)</span>{% endif %}</h2>
-  {% if section.retired_at %}<p class="table-caption">Progress as of {{ section.retired_at|display_date }}</p>{% endif %}
+  <h2 class="course-heading">{{ section.title }}{% if section.retired %} <span class="chip chip-neutral" data-testid="report-retired-chip">Retired</span>{% endif %}{% if not section.is_active %} <span class="inactive-marker" data-testid="report-inactive-course">(inactive registration)</span>{% endif %}</h2>
+  {% if section.retired_at %}<p class="table-caption" data-testid="report-progress-as-of">Progress as of {{ section.retired_at|display_date }}</p>{% endif %}
   {% if not section.learner_rows %}
   <p class="empty-state" data-empty-state="course-learners">This cohort has no learners.</p>
   {% else %}
@@ -15,7 +15,7 @@ and the column budget is the constraint that decides whether a table splits.
   {% if table.quizzes %}
   <p class="table-caption">
     <span class="quiz-legend">{% for quiz in table.quizzes %}<span class="legend-entry">{{ quiz.abbreviation }} = {{ quiz.title }}</span>{% endfor %}</span>
-    <span class="caption-note">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</span>
+    <span class="caption-note" data-testid="report-quiz-note">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</span>
   </p>
   {% endif %}
   <table class="course-table">
@@ -37,17 +37,17 @@ and the column budget is the constraint that decides whether a table splits.
         <th>When</th>
         {% endif %}
         {% for quiz in table.quizzes %}
-        <th class="col-quiz-head">{{ quiz.abbreviation }}{% if quiz.retired %} <span class="chip chip-neutral">Retired</span>{% endif %}</th>
+        <th class="col-quiz-head">{{ quiz.abbreviation }}{% if quiz.retired %} <span class="chip chip-neutral" data-testid="report-retired-chip">Retired</span>{% endif %}</th>
         {% endfor %}
       </tr>
     </thead>
     <tbody>
       {% for row in table.rows %}
       <tr>
-        <td class="cell-learner">{{ row.full_name }}{% if row.restarted %} <span class="chip chip-neutral">Staff restart</span>{% endif %}</td>
+        <td class="cell-learner">{{ row.full_name }}{% if row.restarted %} <span class="chip chip-neutral" data-testid="report-restart-chip">Staff restart</span>{% endif %}</td>
         {% if not table.continued %}
         <td class="cell-completion">{% include "reports/partials/completion_bar.html" with percentage=row.completion_percentage completed=row.completed_item_count total=row.total_item_count has_any_progress=row.has_any_progress only %}</td>
-        <td class="cell-last-item">{% if row.last_completed_title %}{{ row.last_completed_title }}{% if row.last_completed_retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="cell-last-item">{% if row.last_completed_title %}{{ row.last_completed_title }}{% if row.last_completed_retired %} <span class="chip chip-neutral" data-testid="report-retired-chip">Retired</span>{% endif %}{% else %}—{% endif %}</td>
         <td class="cell-when">{% if row.last_completed_at %}{{ row.last_completed_at|display_date }}{% else %}—{% endif %}</td>
         {% endif %}
         {% for result in row.cells %}

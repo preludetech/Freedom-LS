@@ -78,7 +78,11 @@ from freedom_ls.learner_progress.tests.helpers import (
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.reports.at_risk import FailedLatestQuizAttemptRule, LearnerDetailLike
+from freedom_ls.reports.at_risk import (
+    FailedLatestQuizAttemptRule,
+    LearnerDetailLike,
+    NoRecordedActivityRule,
+)
 from freedom_ls.reports.gather import (
     FOOTER_COHORT_MAX_CHARS,
     FOOTER_LINE_MAX_CHARS,
@@ -2563,7 +2567,9 @@ class TestQuizAttemptCompletionReason:
             result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
-        assert result.attempts[0].completion_reason == "Time ran out"
+        assert result.attempts[0].completion_reason == str(
+            CompletionReason.TIME_EXPIRED.label
+        )
 
     def test_a_learner_submitted_sitting_carries_its_reason_label(self) -> None:
         quiz = a_quiz()
@@ -2576,7 +2582,9 @@ class TestQuizAttemptCompletionReason:
         )
 
         assert result is not None
-        assert result.attempts[0].completion_reason == "Learner submitted"
+        assert result.attempts[0].completion_reason == str(
+            CompletionReason.LEARNER_SUBMITTED.label
+        )
 
 
 class TestQuizResultCountedSitting:
@@ -2669,7 +2677,7 @@ class TestQuizAttemptDisturbance:
             result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
-        assert result.attempts[0].disturbance_kind == "Signed out"
+        assert result.attempts[0].disturbance_kind == str(DisturbanceKind.LOGOUT.label)
         assert result.attempts[0].disturbed_at == JAN_1
 
     def test_an_undisturbed_sitting_keeps_the_defaults(self) -> None:
@@ -3190,7 +3198,7 @@ class TestEvaluateAtRiskFlags:
     def test_a_flag_carries_its_rules_label_and_severity(self) -> None:
         flag = _evaluate_at_risk_flags(_a_detail())[0]
 
-        assert flag.label == "No recorded activity"
+        assert flag.label == NoRecordedActivityRule.label
         assert flag.severity == "error"
         assert flag.reason
 
@@ -3648,8 +3656,8 @@ class TestGatherLearnerCourseDetails:
             detail.completion_percentage,
             detail.total_item_count,
             detail.progress_status,
-            [flag.label for flag in detail.flags],
-        ) == (0, 2, ProgressStatus.NOT_STARTED, ["No recorded activity"])
+            [flag.rule_id for flag in detail.flags],
+        ) == (0, 2, ProgressStatus.NOT_STARTED, ["no_activity"])
 
     def test_every_attempt_is_listed_with_the_pass_mark(
         self, mock_site_context

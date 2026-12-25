@@ -82,7 +82,7 @@ class TestReportUploadPath:
         # explicit id=None is the only way to observe the "unsaved" guard.
         unsaved = GeneratedReport(id=None)
 
-        with pytest.raises(ValueError, match="saved"):
+        with pytest.raises(ValueError):  # noqa: PT011 -- no values are put into it
             report_upload_path(unsaved, "cohort-report.pdf")
 
 

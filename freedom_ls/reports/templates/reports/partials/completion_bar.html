@@ -12,10 +12,11 @@ of fifty.
   <span class="completion-bar-label">
     {% if percentage == 100 %}<span class="status-glyph status-pass">✓</span>{% elif percentage == 0 and not has_any_progress %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-progress">●</span>{% endif %}
     <span class="completion-percentage">{{ percentage }}%</span>
-    <span class="completion-ratio">{{ completed }} of {{ total }}</span>
+    <span class="completion-ratio" data-testid="report-completion-ratio">{{ completed }} of {{ total }}</span>
   </span>
-  <span class="completion-bar-outer"><span
+  <span class="completion-bar-outer" data-testid="report-completion-bar"><span
     class="completion-bar-inner {% if percentage == 100 %}status-pass{% elif percentage == 0 and not has_any_progress %}status-fail{% else %}status-progress{% endif %}"
+    data-testid="report-completion-fill"
     style="width: {{ percentage }}%;"></span></span>
   {% else %}
   {% comment %}No bar at all: "0% (0 of 0)" reads as a failure when in fact there is nothing for this learner to complete.{% endcomment %}

@@ -3,7 +3,7 @@
 One row per current mark moderation. Every value, the reason above all, is
 typed by a person, so each prints with autoescape and none is marked safe.
 {% endcomment %}
-<section class="moderation-record report-section" id="moderation-record">
+<section class="moderation-record report-section" id="moderation-record" data-section="moderation-record">
   <p class="kicker">Section 3</p>
   <h1>Moderation record</h1>
   <p class="lede">Moderated marks replace system marks in this report. System marks are never changed.</p>
@@ -28,8 +28,8 @@ typed by a person, so each prints with autoescape and none is marked safe.
         <td>{{ record.quiz_title }}</td>
         <td class="numeric">{{ record.attempt_number }}</td>
         <td class="numeric">{{ record.question_number }}</td>
-        <td>{% if record.system_mark %}Correct{% else %}Incorrect{% endif %}</td>
-        <td>{% if record.moderated_mark %}Correct{% else %}Incorrect{% endif %}</td>
+        <td data-mark="{% if record.system_mark %}correct{% else %}incorrect{% endif %}">{% if record.system_mark %}Correct{% else %}Incorrect{% endif %}</td>
+        <td data-mark="{% if record.moderated_mark %}correct{% else %}incorrect{% endif %}">{% if record.moderated_mark %}Correct{% else %}Incorrect{% endif %}</td>
         <td>{{ record.moderator_label }}</td>
         <td>{{ record.moderated_at|display_date }}</td>
         <td>{{ record.reason }}</td>

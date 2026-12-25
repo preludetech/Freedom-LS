@@ -2,7 +2,7 @@
 
 Rendered inside contents.html rather than as a section of its own.
 {% endcomment %}
-<div class="methodology">
+<div class="methodology" data-section="methodology">
   <h2>Definitions and method</h2>
   <div class="definitions">
     <p data-methodology-rule="complete"><strong>Complete.</strong> Recomputed from progress records every time the report is generated, never read from a cached percentage — a cached value can drift from what a learner has actually done.</p>
@@ -14,7 +14,7 @@ Rendered inside contents.html rather than as a section of its own.
     <p data-methodology-rule="covered"><strong>What is covered.</strong> Only courses registered to the cohort as a whole. A course a learner joined individually is not included.</p>
   </div>
   <h3>Status legend</h3>
-  <ul class="legend">
+  <ul class="legend" data-testid="report-status-legend">
     <li><span class="status-glyph status-pass">✓</span>Quiz passed, or 100% complete.</li>
     <li><span class="status-glyph status-fail">✗</span>Quiz failed, or not started.</li>
     <li><span class="status-glyph status-flag">▲</span>At-risk flag raised for this learner.</li>

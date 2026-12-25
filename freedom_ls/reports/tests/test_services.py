@@ -23,6 +23,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.services import (
+    STALLED_MESSAGE,
     has_inflight_report,
     latest_cohort_reports,
     recent_cohort_reports,
@@ -92,7 +93,7 @@ class TestRequestCohortReport:
         assert fresh.status == GeneratedReport.STATUS_PENDING
         assert (stalled.status, stalled.error_message) == (
             GeneratedReport.STATUS_FAILED,
-            "Report generation did not finish.",
+            STALLED_MESSAGE,
         )
         assert stalled.finished_at is not None
 
