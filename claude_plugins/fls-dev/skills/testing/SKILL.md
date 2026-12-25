@@ -26,6 +26,8 @@ Test-only helper and URLconf modules that sit correctly beside their tests: `hea
 
 A test that exercises no single module lives in a subpackage of `<app>/tests/` (`components/`, `invariants/`, `demo_content/`). `test_organisation/mirroring_exemptions.txt` lists the current exemptions with a reason for each. To add one, append `<app>/tests/<subpackage>/  # <reason>` to that file and delete the covered files' lines from `mirroring_baseline.txt`. The exemption is permanent, not debt. Every new test directory needs an empty `__init__.py`.
 
+FLS keeps no test that searches source files to enforce a codebase-wide rule. The one exception is `tests/test_layers.py` (see "Dependency direction" below).
+
 ### Named exceptions
 
 `learner_interface/tests/views/`: page-grouped tests of the one `learner_interface/views.py`, one module per page it renders. The exemption line gives the reason.
