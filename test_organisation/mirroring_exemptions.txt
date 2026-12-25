@@ -32,3 +32,4 @@ freedom_ls/learner_progress/tests/test_restart.py  # restarts a course through l
 freedom_ls/qa_helpers/tests/seed_conventions/  # tests of the test-only helper that checks QA seeds for names that read as test data; mirrors no production module
 freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py  # runs every seed over the shipped demo content and the persona map, so it tests no single module
 freedom_ls/qa_helpers/tests/flow_map/  # tests read the user manual's flow map, not one module
+freedom_ls/public_profiles/tests/invariants/  # applies the panel template rules to the app's templates and panel modules; mirrors no module
