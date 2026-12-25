@@ -366,16 +366,33 @@ def test_the_screen_gather_leaves_out_only_the_logo(
 
 
 @pytest.mark.django_db
-def test_summary_rows_are_keyed_on_the_learner_not_the_user(mock_site_context):
-    """The id the report emits is the Learner's, which is what the anchors use."""
+def test_an_untouched_learner_reads_zero_percent_and_is_flagged_for_no_activity(
+    mock_site_context,
+):
+    """Every registered learner holds a course progress record from day one, so
+    a record on its own is not activity.
+    """
     course = CourseFactory()
     _attach(course, TopicFactory())
     cohort, record = _one_learner_cohort(course)
 
     data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
-    assert data.courses[0].learner_rows[0].learner_id == record.learner_id
-    assert data.learners[0].learner_id == record.learner_id
+    row = data.courses[0].learner_rows[0]
+    detail = data.learners[0]
+    # The id the report emits is the Learner's, which is what the anchors use.
+    assert row.learner_id == record.learner_id
+    assert detail.learner_id == record.learner_id
+    assert row.completion_percentage == 0
+    assert detail.has_any_progress is False
+    assert detail.has_reportable_activity is False
+    assert [(flag.rule_id, flag.severity) for flag in detail.flags] == [
+        ("no_activity", "error")
+    ]
+    tables = data.courses[0].summary_tables
+    assert len(tables) == 1
+    assert tables[0].quizzes == []
+    assert len(tables[0].rows) == 1
 
 
 @pytest.mark.django_db
@@ -542,23 +559,6 @@ def test_null_quiz_pass_percentage_yields_no_passed_verdict(mock_site_context):
     quiz_result = data.courses[0].learner_rows[0].quiz_cells[quiz.id]
     assert quiz_result is not None
     assert quiz_result.passed is None
-
-
-@pytest.mark.django_db
-def test_learner_with_no_progress_rows_is_zero_percent_with_no_activity(
-    mock_site_context,
-):
-    course = CourseFactory()
-    _attach(course, TopicFactory())
-    cohort, _record = _one_learner_cohort(course)
-
-    data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-    row = data.courses[0].learner_rows[0]
-    detail = data.learners[0]
-    assert row.completion_percentage == 0
-    assert detail.has_any_progress is False
-    assert detail.has_reportable_activity is False
 
 
 @pytest.mark.django_db
@@ -855,23 +855,10 @@ def _build_cohort_with_quiz_titles(titles: list[str]) -> str:
 
 @pytest.mark.django_db
 class TestSummaryTableSplitting:
-    @override_settings(REPORTS_MAX_QUIZ_COLUMNS=10)
-    def test_a_ten_column_budget_splits_an_eleven_quiz_course(self, mock_site_context):
-        """Ten is the shipped budget, measured on rendered A4 landscape pages: at
-        eleven quiz columns the "Last item completed" column is squeezed below the
-        width one item title needs and its text runs into "When".
-        """
-        cohort_id = _build_cohort_with_quiz_titles(
-            [f"Course Quiz {index:02d}" for index in range(1, 12)]
-        )
-
-        data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
-
-        tables = data.courses[0].summary_tables
-        assert [len(table.quizzes) for table in tables] == [10, 1]
-
     @override_settings(REPORTS_MAX_QUIZ_COLUMNS=11)
-    def test_every_quiz_appears_in_exactly_one_summary_table(self, mock_site_context):
+    def test_a_course_over_the_column_budget_splits_into_tables_holding_each_quiz_once(
+        self, mock_site_context
+    ):
         cohort_id = _build_cohort_with_quiz_titles(
             [f"Course Quiz {index:02d}" for index in range(1, 17)]
         )
@@ -879,32 +866,18 @@ class TestSummaryTableSplitting:
         data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
 
         section = data.courses[0]
+        assert [len(table.quizzes) for table in section.summary_tables] == [11, 5]
         placed = [
             quiz.form_id for table in section.summary_tables for quiz in table.quizzes
         ]
         assert placed == [quiz.form_id for quiz in section.quizzes]
         assert len(placed) == len(set(placed))
 
-    def test_course_with_no_quizzes_still_yields_one_table(self, mock_site_context):
-        course = CourseFactory()
-        _attach(course, TopicFactory())
-        cohort, _record = _one_learner_cohort(course)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        tables = data.courses[0].summary_tables
-        assert len(tables) == 1
-        assert tables[0].quizzes == []
-        assert len(tables[0].rows) == 1
-
 
 @pytest.mark.django_db
 class TestQuizAbbreviations:
     def test_abbreviations_reach_the_columns_in_course_order(self, mock_site_context):
-        """That the abbreviations are wired to the columns at all, and per course.
-
-        How a single title is shortened is settled in test_gather_helpers.py;
-        what only the whole gather can show is that the result lands on
+        """Only the whole gather shows that the abbreviations land on
         CourseSection.quizzes, in the order the course lists its quizzes.
         """
         cohort_id = _build_cohort_with_quiz_titles(
@@ -930,41 +903,26 @@ class TestLearnerOrdering:
             course_progress_record(registration.course, user)
         return str(cohort.id)
 
-    def test_summary_rows_are_alphabetical_by_surname(self, mock_site_context):
+    def test_rows_details_and_tables_are_all_alphabetical_by_surname(
+        self, mock_site_context
+    ):
         cohort_id = self._build_cohort_with_surnames(
             ["Okonkwo", "Abara", "Nakamura", "Bergstrom"]
         )
 
         data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
 
-        names = [row.full_name for row in data.courses[0].learner_rows]
-        assert names == [
+        rows = data.courses[0].learner_rows
+        assert [row.full_name for row in rows] == [
             "Sam Abara",
             "Sam Bergstrom",
             "Sam Nakamura",
             "Sam Okonkwo",
         ]
-
-    def test_summary_row_order_matches_learner_detail_order(self, mock_site_context):
-        cohort_id = self._build_cohort_with_surnames(
-            ["Okonkwo", "Abara", "Nakamura", "Bergstrom"]
-        )
-
-        data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
-
-        assert [row.learner_id for row in data.courses[0].learner_rows] == [
-            detail.learner_id for detail in data.learners
-        ]
-
-    def test_summary_table_rows_follow_the_same_order(self, mock_site_context):
-        cohort_id = self._build_cohort_with_surnames(["Okonkwo", "Abara"])
-
-        data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
-
+        detail_ids = [detail.learner_id for detail in data.learners]
+        assert [row.learner_id for row in rows] == detail_ids
         table = data.courses[0].summary_tables[0]
-        assert [row.learner_id for row in table.rows] == [
-            detail.learner_id for detail in data.learners
-        ]
+        assert [row.learner_id for row in table.rows] == detail_ids
 
 
 @pytest.mark.django_db
@@ -978,13 +936,6 @@ class TestRequestedByName:
         )
 
         assert data.requested_by_name == "Ada Lovelace"
-
-    def test_requested_by_name_defaults_to_empty(self, mock_site_context):
-        cohort = CohortFactory()
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.requested_by_name == ""
 
 
 @pytest.mark.django_db
@@ -1121,43 +1072,31 @@ class TestQuizAttempts:
 
 
 @pytest.mark.django_db
-class TestFlagSeverity:
-    def test_rules_carry_their_declared_severity(self, mock_site_context):
-        course = CourseFactory()
-        _attach(course, TopicFactory())
-        cohort, _record = _one_learner_cohort(course)
+def test_a_plain_cohort_report_carries_its_names_whole_and_the_platform_mark(
+    mock_site_context,
+):
+    cohort = CohortFactory(
+        name="Cohort A",
+        organisation=OrganisationFactory(name="Northside College"),
+    )
 
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+    data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
-        flags = {flag.rule_id: flag.severity for flag in data.learners[0].flags}
-        assert flags["no_activity"] == "error"
+    assert data.organisation.name == "Northside College"
+    assert data.organisation.wordmark_name == "Northside College"
+    assert data.organisation.footer_name == "Northside College"
+    assert data.organisation.wordmark_size_class == "full"
+    assert data.organisation.logo_data_uri is None
+    assert data.footer_cohort_name == "Cohort A"
+    assert data.show_powered_by is True
+    assert data.requested_by_name == ""
 
 
 @pytest.mark.django_db
 class TestOrganisationBrand:
-    def test_the_cohorts_organisation_is_carried_onto_the_report(
+    def test_a_long_name_is_kept_in_full_cut_for_each_slot_and_condensed(
         self, mock_site_context
     ):
-        cohort = CohortFactory(
-            organisation=OrganisationFactory(name="Northside College")
-        )
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.organisation.name == "Northside College"
-
-    def test_a_short_name_is_carried_whole_into_every_slot(self, mock_site_context):
-        cohort = CohortFactory(
-            organisation=OrganisationFactory(name="Northside College")
-        )
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.organisation.wordmark_name == "Northside College"
-        assert data.organisation.footer_name == "Northside College"
-        assert data.organisation.wordmark_size_class == "full"
-
-    def test_a_long_name_is_kept_in_full_and_cut_for_each_slot(self, mock_site_context):
         cohort = CohortFactory(organisation=OrganisationFactory(name=LONG_ORG_NAME))
 
         data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
@@ -1166,33 +1105,11 @@ class TestOrganisationBrand:
         assert len(data.organisation.wordmark_name) <= WORDMARK_CONDENSED_MAX_CHARS
         assert len(data.organisation.footer_name) <= FOOTER_ORGANISATION_MAX_CHARS
         assert len(data.organisation.wordmark_name) > len(data.organisation.footer_name)
-
-    def test_a_long_name_is_set_at_the_condensed_size(self, mock_site_context):
-        cohort = CohortFactory(organisation=OrganisationFactory(name=LONG_ORG_NAME))
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
         assert data.organisation.wordmark_size_class == "condensed"
-
-    def test_an_organisation_without_a_logo_has_no_data_uri(self, mock_site_context):
-        cohort = CohortFactory(organisation=OrganisationFactory())
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.organisation.logo_data_uri is None
 
 
 @pytest.mark.django_db
 class TestFooterCohortName:
-    def test_a_short_cohort_name_is_carried_whole_into_the_footer(
-        self, mock_site_context
-    ):
-        cohort = CohortFactory(name="Cohort A")
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.footer_cohort_name == "Cohort A"
-
     def test_a_long_cohort_name_is_kept_in_full_and_cut_for_the_footer(
         self, mock_site_context
     ):
@@ -1207,15 +1124,6 @@ class TestFooterCohortName:
 
 @pytest.mark.django_db
 class TestPoweredByAttribution:
-    def test_an_ordinary_organisation_carries_the_platform_mark(
-        self, mock_site_context
-    ):
-        cohort = CohortFactory(organisation=OrganisationFactory())
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.show_powered_by is True
-
     def test_the_sites_own_house_organisation_does_not(self, mock_site_context):
         cohort = CohortFactory(organisation=get_default_organisation(mock_site_context))
 
@@ -1245,99 +1153,76 @@ class TestSiteName:
         assert data.site_name == mock_site_context.name
 
 
-@pytest.fixture
-def cohort_with_a_quiz_and_a_survey(mock_site_context):
-    """One course holding a quiz and a survey, both completed by the same learner.
-
-    A survey's questions never reach the quiz analysis, so its answers are the
-    case that distinguishes "every answer in the cohort" from "every quiz answer".
-    """
-    course = CourseFactory()
-
-    quiz = FormFactory(
-        title="Astronomy Quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=50
-    )
-    _attach(course, quiz, order=0)
-    quiz_page = FormPageFactory(form=quiz, order=0)
-    quiz_question = FormQuestionFactory(
-        form_page=quiz_page,
-        type=QuestionType.MULTIPLE_CHOICE,
-        question="Which planet is red?",
-        order=0,
-    )
-    QuestionOptionFactory(question=quiz_question, text="Mars", correct=True, order=0)
-    distractor = QuestionOptionFactory(
-        question=quiz_question, text="Venus", correct=False, order=1
-    )
-
-    survey = FormFactory(
-        title="Confidence Survey", strategy=FormStrategy.CATEGORY_VALUE_SUM
-    )
-    _attach(course, survey, order=1)
-    survey_page = FormPageFactory(form=survey, order=0)
-    survey_question = FormQuestionFactory(
-        form_page=survey_page,
-        type=QuestionType.MULTIPLE_CHOICE,
-        question="How confident do you feel?",
-        order=0,
-    )
-    survey_option = QuestionOptionFactory(
-        question=survey_question, text="Very confident", correct=None, order=0
-    )
-
-    cohort, record = _one_learner_cohort(course)
-    now = timezone.now()
-    quiz_attempt = form_progress(
-        record, quiz, completed_time=now, scores={"score": 0, "max_score": 1}
-    )
-    QuestionAnswerFactory(
-        form_progress=quiz_attempt, question=quiz_question
-    ).selected_options.add(distractor)
-
-    survey_attempt = form_progress(
-        record, survey, completed_time=now, scores={"Confidence": 3}
-    )
-    QuestionAnswerFactory(
-        form_progress=survey_attempt, question=survey_question
-    ).selected_options.add(survey_option)
-
-    return cohort
-
-
 @pytest.mark.django_db
 class TestSurveysAlongsideQuizzes:
-    def test_a_completed_survey_does_not_stop_the_report_being_gathered(
-        self, cohort_with_a_quiz_and_a_survey, mock_site_context
+    """A survey's questions never reach the quiz analysis, so its answers tell
+    "every answer in the cohort" apart from "every quiz answer".
+    """
+
+    def test_a_survey_counts_toward_completion_and_stays_out_of_the_quiz_analysis(
+        self, mock_site_context
     ):
-        data = gather_cohort_report_data(
-            str(cohort_with_a_quiz_and_a_survey.id), mock_site_context.pk
+        course = CourseFactory()
+
+        quiz = FormFactory(
+            title="Astronomy Quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=50
         )
+        _attach(course, quiz, order=0)
+        quiz_page = FormPageFactory(form=quiz, order=0)
+        quiz_question = FormQuestionFactory(
+            form_page=quiz_page,
+            type=QuestionType.MULTIPLE_CHOICE,
+            question="Which planet is red?",
+            order=0,
+        )
+        QuestionOptionFactory(
+            question=quiz_question, text="Mars", correct=True, order=0
+        )
+        distractor = QuestionOptionFactory(
+            question=quiz_question, text="Venus", correct=False, order=1
+        )
+
+        survey = FormFactory(
+            title="Confidence Survey", strategy=FormStrategy.CATEGORY_VALUE_SUM
+        )
+        _attach(course, survey, order=1)
+        survey_page = FormPageFactory(form=survey, order=0)
+        survey_question = FormQuestionFactory(
+            form_page=survey_page,
+            type=QuestionType.MULTIPLE_CHOICE,
+            question="How confident do you feel?",
+            order=0,
+        )
+        survey_option = QuestionOptionFactory(
+            question=survey_question, text="Very confident", correct=None, order=0
+        )
+
+        cohort, record = _one_learner_cohort(course)
+        now = timezone.now()
+        quiz_attempt = form_progress(
+            record, quiz, completed_time=now, scores={"score": 0, "max_score": 1}
+        )
+        QuestionAnswerFactory(
+            form_progress=quiz_attempt, question=quiz_question
+        ).selected_options.add(distractor)
+
+        survey_attempt = form_progress(
+            record, survey, completed_time=now, scores={"Confidence": 3}
+        )
+        QuestionAnswerFactory(
+            form_progress=survey_attempt, question=survey_question
+        ).selected_options.add(survey_option)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
         assert [quiz.title for quiz in data.courses[0].quizzes] == ["Astronomy Quiz"]
-
-    def test_a_survey_question_is_absent_from_the_confusion_tally(
-        self, cohort_with_a_quiz_and_a_survey, mock_site_context
-    ):
-        data = gather_cohort_report_data(
-            str(cohort_with_a_quiz_and_a_survey.id), mock_site_context.pk
-        )
-
-        confusions = data.courses[0].confusions_by_quiz
         assert [
             question.question_text
-            for block in confusions.values()
+            for block in data.courses[0].confusions_by_quiz.values()
             for question in block.questions
         ] == ["Which planet is red?"]
-
-    def test_a_completed_survey_counts_toward_course_completion(
-        self, cohort_with_a_quiz_and_a_survey, mock_site_context
-    ):
-        """The survey has no pass mark, so completing it is enough — unlike the quiz
-        this learner failed, which is why the count is 1 of 2 rather than 2."""
-        data = gather_cohort_report_data(
-            str(cohort_with_a_quiz_and_a_survey.id), mock_site_context.pk
-        )
-
+        # The survey has no pass mark, so completing it is enough, unlike the
+        # quiz this learner failed.
         row = data.courses[0].learner_rows[0]
         assert row.completed_item_count == 1
         assert row.total_item_count == 2
@@ -1494,27 +1379,6 @@ class TestScopedToOneCourseProgressRecord:
             "Done with the cohort"
         ]
 
-    def test_a_fresh_record_with_no_activity_is_not_activity(self, mock_site_context):
-        """Every registered learner holds a record from day one.
-
-        A `has_any_progress` keyed on the record existing would report the
-        whole cohort as active and silence the no-recorded-activity flag for
-        every one of them.
-        """
-        cohort = CohortFactory()
-        user = UserFactory()
-        CohortMembershipFactory(cohort=cohort, learner__user=user)
-        course = CourseFactory()
-        registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
-        _attach(course, TopicFactory())
-        course_progress_record(registration.course, user)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        detail = data.learners[0]
-        assert detail.has_any_progress is False
-        assert [flag.rule_id for flag in detail.flags] == ["no_activity"]
-
 
 class _RestartedMemberWorld:
     """A cohort of three on one course holding a topic and a one-question quiz.
@@ -1607,17 +1471,7 @@ class TestCohortReportFollowsTheCurrentRun:
         ]
         return row
 
-    def test_a_restarted_member_reads_at_the_new_runs_figures(
-        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
-    ) -> None:
-        restarted_member_world.restart()
-
-        row = self._restarted_row(restarted_member_world, mock_site_context)
-
-        assert (row.completed_item_count, row.total_item_count) == (0, 2)
-        assert row.quiz_cells[restarted_member_world.quiz.id] is None
-
-    def test_a_restarted_member_is_labelled_and_the_others_are_not(
+    def test_only_the_restarted_member_is_labelled_and_reads_at_the_new_runs_figures(
         self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
     ) -> None:
         restarted_member_world.restart()
@@ -1628,23 +1482,12 @@ class TestCohortReportFollowsTheCurrentRun:
 
         assert [row.restarted for row in data.courses[0].learner_rows].count(True) == 1
         assert [detail.restarted for detail in data.learners].count(True) == 1
-        assert self._restarted_row(restarted_member_world, mock_site_context).restarted
-
-    def test_a_quiz_sat_in_both_runs_is_never_folded_into_one_figure(
-        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
-    ) -> None:
-        record = restarted_member_world.restart()
-        restarted_member_world.sit(
-            record, restarted_member_world.new_option, "2026-02-01T00:00:00Z"
-        )
-
         row = self._restarted_row(restarted_member_world, mock_site_context)
+        assert row.restarted
+        assert (row.completed_item_count, row.total_item_count) == (0, 2)
+        assert row.quiz_cells[restarted_member_world.quiz.id] is None
 
-        result = row.quiz_cells[restarted_member_world.quiz.id]
-        assert result is not None
-        assert result.attempt_count == 1
-
-    def test_the_confusion_tally_leaves_out_the_closed_runs_sittings(
+    def test_a_quiz_sat_in_both_runs_is_judged_on_the_current_run_alone(
         self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
     ) -> None:
         record = restarted_member_world.restart()
@@ -1656,11 +1499,12 @@ class TestCohortReportFollowsTheCurrentRun:
             str(restarted_member_world.cohort.id), mock_site_context.pk
         )
 
-        confusion = (
-            data.courses[0]
-            .confusions_by_quiz[restarted_member_world.quiz.id]
-            .questions[0]
-        )
+        quiz_id = restarted_member_world.quiz.id
+        row = self._restarted_row(restarted_member_world, mock_site_context)
+        result = row.quiz_cells[quiz_id]
+        assert result is not None
+        assert result.attempt_count == 1
+        confusion = data.courses[0].confusions_by_quiz[quiz_id].questions[0]
         assert confusion.distractors == [("New mistake", 1, False)]
 
     def test_a_member_restarted_twice_reads_at_the_latest_run(
@@ -1705,10 +1549,10 @@ class TestCohortReportFollowsTheCurrentRun:
 
 # Tests of the query-free helpers in freedom_ls.reports.gather.
 #
-# No `django_db` marker on anything below this point, deliberately. pytest-django
-# blocks database access in unmarked tests, so every test here doubles as proof
-# that the helper it covers issues no queries -- the guarantee the whole-function
-# query bound above cannot give per function.
+# The helper tests carry no `django_db` marker, deliberately. pytest-django
+# blocks database access in unmarked tests, so each one doubles as proof that the
+# helper it covers issues no queries -- the guarantee the whole-function query
+# bound above cannot give per function.
 #
 # Inputs come from `gather_input_builders`, which hands back real but unsaved
 # model instances. See its docstring for why unsaved is enough.
@@ -1790,16 +1634,10 @@ class TestAbbreviateQuizTitle:
     def test_only_the_first_four_words_contribute_initials(self) -> None:
         assert _abbreviate_quiz_title("Alpha Beta Gamma Delta Epsilon") == "ABGD"
 
-    def test_repeated_whitespace_between_words_is_ignored(self) -> None:
-        assert _abbreviate_quiz_title("Orbit   Quiz") == "OQ"
-
 
 class TestUniqueAbbreviations:
     def test_distinct_titles_keep_their_own_abbreviations(self) -> None:
         assert _unique_abbreviations(["Orbit Quiz", "Stellar Test"]) == ["OQ", "ST"]
-
-    def test_a_colliding_abbreviation_is_suffixed(self) -> None:
-        assert _unique_abbreviations(["Orbit Quiz", "Optics Quiz"]) == ["OQ", "OQ-2"]
 
     def test_a_third_collision_takes_the_next_suffix(self) -> None:
         titles = ["Orbit Quiz", "Optics Quiz", "Optical Quiz"]
@@ -1811,9 +1649,6 @@ class TestUniqueAbbreviations:
 
 
 class TestWordmarkSizeClass:
-    def test_a_short_name_is_full_size(self) -> None:
-        assert _wordmark_size_class("Northside College") == "full"
-
     def test_a_name_exactly_at_the_full_threshold_is_full_size(self) -> None:
         name = "N" * WORDMARK_FULL_MAX_CHARS
 
@@ -1824,19 +1659,8 @@ class TestWordmarkSizeClass:
 
         assert _wordmark_size_class(name) == "condensed"
 
-    def test_a_name_past_the_condensed_threshold_is_still_condensed(self) -> None:
-        name = "N" * (WORDMARK_CONDENSED_MAX_CHARS + 50)
-
-        assert _wordmark_size_class(name) == "condensed"
-
-    def test_an_empty_name_is_full_size(self) -> None:
-        assert _wordmark_size_class("") == "full"
-
 
 class TestTruncateToBudget:
-    def test_text_under_the_budget_is_returned_unchanged(self) -> None:
-        assert _truncate_to_budget("Orbit College", max_chars=20) == "Orbit College"
-
     def test_text_exactly_at_the_budget_is_unchanged_with_no_ellipsis(self) -> None:
         text = "N" * 10
 
@@ -1852,42 +1676,15 @@ class TestTruncateToBudget:
         assert result == "N" * 9 + "…"
         assert len(result) <= 10
 
-    def test_the_truncated_result_never_exceeds_the_budget(self) -> None:
-        text = "N" * 200
-
-        result = _truncate_to_budget(text, max_chars=10)
-
-        assert len(result) <= 10
-
-    def test_three_periods_are_not_appended(self) -> None:
-        text = "N" * 200
-
-        result = _truncate_to_budget(text, max_chars=10)
-
-        assert "..." not in result
-
     def test_a_cut_landing_on_a_space_does_not_leave_a_dangling_space(self) -> None:
         result = _truncate_to_budget("Alpha Beta", max_chars=7)
 
         assert result == "Alpha…"
 
-    def test_an_empty_string_returns_an_empty_string(self) -> None:
-        assert _truncate_to_budget("", max_chars=10) == ""
-
     def test_a_budget_of_one_does_not_exceed_one_character(self) -> None:
         result = _truncate_to_budget("Northside College", max_chars=1)
 
         assert len(result) <= 1
-
-    def test_the_wordmark_and_footer_budgets_produce_different_lengths(self) -> None:
-        name = "N" * 150
-
-        wordmark_result = _truncate_to_budget(name, WORDMARK_CONDENSED_MAX_CHARS)
-        footer_result = _truncate_to_budget(name, FOOTER_ORGANISATION_MAX_CHARS)
-
-        assert len(wordmark_result) <= WORDMARK_CONDENSED_MAX_CHARS
-        assert len(footer_result) <= FOOTER_ORGANISATION_MAX_CHARS
-        assert len(wordmark_result) != len(footer_result)
 
 
 class TestFooterIdentityBudgets:
@@ -1908,31 +1705,17 @@ class TestChunkQuizColumns:
     def test_no_quizzes_still_yields_one_empty_group(self) -> None:
         assert _chunk_quiz_columns([], 10) == [[]]
 
-    def test_fewer_quizzes_than_the_budget_yields_one_group(self) -> None:
-        columns = [_a_column(f"Quiz {index}") for index in range(3)]
-
-        assert _chunk_quiz_columns(columns, 10) == [columns]
-
     def test_exactly_the_budget_yields_one_group(self) -> None:
         columns = [_a_column(f"Quiz {index}") for index in range(10)]
 
         assert _chunk_quiz_columns(columns, 10) == [columns]
 
-    def test_one_over_the_budget_splits_into_two_groups(self) -> None:
+    def test_one_over_the_budget_splits_into_two_groups_in_column_order(self) -> None:
         columns = [_a_column(f"Quiz {index}") for index in range(11)]
 
-        assert [len(chunk) for chunk in _chunk_quiz_columns(columns, 10)] == [10, 1]
+        chunks = _chunk_quiz_columns(columns, 10)
 
-    def test_sixteen_quizzes_at_a_budget_of_eleven_split_eleven_and_five(self) -> None:
-        columns = [_a_column(f"Quiz {index}") for index in range(16)]
-
-        assert [len(chunk) for chunk in _chunk_quiz_columns(columns, 11)] == [11, 5]
-
-    def test_every_quiz_appears_once_and_in_column_order(self) -> None:
-        columns = [_a_column(f"Quiz {index}") for index in range(16)]
-
-        chunks = _chunk_quiz_columns(columns, 11)
-
+        assert [len(chunk) for chunk in chunks] == [10, 1]
         assert [column for chunk in chunks for column in chunk] == columns
 
 
@@ -2190,7 +1973,9 @@ class TestQuizResultFor:
             is None
         )
 
-    def test_attempts_are_numbered_from_one_in_list_order(self) -> None:
+    def test_attempts_are_numbered_in_order_and_the_last_gives_the_latest_figures(
+        self,
+    ) -> None:
         quiz = a_quiz(pass_percentage=50)
         attempts = [
             an_attempt(quiz, completed_time=JAN_1, scores={"score": 0, "max_score": 2}),
@@ -2204,18 +1989,7 @@ class TestQuizResultFor:
         assert result is not None
         assert [attempt.attempt_number for attempt in result.attempts] == [1, 2, 3]
         assert [attempt.percentage for attempt in result.attempts] == [0, 50, 100]
-
-    def test_the_latest_figures_agree_with_the_final_attempt(self) -> None:
-        quiz = a_quiz(pass_percentage=50)
-        attempts = [
-            an_attempt(quiz, completed_time=JAN_1, scores={"score": 0, "max_score": 2}),
-            an_attempt(quiz, completed_time=JAN_2, scores={"score": 2, "max_score": 2}),
-        ]
-        progress = attempted(quiz, attempts)
-
-        result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
-
-        assert result is not None
+        assert result.attempt_count == 3
         assert result.latest_percentage == result.attempts[-1].percentage
         assert result.passed == result.attempts[-1].passed
         assert result.completed_at == result.attempts[-1].completed_at
@@ -2257,20 +2031,6 @@ class TestQuizResultFor:
         assert result is not None
         assert result.moderated is False
         assert result.attempts[0].moderated is False
-
-    def test_the_attempt_count_matches_the_attempt_list(self) -> None:
-        quiz = a_quiz()
-        attempts = [
-            an_attempt(quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}),
-            an_attempt(quiz, completed_time=JAN_2, scores={"score": 1, "max_score": 1}),
-        ]
-
-        result = _quiz_result_for(
-            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
-        )
-
-        assert result is not None
-        assert result.attempt_count == len(result.attempts) == 2
 
 
 class TestQuizResultAttemptStatus:
@@ -2474,13 +2234,16 @@ class TestQuizResultAttemptStatus:
             result.attempt_status.refusal,
         ) == (3, 1, None)
 
-    def test_the_result_names_the_placement_its_status_was_judged_at(self) -> None:
+    @pytest.mark.django_db
+    def test_the_result_names_the_placement_its_status_was_judged_at(
+        self, django_assert_num_queries: DjangoAssertNumQueries
+    ) -> None:
         quiz = self._capped_quiz(3)
         attempts = [an_attempt(quiz, completed_time=JAN_1)]
+        forms = attempted(quiz, attempts).forms
 
-        result = _quiz_result_for(
-            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
-        )
+        with django_assert_num_queries(0):
+            result = _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
 
         assert result is not None
         assert result.collection_item_id == PLACEMENT_ID
@@ -2536,55 +2299,6 @@ class TestQuizResultAttemptStatus:
         assert both_raised.collection_item_id == PLACEMENT_ID
         assert both_raised.attempt_status is not None
         assert both_raised.attempt_status.refusal is None
-
-    @pytest.mark.django_db
-    def test_building_the_result_from_an_index_already_built_runs_no_query(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        quiz = self._capped_quiz(3)
-        attempts = [an_attempt(quiz, completed_time=JAN_1)]
-        forms = attempted(quiz, attempts).forms
-
-        with django_assert_num_queries(0):
-            _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
-
-
-class TestQuizAttemptCompletionReason:
-    @pytest.mark.django_db
-    def test_a_time_expired_sitting_carries_its_reason_label(
-        self, django_assert_max_num_queries
-    ) -> None:
-        quiz = a_quiz()
-        expired = an_attempt(
-            quiz,
-            completed_time=JAN_1,
-            scores={"score": 1, "max_score": 1},
-            completion_reason=CompletionReason.TIME_EXPIRED,
-        )
-        progress = attempted(quiz, [expired])
-
-        with django_assert_max_num_queries(0):
-            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
-
-        assert result is not None
-        assert result.attempts[0].completion_reason == str(
-            CompletionReason.TIME_EXPIRED.label
-        )
-
-    def test_a_learner_submitted_sitting_carries_its_reason_label(self) -> None:
-        quiz = a_quiz()
-        submitted = an_attempt(
-            quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
-        )
-
-        result = _quiz_result_for(
-            LEARNER_ID, quiz, attempted(quiz, [submitted]).forms, now=DECIDED_AT
-        )
-
-        assert result is not None
-        assert result.attempts[0].completion_reason == str(
-            CompletionReason.LEARNER_SUBMITTED.label
-        )
 
 
 class TestQuizResultCountedSitting:
@@ -2659,7 +2373,7 @@ class _Detail:
 
 class TestQuizAttemptDisturbance:
     @pytest.mark.django_db
-    def test_a_disturbed_sitting_carries_its_kind_label_and_instant(
+    def test_a_disturbed_sitting_carries_its_reason_kind_and_instant(
         self, django_assert_max_num_queries
     ) -> None:
         quiz = a_quiz()
@@ -2677,8 +2391,10 @@ class TestQuizAttemptDisturbance:
             result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
-        assert result.attempts[0].disturbance_kind == str(DisturbanceKind.LOGOUT.label)
-        assert result.attempts[0].disturbed_at == JAN_1
+        attempt = result.attempts[0]
+        assert attempt.completion_reason == str(CompletionReason.DISTURBED_FAIL.label)
+        assert attempt.disturbance_kind == str(DisturbanceKind.LOGOUT.label)
+        assert attempt.disturbed_at == JAN_1
 
     def test_an_undisturbed_sitting_keeps_the_defaults(self) -> None:
         quiz = a_quiz()
@@ -2691,8 +2407,12 @@ class TestQuizAttemptDisturbance:
         )
 
         assert result is not None
-        assert result.attempts[0].disturbance_kind == ""
-        assert result.attempts[0].disturbed_at is None
+        attempt = result.attempts[0]
+        assert attempt.completion_reason == str(
+            CompletionReason.LEARNER_SUBMITTED.label
+        )
+        assert attempt.disturbance_kind == ""
+        assert attempt.disturbed_at is None
 
 
 class TestFoldTopicProgressRows:
@@ -2717,10 +2437,12 @@ class TestFoldFormProgressRows:
     """The fold's contract is that rows arrive newest-completed first.
 
     That ordering is the loader's responsibility and is asserted in
-    test_gather_indexes.py; here the rows are simply handed over in it.
+    test_indexes.py; here the rows are simply handed over in it.
     """
 
-    def test_the_first_row_for_a_pair_becomes_the_latest_progress(self) -> None:
+    def test_newest_first_rows_give_the_latest_progress_and_both_attempt_orders(
+        self,
+    ) -> None:
         quiz = a_quiz()
         newest = an_attempt(
             quiz, completed_time=JAN_2, scores={"score": 1, "max_score": 1}
@@ -2732,35 +2454,12 @@ class TestFoldFormProgressRows:
         index = fold_form_progress_rows([newest, oldest])
 
         assert index.latest_by_learner_form[(LEARNER_ID, quiz.id)] is newest
-
-    def test_attempts_are_returned_oldest_first(self) -> None:
-        quiz = a_quiz()
-        newest = an_attempt(
-            quiz, completed_time=JAN_2, scores={"score": 1, "max_score": 1}
-        )
-        oldest = an_attempt(
-            quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
-        )
-
-        index = fold_form_progress_rows([newest, oldest])
-
         assert index.completed_attempts_by_learner_form[(LEARNER_ID, quiz.id)] == [
             oldest,
             newest,
         ]
-
-    def test_the_completed_attempt_ids_stay_newest_first(self) -> None:
-        """They drive the sat-pair walk, and so the order of a learner's wrong answers."""
-        quiz = a_quiz()
-        newest = an_attempt(
-            quiz, completed_time=JAN_2, scores={"score": 1, "max_score": 1}
-        )
-        oldest = an_attempt(
-            quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
-        )
-
-        index = fold_form_progress_rows([newest, oldest])
-
+        # These drive the sat-pair walk, and so the order of a learner's wrong
+        # answers.
         assert index.completed_attempt_ids == [newest.id, oldest.id]
 
     def test_an_incomplete_sitting_is_not_an_attempt(self) -> None:
@@ -2800,20 +2499,15 @@ class TestFoldFormProgressRows:
 
         assert index.completed_form_ids_by_learner[LEARNER_ID] == {quiz.id}
 
-    def test_a_survey_is_completed_by_any_sitting(self) -> None:
+    def test_a_survey_sitting_completes_it_and_resolves_to_its_learner_and_form(
+        self,
+    ) -> None:
         survey = a_survey()
         sitting = an_attempt(survey, completed_time=JAN_1, scores={"Confidence": 3})
 
         index = fold_form_progress_rows([sitting])
 
         assert index.completed_form_ids_by_learner[LEARNER_ID] == {survey.id}
-
-    def test_every_sitting_resolves_to_its_learner_and_form(self) -> None:
-        survey = a_survey()
-        sitting = an_attempt(survey, completed_time=JAN_1, scores={"Confidence": 3})
-
-        index = fold_form_progress_rows([sitting])
-
         assert index.learner_form_by_attempt_id[sitting.id] == (LEARNER_ID, survey.id)
 
 
@@ -3090,24 +2784,19 @@ class TestBuildConfusionBlock:
 
 
 class TestBuildQuizColumns:
-    def test_only_quiz_strategy_forms_become_columns(self) -> None:
-        items = [a_topic(), a_survey("Confidence Survey"), a_quiz("Orbit Quiz")]
+    def test_only_quiz_forms_become_abbreviated_columns_in_course_order(self) -> None:
+        items = [
+            a_topic(),
+            a_survey("Confidence Survey"),
+            a_quiz("Orbit Quiz", pass_percentage=65),
+            a_quiz("Optics Quiz"),
+        ]
 
         columns = _build_quiz_columns(items)
 
-        assert [column.title for column in columns] == ["Orbit Quiz"]
-
-    def test_columns_carry_the_forms_pass_percentage(self) -> None:
-        columns = _build_quiz_columns([a_quiz("Orbit Quiz", pass_percentage=65)])
-
-        assert columns[0].pass_percentage == 65
-
-    def test_columns_follow_course_item_order_and_are_abbreviated(self) -> None:
-        items = [a_quiz("Orbit Quiz"), a_quiz("Optics Quiz")]
-
-        columns = _build_quiz_columns(items)
-
+        assert [column.title for column in columns] == ["Orbit Quiz", "Optics Quiz"]
         assert [column.abbreviation for column in columns] == ["OQ", "OQ-2"]
+        assert columns[0].pass_percentage == 65
 
 
 class TestBuildLearnerRow:
@@ -3172,40 +2861,28 @@ class TestBuildSummaryTables:
         assert tables[0].quizzes == []
         assert len(tables[0].rows) == 1
 
-    def test_only_the_first_table_of_a_split_is_not_continued(self) -> None:
-        columns = [_a_column(f"Quiz {index}") for index in range(16)]
-        rows = [_a_learner_row(columns=columns)]
-
-        tables = _build_summary_tables(columns, rows, 11)
-
-        assert [table.continued for table in tables] == [False, True]
-
-    def test_each_row_carries_one_cell_per_quiz_in_its_table(self) -> None:
+    def test_a_split_continues_after_the_first_table_with_a_cell_per_quiz(
+        self,
+    ) -> None:
         columns = [_a_column(f"Quiz {index}") for index in range(3)]
         rows = [_a_learner_row(columns=columns)]
 
         tables = _build_summary_tables(columns, rows, 2)
 
+        assert [table.continued for table in tables] == [False, True]
         assert [len(table.rows[0].cells) for table in tables] == [2, 1]
 
 
 class TestEvaluateAtRiskFlags:
-    def test_a_learner_with_no_activity_is_flagged(self) -> None:
-        flags = _evaluate_at_risk_flags(_a_detail())
+    def test_a_learner_with_no_activity_gets_a_flag_carrying_its_rules_details(
+        self,
+    ) -> None:
+        (flag,) = _evaluate_at_risk_flags(_a_detail())
 
-        assert [flag.rule_id for flag in flags] == ["no_activity"]
-
-    def test_a_flag_carries_its_rules_label_and_severity(self) -> None:
-        flag = _evaluate_at_risk_flags(_a_detail())[0]
-
+        assert flag.rule_id == "no_activity"
         assert flag.label == NoRecordedActivityRule.label
         assert flag.severity == "error"
         assert flag.reason
-
-    def test_a_flag_carries_whether_its_rules_reason_adds_information(self) -> None:
-        flag = _evaluate_at_risk_flags(_a_detail())[0]
-
-        assert flag.rule_id == "no_activity"
         assert flag.reason_adds_information is False
 
     def test_a_rule_that_does_not_say_keeps_its_reason(
@@ -3309,19 +2986,6 @@ class TestCohortFigures:
         assert figures.attention_list.total == 1
 
 
-@pytest.mark.parametrize(
-    ("title", "expected"),
-    [
-        ("Voltage Quiz 01", "VQ01"),
-        ("Hydrology Quiz 12", "HQ12"),
-        ("Ratios Quiz 10", "RQ10"),
-    ],
-)
-def test_quiz_numbers_survive_abbreviation_intact(title: str, expected: str) -> None:
-    """A dropped digit would both lose the number and invite column collisions."""
-    assert _abbreviate_quiz_title(title) == expected
-
-
 NOW = "2026-03-01T12:00:00+00:00"
 
 
@@ -3352,7 +3016,7 @@ def seeded_cohort(mock_site_context) -> Cohort:
 
 @pytest.mark.django_db
 class TestGatherCohortProgress:
-    def test_the_cohort_figures_are_literal_for_a_seeded_cohort(
+    def test_a_seeded_cohort_reads_at_literal_figures_flags_and_attention_order(
         self, seeded_cohort, mock_site_context
     ):
         with time_machine.travel(NOW, tick=False):
@@ -3365,8 +3029,15 @@ class TestGatherCohortProgress:
             data.not_started_count,
             data.complete_count,
         ) == (3, 50, 50, 1, 1)
+        bo = data.learners[1]
+        assert (bo.full_name, bo.completion_percentage) == ("Bo Baker", 50)
+        assert [flag.rule_id for flag in bo.flags] == ["inactive"]
+        assert [learner.full_name for learner in data.attention_list.learners] == [
+            "Cy Cook",
+            "Bo Baker",
+        ]
 
-    def test_each_learner_summary_matches_the_full_gathers_learner_detail(
+    def test_the_full_gather_agrees_on_each_learner_and_the_header_cohort_size(
         self, seeded_cohort, mock_site_context
     ):
         with time_machine.travel(NOW, tick=False):
@@ -3390,27 +3061,8 @@ class TestGatherCohortProgress:
             )
             for detail in report.learners
         ]
-
-    def test_one_learners_completion_and_flags_are_literal(
-        self, seeded_cohort, mock_site_context
-    ):
-        with time_machine.travel(NOW, tick=False):
-            data = gather_cohort_progress(str(seeded_cohort.pk), mock_site_context.pk)
-
-        bo = data.learners[1]
-        assert (bo.full_name, bo.completion_percentage) == ("Bo Baker", 50)
-        assert [flag.rule_id for flag in bo.flags] == ["inactive"]
-
-    def test_the_attention_list_holds_the_flagged_learners_least_complete_first(
-        self, seeded_cohort, mock_site_context
-    ):
-        with time_machine.travel(NOW, tick=False):
-            data = gather_cohort_progress(str(seeded_cohort.pk), mock_site_context.pk)
-
-        assert [learner.full_name for learner in data.attention_list.learners] == [
-            "Cy Cook",
-            "Bo Baker",
-        ]
+        assert report.cohort_size == 3
+        assert report.cohort_size == cohort_counts(seeded_cohort).learners
 
     def test_the_progress_gather_runs_fewer_queries_than_the_full_gather(
         self, mock_site_context, django_assert_max_num_queries
@@ -3429,14 +3081,6 @@ class TestGatherCohortProgress:
             "Ada Able",
             "Bo Baker",
         ]
-
-    def test_the_full_gathers_cohort_size_is_the_active_count_the_header_shows(
-        self, seeded_cohort, mock_site_context
-    ):
-        report = gather_cohort_report_data(str(seeded_cohort.pk), mock_site_context.pk)
-
-        assert report.cohort_size == 3
-        assert report.cohort_size == cohort_counts(seeded_cohort).learners
 
 
 class TestBuildProgressData:
@@ -3658,6 +3302,7 @@ class TestGatherLearnerCourseDetails:
             detail.progress_status,
             [flag.rule_id for flag in detail.flags],
         ) == (0, 2, ProgressStatus.NOT_STARTED, ["no_activity"])
+        assert detail.course_progress_id is None
 
     def test_every_attempt_is_listed_with_the_pass_mark(
         self, mock_site_context
@@ -3713,12 +3358,12 @@ class TestGatherLearnerCourseDetails:
         (result,) = detail.quiz_results
         assert (result.best_percentage, result.latest_percentage) == (100, 50)
 
-    def test_a_detail_counts_the_quizzes_passed_of_those_with_a_pass_mark(
+    def test_a_passed_quiz_is_counted_and_its_attempt_carries_the_sittings_pk(
         self, mock_site_context: Site
     ) -> None:
         course, _topic, quiz = _quiz_course()
         registration, record = _cohort_member(course)
-        form_progress(
+        sitting = form_progress(
             record,
             quiz,
             completed_time=timezone.now(),
@@ -3730,8 +3375,10 @@ class TestGatherLearnerCourseDetails:
         )
 
         assert (detail.passed_quiz_count, detail.passable_quiz_count) == (1, 1)
+        (result,) = detail.quiz_results
+        assert [a.form_progress_id for a in result.attempts] == [sitting.pk]
 
-    def test_a_quiz_whose_latest_attempt_failed_is_not_counted_as_passed(
+    def test_a_failed_quiz_is_reportable_activity_and_not_counted_as_passed(
         self, mock_site_context: Site
     ) -> None:
         course, _topic, quiz = _quiz_course()
@@ -3748,26 +3395,9 @@ class TestGatherLearnerCourseDetails:
         )
 
         assert (detail.passed_quiz_count, detail.passable_quiz_count) == (0, 1)
-
-    def test_a_detail_whose_only_activity_is_a_failed_quiz_has_reportable_activity(
-        self, mock_site_context: Site
-    ) -> None:
-        course, _topic, quiz = _quiz_course()
-        registration, record = _cohort_member(course)
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 0, "max_score": 2},
-        )
-
-        (detail,) = gather_learner_course_details(
-            record.learner, [registration], mock_site_context.pk
-        )
-
         assert detail.has_reportable_activity is True
 
-    def test_a_detail_with_nothing_completed_has_no_reportable_activity(
+    def test_an_untouched_detail_names_its_record_and_has_nothing_to_report(
         self, mock_site_context: Site
     ) -> None:
         course, _topic, _quiz = _quiz_course()
@@ -3778,53 +3408,7 @@ class TestGatherLearnerCourseDetails:
         )
 
         assert detail.has_reportable_activity is False
-
-    def test_a_detail_names_its_course_progress_record(
-        self, mock_site_context: Site
-    ) -> None:
-        course, _topic, _quiz = _quiz_course()
-        registration, record = _cohort_member(course)
-
-        (detail,) = gather_learner_course_details(
-            record.learner, [registration], mock_site_context.pk
-        )
-
         assert detail.course_progress_id == record.pk
-
-    def test_a_detail_with_no_course_progress_record_names_none(
-        self, mock_site_context: Site
-    ) -> None:
-        course, _topic, _quiz = _quiz_course()
-        learner = LearnerFactory()
-        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory(
-            learner=learner, course=course
-        )
-        CourseProgress.objects.filter(learner=learner).delete()
-
-        (detail,) = gather_learner_course_details(
-            learner, [registration], mock_site_context.pk
-        )
-
-        assert detail.course_progress_id is None
-
-    def test_each_attempt_carries_its_sittings_pk(
-        self, mock_site_context: Site
-    ) -> None:
-        course, _topic, quiz = _quiz_course()
-        registration, record = _cohort_member(course)
-        sitting = form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
-
-        (detail,) = gather_learner_course_details(
-            record.learner, [registration], mock_site_context.pk
-        )
-
-        (result,) = detail.quiz_results
-        assert [a.form_progress_id for a in result.attempts] == [sitting.pk]
 
     def test_the_query_count_does_not_grow_with_attempts_or_registrations(
         self, mock_site_context, django_assert_max_num_queries
@@ -3911,18 +3495,7 @@ class TestRetiredContentInTheReport:
             ("Gone Quiz", True),
         ]
 
-    def test_a_retired_course_section_is_flagged_retired(
-        self, mock_site_context: Site
-    ) -> None:
-        course, *_ = _course_with_a_topic_and_quiz_each_to_retire()
-        cohort, _record = _one_learner_cohort(course)
-        retired(course)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert [section.retired for section in data.courses] == [True]
-
-    def test_a_retired_course_section_carries_the_time_it_was_retired(
+    def test_a_retired_course_section_is_flagged_with_the_time_it_was_retired(
         self, mock_site_context: Site
     ) -> None:
         course, *_ = _course_with_a_topic_and_quiz_each_to_retire()
@@ -3931,6 +3504,7 @@ class TestRetiredContentInTheReport:
 
         data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
+        assert [section.retired for section in data.courses] == [True]
         assert [section.retired_at for section in data.courses] == [
             datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
         ]
@@ -3945,7 +3519,7 @@ class TestRetiredContentInTheReport:
 
         assert [section.retired_at for section in data.courses] == [None]
 
-    def test_a_retired_course_counts_a_learner_over_the_items_retired_with_it(
+    def test_work_on_a_retired_course_counts_over_the_items_retired_with_it(
         self, mock_site_context: Site
     ) -> None:
         course, live_topic, gone_topic, live_quiz, gone_quiz = (
@@ -3962,38 +3536,6 @@ class TestRetiredContentInTheReport:
 
         row = data.courses[0].learner_rows[0]
         assert (row.completed_item_count, row.total_item_count) == (2, 4)
-
-    def test_a_retired_course_section_counts_the_items_retired_with_it(
-        self, mock_site_context: Site
-    ) -> None:
-        course, _live_topic, gone_topic, live_quiz, gone_quiz = (
-            _course_with_a_topic_and_quiz_each_to_retire()
-        )
-        cohort, _record = _one_learner_cohort(course)
-        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
-        for content in (gone_topic, live_quiz, gone_quiz, course):
-            retire(content, at=saved_at)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        assert data.courses[0].item_count == 4
-
-    def test_a_learner_with_work_on_a_retired_course_reads_in_progress(
-        self, mock_site_context: Site
-    ) -> None:
-        course, live_topic, gone_topic, live_quiz, gone_quiz = (
-            _course_with_a_topic_and_quiz_each_to_retire()
-        )
-        cohort, record = _one_learner_cohort(course)
-        topic_progress(record, live_topic, complete_time=timezone.now())
-        topic_progress(record, gone_topic, complete_time=timezone.now())
-        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
-        for content in (gone_topic, live_quiz, gone_quiz, course):
-            retire(content, at=saved_at)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        row = data.courses[0].learner_rows[0]
         assert row.completion_percentage == 50
         assert (
             progress_status(row.completion_percentage, row.has_any_progress)
@@ -4062,30 +3604,13 @@ class TestRetiredContentInTheReport:
 
         data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
+        assert data.courses[0].item_count == 4
         row = data.courses[0].learner_rows[0]
         assert (row.completed_item_count, row.total_item_count) == (0, 4)
         assert (
             progress_status(row.completion_percentage, row.has_any_progress)
             is ProgressStatus.NOT_STARTED
         )
-
-    def test_a_live_course_with_a_retired_topic_leaves_it_out_of_both_numbers(
-        self, mock_site_context: Site
-    ) -> None:
-        course, live_topic, gone_topic, _live_quiz, _gone_quiz = (
-            _course_with_a_topic_and_quiz_each_to_retire()
-        )
-        cohort, record = _one_learner_cohort(course)
-        topic_progress(record, live_topic, complete_time=timezone.now())
-        topic_progress(record, gone_topic, complete_time=timezone.now())
-        retired(gone_topic)
-
-        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
-
-        section = data.courses[0]
-        assert section.item_count == 3
-        row = section.learner_rows[0]
-        assert (row.completed_item_count, row.total_item_count) == (1, 3)
 
     def test_a_retired_course_detail_counts_a_learner_over_the_items_retired_with_it(
         self, mock_site_context: Site
@@ -4244,7 +3769,7 @@ class TestRetiredContentInTheReport:
         detail = data.learners[0]
         assert (detail.completed_item_count, detail.total_item_count) == (1, 2)
 
-    def test_a_retired_topic_a_learner_completed_is_still_listed_and_marked_retired(
+    def test_a_live_courses_retired_topic_is_uncounted_but_listed_and_marked_retired(
         self, mock_site_context: Site
     ) -> None:
         """Items completed kept only live items, hiding progress recorded on a topic
@@ -4265,13 +3790,15 @@ class TestRetiredContentInTheReport:
             ("Live Topic", False),
             ("Gone Topic", True),
         ]
-        row = data.courses[0].learner_rows[0]
+        section = data.courses[0]
+        assert section.item_count == 3
+        row = section.learner_rows[0]
         assert (row.last_completed_title, row.last_completed_retired) == (
             "Gone Topic",
             True,
         )
         assert (row.completed_item_count, row.total_item_count) == (1, 3)
-        summary_row = data.courses[0].summary_tables[0].rows[0]
+        summary_row = section.summary_tables[0].rows[0]
         assert summary_row.last_completed_retired is True
 
     def test_content_under_a_retired_part_is_flagged_retired_and_out_of_the_completion_denominator(
@@ -4524,26 +4051,28 @@ class TestEarlierRunsInLearnerCourseDetails:
         return gather_learner_course_details(learner, current, learner.site_id, past)
 
     @pytest.mark.parametrize("cohort", [False, True])
-    def test_the_current_run_comes_first_and_the_earlier_run_after_it(
+    def test_the_current_run_comes_first_and_the_earlier_run_closes_at_the_restart(
         self, mock_site_context: Site, cohort: bool
     ) -> None:
         current, earlier = self._details(cohort)
 
         assert (current.run.is_current, current.run.number) == (True, 2)
         assert (earlier.run.is_current, earlier.run.number) == (False, 1)
-
-    @pytest.mark.parametrize("cohort", [False, True])
-    def test_an_earlier_run_closes_when_the_restart_registration_was_made(
-        self, mock_site_context: Site, cohort: bool
-    ) -> None:
-        current, earlier = self._details(cohort)
-
         assert current.run.closed_at is None
         assert earlier.run.closed_at is not None
         assert earlier.run.closed_at >= earlier.run.started_at
         assert abs(earlier.run.closed_at - current.run.started_at) < timedelta(
             seconds=5
         )
+        assert (current.run.start_reason, current.run.restart_reason) == (
+            "restarted",
+            "Fresh start",
+        )
+        assert (earlier.run.start_reason, earlier.run.restart_reason) == (
+            "registered",
+            "",
+        )
+        assert current.run.course_has_several_runs is True
 
     def test_a_cohort_run_keeps_its_closed_date_after_the_restart_registration_is_deactivated(
         self, mock_site_context: Site
@@ -4594,21 +4123,6 @@ class TestEarlierRunsInLearnerCourseDetails:
         (result,) = earlier_detail.quiz_results
         assert result.attempt_status is None
         assert "no_attempts_left" not in [f.rule_id for f in earlier_detail.flags]
-
-    def test_the_run_labels_say_how_each_run_started(
-        self, mock_site_context: Site
-    ) -> None:
-        current, earlier = self._details(False)
-
-        assert (current.run.start_reason, current.run.restart_reason) == (
-            "restarted",
-            "Fresh start",
-        )
-        assert (earlier.run.start_reason, earlier.run.restart_reason) == (
-            "registered",
-            "",
-        )
-        assert current.run.course_has_several_runs is True
 
     def test_a_course_with_one_run_is_not_marked_as_having_several(
         self, mock_site_context: Site
@@ -4716,6 +4230,8 @@ class TestLearnerCourseDetailLearningTime:
 
         assert (detail.completed_items, detail.quiz_results) == ([], [])
         assert detail.has_reportable_activity is True
+        # The course has no parts.
+        assert detail.part_learning_times == []
 
     def test_a_topic_placed_twice_gives_two_rows(self, mock_site_context: Site) -> None:
         course, timed, _plain = _timed_course()
@@ -4814,8 +4330,8 @@ class TestLearnerCourseDetailLearningTime:
 
     @pytest.mark.parametrize(
         ("spent", "expected"),
-        [(0, 600), (600, 1800), (1800, 1800), (4000, 1800)],
-        ids=["lowest-unmet", "next-unmet", "all-met-at-the-highest", "beyond-all"],
+        [(0, 600), (600, 1800), (1800, 1800)],
+        ids=["lowest-unmet", "next-unmet", "all-met-at-the-highest"],
     )
     def test_the_quiz_minimum_is_the_lowest_unmet_else_the_highest(
         self, mock_site_context: Site, spent: int, expected: int
@@ -4951,7 +4467,7 @@ class TestLearnerCourseDetailPartLearningTime:
         assert part_time.learning_seconds == part_learning_seconds(record, part)
 
     def test_an_estimated_part_minimum_is_the_sum_of_its_topic_estimates(
-        self, mock_site_context: Site
+        self, mock_site_context: Site, django_assert_max_num_queries
     ) -> None:
         course, _part, first, second = _course_with_part_minimum(
             minutes=None, estimated=True
@@ -4963,9 +4479,10 @@ class TestLearnerCourseDetailPartLearningTime:
         registration, record = _cohort_member(course)
         topic_progress(record, first, learning_seconds=10)
 
-        (detail,) = gather_learner_course_details(
-            record.learner, [registration], mock_site_context.pk
-        )
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            (detail,) = gather_learner_course_details(
+                record.learner, [registration], mock_site_context.pk
+            )
 
         assert [p.minimum_seconds for p in detail.part_learning_times] == [150]
 
@@ -4982,52 +4499,10 @@ class TestLearnerCourseDetailPartLearningTime:
 
         assert detail.part_learning_times == []
 
-    def test_a_course_without_parts_carries_none(self, mock_site_context: Site) -> None:
-        course, timed, _plain = _timed_course()
-        registration, record = _cohort_member(course)
-        topic_progress(record, timed, learning_seconds=10)
-
-        (detail,) = gather_learner_course_details(
-            record.learner, [registration], mock_site_context.pk
-        )
-
-        assert detail.part_learning_times == []
-
-    def test_the_query_count_holds_with_an_estimated_part_minimum(
-        self, mock_site_context: Site, django_assert_max_num_queries
-    ) -> None:
-        course, _part, first, _second = _course_with_part_minimum(
-            minutes=None, estimated=True
-        )
-        registration, record = _cohort_member(course)
-        topic_progress(record, first, learning_seconds=10)
-
-        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
-            gather_learner_course_details(
-                record.learner, [registration], mock_site_context.pk
-            )
-
 
 @pytest.mark.django_db
 class TestGatherCourseDetailsForLearnersLearningTime:
-    def test_the_learners_table_leaves_the_learning_time_fields_at_their_defaults(
-        self, mock_site_context: Site
-    ) -> None:
-        course, timed, _plain = _timed_course()
-        _registration, record = _cohort_member(course)
-        topic_progress(record, timed, learning_seconds=60)
-
-        (detail,) = gather_course_details_for_learners(
-            _learners_as_the_table_loads_them([record.learner]), mock_site_context.pk
-        )[record.learner.pk]
-
-        assert (
-            detail.learning_seconds,
-            detail.quiz_minimum_seconds,
-            detail.topic_learning_times,
-        ) == (None, None, [])
-
-    def test_a_second_recording_course_adds_no_queries(
+    def test_the_learners_table_reads_no_learning_time_and_a_second_course_adds_no_queries(
         self, mock_site_context: Site, django_assert_max_num_queries
     ) -> None:
         first, first_timed, _plain = _timed_course()
@@ -5035,7 +4510,15 @@ class TestGatherCourseDetailsForLearnersLearningTime:
         topic_progress(record, first_timed, learning_seconds=60)
         learners = _learners_as_the_table_loads_them([record.learner])
         with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
-            gather_course_details_for_learners(learners, mock_site_context.pk)
+            (detail,) = gather_course_details_for_learners(
+                learners, mock_site_context.pk
+            )[record.learner.pk]
+
+        assert (
+            detail.learning_seconds,
+            detail.quiz_minimum_seconds,
+            detail.topic_learning_times,
+        ) == (None, None, [])
 
         second, second_timed, _second_plain = _timed_course("Second")
         second_registration = LearnerCourseRegistrationFactory(

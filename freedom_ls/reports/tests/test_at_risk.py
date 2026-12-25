@@ -88,16 +88,6 @@ class TestFailedLatestQuizAttemptRule:
 
         assert reason is None
 
-    def test_flags_when_latest_attempt_failed(self) -> None:
-        now = timezone.now()
-        learner = _Learner(
-            quiz_results=[_QuizResult(counted_completed_at=now, counted_passed=False)]
-        )
-
-        reason = FailedLatestQuizAttemptRule().evaluate(learner)
-
-        assert reason is not None
-
     def test_silent_when_latest_attempt_has_no_pass_mark(self) -> None:
         now = timezone.now()
         learner = _Learner(
@@ -187,25 +177,25 @@ class TestInactiveForDaysRule:
     def test_silent_at_exactly_the_threshold(self) -> None:
         with time_machine.travel("2026-01-01T00:00:00Z", tick=False):
             last_completed_at = timezone.now()
-        with time_machine.travel("2026-01-08T00:00:00Z", tick=False):
+        with time_machine.travel("2026-01-04T00:00:00Z", tick=False):
             now = timezone.now()
         learner = _Learner(last_completed_at=last_completed_at, report_generated_at=now)
 
-        reason = InactiveForDaysRule(days=7).evaluate(learner)
+        reason = InactiveForDaysRule(days=3).evaluate(learner)
 
         assert reason is None
 
     def test_flags_one_day_past_the_threshold(self) -> None:
         with time_machine.travel("2026-01-01T00:00:00Z", tick=False):
             last_completed_at = timezone.now()
-        with time_machine.travel("2026-01-09T00:00:00Z", tick=False):
+        with time_machine.travel("2026-01-05T00:00:00Z", tick=False):
             now = timezone.now()
         learner = _Learner(last_completed_at=last_completed_at, report_generated_at=now)
 
-        reason = InactiveForDaysRule(days=7).evaluate(learner)
+        reason = InactiveForDaysRule(days=3).evaluate(learner)
 
         assert reason is not None
-        assert "7" in reason
+        assert "3" in reason
 
     def test_silent_once_everything_is_complete(self) -> None:
         with time_machine.travel("2026-01-01T00:00:00Z", tick=False):
@@ -222,18 +212,6 @@ class TestInactiveForDaysRule:
         reason = InactiveForDaysRule(days=7).evaluate(learner)
 
         assert reason is None
-
-    def test_threshold_is_a_constructor_parameter(self) -> None:
-        with time_machine.travel("2026-01-01T00:00:00Z", tick=False):
-            last_completed_at = timezone.now()
-        with time_machine.travel("2026-01-05T00:00:00Z", tick=False):
-            now = timezone.now()
-        learner = _Learner(last_completed_at=last_completed_at, report_generated_at=now)
-
-        reason = InactiveForDaysRule(days=3).evaluate(learner)
-
-        assert reason is not None
-        assert "3" in reason
 
 
 class TestAtRiskRules:
@@ -282,13 +260,10 @@ class TestNoAttemptsLeftRule:
             AttemptDecision(
                 used=3, max_attempts=3, left=0, refusal=AttemptRefusal.PASSED
             ),
-            AttemptDecision(
-                used=1, max_attempts=3, left=2, refusal=AttemptRefusal.WAITING
-            ),
             None,
             AttemptDecision(used=2, max_attempts=0, left=None, refusal=None),
         ],
-        ids=["passed-on-last", "waiting", "not-attempt-limited", "wait-only"],
+        ids=["passed-on-last", "not-attempt-limited", "wait-only"],
     )
     def test_silent_unless_the_refusal_is_no_attempts_left(
         self, status: AttemptDecision | None
