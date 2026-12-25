@@ -33,7 +33,7 @@ The standard is `PROJECT-DOCS.md` in the `writing:writing-for-agents` skill. Tes
 - A rule across apps, a reason, a gotcha, an invariant or an order of steps is written.
 - A sentence an agent would not act on is cut.
 
-Write in the present tense, about the code as it stands. A doc line matching the standard's lint pattern fails `tests/test_project_docs_lint.py`.
+Write in the present tense, about the code as it stands.
 
 **Default to a sentence or two inside an existing section.** A new `## ` section has to earn its place with a topic an agent would search for.
 
