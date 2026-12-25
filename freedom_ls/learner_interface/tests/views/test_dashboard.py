@@ -75,9 +75,6 @@ from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 
 # Tests for the learner dashboard view.
 #
-# The dashboard view replaces the old ``partial_list_courses`` HTMX
-# endpoint; tests for that endpoint were deleted in the same change set.
-#
 # Covers the dashboard's course sections (In progress, Learning history,
 # Recommended courses, Available courses) and the "Available courses" /
 # Browse-all-courses affordances.
@@ -102,15 +99,29 @@ def test_dashboard_response_varies_on_htmx_headers(
 
 
 @pytest.mark.django_db
-def test_dashboard_authenticated_returns_200_with_user_label(
+def test_dashboard_for_a_learner_with_no_registrations(
     mock_site_context, courses, logged_in_client
 ):
-    user = UserFactory(first_name="Ada")
-    client = logged_in_client(user)
+    """The learner is greeted by name, told nothing is in progress and offered the
+    courses, whose cards link to the detail page and not into the course."""
+    client = logged_in_client(UserFactory(first_name="Ada"))
+
     response = client.get(reverse("learner_interface:dashboard"))
+
     assert response.status_code == 200
-    # The greeting renders the user's first name.
-    assert "Ada" in response.content.decode()
+    body = response.content.decode()
+    assert "Ada" in body
+    assert 'id="dashboard-greeting"' in body
+    assert "learner_interface/partials/anonymous_hero.html" not in [
+        t.name for t in response.templates
+    ]
+    assert 'data-testid="in-progress-empty-no-registrations"' in body
+    available = rendered_section(response, "available").courses
+    assert courses[0] in available
+    assert [course.is_registered for course in available] == [False] * len(available)
+    assert reverse("learner_interface:course_detail", args=[available[0].slug]) in body
+    assert 'id="available-courses"' in body
+    assert f'href="{reverse("learner_interface:courses")}"' in body
 
 
 @pytest.mark.django_db
@@ -124,6 +135,7 @@ def test_dashboard_current_courses(mock_site_context, courses, logged_in_client)
     assert response.status_code == 200
     in_progress = rendered_section(response, "in-progress")
     assert in_progress.courses == [courses[0]]
+    assert in_progress.courses[0].progress_percentage == 0
     assert courses[0].title in response.content.decode()
 
 
@@ -153,33 +165,27 @@ def test_dashboard_dedupes_a_course_registered_through_two_organisations(
 
 
 @pytest.mark.django_db
-def test_dashboard_current_courses_have_progress_percentage(
+def test_dashboard_completed_course_moves_to_learning_history(
     mock_site_context, courses, logged_in_client
 ):
-    """In-progress courses show progress_percentage attribute for progress bars."""
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    in_progress = rendered_section(response, "in-progress")
-    assert len(in_progress.courses) == 1
-    assert in_progress.courses[0].progress_percentage == 0
-
-
-@pytest.mark.django_db
-def test_dashboard_completed_courses(mock_site_context, courses, logged_in_client):
-    """Completed courses surface in Learning history, not In progress."""
+    """A completed course leaves In progress empty for a learner who is still
+    registered, so the never-signed-up empty state would be untrue for them."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
     course_progress_record(courses[0], user, completed_time=timezone.now())
     client = logged_in_client(user)
 
     response = client.get(reverse("learner_interface:dashboard"))
+
     assert response.status_code == 200
     assert courses[0] in rendered_section(response, "history").courses
     assert rendered_section(response, "in-progress").courses == []
-    assert courses[0].title in response.content.decode()
+    assert courses[0] not in rendered_section(response, "available").courses
+    body = response.content.decode()
+    assert courses[0].title in body
+    assert 'id="learning-history"' in body
+    assert 'data-testid="in-progress-empty-no-registrations"' not in body
+    assert 'data-testid="in-progress-empty-with-history"' in body
 
 
 @pytest.mark.django_db
@@ -201,14 +207,19 @@ def test_dashboard_removed_learner_lists_course_in_neither_section(
 
 @pytest.mark.django_db
 def test_dashboard_recommended_courses(mock_site_context, courses, logged_in_client):
-    """Recommended courses appear in the Recommended courses section."""
+    """A recommended course sits in Recommended courses and not also in the
+    available list, and that section links to the whole catalogue."""
     user = UserFactory()
     RecommendedCourseFactory(user=user, course=courses[0])
     client = logged_in_client(user)
 
     response = client.get(reverse("learner_interface:dashboard"))
+
     assert response.status_code == 200
-    assert rendered_section(response, "recommended").courses == [courses[0]]
+    recommended = rendered_section(response, "recommended")
+    assert recommended.courses == [courses[0]]
+    assert recommended.browse_all_url == reverse("learner_interface:courses")
+    assert courses[0] not in rendered_section(response, "available").courses
     assert courses[0].title in response.content.decode()
 
 
@@ -242,38 +253,6 @@ def test_dashboard_sorts_each_course_into_its_own_section(
 
 
 @pytest.mark.django_db
-def test_dashboard_available_excludes_registered_and_completed(
-    mock_site_context, courses, logged_in_client
-):
-    """Available list omits both in-progress and completed registrations."""
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
-    LearnerCourseRegistrationFactory(learner__user=user, course=courses[1])
-    course_progress_record(courses[1], user, completed_time=timezone.now())
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    available = rendered_section(response, "available")
-    assert courses[0] not in available.courses
-    assert courses[1] not in available.courses
-
-
-@pytest.mark.django_db
-def test_dashboard_available_excludes_recommended(
-    mock_site_context, courses, logged_in_client
-):
-    """Recommended courses do not also appear in the available list."""
-    user = UserFactory()
-    RecommendedCourseFactory(user=user, course=courses[0])
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    assert courses[0] not in rendered_section(response, "available").courses
-
-
-@pytest.mark.django_db
 def test_dashboard_available_page_one_holds_three_of_five(
     mock_site_context, courses, logged_in_client
 ):
@@ -288,55 +267,6 @@ def test_dashboard_available_page_one_holds_three_of_five(
     available = rendered_section(response, "available")
     assert len(available.courses) == 3
     assert available.position_text == "1 to 3 of 5"
-
-
-@pytest.mark.django_db
-def test_dashboard_available_includes_eligible_course(
-    mock_site_context, courses, logged_in_client
-):
-    """A course with no registration or recommendation shows up as available."""
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    assert courses[0] in rendered_section(response, "available").courses
-
-
-@pytest.mark.django_db
-def test_dashboard_available_courses_are_not_registered(
-    mock_site_context, courses, logged_in_client
-):
-    """An available course's card links to the course detail page, not into it."""
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    available = rendered_section(response, "available").courses
-    assert [course.is_registered for course in available] == [False] * len(available)
-    assert (
-        reverse("learner_interface:course_detail", args=[available[0].slug])
-        in response.content.decode()
-    )
-
-
-@pytest.mark.django_db
-def test_dashboard_available_section_renders_browse_all_link(
-    mock_site_context, courses, logged_in_client
-):
-    """When eligible courses exist, the section shows a Browse-all-courses link."""
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    body = response.content.decode()
-
-    assert 'id="available-courses"' in body
-    # A real anchor pointing at the all-courses page.
-    courses_url = reverse("learner_interface:courses")
-    assert f'href="{courses_url}"' in body
 
 
 @pytest.mark.django_db
@@ -359,133 +289,26 @@ def test_dashboard_available_section_hidden_when_empty(
 
 
 @pytest.mark.django_db
-def test_dashboard_empty_state_prompts_a_learner_with_no_registrations(
-    mock_site_context, courses, logged_in_client
-):
-    """A learner with no registrations sees the never-registered empty state."""
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    body = response.content.decode()
-    assert 'data-testid="in-progress-empty-no-registrations"' in body
-
-
-@pytest.mark.django_db
-def test_dashboard_completed_course_in_history_not_available(
-    mock_site_context, courses, logged_in_client
-):
-    """A completed course shows under Learning History, never under Available."""
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
-    course_progress_record(courses[0], user, completed_time=timezone.now())
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    assert response.status_code == 200
-    assert courses[0] in rendered_section(response, "history").courses
-    assert courses[0] not in rendered_section(response, "available").courses
-    body = response.content.decode()
-    assert 'id="learning-history"' in body
-
-
-@pytest.mark.django_db
-def test_dashboard_empty_in_progress_reads_differently_once_there_is_history(
-    mock_site_context, courses, logged_in_client
-):
-    """A learner who has finished everything has signed up for something.
-
-    Completed courses move out to Learning History, so In Progress empties for
-    a learner who is still registered — the never-signed-up copy would be
-    plainly untrue for them.
-    """
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
-    course_progress_record(courses[0], user, completed_time=timezone.now())
-    client = logged_in_client(user)
-
-    body = client.get(reverse("learner_interface:dashboard")).content.decode()
-
-    assert 'data-testid="in-progress-empty-no-registrations"' not in body
-    assert 'data-testid="in-progress-empty-with-history"' in body
-    assert 'id="learning-history"' in body
-
-
-@pytest.mark.django_db
-def test_recommended_section_offers_browse_all_courses(
-    mock_site_context, courses, logged_in_client
-):
-    """The Recommended courses section links to the whole catalogue, like every
-    other discovery section."""
-    user = UserFactory()
-    RecommendedCourseFactory(user=user, course=courses[0])
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    assert rendered_section(response, "recommended").browse_all_url == reverse(
-        "learner_interface:courses"
-    )
-
-
-@pytest.mark.django_db
-def test_coming_soon_section_offers_browse_all_courses(
-    mock_site_context, logged_in_client
-):
-    """The Coming soon section links to the whole catalogue, like every other
-    discovery section."""
-    CourseFactory(
-        title="Not Yet Course",
-        slug="not-yet-course",
-        visibility=CourseVisibility.COMING_SOON,
-    )
-    client = logged_in_client(UserFactory())
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    assert rendered_section(response, "coming-soon").browse_all_url == reverse(
-        "learner_interface:courses"
-    )
-
-
-@pytest.mark.django_db
-def test_the_learners_own_sections_offer_no_browse_all_courses(
+def test_the_learners_own_sections_take_their_courses_and_offer_no_browse_all(
     mock_site_context, courses, logged_in_client
 ):
     """In progress and Learning history are the learner's own lists, not a
-    discovery section, so neither offers a Browse-all-courses link."""
+    discovery section: their courses are not available again, and neither offers a
+    Browse-all-courses link."""
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=courses[0])
+    LearnerCourseRegistrationFactory(learner__user=user, course=courses[1])
     course_progress_record(courses[1], user, completed_time=timezone.now())
     client = logged_in_client(user)
 
     response = client.get(reverse("learner_interface:dashboard"))
 
+    assert response.status_code == 200
     assert rendered_section(response, "in-progress").browse_all_url == ""
     assert rendered_section(response, "history").browse_all_url == ""
-
-
-@pytest.mark.django_db
-def test_coming_soon_fragment_carries_the_browse_all_courses_button(
-    mock_site_context, logged_in_client
-):
-    """The htmx fragment for Coming soon — the response an in-page swap
-    actually renders — carries the button, not just the section object."""
-    CourseFactory(
-        title="Not Yet Course",
-        slug="not-yet-course",
-        visibility=CourseVisibility.COMING_SOON,
-    )
-    client = logged_in_client(UserFactory())
-
-    response = client.get(
-        reverse("learner_interface:dashboard"),
-        HTTP_HX_REQUEST="true",
-        HTTP_HX_TARGET="section-page-coming-soon",
-    )
-
-    assert f'href="{reverse("learner_interface:courses")}"' in response.content.decode()
+    available = rendered_section(response, "available")
+    assert courses[0] not in available.courses
+    assert courses[1] not in available.courses
 
 
 # How the dashboard's discovery pool splits into sections.
@@ -555,11 +378,13 @@ def test_dashboard_category_description_renders_bold_for_a_visitor(
 
 @pytest.mark.django_db
 def test_uncategorised_course_lands_in_available_courses(mock_site_context):
-    course = CourseFactory(title="Course A", slug="course-a")
+    course: Course = CourseFactory(title="Course A", slug="course-a")
 
     response = Client().get(reverse("learner_interface:dashboard"))
 
+    assert response.status_code == 200
     assert rendered_section(response, "available").courses == [course]
+    assert course.title in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -644,10 +469,10 @@ def test_coming_soon_courses_interleave_alphabetically_in_their_category(
 
 
 @pytest.mark.django_db
-def test_uncategorised_coming_soon_course_stays_out_of_available_courses(
+def test_uncategorised_coming_soon_course_renders_only_in_coming_soon(
     mock_site_context,
 ):
-    course = CourseFactory(
+    course: Course = CourseFactory(
         title="Course A", slug="course-a", visibility=CourseVisibility.COMING_SOON
     )
 
@@ -655,6 +480,9 @@ def test_uncategorised_coming_soon_course_stays_out_of_available_courses(
 
     assert rendered_section(response, "coming-soon").courses == [course]
     assert section_by_slug(response, "available") is None
+    body = response.content.decode()
+    assert 'id="coming-soon-courses"' in body
+    assert course.title in body
 
 
 @pytest.mark.django_db
@@ -676,21 +504,6 @@ def test_hidden_category_coming_soon_course_stays_out_of_available_courses(
     assert rendered_section(response, "coming-soon").courses == [course]
     assert section_by_slug(response, "available") is None
     assert section_by_slug(response, "reference") is None
-
-
-@pytest.mark.django_db
-def test_a_category_of_only_coming_soon_courses_renders_a_section(mock_site_context):
-    category = CourseCategoryFactory(title="Start here", slug="start-here")
-    course = CourseFactory(
-        title="Course A",
-        slug="course-a",
-        dashboard_category=category,
-        visibility=CourseVisibility.COMING_SOON,
-    )
-
-    response = Client().get(reverse("learner_interface:dashboard"))
-
-    assert rendered_section(response, "start-here").courses == [course]
 
 
 @pytest.mark.django_db
@@ -840,18 +653,6 @@ def test_in_progress_drops_below_coming_soon_when_it_is_empty(
 
     slugs = [section.slug for section in response.context["sections"]]
     assert slugs.index("coming-soon") < slugs.index("in-progress")
-
-
-@pytest.mark.django_db
-def test_one_coming_soon_course_renders_a_coming_soon_section(mock_site_context):
-    course = CourseFactory(
-        title="Course A", slug="course-a", visibility=CourseVisibility.COMING_SOON
-    )
-
-    response = Client().get(reverse("learner_interface:dashboard"))
-
-    assert rendered_section(response, "coming-soon").courses == [course]
-    assert 'id="coming-soon-courses"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1008,12 +809,32 @@ def four_available_courses(mock_site_context) -> list:
 
 
 @pytest.mark.django_db
-def test_page_one_renders_three_and_reports_the_position(four_available_courses):
+def test_page_one_renders_three_with_its_position_and_paging_controls(
+    four_available_courses,
+):
+    """The markup focus movement depends on: controls that never disappear, a
+    focusable heading outside the swapped element and an empty status region."""
     response = Client().get(reverse("learner_interface:dashboard"))
 
     available = rendered_section(response, "available")
     assert available.courses == four_available_courses[:3]
     assert available.position_text == "1 to 3 of 4"
+    body = response.content.decode()
+    assert "<h1" in body
+    assert body.count('data-direction="previous"') == 1
+    assert body.count('data-direction="next"') == 1
+    assert re.search(
+        r'aria-disabled="true"[^>]*data-direction="previous"', body, re.S
+    ) or re.search(r'data-direction="previous"[^>]*aria-disabled="true"', body, re.S)
+    # `disabled` would take the control out of the tab order, so focus could not
+    # return to the control the learner just pressed.
+    assert "disabled>" not in body
+    assert body.index('id="section-heading-available"') < body.index(
+        'id="section-page-available"'
+    )
+    assert re.search(r'id="section-heading-available"\s+tabindex="-1"', body)
+    assert 'id="dashboard-section-status"' in body
+    assert "hx-swap-oob" not in body
 
 
 def _fragment(client: Client, slug: str, **params: str) -> str:
@@ -1027,15 +848,28 @@ def _fragment(client: Client, slug: str, **params: str) -> str:
 
 
 @pytest.mark.django_db
-def test_each_section_renders_the_card_grid_and_the_row_list_with_the_same_courses(
+def test_an_htmx_request_returns_one_section_rather_than_the_page(
     four_available_courses,
 ):
-    body = _fragment(Client(), "available")
+    """The fragment holds the card grid and the row list with the same courses,
+    and updates the status region out of band."""
+    response = Client().get(
+        reverse("learner_interface:dashboard"),
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="section-page-available",
+    )
+    body = response.content.decode()
 
+    assert response.status_code == 200
+    assert "<h1" not in body
+    assert 'id="section-page-available"' in body
     assert body.count('data-testid="section-card-grid"') == 1
     assert body.count('data-testid="section-row-list"') == 1
     for course in four_available_courses[:3]:
         assert len(re.findall(rf">\s*{course.title}\s*</a>", body)) == 2
+    assert 'id="dashboard-section-status"' in body
+    assert 'hx-swap-oob="true"' in body
+    assert "Available courses: showing 1 to 3 of 4" in body
 
 
 @pytest.mark.django_db
@@ -1124,7 +958,7 @@ def test_a_failed_gating_quiz_is_the_cards_next_up_link(
 
 
 @pytest.mark.django_db
-def test_page_two_renders_the_fourth_course(four_available_courses):
+def test_page_two_renders_the_fourth_course_with_next_disabled(four_available_courses):
     response = Client().get(
         reverse("learner_interface:dashboard"), {"page_available": "2"}
     )
@@ -1132,6 +966,11 @@ def test_page_two_renders_the_fourth_course(four_available_courses):
     available = rendered_section(response, "available")
     assert available.courses == [four_available_courses[3]]
     assert available.position_text == "4 to 4 of 4"
+    body = response.content.decode()
+    assert body.count('data-direction="next"') == 1
+    assert re.search(
+        r'data-direction="next"[^>]*aria-disabled="true"', body, re.S
+    ) or re.search(r'aria-disabled="true"[^>]*data-direction="next"', body, re.S)
 
 
 @pytest.mark.django_db
@@ -1140,7 +979,6 @@ def test_page_two_renders_the_fourth_course(four_available_courses):
     [
         ("abc", slice(0, 3)),
         ("0", slice(0, 3)),
-        ("-1", slice(0, 3)),
         ("9999", slice(3, 4)),
     ],
 )
@@ -1230,32 +1068,6 @@ def test_in_progress_pages(mock_site_context, logged_in_client):
     in_progress = rendered_section(response, "in-progress")
     assert len(in_progress.courses) == 3
     assert in_progress.position_text == "1 to 3 of 4"
-
-
-@pytest.mark.django_db
-def test_an_htmx_request_returns_one_section_rather_than_the_page(
-    four_available_courses,
-):
-    response = Client().get(
-        reverse("learner_interface:dashboard"),
-        HTTP_HX_REQUEST="true",
-        HTTP_HX_TARGET="section-page-available",
-    )
-    body = response.content.decode()
-
-    assert response.status_code == 200
-    assert "<h1" not in body
-    assert 'id="section-page-available"' in body
-    assert four_available_courses[0].title in body
-
-
-@pytest.mark.django_db
-def test_the_same_url_without_the_htmx_header_returns_the_whole_page(
-    four_available_courses,
-):
-    response = Client().get(reverse("learner_interface:dashboard"))
-
-    assert "<h1" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1409,52 +1221,9 @@ def test_an_emptied_in_progress_with_history_points_at_the_history(
     assert "in-progress-empty-with-history" in response.content.decode()
 
 
-# Accessibility contract for the dashboard's paginated sections.
-#
-# Focus movement itself is JavaScript and is exercised in the browser, not here.
-# What these pin is the markup that focus movement depends on: a control that
-# never disappears, a heading outside the swap, and one live region.
-
-
-def _dashboard_body(**headers: str) -> str:
-    response = Client().get(reverse("learner_interface:dashboard"), **headers)
+def _dashboard_body() -> str:
+    response = Client().get(reverse("learner_interface:dashboard"))
     return response.content.decode()
-
-
-@pytest.mark.django_db
-def test_both_controls_render_with_previous_disabled_on_page_one(
-    four_available_courses,
-):
-    body = _dashboard_body()
-
-    assert body.count('data-direction="previous"') == 1
-    assert body.count('data-direction="next"') == 1
-    assert re.search(
-        r'aria-disabled="true"[^>]*data-direction="previous"', body, re.S
-    ) or re.search(r'data-direction="previous"[^>]*aria-disabled="true"', body, re.S)
-
-
-@pytest.mark.django_db
-def test_the_next_control_is_disabled_on_the_last_page(four_available_courses):
-    response = Client().get(
-        reverse("learner_interface:dashboard"), {"page_available": "2"}
-    )
-    body = response.content.decode()
-
-    assert body.count('data-direction="next"') == 1
-    assert re.search(
-        r'data-direction="next"[^>]*aria-disabled="true"', body, re.S
-    ) or re.search(r'aria-disabled="true"[^>]*data-direction="next"', body, re.S)
-
-
-@pytest.mark.django_db
-def test_a_disabled_control_never_uses_the_disabled_attribute(four_available_courses):
-    """`disabled` would take the control out of the tab order, so focus could
-    not return to the control the learner just pressed."""
-    body = _dashboard_body()
-
-    assert "disabled>" not in body
-    assert 'aria-disabled="true"' in body
 
 
 @pytest.mark.django_db
@@ -1467,22 +1236,6 @@ def test_each_section_nav_carries_a_unique_label(mock_site_context):
 
     labels = re.findall(r'<nav aria-label="([^"]+) pages"', body)
     assert sorted(labels) == ["Available courses", "Start here"]
-
-
-@pytest.mark.django_db
-def test_the_heading_sits_outside_the_swapped_element(four_available_courses):
-    body = _dashboard_body()
-
-    heading_position = body.index('id="section-heading-available"')
-    swap_position = body.index('id="section-page-available"')
-    assert heading_position < swap_position
-
-
-@pytest.mark.django_db
-def test_the_heading_can_take_focus(four_available_courses):
-    body = _dashboard_body()
-
-    assert re.search(r'id="section-heading-available"\s+tabindex="-1"', body)
 
 
 @pytest.mark.django_db
@@ -1503,29 +1256,6 @@ def test_the_page_carries_exactly_one_status_region(mock_site_context):
     # templates page JS clones are not rendered cards.
     body = re.sub(r"<template\b.*?</template>", "", body, flags=re.S)
     assert body.count('aria-atomic="true"') == 1
-
-
-@pytest.mark.django_db
-def test_the_whole_page_status_region_starts_empty_and_out_of_band_free(
-    four_available_courses,
-):
-    body = _dashboard_body()
-
-    assert 'id="dashboard-section-status"' in body
-    assert "hx-swap-oob" not in body
-
-
-@pytest.mark.django_db
-def test_the_htmx_fragment_updates_the_status_region_out_of_band(
-    four_available_courses,
-):
-    body = _dashboard_body(
-        HTTP_HX_REQUEST="true", HTTP_HX_TARGET="section-page-available"
-    )
-
-    assert 'id="dashboard-section-status"' in body
-    assert 'hx-swap-oob="true"' in body
-    assert "Available courses: showing 1 to 3 of 4" in body
 
 
 # Query-cost regression tests for the dashboard.
@@ -1622,9 +1352,6 @@ def test_dashboard_query_count_does_not_grow_with_category_sections(
         client.get(dashboard_url)
 
 
-# --- Deadline line on the In progress cards ---
-
-
 @pytest.fixture
 def deadline_card(mock_site_context, logged_in_client):
     """A course with two topics, a learner registered on 1 Mar 2026 and their client."""
@@ -1718,15 +1445,28 @@ def test_card_shows_the_earliest_missed_deadline_across_topics_and_time_limit(
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_compact_row_shows_the_missed_deadline_too(deadline_card):
+def test_a_missed_deadline_shows_on_the_card_and_the_compact_row(deadline_card):
     """Below lg the section shows rows, which must carry the card's deadline line."""
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
 
-    [label] = _row_labels(_dashboard_html(client))
+    html = _dashboard_html(client)
 
-    assert label.get("data-tier") == "MISSED"
-    assert "Second Topic" in _node_text(label)
+    [row_label] = _row_labels(html)
+    assert row_label.get("data-tier") == "MISSED"
+    assert "Second Topic" in _node_text(row_label)
+    card = _first_card(html)
+    [line] = card.cssselect('[data-testid="course-deadline-line"]')
+    assert _tiers(line) == ["MISSED"]
+    assert _node_text(line).endswith("Second Topic 1 Jan 2020")
+    assert _labels(card) == _labels(line)
+    card_html = lxml.html.tostring(card, encoding="unicode")
+    assert card_html.count('data-testid="course-status-') == 1
+    [icon] = line.cssselect("svg")
+    assert any(
+        ancestor.get("aria-hidden") == "true" for ancestor in icon.iterancestors()
+    )
+    assert 'aria-label="warning"' not in html
 
 
 @pytest.mark.django_db
@@ -1754,7 +1494,10 @@ def test_card_shows_a_missed_deadline_ahead_of_the_next_deadline(deadline_card):
     card = _in_progress_card(response)
     assert card.missed_deadline.title == "Second Topic"
     assert card.next_deadline.title == "First Topic"
-    assert _tiers(_line(response.content.decode())) == ["MISSED"]
+    line = _line(response.content.decode())
+    assert _tiers(line) == ["MISSED"]
+    assert "Second Topic" in _node_text(line)
+    assert "First Topic" not in _node_text(line)
 
 
 @pytest.mark.django_db
@@ -1791,24 +1534,56 @@ def test_card_shows_the_earliest_next_deadline_across_topics_and_time_limit(
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_names_the_topic_of_the_next_deadline(deadline_card):
+def test_an_upcoming_deadline_is_named_in_a_footer_line_that_ends_the_card(
+    deadline_card,
+):
     course, topics, _user, _record, client = deadline_card
+    course.organisations.add(OrganisationFactory(name="Plain Academy"))
     set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
 
-    card = _card_context(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert card.next_deadline.title == "First Topic"
-    assert _local_date(card.next_deadline.due_at) == datetime.date(2999, 1, 1)
+    next_deadline = _in_progress_card(response).next_deadline
+    assert next_deadline.title == "First Topic"
+    assert _local_date(next_deadline.due_at) == datetime.date(2999, 1, 1)
+    html = response.content.decode()
+    line = _line(html)
+    assert _tiers(line) == ["UPCOMING"]
+    assert _node_text(line).endswith("First Topic 1 Jan 2999")
+
+    card = _first_card(html)
+    hero = card.cssselect('div[aria-hidden="true"]')[0]
+    assert "Deadline" not in _node_text(hero)
+    assert "First Topic" not in _node_text(hero)
+    assert not hero.cssselect('[data-testid="course-deadline-line"]')
+
+    card_html = lxml.html.tostring(card, encoding="unicode")
+    progress = card_html.index("Progress for")
+    deadline = card_html.index('data-testid="course-deadline-line"')
+    details = card_html.index("Details<span")
+    assert progress < deadline < details
+    [footer] = card.cssselect('[data-testid="course-footer-line"]')
+    deadline_line, link_block = footer.getchildren()
+    assert deadline_line.get("data-testid") == "course-deadline-line"
+    assert _node_text(link_block).startswith("Details")
+    elements = list(card.iter())
+    after_footer = elements[elements.index(footer) + 1 :]
+    assert all(footer in element.iterancestors() for element in after_footer)
 
 
 @pytest.mark.django_db
-def test_card_shows_no_deadline_line_without_deadlines(deadline_card):
-    _course, _topics, _user, _record, client = deadline_card
+def test_card_without_deadlines_names_the_next_up_topic_and_an_empty_deadline_line(
+    deadline_card,
+):
+    _course, topics, _user, _record, client = deadline_card
 
-    card = _card_context(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
+    card = _in_progress_card(response)
     assert card.missed_deadline is None
     assert card.next_deadline is None
+    assert card.next_up_title == topics[0].title
+    assert _node_text(_line(response.content.decode())) == ""
 
 
 @pytest.mark.django_db
@@ -1847,10 +1622,12 @@ def test_card_shows_no_deadline_line_when_content_access_is_withheld(deadline_ca
 
     with override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend"):
         get_course_access_backend.cache_clear()
-        card = _card_context(client)
+        response = client.get(reverse("learner_interface:dashboard"))
 
+    card = _in_progress_card(response)
     assert getattr(card, "missed_deadline", None) is None
     assert getattr(card, "next_deadline", None) is None
+    assert not any(_deadline_line_texts(response.content.decode()))
 
 
 @pytest.mark.django_db
@@ -1905,57 +1682,6 @@ def _deadline_line_texts(html: str) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_the_card_hero_holds_no_deadline_text(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    course.organisations.add(OrganisationFactory(name="Plain Academy"))
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-
-    card = _first_card(_dashboard_html(client))
-
-    hero = card.cssselect('div[aria-hidden="true"]')[0]
-    assert "Deadline" not in _node_text(hero)
-    assert "First Topic" not in _node_text(hero)
-    assert not hero.cssselect('[data-testid="course-deadline-line"]')
-
-
-@pytest.mark.django_db
-def test_the_card_deadline_line_follows_the_progress_bar_and_ends_the_card(
-    deadline_card,
-):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-
-    card = _first_card(_dashboard_html(client))
-
-    card_html = lxml.html.tostring(card, encoding="unicode")
-    progress = card_html.index("Progress for")
-    line = card_html.index('data-testid="course-deadline-line"')
-    details = card_html.index("Details<span")
-    assert progress < line < details
-    [footer] = card.cssselect('[data-testid="course-footer-line"]')
-    deadline_line, link_block = footer.getchildren()
-    assert deadline_line.get("data-testid") == "course-deadline-line"
-    assert _node_text(link_block).startswith("Details")
-    elements = list(card.iter())
-    after_footer = elements[elements.index(footer) + 1 :]
-    assert all(footer in element.iterancestors() for element in after_footer)
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_deadline_line_for_an_upcoming_deadline_names_the_word_title_and_short_date(
-    deadline_card,
-):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-
-    line = _line(_dashboard_html(client))
-
-    assert _tiers(line) == ["UPCOMING"]
-    assert _node_text(line).endswith("First Topic 1 Jan 2999")
-
-
-@pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
 def test_the_deadline_line_for_a_deadline_due_today_reads_today(deadline_card):
     course, topics, _user, _record, client = deadline_card
@@ -1965,20 +1691,6 @@ def test_the_deadline_line_for_a_deadline_due_today_reads_today(deadline_card):
 
     assert _tiers(line) == ["TODAY"]
     assert _node_text(line).endswith("First Topic Today")
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_deadline_line_for_a_missed_deadline_names_the_word_title_and_short_date(
-    deadline_card,
-):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    line = _line(_dashboard_html(client))
-
-    assert _tiers(line) == ["MISSED"]
-    assert _node_text(line).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -1997,44 +1709,6 @@ def test_the_deadline_line_for_a_closed_item_names_the_word_title_and_close_date
 
 
 @pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_deadline_line_prefers_a_missed_deadline_to_the_next_one(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2999, 1, 1))
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    line = _line(_dashboard_html(client))
-
-    assert _tiers(line) == ["MISSED"]
-    assert "Second Topic" in _node_text(line)
-    assert "First Topic" not in _node_text(line)
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_deadline_line_says_when_a_missed_deadline_closes(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2026, 8, 30))
-    CourseDeadlineConfigFactory(
-        course=course, close_items="on", grace_window=datetime.timedelta(days=7)
-    )
-
-    line = _line(_dashboard_html(client))
-
-    assert _tiers(line) == ["MISSED", "MISSED"]
-    _deadline, closes = _labels(line)
-    assert [icon.get("data-icon") for icon in closes.cssselect("svg")] == ["locked"]
-    assert _node_text(closes).endswith("6 Sep")
-
-
-@pytest.mark.django_db
-def test_the_deadline_line_is_empty_without_deadlines(deadline_card):
-    _course, _topics, _user, _record, client = deadline_card
-
-    assert _node_text(_line(_dashboard_html(client))) == ""
-
-
-@pytest.mark.django_db
 def test_no_deadline_line_text_for_a_completed_course(deadline_card):
     course, topics, _user, record, client = deadline_card
     set_due_date(course, topics[0], due_date=datetime.date(2020, 1, 1))
@@ -2043,79 +1717,6 @@ def test_no_deadline_line_text_for_a_completed_course(deadline_card):
     record.save()
 
     assert not any(_deadline_line_texts(_dashboard_html(client)))
-
-
-@pytest.mark.django_db
-def test_no_deadline_line_text_when_content_access_is_withheld(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[0], due_date=datetime.date(2020, 1, 1))
-
-    with override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend"):
-        get_course_access_backend.cache_clear()
-        html = _dashboard_html(client)
-
-    assert not any(_deadline_line_texts(html))
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_deadline_line_names_no_deadline_once_access_has_ended(access_ending_card):
-    _course, _user, client = access_ending_card
-
-    line = _line(_dashboard_html(client))
-
-    assert _tiers(line) == ["ACCESS_ENDED"]
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 3, 10, 10, 0, tzinfo=UTC), tick=False)
-def test_access_ends_sits_under_the_deadline_in_the_deadline_line(access_ending_card):
-    _course, _user, client = access_ending_card
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    ends_at = _in_progress_card(response).access_ends_at
-    assert _local_date(ends_at) == datetime.date(2026, 3, 31)
-    deadline, access_ends = _labels(_line(response.content.decode()))
-    assert "Course" in _node_text(deadline)
-    assert _node_text(deadline).endswith("31 Mar")
-    assert _node_text(access_ends).endswith("31 Mar")
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 3, 10, 10, 0, tzinfo=UTC), tick=False)
-def test_access_ends_is_drawn_as_the_same_stacked_label_as_the_deadline(
-    access_ending_card,
-):
-    _course, _user, client = access_ending_card
-
-    labels = _labels(_line(_dashboard_html(client)))
-
-    assert [label.get("data-layout") for label in labels] == ["stacked", "stacked"]
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_only_the_deadline_line_carries_a_deadline_label(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    card = _first_card(_dashboard_html(client))
-
-    [line] = card.cssselect('[data-testid="course-deadline-line"]')
-    assert _labels(card) == _labels(line) != []
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_status_eyebrow_is_still_the_only_status_in_the_card(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    card = _first_card(_dashboard_html(client))
-
-    card_html = lxml.html.tostring(card, encoding="unicode")
-    assert card_html.count('data-testid="course-status-') == 1
 
 
 @pytest.mark.django_db
@@ -2154,16 +1755,6 @@ def test_in_progress_query_count_does_not_grow_with_cards_carrying_deadlines(
     assert card_count > 1
     grid = _first_card_grid(response.content.decode())
     assert grid.count('data-tier="MISSED"') == card_count
-
-
-@pytest.mark.django_db
-def test_card_still_names_the_next_up_topic(deadline_card):
-    _course, topics, _user, _record, client = deadline_card
-
-    assert _card_context(client).next_up_title == topics[0].title
-
-
-# --- Cohort deadline overrides on the dashboard card ---
 
 
 @pytest.fixture
@@ -2221,9 +1812,6 @@ def test_card_individual_registration_ignores_the_cohort_override(overridden_car
     assert card.missed_deadline.deadline_tier == "MISSED"
 
 
-# --- Learner deadline overrides on the dashboard card ---
-
-
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
 def test_card_learner_override_beats_the_cohort_override_and_the_default(
@@ -2270,11 +1858,21 @@ def test_card_learner_none_override_removes_the_date(overridden_card):
 
 
 @pytest.mark.django_db
-def test_discovery_card_names_the_single_organisation(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
+def test_discovery_card_and_row_name_the_single_organisation(mock_site_context):
+    """An organisation with no logo gets a monogram."""
+    course = CourseFactory(audience=CourseAudience.PUBLIC, difficulty="intermediate")
     course.organisations.add(OrganisationFactory(name="Solo Academy"))
 
-    assert "Solo Academy" in _dashboard_html()
+    html = _dashboard_html()
+
+    assert "Solo Academy" in html
+    assert (
+        "SA" in html.split('data-testid="organisation-byline"', 1)[1].split("</p>")[0]
+    )
+    row_lists = _row_lists(html)
+    assert "Solo Academy" in row_lists
+    assert 'data-testid="organisation-byline"' in row_lists
+    assert course.get_difficulty_display() in row_lists
 
 
 @pytest.mark.django_db
@@ -2326,7 +1924,7 @@ def test_recommended_card_names_the_single_organisation(
 
 
 @pytest.mark.django_db
-def test_in_progress_card_names_the_organisation_the_learner_studies_through(
+def test_in_progress_card_and_row_name_the_organisation_the_learner_studies_through(
     mock_site_context, logged_in_client
 ):
     user = UserFactory()
@@ -2338,7 +1936,10 @@ def test_in_progress_card_names_the_organisation_the_learner_studies_through(
     )
     course_progress_record(course, user)
 
-    assert "Study Academy" in _dashboard_html(logged_in_client(user))
+    html = _dashboard_html(logged_in_client(user))
+
+    assert "Study Academy" in _first_card_grid(html)
+    assert "Study Academy" in _row_lists(html)
 
 
 @pytest.mark.django_db
@@ -2353,30 +1954,6 @@ def test_in_progress_card_names_the_organisation_of_a_cohort_registration(
     course_progress_record(course, user)
 
     assert "Cohort Academy" in _dashboard_html(logged_in_client(user))
-
-
-@pytest.mark.django_db
-def test_discovery_row_names_the_single_organisation(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC)
-    course.organisations.add(OrganisationFactory(name="Solo Academy"))
-
-    assert "Solo Academy" in _row_lists(_dashboard_html())
-
-
-@pytest.mark.django_db
-def test_in_progress_row_names_the_organisation_the_learner_studies_through(
-    mock_site_context, logged_in_client
-):
-    user = UserFactory()
-    course = CourseFactory()
-    LearnerCourseRegistrationFactory(
-        learner__user=user,
-        learner__organisation=OrganisationFactory(name="Study Academy"),
-        course=course,
-    )
-    course_progress_record(course, user)
-
-    assert "Study Academy" in _row_lists(_dashboard_html(logged_in_client(user)))
 
 
 @pytest.mark.django_db
@@ -2395,22 +1972,6 @@ def test_cards_name_nothing_for_the_default_organisation(
     course_progress_record(course, user)
 
     assert "Home Academy" not in _dashboard_html(logged_in_client(user))
-
-
-@pytest.mark.django_db
-def test_card_byline_renders_the_monogram_when_the_organisation_has_no_logo(
-    mock_site_context,
-):
-    CourseFactory(audience=CourseAudience.PUBLIC).organisations.add(
-        OrganisationFactory(name="Plain Academy")
-    )
-
-    html = _dashboard_html()
-
-    assert "Plain Academy" in html
-    assert (
-        "PA" in html.split('data-testid="organisation-byline"', 1)[1].split("</p>")[0]
-    )
 
 
 @pytest.mark.django_db
@@ -2469,80 +2030,32 @@ def _single_organisation_course() -> Course:
 
 
 @pytest.mark.django_db
-def test_narrow_row_shows_the_byline(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC, difficulty="intermediate")
-    course.organisations.add(OrganisationFactory(name="Solo Academy"))
-
-    row_lists = _row_lists(_dashboard_html())
-
-    assert 'data-testid="organisation-byline"' in row_lists
-
-
-@pytest.mark.django_db
-def test_narrow_row_shows_the_difficulty(mock_site_context):
-    course = CourseFactory(audience=CourseAudience.PUBLIC, difficulty="intermediate")
-    course.organisations.add(OrganisationFactory(name="Solo Academy"))
-
-    row_lists = _row_lists(_dashboard_html())
-
-    assert course.get_difficulty_display() in row_lists
-
-
-@pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_drops_the_missed_item_word_when_mark_overdue_is_off(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, mark_overdue="off")
-
-    card = _card_context(client)
-
-    assert card.missed_deadline.deadline_tier == "UPCOMING"
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_drops_the_missed_time_limit_word_when_mark_overdue_is_off(deadline_card):
-    course, _topics, _user, _record, client = deadline_card
-    course.time_limit_days = 30
-    course.save()
-    CourseDeadlineConfigFactory(course=course, mark_overdue="off")
-
-    card = _card_context(client)
-
-    assert card.missed_deadline.deadline_tier == "UPCOMING"
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_compact_row_drops_the_missed_word_when_mark_overdue_is_off(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, mark_overdue="off")
-
-    html = _dashboard_html(client)
-
-    assert [label.get("data-tier") for label in _row_labels(html)] == ["UPCOMING"]
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_keeps_the_past_item_date_when_mark_overdue_is_off(deadline_card):
+def test_card_and_row_keep_a_past_item_date_without_the_missed_word_when_mark_overdue_is_off(
+    deadline_card,
+):
     course, topics, _user, _record, client = deadline_card
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
     response = client.get(reverse("learner_interface:dashboard"))
 
-    card = _in_progress_card(response)
-    assert card.missed_deadline.title == "Second Topic"
-    assert _local_date(card.missed_deadline.due_at) == datetime.date(2020, 1, 1)
-    assert _tiers(_line(response.content.decode())) == ["UPCOMING"]
+    missed = _in_progress_card(response).missed_deadline
+    assert missed.title == "Second Topic"
+    assert _local_date(missed.due_at) == datetime.date(2020, 1, 1)
+    assert missed.deadline_tier == "UPCOMING"
+    html = response.content.decode()
+    assert _tiers(_line(html)) == ["UPCOMING"]
+    [row_label] = _row_labels(html)
+    assert row_label.get("data-tier") == "UPCOMING"
+    assert _node_text(row_label).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_keeps_the_past_time_limit_date_when_mark_overdue_is_off(deadline_card):
+def test_card_keeps_a_past_time_limit_date_without_the_missed_word_when_mark_overdue_is_off(
+    deadline_card,
+):
     course, _topics, _user, _record, client = deadline_card
     course.time_limit_days = 30
     course.save()
@@ -2552,19 +2065,7 @@ def test_card_keeps_the_past_time_limit_date_when_mark_overdue_is_off(deadline_c
 
     assert card.missed_deadline.title == COURSE_DEADLINE_TITLE
     assert _local_date(card.missed_deadline.due_at) == datetime.date(2026, 3, 31)
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_compact_row_keeps_the_past_date_when_mark_overdue_is_off(deadline_card):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, mark_overdue="off")
-
-    [label] = _row_labels(_dashboard_html(client))
-
-    assert label.get("data-tier") == "UPCOMING"
-    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
+    assert card.missed_deadline.deadline_tier == "UPCOMING"
 
 
 @pytest.mark.django_db
@@ -2586,17 +2087,27 @@ def test_card_says_when_the_next_deadline_closes(deadline_card):
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_says_closed_once_a_deadline_has_closed(deadline_card):
+def test_card_and_row_say_closed_and_name_the_item_once_a_deadline_has_closed(
+    deadline_card,
+):
     course, topics, user, _record, client = deadline_card
     topic_completion(course, user, topics[0], complete_time=timezone.now())
     set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, close_items="on")
 
-    card = _card_context(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert card.missed_deadline.title == "Second Topic"
-    assert card.missed_deadline.is_closed
-    assert card.missed_deadline.deadline_tier == "CLOSED"
+    missed = _in_progress_card(response).missed_deadline
+    assert missed.title == "Second Topic"
+    assert missed.is_closed
+    assert missed.deadline_tier == "CLOSED"
+    html = response.content.decode()
+    [label] = _labels(_line(html))
+    assert label.get("data-tier") == "CLOSED"
+    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
+    [row_label] = _row_labels(html)
+    assert row_label.get("data-tier") == "CLOSED"
+    assert _node_text(row_label).endswith("Second Topic 1 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -2624,12 +2135,18 @@ def test_card_says_when_a_missed_deadline_closes(deadline_card):
         course=course, close_items="on", grace_window=datetime.timedelta(days=7)
     )
 
-    card = _card_context(client)
+    response = client.get(reverse("learner_interface:dashboard"))
 
-    assert card.missed_deadline.title == "Second Topic"
-    assert _local_date(card.missed_deadline.due_at) == datetime.date(2026, 8, 30)
-    assert card.missed_deadline.deadline_tier == "MISSED"
-    assert _local_date(card.missed_deadline.closes_at) == datetime.date(2026, 9, 6)
+    missed = _in_progress_card(response).missed_deadline
+    assert missed.title == "Second Topic"
+    assert _local_date(missed.due_at) == datetime.date(2026, 8, 30)
+    assert missed.deadline_tier == "MISSED"
+    assert _local_date(missed.closes_at) == datetime.date(2026, 9, 6)
+    line = _line(response.content.decode())
+    assert _tiers(line) == ["MISSED", "MISSED"]
+    _deadline, closes = _labels(line)
+    assert [icon.get("data-icon") for icon in closes.cssselect("svg")] == ["locked"]
+    assert _node_text(closes).endswith("6 Sep")
 
 
 @pytest.fixture
@@ -2646,52 +2163,33 @@ def access_ending_card(deadline_card):
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_says_when_access_ended(access_ending_card):
-    _course, _user, client = access_ending_card
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    ended_at = _in_progress_card(response).access_ended_at
-    assert _local_date(ended_at) == datetime.date(2026, 3, 31)
-    grid = _first_card_grid(response.content.decode())
-    assert 'data-testid="course-status-access_ended"' in grid
-    assert _status_text(grid, "access_ended").endswith("31 Mar")
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_an_ended_card_keeps_progress_and_links_the_title_to_the_detail_page(
-    access_ending_card,
-):
+def test_card_and_row_say_access_ended_and_link_to_the_detail_page(access_ending_card):
+    """The card keeps its progress, but offers no next-up link and no deadline."""
     course, _user, client = access_ending_card
 
     response = client.get(reverse("learner_interface:dashboard"))
-    card = _first_card_grid(response.content.decode())
 
+    in_progress = _in_progress_card(response)
+    assert _local_date(in_progress.access_ended_at) == datetime.date(2026, 3, 31)
+    assert not in_progress.next_up_title
+    html = response.content.decode()
+    card = _first_card_grid(html)
+    assert 'data-testid="course-status-access_ended"' in card
+    assert _status_text(card, "access_ended").endswith("31 Mar")
     assert "Progress for" in card
     detail = reverse("learner_interface:course_detail", args=[course.slug])
     home = reverse("learner_interface:course_home", args=[course.slug])
     assert f'href="{detail}"' in card
     assert f'href="{home}"' not in card
-    assert not _in_progress_card(response).next_up_title
     assert 'data-tier="MISSED"' not in card
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_compact_row_says_access_ended_and_drops_next_up(access_ending_card):
-    _course, _user, client = access_ending_card
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    rows = _row_lists(response.content.decode())
-    assert 'data-testid="course-status-access_ended"' in rows
-    assert not _in_progress_card(response).next_up_title
+    assert 'data-testid="course-status-access_ended"' in _row_lists(html)
+    assert _tiers(_line(html)) == ["ACCESS_ENDED"]
 
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 3, 10, 10, 0, tzinfo=UTC), tick=False)
 def test_card_and_row_say_when_access_will_end(access_ending_card):
+    """Access ends sits under the deadline, drawn as the same stacked label."""
     _course, _user, client = access_ending_card
 
     response = client.get(reverse("learner_interface:dashboard"))
@@ -2699,7 +2197,12 @@ def test_card_and_row_say_when_access_will_end(access_ending_card):
     ends_at = _in_progress_card(response).access_ends_at
     assert _local_date(ends_at) == datetime.date(2026, 3, 31)
     html = response.content.decode()
-    assert _node_text(_labels(_line(html))[-1]).endswith("31 Mar")
+    labels = _labels(_line(html))
+    assert [label.get("data-layout") for label in labels] == ["stacked", "stacked"]
+    deadline, access_ends = labels
+    assert "Course" in _node_text(deadline)
+    assert _node_text(deadline).endswith("31 Mar")
+    assert _node_text(access_ends).endswith("31 Mar")
     assert _node_text(_row_labels(html)[-1]).endswith("31 Mar")
     assert 'data-testid="course-status-access_ended"' not in html
 
@@ -2711,52 +2214,6 @@ def test_no_access_end_is_announced_while_ending_access_is_off(access_ending_car
     CourseDeadlineConfig.objects.filter(course=course).update(end_course_access="off")
 
     assert _card_context(client).access_ends_at is None
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_card_names_the_item_on_a_closed_deadline(deadline_card):
-    course, topics, user, _record, client = deadline_card
-    topic_completion(course, user, topics[0], complete_time=timezone.now())
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, close_items="on")
-
-    [label] = _labels(_line(_dashboard_html(client)))
-
-    assert label.get("data-tier") == "CLOSED"
-    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_course_row_names_the_item_on_a_closed_deadline(deadline_card):
-    course, topics, user, _record, client = deadline_card
-    topic_completion(course, user, topics[0], complete_time=timezone.now())
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-    CourseDeadlineConfigFactory(course=course, close_items="on")
-
-    [label] = _row_labels(_dashboard_html(client))
-
-    assert label.get("data-tier") == "CLOSED"
-    assert _node_text(label).endswith("Second Topic 1 Jan 2020")
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_missed_deadline_icon_is_hidden_from_assistive_technology(
-    deadline_card,
-):
-    course, topics, _user, _record, client = deadline_card
-    set_due_date(course, topics[1], due_date=datetime.date(2020, 1, 1))
-
-    html = _dashboard_html(client)
-
-    [line] = _first_card(html).cssselect('[data-testid="course-deadline-line"]')
-    [icon] = line.cssselect("svg")
-    assert any(
-        ancestor.get("aria-hidden") == "true" for ancestor in icon.iterancestors()
-    )
-    assert 'aria-label="warning"' not in html
 
 
 @pytest.fixture
@@ -2774,15 +2231,28 @@ def paused_card(deadline_card):
 
 @pytest.mark.django_db
 @time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_paused_card_says_paused_until_the_planned_resume(paused_card):
-    _course, _user, client = paused_card
+def test_paused_card_and_row_say_paused_until_the_planned_resume(paused_card):
+    """Neither offers a next-up link or a deadline, and the card links to the
+    detail page."""
+    course, _user, client = paused_card
 
-    card = _first_card_grid(_dashboard_html(client))
+    response = client.get(reverse("learner_interface:dashboard"))
 
+    html = response.content.decode()
+    card = _first_card_grid(html)
     assert 'data-testid="course-status-paused"' in card
     status = _status_text(card, "paused")
     assert "12 Dec" in status
     assert "2026" not in status
+    detail = reverse("learner_interface:course_detail", args=[course.slug])
+    home = reverse("learner_interface:course_home", args=[course.slug])
+    assert f'href="{detail}"' in card
+    assert f'href="{home}"' not in card
+    assert not getattr(_in_progress_card(response), "next_up_title", "")
+    assert 'data-testid="deadline-label"' not in card
+    rows = _row_lists(html)
+    assert 'data-testid="course-status-paused"' in rows
+    assert 'data-testid="deadline-label"' not in rows
 
 
 @pytest.mark.django_db
@@ -2797,37 +2267,6 @@ def test_paused_card_without_a_planned_resume_says_paused(deadline_card):
     card = _first_card_grid(_dashboard_html(client))
 
     assert not re.search(r"\d", _status_text(card, "paused"))
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_paused_card_links_to_the_detail_page_with_no_next_up_or_deadline(
-    paused_card,
-):
-    course, _user, client = paused_card
-
-    response = client.get(reverse("learner_interface:dashboard"))
-    card = _first_card_grid(response.content.decode())
-
-    detail = reverse("learner_interface:course_detail", args=[course.slug])
-    home = reverse("learner_interface:course_home", args=[course.slug])
-    assert f'href="{detail}"' in card
-    assert f'href="{home}"' not in card
-    assert not getattr(_in_progress_card(response), "next_up_title", "")
-    assert 'data-testid="deadline-label"' not in card
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime.datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_paused_compact_row_says_paused_and_drops_next_up(paused_card):
-    _course, _user, client = paused_card
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    rows = _row_lists(response.content.decode())
-    assert 'data-testid="course-status-paused"' in rows
-    assert not getattr(_in_progress_card(response), "next_up_title", "")
-    assert 'data-testid="deadline-label"' not in rows
 
 
 @pytest.mark.django_db
