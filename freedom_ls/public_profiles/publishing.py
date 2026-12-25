@@ -1,4 +1,4 @@
-"""Switching a public profile on and off."""
+"""Switching a public profile on and off, and changing its link."""
 
 from django.db import IntegrityError, transaction
 
@@ -64,6 +64,16 @@ def switch_on(profile: PublicProfile, handle: str, text: str) -> bool:
         PublicProfileConsent.objects.create(profile=locked, text=text)
         locked.is_on = True
         locked.save(update_fields=["is_on", "updated_at"])
+    return True
+
+
+def change_handle(profile: PublicProfile, handle: str) -> bool:
+    """False, with nothing written, when the page is off."""
+    with transaction.atomic():
+        locked = _locked(profile)
+        if not locked.is_on:
+            return False
+        _make_current(locked, handle)
     return True
 
 

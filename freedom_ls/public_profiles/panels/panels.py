@@ -14,6 +14,7 @@ from .actions import (
     ABOUT_CHANGED,
     CHANGE_OWN_PUBLIC_PROFILE,
     PUBLICATION_CHANGED,
+    ChangeLinkAction,
     EditAboutAction,
     SwitchOffAction,
     SwitchOnAction,
@@ -30,7 +31,7 @@ class LinkAndVisibilityPanel(Panel):
     template_name = "public_profiles/panels/link_and_visibility.html"
 
     def get_actions(self) -> list[PanelAction]:
-        return [SwitchOnAction(), SwitchOffAction()]
+        return [SwitchOnAction(), SwitchOffAction(), ChangeLinkAction()]
 
     def get_context_data(self) -> dict[str, object]:
         profile = cast(PublicProfile, self.instance)

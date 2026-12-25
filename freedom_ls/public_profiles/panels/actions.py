@@ -22,6 +22,7 @@ from django.urls import reverse
 from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.forms import (
     AboutForm,
+    HandleForm,
     SwitchOnForm,
     handle_unavailable_error,
 )
@@ -29,6 +30,7 @@ from freedom_ls.public_profiles.handles import suggest_handle
 from freedom_ls.public_profiles.models import PublicProfile
 from freedom_ls.public_profiles.publishing import (
     HandleTakenError,
+    change_handle,
     consent_text,
     switch_off,
     switch_on,
@@ -81,6 +83,15 @@ class _HandleAction(FormPanelAction):
 
     capability = CHANGE_OWN_PUBLIC_PROFILE
 
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        profile = _profile_of(ctx)
+        return {
+            "data": ctx.request.POST if ctx.request.method == "POST" else None,
+            "profile": profile,
+            "address": _address(ctx),
+            "initial": {"handle": suggest_handle(profile)},
+        }
+
     def handle_taken_response(
         self, ctx: PanelContext, form: forms.BaseForm
     ) -> HttpResponse:
@@ -104,14 +115,7 @@ class SwitchOnAction(_HandleAction):
         return not profile.is_on and bool(profile.public_name)
 
     def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
-        profile = _profile_of(ctx)
-        return {
-            "data": ctx.request.POST if ctx.request.method == "POST" else None,
-            "profile": profile,
-            "address": _address(ctx),
-            "consent_text": _consent_text(ctx),
-            "initial": {"handle": suggest_handle(profile)},
-        }
+        return {**super().get_form_kwargs(ctx), "consent_text": _consent_text(ctx)}
 
     def get_after_fields_context(
         self, ctx: PanelContext, form: forms.BaseForm
@@ -156,6 +160,41 @@ class SwitchOnAction(_HandleAction):
             return self.handle_taken_response(ctx, form)
         if not switched:
             return self._refuse_already_on(ctx)
+        return changed_response(self.get_success_events(profile))
+
+
+class ChangeLinkAction(_HandleAction):
+    label = "Change link"
+    action_name = "change_link"
+    variant = "secondary"
+    form_title = "Change link"
+    form_class = HandleForm
+    success_events = (PUBLICATION_CHANGED,)
+    template_name = "public_profiles/modal/change_link.html"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return _profile_of(ctx).is_on
+
+    def _refuse_off(self, ctx: PanelContext) -> HttpResponse:
+        return refusal_response(
+            ctx, title="Your page is off", message="Nothing was changed."
+        )
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        # Before validation: a stale tab is told the page is off, whatever it
+        # typed.
+        if not _profile_of(ctx).is_on:
+            return self._refuse_off(ctx)
+        return super().handle_submit(ctx)
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        profile = _profile_of(ctx)
+        try:
+            changed = change_handle(profile, form.cleaned_data["handle"])
+        except HandleTakenError:
+            return self.handle_taken_response(ctx, form)
+        if not changed:
+            return self._refuse_off(ctx)
         return changed_response(self.get_success_events(profile))
 
 

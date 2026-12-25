@@ -13,6 +13,7 @@ from freedom_ls.public_profiles.models import (
 )
 from freedom_ls.public_profiles.publishing import (
     HandleTakenError,
+    change_handle,
     consent_text,
     switch_off,
     switch_on,
@@ -88,3 +89,24 @@ def test_switching_on_a_page_that_is_on_writes_nothing(mock_site_context):
     assert not switched
     assert _current_handles(profile) == ["ada"]
     assert profile.consents.count() == 1
+
+
+def test_changing_the_handle_holds_on_to_the_old_one(mock_site_context):
+    profile = PublicProfileFactory()
+    switch_on(profile, "ada", "text")
+
+    changed = change_handle(profile, "countess")
+
+    assert changed
+    assert _current_handles(profile) == ["countess"]
+    assert profile.handles.filter(handle="ada", is_current=False).exists()
+
+
+def test_the_handle_of_a_page_that_is_off_is_not_changed(mock_site_context):
+    held = ProfileHandleFactory(handle="ada")
+
+    changed = change_handle(held.profile, "countess")
+
+    assert not changed
+    assert _current_handles(held.profile) == ["ada"]
+    assert held.profile.handles.count() == 1

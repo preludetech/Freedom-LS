@@ -65,6 +65,7 @@ def test_a_page_that_is_off_offers_switching_on_and_shows_no_link(signed_in, cli
     assert _link_values(panel) == []
     assert _triggers(panel, "switch_on")
     assert not _triggers(panel, "switch_off")
+    assert not _triggers(panel, "change_link")
 
 
 def test_a_page_that_is_on_shows_its_full_link(signed_in, client):
@@ -76,6 +77,7 @@ def test_a_page_that_is_on_shows_its_full_link(signed_in, client):
     assert _state(panel) == "success"
     assert _link_values(panel) == [f"http://testserver{path}"]
     assert _triggers(panel, "switch_off")
+    assert _triggers(panel, "change_link")
     assert not _triggers(panel, "switch_on")
 
 

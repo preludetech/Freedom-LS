@@ -251,3 +251,92 @@ def test_switching_off_takes_the_page_down_at_once_and_queues_a_message(signed_i
     assert [message.level for message in queued] == [messages.SUCCESS]
     assert not PublicProfile.objects.get(user=user).is_on
     assert client.get(page).status_code == 404
+
+
+def _change_link(client: Client, handle: str):
+    return client.post(_action_url("change_link"), {"handle": handle}, headers=HTMX)
+
+
+def _page(handle: str) -> str:
+    return reverse("public_profiles:profile", kwargs={"handle": handle})
+
+
+def _current_handle(user: User) -> str:
+    return PublicProfile.objects.get(user=user).handles.get(is_current=True).handle
+
+
+def test_the_change_link_dialog_opens_with_the_current_handle(signed_in):
+    client, _ = signed_in
+    _switch_on(client, "ada")
+
+    dialog = _dialog(client.get(_action_url("change_link"), headers=HTMX).content)
+
+    assert _value(dialog, "handle") == "ada"
+    assert dialog.xpath(".//input[@name='handle'][@autofocus]")
+
+
+def test_changing_the_link_moves_the_page_to_the_new_address(signed_in):
+    client, _ = signed_in
+    _switch_on(client, "ada")
+
+    response = _change_link(client, "Countess")
+
+    assert response.status_code == 204
+    assert PUBLICATION_CHANGED in response["HX-Trigger"]
+    assert client.get(_page("ada")).status_code == 404
+    assert client.get(_page("countess")).status_code == 200
+
+
+def test_a_replaced_handle_stays_refused_to_another_learner(signed_in):
+    client, _ = signed_in
+    _switch_on(client, "ada")
+    _change_link(client, "countess")
+    other = signed_in_learner(client)
+    client.get(section_url())
+
+    response = _switch_on(client, "ada")
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_unavailable")
+    assert not PublicProfile.objects.get(user=other).is_on
+
+
+def test_a_badly_formed_new_handle_is_refused_and_keeps_what_was_typed(signed_in):
+    client, user = signed_in
+    _switch_on(client, "ada")
+
+    response = _change_link(client, "tm")
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_format")
+    assert _value(_dialog(response.content), "handle") == "tm"
+    assert _current_handle(user) == "ada"
+
+
+def test_a_new_handle_taken_between_the_check_and_the_save_is_a_field_error(
+    signed_in, monkeypatch
+):
+    client, user = signed_in
+    _switch_on(client, "ada")
+    other = ProfileHandleFactory()
+    monkeypatch.setattr(
+        "freedom_ls.public_profiles.forms.is_available", lambda profile, handle: True
+    )
+
+    response = _change_link(client, other.handle)
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_unavailable")
+    assert _current_handle(user) == "ada"
+
+
+def test_a_link_change_on_a_page_that_is_off_is_refused(signed_in):
+    client, user = signed_in
+    _switch_on(client, "ada")
+    client.post(_action_url("switch_off"), headers=HTMX)
+
+    response = _change_link(client, "countess")
+
+    assert response.status_code == 422
+    assert not _dialog(response.content).xpath(".//input[@name='handle']")
+    assert _current_handle(user) == "ada"
