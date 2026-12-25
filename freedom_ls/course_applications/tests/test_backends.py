@@ -437,7 +437,6 @@ def _row_controls(rendered: str) -> list[str]:
 
 
 def _row_buttons(rendered: str) -> list[lxml.html.HtmlElement]:
-    """The buttons inside the rows."""
     return list(lxml.html.fromstring(rendered).xpath("//li//button"))
 
 
