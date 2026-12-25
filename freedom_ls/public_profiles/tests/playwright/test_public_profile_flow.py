@@ -1,5 +1,5 @@
-"""Browser flow for the public profile section: a learner adds a job they still
-hold."""
+"""Browser flow for the public profile: a learner fills in their page, switches
+it on, a visitor opens the link, and the learner switches it off."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 from typing import cast
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.sites.models import Site
@@ -16,9 +16,17 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.conftest import reverse_url
 from freedom_ls.learner_management.factories import LearnerFactory
-from freedom_ls.public_profiles.factories import SitePublicProfileConfigFactory
+from freedom_ls.public_profiles.factories import (
+    CityFactory,
+    SitePublicProfileConfigFactory,
+)
 from freedom_ls.tests.playwright_fixtures import sign_in
-from freedom_ls.tests.playwright_helpers import no_console_errors
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_canvas_holds_only_boxes,
+    assert_no_horizontal_overflow,
+    no_console_errors,
+)
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -28,15 +36,96 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 @pytest.fixture
 def learner(live_server_site: Site, mock_site_context: Site) -> User:
     SitePublicProfileConfigFactory(enabled=True)
+    CityFactory(name="Stellenbosch", region="Western Cape")
+    CityFactory(name="Stellenrus", region="Free State")
     user = cast(User, UserFactory(first_name="Ada", last_name="Lovelace"))
     LearnerFactory(user=user)
     return user
 
 
-def test_a_learner_adds_a_job_they_still_hold(
-    page: Page, live_server: LiveServer, learner: User
+def _fill_about(page: Page) -> None:
+    form = page.locator("#public-profile-about-form")
+    form.get_by_label("Blurb").fill("I map water points.")
+    form.get_by_label("Open to work").check()
+    page.locator("#public-profile-about-form-submit").click()
+    expect(page.get_by_text("About saved.")).to_be_visible()
+
+
+def _fill_place(page: Page) -> None:
+    page.get_by_role("link", name="Edit", exact=True).click()
+    dialog = page.locator("#app-modal")
+    old_search = dialog.get_by_role("combobox", name="City").element_handle()
+    dialog.get_by_label("Country").select_option(label="South Africa")
+    # Changing the country redraws the fields, and typing into the old search
+    # box would be lost.
+    old_search.wait_for_element_state("hidden")
+    dialog.get_by_role("combobox", name="City").press_sequentially("Stellen")
+    dialog.get_by_role("listbox").get_by_role(
+        "option", name="Stellenbosch, Western Cape"
+    ).click()
+    dialog.get_by_label("Willing to move").check()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog, "the place dialog stayed open").to_be_hidden()
+    expect(
+        page.get_by_role("definition").filter(has_text="Stellenbosch, Western Cape")
+    ).to_be_visible()
+
+
+def _add_current_job(page: Page) -> None:
+    page.get_by_role("link", name="Add work experience").click()
+    dialog = page.locator("#app-modal")
+    dialog.get_by_label("Job title").fill("Survey assistant")
+    dialog.get_by_label("Organisation name").fill("Karoo Mapping")
+    dialog.get_by_label("Start date month").select_option(label="March")
+    dialog.get_by_label("Start date year").select_option("2024")
+    end_month = dialog.get_by_label("End date month")
+    end_year = dialog.get_by_label("End date year")
+    end_month.select_option(label="February")
+    end_year.select_option("2025")
+
+    dialog.get_by_label("I work here now").check()
+
+    for select in (end_month, end_year):
+        expect(select, "ticked box left the end date usable").to_be_disabled()
+        expect(select, "ticked box left the end date filled").to_have_value("")
+    dialog.get_by_role("button", name="Add", exact=True).click()
+
+    expect(dialog, "the dialog stayed open after the save").to_be_hidden()
+    expect(page.get_by_text(re.compile("Mar 2024 to now"))).to_be_visible()
+
+
+def _fill_links(page: Page) -> None:
+    page.locator("#public-profile-links-form").get_by_label("LinkedIn").fill(
+        "linkedin.com/in/ada"
+    )
+    page.locator("#public-profile-links-form-submit").click()
+    expect(page.get_by_text("Links saved.")).to_be_visible()
+
+
+def _switch_on(page: Page) -> str:
+    """Switch the page on and return its link."""
+    page.get_by_role("link", name="Switch on").click()
+    dialog = page.locator("#app-modal")
+    dialog.get_by_label("Your link").fill("ada-lovelace")
+    dialog.get_by_role("button", name="Switch on").click()
+    expect(dialog, "the switch on dialog stayed open").to_be_hidden()
+    link = page.get_by_label("Link to your page")
+    expect(link).to_have_value(re.compile("/p/ada-lovelace/$"))
+    return link.input_value()
+
+
+def _assert_fits_every_viewport(page: Page) -> None:
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        assert_no_horizontal_overflow(page)
+
+
+def test_a_learner_publishes_their_profile_and_takes_it_down(
+    page: Page, browser: Browser, live_server: LiveServer, learner: User
 ) -> None:
     sign_in(page, live_server, learner)
+    visitor_context = browser.new_context()
+    visitor = visitor_context.new_page()
     with no_console_errors(page):
         page.goto(
             reverse_url(
@@ -45,23 +134,40 @@ def test_a_learner_adds_a_job_they_still_hold(
                 kwargs={"path_string": "public-profile"},
             )
         )
-        page.get_by_role("link", name="Add work experience").click()
-        dialog = page.locator("#app-modal")
-        dialog.get_by_label("Job title").fill("Survey assistant")
-        dialog.get_by_label("Organisation name").fill("Karoo Mapping")
-        dialog.get_by_label("Start date month").select_option(label="March")
-        dialog.get_by_label("Start date year").select_option("2024")
-        end_month = dialog.get_by_label("End date month")
-        end_year = dialog.get_by_label("End date year")
-        end_month.select_option(label="February")
-        end_year.select_option("2025")
+        _fill_about(page)
+        _fill_place(page)
+        _add_current_job(page)
+        _fill_links(page)
+        link = _switch_on(page)
 
-        dialog.get_by_label("I work here now").check()
+        assert_canvas_holds_only_boxes(page)
+        _assert_fits_every_viewport(page)
 
-        for select in (end_month, end_year):
-            expect(select, "ticked box left the end date usable").to_be_disabled()
-            expect(select, "ticked box left the end date filled").to_have_value("")
-        dialog.get_by_role("button", name="Add", exact=True).click()
+    with no_console_errors(visitor):
+        visitor.goto(link)
 
-        expect(dialog, "the dialog stayed open after the save").to_be_hidden()
-        expect(page.get_by_text(re.compile("Mar 2024 to now"))).to_be_visible()
+        for test_id, text in (
+            ("public-profile-name", "Ada Lovelace"),
+            ("public-profile-open-to-work", "Open to work"),
+            ("public-profile-place", "Stellenbosch, Western Cape, South Africa"),
+            ("public-profile-willing-to-move", "Willing to move"),
+            ("public-profile-blurb", "I map water points."),
+            ("public-profile-work-experience", "Survey assistant"),
+        ):
+            expect(visitor.get_by_test_id(test_id)).to_contain_text(text)
+        expect(
+            visitor.get_by_test_id("public-profile-links").get_by_role(
+                "link", name="LinkedIn"
+            )
+        ).to_have_attribute("href", "https://linkedin.com/in/ada")
+        _assert_fits_every_viewport(visitor)
+
+    with no_console_errors(page):
+        page.get_by_role("button", name="Switch off").click()
+        expect(page.get_by_label("Link to your page")).to_have_count(0)
+
+    response = visitor.reload()
+
+    assert response is not None
+    assert response.status == 404
+    visitor_context.close()
