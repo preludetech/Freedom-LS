@@ -112,7 +112,7 @@ def _remote(pools: _Pools, addresses: dict[str, str]) -> Iterator[None]:
 
 
 @pytest.mark.django_db
-def test_clone_branch_gives_the_files_and_commit_of_the_branch(
+def test_clone_branch_checks_out_the_files_and_commit_of_the_branch(
     local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
 ) -> None:
     # Arrange
@@ -128,6 +128,10 @@ def test_clone_branch_gives_the_files_and_commit_of_the_branch(
     assert (clone.path / "topic.md").read_text() == (
         source_dir / "topic.md"
     ).read_text()
+    status = porcelain.status(str(clone.path))
+    with Repo(str(clone.path)) as repo:
+        assert repo.head().decode("ascii") == clone.commit
+    assert not any([*status.staged.values(), status.unstaged, status.untracked])
 
 
 def test_secret_token_hides_its_value_in_repr_and_str() -> None:
@@ -470,7 +474,7 @@ def _add_branch_and_tag(source: Path) -> None:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", ["v1", "no-such-branch"])
-def test_a_tag_or_unknown_name_fails_naming_the_branch(
+def test_a_tag_or_unknown_name_downloads_nothing_and_names_the_branch(
     local_content_repo: tuple[ContentRepo, Path],
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
@@ -480,7 +484,10 @@ def test_a_tag_or_unknown_name_fails_naming_the_branch(
     content_repo, source = local_content_repo
     _add_branch_and_tag(source)
     # Act
-    with sentry_events() as events:
+    with (
+        sentry_events() as events,
+        mock.patch.object(DiskObjectStore, "add_pack_data", autospec=True) as add_pack,
+    ):
         with pytest.raises(CloneError) as raised:
             clone_branch(
                 content_repo.clone_url, name, SecretToken(TOKEN), tmp_path / "clone"
@@ -488,6 +495,7 @@ def test_a_tag_or_unknown_name_fails_naming_the_branch(
         _assert_token_nowhere(events, caplog, raised.value)
     # Assert
     assert str(raised.value) == NO_SUCH_BRANCH.format(branch=name)
+    add_pack.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -531,39 +539,6 @@ def test_only_the_chosen_branch_is_downloaded(
     with Repo(str(clone.path)) as repo:
         assert ObjectID(clone.commit.encode("ascii")) in repo.object_store
         assert other_commit not in repo.object_store
-
-
-@pytest.mark.django_db
-def test_an_unknown_branch_downloads_nothing(
-    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    # Act
-    with (
-        mock.patch.object(DiskObjectStore, "add_pack_data", autospec=True) as add_pack,
-        pytest.raises(CloneError),
-    ):
-        clone_branch(content_repo.clone_url, "no-such-branch", None, tmp_path / "clone")
-    # Assert
-    add_pack.assert_not_called()
-
-
-@pytest.mark.django_db
-def test_the_clone_has_the_branch_checked_out_with_no_changes(
-    local_content_repo: tuple[ContentRepo, Path], tmp_path: Path
-) -> None:
-    # Arrange
-    content_repo, _ = local_content_repo
-    # Act
-    clone = clone_branch(
-        content_repo.clone_url, content_repo.default_branch, None, tmp_path / "clone"
-    )
-    # Assert
-    status = porcelain.status(str(clone.path))
-    with Repo(str(clone.path)) as repo:
-        assert repo.head().decode("ascii") == clone.commit
-    assert not any([*status.staged.values(), status.unstaged, status.untracked])
 
 
 def _commit_link(source: Path, name: str, target: str) -> None:

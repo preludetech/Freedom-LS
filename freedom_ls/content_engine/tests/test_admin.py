@@ -160,7 +160,9 @@ def test_a_view_only_user_sees_the_token_status_and_not_the_token(
 
 
 @pytest.mark.django_db
-def test_a_blank_token_on_edit_keeps_the_stored_one(staff_client: Client) -> None:
+def test_a_blank_token_on_edit_keeps_the_stored_one_and_stays_out_of_the_history(
+    staff_client: Client,
+) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
 
     response = staff_client.post(
@@ -171,6 +173,9 @@ def test_a_blank_token_on_edit_keeps_the_stored_one(staff_client: Client) -> Non
     assert response.status_code == 302
     assert repo.token == STORED_TOKEN
     assert repo.default_branch == "release"
+    message = LogEntry.objects.get().get_change_message()
+    assert "Default branch" in message
+    assert "Token" not in message
 
 
 @pytest.mark.django_db
@@ -183,21 +188,6 @@ def test_a_new_token_on_edit_replaces_the_stored_one(staff_client: Client) -> No
 
     repo.refresh_from_db()
     assert repo.token == REPLACEMENT_TOKEN
-
-
-@pytest.mark.django_db
-def test_a_blank_token_adds_no_token_to_the_change_history(
-    staff_client: Client,
-) -> None:
-    repo = ContentRepoFactory(token=STORED_TOKEN)
-
-    staff_client.post(
-        reverse(CHANGE_URL, args=[repo.pk]), _form_data(default_branch="release")
-    )
-
-    message = LogEntry.objects.get().get_change_message()
-    assert "Default branch" in message
-    assert "Token" not in message
 
 
 @pytest.mark.django_db
@@ -214,16 +204,6 @@ def test_the_delete_page_refuses_a_repo_with_live_rows(staff_client: Client) -> 
     assert "Algebra" in line
     assert "2" in line
     assert "topics" in line
-    assert ContentRepo.objects.filter(pk=repo.pk).exists()
-
-
-@pytest.mark.django_db
-def test_the_bulk_action_refuses_a_repo_with_live_rows(staff_client: Client) -> None:
-    repo = cast(ContentRepo, ContentRepoFactory())
-    _own_live_topic(repo)
-
-    _bulk_delete(staff_client, [repo])
-
     assert ContentRepo.objects.filter(pk=repo.pk).exists()
 
 

@@ -4,6 +4,7 @@ from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.content_engine.factories import (
@@ -140,22 +141,34 @@ def test_repo_text_forms_do_not_contain_the_token(site: Site, mock_site_context)
     assert SECRET not in f"{repo} {repo!r}"
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("model", RETIRABLE_MODELS, ids=lambda model: model.__name__)
-def test_ownership_accepts_every_retirable_model(
-    site: Site, mock_site_context, model: type
-):
+def _ownership_refusal(content_repo: ContentRepo, model: type[Model]) -> str | None:
+    """Why a row of `model` cannot be owned by the repo, or None once it is."""
     ownership = ContentOwnershipFactory.build(
-        content_repo=ContentRepoFactory(),
+        content_repo=content_repo,
         content_type=DjangoContentType.objects.get_for_model(model),
         object_id="10000000-0000-0000-0000-000000000001",
         content_object=None,
     )
+    try:
+        ownership.full_clean()
+        ownership.save()
+    except ValidationError as error:
+        return f"{model.__name__}: {error.messages}"
+    return None
 
-    ownership.full_clean()
-    ownership.save()
 
-    assert ContentOwnership._base_manager.filter(pk=ownership.pk).exists()
+@pytest.mark.django_db
+def test_ownership_accepts_every_retirable_model(site: Site, mock_site_context):
+    content_repo = ContentRepoFactory()
+
+    refused = [
+        refusal
+        for model in RETIRABLE_MODELS
+        if (refusal := _ownership_refusal(content_repo, model))
+    ]
+
+    assert refused == []
+    assert ContentOwnership._base_manager.count() == len(RETIRABLE_MODELS)
 
 
 @pytest.mark.django_db

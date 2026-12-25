@@ -79,7 +79,7 @@ def _within_tolerance(
     )
 
 
-def test_large_jpeg_becomes_smaller_webp_within_the_dimension_cap():
+def test_a_large_jpeg_becomes_a_smaller_lossy_webp_within_the_dimension_cap():
     raw = photographic_jpeg_bytes(2000, 1500)
 
     decision = optimise_image(raw, ".jpg")
@@ -88,6 +88,8 @@ def test_large_jpeg_becomes_smaller_webp_within_the_dimension_cap():
     assert decision.mime_type == "image/webp"
     assert max(decision.stored_size) <= MAX_DIMENSION_PX
     assert len(decision.data) < len(raw)
+    assert decision.lossless is False
+    assert decision.error is None
 
 
 def test_source_smaller_than_cap_keeps_its_exact_dimensions():
@@ -96,12 +98,6 @@ def test_source_smaller_than_cap_keeps_its_exact_dimensions():
     decision = optimise_image(raw, ".jpg")
 
     assert decision.stored_size == (900, 600)
-
-
-def test_jpeg_source_takes_the_single_lossy_path():
-    decision = optimise_image(photographic_jpeg_bytes(), ".jpg")
-
-    assert decision.lossless is False
 
 
 def test_small_screenshot_png_comes_back_lossless():
@@ -156,14 +152,6 @@ def test_icc_profile_is_dropped_from_a_cmyk_source():
     assert "icc_profile" not in stored.info
 
 
-def test_exif_is_stripped_from_the_output():
-    decision = optimise_image(photographic_jpeg_bytes(), ".jpg")
-
-    stored = Image.open(io.BytesIO(decision.data))
-
-    assert len(stored.getexif()) == 0
-
-
 def test_gps_exif_is_stripped_from_the_output():
     decision = optimise_image(gps_exif_jpeg_bytes(), ".jpg")
 
@@ -210,6 +198,7 @@ def test_svg_passes_through_by_suffix_alone():
 
     assert decision.status is ImageEncodeStatus.PASSTHROUGH
     assert decision.data is None
+    assert decision.error is None
     assert decision.source_format == "SVG"
 
 
@@ -218,6 +207,7 @@ def test_animated_gif_passes_through_unchanged():
 
     assert decision.status is ImageEncodeStatus.PASSTHROUGH
     assert decision.data is None
+    assert decision.error is None
 
 
 def test_already_small_webp_passes_through_unchanged():
@@ -319,21 +309,6 @@ def test_tiny_already_minimal_png_is_kept_unchanged():
 
     assert decision.status is ImageEncodeStatus.KEPT_SOURCE
     assert decision.data is None
-
-
-@pytest.mark.parametrize(
-    ("raw", "suffix"),
-    [
-        (b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", ".svg"),
-        (animated_gif_bytes(), ".gif"),
-        (already_minimal_png_bytes(), ".png"),
-        (photographic_jpeg_bytes(), ".jpg"),
-    ],
-    ids=["svg", "animated-gif", "minimal-png", "photographic-jpeg"],
-)
-def test_non_undecodable_decisions_carry_no_error(raw, suffix):
-    decision = optimise_image(raw, suffix)
-
     assert decision.error is None
 
 

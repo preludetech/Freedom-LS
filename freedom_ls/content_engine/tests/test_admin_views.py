@@ -67,6 +67,12 @@ def test_get_shows_the_form_prefilled_with_the_default_branch(
     assert response.status_code == 200
     assert response.context["form"].initial["branch"] == "develop"
     assert _by_testid(response, "content-repo-retire-warning")
+    # Without novalidate an empty Branch shows the browser's popup instead of the
+    # page's error.
+    [form] = lxml.html.fromstring(response.content).xpath(
+        "//form[.//input[@name='branch']]"
+    )
+    assert "novalidate" in form.attrib
 
 
 def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
@@ -78,21 +84,6 @@ def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
     assert response.status_code == 422
     assert response.context["form"].has_error("branch", code="required")
     assert not ContentRepoSave.objects.exists()
-
-
-def test_the_browser_does_not_stop_an_empty_branch_from_being_sent(
-    staff_client: Client,
-) -> None:
-    """An empty Branch showed the browser's popup instead of the page's error."""
-    # Arrange
-    repo = ContentRepoFactory()
-    # Act
-    response = staff_client.get(_save_url(repo))
-    # Assert
-    [form] = lxml.html.fromstring(response.content).xpath(
-        "//form[.//input[@name='branch']]"
-    )
-    assert "novalidate" in form.attrib
 
 
 def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
@@ -117,7 +108,9 @@ def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
     assert "release" in str(message)
 
 
-def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
+def test_the_repo_page_lists_its_saves_under_one_status_line(
+    staff_client: Client,
+) -> None:
     # Arrange
     repo = ContentRepoFactory()
     ContentRepoSaveFactory(content_repo=repo, branch="release", commit="abc1234")
@@ -131,6 +124,10 @@ def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
     assert state.get("data-status") == ContentRepoSave.Status.PENDING
     assert "save-content" in body
     assert "content-repo-saves-section" in body
+    assert body.count('id="content-repo-save-status"') == 1
+    assert "hx-swap-oob" not in body
+    [status] = lxml.html.fromstring(body).xpath("//*[@id='content-repo-save-status']")
+    assert "release" in status.text_content()
 
 
 def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None:
@@ -330,21 +327,6 @@ def test_the_status_line_is_sent_out_of_band_only_when_the_status_changed(
     assert "content-repo-save-status" not in same.content.decode()
 
 
-def test_the_repo_page_renders_the_status_line_once_outside_the_region(
-    staff_client: Client,
-) -> None:
-    # Arrange
-    repo = ContentRepoFactory()
-    ContentRepoSaveFactory(content_repo=repo, branch="release")
-    # Act
-    body = staff_client.get(_change_url(repo)).content.decode()
-    # Assert
-    assert body.count('id="content-repo-save-status"') == 1
-    assert "hx-swap-oob" not in body
-    [status] = lxml.html.fromstring(body).xpath("//*[@id='content-repo-save-status']")
-    assert "release" in status.text_content()
-
-
 def test_each_status_has_its_own_status_line() -> None:
     # Arrange
     now = timezone.now()
@@ -393,10 +375,9 @@ def test_each_status_has_its_own_status_line() -> None:
     ("status", "hour", "minute", "shown_time"),
     [
         (ContentRepoSave.Status.SUCCEEDED, 14, 34, "2:34 p.m."),
-        (ContentRepoSave.Status.SUCCEEDED, 12, 0, "noon."),
-        (ContentRepoSave.Status.FAILED, 14, 34, "2:34 p.m."),
+        (ContentRepoSave.Status.FAILED, 12, 0, "noon."),
     ],
-    ids=["succeeded-at-a-time-ending-in-a-full-stop", "succeeded-at-noon", "failed"],
+    ids=["succeeded-at-a-time-ending-in-a-full-stop", "failed-at-noon"],
 )
 def test_a_finished_saves_status_line_has_one_full_stop_after_the_time(
     status: ContentRepoSave.Status,

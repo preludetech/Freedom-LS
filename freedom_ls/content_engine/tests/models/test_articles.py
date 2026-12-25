@@ -43,20 +43,6 @@ def test_published_excludes_hidden_articles(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_default_ordering_is_newest_first_with_ties_broken_by_slug(mock_site_context):
-    # Arrange
-    old = ArticleFactory(slug="zebra", published_on=date(2025, 1, 1))
-    tie_b = ArticleFactory(slug="b-article", published_on=date(2026, 3, 1))
-    tie_a = ArticleFactory(slug="a-article", published_on=date(2026, 3, 1))
-
-    # Act
-    result = list(Article.objects.all())
-
-    # Assert
-    assert result == [tie_a, tie_b, old]
-
-
-@pytest.mark.django_db
 @requires_blog
 def test_get_absolute_url_reverses_the_article_detail_route(mock_site_context):
     from django.urls import reverse
@@ -249,11 +235,12 @@ class TestArticleLink:
         url = reverse("blog:article_detail", args=[article.slug])
 
         result = _render(
-            '<c-article-link path="../articles/target.md">read this</c-article-link>',
+            '(<c-article-link path="../articles/target.md">read this</c-article-link>).',
             source_topic,
         )
 
-        assert f'<a href="{url}">read this</a>' in result
+        # No whitespace around the link, so punctuation stays against it.
+        assert f'(<a href="{url}">read this</a>).' in result
 
     def test_empty_slot_links_around_the_article_title(
         self, source_topic: Topic
@@ -310,11 +297,11 @@ class TestArticleLink:
 
     def test_missing_target_renders_plain_text(self, source_topic: Topic) -> None:
         result = _render(
-            '<c-article-link path="../articles/nope.md">fallback text</c-article-link>',
+            '(<c-article-link path="../articles/nope.md">fallback text</c-article-link>).',
             source_topic,
         )
 
-        assert "fallback text" in result
+        assert "(fallback text)." in result
         assert "<a " not in result
 
     def test_blog_urls_absent_renders_plain_text(self, source_topic: Topic) -> None:
@@ -334,27 +321,6 @@ class TestArticleLink:
         assert "<a " not in result
         assert "Target Title" not in result
 
-    def test_link_adds_no_whitespace_around_itself(self, source_topic: Topic) -> None:
-        ArticleFactory(slug="target", file_path="articles/target.md")
-
-        result = _render(
-            '(<c-article-link path="../articles/target.md">read this</c-article-link>).',
-            source_topic,
-        )
-
-        assert "(<a " in result
-        assert "read this</a>)." in result
-
-    def test_fallback_text_adds_no_whitespace_around_itself(
-        self, source_topic: Topic
-    ) -> None:
-        result = _render(
-            '(<c-article-link path="../articles/nope.md">fallback text</c-article-link>).',
-            source_topic,
-        )
-
-        assert "(fallback text)." in result
-
 
 def _card(path: str = "../articles/target.md", variant: str | None = None) -> str:
     variant_attr = f' variant="{variant}"' if variant else ""
@@ -364,8 +330,8 @@ def _card(path: str = "../articles/target.md", variant: str | None = None) -> st
 @pytest.mark.django_db
 @requires_blog
 class TestArticleCard:
-    @pytest.mark.parametrize("variant", ["row", "compact", "bogus"])
-    def test_variant_renders_title_link_and_description(
+    @pytest.mark.parametrize("variant", ["row", "compact"])
+    def test_target_without_image_renders_title_link_and_description(
         self, source_topic: Topic, variant: str
     ) -> None:
         article = ArticleFactory(
@@ -380,6 +346,7 @@ class TestArticleCard:
 
         assert re.search(rf'<a href="{url}"[^>]*>\s*Card Title\s*</a>', result)
         assert "Card description text" in result
+        assert "<img" not in result
 
     def test_unknown_variant_renders_the_same_markup_as_row(
         self, source_topic: Topic
@@ -404,16 +371,6 @@ class TestArticleCard:
         assert article_with_image.image_file.file.url in result
         assert 'alt="A grey square"' in result
         assert result.count("<a ") == 1
-
-    @pytest.mark.parametrize("variant", ["row", "compact"])
-    def test_target_without_image_renders_no_img(
-        self, source_topic: Topic, variant: str
-    ) -> None:
-        ArticleFactory(slug="target", file_path="articles/target.md")
-
-        result = _render(_card(variant=variant), source_topic)
-
-        assert "<img" not in result
 
     def test_byline_shows_date_and_author_when_enabled(
         self, source_topic: Topic

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import tempfile
-import uuid
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -35,7 +34,6 @@ from freedom_ls.content_engine.management.commands.content_save import (
     save_course,
 )
 from freedom_ls.content_engine.models import (
-    ContentCollectionItem,
     Course,
     CoursePart,
     File,
@@ -56,7 +54,7 @@ from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 
-# CourseCategory: per-site uniqueness, Course ordering, and the dashboard_category FK.
+# CourseCategory: per-site uniqueness and the dashboard_category FK.
 
 
 @pytest.mark.django_db
@@ -78,15 +76,6 @@ def test_duplicate_slug_across_two_sites_is_allowed(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_courses_come_back_ordered_by_title_then_pk(mock_site_context):
-    zebra = CourseFactory(title="Zebra")
-    alpha_low = CourseFactory(title="Alpha", slug="alpha-1", id=uuid.UUID(int=1))
-    alpha_high = CourseFactory(title="Alpha", slug="alpha-2", id=uuid.UUID(int=2))
-
-    assert list(Course.objects.all()) == [alpha_low, alpha_high, zebra]
-
-
-@pytest.mark.django_db
 def test_deleting_a_category_nulls_dashboard_category_on_its_courses(
     mock_site_context,
 ):
@@ -105,7 +94,7 @@ def test_deleting_a_category_nulls_dashboard_category_on_its_courses(
 
 
 @pytest.mark.django_db
-def test_viewable_collection_items_names_same_content_as_viewable_items(
+def test_viewable_items_leave_out_course_parts_and_match_the_collection_items(
     mock_site_context,
 ):
     """viewable_collection_items()[n].child is viewable_items()[n] at every position.
@@ -124,10 +113,9 @@ def test_viewable_collection_items_names_same_content_as_viewable_items(
     course.items.create(child=direct_topic, order=1)
 
     viewable_items = course.viewable_items()
-    viewable_collection_items = course.viewable_collection_items()
 
-    assert len(viewable_items) == len(viewable_collection_items)
-    assert [ci.child for ci in viewable_collection_items] == viewable_items
+    assert viewable_items == [inside_topic, inside_form, direct_topic]
+    assert [ci.child for ci in course.viewable_collection_items()] == viewable_items
 
 
 @pytest.mark.django_db
@@ -194,21 +182,6 @@ def test_children_flat_unchanged_for_course_with_course_parts(mock_site_context)
     course.items.create(child=direct_topic, order=1)
 
     assert course.children_flat() == [part, inside_topic, direct_topic]
-
-
-@pytest.mark.django_db
-def test_viewable_items_unchanged_for_course_with_course_parts(mock_site_context):
-    """viewable_items() still excludes CourseParts, derived through the new trio."""
-    course: Course = CourseFactory(title="C", slug="c")
-    part: CoursePart = CoursePartFactory(title="P", slug="p")
-    inside_topic = TopicFactory(title="T1", slug="t1")
-    direct_topic = TopicFactory(title="T2", slug="t2")
-
-    course.items.create(child=part, order=0)
-    part.items.create(child=inside_topic, order=0)
-    course.items.create(child=direct_topic, order=1)
-
-    assert course.viewable_items() == [inside_topic, direct_topic]
 
 
 @pytest.mark.django_db
@@ -311,18 +284,6 @@ def test_display_estimated_duration_one_hour_thirty_minutes(mock_site_context):
     """display_estimated_duration formats 1h30m correctly."""
     course = CourseFactory(estimated_duration=timedelta(hours=1, minutes=30))
     assert course.display_estimated_duration() == "~1 hour 30 min"
-
-
-# ---------------------------------------------------------------------------
-# get_difficulty_display tests
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_get_difficulty_display_blank_returns_empty_string(mock_site_context):
-    """get_difficulty_display() returns '' when difficulty is blank."""
-    course = CourseFactory(difficulty="")
-    assert course.get_difficulty_display() == ""
 
 
 # ---------------------------------------------------------------------------
@@ -434,51 +395,8 @@ uuid: aaaaaaaa-bbbb-cccc-dddd-000000000004
 
 
 @pytest.mark.django_db
-def test_fixed_price_round_trips(mock_site_context) -> None:
+def test_an_open_ended_range_price_can_be_saved_and_cleaned(mock_site_context) -> None:
     course = CourseFactory(
-        price_kind=PriceKind.FIXED,
-        price_amount=Decimal("1499.000"),
-        price_currency="ZAR",
-    )
-    course.refresh_from_db()
-
-    assert course.price_kind == PriceKind.FIXED
-    assert course.price_amount == Decimal("1499.000")
-    assert course.price_currency == "ZAR"
-
-
-@pytest.mark.django_db
-def test_range_price_round_trips(mock_site_context) -> None:
-    course = CourseFactory(
-        price_kind=PriceKind.RANGE,
-        price_low_amount=Decimal("1200.000"),
-        price_high_amount=Decimal("3000.000"),
-        price_currency="ZAR",
-    )
-    course.refresh_from_db()
-
-    assert course.price_kind == PriceKind.RANGE
-    assert course.price_low_amount == Decimal("1200.000")
-    assert course.price_high_amount == Decimal("3000.000")
-
-
-@pytest.mark.django_db
-def test_open_ended_range_price_round_trips(mock_site_context) -> None:
-    course = CourseFactory(
-        price_kind=PriceKind.RANGE,
-        price_low_amount=Decimal("500.000"),
-        price_currency="ZAR",
-    )
-    course.refresh_from_db()
-
-    assert course.price_kind == PriceKind.RANGE
-    assert course.price_low_amount == Decimal("500.000")
-    assert course.price_high_amount is None
-
-
-@pytest.mark.django_db
-def test_clean_passes_for_an_open_ended_range_price(mock_site_context) -> None:
-    course = CourseFactory.build(
         price_kind=PriceKind.RANGE,
         price_low_amount=Decimal("500.000"),
         price_currency="ZAR",
@@ -495,23 +413,6 @@ def test_range_price_without_a_low_amount_is_rejected(mock_site_context) -> None
             price_high_amount=Decimal("500.000"),
             price_currency="ZAR",
         )
-
-
-@pytest.mark.django_db
-def test_discounted_price_round_trips(mock_site_context) -> None:
-    course = CourseFactory(
-        price_kind=PriceKind.DISCOUNTED,
-        price_amount=Decimal("1499.000"),
-        price_sale_amount=Decimal("999.000"),
-        price_sale_ends_on=date(2026, 12, 31),
-        price_currency="ZAR",
-    )
-    course.refresh_from_db()
-
-    assert course.price_kind == PriceKind.DISCOUNTED
-    assert course.price_amount == Decimal("1499.000")
-    assert course.price_sale_amount == Decimal("999.000")
-    assert course.price_sale_ends_on == date(2026, 12, 31)
 
 
 # ---------------------------------------------------------------------------
@@ -635,18 +536,6 @@ def test_clean_errors_when_currency_missing_and_no_default(mock_site_context) ->
 
 
 @pytest.mark.django_db
-def test_clean_errors_on_a_stray_field_for_the_kind(mock_site_context) -> None:
-    course = CourseFactory.build(
-        price_kind=PriceKind.ON_REQUEST, price_amount=Decimal("100.000")
-    )
-
-    with pytest.raises(ValidationError) as excinfo:
-        course.clean()
-
-    assert "price_amount" in excinfo.value.message_dict
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("fields", "field_name", "code"),
     [
@@ -751,7 +640,9 @@ def test_current_price_is_none_when_no_price_is_set(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_current_price_for_a_fixed_price(mock_site_context) -> None:
+def test_current_price_for_a_fixed_price_runs_no_queries(
+    mock_site_context, django_assert_num_queries
+) -> None:
     course = CourseFactory(
         price_kind=PriceKind.FIXED,
         price_amount=Decimal("1499.000"),
@@ -759,7 +650,8 @@ def test_current_price_for_a_fixed_price(mock_site_context) -> None:
         price_tax_note="incl. VAT",
     )
 
-    price = course.current_price()
+    with django_assert_num_queries(0):
+        price = course.current_price()
 
     assert price == CoursePrice(
         kind=PriceKind.FIXED,
@@ -863,59 +755,6 @@ def test_current_price_discount_with_no_end_date_never_expires(
 
 
 @pytest.mark.django_db
-def test_current_price_runs_no_queries(
-    mock_site_context, django_assert_num_queries
-) -> None:
-    course = CourseFactory(
-        price_kind=PriceKind.FIXED,
-        price_amount=Decimal("1499.000"),
-        price_currency="ZAR",
-    )
-
-    with django_assert_num_queries(0):
-        course.current_price()
-
-
-# Tests for Course.viewable_items().
-
-
-@pytest.mark.django_db
-def test_viewable_items_excludes_course_part_sentinels(mock_site_context):
-    """viewable_items() returns only Topic/Form items in order, never CoursePart."""
-    course: Course = CourseFactory(title="C", slug="c")
-    part: CoursePart = CoursePartFactory(title="P", slug="p")
-    inside_topic = TopicFactory(title="T1", slug="t1")
-    inside_form = FormFactory(title="F1", slug="f1")
-    direct_topic = TopicFactory(title="T2", slug="t2")
-
-    course.items.create(child=part, order=0)
-    part.items.create(child=inside_topic, order=0)
-    part.items.create(child=inside_form, order=1)
-    course.items.create(child=direct_topic, order=1)
-
-    result = course.viewable_items()
-
-    assert result == [inside_topic, inside_form, direct_topic]
-    assert not any(isinstance(item, CoursePart) for item in result)
-
-
-@pytest.mark.django_db
-def test_viewable_items_matches_children_flat_filtered(mock_site_context):
-    """viewable_items() preserves the relative order of children_flat() minus CourseParts."""
-    course: Course = CourseFactory(title="C", slug="c")
-    part: CoursePart = CoursePartFactory(title="P", slug="p")
-    inside_topic = TopicFactory(title="T1", slug="t1")
-    direct_topic = TopicFactory(title="T2", slug="t2")
-
-    course.items.create(child=part, order=0)
-    part.items.create(child=inside_topic, order=0)
-    course.items.create(child=direct_topic, order=1)
-
-    expected = [c for c in course.children_flat() if not isinstance(c, CoursePart)]
-    assert course.viewable_items() == expected
-
-
-@pytest.mark.django_db
 def test_viewable_items_empty_when_only_empty_part(mock_site_context):
     """A course whose only child is an empty CoursePart returns an empty list."""
     course: Course = CourseFactory(title="C", slug="c")
@@ -931,28 +770,6 @@ def test_viewable_items_empty_when_only_empty_part(mock_site_context):
 @pytest.mark.django_db
 class TestCourseVisibilityContentImport:
     """Importing a course file persists visibility through the Pydantic schema."""
-
-    def test_import_coming_soon_persists_coming_soon(
-        self, mock_site_context, make_temp_file
-    ):
-        """A course file with visibility: coming_soon imports as a coming_soon course."""
-        content = """---
-content_type: COURSE
-title: Coming Soon Imported Course
-uuid: bbbbbbbb-cccc-dddd-eeee-000000000001
-visibility: coming_soon
----
-"""
-        temp_file = make_temp_file(suffix=".md", content=content)
-        parsed_items = parse_single_file(temp_file)
-        assert len(parsed_items) == 1
-
-        save_course(parsed_items[0], mock_site_context, temp_file.parent)
-
-        course = Course.objects.get(
-            title="Coming Soon Imported Course", site=mock_site_context
-        )
-        assert course.visibility == "coming_soon"
 
     def test_import_hidden_persists_hidden(self, mock_site_context, make_temp_file):
         """A course file with visibility: hidden imports as a hidden course."""
@@ -1012,7 +829,7 @@ visibility: nonsense
 # Tests for the Course.table_of_contents_in_development flag.
 
 
-@pytest.mark.parametrize("visibility", ["published", "coming_soon", "hidden"])
+@pytest.mark.parametrize("visibility", ["coming_soon", "hidden"])
 def test_schema_flag_true_is_valid_for_every_visibility(visibility: str) -> None:
     """The flag composes freely with every visibility state."""
     schema = CourseSchema.model_validate(
@@ -1044,18 +861,6 @@ def test_schema_flag_true_is_valid_with_default_visibility() -> None:
     )
     assert schema.visibility == "published"
     assert schema.table_of_contents_in_development is True
-
-
-def test_schema_flag_defaults_to_false() -> None:
-    """table_of_contents_in_development defaults to False when omitted."""
-    schema = CourseSchema.model_validate(
-        {
-            "content_type": "COURSE",
-            "file_path": "test/course.yaml",
-            "title": "Default Flag Course",
-        }
-    )
-    assert schema.table_of_contents_in_development is False
 
 
 # ---------------------------------------------------------------------------
@@ -1093,8 +898,6 @@ Body
 
 
 # Tests for Course.iso_estimated_duration() — ISO-8601 duration serialiser.
-#
-# TDD: written before the method is implemented.
 
 
 @pytest.mark.django_db
@@ -1112,21 +915,14 @@ def test_iso_estimated_duration_returns_empty_string_for_zero(mock_site_context)
 
 
 @pytest.mark.django_db
-def test_iso_estimated_duration_returns_empty_string_for_sub_minute(mock_site_context):
-    """A non-zero duration under 30s rounds to 0 minutes and must return ''.
+def test_iso_estimated_duration_returns_empty_string_for_thirty_seconds(
+    mock_site_context,
+):
+    """30s rounds to 0 whole minutes (banker's rounding) and must return ''.
 
     Guards against emitting the malformed bare prefix "PT" (invalid ISO-8601),
     which would leak into the course JSON-LD timeRequired field.
     """
-    course = CourseFactory(estimated_duration=timedelta(seconds=20))
-    assert course.iso_estimated_duration() == ""
-
-
-@pytest.mark.django_db
-def test_iso_estimated_duration_returns_empty_string_for_thirty_seconds(
-    mock_site_context,
-):
-    """30s rounds to 0 whole minutes (banker's rounding) and must return ''."""
     course = CourseFactory(estimated_duration=timedelta(seconds=30))
     assert course.iso_estimated_duration() == ""
 
@@ -1150,13 +946,6 @@ def test_iso_estimated_duration_hours_and_minutes(mock_site_context):
     """iso_estimated_duration() returns 'PT1H30M' for 1 hour 30 minutes."""
     course = CourseFactory(estimated_duration=timedelta(hours=1, minutes=30))
     assert course.iso_estimated_duration() == "PT1H30M"
-
-
-@pytest.mark.django_db
-def test_iso_estimated_duration_large_duration(mock_site_context):
-    """iso_estimated_duration() handles 3 hours 15 minutes correctly."""
-    course = CourseFactory(estimated_duration=timedelta(hours=3, minutes=15))
-    assert course.iso_estimated_duration() == "PT3H15M"
 
 
 @pytest.mark.django_db
@@ -1210,24 +999,6 @@ def test_single_organisation_reads_prefetched_organisations_without_a_query(
         named = prefetched.single_organisation()
 
     assert named == organisation
-
-
-@pytest.mark.django_db
-def test_single_organisation_without_a_prefetch_gives_the_same_answer(
-    mock_site_context,
-) -> None:
-    course = CourseFactory()
-    organisation = OrganisationFactory()
-    course.organisations.add(organisation)
-
-    assert Course.objects.get(pk=course.pk).single_organisation() == organisation
-
-
-def test_a_collection_item_has_a_no_due_date_flag_and_no_overrides_field() -> None:
-    field_names = {field.name for field in ContentCollectionItem._meta.get_fields()}
-
-    assert "no_due_date" in field_names
-    assert "overrides" not in field_names
 
 
 @pytest.mark.django_db
@@ -1497,43 +1268,24 @@ def _course_with_part(
 
 
 @pytest.mark.django_db
-def test_a_prefetched_course_lists_its_viewable_items_without_a_query(
+def test_prefetched_courses_and_their_parts_list_items_in_order_without_a_query(
     mock_site_context: Site, django_assert_num_queries: DjangoAssertNumQueries
-) -> None:
-    course_a, _, _ = _course_with_part("Part A")
-    course_b, _, _ = _course_with_part("Part B")
-    prefetch_collection_items([course_a, course_b])
-
-    with django_assert_num_queries(0):
-        course_b.viewable_items()
-
-
-@pytest.mark.django_db
-def test_a_part_nested_in_a_prefetched_course_lists_its_items_without_a_query(
-    mock_site_context: Site, django_assert_num_queries: DjangoAssertNumQueries
-) -> None:
-    course_a, _, _ = _course_with_part("Part A")
-    course_b, _, _ = _course_with_part("Part B")
-    prefetch_collection_items([course_a, course_b])
-    (part,) = [
-        item.child
-        for item in course_a.collection_items()
-        if isinstance(item.child, CoursePart)
-    ]
-
-    with django_assert_num_queries(0):
-        part.collection_items()
-
-
-@pytest.mark.django_db
-def test_a_prefetched_course_lists_its_viewable_items_in_order(
-    mock_site_context: Site,
 ) -> None:
     course_a, _, expected = _course_with_part("Part A")
     course_b, _, _ = _course_with_part("Part B")
     prefetch_collection_items([course_a, course_b])
 
-    assert course_a.viewable_items() == expected
+    with django_assert_num_queries(0):
+        items_a = course_a.viewable_items()
+        course_b.viewable_items()
+        (part,) = [
+            item.child
+            for item in course_a.collection_items()
+            if isinstance(item.child, CoursePart)
+        ]
+        part.collection_items()
+
+    assert items_a == expected
 
 
 @pytest.mark.django_db

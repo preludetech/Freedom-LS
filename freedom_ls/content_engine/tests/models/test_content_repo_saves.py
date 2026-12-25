@@ -12,8 +12,11 @@ IN_FLIGHT = [ContentRepoSave.Status.PENDING, ContentRepoSave.Status.RUNNING]
 FINISHED = [ContentRepoSave.Status.SUCCEEDED, ContentRepoSave.Status.FAILED]
 
 
-@pytest.mark.parametrize("first", IN_FLIGHT)
-@pytest.mark.parametrize("second", IN_FLIGHT)
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [IN_FLIGHT, IN_FLIGHT[::-1]],
+    ids=["pending-then-running", "running-then-pending"],
+)
 def test_a_second_in_flight_save_on_a_site_is_refused(
     mock_site_context, first: str, second: str
 ) -> None:

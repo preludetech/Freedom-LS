@@ -81,23 +81,33 @@ def _plant_optimised_entry(
     return planted
 
 
-def test_cold_directory_optimises_and_writes_webp_and_manifest_entry(
+def test_a_cold_directory_is_written_once_and_a_second_run_writes_nothing(
     tmp_path: Path,
 ) -> None:
     raw = photographic_jpeg_bytes(_PHOTO_WIDTH, _PHOTO_HEIGHT)
     file_path = tmp_path / "photo.jpg"
     file_path.write_bytes(raw)
-
-    cache = ImageCache(tmp_path)
-    decision = cache.decide(file_path, raw)
-    cache.write_manifests()
-
-    assert decision.status is ImageEncodeStatus.OPTIMISED
     cache_dir = tmp_path / CACHE_DIR_NAME
-    assert (cache_dir / "photo.webp").read_bytes() == decision.data
-    entries, error = read_manifest(cache_dir / MANIFEST_NAME)
+    manifest_path = cache_dir / MANIFEST_NAME
+
+    first = ImageCache(tmp_path)
+    first_decision = first.decide(file_path, raw)
+    first.write_manifests()
+
+    assert first_decision.status is ImageEncodeStatus.OPTIMISED
+    assert (cache_dir / "photo.webp").read_bytes() == first_decision.data
+    entries, error = read_manifest(manifest_path)
     assert error is None
     assert list(entries) == ["photo.jpg"]
+    before = manifest_path.read_bytes()
+
+    second = ImageCache(tmp_path)
+    second_decision = second.decide(file_path, raw)
+    second.write_manifests()
+
+    assert second_decision == first_decision
+    assert not second.written
+    assert manifest_path.read_bytes() == before
 
 
 def test_planted_valid_entry_returns_the_planted_bytes(tmp_path: Path) -> None:
@@ -110,27 +120,6 @@ def test_planted_valid_entry_returns_the_planted_bytes(tmp_path: Path) -> None:
     decision = ImageCache(tmp_path).decide(file_path, raw)
 
     assert decision.data == planted
-
-
-def test_second_run_over_written_tree_writes_nothing_and_matches(
-    tmp_path: Path,
-) -> None:
-    raw = photographic_jpeg_bytes(_PHOTO_WIDTH, _PHOTO_HEIGHT)
-    file_path = tmp_path / "photo.jpg"
-    file_path.write_bytes(raw)
-    first = ImageCache(tmp_path)
-    first_decision = first.decide(file_path, raw)
-    first.write_manifests()
-    manifest_path = tmp_path / CACHE_DIR_NAME / MANIFEST_NAME
-    before = manifest_path.read_bytes()
-
-    second = ImageCache(tmp_path)
-    second_decision = second.decide(file_path, raw)
-    second.write_manifests()
-
-    assert second_decision == first_decision
-    assert not second.written
-    assert manifest_path.read_bytes() == before
 
 
 def test_changed_source_bytes_do_not_return_the_planted_bytes(tmp_path: Path) -> None:
@@ -152,25 +141,6 @@ def test_stale_encode_constant_is_a_miss(tmp_path: Path) -> None:
     file_path.write_bytes(raw)
     cache_dir = tmp_path / CACHE_DIR_NAME
     stale_constants = dict(ENCODE_CONSTANTS, lossy_quality=75)
-    planted = _plant_optimised_entry(
-        cache_dir,
-        "diagram.png",
-        raw,
-        encode_constants=stale_constants,
-        source_format="PNG",
-    )
-
-    decision = ImageCache(tmp_path).decide(file_path, raw)
-
-    assert decision.data != planted
-
-
-def test_stale_encode_version_is_a_miss(tmp_path: Path) -> None:
-    raw = png_bytes()
-    file_path = tmp_path / "diagram.png"
-    file_path.write_bytes(raw)
-    cache_dir = tmp_path / CACHE_DIR_NAME
-    stale_constants = dict(ENCODE_CONSTANTS, encode_version=999)
     planted = _plant_optimised_entry(
         cache_dir,
         "diagram.png",

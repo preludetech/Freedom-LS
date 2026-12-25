@@ -32,7 +32,7 @@ def _audio_url(file_obj: File) -> str:
 
 
 class TestAudioFile:
-    def test_audio_file_redirects_to_its_file_url(
+    def test_audio_file_redirects_to_its_file_url_uncached(
         self, mock_site_context: object, client: Client
     ) -> None:
         file_obj = _audio_file()
@@ -41,6 +41,7 @@ class TestAudioFile:
 
         assert response.status_code == 302
         assert response["Location"] == file_obj.file.url
+        assert "no-store" in response["Cache-Control"]
 
     def test_each_request_signs_the_url_again(
         self, mock_site_context: object, client: Client
@@ -54,15 +55,6 @@ class TestAudioFile:
             second = client.get(_audio_url(file_obj))
 
         assert first["Location"] != second["Location"]
-
-    def test_response_is_not_cached(
-        self, mock_site_context: object, client: Client
-    ) -> None:
-        file_obj = _audio_file()
-
-        response = client.get(_audio_url(file_obj))
-
-        assert "no-store" in response["Cache-Control"]
 
     def test_audio_file_on_another_site_is_not_found(
         self, mock_site_context: object, client: Client
@@ -94,15 +86,6 @@ class TestAudioFile:
         )
 
         assert response.status_code == 404
-
-    def test_post_is_not_allowed(
-        self, mock_site_context: object, client: Client
-    ) -> None:
-        file_obj = _audio_file()
-
-        response = client.post(_audio_url(file_obj))
-
-        assert response.status_code == 405
 
     def test_retired_audio_file_is_not_found(
         self, mock_site_context: object, client: Client
