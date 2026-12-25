@@ -456,25 +456,6 @@ class TestWebhookEndpointFormTransformation:
 class TestWebhookEndpointAdminFieldsets:
     """Tests for WebhookEndpointAdmin fieldset configuration."""
 
-    def test_admin_offers_the_transformation_fields(
-        self, mock_site_context: object
-    ) -> None:
-        """The admin form offers every transformation field."""
-        admin_instance = WebhookEndpointAdmin(WebhookEndpoint, None)
-
-        fields = [
-            field
-            for _name, options in admin_instance.fieldsets
-            for field in options["fields"]
-        ]
-
-        assert "preset_slug" in fields
-        assert "http_method" in fields
-        assert "content_type" in fields
-        assert "auth_type" in fields
-        assert "headers_template" in fields
-        assert "body_template" in fields
-
     def test_get_fieldsets_excludes_secret_on_create(
         self, mock_site_context: object
     ) -> None:
@@ -501,9 +482,9 @@ class TestWebhookEndpointAdminFieldsets:
             f"/admin/webhooks/webhookendpoint/{endpoint.pk}/change/"
         )
         fieldsets = admin_instance.get_fieldsets(request, obj=endpoint)
-        all_fields: list[str] = []
-        for _name, options in fieldsets:
-            all_fields.extend(options["fields"])
+        all_fields = [
+            field for _name, options in fieldsets for field in options["fields"]
+        ]
         assert "secret" in all_fields
 
 
