@@ -85,9 +85,12 @@ def test_clone_url_that_is_not_plain_https_is_refused_without_repeating_the_cred
 
 
 def test_clone_url_with_an_out_of_range_port_is_refused():
-    message = _clone_url_error("https://git.example.com:99999/org/repo.git")
+    url = "https://git.example.com:99999/org/repo.git"
 
-    assert message == "Enter a valid URL."
+    with pytest.raises(ValidationError) as exc_info:
+        ContentRepo._meta.get_field("clone_url").run_validators(url)
+
+    assert [error.code for error in exc_info.value.error_list] == ["invalid_url"]
 
 
 @pytest.mark.parametrize("path", ["", "content", "a/b"])
@@ -164,8 +167,11 @@ def test_ownership_of_a_model_a_save_cannot_retire_is_refused_by_full_clean(
         content_repo=ContentRepoFactory(), content_object=not_retirable
     )
 
-    with pytest.raises(ValidationError, match="Only content that a save can retire"):
+    with pytest.raises(ValidationError) as exc_info:
         ownership.full_clean()
+
+    [error] = exc_info.value.error_dict["__all__"]
+    assert error.code == "not_retirable"
 
 
 @pytest.mark.django_db
@@ -174,10 +180,12 @@ def test_ownership_of_a_model_a_save_cannot_retire_is_refused_by_save(
 ):
     not_retirable = ContentSaveFactory()
 
-    with pytest.raises(ValidationError, match="Only content that a save can retire"):
+    with pytest.raises(ValidationError) as exc_info:
         ContentOwnershipFactory(
             content_repo=ContentRepoFactory(), content_object=not_retirable
         )
+
+    assert exc_info.value.code == "not_retirable"
 
 
 @pytest.mark.django_db

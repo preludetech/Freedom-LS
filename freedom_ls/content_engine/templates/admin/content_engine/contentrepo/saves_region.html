@@ -22,14 +22,14 @@
                             <td class="px-3 py-2">{{ save.requested_by|default:"—" }}</td>
                             <td class="px-3 py-2">{{ save.branch }}</td>
                             <td class="px-3 py-2"><code>{{ save.commit|slice:":7"|default:"—" }}</code></td>
-                            <td class="px-3 py-2">
+                            <td class="px-3 py-2" data-testid="content-repo-save-state" data-status="{% if save.pk in stalled_ids %}stalled{% else %}{{ save.status }}{% endif %}">
                                 {% if save.status == "succeeded" %}
                                     {% include "unfold/helpers/label.html" with type="success" text=save.get_status_display %}
                                 {% elif save.status == "failed" %}
                                     {% include "unfold/helpers/label.html" with type="danger" text=save.get_status_display %}
                                 {% elif save.pk in stalled_ids %}
                                     {% include "unfold/helpers/label.html" with type="warning" text="Taking longer than expected" %}
-                                    <button type="button" class="mt-1 block font-semibold text-primary-600 dark:text-primary-500" hx-get="{{ region_url }}" hx-vals='{"shown_status": "{{ status_key }}"}' hx-target="#content-repo-saves" hx-swap="outerHTML">Check again</button>
+                                    <button type="button" class="mt-1 block font-semibold text-primary-600 dark:text-primary-500" data-testid="content-repo-save-recheck" hx-get="{{ region_url }}" hx-vals='{"shown_status": "{{ status_key }}"}' hx-target="#content-repo-saves" hx-swap="outerHTML">Check again</button>
                                 {% elif save.status == "running" %}
                                     {% include "unfold/helpers/label.html" with type="info" text=save.get_status_display %}
                                 {% else %}
@@ -37,15 +37,15 @@
                                 {% endif %}
                             </td>
                             {% if save.status == "succeeded" %}
-                                <td class="px-3 py-2">{{ save.created_count }}</td>
-                                <td class="px-3 py-2">{{ save.updated_count }}</td>
-                                <td class="px-3 py-2">{{ save.retired_count }}</td>
-                                <td class="px-3 py-2">{{ save.unretired_count }}</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">{{ save.created_count }}</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">{{ save.updated_count }}</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">{{ save.retired_count }}</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">{{ save.unretired_count }}</td>
                             {% else %}
-                                <td class="px-3 py-2">—</td>
-                                <td class="px-3 py-2">—</td>
-                                <td class="px-3 py-2">—</td>
-                                <td class="px-3 py-2">—</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">—</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">—</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">—</td>
+                                <td class="px-3 py-2" data-testid="content-repo-save-count">—</td>
                             {% endif %}
                         </tr>
                         {% if save.status == "failed" and save.error_message %}
@@ -59,7 +59,7 @@
         </div>
         <p class="mt-2 text-sm">“Updated” counts everything already on the site that this branch still holds, whether or not it changed.</p>
     {% else %}
-        <p>This repo has not been saved yet.</p>
+        <p data-testid="content-repo-saves-empty">This repo has not been saved yet.</p>
     {% endif %}
 </div>
 {% if send_status_line %}

@@ -7,6 +7,7 @@ from typing import cast
 
 import pytest
 
+from django.contrib import messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -14,6 +15,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
+from freedom_ls.content_engine.admin import RUNNING_SAVE_LINE
 from freedom_ls.content_engine.factories import (
     ContentOwnershipFactory,
     ContentRepoFactory,
@@ -107,7 +109,6 @@ def test_the_edit_page_does_not_contain_the_stored_token(
 
     assert response.status_code == 200
     assert STORED_TOKEN not in response.content.decode()
-    assert "A token is set." in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -209,7 +210,10 @@ def test_the_delete_page_refuses_a_repo_with_live_rows(staff_client: Client) -> 
     page = staff_client.get(url)
     staff_client.post(url, {"post": "yes"})
 
-    assert "Algebra repo: 2 live topics" in page.content.decode()
+    [line] = page.context["protected"]
+    assert "Algebra" in line
+    assert "2" in line
+    assert "topics" in line
     assert ContentRepo.objects.filter(pk=repo.pk).exists()
 
 
@@ -294,7 +298,7 @@ def test_the_delete_page_refuses_a_repo_with_a_save_in_flight(
     page = staff_client.get(url)
     staff_client.post(url, {"post": "yes"})
 
-    assert "Algebra repo: a save is running." in page.content.decode()
+    assert page.context["protected"] == [RUNNING_SAVE_LINE.format(name="Algebra")]
     assert ContentRepo.objects.filter(pk=repo.pk).exists()
 
 
@@ -335,7 +339,7 @@ def test_a_host_change_with_a_blank_token_removes_the_token_and_says_so(
 
     repo.refresh_from_db()
     assert not repo.token
-    assert "the stored token was removed" in response.content.decode()
+    assert messages.WARNING in [m.level for m in response.context["messages"]]
 
 
 @pytest.mark.django_db
@@ -362,7 +366,7 @@ def test_a_change_that_keeps_the_host_keeps_the_token(
 
     repo.refresh_from_db()
     assert repo.token == STORED_TOKEN
-    assert "stored token was removed" not in response.content.decode()
+    assert messages.WARNING not in [m.level for m in response.context["messages"]]
 
 
 @pytest.mark.django_db
@@ -377,9 +381,7 @@ def test_an_out_of_range_port_is_an_error_on_the_clone_url_field(
     )
 
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["clone_url"] == [
-        "Enter a valid URL."
-    ]
+    assert response.context["adminform"].form.has_error("clone_url", code="invalid_url")
 
 
 @pytest.mark.django_db

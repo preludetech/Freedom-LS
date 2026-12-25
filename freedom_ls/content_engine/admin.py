@@ -28,6 +28,10 @@ from freedom_ls.content_engine.retirable import RETIRABLE_MODELS
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
+RUNNING_SAVE_LINE = (
+    "{name} repo: a save is running. Wait for it to finish, then delete the repo."
+)
+
 
 def _live_row_counts(content_repo: ContentRepo) -> list[str]:
     """One line per kind of content the repo owns live rows of.
@@ -50,10 +54,7 @@ def _running_save_lines(content_repo: ContentRepo) -> list[str]:
         content_repo=content_repo, status__in=IN_FLIGHT_STATUSES
     )
     if any(not is_stalled(save, now) for save in saves):
-        return [
-            f"{content_repo.name} repo: a save is running. "
-            "Wait for it to finish, then delete the repo."
-        ]
+        return [RUNNING_SAVE_LINE.format(name=content_repo.name)]
     return []
 
 

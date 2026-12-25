@@ -24,6 +24,7 @@ from freedom_ls.content_engine.repo_clone import (
     CLONE_TIMEOUT,
     LINKS_OUTSIDE_CLONE,
     NO_SUCH_BRANCH,
+    NOT_HTTPS,
     PRIVATE_ADDRESS,
     UNREACHABLE,
     CloneError,
@@ -140,8 +141,10 @@ def test_secret_token_hides_its_value_in_repr_and_str() -> None:
 
 def test_a_clone_url_that_is_not_https_is_refused() -> None:
     # Arrange / Act / Assert
-    with pytest.raises(CloneError, match="https://"):
+    with pytest.raises(CloneError) as raised:
         refuse_unsafe_source("http://example.com/repo.git")
+
+    assert str(raised.value) == NOT_HTTPS
 
 
 def test_a_private_host_is_refused_before_any_request(settings) -> None:

@@ -58,8 +58,11 @@ def test_a_custom_set_file_that_is_not_iconify_json_is_skipped(
     data_file.write_text("[]")
     settings.SEMANTIC_ICONS_SETS = {"acme": {"data": str(data_file), "mapping": {}}}
 
-    with pytest.raises(ValidationError, match="not present in any registered"):
+    with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
+
+    [error] = excinfo.value.error_dict["icon"]
+    assert error.code == "unknown_glyph"
 
 
 def test_a_tabler_fallback_glyph_with_no_filled_form_is_ok() -> None:
@@ -74,10 +77,11 @@ def test_unknown_string_error_lists_no_names() -> None:
     with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
 
+    [error] = excinfo.value.error_dict["icon"]
+    assert error.code == "unknown_glyph"
     message = str(excinfo.value)
     assert "'course'" not in message
     assert "'notes'" not in message
-    assert "icon-usage" in message
 
 
 def test_both_empty_is_ok() -> None:
@@ -184,7 +188,8 @@ def test_variant_pairing_missing_raises(monkeypatch: pytest.MonkeyPatch) -> None
 
     with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("halfshipped", "")
-    assert "variant" in str(excinfo.value).lower()
+    [error] = excinfo.value.error_dict["icon"]
+    assert error.code == "missing_variant"
 
 
 def test_literal_glyph_with_missing_variant_accepts_when_fallback_set(

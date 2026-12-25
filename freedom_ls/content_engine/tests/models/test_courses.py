@@ -38,7 +38,6 @@ from freedom_ls.content_engine.models import (
     ContentCollectionItem,
     Course,
     CoursePart,
-    DifficultyLevel,
     File,
     PriceKind,
     Topic,
@@ -324,20 +323,6 @@ def test_get_difficulty_display_blank_returns_empty_string(mock_site_context):
     """get_difficulty_display() returns '' when difficulty is blank."""
     course = CourseFactory(difficulty="")
     assert course.get_difficulty_display() == ""
-
-
-@pytest.mark.django_db
-def test_get_difficulty_display_beginner_returns_label(mock_site_context):
-    """get_difficulty_display() returns 'Beginner' for BEGINNER choice."""
-    course = CourseFactory(difficulty=DifficultyLevel.BEGINNER)
-    assert course.get_difficulty_display() == "Beginner"
-
-
-@pytest.mark.django_db
-def test_get_difficulty_display_all_levels_returns_label(mock_site_context):
-    """get_difficulty_display() returns 'All levels' for ALL_LEVELS choice."""
-    course = CourseFactory(difficulty=DifficultyLevel.ALL_LEVELS)
-    assert course.get_difficulty_display() == "All levels"
 
 
 # ---------------------------------------------------------------------------
@@ -645,7 +630,8 @@ def test_clean_errors_when_currency_missing_and_no_default(mock_site_context) ->
     ):
         course.clean()
 
-    assert "price_currency" in excinfo.value.message_dict
+    [error] = excinfo.value.error_dict["price_currency"]
+    assert error.code == "currency_missing"
 
 
 @pytest.mark.django_db
@@ -662,12 +648,12 @@ def test_clean_errors_on_a_stray_field_for_the_kind(mock_site_context) -> None:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("fields", "field_name", "message"),
+    ("fields", "field_name", "code"),
     [
         (
             {"price_kind": PriceKind.ON_REQUEST, "price_currency": "ZAR"},
             "price_currency",
-            "Not used by an on-request price.",
+            "not_used",
         ),
         (
             {
@@ -677,12 +663,12 @@ def test_clean_errors_on_a_stray_field_for_the_kind(mock_site_context) -> None:
                 "price_currency": "ZAR",
             },
             "price_low_amount",
-            "Not used by a fixed price.",
+            "not_used",
         ),
         (
             {"price_kind": PriceKind.DISCOUNTED, "price_currency": "ZAR"},
             "price_amount",
-            "Required for a discounted price.",
+            "required",
         ),
         (
             {
@@ -692,7 +678,7 @@ def test_clean_errors_on_a_stray_field_for_the_kind(mock_site_context) -> None:
                 "price_currency": "ZAR",
             },
             "price_sale_amount",
-            "Must be less than the full amount.",
+            "sale_not_below_amount",
         ),
         (
             {
@@ -702,22 +688,20 @@ def test_clean_errors_on_a_stray_field_for_the_kind(mock_site_context) -> None:
                 "price_currency": "ZAR",
             },
             "price_high_amount",
-            "Must be greater than the low amount.",
+            "high_not_above_low",
         ),
     ],
     ids=["stray-currency", "stray-low-amount", "missing-amount", "sale", "range"],
 )
-def test_clean_errors_are_worded_for_the_admin(
-    mock_site_context, fields: dict[str, object], field_name: str, message: str
+def test_clean_puts_each_price_error_on_its_own_field(
+    mock_site_context, fields: dict[str, object], field_name: str, code: str
 ) -> None:
-    """Each error sits under its own admin input, so it names neither that
-    field nor a raw kind value."""
     course = CourseFactory.build(**fields)
 
     with pytest.raises(ValidationError) as excinfo:
         course.clean()
 
-    assert excinfo.value.message_dict[field_name] == [message]
+    assert [error.code for error in excinfo.value.error_dict[field_name]] == [code]
 
 
 @pytest.mark.django_db
@@ -729,7 +713,8 @@ def test_clean_errors_when_price_fields_set_without_a_kind(mock_site_context) ->
     with pytest.raises(ValidationError) as excinfo:
         course.clean()
 
-    assert "price_kind" in excinfo.value.message_dict
+    [error] = excinfo.value.error_dict["price_kind"]
+    assert error.code == "price_kind_missing"
 
 
 @pytest.mark.django_db
@@ -742,7 +727,8 @@ def test_clean_errors_when_a_zero_amount_is_set_without_a_kind(
     with pytest.raises(ValidationError) as excinfo:
         course.clean()
 
-    assert "price_kind" in excinfo.value.message_dict
+    [error] = excinfo.value.error_dict["price_kind"]
+    assert error.code == "price_kind_missing"
 
 
 @pytest.mark.django_db

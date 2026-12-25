@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from babel.numbers import format_currency, get_currency_precision, list_currencies
 
@@ -55,6 +55,17 @@ AMOUNT_MAX_DIGITS = 12
 AMOUNT_DECIMAL_PLACES = 3
 
 
+class PriceError(str):
+    """One price field's error message, with a `code` naming the fault."""
+
+    code: str
+
+    def __new__(cls, text: str, *, code: str) -> Self:
+        error = super().__new__(cls, text)
+        error.code = code
+        return error
+
+
 def price_errors(
     kind: str,
     *,
@@ -65,7 +76,7 @@ def price_errors(
     high_amount: Decimal | None = None,
     currency: str = "",
     tax_note: str = "",
-) -> dict[str, str]:
+) -> dict[str, PriceError]:
     """Every price rule, keyed by the author-facing field name it belongs to.
 
     Currency is never required here -- each caller resolves a default
@@ -85,21 +96,30 @@ def price_errors(
     }
     required, optional = KIND_FIELDS[kind]
     allowed = required | optional
-    errors: dict[str, str] = {}
+    errors: dict[str, PriceError] = {}
 
     for field in required:
         if values[field] is None:
-            errors.setdefault(field, f"Required for {KIND_PHRASES[kind]}.")
+            errors.setdefault(
+                field,
+                PriceError(f"Required for {KIND_PHRASES[kind]}.", code="required"),
+            )
 
     for field, value in values.items():
         if field in allowed or value in (None, ""):
             continue
-        errors.setdefault(field, f"Not used by {KIND_PHRASES[kind]}.")
+        errors.setdefault(
+            field, PriceError(f"Not used by {KIND_PHRASES[kind]}.", code="not_used")
+        )
 
     currency_valid = bool(currency) and currency in list_currencies()
     if currency and not currency_valid:
         errors.setdefault(
-            "currency", f"{currency!r} is not a recognised currency code."
+            "currency",
+            PriceError(
+                f"{currency!r} is not a recognised currency code.",
+                code="unknown_currency",
+            ),
         )
 
     # Collect the amounts that pass finiteness and positivity, so the
@@ -111,38 +131,61 @@ def price_errors(
         if not isinstance(value, Decimal):
             continue
         if not value.is_finite():
-            errors.setdefault(field, "Must be a finite number.")
+            errors.setdefault(
+                field, PriceError("Must be a finite number.", code="not_finite")
+            )
             continue
         if value <= 0:
-            errors.setdefault(field, "Must be greater than zero.")
+            errors.setdefault(
+                field, PriceError("Must be greater than zero.", code="not_positive")
+            )
             continue
         if value >= Decimal(10) ** (AMOUNT_MAX_DIGITS - AMOUNT_DECIMAL_PLACES):
-            errors.setdefault(field, "Too large.")
+            errors.setdefault(field, PriceError("Too large.", code="too_large"))
             continue
         if decimal_places_used(value) > AMOUNT_DECIMAL_PLACES:
             errors.setdefault(
                 field,
-                f"Can have at most {AMOUNT_DECIMAL_PLACES} decimal places.",
+                PriceError(
+                    f"Can have at most {AMOUNT_DECIMAL_PLACES} decimal places.",
+                    code="too_many_decimal_places",
+                ),
             )
             continue
         finite_amounts[field] = value
         if currency_valid and decimal_places_used(value) > get_currency_precision(
             currency
         ):
-            errors.setdefault(field, f"Has more decimal places than {currency} allows.")
+            errors.setdefault(
+                field,
+                PriceError(
+                    f"Has more decimal places than {currency} allows.",
+                    code="currency_precision",
+                ),
+            )
 
     if (
         "sale_amount" in finite_amounts
         and "amount" in finite_amounts
         and finite_amounts["sale_amount"] >= finite_amounts["amount"]
     ):
-        errors.setdefault("sale_amount", "Must be less than the full amount.")
+        errors.setdefault(
+            "sale_amount",
+            PriceError(
+                "Must be less than the full amount.", code="sale_not_below_amount"
+            ),
+        )
     if (
         "low_amount" in finite_amounts
         and "high_amount" in finite_amounts
         and finite_amounts["low_amount"] >= finite_amounts["high_amount"]
     ):
-        errors.setdefault("high_amount", "Must be greater than the low amount.")
+        errors.setdefault(
+            "high_amount",
+            PriceError(
+                "Must be greater than the low amount.", code="high_not_above_low"
+            ),
+        )
 
     return errors
 

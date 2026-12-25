@@ -440,7 +440,11 @@ class Course(MarkdownContent, TitledContent):
         # since it is also imported by schema.py, which this module's callers
         # load during app setup.
         from freedom_ls.content_engine.config import config
-        from freedom_ls.content_engine.prices import KIND_FIELDS, price_errors
+        from freedom_ls.content_engine.prices import (
+            KIND_FIELDS,
+            PriceError,
+            price_errors,
+        )
 
         if self.price_kind:
             uses_currency = "currency" in KIND_FIELDS[self.price_kind][1]
@@ -458,11 +462,20 @@ class Course(MarkdownContent, TitledContent):
             )
             if uses_currency and not self.price_currency:
                 errors.setdefault(
-                    "currency", "Set a currency, or set DEFAULT_CURRENCY."
+                    "currency",
+                    PriceError(
+                        "Set a currency, or set DEFAULT_CURRENCY.",
+                        code="currency_missing",
+                    ),
                 )
             if errors:
                 raise ValidationError(
-                    {f"price_{field}": message for field, message in errors.items()}
+                    {
+                        f"price_{field}": ValidationError(
+                            str(message), code=message.code
+                        )
+                        for field, message in errors.items()
+                    }
                 )
         elif (
             any(
@@ -479,7 +492,12 @@ class Course(MarkdownContent, TitledContent):
             or self.price_tax_note
         ):
             raise ValidationError(
-                {"price_kind": "Choose a price kind, or clear the price fields."}
+                {
+                    "price_kind": ValidationError(
+                        "Choose a price kind, or clear the price fields.",
+                        code="price_kind_missing",
+                    )
+                }
             )
 
     def single_organisation(self) -> Organisation | None:

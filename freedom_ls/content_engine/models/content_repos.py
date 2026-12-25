@@ -18,7 +18,7 @@ def validate_clone_url(value: str) -> None:
         parts = urlsplit(value)
         _ = parts.port  # parsed on access; out of range or not a number raises
     except ValueError as error:
-        raise ValidationError("Enter a valid URL.") from error
+        raise ValidationError("Enter a valid URL.", code="invalid_url") from error
     if parts.scheme != "https":
         raise ValidationError("Use a clone URL that starts with https://.")
     if "@" in parts.netloc:
@@ -119,7 +119,10 @@ class ContentOwnership(SiteAwareModel):
             self.content_type_id
             and self.content_type.model_class() not in RETIRABLE_MODELS
         ):
-            raise ValidationError("Only content that a save can retire has an owner.")
+            raise ValidationError(
+                "Only content that a save can retire has an owner.",
+                code="not_retirable",
+            )
 
     def save(self, *args: object, **kwargs: object) -> None:
         self.clean()

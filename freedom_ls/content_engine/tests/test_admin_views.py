@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -5,7 +6,9 @@ from unittest.mock import patch
 import lxml.html
 import pytest
 
+from django.contrib import messages
 from django.contrib.auth.models import Permission
+from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -38,6 +41,12 @@ def _change_url(repo: ContentRepo) -> str:
     return reverse("admin:freedom_ls_content_engine_contentrepo_change", args=[repo.pk])
 
 
+def _by_testid(response: HttpResponse, testid: str) -> list[lxml.html.HtmlElement]:
+    page = lxml.html.fromstring(response.content.decode())
+    elements: list[lxml.html.HtmlElement] = page.xpath(f"//*[@data-testid='{testid}']")
+    return elements
+
+
 @pytest.fixture
 def view_only_client(
     mock_site_context, logged_in_client: Callable[..., Client]
@@ -57,9 +66,7 @@ def test_get_shows_the_form_prefilled_with_the_default_branch(
     # Assert
     assert response.status_code == 200
     assert response.context["form"].initial["branch"] == "develop"
-    assert "Content on the site that is missing from the branch is retired." in (
-        response.content.decode()
-    )
+    assert _by_testid(response, "content-repo-retire-warning")
 
 
 def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
@@ -69,7 +76,7 @@ def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
     response = staff_client.post(_save_url(repo), {"branch": ""})
     # Assert
     assert response.status_code == 422
-    assert "This field is required." in response.content.decode()
+    assert response.context["form"].has_error("branch", code="required")
     assert not ContentRepoSave.objects.exists()
 
 
@@ -105,10 +112,9 @@ def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
     save = ContentRepoSave.objects.get()
     assert (save.branch, save.allow_course_retire) == ("release", True)
     assert save.requested_by is not None
-    assert (
-        "The save of release has started. Its outcome shows in the Saves list below."
-        in followed.content.decode()
-    )
+    [message] = followed.context["messages"]
+    assert message.level == messages.INFO
+    assert "release" in str(message)
 
 
 def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
@@ -121,8 +127,10 @@ def test_the_repo_page_lists_its_saves(staff_client: Client) -> None:
     body = response.content.decode()
     assert "release" in body
     assert "abc1234" in body
-    assert "Waiting to start" in body
+    [state] = _by_testid(response, "content-repo-save-state")
+    assert state.get("data-status") == ContentRepoSave.Status.PENDING
     assert "save-content" in body
+    assert "content-repo-saves-section" in body
 
 
 def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None:
@@ -131,7 +139,7 @@ def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None
     # Act
     response = staff_client.get(_region_url(repo))
     # Assert
-    assert "This repo has not been saved yet." in response.content.decode()
+    assert _by_testid(response, "content-repo-saves-empty")
 
 
 def test_the_add_page_has_no_saves_section(staff_client: Client) -> None:
@@ -205,13 +213,12 @@ def test_the_list_shows_the_counts_of_a_succeeded_save_and_dashes_for_others(
     # Act
     response = staff_client.get(_region_url(repo))
     # Assert
-    body = response.content.decode()
-    for count in ("11", "22", "33", "44"):
-        assert f">{count}</td>" in body
-    # The failed save's four count cells; its requester is set and the succeeded
-    # save's "By" cell is the only other dash.
-    assert body.count(">—</td>") == 4 + 1
-    assert "“Updated” counts everything already on the site" in body
+    counts = [
+        cell.text_content().strip()
+        for cell in _by_testid(response, "content-repo-save-count")
+    ]
+    # Newest first: the failed save's four cells, then the succeeded save's.
+    assert counts == ["—", "—", "—", "—", "11", "22", "33", "44"]
 
 
 def test_the_list_shows_a_failed_saves_error_with_its_line_breaks(
@@ -246,9 +253,9 @@ def test_a_post_while_another_repos_save_runs_starts_nothing_and_names_it(
     # Assert
     assert response.status_code == 302
     assert ContentRepoSave.objects.count() == 1
-    body = followed.content.decode()
-    assert "Nothing was started." in body
-    assert "\u201cRunning repo\u201d" in body
+    [message] = followed.context["messages"]
+    assert message.level == messages.WARNING
+    assert "Running repo" in str(message)
 
 
 def _age(save: ContentRepoSave, **fields: datetime) -> None:
@@ -299,11 +306,13 @@ def test_a_stalled_save_offers_check_again_and_does_not_poll(
     )
     _age(save, started_at=timezone.now() - timedelta(hours=2))
     # Act
-    body = staff_client.get(_region_url(repo)).content.decode()
+    response = staff_client.get(_region_url(repo))
     # Assert
-    assert "every 3s" not in body
-    assert "Taking longer than expected" in body
-    assert "Check again" in body
+    assert "every 3s" not in response.content.decode()
+    [state] = _by_testid(response, "content-repo-save-state")
+    assert state.get("data-status") == "stalled"
+    [recheck] = _by_testid(response, "content-repo-save-recheck")
+    assert recheck.get("hx-get") == _region_url(repo)
 
 
 def test_the_status_line_is_sent_out_of_band_only_when_the_status_changed(
@@ -332,7 +341,8 @@ def test_the_repo_page_renders_the_status_line_once_outside_the_region(
     # Assert
     assert body.count('id="content-repo-save-status"') == 1
     assert "hx-swap-oob" not in body
-    assert "Save of release is waiting to start." in body
+    [status] = lxml.html.fromstring(body).xpath("//*[@id='content-repo-save-status']")
+    assert "release" in status.text_content()
 
 
 def test_each_status_has_its_own_status_line() -> None:
@@ -340,41 +350,43 @@ def test_each_status_has_its_own_status_line() -> None:
     now = timezone.now()
     started = now - timedelta(minutes=1)
     Status = ContentRepoSave.Status
-    pending = ContentRepoSave(branch="b", status=Status.PENDING, requested_at=now)
+    pending = ContentRepoSave(branch="release", status=Status.PENDING, requested_at=now)
     running = ContentRepoSave(
-        branch="b", status=Status.RUNNING, requested_at=now, started_at=started
+        branch="release", status=Status.RUNNING, requested_at=now, started_at=started
     )
     stalled = ContentRepoSave(
-        branch="b",
+        branch="release",
         status=Status.RUNNING,
         requested_at=now,
         started_at=now - timedelta(hours=2),
     )
     succeeded = ContentRepoSave(
-        branch="b",
+        branch="release",
         status=Status.SUCCEEDED,
         requested_at=now,
         commit="abcdef0123",
         finished_at=now,
-        created_count=1,
-        updated_count=2,
-        retired_count=3,
-        unretired_count=4,
+        created_count=101,
+        updated_count=202,
+        retired_count=303,
+        unretired_count=404,
     )
     failed = ContentRepoSave(
-        branch="b", status=Status.FAILED, requested_at=now, finished_at=now
+        branch="release", status=Status.FAILED, requested_at=now, finished_at=now
     )
-    # Act / Assert
+    # Act
+    lines = [
+        status_line(save, now)
+        for save in (pending, running, stalled, succeeded, failed)
+    ]
+    # Assert
     assert status_line(None, now) == ""
-    assert status_line(pending, now) == "Save of b is waiting to start."
-    assert status_line(running, now).startswith("Saving b (started ")
-    assert status_line(running, now).endswith("This list updates by itself.")
-    assert status_line(stalled, now) == "Saving b is taking longer than expected."
-    text = status_line(succeeded, now)
-    assert text.startswith("Latest save succeeded: b at abcdef0, ")
-    assert text.endswith("1 created, 2 updated, 3 retired, 4 un-retired.")
-    assert status_line(failed, now).startswith("Latest save failed: b, ")
-    assert status_line(failed, now).endswith("The reason is in the list.")
+    assert len(set(lines)) == len(lines)
+    assert all("release" in line for line in lines)
+    succeeded_line = lines[3]
+    assert "abcdef0" in succeeded_line
+    assert "abcdef0123" not in succeeded_line
+    assert re.findall(r"\d+", succeeded_line)[-4:] == ["101", "202", "303", "404"]
 
 
 @pytest.mark.parametrize(
@@ -383,25 +395,10 @@ def test_each_status_has_its_own_status_line() -> None:
     ids=["time-ending-in-a-full-stop", "noon"],
 )
 @pytest.mark.parametrize(
-    ("status", "before_time", "after_time"),
-    [
-        (
-            ContentRepoSave.Status.SUCCEEDED,
-            "Latest save succeeded: b at abcdef0, Dec. 23, 2026, ",
-            " 0 created, 0 updated, 0 retired, 0 un-retired.",
-        ),
-        (
-            ContentRepoSave.Status.FAILED,
-            "Latest save failed: b, Dec. 23, 2026, ",
-            " The reason is in the list.",
-        ),
-    ],
-    ids=["succeeded", "failed"],
+    "status", [ContentRepoSave.Status.SUCCEEDED, ContentRepoSave.Status.FAILED]
 )
 def test_a_finished_saves_status_line_has_one_full_stop_after_the_time(
     status: ContentRepoSave.Status,
-    before_time: str,
-    after_time: str,
     hour: int,
     minute: int,
     shown_time: str,
@@ -426,7 +423,7 @@ def test_a_finished_saves_status_line_has_one_full_stop_after_the_time(
     with translation.override("en-us"):
         text = status_line(save, finished)
     # Assert
-    assert text == f"{before_time}{shown_time}{after_time}"
+    assert f"Dec. 23, 2026, {shown_time} " in text
 
 
 def test_the_region_announces_the_finished_saves_the_viewer_has_seen(
