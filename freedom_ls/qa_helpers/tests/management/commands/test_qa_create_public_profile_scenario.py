@@ -50,7 +50,7 @@ EMAILS = (
 
 
 @pytest.fixture
-def site() -> Site:
+def site(mock_site_context: Site) -> Site:
     return Site.objects.create(name="DemoDev", domain="demodev.example.com")
 
 
@@ -73,31 +73,14 @@ def _row_counts() -> dict[str, int]:
     return {model.__name__: model._base_manager.count() for model in models}
 
 
-def test_a_second_run_makes_no_second_row(site: Site) -> None:
-    call_command("qa_create_public_profile_scenario")
-    first = _row_counts()
-
-    call_command("qa_create_public_profile_scenario")
-
-    assert _row_counts() == first
-
-
-def test_every_user_logs_in_with_their_email(site: Site) -> None:
-    call_command("qa_create_public_profile_scenario")
-
-    assert all(_user(email).check_password(email) for email in EMAILS)
-
-
-def test_the_feature_is_enabled_on_the_site(site: Site) -> None:
+def test_each_user_is_in_the_state_the_seed_names(site: Site) -> None:
     call_command("qa_create_public_profile_scenario")
 
     assert site_config.is_enabled(site)
+    assert all(_user(email).check_password(email) for email in EMAILS)
+    assert _user(NONAME_EMAIL).first_name == _user(NONAME_EMAIL).last_name == ""
 
-
-def test_each_user_has_the_learner_row_their_state_needs(site: Site) -> None:
-    call_command("qa_create_public_profile_scenario")
-
-    rows = {
+    learner_rows = {
         email: list(
             Learner._base_manager.filter(user=_user(email)).values_list(
                 "is_active", flat=True
@@ -105,7 +88,7 @@ def test_each_user_has_the_learner_row_their_state_needs(site: Site) -> None:
         )
         for email in EMAILS
     }
-    assert rows == {
+    assert learner_rows == {
         LEARNER_EMAIL: [True],
         PUBLISHED_EMAIL: [True],
         NONAME_EMAIL: [True],
@@ -113,35 +96,30 @@ def test_each_user_has_the_learner_row_their_state_needs(site: Site) -> None:
         DEACTIVATED_EMAIL: [False],
         OUTSIDER_EMAIL: [],
     }
-    assert _user(NONAME_EMAIL).first_name == _user(NONAME_EMAIL).last_name == ""
 
+    is_on = dict(PublicProfile._base_manager.values_list("user__email", "is_on"))
+    assert is_on == {PUBLISHED_EMAIL: True, FORMER_EMAIL: False}
 
-def test_the_published_page_is_on_and_holds_its_old_link(site: Site) -> None:
-    call_command("qa_create_public_profile_scenario")
-
-    profile = PublicProfile._base_manager.get(user=_user(PUBLISHED_EMAIL))
-    handles = dict(
-        ProfileHandle._base_manager.filter(profile=profile).values_list(
-            "handle", "is_current"
-        )
+    published_handles = dict(
+        ProfileHandle._base_manager.filter(
+            profile__user__email=PUBLISHED_EMAIL
+        ).values_list("handle", "is_current")
     )
-    assert profile.is_on
-    assert handles == {"pp-published": True, "pp-old-link": False}
+    assert published_handles == {"pp-published": True, "pp-old-link": False}
+
+    former_consents = PublicProfileConsent._base_manager.filter(
+        profile__user__email=FORMER_EMAIL
+    )
+    assert former_consents.count() == 1
 
 
-def test_the_former_learner_has_a_page_that_was_on_and_is_off(site: Site) -> None:
+def test_a_second_run_makes_no_second_row(site: Site) -> None:
+    call_command("qa_create_public_profile_scenario")
+    first = _row_counts()
+
     call_command("qa_create_public_profile_scenario")
 
-    profile = PublicProfile._base_manager.get(user=_user(FORMER_EMAIL))
-    assert not profile.is_on
-    assert PublicProfileConsent._base_manager.filter(profile=profile).count() == 1
-
-
-def test_only_the_published_and_former_users_have_a_profile(site: Site) -> None:
-    call_command("qa_create_public_profile_scenario")
-
-    owners = set(PublicProfile._base_manager.values_list("user__email", flat=True))
-    assert owners == {PUBLISHED_EMAIL, FORMER_EMAIL}
+    assert _row_counts() == first
 
 
 def test_a_second_run_restores_a_page_that_was_switched_off_and_moved(
