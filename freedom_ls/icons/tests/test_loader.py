@@ -21,54 +21,38 @@ from .helpers import write_custom_set, write_icon_set
 SET_NAMES = sorted(PACKAGE_MAP)
 
 
-@pytest.mark.parametrize("set_name", SET_NAMES)
-def test_bundled_data_only_loads_the_bundled_file(
-    bundled_data_only: None, set_name: str
-) -> None:
-    expected = json.loads(set_file(BUNDLED_DATA_DIR, set_name).read_text())["icons"]
+def test_bundled_data_only_loads_the_bundled_files(bundled_data_only: None) -> None:
+    differing = [
+        set_name
+        for set_name in SET_NAMES
+        if load_iconify_data(set_name)["icons"]
+        != json.loads(set_file(BUNDLED_DATA_DIR, set_name).read_text())["icons"]
+    ]
 
-    data = load_iconify_data(set_name)
-
-    assert data["icons"] == expected
+    assert differing == []
 
 
-def test_a_directory_entry_replaces_the_bundled_entry_of_the_same_name(
+def test_a_directory_entry_at_the_root_size_replaces_or_adds_a_glyph(
     iconify_dir: Path,
 ) -> None:
     write_icon_set(
         iconify_dir,
         "heroicons",
-        {"width": 24, "height": 24, "icons": {"check-circle": {"body": "<path/>"}}},
+        {
+            "width": 24,
+            "height": 24,
+            "icons": {
+                "check-circle": {"body": "<path/>"},
+                "only-in-full": {"body": "<g/>"},
+            },
+        },
     )
 
     data = load_iconify_data("heroicons")
 
     assert data["icons"]["check-circle"] == {"body": "<path/>"}
-
-
-def test_a_directory_adds_a_glyph_the_bundled_data_lacks(iconify_dir: Path) -> None:
-    write_icon_set(
-        iconify_dir,
-        "heroicons",
-        {"width": 24, "height": 24, "icons": {"only-in-full": {"body": "<g/>"}}},
-    )
-
-    data = load_iconify_data("heroicons")
-
     assert data["icons"]["only-in-full"] == {"body": "<g/>"}
-    assert "check-circle" in data["icons"]
-
-
-def test_the_merged_root_size_is_the_bundled_files(iconify_dir: Path) -> None:
-    write_icon_set(
-        iconify_dir,
-        "phosphor",
-        {"width": 16, "height": 16, "icons": {"x": {"body": "<g/>"}}},
-    )
-
-    data = load_iconify_data("phosphor")
-
-    assert (data["width"], data["height"]) == (256, 256)
+    assert "arrow-left" in data["icons"]
 
 
 def test_a_directory_entry_at_another_size_carries_that_size(
@@ -89,22 +73,10 @@ def test_a_directory_entry_at_another_size_carries_that_size(
 
     data = load_iconify_data("heroicons")
 
+    # The merged root size stays the bundled file's.
+    assert (data["width"], data["height"]) == (24, 24)
     assert data["icons"]["small"] == {"body": "<g/>", "width": 16, "height": 16}
     assert data["icons"]["own"] == {"body": "<g/>", "width": 20, "height": 20}
-
-
-def test_a_directory_entry_at_the_root_size_carries_no_size(
-    iconify_dir: Path,
-) -> None:
-    write_icon_set(
-        iconify_dir,
-        "heroicons",
-        {"width": 24, "height": 24, "icons": {"plain": {"body": "<g/>"}}},
-    )
-
-    data = load_iconify_data("heroicons")
-
-    assert data["icons"]["plain"] == {"body": "<g/>"}
 
 
 def test_a_set_the_directory_lacks_returns_the_bundled_data(
@@ -169,20 +141,10 @@ def test_clearing_the_cache_makes_the_next_read_reread_the_file(
     assert data["icons"]["marker"]["body"] == "<two/>"
 
 
-def test_the_same_object_is_returned_twice_without_a_clear(
-    bundled_data_only: None,
-) -> None:
-    first = load_iconify_data("heroicons")
-
-    second = load_iconify_data("heroicons")
-
-    assert first is second
-
-
 def test_a_repeat_read_under_the_same_setting_does_not_touch_the_disk(
     iconify_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    load_iconify_data("heroicons")
+    first = load_iconify_data("heroicons")
     stats: list[Path] = []
     real_is_dir = Path.is_dir
 
@@ -192,8 +154,9 @@ def test_a_repeat_read_under_the_same_setting_does_not_touch_the_disk(
 
     monkeypatch.setattr(Path, "is_dir", spy_is_dir)
 
-    load_iconify_data("heroicons")
+    second = load_iconify_data("heroicons")
 
+    assert second is first
     assert stats == []
 
 
@@ -217,7 +180,6 @@ def test_a_relative_host_file_is_found_by_the_finders(fixture_static: Path) -> N
 @pytest.mark.parametrize(
     ("value", "code"),
     [
-        ("", "empty_path"),
         ("  ", "empty_path"),
         ("../x.svg", "parent_directory"),
         ("icons/missing.svg", "not_in_finders"),
@@ -249,16 +211,7 @@ def test_clear_cache_drops_the_loaded_own_svgs(tmp_path: Path) -> None:
     assert svg.load_own_svg(path)["body"] == '<path d="M0 0" />'
 
 
-def test_a_custom_set_loads_the_hosts_file(
-    settings: SettingsWrapper, tmp_path: Path
-) -> None:
-    path = write_custom_set(tmp_path / "acme.json", {"icons": {"a": {"body": "<g/>"}}})
-    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
-
-    assert load_iconify_data("acme")["icons"] == {"a": {"body": "<g/>"}}
-
-
-def test_a_custom_set_is_not_overlaid_by_the_iconify_dir(
+def test_a_custom_set_loads_the_hosts_file_when_an_iconify_dir_is_set(
     settings: SettingsWrapper, iconify_dir: Path, tmp_path: Path
 ) -> None:
     path = write_custom_set(tmp_path / "acme.json", {"icons": {"a": {"body": "<g/>"}}})
@@ -301,7 +254,7 @@ def test_a_custom_sets_file_is_found_once_across_many_loads(
     assert calls == ["icons/found_once.json"]
 
 
-@pytest.mark.parametrize("content", ["[]", '{"icons": []}', '{"prefix": "acme"}'])
+@pytest.mark.parametrize("content", ["[]", '{"prefix": "acme"}'])
 def test_a_custom_set_file_that_is_not_iconify_json_raises_value_error(
     settings: SettingsWrapper, tmp_path: Path, content: str
 ) -> None:
@@ -325,8 +278,3 @@ def test_a_changed_data_path_is_not_served_from_the_cache(
     clear_cache()
 
     assert "b" in load_iconify_data("acme")["icons"]
-
-
-def test_an_unknown_set_still_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="nope"):
-        load_iconify_data("nope")

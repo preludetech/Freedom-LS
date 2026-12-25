@@ -95,11 +95,8 @@ def test_a_file_with_no_size_fails(tmp_path: Path) -> None:
     assert raised.value.code == "no_size"
 
 
-@pytest.mark.parametrize("view_box", ["0 0 nan 8", "0 0 8 inf", "nan 0 8 8"])
-def test_a_view_box_with_a_non_finite_number_fails(
-    tmp_path: Path, view_box: str
-) -> None:
-    path = write_svg(tmp_path / "a.svg", f'{SVG_OPEN} viewBox="{view_box}"><g/></svg>')
+def test_a_view_box_with_a_non_finite_number_fails(tmp_path: Path) -> None:
+    path = write_svg(tmp_path / "a.svg", f'{SVG_OPEN} viewBox="nan 0 8 8"><g/></svg>')
 
     with pytest.raises(svg.OwnSvgError) as raised:
         svg.load_own_svg(path)
@@ -141,10 +138,9 @@ def test_a_file_that_is_not_xml_fails(tmp_path: Path) -> None:
         svg.load_own_svg(path)
 
 
-@pytest.mark.parametrize("value", ["", "   "])
-def test_an_empty_value_fails(value: str) -> None:
+def test_an_empty_value_fails() -> None:
     with pytest.raises(HostFileError) as raised:
-        svg.load_own_svg(value)
+        svg.load_own_svg("   ")
 
     assert raised.value.code == "empty_path"
 

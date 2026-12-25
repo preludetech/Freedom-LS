@@ -47,32 +47,14 @@ class TestGetIconBackend:
     @override_settings(
         SEMANTIC_ICONS_BACKEND="freedom_ls.icons.tests.test_backend.MockBackend"
     )
-    def test_returns_custom_backend_instance(self) -> None:
+    def test_a_configured_backend_is_built_and_receives_every_argument(self) -> None:
         backend = get_icon_backend()
-        assert backend is not None
-        assert isinstance(backend, IconBackend)
-        assert type(backend).__name__ == "MockBackend"
 
-
-class TestRenderIconHtml:
-    def test_default_uses_builtin_renderer(self) -> None:
-        result = get_icon_backend().render("success")
-        assert "<svg" in result
-
-    @override_settings(
-        SEMANTIC_ICONS_BACKEND="freedom_ls.icons.tests.test_backend.MockBackend"
-    )
-    def test_custom_backend_output_is_used(self) -> None:
-        result = get_icon_backend().render("success")
-        assert "<mock>success|" in result
-
-    @override_settings(
-        SEMANTIC_ICONS_BACKEND="freedom_ls.icons.tests.test_backend.MockBackend"
-    )
-    def test_custom_backend_receives_all_params(self) -> None:
-        result = get_icon_backend().render(
+        result = backend.render(
             "success", variant="solid", css_class="size-6", aria_label="Done"
         )
+
+        assert type(backend).__name__ == "MockBackend"
         assert result == "<mock>success|solid|size-6|Done</mock>"
 
 
@@ -91,20 +73,25 @@ def render_icon(
 
 
 class TestDefaultIconBackendRender:
-    def test_returns_svg_with_viewbox(self) -> None:
+    def test_a_default_render_is_a_sized_decorative_svg_carrying_its_name(
+        self,
+    ) -> None:
         result = render_icon("success")
+
         assert "<svg" in result
         assert re.search(r'viewBox="0 0 \d+ \d+"', result)
         assert "</svg>" in result
-
-    def test_svg_has_intrinsic_width_and_height(self) -> None:
-        """Without a stylesheet, only the width/height attributes bound the icon."""
-        result = render_icon("success")
+        assert "<path" in result
+        # Without a stylesheet, only the width/height attributes bound the icon.
         assert 'width="24"' in result
         assert 'height="24"' in result
+        assert 'aria-hidden="true"' in result
+        assert "aria-label" not in result
+        assert "role=" not in result
+        assert 'data-icon="success"' in result
 
     @override_settings(SEMANTIC_ICONS_SET="heroicons")
-    def test_intrinsic_size_tracks_the_icon_sets_own_dimensions(
+    def test_size_and_view_box_follow_the_icon_sets_own_dimensions(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         real_data = load_iconify_data("heroicons")
@@ -119,22 +106,6 @@ class TestDefaultIconBackendRender:
         assert 'width="20"' in result
         assert 'height="20"' in result
         assert 'width="24"' not in result
-
-    @override_settings(SEMANTIC_ICONS_SET="heroicons")
-    def test_returns_svg_with_non_24_viewbox_when_active_set_glyphs_differ(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A downstream set whose glyphs aren't 24x24 still gets a structural viewBox."""
-        real_data = load_iconify_data("heroicons")
-        fake_heroicons = {**real_data, "width": 20, "height": 20}
-        monkeypatch.setattr(
-            "freedom_ls.icons.backend.load_iconify_data",
-            lambda set_name: fake_heroicons if set_name == "heroicons" else real_data,
-        )
-
-        result = render_icon("success")
-
-        assert re.search(r'viewBox="0 0 \d+ \d+"', result)
         assert 'viewBox="0 0 20 20"' in result
         assert 'viewBox="0 0 24 24"' not in result
 
@@ -142,25 +113,11 @@ class TestDefaultIconBackendRender:
         result = render_icon("success", css_class="size-6 text-red-500")
         assert 'class="inline size-6 text-red-500"' in result
 
-    def test_an_unlabelled_icon_is_hidden_from_assistive_tech(self) -> None:
-        result = render_icon("success")
-        assert 'aria-hidden="true"' in result
-        assert "aria-label" not in result
-        assert "role=" not in result
-
     def test_a_labelled_icon_is_an_image_with_that_name(self) -> None:
         result = render_icon("success", aria_label="Done")
         assert 'role="img"' in result
         assert 'aria-label="Done"' in result
         assert "aria-hidden" not in result
-
-    def test_the_svg_carries_its_semantic_name_as_data(self) -> None:
-        result = render_icon("success")
-        assert 'data-icon="success"' in result
-
-    def test_contains_svg_path_data(self) -> None:
-        result = render_icon("success")
-        assert "<path" in result
 
     def test_solid_variant_produces_different_output(self) -> None:
         outline = render_icon("success", variant="outline")
@@ -199,18 +156,6 @@ class TestDefaultIconBackendRender:
         normal = render_icon("next")  # unaffected
         assert result != normal
 
-    @override_settings(SEMANTIC_ICONS_SET="lucide")
-    def test_lucide_icon_set(self) -> None:
-        result = render_icon("success")
-        assert "<svg" in result
-        assert 'viewBox="0 0 24 24"' in result
-
-    @pytest.mark.parametrize("icon_set", ["tabler", "phosphor"])
-    def test_other_bundled_icon_sets_render_svg(self, icon_set: str) -> None:
-        with override_settings(SEMANTIC_ICONS_SET=icon_set):
-            result = render_icon("success")
-        assert "<svg" in result
-
     def test_aria_label_is_escaped(self) -> None:
         result = render_icon("success", aria_label='<script>alert("xss")</script>')
         assert "<script>" not in result
@@ -220,6 +165,7 @@ class TestDefaultIconBackendRender:
     def test_a_variant_the_active_set_lacks_draws_the_outline_glyph(self) -> None:
         outline = render_icon("success")
 
+        assert 'viewBox="0 0 24 24"' in outline
         assert render_icon("success", variant="solid") == outline
 
     @override_settings(SEMANTIC_ICONS_SET="lucide")

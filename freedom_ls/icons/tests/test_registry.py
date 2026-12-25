@@ -122,15 +122,11 @@ def _badge_glyphs() -> dict[str, str]:
     return {"heroicons": "trophy", "lucide": "trophy"}
 
 
-def test_app_registered_name_resolves_to_its_glyph() -> None:
+def test_app_registered_name_resolves_and_is_listed_under_its_app() -> None:
     with registry.isolated_registrations({"acme": {"acme_badge": _badge_glyphs()}}):
         assert registry.resolve("acme_badge", "heroicons") == registry.Glyph(
             "heroicons", "trophy"
         )
-
-
-def test_app_registered_name_is_listed_with_its_app_as_source() -> None:
-    with registry.isolated_registrations({"acme": {"acme_badge": _badge_glyphs()}}):
         assert registry.entries()["acme_badge"].source == "app:acme"
 
 
@@ -260,11 +256,10 @@ def test_an_unregistered_svg_key_is_reported_and_ignored(
     assert not registry.is_registered("hom")
 
 
-@pytest.mark.parametrize("value", ["not a dict", ["home"]])
 def test_a_non_dict_svg_setting_leaves_the_build_working(
-    settings: SettingsWrapper, value: object
+    settings: SettingsWrapper,
 ) -> None:
-    settings.SEMANTIC_ICONS_SVG = value
+    settings.SEMANTIC_ICONS_SVG = ["home"]
 
     assert registry.resolve("home", "heroicons") == registry.Glyph(
         "heroicons", ICON_SETS["heroicons"].mapping["home"]

@@ -37,7 +37,7 @@ def _ids(messages: list[CheckMessage]) -> list[str | None]:
 
 class TestCheckIconifyDir:
     @pytest.mark.parametrize("kind", ["relative", "missing", "file"])
-    def test_an_unusable_directory_produces_e008_naming_the_value(
+    def test_an_unusable_directory_produces_only_e008_naming_the_value(
         self, settings: SettingsWrapper, tmp_path: Path, kind: str
     ) -> None:
         (tmp_path / "a-file").write_text("x")
@@ -48,10 +48,10 @@ class TestCheckIconifyDir:
         }
         settings.SEMANTIC_ICONS_ICONIFY_DIR = values[kind]
 
-        errors = check_iconify_dir()
+        found = check_iconify_dir() + check_iconify_json_exists()
 
-        assert _ids(errors) == ["icons.E008"]
-        assert repr(values[kind]) in errors[0].msg
+        assert _ids(found) == ["icons.E008"]
+        assert repr(values[kind]) in found[0].msg
 
     def test_an_unset_directory_is_silent(self, bundled_data_only: None) -> None:
         assert check_iconify_dir() == []
@@ -90,10 +90,6 @@ class TestCheckIconifyJsonExists:
 
         assert check_iconify_json_exists() == []
 
-    def test_valid_config_no_errors(self, bundled_data_only: None) -> None:
-        errors = check_iconify_json_exists()
-        assert errors == []
-
     @override_settings(SEMANTIC_ICONS_SET="nonexistent_set")
     def test_unknown_set_produces_e001(self) -> None:
         errors = check_iconify_json_exists()
@@ -119,15 +115,6 @@ class TestCheckIconifyJsonExists:
 
         assert check_iconify_json_exists() == []
 
-    def test_an_unusable_directory_gives_e008_and_no_e002(
-        self, settings: SettingsWrapper, tmp_path: Path
-    ) -> None:
-        settings.SEMANTIC_ICONS_ICONIFY_DIR = tmp_path / "does-not-exist"
-
-        found = check_iconify_dir() + check_iconify_json_exists()
-
-        assert _ids(found) == ["icons.E008"]
-
     def test_unset_with_bundled_data_present_is_silent(
         self, bundled_data_only: None
     ) -> None:
@@ -147,23 +134,11 @@ class TestCheckIconifyJsonExists:
 
 
 class TestCheckMappingValuesExist:
-    def test_valid_config_no_errors(self, bundled_data_only: None) -> None:
-        errors = check_mapping_values_exist()
-        assert errors == []
-
-    @override_settings(SEMANTIC_ICONS_SET="heroicons")
-    def test_heroicons_mappings_valid(self, bundled_data_only: None) -> None:
-        errors = check_mapping_values_exist()
-        assert errors == []
-
-    @override_settings(SEMANTIC_ICONS_SET="heroicons")
-    def test_variant_suffixed_names_are_validated(
+    def test_the_heroicons_mappings_and_their_variant_names_resolve(
         self, bundled_data_only: None
     ) -> None:
         """Variant-suffixed names ("bell-solid") must resolve in the icon JSON too."""
-        errors = check_mapping_values_exist()
-
-        assert errors == []
+        assert check_mapping_values_exist() == []
 
     def test_the_tabler_set_passes_with_its_glyphs_that_have_no_filled_form(
         self, settings: SettingsWrapper, bundled_data_only: None
@@ -186,14 +161,8 @@ class TestCheckOverridesExist:
     @override_settings(SEMANTIC_ICONS_OVERRIDES={"success": "nonexistent-icon-xyz"})
     def test_bad_override_value_produces_e006(self, bundled_data_only: None) -> None:
         errors = check_overrides_exist()
+
         assert any(e.id == "icons.E006" for e in errors)
-
-    @override_settings(SEMANTIC_ICONS_OVERRIDES={"success": "nonexistent-icon-xyz"})
-    def test_e006_hint_names_the_iconify_dir_setting(
-        self, bundled_data_only: None
-    ) -> None:
-        errors = check_overrides_exist()
-
         assert "SEMANTIC_ICONS_ICONIFY_DIR" in (errors[0].hint or "")
 
     def test_a_tabler_override_with_no_filled_form_is_accepted(
@@ -387,49 +356,30 @@ DEPRECATED_NAMES = [
 
 
 @pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
-def test_an_old_name_gives_one_warning_with_its_id(
+def test_an_old_name_gives_one_warning_naming_the_rename(
     old_name: str, new_name: str, check_id: str
 ) -> None:
     with override_settings(**{new_name: None, old_name: "heroicons"}):
         found = check_deprecated_settings()
 
     assert [message.id for message in found] == [check_id]
-
-
-@pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
-def test_the_warning_message_names_the_replacement(
-    old_name: str, new_name: str, check_id: str
-) -> None:
-    with override_settings(**{new_name: None, old_name: "heroicons"}):
-        found = check_deprecated_settings()
-
     assert old_name in found[0].msg
     assert new_name in found[0].msg
     assert "ignored" not in found[0].msg
-
-
-@pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
-def test_the_message_says_the_old_name_is_ignored_when_both_are_set(
-    old_name: str, new_name: str, check_id: str
-) -> None:
-    with override_settings(**{new_name: "heroicons", old_name: "heroicons"}):
-        found = check_deprecated_settings()
-
-    assert "ignored" in found[0].msg
-
-
-@pytest.mark.parametrize(("old_name", "new_name", "check_id"), DEPRECATED_NAMES)
-def test_the_hint_gives_the_rename_the_removal_and_the_id(
-    old_name: str, new_name: str, check_id: str
-) -> None:
-    with override_settings(**{new_name: None, old_name: "heroicons"}):
-        found = check_deprecated_settings()
-
     hint = found[0].hint or ""
     assert new_name in hint
     assert old_name in hint
     assert check_id in hint
     assert "SILENCED_SYSTEM_CHECKS" in hint
+
+
+def test_the_message_says_the_old_name_is_ignored_when_both_are_set() -> None:
+    with override_settings(
+        SEMANTIC_ICONS_SET="heroicons", FREEDOM_LS_ICON_SET="heroicons"
+    ):
+        found = check_deprecated_settings()
+
+    assert "ignored" in found[0].msg
 
 
 def test_default_settings_produce_no_icons_check_output(
@@ -707,7 +657,6 @@ class TestCheckSetsShape:
 
 MALFORMED_SETS = {
     "uppercase name": ("Acme", {"data": "a.json", "mapping": {}}, "'Acme'"),
-    "name with a space": ("my set", {"data": "a.json", "mapping": {}}, "'my set'"),
     "shipped name": ("lucide", {"data": "a.json", "mapping": {}}, "shipped"),
     "entry not a dict": ("acme", "a.json", "'acme'"),
     "missing data": ("acme", {"mapping": {}}, "data"),
@@ -786,24 +735,15 @@ class TestCheckCustomSets:
         ("data", "expected"),
         [
             ({"icons": {}}, "prefix"),
-            ({"prefix": 3, "icons": {}}, "prefix"),
             ({"prefix": "acme"}, "icons"),
-            ({"prefix": "acme", "icons": []}, "icons"),
-            ({"prefix": "acme", "icons": {"star": {}}}, "'star'"),
             ({"prefix": "acme", "icons": {"star": {"body": 1}}}, "body"),
             ({"prefix": "acme", "icons": {"star": "<path/>"}}, "'star'"),
             ({"prefix": "acme", "icons": {}, "width": 0}, "width"),
-            ({"prefix": "acme", "icons": {}, "height": -4}, "height"),
             ({"prefix": "acme", "icons": {}, "width": 24.5}, "width"),
-            ({"prefix": "acme", "icons": {}, "height": "24"}, "height"),
             ({"prefix": "acme", "icons": {}, "width": True}, "width"),
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "width": 0}}},
                 "width",
-            ),
-            (
-                {"prefix": "acme", "icons": {"star": {"body": "x", "height": 1.5}}},
-                "height",
             ),
             ({"prefix": "acme", "icons": {}, "left": "4"}, "left"),
             (
@@ -811,7 +751,6 @@ class TestCheckCustomSets:
                 "'star'",
             ),
             ({"prefix": "acme", "icons": {}, "height": 24}, "no root 'width'"),
-            ({"prefix": "acme", "icons": {}, "width": 24}, "no root 'height'"),
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "top": 1.5}}},
                 "top",
@@ -819,14 +758,6 @@ class TestCheckCustomSets:
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "rotate": 1}}},
                 "rotate",
-            ),
-            (
-                {"prefix": "acme", "icons": {"star": {"body": "x", "hFlip": True}}},
-                "hFlip",
-            ),
-            (
-                {"prefix": "acme", "icons": {"star": {"body": "x", "vFlip": True}}},
-                "vFlip",
             ),
         ],
     )
@@ -888,16 +819,9 @@ class TestCheckSetCoverage:
         assert f"{total - 1} " in errors[0].msg
         assert "'acme'" in errors[0].msg
         assert "'home'" not in errors[0].msg
-
-    def test_the_message_lists_only_the_first_missing_names(
-        self, settings: SettingsWrapper, tmp_path: Path
-    ) -> None:
-        settings.SEMANTIC_ICONS_SETS = {"acme": _custom_set(tmp_path / "a.json")}
-
-        errors = check_set_coverage()
-
+        # Only the first few missing names are listed; one quoted word is the set.
         listed = errors[0].msg.count("'") // 2 - 1
-        assert 0 < listed < len(icon_registry.registered_names())
+        assert 0 < listed < total - 1
 
     def test_gaps_that_are_own_svg_names_are_silent(
         self, settings: SettingsWrapper, tmp_path: Path

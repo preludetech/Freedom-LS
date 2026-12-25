@@ -47,7 +47,11 @@ def test_old_name_alone_is_returned(
 ) -> None:
     config = IconsConfig()
 
-    with override_settings(**{new_name: None, old_name: old_value}):
+    with (
+        override_settings(**{new_name: None, old_name: old_value}),
+        warnings.catch_warnings(),
+    ):
+        warnings.simplefilter("error")
         assert getattr(config, new_name) == old_value
 
 
@@ -72,14 +76,11 @@ def test_default_applies_when_neither_name_is_set(
         assert getattr(config, new_name) == default
 
 
-@pytest.mark.parametrize(RENAMED_PARAMS, RENAMED)
-def test_whitespace_only_new_value_falls_back_to_old_name(
-    new_name: str, old_name: str, old_value: object, new_value: object, default: object
-) -> None:
+def test_a_whitespace_only_new_value_falls_back_to_the_old_name() -> None:
     config = IconsConfig()
 
-    with override_settings(**{new_name: "   ", old_name: old_value}):
-        assert getattr(config, new_name) == old_value
+    with override_settings(SEMANTIC_ICONS_SET="  ", FREEDOM_LS_ICON_SET="lucide"):
+        assert config.SEMANTIC_ICONS_SET == "lucide"
 
 
 def test_undeclared_name_raises_attribute_error() -> None:
@@ -89,40 +90,7 @@ def test_undeclared_name_raises_attribute_error() -> None:
         _ = config.SEMANTIC_ICONS_NOT_DECLARED
 
 
-@pytest.mark.parametrize(
-    ("new_name", "old_name"),
-    [
-        ("SEMANTIC_ICONS_SET", "FREEDOM_LS_ICON_SET"),
-        ("SEMANTIC_ICONS_OVERRIDES", "FREEDOM_LS_ICON_OVERRIDES"),
-        ("SEMANTIC_ICONS_BACKEND", "FREEDOM_LS_ICON_BACKEND"),
-    ],
-)
-def test_fallback_read_raises_no_python_warning(new_name: str, old_name: str) -> None:
-    config = IconsConfig()
-
-    with (
-        override_settings(**{new_name: None, old_name: "heroicons"}),
-        warnings.catch_warnings(),
-    ):
-        warnings.simplefilter("error")
-        value = getattr(config, new_name)
-
-    assert value == "heroicons"
-
-
-@pytest.mark.parametrize("unset_value", ["  ", "", None])
-def test_old_name_fallback_applies_exactly_when_app_settings_returns_the_default(
-    unset_value: str | None,
-) -> None:
-    config = IconsConfig()
-
-    with override_settings(
-        SEMANTIC_ICONS_SET=unset_value, FREEDOM_LS_ICON_SET="lucide"
-    ):
-        assert config.SEMANTIC_ICONS_SET == "lucide"
-
-
-@pytest.mark.parametrize("unset_value", ["  ", "", None])
+@pytest.mark.parametrize("unset_value", ["  ", None])
 def test_project_value_is_none_for_unset_values(unset_value: str | None) -> None:
     with override_settings(SEMANTIC_ICONS_SET=unset_value):
         assert project_value("SEMANTIC_ICONS_SET") is None

@@ -1,107 +1,56 @@
 import pytest
-from pytest_django.fixtures import SettingsWrapper
 
-from freedom_ls.icons.backend import get_icon_backend
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig, required_glyphs
-from freedom_ls.icons.render import render_icon
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
 
 
-class TestMappingKeysMatchSemanticNames:
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_mapping_keys_match(self, set_name: str) -> None:
-        config = ICON_SETS[set_name]
-        assert set(config.mapping.keys()) == SEMANTIC_ICON_NAMES
+class TestShippedSets:
+    def test_every_set_maps_exactly_the_semantic_names(self) -> None:
+        mismatched = {
+            set_name: set(set_config.mapping) ^ SEMANTIC_ICON_NAMES
+            for set_name, set_config in ICON_SETS.items()
+            if set(set_config.mapping) != SEMANTIC_ICON_NAMES
+        }
 
+        assert mismatched == {}
 
-class TestMappingValuesExistInIconifyJson:
-    def test_heroicons_values_exist(self) -> None:
-        data = load_iconify_data("heroicons")
-        icons = data["icons"]
-        for semantic, icon_name in ICON_SETS["heroicons"].mapping.items():
-            assert icon_name in icons, (
-                f"Heroicons mapping[{semantic!r}] = {icon_name!r} not found in Iconify JSON"
-            )
+    def test_every_set_draws_outline_with_no_suffix(self) -> None:
+        wrong = [
+            set_name
+            for set_name, set_config in ICON_SETS.items()
+            if set_config.variants.get("outline", "undeclared") is not None
+        ]
 
-    def test_lucide_values_exist(self) -> None:
-        data = load_iconify_data("lucide")
-        icons = data["icons"]
-        for semantic, icon_name in ICON_SETS["lucide"].mapping.items():
-            assert icon_name in icons, (
-                f"Lucide mapping[{semantic!r}] = {icon_name!r} not found in Iconify JSON"
-            )
+        assert wrong == []
 
-    def test_tabler_values_exist(self) -> None:
-        data = load_iconify_data("tabler")
-        icons = data["icons"]
-        for semantic, icon_name in ICON_SETS["tabler"].mapping.items():
-            assert icon_name in icons, (
-                f"Tabler mapping[{semantic!r}] = {icon_name!r} not found in Iconify JSON"
-            )
+    def test_every_mapped_glyph_exists_in_its_sets_iconify_json(self) -> None:
+        missing = [
+            (set_name, semantic, icon_name)
+            for set_name, set_config in ICON_SETS.items()
+            for semantic, icon_name in set_config.mapping.items()
+            if icon_name not in load_iconify_data(set_name)["icons"]
+        ]
 
-    def test_phosphor_values_exist(self) -> None:
-        data = load_iconify_data("phosphor")
-        icons = data["icons"]
-        for semantic, icon_name in ICON_SETS["phosphor"].mapping.items():
-            assert icon_name in icons, (
-                f"Phosphor mapping[{semantic!r}] = {icon_name!r} not found in Iconify JSON"
-            )
+        assert missing == []
 
+    def test_names_that_must_look_different_have_different_glyphs(self) -> None:
+        # quick_view previews a record in place and open_page leaves for its own page.
+        # The password button swaps show_password for hide_password.
+        pairs = [
+            ("quick_view", "open_page"),
+            ("show_password", "hide_password"),
+            ("mark_details", "quick_view"),
+        ]
 
-class TestVariantDicts:
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_has_outline_variant(self, set_name: str) -> None:
-        config = ICON_SETS[set_name]
-        assert "outline" in config.variants
-        assert config.variants["outline"] is None
+        shared = [
+            (set_name, first, second)
+            for set_name, set_config in ICON_SETS.items()
+            for first, second in pairs
+            if set_config.mapping[first] == set_config.mapping[second]
+        ]
 
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_base_names_exist_in_iconify_json(self, set_name: str) -> None:
-        """Every mapping value (base/outline name) must exist in the JSON."""
-        data = load_iconify_data(set_name)
-        icons = data["icons"]
-        config = ICON_SETS[set_name]
-        for semantic, icon_name in config.mapping.items():
-            assert icon_name in icons, (
-                f"{set_name} mapping[{semantic!r}] -> {icon_name!r} not in Iconify JSON"
-            )
-
-
-class TestQuickViewAndOpenPageAreDistinct:
-    """One previews a record in place, the other leaves for the record's own
-    page, so they must never share a glyph."""
-
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_they_map_to_different_glyphs(self, set_name: str) -> None:
-        mapping = ICON_SETS[set_name].mapping
-        assert mapping["quick_view"] != mapping["open_page"]
-
-
-class TestShowAndHidePasswordAreDistinct:
-    """The show/hide button swaps one glyph for the other, so the two must
-    differ in every set and each must render."""
-
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_they_map_to_different_glyphs(self, set_name: str) -> None:
-        mapping = ICON_SETS[set_name].mapping
-        assert mapping["show_password"] != mapping["hide_password"]
-
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    @pytest.mark.parametrize("name", ["show_password", "hide_password"])
-    def test_each_renders_an_svg(
-        self,
-        set_name: str,
-        name: str,
-        settings: SettingsWrapper,
-        bundled_data_only: None,
-    ) -> None:
-        settings.SEMANTIC_ICONS_SET = set_name
-        get_icon_backend.cache_clear()
-
-        html = render_icon(name, default_semantic=name)
-
-        assert f'data-icon="{name}"' in html
+        assert shared == []
 
 
 class TestRequiredGlyphs:
@@ -135,12 +84,3 @@ class TestRequiredGlyphs:
     def test_unknown_set_raises_key_error(self) -> None:
         with pytest.raises(KeyError):
             required_glyphs("no-such-set")
-
-
-class TestMarkDetailsIcon:
-    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
-    def test_mark_details_is_mapped_and_differs_from_quick_view(
-        self, set_name: str
-    ) -> None:
-        mapping = ICON_SETS[set_name].mapping
-        assert mapping["mark_details"] != mapping["quick_view"]

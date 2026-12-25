@@ -41,27 +41,15 @@ def test_manifest_lists_exactly_the_icon_sets() -> None:
 
 @pytest.mark.parametrize("set_name", list(ICON_SETS))
 class TestBundledSet:
-    def test_icons_plus_missing_glyphs_equal_the_required_glyphs(
-        self, set_name: str
-    ) -> None:
+    def test_the_manifest_accounts_for_the_icons_file(self, set_name: str) -> None:
         icons = json.loads((set_dir(set_name) / "icons.json").read_text())["icons"]
-        missing = manifest()[set_name]["missing_glyphs"]
+        entry = manifest()[set_name]
+        missing = entry["missing_glyphs"]
 
         assert set(icons) | set(missing) == required_glyphs(set_name)
-
-    def test_missing_glyphs_are_absent_from_the_icons_file(self, set_name: str) -> None:
-        icons = json.loads((set_dir(set_name) / "icons.json").read_text())["icons"]
-        missing = manifest()[set_name]["missing_glyphs"]
-
         assert set(icons) & set(missing) == set()
-
-    def test_manifest_glyph_list_matches_the_icons_file(self, set_name: str) -> None:
-        icons = json.loads((set_dir(set_name) / "icons.json").read_text())["icons"]
-
-        assert manifest()[set_name]["glyphs"] == sorted(icons)
-
-    def test_manifest_records_a_version(self, set_name: str) -> None:
-        assert manifest()[set_name]["version"]
+        assert entry["glyphs"] == sorted(icons)
+        assert entry["version"]
 
     def test_licence_file_is_not_empty(self, set_name: str) -> None:
         licence = set_dir(set_name) / "LICENSE"

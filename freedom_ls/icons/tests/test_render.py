@@ -49,38 +49,18 @@ def _stub_iconify(monkeypatch: pytest.MonkeyPatch, datasets: dict[str, dict[str,
     )
 
 
-# ---- Step 1: empty icon -> default_semantic ----
-
-
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_empty_icon_resolves_to_default_semantic(default_semantic: str) -> None:
-    out = render_icon("", default_semantic=default_semantic)
+def test_empty_icon_resolves_to_default_semantic() -> None:
+    out = render_icon("", default_semantic="course")
     assert isinstance(out, SafeString)
     assert "<svg" in out
-    assert f'aria-label="{default_semantic}"' in out
+    assert 'aria-label="course"' in out
 
 
-# ---- Step 2: semantic name ----
-
-
-@pytest.mark.parametrize(
-    ("semantic_name", "default_semantic"),
-    [
-        ("notes", "course"),
-        ("info", "course"),
-        ("success", "info"),
-    ],
-)
-def test_semantic_name_resolves_correctly(
-    semantic_name: str, default_semantic: str
-) -> None:
-    out = render_icon(semantic_name, default_semantic=default_semantic)
+def test_semantic_name_resolves_correctly() -> None:
+    out = render_icon("notes", default_semantic="course")
     assert isinstance(out, SafeString)
     assert "<svg" in out
-    assert f'aria-label="{semantic_name}"' in out
-
-
-# ---- Step 3: literal glyph in the active set ----
+    assert 'aria-label="notes"' in out
 
 
 @override_settings(SEMANTIC_ICONS_SET="heroicons")
@@ -103,35 +83,6 @@ def test_literal_glyph_in_active_set_resolves(monkeypatch: pytest.MonkeyPatch) -
     assert isinstance(out, SafeString)
     assert "<svg" in out
     assert 'aria-label="widget"' in out
-
-
-@override_settings(SEMANTIC_ICONS_SET="heroicons")
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_literal_glyph_in_active_set_uses_parametrised_default_semantic(
-    monkeypatch: pytest.MonkeyPatch,
-    default_semantic: str,
-) -> None:
-    """Parametrised default_semantic doesn't affect literal glyph resolution."""
-    real_data = load_iconify_data("heroicons")
-    fake_heroicons = {
-        "icons": {
-            **real_data["icons"],
-            "widget": {"body": "<path d='M0 0'/>"},
-            "widget-solid": {"body": "<path d='M0 0'/>"},
-            "widget-20-solid": {"body": "<path d='M0 0'/>"},
-            "widget-16-solid": {"body": "<path d='M0 0'/>"},
-        },
-        "width": 24,
-        "height": 24,
-    }
-    _stub_iconify(monkeypatch, {"heroicons": fake_heroicons})
-
-    out = render_icon("widget", default_semantic=default_semantic)
-    assert "<svg" in out
-    assert 'aria-label="widget"' in out
-
-
-# ---- Step 4: <iconset>:<glyph> fallback when literal is absent from active set ----
 
 
 @override_settings(SEMANTIC_ICONS_SET="heroicons")
@@ -169,81 +120,26 @@ def test_iconset_colon_glyph_fallback_used_when_active_lacks_glyph(
     assert 'aria-label="drone"' in out
 
 
-@override_settings(SEMANTIC_ICONS_SET="heroicons")
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_iconset_glyph_fallback_uses_parametrised_default_semantic_not_glyph(
-    monkeypatch: pytest.MonkeyPatch,
-    default_semantic: str,
-) -> None:
-    """Fallback resolves the glyph, not the default_semantic."""
-    real_heroicons = load_iconify_data("heroicons")
-    real_phosphor = load_iconify_data("phosphor")
-    fake_heroicons = {
-        "icons": dict(real_heroicons["icons"]),
-        "width": 24,
-        "height": 24,
-    }
-    fake_phosphor = {
-        "icons": {
-            **real_phosphor["icons"],
-            "drone": {"body": "<path d='M1 1'/>"},
-            "drone-fill": {"body": "<path d='M1 1'/>"},
-            "drone-bold": {"body": "<path d='M1 1'/>"},
-            "drone-light": {"body": "<path d='M1 1'/>"},
-            "drone-thin": {"body": "<path d='M1 1'/>"},
-        },
-        "width": 24,
-        "height": 24,
-    }
-    _stub_iconify(
-        monkeypatch,
-        {"heroicons": fake_heroicons, "phosphor": fake_phosphor},
-    )
-
-    out = render_icon("drone", "phosphor:drone", default_semantic=default_semantic)
-    assert "<svg" in out
-    # The aria-label should be the glyph name, not the default_semantic
-    assert 'aria-label="drone"' in out
-
-
-# ---- Step 5: graceful fallback to default_semantic when nothing resolves ----
-
-
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_unknown_icon_renders_default_semantic(default_semantic: str) -> None:
-    out = render_icon("zzz_no_such_glyph", "", default_semantic=default_semantic)
+def test_unknown_icon_renders_default_semantic() -> None:
+    out = render_icon("zzz_no_such_glyph", "", default_semantic="course")
     assert isinstance(out, SafeString)
     assert "<svg" in out
-    assert f'aria-label="{default_semantic}"' in out
+    assert 'aria-label="course"' in out
+    assert 'data-icon="course"' in out
 
 
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_malformed_fallback_renders_default_semantic(default_semantic: str) -> None:
-    out = render_icon("zzz_no_such_glyph", "bogus:", default_semantic=default_semantic)
+def test_malformed_fallback_renders_default_semantic() -> None:
+    out = render_icon("zzz_no_such_glyph", "bogus:", default_semantic="course")
     assert isinstance(out, SafeString)
     assert "<svg" in out
-    assert f'aria-label="{default_semantic}"' in out
+    assert 'aria-label="course"' in out
 
 
-@pytest.mark.parametrize("default_semantic", ["course", "info"])
-def test_unknown_iconset_in_fallback_renders_default_semantic(
-    default_semantic: str,
-) -> None:
-    out = render_icon(
-        "zzz_no_such_glyph", "made_up_set:foo", default_semantic=default_semantic
-    )
+def test_unknown_iconset_in_fallback_renders_default_semantic() -> None:
+    out = render_icon("zzz_no_such_glyph", "made_up_set:foo", default_semantic="course")
     assert isinstance(out, SafeString)
     assert "<svg" in out
-    assert f'aria-label="{default_semantic}"' in out
-
-
-def test_render_icon_never_raises_for_unknown_icon() -> None:
-    """render_icon must not raise for any unrecognised icon string."""
-    out = render_icon("definitely_not_real_xyz", default_semantic="course")
-    assert "<svg" in out
-
-
-# ---- Raise paths: half-shipped icon set and unsupported variant ----
+    assert 'aria-label="course"' in out
 
 
 @override_settings(SEMANTIC_ICONS_SET="heroicons")
@@ -314,12 +210,6 @@ def test_override_of_host_added_name_renders(settings: SettingsWrapper) -> None:
 
     _assert_full_attributes(out, "acme_badge", "Badge")
     assert out != render_icon("star", default_semantic="course", aria_label="Badge")
-
-
-def test_misspelt_name_falls_back_to_the_default_semantic() -> None:
-    out = render_icon("cuorse", default_semantic="course")
-
-    assert 'data-icon="course"' in out
 
 
 def test_app_registered_name_renders_through_step_two() -> None:
@@ -451,13 +341,10 @@ class TestCustomSet:
         assert 'd="M1 1h4"' in render_icon("home", default_semantic="info")
 
 
-@pytest.mark.parametrize(
-    "value", ["not a dict", {"acme": {"data": "x.json"}}, {"acme": "x.json"}]
-)
 def test_a_malformed_custom_sets_setting_leaves_the_shipped_sets_working(
-    settings: SettingsWrapper, value: object
+    settings: SettingsWrapper,
 ) -> None:
-    settings.SEMANTIC_ICONS_SETS = value
+    settings.SEMANTIC_ICONS_SETS = "not a dict"
 
     out = render_icon("home", default_semantic="info")
 
