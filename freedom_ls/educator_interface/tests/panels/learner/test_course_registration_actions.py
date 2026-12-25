@@ -176,9 +176,10 @@ def test_an_inactive_registration_opens_with_the_inactive_badge_and_reactivate(
 
     (figures,) = document.cssselect("section[data-panel='figures']")
     assert figures.cssselect("[data-testid='inactive-badge']")
+    assert not figures.cssselect("[data-testid='earlier-run-badge']")
     (panel,) = document.cssselect("section[data-panel='registration']")
     assert _action_names(panel) == ["reactivate_registration"]
-    assert _quick_view(client, record).cssselect("[data-tone]")
+    assert _quick_view(client, record).cssselect("[data-testid='inactive-badge']")
 
 
 def test_deactivating_from_the_page_names_the_learner_and_record_and_still_opens(
