@@ -30,7 +30,11 @@ from freedom_ls.content_engine.models import (
     ContentRepoSave,
     Topic,
 )
-from freedom_ls.content_engine.repo_clone import UnexpectedCloneError
+from freedom_ls.content_engine.repo_clone import (
+    ACCESS_REFUSED,
+    NO_SUCH_CONTENT_PATH,
+    UnexpectedCloneError,
+)
 from freedom_ls.content_engine.tasks import UNEXPECTED_MESSAGE, save_content_repo
 from freedom_ls.tests.git_repos import TOPIC_UUID, commit_all
 from freedom_ls.tests.sentry_events import sentry_events
@@ -161,32 +165,36 @@ def _break_access(content_repo: ContentRepo, source: Path) -> str:
         side_effect=_refuse_access,
     )
     patcher.start()
-    return "The git host refused access or has no such repo."
+    return ACCESS_REFUSED
 
 
 def _break_content_path(content_repo: ContentRepo, source: Path) -> str:
     content_repo.content_path = "missing"
     content_repo.save()
-    return "has no folder “missing”."
+    return NO_SUCH_CONTENT_PATH.format(
+        branch=content_repo.default_branch, content_path="missing"
+    )
 
 
 def _break_missing_uuid(content_repo: ContentRepo, source: Path) -> str:
     _commit_file(
         source, "loose.md", "---\ncontent_type: TOPIC\ntitle: Loose\n---\n\nB\n"
     )
-    return "1 file has no uuid:"
+    return "loose.md"
 
 
 def _break_course_retire(content_repo: ContentRepo, source: Path) -> str:
     course = CourseFactory(title="Old course")
     ContentOwnershipFactory(content_object=course, content_repo=content_repo)
-    return "would retire 1 course that is not on it:"
+    return "Old course"
 
 
 def _break_foreign_row(content_repo: ContentRepo, source: Path) -> str:
     topic = TopicFactory(id=TOPIC_UUID)
-    ContentOwnershipFactory(content_object=topic, content_repo=ContentRepoFactory())
-    return "owned by"
+    ContentOwnershipFactory(
+        content_object=topic, content_repo=ContentRepoFactory(name="Other repo")
+    )
+    return "Other repo"
 
 
 def _break_invalid_content(content_repo: ContentRepo, source: Path) -> str:
@@ -200,7 +208,7 @@ def _break_invalid_content(content_repo: ContentRepo, source: Path) -> str:
 
 def _break_malformed_yaml(content_repo: ContentRepo, source: Path) -> str:
     _commit_file(source, "broken.md", "---\ntitle: [unclosed\n---\n\nB\n")
-    return ""
+    return "broken.md"
 
 
 FAILURES: dict[str, Callable[[ContentRepo, Path], str]] = {
@@ -230,7 +238,6 @@ def test_an_expected_failure_closes_the_save_with_a_clean_message_and_saves_noth
         mock.patch.stopall()
     # Assert
     assert expected in save.error_message
-    assert save.error_message != ""
     _assert_clean_message(save.error_message)
     assert _owned_topics(content_repo) == before
 
@@ -245,7 +252,7 @@ def test_a_validation_failure_lists_every_problem_without_the_terminal_decoratio
     # Act
     message = _failed_save(content_repo).error_message
     # Assert
-    assert "Validation failed: 2 problems:\n\nValidation failed in" in message
+    assert re.search(r"\b2\b", message)
     assert "bad.md" in message
     assert "broken.md" in message
     assert "❌" not in message

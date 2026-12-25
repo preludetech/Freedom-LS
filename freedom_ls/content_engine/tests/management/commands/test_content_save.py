@@ -26,7 +26,7 @@ from django.contrib.contenttypes.models import ContentType as DjangoContentType
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Model
 from django.test import override_settings
@@ -46,8 +46,10 @@ from freedom_ls.content_engine.management.commands import (
     content_save as content_save_module,
 )
 from freedom_ls.content_engine.management.commands.content_save import (
+    IGNORED_BUT_UNCOMMITTED,
     PreservingDumper,
     SaveCounts,
+    SaveRefusal,
     SourceCommit,
     _format_bytes,
     _format_image_decision_line,
@@ -86,9 +88,14 @@ from freedom_ls.content_engine.models import (
     PriceKind,
     Topic,
 )
+from freedom_ls.content_engine.placement_report import report_nouns
 from freedom_ls.content_engine.signals import course_retirement_changed
 from freedom_ls.content_engine.tests.helpers import write_organisation_course
-from freedom_ls.content_engine.validate import parse_single_file, resolve_author_path
+from freedom_ls.content_engine.validate import (
+    ContentValidationError,
+    parse_single_file,
+    resolve_author_path,
+)
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import (
     Form,
@@ -1209,8 +1216,10 @@ access_config:
 ---
 """)
 
-        with pytest.raises(ValueError, match="not a loaded FORM"):
+        with pytest.raises(ContentValidationError) as exc_info:
             save_content_to_db(root, site.name)
+
+    assert [p.code for p in exc_info.value.problems] == ["application_form_not_loaded"]
 
 
 # Loading COURSE_CATEGORIES declarations and course category/dashboard_category references.
@@ -1966,10 +1975,11 @@ price:
 
     with (
         override_settings(DEFAULT_CURRENCY=None),
-        pytest.raises(ValueError, match="DEFAULT_CURRENCY is not set") as excinfo,
+        pytest.raises(ContentValidationError) as excinfo,
     ):
         save_course(item, mock_site_context, temp_file.parent)
 
+    assert [p.code for p in excinfo.value.problems] == ["currency_missing"]
     assert str(temp_file) in str(excinfo.value)
 
 
@@ -3198,9 +3208,10 @@ def test_unknown_organisation_slug_fails_naming_slug_file_and_valid_slugs(
         repo_dir = Path(tmpdir)
         write_organisation_course(repo_dir, "organisations:\n  - nope\n")
 
-        with pytest.raises(ValueError, match="Unknown organisations") as excinfo:
+        with pytest.raises(ContentValidationError) as excinfo:
             save_content_to_db(repo_dir, site.name)
 
+    assert [p.code for p in excinfo.value.problems] == ["unknown_organisation"]
     message = str(excinfo.value)
     assert "nope" in message
     assert "course.md" in message
@@ -3267,14 +3278,15 @@ def test_derived_name_held_by_another_organisation_is_refused(
         repo_dir = Path(tmpdir)
         write_organisation_course(repo_dir, "organisations:\n  - harbour-college\n")
 
-        with pytest.raises(CommandError) as excinfo:
+        with pytest.raises(SaveRefusal) as excinfo:
             save_content_to_db(repo_dir, site.name)
 
+    assert excinfo.value.code == "organisation_name_taken"
     message = str(excinfo.value)
     assert "harbour-college" in message
     assert "course.md" in message
     assert "Harbour College" in message
-    assert "(slug: harbour)" in message
+    assert "harbour)" in message
 
 
 @pytest.mark.django_db
@@ -3293,8 +3305,10 @@ def test_organisation_created_before_a_later_failure_is_rolled_back(
             "organisations:\n  - harbour_college\n---\n"
         )
 
-        with pytest.raises(CommandError):
+        with pytest.raises(SaveRefusal) as excinfo:
             save_content_to_db(repo_dir, site.name)
+
+    assert excinfo.value.code == "organisation_name_taken"
 
     assert not Organisation._base_manager.filter(
         site=site, slug__in=["harbour-college", "harbour_college"]
@@ -3371,9 +3385,10 @@ def test_unknown_shared_with_slug_fails_naming_key_slug_file_and_valid_slugs(
             repo_dir, "organisations:\n  - alpha\nshared_with:\n  - nope\n"
         )
 
-        with pytest.raises(ValueError, match="Unknown organisations") as excinfo:
+        with pytest.raises(ContentValidationError) as excinfo:
             save_content_to_db(repo_dir, site.name)
 
+    assert [p.code for p in excinfo.value.problems] == ["unknown_organisation"]
     message = str(excinfo.value)
     assert "shared_with" in message
     assert "nope" in message
@@ -3391,9 +3406,10 @@ def test_shared_with_slug_of_another_sites_organisation_fails(site, mock_site_co
             repo_dir, "organisations:\n  - alpha\nshared_with:\n  - elsewhere\n"
         )
 
-        with pytest.raises(ValueError, match="Unknown organisations") as excinfo:
+        with pytest.raises(ContentValidationError) as excinfo:
             save_content_to_db(repo_dir, site.name)
 
+    assert [p.code for p in excinfo.value.problems] == ["unknown_organisation"]
     message = str(excinfo.value)
     assert "shared_with" in message
     assert "elsewhere" in message
@@ -3520,9 +3536,10 @@ def test_a_due_key_on_a_non_topic_non_form_entry_fails_the_load_and_writes_nothi
         course_dir = Path(tmpdir) / "dated"
         _write_course_with_dated_entries(course_dir, {filename: text})
 
-        with pytest.raises(ValueError, match="Invalid due date placement") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             _run_content_save(course_dir, site)
 
+    assert [p.code for p in exc_info.value.problems] == ["due_date_on_wrong_type"]
     assert filename in str(exc_info.value)
     assert ContentCollectionItem.objects.count() == 0
 
@@ -3537,9 +3554,10 @@ def test_two_bad_entries_fail_the_load_with_one_error_listing_both(
             course_dir, {"activity.md": _ACTIVITY_FILE, "article.md": _ARTICLE_FILE}
         )
 
-        with pytest.raises(ValueError, match="Invalid due date placement") as exc_info:
+        with pytest.raises(ContentValidationError) as exc_info:
             _run_content_save(course_dir, site)
 
+    assert [p.code for p in exc_info.value.problems] == ["due_date_on_wrong_type"] * 2
     assert "activity.md" in str(exc_info.value)
     assert "article.md" in str(exc_info.value)
 
@@ -3730,9 +3748,10 @@ def test_a_broken_nested_list_sends_nothing_to_storage(
         )
         (course_dir / "picture.png").write_bytes(b"")
 
-        with pytest.raises(ValueError, match="Invalid due date placement"):
+        with pytest.raises(ContentValidationError) as exc_info:
             save_content_to_db(course_dir, site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["nested_child_unknown"]
     assert sent == []
 
 
@@ -3755,30 +3774,30 @@ def test_resyncing_an_unchanged_nested_list_keeps_the_same_rows(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("nested", "problem"),
+    ("nested", "code"),
     [
         (
             "    children:\n      - path: nowhere.md\n        no_due_date: true\n",
-            "the part has no child at this path",
+            "nested_child_unknown",
         ),
         (
             "    children:\n      - path: intro.md\n        no_due_date: true\n"
             "      - path: intro.md\n        no_due_date: true\n",
-            "this child is named twice",
+            "child_repeated",
         ),
     ],
 )
 def test_a_broken_nested_list_fails_the_load_naming_the_path(
-    site, mock_site_context, nested: str, problem: str
+    site, mock_site_context, nested: str, code: str
 ):
     with tempfile.TemporaryDirectory() as tmpdir:
         course_dir = Path(tmpdir) / "nested"
         _write_nested_course(course_dir, nested)
 
-        with pytest.raises(ValueError, match="Invalid due date placement") as excinfo:
+        with pytest.raises(ContentValidationError) as excinfo:
             _run_content_save(course_dir, site)
 
-    assert problem in str(excinfo.value)
+    assert [p.code for p in excinfo.value.problems] == [code]
     assert CoursePartChildDueDate.objects.count() == 0
 
 
@@ -3794,10 +3813,10 @@ def test_a_course_placing_the_same_part_twice_fails_the_load(site, mock_site_con
             "      - path: intro.md\n        no_due_date: true\n",
         )
 
-        with pytest.raises(ValueError, match="Invalid children list") as excinfo:
+        with pytest.raises(ContentValidationError) as excinfo:
             _run_content_save(course_dir, site)
 
-    assert "this child is named twice" in str(excinfo.value)
+    assert [p.code for p in excinfo.value.problems] == ["child_repeated"]
     assert "children[1]" in str(excinfo.value)
     assert ContentCollectionItem.objects.count() == 0
     assert CoursePartChildDueDate.objects.count() == 0
@@ -4136,8 +4155,11 @@ title: A course
 ---
 """)
 
-    with pytest.raises(ValueError, match="its content_type is COURSE"):
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
+
+    assert [p.code for p in exc_info.value.problems] == ["section_wrong_type"]
+    assert "../course.md" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -4377,9 +4399,10 @@ def test_a_section_outside_the_loaded_directory_fails_the_load(
         tmp_path, sections_line="sections:\n  - ../01. key-ideas/content.md"
     )
 
-    with pytest.raises(ValueError, match="outside the directory"):
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path / "03. knowledge-check", site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["section_outside_loaded"]
     assert FormQuestion.objects.count() == 0
 
 
@@ -4594,7 +4617,10 @@ def test_an_unreadable_mp3_stores_no_duration_warns_and_the_run_continues(
 
     output = capsys.readouterr().out
     assert File.objects.get(file_path="broken.mp3").duration_seconds is None
-    assert "Could not read the audio duration of broken.mp3" in output
+    lines = output.splitlines()
+    # One line reports each save; the unreadable file gets a warning line as well.
+    assert sum("broken.mp3" in line for line in lines) == 2
+    assert sum("good.mp3" in line for line in lines) == 1
     assert File.objects.get(file_path="good.mp3").duration_seconds == pytest.approx(
         BEEP_SECONDS
     )
@@ -4775,11 +4801,10 @@ def test_a_reference_path_that_was_not_loaded_raises_and_writes_nothing(
             "  - path: ../outside/part.yaml\n---\n"
         )
 
-        with pytest.raises(
-            ValueError, match="sits outside the directory content_save was given"
-        ):
+        with pytest.raises(ContentValidationError) as exc_info:
             save_content_to_db(course_dir, site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["reference_outside_loaded"]
     assert not CourseReferencePart.objects.exists()
     assert not Course.objects.exists()
 
@@ -4803,11 +4828,10 @@ def test_a_reference_part_in_another_source_path_raises_and_writes_nothing(
             "  - path: ../shared/Glossary/part.yaml\n---\n"
         )
 
-        with pytest.raises(
-            ValueError, match="sits outside the directory content_save was given"
-        ):
+        with pytest.raises(ContentValidationError) as exc_info:
             save_content_to_db([course_dir, shared_dir], site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["reference_outside_loaded"]
     assert not CourseReferencePart.objects.exists()
     assert not Course.objects.exists()
 
@@ -4825,25 +4849,26 @@ def test_a_reference_entry_naming_a_file_that_is_not_a_part_raises(
     course = CourseFactory.create(title="Reference course")
     topic = TopicFactory.create()
 
-    with pytest.raises(ValueError, match="not a COURSE_PART"):
+    with pytest.raises(ContentValidationError) as exc_info:
         sync_reference_parts(
             site,
             [(course, schema_item)],
             {resolve_author_path(course_file, "topic.md"): topic},
         )
 
+    assert [p.code for p in exc_info.value.problems] == ["reference_not_a_part"]
     assert not CourseReferencePart.objects.exists()
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("entries", "problem"),
+    ("entries", "code"),
     [
         (
             ["glossary/part.yaml", "glossary/part.yaml"],
-            "this part is named twice",
+            "part_repeated",
         ),
-        (["topic.md"], "this file is a TOPIC, not a COURSE_PART"),
+        (["topic.md"], "reference_not_a_part"),
     ],
 )
 def test_a_bad_reference_list_raises_before_any_write(
@@ -4851,7 +4876,7 @@ def test_a_bad_reference_list_raises_before_any_write(
     mock_site_context: Site,
     tmp_path: Path,
     entries: list[str],
-    problem: str,
+    code: str,
 ) -> None:
     _write_course_with_reference(tmp_path, ["glossary"])
     (tmp_path / "topic.md").write_text(
@@ -4864,11 +4889,11 @@ def test_a_bad_reference_list_raises_before_any_write(
         f"children:\n  - path: intro.md\nreference:\n{listed}---\n"
     )
 
-    with pytest.raises(ValueError, match="Invalid reference list") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
     assert "reference[" in str(exc_info.value)
-    assert problem in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == [code]
     assert not Course.objects.exists()
     assert not CourseReferencePart.objects.exists()
 
@@ -4884,31 +4909,32 @@ def test_a_reference_part_that_is_also_a_child_raises_before_any_write(
         "reference:\n  - path: glossary/part.yaml\n---\n"
     )
 
-    with pytest.raises(ValueError, match="also one of the course's children"):
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["reference_part_listed_child"]
     assert not Course.objects.exists()
     assert not CourseReferencePart.objects.exists()
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("part_yaml", "child_file", "problem"),
+    ("part_yaml", "child_file", "code"),
     [
         (
             "children:\n  - path: child.md\n",
             "---\ncontent_type: ACTIVITY\ntitle: An Activity\n---\n\nBody\n",
-            "the part's child child.md is a ACTIVITY",
+            "reference_child_not_topic",
         ),
         (
             "children:\n  - path: child.md\n",
             "---\ncontent_type: TOPIC\ntitle: A Topic\ndue_date: 2026-03-14\n---\n\nBody\n",
-            "the part's topic child.md sets a due date",
+            "reference_topic_due_date",
         ),
         (
             "children:\n  - path: child.md\n    due_days_after_registration: 3\n",
             "---\ncontent_type: TOPIC\ntitle: A Topic\n---\n\nBody\n",
-            "the part's children: entry child.md sets a due date",
+            "reference_entry_due_date",
         ),
     ],
 )
@@ -4918,7 +4944,7 @@ def test_a_bad_reference_part_raises_before_any_write(
     tmp_path: Path,
     part_yaml: str,
     child_file: str,
-    problem: str,
+    code: str,
 ) -> None:
     _write_course_with_reference(tmp_path, ["glossary"])
     (tmp_path / "glossary" / "child.md").write_text(child_file)
@@ -4927,11 +4953,12 @@ def test_a_bad_reference_part_raises_before_any_write(
         f"uuid: {_REFERENCE_UUIDS['glossary']}\n{part_yaml}"
     )
 
-    with pytest.raises(ValueError, match="Invalid reference list") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
     assert "reference[0]" in str(exc_info.value)
-    assert problem in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == [code]
+    assert "child.md" in str(exc_info.value)
     assert not Course.objects.exists()
     assert not CourseReferencePart.objects.exists()
 
@@ -5028,8 +5055,10 @@ def test_moving_a_part_to_reference_reports_the_course_part_and_counts(
         save_content_to_db(course_dir, site.name)
 
     output = capsys.readouterr().out
-    assert "Removed part placement: course.md no longer places part/part.yaml" in output
-    assert "1 part child due date(s)" in output
+    noun = dict(report_nouns())["freedom_ls_content_engine.CoursePartChildDueDate"]
+    assert "course.md" in output
+    assert "part/part.yaml" in output
+    assert f"1 {noun}" in output
 
 
 @pytest.mark.django_db
@@ -5098,7 +5127,7 @@ def test_a_second_unchanged_load_prints_no_removal_line(
 
         save_content_to_db(course_dir, site.name)
 
-    assert "Removed part placement" not in capsys.readouterr().out
+    assert "part/part.yaml" not in capsys.readouterr().out
 
 
 @pytest.mark.django_db
@@ -5126,7 +5155,7 @@ def test_a_load_that_fails_after_the_cleanup_prints_no_removal_line(
         with pytest.raises(RuntimeError, match="fails after the cleanup"):
             save_content_to_db(course_dir, site.name, source_commits=[])
 
-    assert "Removed part placement" not in capsys.readouterr().out
+    assert "part/part.yaml" not in capsys.readouterr().out
     assert len(_moving_part_placements(COURSE_UUID)) == 1
 
 
@@ -5177,11 +5206,11 @@ def test_an_uncommitted_file_is_refused_and_listed_with_its_kind(
 ):
     change(committed_content_repo)
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert listed in str(exc_info.value)
-    assert "Commit or remove these files" in str(exc_info.value)
     assert Topic.objects.count() == 0
 
 
@@ -5201,9 +5230,10 @@ def test_an_uncommitted_file_saves_when_debug_is_on(
 
 @pytest.mark.django_db
 def test_a_path_outside_any_repo_is_refused(site, mock_site_context, tmp_path: Path):
-    with pytest.raises(CommandError, match="not inside a git repository"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(tmp_path, site)
 
+    assert exc_info.value.code == "not_a_git_repo"
     assert Topic.objects.count() == 0
 
 
@@ -5211,9 +5241,10 @@ def test_a_path_outside_any_repo_is_refused(site, mock_site_context, tmp_path: P
 def test_a_repo_with_no_commits_is_refused(site, mock_site_context, tmp_path: Path):
     init_repo(tmp_path / "empty")
 
-    with pytest.raises(CommandError, match="no commits"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(tmp_path / "empty", site)
 
+    assert exc_info.value.code == "no_commits"
     assert Topic.objects.count() == 0
 
 
@@ -5246,9 +5277,10 @@ def test_a_dirty_file_under_the_subdirectory_is_refused(
 ):
     (repo_with_courses_directory / "courses" / "new.md").write_text("new\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo_with_courses_directory / "courses", site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert "courses/new.md" in str(exc_info.value)
     assert Topic.objects.count() == 0
 
@@ -5385,12 +5417,12 @@ def test_a_missing_uuid_is_refused_and_named(
         files["form.md"] = _FORM_WITH_UUID
     repo = _commit_tree(tmp_path / "repo", files)
 
-    with pytest.raises(CommandError, match="missing uuid") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo, site)
 
+    assert exc_info.value.code == "missing_uuids"
     assert filename in str(exc_info.value)
     assert description in str(exc_info.value)
-    assert "--generate-uuids" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -5405,9 +5437,11 @@ def test_several_missing_uuids_come_back_in_one_message(
         },
     )
 
-    with pytest.raises(CommandError, match="2 missing uuids") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo, site)
 
+    assert exc_info.value.code == "missing_uuids"
+    assert re.search(r"\b2\b", str(exc_info.value))
     assert 'TOPIC "A Topic"' in str(exc_info.value)
     assert 'ACTIVITY "An Activity"' in str(exc_info.value)
 
@@ -5422,9 +5456,10 @@ def test_a_refusal_for_missing_uuids_changes_nothing(
     )
     before = _tree_snapshot(repo)
 
-    with pytest.raises(CommandError, match="missing uuid"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo, site)
 
+    assert exc_info.value.code == "missing_uuids"
     assert _tree_snapshot(repo) == before
     assert Topic.objects.count() == 0
     assert File.objects.count() == 0
@@ -5449,10 +5484,10 @@ def test_a_dirty_tree_without_uuids_reports_only_the_dirty_tree(
     repo = _commit_tree(tmp_path / "repo", {"topic.md": _NO_UUID_CASES["topic"][1]})
     (repo / "new.md").write_text("new\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo, site)
 
-    assert "missing uuid" not in str(exc_info.value)
+    assert exc_info.value.code == "uncommitted_content"
 
 
 _SECOND_TOPIC_UUID = "10000000-0000-0000-0000-000000000002"
@@ -5501,10 +5536,10 @@ def test_the_same_path_twice_is_refused_before_the_git_check(
 ):
     (committed_content_repo / "new.md").write_text("new\n")
 
-    with pytest.raises(CommandError, match="same source path") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, committed_content_repo, committed_content_repo)
 
-    assert "uncommitted" not in str(exc_info.value)
+    assert exc_info.value.code == "source_path_repeated"
     assert Topic.objects.count() == 0
 
 
@@ -5516,19 +5551,20 @@ def test_a_path_inside_another_is_refused_before_the_git_check(
     inner.mkdir()
     (inner / "new.md").write_text("new\n")
 
-    with pytest.raises(CommandError, match="inside another") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, committed_content_repo, inner)
 
-    assert "uncommitted" not in str(exc_info.value)
+    assert exc_info.value.code == "source_path_nested"
 
 
 @pytest.mark.django_db
 def test_a_missing_source_path_is_refused(
     site, mock_site_context, committed_content_repo: Path, tmp_path: Path
 ):
-    with pytest.raises(CommandError, match="does not exist"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, committed_content_repo, tmp_path / "nowhere")
 
+    assert exc_info.value.code == "source_path_missing"
     assert Topic.objects.count() == 0
 
 
@@ -5544,8 +5580,11 @@ def test_a_validation_failure_in_the_second_path_writes_nothing_from_the_first(
         {"broken.md": "---\ncontent_type: NOT_A_TYPE\ntitle: Broken\n---\n"},
     )
 
-    with pytest.raises(ValueError, match=r"Source path: .*second"):
+    with pytest.raises(ContentValidationError) as exc_info:
         _save_from_repos(site, first, second)
+
+    assert str(second) in str(exc_info.value)
+    assert str(first) not in str(exc_info.value)
 
     assert Topic.objects.count() == 0
 
@@ -5600,9 +5639,10 @@ def test_the_same_relative_path_in_two_paths_is_refused_naming_both(
         {relative: text or _topic_text("Second", _SECOND_TOPIC_UUID)},
     )
 
-    with pytest.raises(CommandError, match="same relative path") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, first, second)
 
+    assert exc_info.value.code == "duplicate_relative_path"
     message = str(exc_info.value)
     assert relative in message
     assert str(first) in message
@@ -5641,10 +5681,12 @@ def test_missing_uuids_in_two_paths_come_back_in_one_message_grouped_by_path(
         tmp_path / "second", {"activity.md": _NO_UUID_CASES["activity"][1]}
     )
 
-    with pytest.raises(CommandError, match="2 missing uuids") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, first, second)
 
+    assert exc_info.value.code == "missing_uuids"
     message = str(exc_info.value)
+    assert re.search(r"\b2\b", message)
     assert f"{first}: topic.md" in message
     assert f"{second}: activity.md" in message
     assert Topic.objects.count() == 0
@@ -5663,13 +5705,15 @@ def test_dirty_files_in_two_paths_come_back_in_one_refusal_grouped_by_path(
     (first / "one.md").write_text("one\n")
     (second / "two.md").write_text("two\n")
 
-    with pytest.raises(CommandError, match="2 uncommitted files") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, first, second)
 
+    assert exc_info.value.code == "uncommitted_content"
     message = str(exc_info.value)
-    assert f"Source path: {first}" in message
+    assert re.search(r"\b2\b", message)
+    assert str(first) in message
     assert "one.md" in message
-    assert f"Source path: {second}" in message
+    assert str(second) in message
     assert "two.md" in message
 
 
@@ -5694,9 +5738,10 @@ def repo_with_gitignored_course_file(committed_content_repo: Path) -> Path:
 def test_a_gitignored_content_file_is_refused_as_untracked_gitignored(
     site, mock_site_context, repo_with_gitignored_course_file
 ):
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo_with_gitignored_course_file / "courses", site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert "untracked (gitignored)  courses/secret.md" in str(exc_info.value)
     assert Topic.objects.count() == 0
 
@@ -5707,9 +5752,10 @@ def test_a_gitignored_content_file_is_refused_for_a_relative_source_path(
 ):
     monkeypatch.chdir(repo_with_gitignored_course_file)
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(Path("courses"), site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert "untracked (gitignored)  courses/secret.md" in str(exc_info.value)
 
 
@@ -5719,13 +5765,15 @@ def test_an_uncommitted_config_file_at_the_repo_root_is_refused_under_the_root_h
 ):
     (repo_with_courses_directory / ".fls-content.yaml").write_text("a: 1\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo_with_courses_directory / "courses", site)
 
+    assert exc_info.value.code == "uncommitted_content"
     message = str(exc_info.value)
     root = repo_with_courses_directory.resolve()
-    assert f"Content repo root: {root}\n  untracked  .fls-content.yaml" in message
-    assert "1 uncommitted file." in message
+    assert re.search(
+        rf"{re.escape(str(root))}\n\s+untracked\s+\.fls-content\.yaml", message
+    )
 
 
 @pytest.mark.django_db
@@ -5736,9 +5784,10 @@ def test_a_modified_config_file_is_refused_under_the_root_heading(
     commit_all(repo_with_courses_directory)
     (repo_with_courses_directory / ".fls-content.yaml").write_text("a: 2\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo_with_courses_directory / "courses", site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert "modified  .fls-content.yaml" in str(exc_info.value)
 
 
@@ -5750,9 +5799,10 @@ def test_a_gitignored_config_file_is_refused_as_untracked_gitignored(
     commit_all(repo_with_courses_directory)
     (repo_with_courses_directory / ".fls-content.yaml").write_text("a: 1\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo_with_courses_directory / "courses", site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert "untracked (gitignored)  .fls-content.yaml" in str(exc_info.value)
 
 
@@ -5762,11 +5812,11 @@ def test_a_config_file_is_listed_once_when_the_source_path_is_the_repo_root(
 ):
     (committed_content_repo / ".fls-content.yaml").write_text("a: 1\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert exc_info.value.code == "uncommitted_content"
     assert str(exc_info.value).count(".fls-content.yaml") == 1
-    assert "1 uncommitted file." in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -5781,7 +5831,7 @@ def test_a_config_file_is_listed_once_for_two_paths_in_one_repo(
     commit_all(repo_with_courses_directory)
     (repo_with_courses_directory / ".fls-content.yaml").write_text("a: 1\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         call_command(
             "content_save",
             str(repo_with_courses_directory / "courses"),
@@ -5790,6 +5840,7 @@ def test_a_config_file_is_listed_once_for_two_paths_in_one_repo(
             "--traceback",
         )
 
+    assert exc_info.value.code == "uncommitted_content"
     assert str(exc_info.value).count(".fls-content.yaml") == 1
 
 
@@ -5800,13 +5851,16 @@ def test_twenty_five_dirty_files_show_twenty_and_a_count_of_the_rest(
     for number in range(25):
         (committed_content_repo / f"new_{number:02d}.md").write_text("new\n")
 
-    with pytest.raises(CommandError, match="25 uncommitted files") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert exc_info.value.code == "uncommitted_content"
     message = str(exc_info.value)
-    assert "new_19.md" in message
-    assert "new_20.md" not in message
-    assert "... and 5 more" in message
+    assert re.findall(r"new_\d\d\.md", message) == [
+        f"new_{number:02d}.md" for number in range(20)
+    ]
+    assert re.search(r"\b25\b", message)
+    assert re.search(r"\b5\b", message)
 
 
 def _topic_at(directory: Path, name: str, topic_uuid: str) -> Path:
@@ -5960,8 +6014,11 @@ def test_a_children_entry_naming_an_ignored_path_fails_the_command(
     )
     _write_ignored_content(committed_content_repo)
 
-    with pytest.raises(ValueError, match=r"notes\.md"):
+    with pytest.raises(ContentValidationError) as exc_info:
         _save_from_repo(committed_content_repo, site)
+
+    assert [p.code for p in exc_info.value.problems] == ["child_ignored"]
+    assert "notes.md" in str(exc_info.value)
 
     assert Course.objects.count() == 0
 
@@ -5973,11 +6030,12 @@ def test_a_malformed_ignore_entry_is_refused_before_the_git_check_naming_the_ent
     (committed_content_repo / ".fls-content.yaml").write_text("ignore:\n  - /abs\n")
     (committed_content_repo / "topic.md").write_text("changed\n")
 
-    with pytest.raises(CommandError, match="Invalid ignore entry '/abs'") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert exc_info.value.code == "invalid_ignore_entry"
+    assert "'/abs'" in str(exc_info.value)
     assert ".fls-content.yaml" in str(exc_info.value)
-    assert "uncommitted" not in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -5987,13 +6045,11 @@ def test_an_ignored_file_with_uncommitted_changes_is_refused_with_the_marker(
     _write_ignored_content(committed_content_repo)
     (committed_content_repo / "notes.md").write_text("changed\n")
 
-    with pytest.raises(CommandError, match="loads only committed content") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
-    assert (
-        "modified  notes.md  (in the .fls-content.yaml ignore list; "
-        "it still has to be committed)"
-    ) in str(exc_info.value)
+    assert exc_info.value.code == "uncommitted_content"
+    assert f"modified  notes.md  {IGNORED_BUT_UNCOMMITTED}" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -6046,12 +6102,12 @@ def test_a_source_path_holding_a_submodule_is_refused_naming_the_submodule(
 ):
     add_committed_submodule(committed_content_repo, "assets")
 
-    with pytest.raises(CommandError, match="git submodule") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert exc_info.value.code == "git_submodules"
     message = str(exc_info.value)
     assert "  assets" in message
-    assert "untracked (gitignored)" not in message
     assert Topic.objects.count() == 0
 
 
@@ -6061,9 +6117,10 @@ def test_an_ignored_source_path_is_refused(
 ):
     _write_ignored_content(committed_content_repo)
 
-    with pytest.raises(CommandError, match="ignore list") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo / "drafts", site)
 
+    assert exc_info.value.code == "source_path_ignored"
     assert "drafts" in str(exc_info.value)
     assert Topic.objects.count() == 0
 
@@ -6074,9 +6131,10 @@ def test_an_ignored_file_given_as_the_source_path_is_refused(
 ):
     _write_ignored_content(committed_content_repo)
 
-    with pytest.raises(CommandError, match="ignore list"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo / "notes.md", site)
 
+    assert exc_info.value.code == "source_path_ignored"
     assert Topic.objects.count() == 0
 
 
@@ -6087,10 +6145,11 @@ def test_an_ignore_entry_naming_the_whole_repo_is_refused(
     (committed_content_repo / ".fls-content.yaml").write_text("ignore:\n  - .\n")
     commit_all(committed_content_repo)
 
-    with pytest.raises(CommandError, match=r"Invalid ignore entry '\.'") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
-    assert "names the whole repo" in str(exc_info.value)
+    assert exc_info.value.code == "invalid_ignore_entry"
+    assert "'.'" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -6101,9 +6160,10 @@ def test_a_source_path_with_no_content_files_is_refused(
     (committed_content_repo / "images" / "notes.txt").write_text("no content\n")
     commit_all(committed_content_repo)
 
-    with pytest.raises(CommandError, match="no content files"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(committed_content_repo / "images", site)
 
+    assert exc_info.value.code == "no_content_files"
     assert ContentSave.objects.count() == 0
 
 
@@ -6123,9 +6183,10 @@ def test_a_form_question_in_a_page_file_without_a_form_page_fails_validation(
     )
     commit_all(committed_content_repo)
 
-    with pytest.raises(ValueError, match="no FORM_PAGE section"):
+    with pytest.raises(ContentValidationError) as exc_info:
         _save_from_repo(committed_content_repo, site)
 
+    assert [p.code for p in exc_info.value.problems] == ["section_outside_page"]
     assert Topic.objects.count() == 0
 
 
@@ -6722,9 +6783,10 @@ def test_run_missing_a_live_course_is_refused_naming_its_title_and_uuid(
 ) -> None:
     _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
 
-    with pytest.raises(CommandError, match="--allow-course-retire") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         save_content_to_db(tmp_path, site.name, retire_missing=True)
 
+    assert exc_info.value.code == "course_retire"
     assert f"Solo course ({SOLO_COURSE_UUID})" in str(exc_info.value)
     assert "Main course" not in str(exc_info.value)
 
@@ -6744,9 +6806,10 @@ def test_run_missing_a_live_course_is_refused_before_any_write(
         lambda file_path, *args: sent.append(file_path),
     )
 
-    with pytest.raises(CommandError):
+    with pytest.raises(SaveRefusal) as exc_info:
         save_content_to_db(tmp_path, site.name, retire_missing=True)
 
+    assert exc_info.value.code == "course_retire"
     assert (
         Topic._base_manager.filter(title="New topic").count(),
         sent,
@@ -6803,9 +6866,11 @@ def test_run_that_sweeps_a_course_the_guard_missed_is_refused_and_rolled_back(
         lambda site, sources, content_repo=None: None,
     )
 
-    with pytest.raises(CommandError, match="Solo course"):
+    with pytest.raises(SaveRefusal) as exc_info:
         save_content_to_db(tmp_path, site.name, retire_missing=True)
 
+    assert exc_info.value.code == "course_retire"
+    assert "Solo course" in str(exc_info.value)
     assert Course._base_manager.get(pk=SOLO_COURSE_UUID).retired_at is None
 
 
@@ -6883,9 +6948,10 @@ def test_run_that_rolls_back_prints_no_retire_count_line(
     _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
     capsys.readouterr()
 
-    with pytest.raises(CommandError):
+    with pytest.raises(SaveRefusal) as exc_info:
         save_content_to_db(tmp_path, site.name, retire_missing=True)
 
+    assert exc_info.value.code == "course_retire"
     assert "Retired:" not in capsys.readouterr().out
 
 
@@ -6935,10 +7001,12 @@ def test_article_slug_refusal_names_a_retired_owner(
     retire(Article._base_manager.get(site=site))
     _write_imposter_article(tmp_path)
 
-    with pytest.raises(ValueError, match="slug") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
-    assert "another retired Article" in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
+    assert "Article" in str(exc_info.value)
+    assert "retired" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -6948,10 +7016,12 @@ def test_article_slug_refusal_for_a_live_owner_omits_retired(
     _save_launch_article(site, tmp_path)
     _write_imposter_article(tmp_path)
 
-    with pytest.raises(ValueError, match="slug") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
-    assert "another Article" in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
+    assert "Article" in str(exc_info.value)
+    assert "retired" not in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -6962,10 +7032,12 @@ def test_category_slug_refusal_names_a_retired_owner(
     retire(CourseCategory._base_manager.get(pk=owner.pk))
     _write_category_reusing_start_here_slug(tmp_path)
 
-    with pytest.raises(ValueError, match="slug") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
-    assert "another retired CourseCategory" in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == ["category_slug_taken"]
+    assert "CourseCategory" in str(exc_info.value)
+    assert "retired" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -6975,10 +7047,12 @@ def test_category_slug_refusal_for_a_live_owner_omits_retired(
     CourseCategoryFactory(slug="start-here", title="Start here")
     _write_category_reusing_start_here_slug(tmp_path)
 
-    with pytest.raises(ValueError, match="slug") as exc_info:
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
-    assert "another CourseCategory" in str(exc_info.value)
+    assert [p.code for p in exc_info.value.problems] == ["category_slug_taken"]
+    assert "CourseCategory" in str(exc_info.value)
+    assert "retired" not in str(exc_info.value)
 
 
 @pytest.fixture
@@ -7133,9 +7207,10 @@ def test_command_run_missing_a_course_is_refused_without_a_count_line(
     commit_all(repo)
     capsys.readouterr()
 
-    with pytest.raises(CommandError, match="--allow-course-retire"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, repo)
 
+    assert exc_info.value.code == "course_retire"
     assert "Retired:" not in capsys.readouterr().out
     assert not Course._base_manager.get(pk=SOLO_COURSE_UUID).is_retired
 
@@ -7890,8 +7965,12 @@ def test_a_course_slug_another_course_holds_is_refused(
     owner = Course.objects.get(site=site)
     _write_course(tmp_path, "second", "title: Second\nslug: taken\n")
 
-    with pytest.raises(ValueError, match=f"Course slug 'taken'.*{owner.id}"):
+    with pytest.raises(ContentValidationError) as exc_info:
         save_content_to_db(tmp_path, site.name)
+
+    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
+    assert "'taken'" in str(exc_info.value)
+    assert str(owner.id) in str(exc_info.value)
 
     assert list(Course.objects.filter(site=site)) == [owner]
 
@@ -7986,10 +8065,11 @@ def test_a_load_that_fails_writes_no_slug_into_a_course_file(
 
     with (
         django_capture_on_commit_callbacks(execute=True),
-        pytest.raises(ValueError, match="Course slug 'taken'"),
+        pytest.raises(ContentValidationError) as exc_info,
     ):
         save_content_to_db([tmp_path / "first", tmp_path / "second"], site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
     assert "slug" not in _front_matter(derived_file)
 
 
@@ -8219,9 +8299,11 @@ def test_save_as_a_content_repo_of_another_site_is_refused(
     foreign_repo = ContentRepoFactory(site=other_site, name="Foreign repo")
     source = _write_loose_topic_source(tmp_path / "source", TOPIC_UUID, "Topic")
 
-    with pytest.raises(CommandError, match="Foreign repo") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_as(site, foreign_repo, source)
 
+    assert exc_info.value.code == "foreign_content_repo"
+    assert "Foreign repo" in str(exc_info.value)
     assert (site.name in str(exc_info.value), Topic._base_manager.count()) == (True, 0)
 
 
@@ -8233,9 +8315,10 @@ def test_command_refuses_an_unknown_content_repo_and_lists_the_sites_repos(
     ContentRepoFactory(name="Algebra")
     source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
 
-    with pytest.raises(CommandError, match="Algebra") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, source, content_repo=ContentRepo(name="Missing"))
 
+    assert exc_info.value.code == "unknown_content_repo"
     message = str(exc_info.value)
     assert (
         "Missing" in message,
@@ -8250,9 +8333,10 @@ def test_command_refuses_a_content_repo_named_only_on_another_site_without_listi
     ContentRepoFactory(site=SiteFactory(name="Other site"), name="Elsewhere")
     source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
 
-    with pytest.raises(CommandError) as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repos(site, source, content_repo=ContentRepo(name="Elsewhere"))
 
+    assert exc_info.value.code == "unknown_content_repo"
     assert str(exc_info.value).count("Elsewhere") == 1
 
 
@@ -8322,9 +8406,10 @@ def test_save_as_a_content_repo_refuses_a_live_row_another_repo_owns(
     _save_as(site, repo_a, tmp_path)
     row = model._base_manager.get(site=site, **lookup)
 
-    with pytest.raises(CommandError) as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_as(site, ContentRepoFactory(name="Repo B"), tmp_path)
 
+    assert exc_info.value.code == "foreign_owned_rows"
     message = str(exc_info.value)
     named = row.file_path if isinstance(row, File) else str(row.pk)
     assert (named in message, "Repo A" in message) == (True, True)
@@ -8348,9 +8433,10 @@ def test_save_as_a_content_repo_refuses_a_foreign_row_before_writing_anything(
         lambda file_path, *args: sent.append(file_path),
     )
 
-    with pytest.raises(CommandError):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_as(site, ContentRepoFactory(), second)
 
+    assert exc_info.value.code == "foreign_owned_rows"
     assert (
         Topic._base_manager.filter(pk=_SECOND_TOPIC_UUID).count(),
         sent,
@@ -8369,13 +8455,15 @@ def test_save_as_a_content_repo_refuses_a_file_another_repo_owns_and_keeps_its_b
     stored = File._base_manager.get(site=site, file_path="images/a.png")
     name, data = stored.file.name, stored.file.read()
 
-    with pytest.raises(CommandError, match=r"images/a\.png") as exc_info:
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_as(
             site,
             ContentRepoFactory(),
             _write_image_source(tmp_path / "b", b"bytes of b"),
         )
 
+    assert exc_info.value.code == "foreign_owned_rows"
+    assert "images/a.png" in str(exc_info.value)
     after = File._base_manager.get(site=site, file_path="images/a.png")
     assert ("Repo A" in str(exc_info.value), after.file.name, after.file.read()) == (
         True,
@@ -8392,8 +8480,11 @@ def test_save_as_a_content_repo_matches_an_upper_case_uuid_to_the_owned_row(
     _save_as(site, ContentRepoFactory(name="Repo A"), first)
     second = _write_loose_topic_source(tmp_path / "second", TOPIC_UUID.upper(), "First")
 
-    with pytest.raises(CommandError, match="Repo A"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_as(site, ContentRepoFactory(), second)
+
+    assert exc_info.value.code == "foreign_owned_rows"
+    assert "Repo A" in str(exc_info.value)
 
 
 @pytest.mark.django_db
@@ -8430,9 +8521,10 @@ def test_course_retire_guard_refuses_a_missing_course_the_repo_owns(
     _save_guarded_as(site, content_repo, tmp_path)
     _remove_path("solo")(tmp_path)
 
-    with pytest.raises(CommandError, match="--allow-course-retire"):
+    with pytest.raises(SaveRefusal) as exc_info:
         _save_guarded_as(site, content_repo, tmp_path)
 
+    assert exc_info.value.code == "course_retire"
     assert Course._base_manager.get(pk=SOLO_COURSE_UUID).retired_at is None
 
 

@@ -109,6 +109,8 @@ from freedom_ls.content_engine.signals import (
 from freedom_ls.content_engine.validate import (
     CONFIG_FILE_NAME,
     IMAGE_EXTENSIONS,
+    ContentProblem,
+    ContentValidationError,
     collection_children,
     content_key,
     effective_sections,
@@ -678,6 +680,11 @@ def save_activity(item, site, base_path):
     return save_with_uuid(Activity, item, site, base_path)
 
 
+def _content_refusal(text: str, *, code: str) -> ContentValidationError:
+    """A refusal of the content that is one problem, its report being the problem."""
+    return ContentValidationError(text, [ContentProblem(text, code=code)])
+
+
 def _retired_prefix(owner: Article | CourseCategory) -> str:
     """`retired ` for a retired row, so a collision message says the slug is held by
     a row that is no longer in the source."""
@@ -706,15 +713,18 @@ def _refuse_category_slug_collisions(item, site, relative_path):
         if owner is not None and str(owner.id) != entry.uuid:
             owner_id = owner.id
             errors.append(
-                f"\n❌ Category slug '{entry.slug}' in {relative_path} already "
-                f"belongs to another {_retired_prefix(owner)}CourseCategory "
-                f"on site '{site.name}' (uuid {owner_id}). A category is identified by its uuid, so "
-                "this entry would be a second row with the same slug. To edit "
-                f"that category, give this entry `uuid: {owner_id}`; to add a "
-                "new one, choose a different slug."
+                ContentProblem(
+                    f"\n❌ Category slug '{entry.slug}' in {relative_path} already "
+                    f"belongs to another {_retired_prefix(owner)}CourseCategory "
+                    f"on site '{site.name}' (uuid {owner_id}). A category is identified by its uuid, so "
+                    "this entry would be a second row with the same slug. To edit "
+                    f"that category, give this entry `uuid: {owner_id}`; to add a "
+                    "new one, choose a different slug.",
+                    code="category_slug_taken",
+                )
             )
     if errors:
-        raise ValueError("\n".join(errors))
+        raise ContentValidationError("\n".join(errors), errors)
 
 
 def _refuse_slug_collisions(model, noun, item, site, relative_path):
@@ -728,11 +738,12 @@ def _refuse_slug_collisions(model, noun, item, site, relative_path):
     owner = model._base_manager.filter(site=site, slug=item.slug).first()
     # Compared as UUIDs: a file may write its uuid in upper case.
     if owner is not None and (item.uuid is None or owner.id != uuid.UUID(item.uuid)):
-        raise ValueError(
+        raise _content_refusal(
             f"\n❌ {noun.capitalize()} slug '{item.slug}' in {relative_path} already belongs "
             f"to another {_retired_prefix(owner)}{model.__name__} on site '{site.name}' (uuid {owner.id}). To edit "
             f"that {noun}, give this file `uuid: {owner.id}`; to add a new one, "
-            "choose a different slug."
+            "choose a different slug.",
+            code="slug_taken",
         )
 
 
@@ -820,9 +831,10 @@ def price_columns(item: CourseSchema) -> dict[str, object]:
     )
     if "currency" in KIND_FIELDS[item.price.kind][1] and not columns["price_currency"]:
         if not config.DEFAULT_CURRENCY:
-            raise ValueError(
+            raise _content_refusal(
                 f"{item.file_path}: the price has no currency and "
-                "DEFAULT_CURRENCY is not set."
+                "DEFAULT_CURRENCY is not set.",
+                code="currency_missing",
             )
         columns["price_currency"] = config.DEFAULT_CURRENCY
     return columns
@@ -988,7 +1000,7 @@ def _resolve_organisations(
             name = _organisation_name_from_slug(slug)
             holder = Organisation._base_manager.filter(site=site, name=name).first()
             if holder is not None:
-                raise CommandError(
+                raise _CommandErrorRefusal(
                     _refusal(
                         f'content_save cannot create organisation "{slug}" '
                         f"for {file_path}.",
@@ -1001,7 +1013,8 @@ def _resolve_organisations(
                             )
                         ],
                         "Rename that organisation, or use its slug in the course file.",
-                    )
+                    ),
+                    code="organisation_name_taken",
                 )
             organisation, _ = Organisation._base_manager.get_or_create(
                 site=site, slug=slug, defaults={"name": name}
@@ -1012,9 +1025,10 @@ def _resolve_organisations(
         valid = sorted(
             Organisation._base_manager.filter(site=site).values_list("slug", flat=True)
         )
-        raise ValueError(
+        raise _content_refusal(
             f"Unknown organisations {unknown} in {field} of {file_path} on site "
-            f"'{site.name}'. Valid organisation slugs: {valid}"
+            f"'{site.name}'. Valid organisation slugs: {valid}",
+            code="unknown_organisation",
         )
     return found
 
@@ -1332,9 +1346,10 @@ def sync_reference_parts(
                     "holds both the course and the part"
                 )
             if not isinstance(part, CoursePart):
-                raise ValueError(
+                raise _content_refusal(
                     f"Course '{course.title}' lists {part_path} under reference:, "
-                    "which is not a COURSE_PART"
+                    "which is not a COURSE_PART",
+                    code="reference_not_a_part",
                 )
             CourseReferencePart.objects.update_or_create(
                 site=site, course=course, course_part=part, defaults={"order": order}
@@ -1601,7 +1616,7 @@ def _refuse_relative_path_collisions(sources: Sequence[_ParsedSource]) -> None:
     if not clashes:
         return
     count = len(clashes)
-    raise CommandError(
+    raise _CommandErrorRefusal(
         _refusal(
             f"content_save found {count} file{'s' if count != 1 else ''} at the "
             "same relative path in more than one source path.",
@@ -1610,16 +1625,29 @@ def _refuse_relative_path_collisions(sources: Sequence[_ParsedSource]) -> None:
                 for relative, paths in clashes.items()
             ],
             "Rename or remove one of each pair, then run again.",
-        )
+        ),
+        code="duplicate_relative_path",
     )
 
 
 class SaveRefusal(CommandError):  # noqa: N818
-    """A refusal with a second wording for readers who did not run the command."""
+    """A refusal with a `code` naming the fault, and a wording for readers who did not
+    run the command, which is the message unless one is given."""
 
-    def __init__(self, message: str, *, admin_message: str) -> None:
+    def __init__(
+        self, message: str, *, code: str = "", admin_message: str | None = None
+    ) -> None:
         super().__init__(message)
-        self.admin_message = admin_message
+        self.code = code
+        self.admin_message = message if admin_message is None else admin_message
+
+
+class _CommandErrorRefusal(SaveRefusal):
+    """A refusal with no wording of its own for other readers."""
+
+
+# The command prints a refusal under its class name, and these read as CommandError.
+_CommandErrorRefusal.__name__ = "CommandError"
 
 
 def relativize_paths(text: str, root: Path) -> str:
@@ -1646,6 +1674,16 @@ def _admin_wording(display_root: Path | None) -> Iterator[None]:
         raise SaveRefusal(
             text, admin_message=relativize_paths(text, display_root)
         ) from error
+    except ContentValidationError as error:
+        raise ContentValidationError(
+            relativize_paths(str(error), display_root),
+            [
+                ContentProblem(
+                    relativize_paths(problem, display_root), code=problem.code
+                )
+                for problem in error.problems
+            ],
+        ) from error
     except ValueError as error:
         raise ValueError(relativize_paths(str(error), display_root)) from error
 
@@ -1663,6 +1701,7 @@ def _course_retire_refusal(course_pks: Collection[uuid.UUID]) -> SaveRefusal:
             [("Courses no source path names:", lines)],
             "Restore the course files, or run again with --allow-course-retire.",
         ),
+        code="course_retire",
         admin_message="\n\n".join(
             [
                 f"Saving this branch would retire {len(rows)} "
@@ -1784,14 +1823,15 @@ def _refuse_foreign_owned(
             count += len(lines)
     if not groups:
         return
-    raise CommandError(
+    raise _CommandErrorRefusal(
         _refusal(
             f"content_save would write {count} live row{'s' if count != 1 else ''} "
             f"that another content repo owns, from content repo '{content_repo.name}'.",
             groups,
             "Remove these rows from this repo or from the repo that owns them, "
             "then run again.",
-        )
+        ),
+        code="foreign_owned_rows",
     )
 
 
@@ -2052,9 +2092,10 @@ def _write_source(
             form_path = resolve_author_path(schema_item.file_path, author_path)
             form = content_by_path.get(form_path)
             if not isinstance(form, Form):
-                raise ValueError(
+                raise _content_refusal(
                     f"Course '{collection.title}' names application_form {form_path}, "
-                    f"which is not a loaded FORM"
+                    f"which is not a loaded FORM",
+                    code="application_form_not_loaded",
                 )
         if collection.application_form_id != (form.pk if form else None):
             collection.application_form = form
@@ -2372,13 +2413,14 @@ def _write_sources(
     )
     ContentSaveLock.objects.select_for_update().get(site=site)
     if content_repo is not None and content_repo.site_id != site.pk:
-        raise CommandError(
+        raise _CommandErrorRefusal(
             _refusal(
                 f"Content repo '{content_repo.name}' belongs to another site, "
                 f"not to '{site.name}'.",
                 [],
                 "Use a content repo of this site.",
-            )
+            ),
+            code="foreign_content_repo",
         )
     # A lone str is itself a Sequence, so it is told apart by type.
     path_list = [paths] if isinstance(paths, (str, Path)) else list(paths)
@@ -2406,7 +2448,7 @@ def _write_sources(
         )
     ]
     if placement_errors:
-        raise ValueError("\n".join(placement_errors))
+        raise ContentValidationError("\n".join(placement_errors), placement_errors)
 
     if not generate_uuids:
         _refuse_missing_uuids(sources)
@@ -2590,6 +2632,7 @@ def _refuse_missing_uuids(sources: Sequence[_ParsedSource]) -> None:
             list(by_file.items()),
             "Run again with --generate-uuids, then commit the changed files.",
         ),
+        code="missing_uuids",
         admin_message="\n\n".join(
             [
                 f"{len(admin_by_file)} file{'s have' if len(admin_by_file) != 1 else ' has'}"
@@ -2683,23 +2726,25 @@ def check_committed(
         source = Path(path)
         root = find_repo_root(source)
         if root is None:
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     "content_save loads only committed content: "
                     f"{path} is not inside a git repository.",
                     [],
                     "Put the content in a git repository and commit it, then run again.",
-                )
+                ),
+                code="not_a_git_repo",
             )
         try:
             commit = head_commit_of(source)
         except ValueError as error:
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save loads only committed content: {error}",
                     [],
                     "Make a first commit, then run again.",
-                )
+                ),
+                code="no_commits",
             ) from error
         repo_path = source.resolve().relative_to(root).as_posix()
         commits.append(
@@ -2710,7 +2755,7 @@ def check_committed(
             )
         )
         if submodules := submodule_paths(source):
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save does not load content from git submodules: {path} "
                     f"holds {len(submodules)} submodule"
@@ -2718,7 +2763,8 @@ def check_committed(
                     [(f"Content repo root: {root}", submodules)],
                     "Copy the files into the content repo, or remove the submodule, "
                     "then run again.",
-                )
+                ),
+                code="git_submodules",
             )
         if root not in root_entries and (entry := _uncommitted_config_file(root)):
             root_entries[root] = entry
@@ -2741,14 +2787,15 @@ def check_committed(
             for heading, entries, root, ignore in dirty
         ]
         count = len(root_entries) + sum(len(entries) for _, entries, _, _ in dirty)
-        raise CommandError(
+        raise _CommandErrorRefusal(
             _refusal(
                 "content_save loads only committed content: "
                 f"{count} uncommitted file{'s' if count != 1 else ''}.",
                 groups,
                 "Commit or remove these files, then run again.",
                 limit=UNCOMMITTED_LINES_SHOWN,
-            )
+            ),
+            code="uncommitted_content",
         )
     return commits
 
@@ -2763,18 +2810,20 @@ def check_source_paths(paths: Sequence[str]) -> list[frozenset[Path]]:
     resolved: list[tuple[str, Path]] = []
     for path in paths:
         if not Path(path).exists():
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save cannot find the source path {path}: it does not exist.",
                     [],
                     "Check the path, then run again.",
-                )
+                ),
+                code="source_path_missing",
             )
         resolved.append((path, Path(path).resolve()))
     for index, (path, real) in enumerate(resolved):
         for other_path, other_real in resolved[index + 1 :]:
             if real == other_real:
                 problem = f"{path} and {other_path} are the same source path."
+                code = "source_path_repeated"
             elif real in other_real.parents or other_real in real.parents:
                 inner, outer = (
                     (other_path, path)
@@ -2785,30 +2834,36 @@ def check_source_paths(paths: Sequence[str]) -> list[frozenset[Path]]:
                     f"{inner} is inside another source path, {outer}, so its "
                     "files would be loaded more than once."
                 )
+                code = "source_path_nested"
             else:
                 continue
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save was given overlapping source paths: {problem}",
                     [],
                     "Give each directory once, then run again.",
-                )
+                ),
+                code=code,
             )
     ignores: list[frozenset[Path]] = []
     for path in paths:
         try:
             ignore = ignore_list_for(Path(path))
         except ValueError as error:
-            raise CommandError(str(error).strip()) from error
+            raise _CommandErrorRefusal(
+                str(error).strip(),
+                code="invalid_ignore_entry",
+            ) from error
         if is_ignored(Path(path), ignore):
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save was given {path}, which is in the "
                     f"{CONFIG_FILE_NAME} ignore list, so nothing in it would be saved.",
                     [],
                     f"Remove it from ignore: in {CONFIG_FILE_NAME}, or give another "
                     "source path, then run again.",
-                )
+                ),
+                code="source_path_ignored",
             )
         ignores.append(ignore)
     return ignores
@@ -2824,24 +2879,26 @@ def check_has_content(paths: Sequence[str], ignores: Sequence[frozenset[Path]]) 
     for path, ignore in zip(paths, ignores, strict=True):
         files = get_all_files(Path(path), ignore=ignore)
         if not files:
-            raise CommandError(
+            raise _CommandErrorRefusal(
                 _refusal(
                     f"content_save found no files to load in {path}.",
                     [],
                     "Give a path that holds content, then run again.",
-                )
+                ),
+                code="no_files_to_load",
             )
         found_content = found_content or any(
             f.suffix in CONTENT_SUFFIXES for f in files
         )
     if not found_content:
-        raise CommandError(
+        raise _CommandErrorRefusal(
             _refusal(
                 "content_save found no content files in "
                 f"{', '.join(paths)}: nothing would be saved.",
                 [],
                 "Give a path that holds .md or .yaml content files, then run again.",
-            )
+            ),
+            code="no_content_files",
         )
 
 
@@ -2853,12 +2910,13 @@ def _content_repo_named(site_name: str, name: str) -> ContentRepo:
     content_repo = repos.filter(name=name).first()
     if content_repo is None:
         names = list(repos.order_by("name").values_list("name", flat=True))
-        raise CommandError(
+        raise _CommandErrorRefusal(
             _refusal(
                 f"Site '{site_name}' has no content repo named '{name}'.",
                 [("Content repos of this site:", names)] if names else [],
                 "Use one of the listed names, or add the content repo in the admin.",
-            )
+            ),
+            code="unknown_content_repo",
         )
     return content_repo
 
@@ -2883,13 +2941,16 @@ def save_committed_content(
         check_has_content(paths, ignores)
         logger.info("Validating content...")
         reports: list[str] = []
+        problems: list[ContentProblem] = []
         for path, ignore in zip(paths, ignores, strict=True):
             try:
                 validate(path, ignore=ignore)
             except ValueError as error:
                 reports.append(f"Source path: {path}\n{error}")
+                if isinstance(error, ContentValidationError):
+                    problems.extend(error.problems)
         if reports:
-            raise ValueError("\n\n".join(reports))
+            raise ContentValidationError("\n\n".join(reports), problems)
         logger.info("Validation complete!")
 
         logger.info("Saving to database...")

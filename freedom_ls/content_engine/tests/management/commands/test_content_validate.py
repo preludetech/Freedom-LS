@@ -6,6 +6,7 @@ import pytest
 
 from django.core.management import call_command
 
+from freedom_ls.content_engine.validate import ContentValidationError
 from freedom_ls.tests.git_repos import init_repo
 
 INVALID_TOPIC = "---\ncontent_type: NOT_A_TYPE\ntitle: Broken\n---\n"
@@ -33,7 +34,7 @@ def test_the_same_tree_without_the_ignore_entry_fails(tmp_path: Path) -> None:
     root = _repo_with_invalid_file(tmp_path)
     (root / ".fls-content.yaml").write_text("ignore: []\n")
 
-    with pytest.raises(ValueError, match="Validation failed"):
+    with pytest.raises(ContentValidationError):
         call_command("content_validate", str(root))
 
 
