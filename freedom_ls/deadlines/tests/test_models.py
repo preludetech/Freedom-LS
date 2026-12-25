@@ -213,9 +213,9 @@ def test_clean_refuses_a_collection_item_of_another_course(mock_site_context) ->
     with pytest.raises(ValidationError) as caught:
         override.clean()
 
-    assert caught.value.message_dict["collection_item"] == [
-        "Pick an item of this course."
-    ]
+    assert caught.value.error_dict["collection_item"][0].code == (
+        "item_of_another_course"
+    )
 
 
 def test_clean_returns_without_error_when_the_parent_is_unset() -> None:
@@ -389,9 +389,9 @@ def test_learner_clean_refuses_a_collection_item_of_another_course(
     with pytest.raises(ValidationError) as caught:
         override.clean()
 
-    assert caught.value.message_dict["collection_item"] == [
-        "Pick an item of this course."
-    ]
+    assert caught.value.error_dict["collection_item"][0].code == (
+        "item_of_another_course"
+    )
 
 
 def test_learner_clean_returns_without_error_when_the_parent_is_unset() -> None:

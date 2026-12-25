@@ -14,6 +14,7 @@ from freedom_ls.content_engine.management.commands.content_save import (
     save_content_to_db,
 )
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.content_engine.placement_report import report_nouns
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     DeadlineExtensionFactory,
@@ -128,6 +129,11 @@ def _deadline_counts(course_uuid: str) -> tuple[int, int, int]:
     return cohort, learner, extension
 
 
+def _reported_count(model_name: str, count: int) -> str:
+    """How the removed-placement report writes the count of one kind of deadline row."""
+    return f"{count} {dict(report_nouns())[f'freedom_ls_deadlines.{model_name}']}"
+
+
 @pytest.mark.django_db
 def test_moving_a_part_to_reference_deletes_the_deadlines_on_its_placement_only(
     site: Site, mock_site_context: Site, capsys: pytest.CaptureFixture[str]
@@ -149,11 +155,10 @@ def test_moving_a_part_to_reference_deletes_the_deadlines_on_its_placement_only(
 
     assert _deadline_counts(_FIRST_COURSE_UUID) == (0, 0, 0)
     assert _deadline_counts(_SECOND_COURSE_UUID) == (1, 1, 1)
-    assert (
-        "Deleted with it: 1 cohort deadline override(s), "
-        "1 learner deadline override(s), 1 deadline extension(s), "
-        "0 part child due date(s)."
-    ) in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert _reported_count("CohortDeadlineOverride", 1) in output
+    assert _reported_count("LearnerDeadlineOverride", 1) in output
+    assert _reported_count("DeadlineExtension", 1) in output
 
 
 @pytest.mark.django_db
@@ -177,11 +182,10 @@ def test_moving_a_part_to_reference_deletes_the_courses_deadlines_on_its_topics(
 
     assert _part_topic_deadline_counts(_FIRST_COURSE_UUID) == (0, 0, 0)
     assert _part_topic_deadline_counts(_SECOND_COURSE_UUID) == (1, 1, 1)
-    assert (
-        "Deleted with it: 1 cohort deadline override(s), "
-        "1 learner deadline override(s), 1 deadline extension(s), "
-        "0 part child due date(s)."
-    ) in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert _reported_count("CohortDeadlineOverride", 1) in output
+    assert _reported_count("LearnerDeadlineOverride", 1) in output
+    assert _reported_count("DeadlineExtension", 1) in output
 
 
 @pytest.mark.django_db
@@ -199,8 +203,7 @@ def test_the_report_counts_zero_for_a_deadline_kind_the_placement_does_not_have(
         _write_course(course_dir, _FIRST_COURSE_UUID, reference=True)
         save_content_to_db(course_dir, site.name)
 
-    assert (
-        "Deleted with it: 1 cohort deadline override(s), "
-        "1 learner deadline override(s), 0 deadline extension(s), "
-        "0 part child due date(s)."
-    ) in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert _reported_count("CohortDeadlineOverride", 1) in output
+    assert _reported_count("LearnerDeadlineOverride", 1) in output
+    assert _reported_count("DeadlineExtension", 0) in output

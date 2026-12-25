@@ -5,6 +5,8 @@ from typing import cast
 
 import pytest
 
+from django.core.exceptions import ValidationError
+
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.factories import (
@@ -13,7 +15,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
-from freedom_ls.deadlines.actions import DeadlineActionError
+from freedom_ls.deadlines.actions import DeadlineActionCode, DeadlineActionError
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
@@ -176,22 +178,31 @@ def test_replaced_value_is_the_cohort_value_when_the_record_came_through_a_cohor
 def test_an_earlier_run_is_refused() -> None:
     record = earlier_run_record(cohort=False)
 
-    with pytest.raises(DeadlineActionError, match="restarted"):
+    with pytest.raises(DeadlineActionError) as set_refusal:
         set_learner_deadline_override(record, None, FIXED, actor=UserFactory())
-    with pytest.raises(DeadlineActionError, match="restarted"):
+    with pytest.raises(DeadlineActionError) as clear_refusal:
         clear_learner_deadline_override(record, None, actor=UserFactory())
 
+    assert (set_refusal.value.code, clear_refusal.value.code) == (
+        DeadlineActionCode.RESTARTED,
+        DeadlineActionCode.RESTARTED,
+    )
     assert not LearnerDeadlineOverride.objects.exists()
 
 
-def test_a_fixed_value_with_no_date_is_refused_with_the_validation_message() -> None:
+def test_a_fixed_value_with_no_date_is_refused_with_the_validation_error() -> None:
     record = cast(CourseProgress, CourseProgressFactory(course=CourseFactory()))
 
-    with pytest.raises(DeadlineActionError, match=r"A fixed deadline needs a date\."):
+    with pytest.raises(DeadlineActionError) as caught:
         set_learner_deadline_override(
             record, None, DeadlineValue(DeadlineKind.FIXED), actor=UserFactory()
         )
 
+    assert caught.value.code == DeadlineActionCode.INVALID_OVERRIDE
+    assert isinstance(caught.value.__cause__, ValidationError)
+    assert caught.value.__cause__.error_dict["due_date"][0].code == (
+        "fixed_date_missing"
+    )
     assert not LearnerDeadlineOverride.objects.exists()
     assert not AuditLogEntry.unscoped.exists()
 
@@ -202,8 +213,15 @@ def test_a_time_on_the_time_limit_row_is_refused() -> None:
         DeadlineKind.FIXED, due_date=date(2026, 5, 1), due_time=time(9)
     )
 
-    with pytest.raises(DeadlineActionError, match="end of its day"):
+    with pytest.raises(DeadlineActionError) as caught:
         set_learner_deadline_override(record, None, value, actor=UserFactory())
+
+    assert caught.value.code == DeadlineActionCode.INVALID_OVERRIDE
+    assert isinstance(caught.value.__cause__, ValidationError)
+    assert caught.value.__cause__.error_dict["due_time"][0].code == (
+        "time_on_time_limit"
+    )
+    assert not LearnerDeadlineOverride.objects.exists()
 
 
 def test_a_fixed_date_with_no_time_ends_at_the_last_microsecond_of_the_local_day() -> (

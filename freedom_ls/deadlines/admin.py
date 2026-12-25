@@ -81,22 +81,29 @@ SOURCE_LABELS: dict[DeadlineSource, str] = {
 }
 
 
-def _deadline_line(label: str, resolved: ResolvedDeadline) -> tuple[str, str, str]:
+def _deadline_line(
+    target: str, label: str, resolved: ResolvedDeadline
+) -> tuple[str, str, str, str, str]:
+    """The `data-*` values that name a line, then the three texts it shows."""
     source = SOURCE_LABELS[resolved.source] if resolved.source is not None else ""
     text = zoned_text(resolved.due_at) if resolved.due_at else ""
     if resolved.shift_days:
         text += f" (+{days_text(resolved.shift_days)})"
-    return (label, text, source)
+    return (target, resolved.source or "", label, text, source)
 
 
 def _paused_line(pause: CoursePause | None, tz: ZoneInfo) -> SafeString:
     if pause is None:
         return format_html("{}", "")
     text = f"Paused since {zoned_text(pause.started_at.astimezone(tz))}"
+    planned_attr: SafeString | str = ""
     # The pause shown is the open one, so it ends on its planned resume day, a date.
     if pause.planned_resume_on is not None:
         text += f", until {display_date(pause.planned_resume_on)}"
-    return format_html("<p>{}</p>", text)
+        planned_attr = format_html(
+            ' data-planned-resume="{}"', pause.planned_resume_on.isoformat()
+        )
+    return format_html('<p data-testid="paused-line"{}>{}</p>', planned_attr, text)
 
 
 _DEADLINES_ATTR = "_admin_course_deadlines"
@@ -121,22 +128,31 @@ def effective_deadlines(model_admin: ModelAdmin, record: CourseProgress) -> Safe
     if record._state.adding:
         return format_html("{}", "")
     deadlines = _record_deadlines(record)
-    lines: list[tuple[str, str, str]] = []
+    lines: list[tuple[str, str, str, str, str]] = []
     for item in record.course.viewable_collection_items(include_retired=True):
         resolved = deadlines.items.get(item.pk)
         if resolved is None or resolved.due_at is None:
             continue
         title = item.child.title if item.child is not None else str(item.pk)
-        lines.append(_deadline_line(title, resolved))
+        lines.append(_deadline_line("item", title, resolved))
     if deadlines.time_limit.due_at is not None:
-        lines.append(_deadline_line("Course time limit end", deadlines.time_limit))
+        lines.append(
+            _deadline_line("time_limit", "Course time limit end", deadlines.time_limit)
+        )
     paused = _paused_line(deadlines.pause, deadlines.zone)
     if not lines:
-        return format_html("{}<p>{}</p>", paused, "No deadlines.")
+        return format_html(
+            '{}<p data-testid="no-effective-deadlines">{}</p>', paused, "No deadlines."
+        )
     return format_html(
         "{}<ul>{}</ul>",
         paused,
-        format_html_join("", "<li>{}: {} ({})</li>", lines),
+        format_html_join(
+            "",
+            '<li data-testid="effective-deadline" data-target="{}" data-source="{}">'
+            "{}: {} ({})</li>",
+            lines,
+        ),
     )
 
 
@@ -169,23 +185,30 @@ def effective_deadline_policy(
     if record._state.adding:
         return format_html("{}", "")
     policy = get_deadline_policy().resolve(record)
-    lines = [
-        (
-            _policy_field_label(field),
-            _policy_value_text(field, getattr(policy, field)),
-            policy.sources[field],
+    lines = []
+    for field in CONFIG_FIELDS:
+        value = _policy_value_text(field, getattr(policy, field))
+        layer = policy.sources[field]
+        lines.append(
+            (field, value, layer, _policy_field_label(field), value, layer),
         )
-        for field in CONFIG_FIELDS
-    ]
     ends_at = access_end_instant(_record_deadlines(record).time_limit, policy)
     ends_line = (
-        format_html("<li>Access ends: {}</li>", zoned_text(ends_at))
+        format_html(
+            '<li data-testid="deadline-policy-access-ends">Access ends: {}</li>',
+            zoned_text(ends_at),
+        )
         if ends_at is not None
         else ""
     )
     return format_html(
         "<ul>{}{}</ul>",
-        format_html_join("", "<li>{}: {} ({})</li>", lines),
+        format_html_join(
+            "",
+            '<li data-testid="deadline-policy-line" data-setting="{}" data-value="{}" '
+            'data-layer="{}">{}: {} ({})</li>',
+            lines,
+        ),
         ends_line,
     )
 
@@ -482,7 +505,9 @@ class DeadlineConfigForm(forms.ModelForm):
     def clean_grace_window(self) -> timedelta | None:
         grace_window: timedelta | None = self.cleaned_data["grace_window"]
         if grace_window is not None and grace_window < timedelta(0):
-            raise ValidationError("The grace window cannot be negative.")
+            raise ValidationError(
+                "The grace window cannot be negative.", code="negative_grace_window"
+            )
         return grace_window
 
 

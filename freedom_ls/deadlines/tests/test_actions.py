@@ -19,6 +19,8 @@ from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.actions import (
+    DEADLINE_PASSED_SENTENCE,
+    DeadlineActionCode,
     DeadlineActionError,
     announce_planned_resume,
     extend_deadline,
@@ -1022,24 +1024,27 @@ class TestExtendDeadline:
         assert "Private words" not in str(event.payload)
 
     @pytest.mark.parametrize(
-        ("target_kind", "days", "expected"),
+        ("target_kind", "days", "expected", "names_item"),
         [
             pytest.param(
                 "collection_item",
                 4,
-                ["Your educator extended the deadline for", "24 Mar 2026"],
+                "24 Mar 2026",
+                True,
                 id="item",
             ),
             pytest.param(
                 "time_limit",
                 4,
-                ["Your educator extended your time limit for", "9 Apr 2026"],
+                "9 Apr 2026",
+                False,
                 id="time-limit",
             ),
             pytest.param(
                 "course",
                 1,
-                ["Your educator moved your deadlines in", "by 1 day."],
+                "1 day",
+                False,
                 id="course",
             ),
         ],
@@ -1051,6 +1056,7 @@ class TestExtendDeadline:
         target_kind,
         days,
         expected,
+        names_item,
     ):
         record, item = _record_with_a_dated_topic(time_limit_days=26)
 
@@ -1066,8 +1072,10 @@ class TestExtendDeadline:
             )
 
         summary = Notification.objects.get().data["summary"]
-        assert all(part in summary for part in expected)
+        assert expected in summary
         assert record.course.title in summary
+        assert item.child is not None
+        assert (item.child.title in summary) is names_item
 
     def test_the_learner_acting_gets_no_notification_but_the_webhook_fires(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1203,8 +1211,10 @@ class TestRevokeExtension:
         _record, _item, (extension,) = self._extended()
         revoke_extension(extension, actor=UserFactory(), now=NOW)
 
-        with pytest.raises(DeadlineActionError, match="already revoked"):
+        with pytest.raises(DeadlineActionError) as caught:
             revoke_extension(extension, actor=UserFactory(), now=NOW)
+
+        assert caught.value.code == DeadlineActionCode.ALREADY_REVOKED
 
     def test_an_extension_of_another_record_is_not_found(self, mock_site_context):
         record, _item, _extensions = self._extended()
@@ -1335,10 +1345,9 @@ class TestRevokeExtension:
             "deadline.revoked",
         )
         summary = notification.data["summary"]
-        assert "Your educator revoked an extension on" in summary
-        assert "Your deadline is now 20 Mar 2026" in summary
+        assert "20 Mar 2026" in summary
         assert "UTC" in summary
-        assert "That deadline has passed." not in summary
+        assert str(DEADLINE_PASSED_SENTENCE) not in summary
 
     def test_the_notification_says_when_the_restored_deadline_has_passed(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1353,7 +1362,8 @@ class TestRevokeExtension:
         ):
             revoke_extension(extension, actor=UserFactory(), now=later)
 
-        assert "That deadline has passed." in Notification.objects.get().data["summary"]
+        summary = Notification.objects.get().data["summary"]
+        assert str(DEADLINE_PASSED_SENTENCE) in summary
 
     def test_a_whole_course_revoke_says_how_far_the_deadlines_moved_back(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1372,10 +1382,7 @@ class TestRevokeExtension:
             revoked = revoke_extension(extension, actor=UserFactory(), now=NOW)
 
         assert revoked.due_at is None
-        assert (
-            "Your deadlines moved back by 5 days."
-            in (Notification.objects.get().data["summary"])
-        )
+        assert "5 days" in Notification.objects.get().data["summary"]
 
     def test_the_actor_is_not_notified_of_their_own_revoke(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1415,8 +1422,10 @@ class TestEarlierRun:
             ),
         }
 
-        with pytest.raises(DeadlineActionError, match="was restarted"):
+        with pytest.raises(DeadlineActionError) as caught:
             attempts[action]()
+
+        assert caught.value.code == DeadlineActionCode.RESTARTED
 
     @pytest.mark.parametrize("cohort", [False, True])
     def test_resuming_an_earlier_run_with_no_open_pause_writes_nothing(

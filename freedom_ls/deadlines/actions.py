@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import StrEnum
 
 from django.db import transaction
 from django.utils import formats, timezone
@@ -52,10 +53,46 @@ from freedom_ls.site_aware_models.time_zones import site_time_zone
 RESTARTED_MESSAGE = gettext_lazy("This course was restarted.")
 COMPLETE_MESSAGE = gettext_lazy("This course is complete.")
 ALREADY_PAUSED_MESSAGE = gettext_lazy("This course is already paused.")
+# The leading space joins it to the sentence before it.
+DEADLINE_PASSED_SENTENCE = gettext_lazy(" That deadline has passed.")
+
+
+class DeadlineActionCode(StrEnum):
+    """Why a deadline or pause action was refused."""
+
+    REASON_TOO_LONG = "reason_too_long"
+    REASON_MISSING = "reason_missing"
+    RESTARTED = "restarted"
+    COMPLETE = "complete"
+    ALREADY_PAUSED = "already_paused"
+    RESUME_DATE_NOT_AFTER_TODAY = "resume_date_not_after_today"
+    RESUME_DATE_TOO_LATE = "resume_date_too_late"
+    DAYS_OR_DATE = "days_or_date"
+    COURSE_TAKES_DAYS = "course_takes_days"
+    NO_ITEM_PICKED = "no_item_picked"
+    NO_TARGET_PICKED = "no_target_picked"
+    DATE_NOT_AFTER_DEADLINE = "date_not_after_deadline"
+    DAYS_OUT_OF_RANGE = "days_out_of_range"
+    ALREADY_REVOKED = "already_revoked"
+    ITEM_HAS_NO_DEADLINE = "item_has_no_deadline"
+    NO_TIME_LIMIT = "no_time_limit"
+    NO_DEADLINES = "no_deadlines"
+    INVALID_OVERRIDE = "invalid_override"
+    NOT_ENABLED = "not_enabled"
+    ACCESS_ENDED = "access_ended"
+    PAUSES_USED_UP = "pauses_used_up"
+    OPEN_TIMED_SITTING = "open_timed_sitting"
+    PAUSED_BY_EDUCATOR = "paused_by_educator"
+    OWN_DEADLINES = "own_deadlines"
+    NOT_REGISTERED = "not_registered"
 
 
 class DeadlineActionError(ValueError):
     """Input a staff member can correct; the admin shows its message on the form."""
+
+    def __init__(self, message: str, *, code: DeadlineActionCode) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def local_today(record: CourseProgress, now: datetime) -> date:
@@ -80,7 +117,8 @@ def _check_reason(reason: str) -> str:
     if len(reason) > REASON_LENGTH:
         raise DeadlineActionError(
             _("Keep the reason to %(limit)d characters or fewer.")
-            % {"limit": REASON_LENGTH}
+            % {"limit": REASON_LENGTH},
+            code=DeadlineActionCode.REASON_TOO_LONG,
         )
     return reason
 
@@ -89,7 +127,9 @@ def _check_current_run(record: CourseProgress) -> None:
     try:
         require_current_run(record)
     except EarlierRunError:
-        raise DeadlineActionError(str(RESTARTED_MESSAGE)) from None
+        raise DeadlineActionError(
+            str(RESTARTED_MESSAGE), code=DeadlineActionCode.RESTARTED
+        ) from None
 
 
 def _check(record: CourseProgress, reason: str) -> str:
@@ -98,7 +138,9 @@ def _check(record: CourseProgress, reason: str) -> str:
     reason = _check_reason(reason)
     _check_current_run(record)
     if record.completed_time is not None:
-        raise DeadlineActionError(str(COMPLETE_MESSAGE))
+        raise DeadlineActionError(
+            str(COMPLETE_MESSAGE), code=DeadlineActionCode.COMPLETE
+        )
     return reason
 
 
@@ -144,13 +186,18 @@ def pause_course(
         if planned_resume_on is not None and planned_resume_on <= local_today(
             locked, now
         ):
-            raise DeadlineActionError(_("Pick a resume date after today."))
+            raise DeadlineActionError(
+                _("Pick a resume date after today."),
+                code=DeadlineActionCode.RESUME_DATE_NOT_AFTER_TODAY,
+            )
         unended = CoursePause._base_manager.filter(
             course_progress=locked, ended_at__isnull=True
         ).first()
         if unended is not None:
             if unended.is_open(now, tz):
-                raise DeadlineActionError(str(ALREADY_PAUSED_MESSAGE))
+                raise DeadlineActionError(
+                    str(ALREADY_PAUSED_MESSAGE), code=DeadlineActionCode.ALREADY_PAUSED
+                )
             _announce_planned_resume(unended, locked, now)
         pause = CoursePause._base_manager.create(
             site=locked.site,
@@ -348,22 +395,33 @@ def extend_deadline(
         locked = locked_record(record)
         reason = _check(locked, reason)
         if (days is None) == (requested_date is None):
-            raise DeadlineActionError(_("Give either days or a date."))
+            raise DeadlineActionError(
+                _("Give either days or a date."), code=DeadlineActionCode.DAYS_OR_DATE
+            )
         if target_kind == ExtensionTarget.COURSE and requested_date is not None:
-            raise DeadlineActionError(_("Whole course takes days, not a date."))
+            raise DeadlineActionError(
+                _("Whole course takes days, not a date."),
+                code=DeadlineActionCode.COURSE_TAKES_DAYS,
+            )
         if (target_kind == ExtensionTarget.COLLECTION_ITEM) != (
             collection_item is not None
         ):
-            raise DeadlineActionError(_("Pick an item."))
+            raise DeadlineActionError(
+                _("Pick an item."), code=DeadlineActionCode.NO_ITEM_PICKED
+            )
         before = course_deadlines(locked, now=now)
         target = _extension_target(locked, before, target_kind, collection_item)
         if requested_date is not None and target is not None and target.due_at:
             days = (requested_date - target.due_at.astimezone(before.zone).date()).days
             if days < 1:
-                raise DeadlineActionError(_("Pick a date after the current deadline."))
+                raise DeadlineActionError(
+                    _("Pick a date after the current deadline."),
+                    code=DeadlineActionCode.DATE_NOT_AFTER_DEADLINE,
+                )
         if days is None or not 1 <= days <= MAX_EXTENSION_DAYS:
             raise DeadlineActionError(
-                _("Give between 1 and %(max)d days.") % {"max": MAX_EXTENSION_DAYS}
+                _("Give between 1 and %(max)d days.") % {"max": MAX_EXTENSION_DAYS},
+                code=DeadlineActionCode.DAYS_OUT_OF_RANGE,
             )
         extension = DeadlineExtension._base_manager.create(
             site=locked.site,
@@ -450,7 +508,10 @@ def revoke_extension(
             pk=extension.pk, course_progress=locked
         )
         if row.revoked_at is not None:
-            raise DeadlineActionError(_("This extension is already revoked."))
+            raise DeadlineActionError(
+                _("This extension is already revoked."),
+                code=DeadlineActionCode.ALREADY_REVOKED,
+            )
         # An extension on an item since retired can still be taken back.
         before = course_deadlines(locked, now=now, include_retired=True)
         row.revoked_at = now
@@ -492,7 +553,7 @@ def revoke_extension(
             )
             values["due"] = zoned_text(due_after)
             if due_after < now:
-                summary += _(" That deadline has passed.")
+                summary += str(DEADLINE_PASSED_SENTENCE)
         _notify(locked, actor, "deadline.revoked", {"summary": summary % values})
     return RevokedExtension(extension=row, due_at=due_after)
 
@@ -576,19 +637,30 @@ def _extension_target(
     if target_kind == ExtensionTarget.COLLECTION_ITEM and collection_item:
         item = deadlines.items.get(collection_item.pk)
         if item is None or item.due_at is None:
-            raise DeadlineActionError(_("This item has no deadline"))
+            raise DeadlineActionError(
+                _("This item has no deadline"),
+                code=DeadlineActionCode.ITEM_HAS_NO_DEADLINE,
+            )
         return item
     if target_kind == ExtensionTarget.TIME_LIMIT:
         if deadlines.time_limit.due_at is None:
-            raise DeadlineActionError(_("This course has no time limit"))
+            raise DeadlineActionError(
+                _("This course has no time limit"),
+                code=DeadlineActionCode.NO_TIME_LIMIT,
+            )
         return deadlines.time_limit
     if target_kind != ExtensionTarget.COURSE:
-        raise DeadlineActionError(_("Pick what to extend."))
+        raise DeadlineActionError(
+            _("Pick what to extend."), code=DeadlineActionCode.NO_TARGET_PICKED
+        )
     done = completed_collection_item_ids(record)
     has_unmet = any(
         resolved.due_at is not None and item_id not in done
         for item_id, resolved in deadlines.items.items()
     )
     if deadlines.time_limit.due_at is None and not has_unmet:
-        raise DeadlineActionError(_("This course has no deadlines to move."))
+        raise DeadlineActionError(
+            _("This course has no deadlines to move."),
+            code=DeadlineActionCode.NO_DEADLINES,
+        )
     return None

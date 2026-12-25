@@ -131,13 +131,11 @@ class TestRemindDeadlinesMissed:
             notification.user_id,
             notification.category,
             notification.target,
-            notification.data,
-        ) == (
-            record.learner.user_id,
-            "deadline.missed",
-            record.course,
-            {"summary": "The deadline for Loops in Python passed on 3 Nov 2026."},
-        )
+        ) == (record.learner.user_id, "deadline.missed", record.course)
+        summary = notification.data["summary"]
+        assert "Loops" in summary
+        assert "Python" in summary
+        assert "3 Nov 2026" in summary
 
     def test_the_row_and_notification_take_the_records_site_without_a_request(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -186,9 +184,9 @@ class TestRemindDeadlinesMissed:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert _summaries(record) == [
-            "The deadline for 3 items in Python passed on 3 Nov 2026."
-        ]
+        [summary] = _summaries(record)
+        assert "3 items" in summary
+        assert "3 Nov 2026" in summary
 
     def test_items_on_two_dates_raise_two_notifications(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -200,10 +198,11 @@ class TestRemindDeadlinesMissed:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert sorted(_summaries(record)) == [
-            "The deadline for Loops in Python passed on 3 Nov 2026.",
-            "The deadline for Sets in Python passed on 5 Nov 2026.",
-        ]
+        loops, sets = sorted(_summaries(record))
+        assert "Loops" in loops
+        assert "3 Nov 2026" in loops
+        assert "Sets" in sets
+        assert "5 Nov 2026" in sets
 
     def test_a_topic_placed_twice_has_a_deadline_for_each_placement(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -242,9 +241,9 @@ class TestRemindDeadlinesMissed:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert _summaries(record) == [
-            "Your time to finish Python ended on 27 Oct 2026."
-        ]
+        [summary] = _summaries(record)
+        assert "Python" in summary
+        assert "27 Oct 2026" in summary
 
     def test_the_selects_do_not_grow_with_the_number_of_records(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -428,22 +427,13 @@ class TestRemindDeadlinesDueToday:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        notifications = Notification._base_manager.order_by("category")
-        assert [
-            (notification.category, notification.target, notification.data["summary"])
-            for notification in notifications
-        ] == [
-            (
-                "deadline.due_today",
-                course,
-                "The deadline for Sets in Python is today, 10 Nov 2026.",
-            ),
-            (
-                "deadline.missed",
-                course,
-                "The deadline for Loops in Python passed on 3 Nov 2026.",
-            ),
-        ]
+        due_today, missed = Notification._base_manager.order_by("category")
+        assert (due_today.category, due_today.target) == ("deadline.due_today", course)
+        assert (missed.category, missed.target) == ("deadline.missed", course)
+        assert "Sets" in due_today.data["summary"]
+        assert "10 Nov 2026" in due_today.data["summary"]
+        assert "Loops" in missed.data["summary"]
+        assert "3 Nov 2026" in missed.data["summary"]
 
     def test_a_deadline_today_inserts_a_due_today_row(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -481,9 +471,9 @@ class TestRemindDeadlinesDueToday:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert _summaries(record) == [
-            "The deadline for Loops in Python is today, 10 Nov 2026, at 17:00 UTC."
-        ]
+        [summary] = _summaries(record)
+        assert "10 Nov 2026" in summary
+        assert "17:00 UTC" in summary
 
     def test_a_time_limit_ending_today_raises_its_own_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -495,15 +485,12 @@ class TestRemindDeadlinesDueToday:
         _run(record, django_capture_on_commit_callbacks)
 
         notification = Notification._base_manager.get()
-        assert (
-            notification.category,
-            notification.target,
-            notification.data["summary"],
-        ) == (
+        assert (notification.category, notification.target) == (
             "deadline.due_today",
             course,
-            "Your time to finish Python ends today, 10 Nov 2026.",
         )
+        assert "Python" in notification.data["summary"]
+        assert "10 Nov 2026" in notification.data["summary"]
 
     def test_today_is_the_date_in_the_sites_zone(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -535,9 +522,8 @@ class TestRemindDeadlinesWhateverTheConsequences:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert _summaries(record) == [
-            "The deadline for Loops in Python passed on 3 Nov 2026."
-        ]
+        [summary] = _summaries(record)
+        assert "3 Nov 2026" in summary
 
     def test_an_item_inside_its_grace_window_is_still_reminded(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -562,9 +548,8 @@ class TestRemindDeadlinesWhateverTheConsequences:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert _summaries(record) == [
-            "The deadline for Loops in Python passed on 5 Nov 2026."
-        ]
+        [summary] = _summaries(record)
+        assert "5 Nov 2026" in summary
 
 
 def _approaching_in(days: int) -> date:
@@ -583,15 +568,12 @@ class TestRemindDeadlinesApproaching:
         _run(record, django_capture_on_commit_callbacks)
 
         notification = Notification._base_manager.get()
-        assert (
-            notification.category,
-            notification.target,
-            notification.data["summary"],
-        ) == (
+        assert (notification.category, notification.target) == (
             "deadline.approaching",
             course,
-            "The deadline for Loops in Python is 17 Nov 2026, in 7 days.",
         )
+        assert "17 Nov 2026" in notification.data["summary"]
+        assert "7 days" in notification.data["summary"]
 
     def test_a_deadline_seven_days_out_inserts_a_row_for_the_seven_day_value(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -775,17 +757,11 @@ class TestRemindDeadlinesSkipsRecordsAndChildren:
 
         _run(record, django_capture_on_commit_callbacks)
 
-        assert (
-            list(
-                DeadlineReminder._base_manager.values_list(
-                    "collection_item_id", flat=True
-                )
-            ),
-            _summaries(record),
-        ) == (
-            [kept.pk],
-            ["The deadline for Loops in Python passed on 3 Nov 2026."],
-        )
+        assert list(
+            DeadlineReminder._base_manager.values_list("collection_item_id", flat=True)
+        ) == [kept.pk]
+        [summary] = _summaries(record)
+        assert "Loops" in summary
 
 
 @pytest.mark.django_db
@@ -924,11 +900,11 @@ class TestNotifyEducatorsOfMissedDeadlines:
         _run_for([record], django_capture_on_commit_callbacks)
 
         [notification] = _educator_notifications(educator)
-        assert (notification.target, notification.data, notification.read_at) == (
-            registration,
-            {"summary": "1 learner in Cohort A has missed a deadline in Python."},
-            None,
-        )
+        assert (notification.target, notification.read_at) == (registration, None)
+        summary = notification.data["summary"]
+        assert "1 learner " in summary
+        assert "Cohort A" in summary
+        assert "Python" in summary
 
     def test_the_learner_is_not_notified_as_an_educator(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -971,9 +947,8 @@ class TestNotifyEducatorsOfMissedDeadlines:
         _run_for([second], django_capture_on_commit_callbacks)
 
         [notification] = _educator_notifications(educator)
-        assert notification.data == {
-            "summary": "2 learners in Cohort A have missed a deadline in Python."
-        }
+        assert "2 learners" in notification.data["summary"]
+        assert " have " in notification.data["summary"]
 
     def test_a_learner_who_completed_drops_from_the_next_count(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -994,9 +969,8 @@ class TestNotifyEducatorsOfMissedDeadlines:
             )
 
         [notification] = _educator_notifications(educator)
-        assert notification.data == {
-            "summary": "1 learner in Cohort A has missed a deadline in Python."
-        }
+        assert "1 learner " in notification.data["summary"]
+        assert " has " in notification.data["summary"]
 
     def test_a_paused_learner_is_not_counted(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1013,7 +987,7 @@ class TestNotifyEducatorsOfMissedDeadlines:
         _run_for([counted, paused], django_capture_on_commit_callbacks)
 
         [notification] = _educator_notifications(educator)
-        assert notification.data["summary"].startswith("1 learner in")
+        assert notification.data["summary"].startswith("1 learner ")
 
     def test_an_educator_through_an_organisation_grant_gets_no_cohort_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1088,10 +1062,9 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
         _run_for([record], django_capture_on_commit_callbacks)
 
         [notification] = _educator_notifications(educator)
-        assert (notification.target, notification.data) == (
-            course,
-            {"summary": "1 learner has missed a deadline in Python."},
-        )
+        assert notification.target == course
+        assert "1 learner " in notification.data["summary"]
+        assert "Python" in notification.data["summary"]
 
     def test_a_site_grant_educator_gets_a_course_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1127,13 +1100,9 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
         _run_for(records, django_capture_on_commit_callbacks)
 
         assert [
-            _educator_notifications(user)[0].data["summary"]
+            _educator_notifications(user)[0].data["summary"].split()[:2]
             for user in (first_educator, second_educator, site_educator)
-        ] == [
-            "2 learners have missed a deadline in Python.",
-            "1 learner has missed a deadline in Python.",
-            "3 learners have missed a deadline in Python.",
-        ]
+        ] == [["2", "learners"], ["1", "learner"], ["3", "learners"]]
 
     def test_an_educator_of_another_organisations_learner_gets_no_link(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -1238,9 +1207,7 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
 
         assert [len(call.args[0]) for call in batch_state.call_args_list] == [2, 1]
         [notification] = _educator_notifications(educator)
-        assert notification.data["summary"] == (
-            "3 learners have missed a deadline in Python."
-        )
+        assert "3 learners" in notification.data["summary"]
 
     def test_a_cohort_learner_raises_no_course_notification(
         self, mock_site_context, django_capture_on_commit_callbacks

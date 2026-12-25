@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from guardian.shortcuts import assign_perm
 
@@ -29,13 +31,15 @@ def _change_url(pause: CoursePause) -> str:
 def test_the_resume_page_shows_the_reason_form(
     staff_client: Client, mock_site_context: Site
 ) -> None:
-    pause: CoursePause = CoursePauseFactory()
+    pause: CoursePause = CoursePauseFactory(
+        started_at=datetime(2025, 11, 10, 12, tzinfo=UTC)
+    )
 
     response = staff_client.get(_resume_url(pause))
 
     assert response.status_code == 200
-    assert 'name="reason"' in response.content.decode()
-    assert "Paused since" in response.context["intro"]
+    assert "reason" in response.context["form"].fields
+    assert "10 Nov 2025" in response.context["intro"]
 
 
 def test_resuming_ends_the_pause_and_returns_to_its_page(

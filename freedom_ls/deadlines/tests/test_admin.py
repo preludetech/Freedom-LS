@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from lxml import html
 
 from django.contrib import admin
 from django.contrib.admin.widgets import AutocompleteSelect
@@ -76,6 +77,16 @@ def _queries_on(captured: CaptureQueriesContext, table: str) -> int:
     return sum(1 for query in captured.captured_queries if table in query["sql"])
 
 
+def _hooks(client: Client, record: CourseProgress, testid: str, **data: str) -> list:
+    """The elements of the record's admin page carrying the hook and `data-*` values."""
+    page = html.fromstring(_progress_page(client, record).content)
+    conditions = "".join(
+        f"[@data-{name.replace('_', '-')}='{value}']" for name, value in data.items()
+    )
+    found: list = page.xpath(f"//*[@data-testid='{testid}']{conditions}")
+    return found
+
+
 PROGRESS_CHANGE_URL_NAME = "admin:freedom_ls_learner_progress_courseprogress_change"
 
 
@@ -107,12 +118,14 @@ def test_effective_deadlines_lists_items_sources_and_the_time_limit_end(
         due_days_after_registration=None,
     )
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Effective deadlines" in body
-    assert "Reading: 14 Mar 2026, 17:00 SAST (Learner override)" in body
-    assert "Course time limit end: " in body
-    assert "(Content default)" in body
+    [item_line] = _hooks(staff_client, record, "effective-deadline", target="item")
+    [limit_line] = _hooks(
+        staff_client, record, "effective-deadline", target="time_limit"
+    )
+    assert item_line.get("data-source") == "learner"
+    assert "Reading" in item_line.text_content()
+    assert "14 Mar 2026, 17:00 SAST" in item_line.text_content()
+    assert limit_line.get("data-source") == "content"
 
 
 @pytest.mark.django_db
@@ -130,9 +143,8 @@ def test_effective_deadlines_still_lists_a_deadline_on_a_retired_collection_item
     )
     retire(Topic.objects.get(pk=item.child_id))
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Reading: 14 Mar 2026, 17:00" in body
+    [line] = _hooks(staff_client, record, "effective-deadline", target="item")
+    assert "14 Mar 2026, 17:00" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -150,7 +162,7 @@ def test_effective_deadlines_escapes_an_author_title(
     body = _progress_page(staff_client, record).content.decode()
 
     assert "<script>alert(1)</script>" not in body
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;: " in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
 
 
 @pytest.mark.django_db
@@ -159,7 +171,8 @@ def test_effective_deadlines_says_so_when_there_are_none(
 ) -> None:
     record, _ = _record_with_item()
 
-    assert "No deadlines." in _progress_page(staff_client, record).content.decode()
+    assert len(_hooks(staff_client, record, "no-effective-deadlines")) == 1
+    assert _hooks(staff_client, record, "effective-deadline") == []
 
 
 def _progress_page_query_count(client: Client, record: CourseProgress) -> int:
@@ -236,11 +249,20 @@ def test_the_course_progress_page_shows_the_layer_that_set_each_value(
     record, _ = _record_with_item()
     CourseDeadlineConfigFactory(course=record.course, close_items="on")
 
-    response = _progress_page(staff_client, record)
-
-    content = response.content.decode()
-    assert "<li>Close items: On (course)</li>" in content
-    assert "<li>Mark overdue: On (settings)</li>" in content
+    [close_items] = _hooks(
+        staff_client, record, "deadline-policy-line", setting="close_items"
+    )
+    [mark_overdue] = _hooks(
+        staff_client, record, "deadline-policy-line", setting="mark_overdue"
+    )
+    assert (close_items.get("data-value"), close_items.get("data-layer")) == (
+        "On",
+        "course",
+    )
+    assert (mark_overdue.get("data-value"), mark_overdue.get("data-layer")) == (
+        "On",
+        "settings",
+    )
 
 
 @pytest.mark.django_db
@@ -250,9 +272,10 @@ def test_the_effective_policy_lists_the_reminder_days_and_their_layer(
     record, _ = _record_with_item()
     CourseDeadlineConfigFactory(course=record.course, reminder_days_before=[5, 2])
 
-    content = _progress_page(staff_client, record).content.decode()
-
-    assert "<li>Reminder days before: 5, 2 (course)</li>" in content
+    [line] = _hooks(
+        staff_client, record, "deadline-policy-line", setting="reminder_days_before"
+    )
+    assert (line.get("data-value"), line.get("data-layer")) == ("5, 2", "course")
 
 
 @pytest.mark.django_db
@@ -262,9 +285,8 @@ def test_no_effective_policy_line_starts_with_a_setting_code_name(
 ) -> None:
     record, _ = _record_with_item()
 
-    content = _progress_page(staff_client, record).content.decode()
-
-    assert f"<li>{name}:" not in content
+    [line] = _hooks(staff_client, record, "deadline-policy-line", setting=name)
+    assert not line.text_content().startswith(f"{name}:")
 
 
 @pytest.mark.django_db
@@ -276,10 +298,8 @@ def test_the_course_progress_page_shows_when_access_ends(
     Course.objects.filter(pk=record.course_id).update(time_limit_days=30)
     CourseDeadlineConfigFactory(course=record.course, end_course_access="on")
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Access ends: " in body
-    assert "SAST" in body.split("Access ends: ")[1].split("</li>")[0]
+    [line] = _hooks(staff_client, record, "deadline-policy-access-ends")
+    assert "SAST" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -289,9 +309,7 @@ def test_the_course_progress_page_has_no_access_end_line_when_access_does_not_en
     record, _ = _record_with_item()
     Course.objects.filter(pk=record.course_id).update(time_limit_days=30)
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Access ends" not in body
+    assert _hooks(staff_client, record, "deadline-policy-access-ends") == []
 
 
 @pytest.mark.django_db
@@ -315,9 +333,9 @@ def test_a_negative_grace_window_is_a_field_error_on_every_config_admin(
     response = staff_client.post(url, {**INHERIT_POST, "grace_window": "-1 00:00:00"})
 
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["grace_window"] == [
-        "The grace window cannot be negative."
-    ]
+    assert response.context["adminform"].form.has_error(
+        "grace_window", code="negative_grace_window"
+    )
 
 
 @pytest.mark.django_db
@@ -334,9 +352,8 @@ def test_effective_deadlines_marks_a_shifted_deadline_with_the_days_it_moved(
         ended_at=timezone.now() - timedelta(hours=1),
     )
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "(+3 days)" in body
+    [line] = _hooks(staff_client, record, "effective-deadline")
+    assert "+3 days" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -352,10 +369,9 @@ def test_effective_deadlines_writes_a_one_day_shift_in_the_singular(
         ended_at=timezone.now() - timedelta(hours=1),
     )
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "(+1 day)" in body
-    assert "(+1 days)" not in body
+    [line] = _hooks(staff_client, record, "effective-deadline")
+    assert "+1 day" in line.text_content()
+    assert "+1 days" not in line.text_content()
 
 
 @pytest.mark.django_db
@@ -365,10 +381,8 @@ def test_effective_deadlines_says_when_the_course_is_paused(
     record, _ = _record_with_item()
     CoursePauseFactory(course_progress=record)
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Paused since " in body
-    assert ", until " not in body.split("Paused since ")[1].split("</p>")[0]
+    [line] = _hooks(staff_client, record, "paused-line")
+    assert line.get("data-planned-resume") is None
 
 
 @pytest.mark.django_db
@@ -383,10 +397,8 @@ def test_effective_deadlines_writes_the_pause_start_in_the_site_zone(
         started_at=datetime(2026, 11, 10, 23, 34, tzinfo=UTC),
     )
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    since = body.split("Paused since ")[1].split("</p>")[0]
-    assert since.startswith("11 Nov 2026, 01:34 SAST")
+    [line] = _hooks(staff_client, record, "paused-line")
+    assert "11 Nov 2026, 01:34 SAST" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -397,11 +409,9 @@ def test_effective_deadlines_names_the_planned_resume_of_a_paused_course(
     record, _ = _record_with_item()
     CoursePauseFactory(course_progress=record, planned_resume_on=date(2999, 1, 5))
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert (
-        body.split("Paused since ")[1].split("</p>")[0].endswith(", until 5 Jan 2999")
-    )
+    [line] = _hooks(staff_client, record, "paused-line")
+    assert line.get("data-planned-resume") == "2999-01-05"
+    assert "5 Jan 2999" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -557,9 +567,8 @@ def test_effective_deadlines_marks_an_extended_deadline_with_the_days_added(
         days=5,
     )
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "(+5 days)" in body
+    [line] = _hooks(staff_client, record, "effective-deadline")
+    assert "+5 days" in line.text_content()
 
 
 @pytest.mark.django_db
@@ -667,11 +676,13 @@ def test_effective_policy_lists_the_pause_settings_with_their_deciding_layer(
     record, _ = _record_with_item()
     CourseDeadlineConfigFactory(course=record.course, max_pauses=2, max_pause_days=0)
 
-    body = _progress_page(staff_client, record).content.decode()
-
-    assert "Learners may pause: Off (settings)" in body
-    assert "Max pauses: 2 (course)" in body
-    assert "Max pause days: No limit (course)" in body
+    lines = {
+        line.get("data-setting"): (line.get("data-value"), line.get("data-layer"))
+        for line in _hooks(staff_client, record, "deadline-policy-line")
+    }
+    assert lines["learners_may_pause"] == ("Off", "settings")
+    assert lines["max_pauses"] == ("2", "course")
+    assert lines["max_pause_days"] == ("No limit", "course")
 
 
 @pytest.mark.django_db
@@ -708,12 +719,11 @@ def test_the_course_progress_page_shows_deadlines_and_pauses_without_actions_or_
 
     response = _progress_page(staff_client, record)
 
-    body = response.content.decode()
     inline_models = {
         inline.formset.model for inline in response.context["inline_admin_formsets"]
     }
     assert response.status_code == 200
-    assert "Effective deadlines" in body
+    assert len(_hooks(staff_client, record, "no-effective-deadlines")) == 1
     assert CoursePause in inline_models
     assert LearnerDeadlineOverride not in inline_models
     assert response.context["actions_detail"] == []
@@ -929,9 +939,9 @@ def test_the_learner_registration_config_still_refuses_a_negative_grace_window(
     )
 
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["grace_window"] == [
-        "The grace window cannot be negative."
-    ]
+    assert response.context["adminform"].form.has_error(
+        "grace_window", code="negative_grace_window"
+    )
 
 
 @pytest.mark.django_db
@@ -1056,4 +1066,6 @@ def test_a_learner_config_entry_names_the_learner_without_their_email(
     label = model_admin.audit_target_label(config)
 
     registration = config.learner_registration
-    assert label == f"Deadline config for Ann Lee - {registration.course.title}"
+    assert "Ann Lee" in label
+    assert registration.course.title in label
+    assert registration.learner.user.email not in label

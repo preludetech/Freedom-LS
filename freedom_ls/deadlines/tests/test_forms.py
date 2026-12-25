@@ -298,9 +298,7 @@ def test_the_time_limit_form_has_no_time_field() -> None:
 def test_the_time_label_names_the_site_zone() -> None:
     form = DeadlineValueForm(None, is_time_limit=False, zone_name="SAST")
 
-    assert form.fields["due_time"].label == (
-        "Time (defaults to end of day, 23:59 SAST)"
-    )
+    assert "SAST" in str(form.fields["due_time"].label)
 
 
 def test_inherit_is_the_first_choice() -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
@@ -56,7 +56,7 @@ def resume_view(
                 record, actor=cast(User, request.user), now=now, **form.cleaned_data
             )
         except DeadlineActionError as error:
-            form.add_error(None, str(error))
+            form.add_error(None, ValidationError(str(error), code=error.code))
         else:
             if resumed is None:
                 return _not_paused(request, model_admin, pause)

@@ -33,7 +33,11 @@ from freedom_ls.accounts.account_setup import (
 from freedom_ls.accounts.models import User
 from freedom_ls.base.date_display import days_text
 from freedom_ls.content_engine.models import Course
-from freedom_ls.deadlines.actions import DeadlineActionError, extend_deadline
+from freedom_ls.deadlines.actions import (
+    DeadlineActionCode,
+    DeadlineActionError,
+    extend_deadline,
+)
 from freedom_ls.deadlines.capabilities import CHANGE_DEADLINES
 from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines_for
@@ -617,10 +621,16 @@ class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
     def perform(self, obj: Model, cleaned_data: dict[str, object], actor: User) -> bool:
         learner = cast(Learner, obj)
         if learner.user_id == actor.pk:
-            raise DeadlineActionError("You cannot extend your own deadlines.")
+            raise DeadlineActionError(
+                "You cannot extend your own deadlines.",
+                code=DeadlineActionCode.OWN_DEADLINES,
+            )
         record = course_progress_for(learner.user, cast(Course, cleaned_data["course"]))
         if record is None or record.learner_id != learner.pk:
-            raise DeadlineActionError("Not registered for this course.")
+            raise DeadlineActionError(
+                "Not registered for this course.",
+                code=DeadlineActionCode.NOT_REGISTERED,
+            )
         extend_deadline(
             record,
             actor=actor,

@@ -16,6 +16,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.base.json_types import JSONValue
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.actions import (
+    DeadlineActionCode,
     DeadlineActionError,
     _check_current_run,
     _check_reason,
@@ -67,7 +68,9 @@ def _set_override(
     try:
         row.clean()
     except ValidationError as error:
-        raise DeadlineActionError(" ".join(error.messages)) from None
+        raise DeadlineActionError(
+            " ".join(error.messages), code=DeadlineActionCode.INVALID_OVERRIDE
+        ) from error
     after = value.canonical()
     if before == after:
         return False

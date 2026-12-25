@@ -22,6 +22,7 @@ from freedom_ls.deadlines.actions import (
     ALREADY_PAUSED_MESSAGE,
     COMPLETE_MESSAGE,
     RESTARTED_MESSAGE,
+    DeadlineActionCode,
     DeadlineActionError,
     pause_course,
 )
@@ -178,7 +179,7 @@ class TestDecisionRefusals:
 
         assert decision.refusal == str(ACCESS_ENDED_MESSAGE)
 
-    def test_used_up_pauses_are_refused_with_the_count_copy(
+    def test_used_up_pauses_are_refused_with_the_count(
         self, mock_site_context: Site
     ) -> None:
         record = CourseProgressFactory()
@@ -187,9 +188,12 @@ class TestDecisionRefusals:
 
         decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=2))
 
-        assert decision.refusal == "You have used all 2 of your pauses."
+        assert (decision.refusal_code, decision.refusal) == (
+            DeadlineActionCode.PAUSES_USED_UP,
+            used_up_message(2),
+        )
 
-    def test_the_only_pause_used_has_its_own_copy(
+    def test_the_only_pause_used_is_refused_as_used_up(
         self, mock_site_context: Site
     ) -> None:
         record = CourseProgressFactory()
@@ -197,7 +201,10 @@ class TestDecisionRefusals:
 
         decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=1))
 
-        assert decision.refusal == "You have used your only pause."
+        assert (decision.refusal_code, decision.refusal) == (
+            DeadlineActionCode.PAUSES_USED_UP,
+            used_up_message(1),
+        )
 
     def test_a_restarted_and_paused_course_shows_the_restart_copy(
         self, mock_site_context: Site
@@ -272,9 +279,9 @@ class TestDecisionRefusals:
             str(OPEN_TIMED_SITTING_MESSAGE) if refused else "",
         )
 
-    def test_the_used_up_copy_matches_the_helper(self) -> None:
-        assert used_up_message(1) == "You have used your only pause."
-        assert used_up_message(4) == "You have used all 4 of your pauses."
+    def test_the_used_up_message_counts_only_above_one_pause(self) -> None:
+        assert "4" in used_up_message(4)
+        assert not any(char.isdigit() for char in used_up_message(1))
 
 
 @pytest.mark.django_db
@@ -393,8 +400,9 @@ class TestAccessEnded:
         record = _ended_record()
         _allow_pausing()
 
-        with pytest.raises(DeadlineActionError, match="access to this course"):
+        with pytest.raises(DeadlineActionError) as caught:
             self_pause_course(record, reason="Holiday", now=NOW)
+        assert caught.value.code == DeadlineActionCode.ACCESS_ENDED
         pause = pause_course(record, actor=UserFactory(), reason="Staff", now=NOW)
 
         assert pause.pk is not None
@@ -451,10 +459,11 @@ class TestSelfPauseCourse:
 
         with (
             django_capture_on_commit_callbacks(execute=True),
-            pytest.raises(DeadlineActionError, match="yourself"),
+            pytest.raises(DeadlineActionError) as caught,
         ):
             self_pause_course(record, reason="Holiday", now=NOW)
 
+        assert caught.value.code == DeadlineActionCode.NOT_ENABLED
         assert (
             CoursePause._base_manager.count(),
             AuditLogEntry.objects.count(),
@@ -467,8 +476,11 @@ class TestSelfPauseCourse:
         record = CourseProgressFactory()
         _allow_pausing()
 
-        with pytest.raises(DeadlineActionError, match="Give a reason"):
+        with pytest.raises(DeadlineActionError) as caught:
             self_pause_course(record, reason="  ", now=NOW)
+
+        assert caught.value.code == DeadlineActionCode.REASON_MISSING
+        assert CoursePause._base_manager.count() == 0
 
     def test_a_second_pause_over_the_limit_is_refused(
         self, mock_site_context: Site
@@ -477,8 +489,11 @@ class TestSelfPauseCourse:
         _allow_pausing(max_pauses=1)
         _ended_pause(record)
 
-        with pytest.raises(DeadlineActionError, match="only pause"):
+        with pytest.raises(DeadlineActionError) as caught:
             self_pause_course(record, reason="Again", now=NOW)
+
+        assert caught.value.code == DeadlineActionCode.PAUSES_USED_UP
+        assert CoursePause._base_manager.count() == 1
 
 
 @pytest.mark.django_db
@@ -505,7 +520,7 @@ class TestSelfPauseResumeDate:
 
         assert pause.planned_resume_on is None
 
-    def test_a_date_past_the_latest_is_refused_with_the_dated_message(
+    def test_a_date_past_the_latest_is_refused_naming_the_latest_date(
         self, mock_site_context: Site
     ) -> None:
         record = CourseProgressFactory()
@@ -513,10 +528,7 @@ class TestSelfPauseResumeDate:
             learners_may_pause="on", max_pauses=3, max_pause_days=30
         )
 
-        with pytest.raises(
-            DeadlineActionError,
-            match=r"Pick a resume date on or before 1 Oct 2026\.",
-        ):
+        with pytest.raises(DeadlineActionError) as caught:
             self_pause_course(
                 record,
                 reason="Holiday",
@@ -524,6 +536,8 @@ class TestSelfPauseResumeDate:
                 now=NOW,
             )
 
+        assert caught.value.code == DeadlineActionCode.RESUME_DATE_TOO_LATE
+        assert "1 Oct 2026" in str(caught.value)
         assert CoursePause._base_manager.count() == 0
 
     def test_the_latest_date_itself_is_accepted(self, mock_site_context: Site) -> None:
@@ -625,17 +639,21 @@ class TestSelfResumeCourse:
             started_by=UserFactory(),
         )
 
-        with pytest.raises(DeadlineActionError, match="Your educator paused"):
+        with pytest.raises(DeadlineActionError) as caught:
             self_resume_course(record, now=NOW + timedelta(days=1))
 
+        assert caught.value.code == DeadlineActionCode.PAUSED_BY_EDUCATOR
         assert CoursePause._base_manager.get().ended_at is None
 
     def test_refuses_a_pause_with_no_starter(self, mock_site_context: Site) -> None:
         record = CourseProgressFactory()
         CoursePauseFactory(course_progress=record, started_at=NOW, started_by=None)
 
-        with pytest.raises(DeadlineActionError, match="Your educator paused"):
+        with pytest.raises(DeadlineActionError) as caught:
             self_resume_course(record, now=NOW + timedelta(days=1))
+
+        assert caught.value.code == DeadlineActionCode.PAUSED_BY_EDUCATOR
+        assert CoursePause._base_manager.get().ended_at is None
 
     def test_returns_none_and_writes_nothing_with_no_open_pause(
         self, mock_site_context: Site

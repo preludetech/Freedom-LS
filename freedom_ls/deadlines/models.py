@@ -62,10 +62,12 @@ def _validate_deadline_override(
     course: Course,
 ) -> None:
     """The shape rules every override row obeys, raised as one ValidationError."""
-    errors: dict[str, str] = {}
+    errors: dict[str, str | ValidationError] = {}
     if kind == DeadlineKind.FIXED:
         if due_date is None:
-            errors["due_date"] = "A fixed deadline needs a date."
+            errors["due_date"] = ValidationError(
+                "A fixed deadline needs a date.", code="fixed_date_missing"
+            )
         elif due_date > latest_fixed_due_date():
             errors["due_date"] = FIXED_DATE_TOO_LATE_MESSAGE
         if due_days_after_registration is not None:
@@ -87,11 +89,16 @@ def _validate_deadline_override(
         errors["kind"] = "No deadline takes no date, time or days."
     if collection_item is None:
         if due_time is not None:
-            errors["due_time"] = "The course time limit ends at the end of its day."
+            errors["due_time"] = ValidationError(
+                "The course time limit ends at the end of its day.",
+                code="time_on_time_limit",
+            )
     # Retired items count: a row stored on one is kept, and must still save.
     # The pickers offer only live items, so none is newly chosen.
     elif collection_item not in course.viewable_collection_items(include_retired=True):
-        errors["collection_item"] = "Pick an item of this course."
+        errors["collection_item"] = ValidationError(
+            "Pick an item of this course.", code="item_of_another_course"
+        )
     if errors:
         raise ValidationError(errors)
 
@@ -663,7 +670,13 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
         if self.collection_item not in (
             self.course_progress.course.viewable_collection_items(include_retired=True)
         ):
-            raise ValidationError({"collection_item": "Pick an item of this course."})
+            raise ValidationError(
+                {
+                    "collection_item": ValidationError(
+                        "Pick an item of this course.", code="item_of_another_course"
+                    )
+                }
+            )
 
 
 class DeadlineReminderKind(models.TextChoices):

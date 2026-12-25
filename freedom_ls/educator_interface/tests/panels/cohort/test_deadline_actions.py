@@ -33,7 +33,7 @@ from freedom_ls.content_engine.models import (
     Course,
     CourseVisibility,
 )
-from freedom_ls.deadlines.actions import DeadlineActionError
+from freedom_ls.deadlines.actions import DeadlineActionCode, DeadlineActionError
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
@@ -294,7 +294,10 @@ def test_a_failure_on_the_second_row_saves_none_of_the_rows(
     ) -> bool:
         calls.append(item)
         if len(calls) == 2:
-            raise DeadlineActionError("That deadline cannot be set.")
+            raise DeadlineActionError(
+                "That deadline cannot be set.",
+                code=DeadlineActionCode.INVALID_OVERRIDE,
+            )
         return set_cohort_deadline_override(registration, item, value, **kwargs)
 
     monkeypatch.setattr(

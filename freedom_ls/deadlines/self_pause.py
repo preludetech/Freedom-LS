@@ -18,6 +18,7 @@ from freedom_ls.deadlines.actions import (
     ALREADY_PAUSED_MESSAGE,
     COMPLETE_MESSAGE,
     RESTARTED_MESSAGE,
+    DeadlineActionCode,
     DeadlineActionError,
     local_today,
     locked_record,
@@ -61,6 +62,7 @@ class SelfPauseDecision:
     enabled: bool
     may_pause: bool
     refusal: str
+    refusal_code: DeadlineActionCode | None
     max_pauses: int
     pauses_used: int
     max_pause_days: int
@@ -74,8 +76,8 @@ class SelfPauseDecision:
     @property
     def refused_by_count(self) -> bool:
         """Whether the pause limit is the reason. A learner who fails an earlier check
-        also has no pauses left to use, so the refusal text is compared, not the count."""
-        return self.enabled and self.refusal == used_up_message(self.max_pauses)
+        may also have no pauses left to use, so the code is compared, not the count."""
+        return self.refusal_code == DeadlineActionCode.PAUSES_USED_UP
 
 
 def count_pauses(record: CourseProgress) -> int:
@@ -104,6 +106,7 @@ def self_pause_decision(
             enabled=False,
             may_pause=False,
             refusal=str(NOT_ENABLED_MESSAGE),
+            refusal_code=DeadlineActionCode.NOT_ENABLED,
             max_pauses=policy.max_pauses,
             pauses_used=0,
             max_pause_days=policy.max_pause_days,
@@ -115,11 +118,12 @@ def self_pause_decision(
         if policy.max_pause_days
         else None
     )
-    refusal = _first_refusal(record, policy, pauses_used, now)
+    refusal_code, refusal = _first_refusal(record, policy, pauses_used, now)
     return SelfPauseDecision(
         enabled=True,
-        may_pause=not refusal,
+        may_pause=refusal_code is None,
         refusal=refusal,
+        refusal_code=refusal_code,
         max_pauses=policy.max_pauses,
         pauses_used=pauses_used,
         max_pause_days=policy.max_pause_days,
@@ -132,22 +136,23 @@ def _first_refusal(
     policy: ResolvedDeadlinePolicy,
     pauses_used: int,
     now: datetime,
-) -> str:
-    """The learner copy for the first check that fails, or "" when the learner may pause."""
+) -> tuple[DeadlineActionCode | None, str]:
+    """The code and learner copy for the first check that fails, or (None, "") when the
+    learner may pause."""
     if is_earlier_run(record):
-        return str(RESTARTED_MESSAGE)
+        return DeadlineActionCode.RESTARTED, str(RESTARTED_MESSAGE)
     if record.completed_time is not None:
-        return str(COMPLETE_MESSAGE)
+        return DeadlineActionCode.COMPLETE, str(COMPLETE_MESSAGE)
     if open_pause(record, now) is not None:
-        return str(ALREADY_PAUSED_MESSAGE)
+        return DeadlineActionCode.ALREADY_PAUSED, str(ALREADY_PAUSED_MESSAGE)
     time_limit = course_deadlines(record, now=now, items=False).time_limit
     if has_access_ended(time_limit, policy, now):
-        return str(ACCESS_ENDED_MESSAGE)
+        return DeadlineActionCode.ACCESS_ENDED, str(ACCESS_ENDED_MESSAGE)
     if pauses_used >= policy.max_pauses:
-        return used_up_message(policy.max_pauses)
+        return DeadlineActionCode.PAUSES_USED_UP, used_up_message(policy.max_pauses)
     if _has_open_timed_sitting(record, now):
-        return str(OPEN_TIMED_SITTING_MESSAGE)
-    return ""
+        return DeadlineActionCode.OPEN_TIMED_SITTING, str(OPEN_TIMED_SITTING_MESSAGE)
+    return None, ""
 
 
 def _has_open_timed_sitting(record: CourseProgress, now: datetime) -> bool:
@@ -177,8 +182,8 @@ def self_pause_course(
         # passing the count check.
         locked = locked_record(record)
         decision = self_pause_decision(locked, now=now)
-        if not decision.may_pause:
-            raise DeadlineActionError(decision.refusal)
+        if decision.refusal_code is not None:
+            raise DeadlineActionError(decision.refusal, code=decision.refusal_code)
         latest = decision.latest_resume_on
         if latest is not None:
             if planned_resume_on is None:
@@ -188,11 +193,14 @@ def self_pause_course(
             elif planned_resume_on > latest:
                 raise DeadlineActionError(
                     gettext("Pick a resume date on or before %(date)s.")
-                    % {"date": formats.date_format(latest, DATE_DISPLAY_FORMAT)}
+                    % {"date": formats.date_format(latest, DATE_DISPLAY_FORMAT)},
+                    code=DeadlineActionCode.RESUME_DATE_TOO_LATE,
                 )
         # Staff may pause with no reason; a learner pausing themselves must give one.
         if not reason.strip():
-            raise DeadlineActionError(gettext("Give a reason."))
+            raise DeadlineActionError(
+                gettext("Give a reason."), code=DeadlineActionCode.REASON_MISSING
+            )
         return pause_course(
             locked,
             actor=locked.learner.user,
@@ -224,7 +232,8 @@ def self_resume_course(
             return None
         if not is_self_pause(pause, locked):
             raise DeadlineActionError(
-                gettext("Your educator paused this course. Only they can resume it.")
+                gettext("Your educator paused this course. Only they can resume it."),
+                code=DeadlineActionCode.PAUSED_BY_EDUCATOR,
             )
         return resume_course(
             locked,
