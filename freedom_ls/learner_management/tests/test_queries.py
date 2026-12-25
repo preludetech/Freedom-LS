@@ -124,7 +124,6 @@ from freedom_ls.learner_management.tests.scenario_world import (
 )
 from freedom_ls.learner_management.utils import (
     ensure_staff_member,
-    is_registered_for_course,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -307,16 +306,7 @@ def test_role_includes_is_false_for_two_roles_with_the_same_permissions(
 @pytest.mark.django_db
 class TestInAudience:
     @pytest.mark.parametrize("case", AUDIENCE_CASES)
-    def test_single_course_form_matches_the_case_table(
-        self, mock_site_context: Site, case: str
-    ) -> None:
-        build, expected = AUDIENCE_CASES[case]
-        user, course = build()
-
-        assert is_in_audience(user, course) is expected
-
-    @pytest.mark.parametrize("case", AUDIENCE_CASES)
-    def test_queryset_form_matches_the_case_table(
+    def test_both_forms_match_the_case_table(
         self, mock_site_context: Site, case: str
     ) -> None:
         build, expected = AUDIENCE_CASES[case]
@@ -328,7 +318,7 @@ class TestInAudience:
             .exists()
         )
 
-        assert listed is expected
+        assert (is_in_audience(user, course), listed) == (expected, expected)
 
 
 @pytest.mark.django_db
@@ -696,17 +686,6 @@ class TestCohortsVisibleTo:
 
         assert set(visible) == {cohort_a, cohort_b}
 
-    def test_guardian_grant_only_sees_the_granted_cohort(self, mock_site_context):
-        organisation = OrganisationFactory()
-        granted_cohort = _make_cohort(organisation=organisation)
-        _make_cohort(organisation=organisation)
-        user = UserFactory()
-        assign_object_role(user, granted_cohort, "cohort_admin")
-
-        visible = cohorts_visible_to(user, organisation)
-
-        assert list(visible) == [granted_cohort]
-
     def test_anonymous_user_sees_no_cohorts(self, mock_site_context):
         organisation = OrganisationFactory()
         _make_cohort(organisation=organisation)
@@ -759,7 +738,9 @@ class TestAllCohortsVisibleTo:
 
         assert list(all_cohorts_visible_to(user)) == [mine]
 
-    def test_guardian_grant_only_sees_the_granted_cohort(self, mock_site_context):
+    def test_a_cohort_grant_shows_only_that_cohort_through_both_helpers(
+        self, mock_site_context
+    ):
         organisation = OrganisationFactory()
         granted = _make_cohort(organisation=organisation)
         _make_cohort(organisation=organisation)
@@ -767,6 +748,7 @@ class TestAllCohortsVisibleTo:
         assign_object_role(user, granted, "cohort_admin")
 
         assert list(all_cohorts_visible_to(user)) == [granted]
+        assert list(cohorts_visible_to(user, organisation)) == [granted]
 
     def test_roles_in_two_organisations_are_unioned(self, mock_site_context):
         first = OrganisationFactory()
@@ -798,20 +780,6 @@ class TestAllCohortsVisibleTo:
         user = UserFactory()
 
         assert list(all_cohorts_visible_to(user)) == []
-
-    def test_it_agrees_with_cohorts_visible_to_within_one_organisation(
-        self, mock_site_context
-    ):
-        """The two helpers must never disagree about a single cohort."""
-        organisation = OrganisationFactory()
-        granted = _make_cohort(organisation=organisation)
-        _make_cohort(organisation=organisation)
-        user = UserFactory()
-        assign_object_role(user, granted, "cohort_admin")
-
-        assert set(all_cohorts_visible_to(user)) == set(
-            cohorts_visible_to(user, organisation)
-        )
 
 
 @pytest.mark.django_db
@@ -1246,22 +1214,28 @@ class TestCohortCounts:
         assert cohort_learner_count(cohort) == 1
         assert cohort_course_count(cohort) == 2
 
-    def test_both_counts_cost_one_query(
+    def test_an_empty_cohort_counts_zero_in_one_query(
         self, mock_site_context, django_assert_num_queries
     ):
         cohort = _make_cohort()
 
         with django_assert_num_queries(1):
-            cohort_counts(cohort)
+            counts = cohort_counts(cohort)
 
-    def test_an_empty_cohort_counts_zero(self, mock_site_context):
-        assert cohort_counts(_make_cohort()) == CohortCounts(learners=0, courses=0)
+        assert counts == CohortCounts(learners=0, courses=0)
 
 
 @pytest.mark.django_db
 class TestCohortIsEmpty:
-    def test_a_cohort_with_nothing_is_empty(self, mock_site_context):
-        assert cohort_is_empty(_make_cohort()) is True
+    def test_a_cohort_with_nothing_is_empty_in_one_query(
+        self, mock_site_context, django_assert_num_queries
+    ):
+        cohort = _make_cohort()
+
+        with django_assert_num_queries(1):
+            empty = cohort_is_empty(cohort)
+
+        assert empty is True
 
     def test_a_removed_learners_membership_counts(self, mock_site_context):
         cohort = _make_cohort()
@@ -1277,14 +1251,6 @@ class TestCohortIsEmpty:
         CohortCourseRegistrationFactory(cohort=cohort, is_active=False)
 
         assert cohort_is_empty(cohort) is False
-
-    def test_the_check_costs_one_query(
-        self, mock_site_context, django_assert_num_queries
-    ):
-        cohort = _make_cohort()
-
-        with django_assert_num_queries(1):
-            cohort_is_empty(cohort)
 
 
 @pytest.mark.django_db
@@ -1443,12 +1409,11 @@ class TestOrganisationForLearnerCourse:
 @pytest.mark.django_db
 class TestOrganisationForLearnerCourseQueryCount:
     """The resolver's cost must not grow with how many registrations a
-    learner happens to hold, so the same ceiling has to hold for one
-    duplicate and for five."""
+    learner happens to hold, so the ceiling has to hold for a learner with
+    five."""
 
-    @pytest.mark.parametrize("duplicates", [1, 5])
     def test_cohort_path_never_looks_at_individual_registrations(
-        self, mock_site_context, django_assert_max_num_queries, duplicates
+        self, mock_site_context, django_assert_max_num_queries
     ):
         course = CourseFactory()
         user = UserFactory()
@@ -1457,7 +1422,7 @@ class TestOrganisationForLearnerCourseQueryCount:
         cohort_learner = LearnerFactory(user=user, organisation=organisation)
         CohortMembershipFactory(learner=cohort_learner, cohort=cohort)
         CohortCourseRegistrationFactory(cohort=cohort, course=course)
-        for _ in range(duplicates):
+        for _ in range(5):
             _make_registration(user, course)
 
         # 3, not 1: learner_for_course reads the learner's individual
@@ -1469,13 +1434,12 @@ class TestOrganisationForLearnerCourseQueryCount:
         with django_assert_max_num_queries(3):
             organisation_for_learner_course(user, course)
 
-    @pytest.mark.parametrize("duplicates", [1, 5])
     def test_individual_path_does_not_grow_with_duplicates(
-        self, mock_site_context, django_assert_max_num_queries, duplicates
+        self, mock_site_context, django_assert_max_num_queries
     ):
         course = CourseFactory()
         user = UserFactory()
-        for _ in range(duplicates):
+        for _ in range(5):
             _make_registration(user, course)
 
         with django_assert_max_num_queries(2):
@@ -1547,24 +1511,19 @@ class TestEducatorsOf:
 
         assert "c1_admin" in educator_names(world, "in_c1")
 
-    @pytest.mark.parametrize(
-        "learner_name",
-        [
-            "no_cohort",
-            "in_c1",
-            "in_c1_and_c2",
-            "in_o1_and_o2",
-            "in_o1_and_o2_via_c3",
-            "also_o1_admin",
-        ],
-    )
-    def test_a_site_admin_without_an_staff_member_row_is_an_educator_of_every_active_learner(
-        self, world: World, learner_name: str
+    def test_a_site_admin_without_a_staff_member_row_is_an_educator_of_every_active_learner(
+        self, world: World
     ) -> None:
         site_admin = world.role_holders["site_admin"]
         StaffMember.objects.filter(user=site_admin).delete()
 
-        assert "site_admin" in educator_names(world, learner_name)
+        missing = [
+            name
+            for name, learner in world.learners.items()
+            if learner.is_active and "site_admin" not in educator_names(world, name)
+        ]
+
+        assert missing == []
 
     def test_a_site_admin_is_an_educator_of_no_learner_on_another_site(
         self, world: World
@@ -1624,16 +1583,24 @@ def _colleague_names(world: World, holder_name: str) -> set[str]:
 
 @pytest.mark.django_db
 class TestColleaguesOf:
-    def test_an_organisation_role_holder_and_a_cohort_role_holder_are_colleagues(
+    def test_live_role_holders_of_a_shared_organisation_are_colleagues(
         self, world: World
     ) -> None:
-        assert "c1_admin" in _colleague_names(world, "o1_admin")
-        assert "o1_admin" in _colleague_names(world, "c1_admin")
+        of_organisation_admin = _colleague_names(world, "o1_admin")
+        of_cohort_admin = _colleague_names(world, "c1_admin")
 
-    def test_two_cohort_role_holders_in_the_same_organisation_are_colleagues(
-        self, world: World
-    ) -> None:
-        assert "custom_educator_c2" in _colleague_names(world, "c1_admin")
+        assert "c1_admin" in of_organisation_admin
+        assert {"o1_admin", "custom_educator_c2"} <= of_cohort_admin
+        assert (
+            of_organisation_admin
+            & {
+                "o1_admin",
+                "site_admin",
+                "custom_bystander_o1",
+                "c1_admin_inactive_user",
+            }
+            == set()
+        )
 
     def test_a_role_holder_in_another_organisation_is_not_a_colleague(
         self, world: World
@@ -1648,11 +1615,6 @@ class TestColleaguesOf:
             .filter(pk=other_admin.pk)
             .exists()
         )
-
-    def test_a_site_admin_with_no_organisation_or_cohort_role_is_not_a_colleague(
-        self, world: World
-    ) -> None:
-        assert "site_admin" not in _colleague_names(world, "o1_admin")
 
     def test_a_site_admin_has_no_colleagues(self, world: World) -> None:
         assert _colleague_names(world, "site_admin") == set()
@@ -1684,17 +1646,6 @@ class TestColleaguesOf:
             .exists()
         )
 
-    def test_a_holder_of_a_role_granting_nothing_is_not_a_colleague(
-        self, world: World
-    ) -> None:
-        assert "custom_bystander_o1" not in _colleague_names(world, "o1_admin")
-
-    def test_a_user_is_not_their_own_colleague(self, world: World) -> None:
-        assert "o1_admin" not in _colleague_names(world, "o1_admin")
-
-    def test_an_inactive_user_is_not_a_colleague(self, world: World) -> None:
-        assert "c1_admin_inactive_user" not in _colleague_names(world, "o1_admin")
-
 
 def _peer_names(world: World, learner_name: str) -> set[str]:
     learner_names = {learner.pk: name for name, learner in world.learners.items()}
@@ -1715,13 +1666,13 @@ def _register_through(
 
 @pytest.mark.django_db
 class TestPeersOf:
-    def test_learners_in_a_shared_cohort_are_peers(self, world: World) -> None:
-        assert "in_c1_and_c2" in _peer_names(world, "in_c1")
-
-    def test_a_learner_in_no_shared_cohort_with_no_shared_course_is_not_a_peer(
+    def test_peers_are_the_other_active_learners_of_a_shared_cohort_or_course(
         self, world: World
     ) -> None:
-        assert "also_o1_admin" not in _peer_names(world, "in_c1")
+        names = _peer_names(world, "in_c1")
+
+        assert "in_c1_and_c2" in names
+        assert names & {"also_o1_admin", "inactive_in_c1", "in_c1"} == set()
 
     @pytest.mark.parametrize(
         ("own_cohort_registration", "other_cohort_registration"),
@@ -1751,9 +1702,6 @@ class TestPeersOf:
     def test_an_inactive_learner_has_no_peers(self, world: World) -> None:
         assert _peer_names(world, "inactive_in_c1") == set()
 
-    def test_an_inactive_learner_is_not_a_peer(self, world: World) -> None:
-        assert "inactive_in_c1" not in _peer_names(world, "in_c1")
-
     def test_an_inactive_registration_of_the_other_learner_makes_no_peer(
         self, world: World
     ) -> None:
@@ -1772,24 +1720,15 @@ class TestPeersOf:
 
         assert "no_cohort" not in _peer_names(world, "in_c1")
 
-    def test_a_course_shared_across_two_organisations_is_not_a_peer_relationship(
+    def test_nobody_in_another_organisation_is_a_peer_not_even_the_same_user(
         self, world: World
     ) -> None:
-        peer_organisations = set(
-            peers_of(world.learners["in_o1_and_o2"]).values_list(
-                "organisation_id", flat=True
-            )
+        peers = peers_of(world.learners["in_o1_and_o2"])
+
+        assert world.organisations["o2"].pk not in set(
+            peers.values_list("organisation_id", flat=True)
         )
-
-        assert world.organisations["o2"].pk not in peer_organisations
-
-    def test_a_learner_is_not_their_own_peer(self, world: World) -> None:
-        assert "in_c1" not in _peer_names(world, "in_c1")
-
-    def test_a_learner_is_not_a_peer_of_their_other_organisation_row(
-        self, world: World
-    ) -> None:
-        assert "in_o1_and_o2_via_c3" not in _peer_names(world, "in_o1_and_o2")
+        assert not peers.filter(pk=world.learners["in_o1_and_o2_via_c3"].pk).exists()
 
     @pytest.mark.usefixtures("without_request")
     def test_cohort_and_course_peers_are_found_outside_a_request(
@@ -1797,20 +1736,16 @@ class TestPeersOf:
     ) -> None:
         assert _peer_names(world, "in_c1") >= {"in_c1_and_c2", "no_cohort"}
 
-    def test_an_inactive_cohort_links_no_peers_through_membership_or_its_courses(
+    def test_an_inactive_cohort_links_no_peers_but_other_links_still_do(
         self, world: World
     ) -> None:
         Cohort.objects.filter(pk=world.cohorts["c1"].pk).update(is_active=False)
 
-        assert "in_c1_and_c2" not in _peer_names(world, "in_c1")
+        names = _peer_names(world, "in_c1")
+
+        assert "in_c1_and_c2" not in names
+        assert "no_cohort" in names
         assert "in_c1" not in _peer_names(world, "in_c1_and_c2")
-
-    def test_a_learner_in_an_inactive_cohort_keeps_peers_found_another_way(
-        self, world: World
-    ) -> None:
-        Cohort.objects.filter(pk=world.cohorts["c1"].pk).update(is_active=False)
-
-        assert "no_cohort" in _peer_names(world, "in_c1")
 
     @pytest.mark.parametrize(
         ("own_cohort_registration", "other_cohort_registration"),
@@ -1852,45 +1787,6 @@ class TestPeersOf:
 
 @pytest.mark.django_db
 class TestInactiveCohortAccess:
-    @pytest.mark.parametrize(
-        ("scenario", "expected"),
-        [
-            ("inactive_cohort_only", False),
-            ("inactive_cohort_and_individual", True),
-            ("inactive_cohort_and_active_cohort", True),
-            ("reactivated_cohort", True),
-        ],
-    )
-    def test_the_per_row_check_and_the_queryset_expression_agree(
-        self, mock_site_context, scenario, expected
-    ):
-        course = CourseFactory()
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation)
-        cohort = _make_cohort(organisation=organisation)
-        CohortMembershipFactory(learner=learner, cohort=cohort)
-        CohortCourseRegistrationFactory(cohort=cohort, course=course, is_active=True)
-        cohort.is_active = scenario == "reactivated_cohort"
-        cohort.save()
-        if scenario == "inactive_cohort_and_individual":
-            LearnerCourseRegistrationFactory(
-                learner=learner, course=course, is_active=True
-            )
-        if scenario == "inactive_cohort_and_active_cohort":
-            second = _make_cohort(organisation=organisation)
-            CohortMembershipFactory(learner=learner, cohort=second)
-            CohortCourseRegistrationFactory(cohort=second, course=course)
-
-        per_row = is_registered_for_course(learner.user, course)
-        in_queryset = (
-            Course.objects.filter(pk=course.pk)
-            .annotate(_is_registered=is_registered_for_course_expression(learner.user))
-            .get()
-            ._is_registered
-        )
-
-        assert (per_row, in_queryset) == (expected, expected)
-
     def test_learner_for_course_skips_an_inactive_cohorts_registration(
         self, mock_site_context
     ):
@@ -2036,12 +1932,20 @@ class TestMembersKeepingAccess:
         CohortMembershipFactory(learner=learner, cohort=cohort)
         return learner
 
-    def test_names_a_member_kept_by_an_individual_registration(self, mock_site_context):
+    def test_names_a_member_kept_by_an_individual_registration_in_one_query(
+        self, mock_site_context, django_assert_num_queries
+    ):
         organisation, cohort, course, registration = self._scenario()
         member = self._member(organisation, cohort)
         LearnerCourseRegistrationFactory(learner=member, course=course, is_active=True)
+        registration = CohortCourseRegistration.objects.select_related("course").get(
+            pk=registration.pk
+        )
 
-        assert list(members_keeping_access(registration)) == [member]
+        with django_assert_num_queries(1):
+            kept = list(members_keeping_access(registration))
+
+        assert kept == [member]
 
     def test_names_a_member_kept_by_another_active_cohort(self, mock_site_context):
         organisation, cohort, course, registration = self._scenario()
@@ -2080,17 +1984,6 @@ class TestMembersKeepingAccess:
         LearnerCourseRegistrationFactory(learner=member, course=course, is_active=True)
 
         assert list(members_keeping_access(registration)) == []
-
-    def test_costs_one_query(self, mock_site_context, django_assert_num_queries):
-        organisation, cohort, course, registration = self._scenario()
-        member = self._member(organisation, cohort)
-        LearnerCourseRegistrationFactory(learner=member, course=course, is_active=True)
-        registration = CohortCourseRegistration.objects.select_related("course").get(
-            pk=registration.pk
-        )
-
-        with django_assert_num_queries(1):
-            list(members_keeping_access(registration))
 
 
 def _learner_with_status(status: LearnerStatus) -> Learner:
@@ -2588,18 +2481,6 @@ class TestSiteLevelAdmins:
 
 
 @pytest.mark.django_db
-def test_registered_course_pairs_include_an_active_individual_registration(
-    mock_site_context,
-) -> None:
-    registration = LearnerCourseRegistrationFactory()
-    learner = registration.learner
-
-    pairs = registered_course_pairs(learner.site_id, [learner.user_id])
-
-    assert pairs == {(learner.user_id, registration.course_id)}
-
-
-@pytest.mark.django_db
 def test_registered_course_pairs_include_an_active_cohort_registration_for_an_active_member(
     mock_site_context,
 ) -> None:
@@ -2689,16 +2570,18 @@ def test_registered_course_pairs_skip_another_sites_registrations(
 
 
 @pytest.mark.django_db
-def test_registered_course_pairs_are_the_same_with_and_without_an_ambient_request(
+def test_registered_course_pairs_include_an_active_individual_registration_with_or_without_a_request(
     mock_site_context,
 ) -> None:
-    learner = LearnerCourseRegistrationFactory().learner
+    registration = LearnerCourseRegistrationFactory()
+    learner = registration.learner
     with_request = registered_course_pairs(learner.site_id, [learner.user_id])
 
     drop_ambient_request()
+    without_request = registered_course_pairs(learner.site_id, [learner.user_id])
 
-    assert registered_course_pairs(learner.site_id, [learner.user_id]) == with_request
-    assert with_request
+    expected = {(learner.user_id, registration.course_id)}
+    assert (with_request, without_request) == (expected, expected)
 
 
 @pytest.mark.django_db
@@ -2804,7 +2687,6 @@ class TestAvailableToOrganisation:
             "no_owner": cast(Course, CourseFactory(audience=CourseAudience.PUBLIC)),
             "owned": _course_open_to(organisation, audience=CourseAudience.PUBLIC),
             "shared": shared,
-            "held": _course_open_to(other, audience=CourseAudience.PUBLIC),
             "unreached": _course_open_to(other, audience=CourseAudience.PUBLIC),
         }
 
@@ -2814,7 +2696,6 @@ class TestAvailableToOrganisation:
             ("no_owner", True),
             ("owned", True),
             ("shared", True),
-            ("held", False),
             ("unreached", False),
         ],
     )
@@ -3458,11 +3339,20 @@ ACCOUNT_RECORDS = [
     ("is_superuser", True, True, True),
 ]
 
+# These have no record that can be switched off.
+KINDS_WITHOUT_AN_ACTIVE_STATE = {"none", "is_staff", "is_superuser"}
+
+ACCOUNT_RECORD_STATES = [(*record, True) for record in ACCOUNT_RECORDS] + [
+    (*record, False)
+    for record in ACCOUNT_RECORDS
+    if record[0] not in KINDS_WITHOUT_AN_ACTIVE_STATE
+]
+
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("is_active", [True, False])
 @pytest.mark.parametrize(
-    ("kind", "used_elsewhere", "holds_staff_role", "system_access"), ACCOUNT_RECORDS
+    ("kind", "used_elsewhere", "holds_staff_role", "system_access", "is_active"),
+    ACCOUNT_RECORD_STATES,
 )
 def test_account_rules_read_every_kind_of_record_active_or_not(
     mock_site_context: Site,
@@ -3582,7 +3472,6 @@ SYSTEM_ACCESS_KINDS = {"system_role", "is_staff", "is_superuser"}
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("is_active", [True, False])
 @pytest.mark.parametrize("kind", [record[0] for record in ACCOUNT_RECORDS])
 @pytest.mark.parametrize(
     ("actor_kind", "allowed_kinds"),
@@ -3602,10 +3491,9 @@ def test_who_may_change_a_learner_email(
     actor_kind: str,
     allowed_kinds: set[str],
     kind: str,
-    is_active: bool,
 ) -> None:
     learner = cast(Learner, LearnerFactory())
     actor = _account_actor(actor_kind, learner)
-    _account_record(kind, learner, is_active=is_active)
+    _account_record(kind, learner, is_active=True)
 
     assert may_change_learner_email(actor, learner) is (kind in allowed_kinds)

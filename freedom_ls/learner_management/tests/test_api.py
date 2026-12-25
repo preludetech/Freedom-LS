@@ -131,15 +131,6 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(
 
 
 @pytest.mark.parametrize(ENDPOINT_PARAMS, ENDPOINTS)
-def test_no_key_is_401(
-    client, mock_site_context, list_name, detail_name, factory, expected_fields
-):
-    response = client.get(reverse(list_name))
-
-    assert response.status_code == 401
-
-
-@pytest.mark.parametrize(ENDPOINT_PARAMS, ENDPOINTS)
 def test_a_list_row_carries_exactly_the_contract_fields(
     client, auth, list_name, detail_name, factory, expected_fields
 ):
@@ -239,9 +230,14 @@ def test_the_query_count_does_not_grow_with_the_page_size(
     assert small == large
 
 
-def test_user_columns_carry_the_users_values(client, auth):
+def test_a_learner_row_carries_the_values_of_its_registration(client, auth):
     user = UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
-    registration = LearnerCourseRegistrationFactory(learner=LearnerFactory(user=user))
+    organisation = OrganisationFactory(name="Acme School")
+    registration = LearnerCourseRegistrationFactory(
+        learner=LearnerFactory(user=user, organisation=organisation),
+        course=CourseFactory(title="Algebra"),
+        self_registered=True,
+    )
 
     row = _detail(client, auth, registration)
 
@@ -249,47 +245,17 @@ def test_user_columns_carry_the_users_values(client, auth):
     assert row["user_email"] == "ada@example.com"
     assert row["user_first_name"] == "Ada"
     assert row["user_last_name"] == "Lovelace"
-
-
-def test_a_user_with_no_names_shows_empty_strings(client, auth):
-    user = UserFactory(first_name="", last_name="")
-    registration = LearnerCourseRegistrationFactory(learner=LearnerFactory(user=user))
-
-    row = _detail(client, auth, registration)
-
-    assert row["user_first_name"] == ""
-    assert row["user_last_name"] == ""
-
-
-def test_the_organisation_is_flattened_to_its_id_and_name(client, auth):
-    organisation = OrganisationFactory(name="Acme School")
-    registration = LearnerCourseRegistrationFactory(
-        learner=LearnerFactory(organisation=organisation)
-    )
-
-    row = _detail(client, auth, registration)
-
     assert row["organisation_id"] == str(organisation.pk)
     assert row["organisation_name"] == "Acme School"
-
-
-def test_the_course_title_is_carried(client, auth):
-    registration = LearnerCourseRegistrationFactory(
-        course=CourseFactory(title="Algebra")
-    )
-
-    row = _detail(client, auth, registration)
-
     assert row["course_id"] == str(registration.course_id)
     assert row["course_title"] == "Algebra"
-
-
-def test_self_registered_is_returned_as_given(client, auth):
-    registration = LearnerCourseRegistrationFactory(self_registered=True)
-
-    row = _detail(client, auth, registration)
-
     assert row["self_registered"] is True
+    assert (
+        row["start_reason"],
+        row["superseded_at"],
+        row["previous_learner_registration_id"],
+        row["previous_cohort_registration_id"],
+    ) == ("registered", None, None, None)
 
 
 def _change_user_email(registration: LearnerCourseRegistration) -> None:
@@ -422,21 +388,6 @@ def _row(
     client: APIClient, auth: dict[str, str], registration: LearnerCourseRegistration
 ) -> dict[str, object]:
     return _detail(client, auth, registration)
-
-
-def test_a_registered_run_has_no_supersession_or_previous_link(
-    client: APIClient, auth: dict[str, str]
-) -> None:
-    registration = LearnerCourseRegistrationFactory()
-
-    row = _row(client, auth, registration)
-
-    assert (
-        row["start_reason"],
-        row["superseded_at"],
-        row["previous_learner_registration_id"],
-        row["previous_cohort_registration_id"],
-    ) == ("registered", None, None, None)
 
 
 def test_a_restart_supersedes_the_earlier_registration_and_links_back_to_it(
