@@ -16,7 +16,7 @@
 
             {% include "course_applications/partials/claim_link_notice.html" with application=application %}
 
-            <nav aria-label="Application pages" class="flex flex-wrap gap-2">
+            <nav aria-label="Application pages" data-testid="application-page-nav" class="flex flex-wrap gap-2">
                 {% for page in page_links %}
                     <c-form-page-link :number="page.number"
                                       :is_current="page.is_current"
