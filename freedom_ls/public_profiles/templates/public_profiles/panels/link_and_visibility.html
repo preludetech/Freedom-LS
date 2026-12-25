@@ -8,7 +8,8 @@
         </div>
         {% if link %}
             <div x-data="panelCopyValue" class="flex flex-wrap items-center gap-2">
-                <input type="text" readonly x-ref="value" value="{{ link }}" aria-label="Link to your page" class="min-w-0 flex-1 basis-64 font-mono" />
+                <span class="min-w-0 font-mono wrap-anywhere select-all" data-testid="public-link">{{ link }}</span>
+                <input type="hidden" x-ref="value" value="{{ link }}" />
                 <c-panel-button-footer type="button" x-on:click="copy">Copy link</c-panel-button-footer>
                 <span role="status" aria-live="polite" aria-atomic="true" class="text-sm text-muted" x-text="announcement"></span>
             </div>

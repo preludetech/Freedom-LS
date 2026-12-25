@@ -56,7 +56,10 @@ def _triggers(panel: lxml.html.HtmlElement, action: str) -> list[lxml.html.HtmlE
 
 
 def _link_values(panel: lxml.html.HtmlElement) -> list[str]:
-    return cast(list[str], panel.xpath(".//input[@readonly]/@value"))
+    found = panel.xpath(".//*[@data-testid='public-link']")
+    return [
+        node.text_content().strip() for node in cast(list[lxml.html.HtmlElement], found)
+    ]
 
 
 def test_a_page_that_is_off_offers_switching_on_and_shows_no_link(signed_in, client):
@@ -71,7 +74,7 @@ def test_a_page_that_is_off_offers_switching_on_and_shows_no_link(signed_in, cli
     assert not _triggers(panel, "change_link")
 
 
-def test_a_page_that_is_on_shows_its_full_link(signed_in, client):
+def test_a_page_that_is_on_shows_its_full_link_as_text_not_in_a_box(signed_in, client):
     _profile(signed_in, is_on=True)
 
     panel = _panel(client)
@@ -79,6 +82,8 @@ def test_a_page_that_is_on_shows_its_full_link(signed_in, client):
     path = reverse("public_profiles:profile", kwargs={"handle": "ada"})
     assert _state(panel) == "success"
     assert _link_values(panel) == [f"http://testserver{path}"]
+    # A box holding the address looks as if the whole of it can be typed over.
+    assert not panel.xpath(".//input[not(@type='hidden')] | .//textarea")
     assert _triggers(panel, "switch_off")
     assert _triggers(panel, "change_link")
     assert not _triggers(panel, "switch_on")

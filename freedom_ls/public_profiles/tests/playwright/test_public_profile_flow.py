@@ -109,9 +109,9 @@ def _switch_on(page: Page) -> str:
     dialog.get_by_label("Your link").fill("ada-lovelace")
     dialog.get_by_role("button", name="Switch on").click()
     expect(dialog, "the switch on dialog stayed open").to_be_hidden()
-    link = page.get_by_label("Link to your page")
-    expect(link).to_have_value(re.compile("/p/ada-lovelace/$"))
-    return link.input_value()
+    link = page.get_by_test_id("public-link")
+    expect(link).to_have_text(re.compile("/p/ada-lovelace/$"))
+    return link.inner_text()
 
 
 def _assert_fits_every_viewport(page: Page) -> None:
@@ -164,7 +164,7 @@ def test_a_learner_publishes_their_profile_and_takes_it_down(
 
     with no_console_errors(page):
         page.get_by_role("button", name="Switch off").click()
-        expect(page.get_by_label("Link to your page")).to_have_count(0)
+        expect(page.get_by_test_id("public-link")).to_have_count(0)
 
     response = visitor.reload()
 
