@@ -51,6 +51,7 @@ def _emails() -> list[str]:
     return [qa_create_audit_log_history._email_for(*name) for name in PEOPLE]
 
 
+@pytest.mark.fls_internal
 def test_the_seed_builds_real_looking_your_brand_data_once(seed_site: Site) -> None:
     persona_map = settings.BASE_DIR / ".claude/user-docs/personas.md"
     persona_emails = {

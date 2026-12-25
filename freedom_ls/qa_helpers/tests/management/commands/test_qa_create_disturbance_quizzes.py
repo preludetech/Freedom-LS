@@ -146,7 +146,7 @@ def test_a_question_left_without_a_version_gains_one_on_the_next_run(
     seeded_site: Site,
 ) -> None:
     page = FormPage.objects.filter(form__slug=seed.QUIZZES[0].slug).first()
-    question = FormQuestionFactory(form_page=page, site=seeded_site, order=5)
+    question = FormQuestionFactory(form_page=page, order=5)
     assert not FormQuestionVersion.unfiltered.filter(question=question).exists()
 
     _run(seeded_site)
