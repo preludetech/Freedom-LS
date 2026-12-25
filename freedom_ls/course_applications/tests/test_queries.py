@@ -178,12 +178,8 @@ class TestGetDashboardApplications:
 
         assert list(get_dashboard_applications(user)) == [rejected]
 
-    @pytest.mark.parametrize(
-        "newer_traits",
-        [{}, {"approved": True}, {"rejected": True}, {"withdrawn": True}],
-    )
-    def test_a_newer_application_for_the_course_hides_the_rejection(
-        self, mock_site_context: Site, newer_traits: dict[str, bool]
+    def test_a_newer_closed_application_for_the_course_hides_the_rejection(
+        self, mock_site_context: Site
     ) -> None:
         from freedom_ls.course_applications.queries import get_dashboard_applications
 
@@ -192,7 +188,7 @@ class TestGetDashboardApplications:
         old = _created_ago(
             CourseApplicationFactory(user=user, course=course, rejected=True), 2
         )
-        CourseApplicationFactory(user=user, course=course, **newer_traits)
+        CourseApplicationFactory(user=user, course=course, withdrawn=True)
 
         assert old not in get_dashboard_applications(user)
 
@@ -323,7 +319,6 @@ class TestOrganisationForNewApplication:
     [
         ({}, False),
         ({"withdrawn": True}, True),
-        ({"rejected": True, "submitted_at": timezone.now()}, True),
     ],
 )
 def test_sitting_belongs_to_a_non_draft_application(

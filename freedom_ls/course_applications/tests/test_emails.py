@@ -63,10 +63,10 @@ def gated_course(mock_site_context):
     return CourseFactory(access_config={"access_type": "application_gated"})
 
 
-def _apply_form_less(client, course, ip: str = "10.0.0.1"):
+def _apply_form_less(client, course, ip: str = "10.0.0.1", **overrides: str):
     """Apply from one browser. A second browser applying under the same address
     must come from another IP, or the details step treats it as a double click."""
-    _post_details(client, course, ip=ip)
+    _post_details(client, course, ip=ip, **overrides)
     return client.post(_apply_url(course))
 
 
@@ -109,17 +109,18 @@ def _submit(client, application) -> None:
 
 
 @pytest.mark.django_db
-def test_form_less_submission_sends_one_email(client, gated_course):
-    _apply_form_less(client, gated_course)
+def test_form_less_submission_sends_one_claim_email(client, gated_course):
+    _apply_form_less(client, gated_course, first_name="Zebulon")
 
-    assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_form_less_submission_emails_the_normalised_address(client, gated_course):
-    _apply_form_less(client, gated_course)
-
-    assert mail.outbox[0].to == ["ada@example.com"]
+    [message] = mail.outbox
+    assert message.to == ["ada@example.com"]
+    link_start = reverse(
+        "course_applications:claim", kwargs={"token": "x"}
+    ).removesuffix("x/")
+    assert f"http://testserver{link_start}" in message.body
+    assert gated_course.title in message.body
+    assert "Zebulon" not in message.body
+    assert AnonymousApplicant.objects.get().claim_email_sent_at is not None
 
 
 def _form_course_details_post(client, **overrides: str):
@@ -128,37 +129,20 @@ def _form_course_details_post(client, **overrides: str):
 
 
 @pytest.mark.django_db
-def test_form_course_details_step_sends_one_email(mock_site_context, client):
-    _form_course_details_post(client)
-
-    assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_form_course_details_step_emails_the_normalised_address(
+def test_form_course_details_step_sends_one_email_and_redirects_to_page_one(
     mock_site_context, client
 ):
-    _form_course_details_post(client)
+    course, response = _form_course_details_post(client, first_name="Zebulon")
 
-    assert mail.outbox[0].to == ["ada@example.com"]
-
-
-@pytest.mark.django_db
-def test_form_course_details_step_redirects_to_page_one(mock_site_context, client):
-    _course, response = _form_course_details_post(client)
-
+    [message] = mail.outbox
+    assert message.to == ["ada@example.com"]
+    assert _claim_subject(course, is_submitted=False) in message.subject
+    assert "Zebulon" not in message.body
     application = CourseApplication.objects.get()
     assert response["Location"] == reverse(
         "course_applications:form_page",
         kwargs={"pk": application.pk, "page_number": 1},
     )
-
-
-@pytest.mark.django_db
-def test_draft_email_subject_invites_continuing(mock_site_context, client):
-    course, _response = _form_course_details_post(client)
-
-    assert _claim_subject(course, is_submitted=False) in mail.outbox[0].subject
 
 
 @pytest.mark.django_db
@@ -173,18 +157,12 @@ def test_draft_and_submitted_emails_say_different_things(mock_site_context, clie
             )
 
     draft, submitted = mail.outbox
+    assert _claim_subject(application.course, is_submitted=True) in submitted.subject
     assert draft.subject != submitted.subject
     assert _without_claim_link(draft.body) != _without_claim_link(submitted.body)
     assert _without_claim_link(_html_of(draft)) != _without_claim_link(
         _html_of(submitted)
     )
-
-
-@pytest.mark.django_db
-def test_draft_email_body_does_not_hold_the_first_name(mock_site_context, client):
-    _form_course_details_post(client, first_name="Zebulon")
-
-    assert "Zebulon" not in mail.outbox[0].body
 
 
 @pytest.mark.django_db
@@ -198,25 +176,14 @@ def test_repost_with_only_a_name_change_sends_nothing(mock_site_context, client)
 
 
 @pytest.mark.django_db
-def test_repost_with_a_new_address_sends_one_email(mock_site_context, client):
+def test_repost_with_a_new_address_sends_one_email_to_it(mock_site_context, client):
     course, _response = _form_course_details_post(client)
     mail.outbox.clear()
 
     _post_details(client, course, email="grace@example.com")
 
-    assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_repost_with_a_new_address_emails_only_the_new_address(
-    mock_site_context, client
-):
-    course, _response = _form_course_details_post(client)
-    mail.outbox.clear()
-
-    _post_details(client, course, email="grace@example.com")
-
-    assert mail.outbox[0].to == ["grace@example.com"]
+    [message] = mail.outbox
+    assert message.to == ["grace@example.com"]
 
 
 @pytest.mark.django_db
@@ -268,7 +235,7 @@ def test_check_answers_submission_with_no_link_sent_sends_one(
 
 
 @pytest.mark.django_db
-def test_a_refused_send_at_the_details_step_still_lands_on_page_one(
+def test_a_refused_send_at_the_details_step_lands_on_page_one_unstamped(
     mock_site_context, client
 ):
     with patch.object(AccountAdapter, "send_mail", _refuse_every_send):
@@ -279,15 +246,6 @@ def test_a_refused_send_at_the_details_step_still_lands_on_page_one(
         "course_applications:form_page",
         kwargs={"pk": application.pk, "page_number": 1},
     )
-
-
-@pytest.mark.django_db
-def test_a_refused_send_at_the_details_step_leaves_the_applicant_unstamped(
-    mock_site_context, client
-):
-    with patch.object(AccountAdapter, "send_mail", _refuse_every_send):
-        _form_course_details_post(client)
-
     assert AnonymousApplicant.objects.get().claim_email_sent_at is None
 
 
@@ -305,7 +263,7 @@ def test_a_queued_send_that_fails_at_the_details_step_leaves_the_applicant_unsta
 
 
 @pytest.mark.django_db
-def test_a_rate_limited_send_at_the_details_step_still_lands_on_page_one(
+def test_a_rate_limited_send_at_the_details_step_lands_on_page_one_unstamped(
     mock_site_context, client
 ):
     with override_settings(ACCOUNT_RATE_LIMITS=ONE_CLAIM_EMAIL_AN_HOUR):
@@ -314,87 +272,26 @@ def test_a_rate_limited_send_at_the_details_step_still_lands_on_page_one(
         course, _form = gated_course_with_form()
         response = _post_details(Client(), course, ip="10.0.0.2")
 
-    assert response.status_code == 302
+    second = CourseApplication.objects.get(course=course)
+    assert response["Location"] == reverse(
+        "course_applications:form_page",
+        kwargs={"pk": second.pk, "page_number": 1},
+    )
+    assert second.anonymous_applicant.claim_email_sent_at is None
 
 
 @pytest.mark.django_db
-def test_a_rate_limited_send_at_the_details_step_leaves_the_applicant_unstamped(
-    mock_site_context, client
-):
-    with override_settings(ACCOUNT_RATE_LIMITS=ONE_CLAIM_EMAIL_AN_HOUR):
-        cache.clear()
-        _form_course_details_post(client)
-        course, _form = gated_course_with_form()
-        _post_details(Client(), course, ip="10.0.0.2")
-
-    second = AnonymousApplicant.objects.order_by("created_at").last()
-    assert second is not None
-    assert second.claim_email_sent_at is None
-
-
-@pytest.mark.django_db
-def test_email_body_holds_the_claim_url(client, gated_course):
-    _apply_form_less(client, gated_course)
-
-    link_start = reverse(
-        "course_applications:claim", kwargs={"token": "x"}
-    ).removesuffix("x/")
-    assert f"http://testserver{link_start}" in mail.outbox[0].body
-
-
-@pytest.mark.django_db
-def test_email_body_holds_the_course_title(client, gated_course):
-    _apply_form_less(client, gated_course)
-
-    assert gated_course.title in mail.outbox[0].body
-
-
-@pytest.mark.django_db
-def test_email_body_does_not_hold_the_first_name(client, gated_course):
-    _post_details(client, gated_course, first_name="Zebulon")
-    client.post(_apply_url(gated_course))
-
-    assert "Zebulon" not in mail.outbox[0].body
-
-
-@pytest.mark.django_db
-def test_second_send_for_one_address_over_the_limit_adds_nothing(client, gated_course):
-    with override_settings(ACCOUNT_RATE_LIMITS=ONE_CLAIM_EMAIL_AN_HOUR):
-        cache.clear()
-        _apply_form_less(client, gated_course)
-        _apply_form_less(Client(), gated_course, ip="10.0.0.2")
-
-    assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_skipped_send_leaves_the_response_unchanged(client, gated_course):
+def test_second_send_for_one_address_over_the_limit_is_skipped(client, gated_course):
     with override_settings(ACCOUNT_RATE_LIMITS=ONE_CLAIM_EMAIL_AN_HOUR):
         cache.clear()
         first = _apply_form_less(client, gated_course)
         second = _apply_form_less(Client(), gated_course, ip="10.0.0.2")
 
+    assert len(mail.outbox) == 1
     assert second.status_code == first.status_code
-
-
-@pytest.mark.django_db
-def test_a_sent_email_stamps_the_applicant(client, gated_course):
-    _apply_form_less(client, gated_course)
-
-    applicant = AnonymousApplicant.objects.get()
-    assert applicant.claim_email_sent_at is not None
-
-
-@pytest.mark.django_db
-def test_a_skipped_send_leaves_the_applicant_unstamped(client, gated_course):
-    with override_settings(ACCOUNT_RATE_LIMITS=ONE_CLAIM_EMAIL_AN_HOUR):
-        cache.clear()
-        _apply_form_less(client, gated_course)
-        _apply_form_less(Client(), gated_course, ip="10.0.0.2")
-
-    second = AnonymousApplicant.objects.order_by("created_at").last()
-    assert second is not None
-    assert second.claim_email_sent_at is None
+    applicant = AnonymousApplicant.objects.order_by("created_at").last()
+    assert applicant is not None
+    assert applicant.claim_email_sent_at is None
 
 
 def _refuse_every_send(*args: object, **kwargs: object) -> None:
@@ -402,7 +299,7 @@ def _refuse_every_send(*args: object, **kwargs: object) -> None:
 
 
 @pytest.mark.django_db
-def test_a_refused_send_still_lands_on_the_status_page(client, gated_course):
+def test_a_refused_send_is_reported_on_the_status_page(client, gated_course):
     with patch.object(AccountAdapter, "send_mail", _refuse_every_send):
         response = _apply_form_less(client, gated_course)
 
@@ -410,22 +307,7 @@ def test_a_refused_send_still_lands_on_the_status_page(client, gated_course):
     assert response["Location"] == reverse(
         "course_applications:status", kwargs={"pk": application.pk}
     )
-
-
-@pytest.mark.django_db
-def test_a_refused_send_leaves_the_applicant_unstamped(client, gated_course):
-    with patch.object(AccountAdapter, "send_mail", _refuse_every_send):
-        _apply_form_less(client, gated_course)
-
-    applicant = AnonymousApplicant.objects.get()
-    assert applicant.claim_email_sent_at is None
-
-
-@pytest.mark.django_db
-def test_a_refused_send_is_reported_on_the_status_page(client, gated_course):
-    with patch.object(AccountAdapter, "send_mail", _refuse_every_send):
-        response = _apply_form_less(client, gated_course)
-
+    assert AnonymousApplicant.objects.get().claim_email_sent_at is None
     status_page = client.get(response["Location"])
     page = lxml.html.fromstring(status_page.content.decode())
     assert page.xpath('//*[@data-testid="claim-link-notice"]/@data-sent') == ["false"]
@@ -454,18 +336,3 @@ def test_email_subject_keeps_an_ampersand_in_the_course_title(
     _apply_form_less(client, course)
 
     assert "Arts & Crafts" in mail.outbox[0].subject
-
-
-@pytest.mark.django_db
-def test_email_wording_follows_the_callers_is_submitted(mock_site_context, client):
-    application = CourseApplicationFactory(anonymous_draft=True)
-    request = client.get("/").wsgi_request
-
-    with request_context(request):
-        send_application_claim_email(
-            request, application.anonymous_applicant, is_submitted=True
-        )
-
-    assert (
-        _claim_subject(application.course, is_submitted=True) in mail.outbox[0].subject
-    )

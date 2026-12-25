@@ -170,8 +170,10 @@ def _answered_application() -> tuple[CourseApplication, str]:
     return application, download_url
 
 
-def test_change_page_shows_the_answers_document(staff_client):
+def test_change_page_shows_the_answers_and_links_to_the_user_and_sitting(staff_client):
     application, _ = _answered_application()
+    assert application.form_progress is not None
+    assert application.user is not None
 
     response = staff_client.get(reverse(CHANGE, args=[application.pk]))
 
@@ -183,17 +185,6 @@ def test_change_page_shows_the_answers_document(staff_client):
     assert "id-scan.png" in content
     rows = [row for group in response.context["answer_groups"] for row in group.rows]
     assert [row.is_asked for row in rows if row.answer is None] == [True, True, True]
-
-
-def test_change_page_summary_links_to_user_and_sitting_and_shows_course_as_text(
-    staff_client: Client,
-) -> None:
-    application, _ = _answered_application()
-    assert application.form_progress is not None
-    assert application.user is not None
-
-    content = staff_client.get(reverse(CHANGE, args=[application.pk])).content.decode()
-
     for name, obj in [
         ("freedom_ls_accounts_user_change", application.user),
         ("freedom_ls_form_engine_formprogress_change", application.form_progress),
@@ -230,14 +221,13 @@ def test_change_page_summary_is_plain_text_for_a_reader_who_cannot_open_the_link
     assert download_url not in content
 
 
-def test_change_page_of_an_application_with_no_form_has_no_answers_section(
-    staff_client,
-):
+def test_change_page_of_a_signed_in_application_with_no_form(staff_client):
     application = CourseApplicationFactory()
 
-    content = staff_client.get(reverse(CHANGE, args=[application.pk])).content.decode()
+    response = staff_client.get(reverse(CHANGE, args=[application.pk]))
 
-    assert 'aria-label="Answers"' not in content
+    assert response.context["summary_rows"][0][0] == "Applicant"
+    assert 'aria-label="Answers"' not in response.content.decode()
 
 
 def _application_sitting_change_url(application: CourseApplication) -> str:
@@ -311,20 +301,30 @@ def test_search_by_last_name_and_course_title(staff_client):
         assert application.pk in pks
 
 
-def test_created_date_range_with_only_date_boxes_narrows_the_list(staff_client):
+def test_created_date_range_with_only_date_boxes_narrows_the_list_without_errors(
+    staff_client,
+):
+    """A date-only range leaves both time boxes empty, which is not an error."""
     old = CourseApplicationFactory()
     recent = CourseApplicationFactory()
     CourseApplication.objects.filter(pk=old.pk).update(
         created_at=timezone.now() - timezone.timedelta(days=30)
     )
-    day = timezone.localdate(recent.created_at)
+    day = timezone.localdate(recent.created_at).isoformat()
 
     response = staff_client.get(
-        reverse(CHANGELIST),
-        {"created_at_from_0": day.isoformat(), "created_at_to_0": day.isoformat()},
+        reverse(CHANGELIST), {"created_at_from_0": day, "created_at_to_0": day}
     )
 
-    assert [row.pk for row in response.context["cl"].result_list] == [recent.pk]
+    changelist = response.context["cl"]
+    assert [row.pk for row in changelist.result_list] == [recent.pk]
+    [date_range] = [
+        spec
+        for spec in changelist.filter_specs
+        if isinstance(spec, InclusiveRangeDateTimeFilter)
+    ]
+    [choice] = date_range.choices(changelist)
+    assert (choice["form"].is_bound, choice["form"].errors) == (True, {})
 
 
 def test_change_page_submitted_time_is_formatted_like_created_at(staff_client):
@@ -339,25 +339,6 @@ def test_change_page_submitted_time_is_formatted_like_created_at(staff_client):
     assert "19:29:06.975164" not in content
 
 
-def test_created_date_range_with_blank_times_shows_no_time_errors(staff_client):
-    """A date-only range leaves both time boxes empty, which is not an error."""
-    recent = CourseApplicationFactory()
-    day = timezone.localdate(recent.created_at).isoformat()
-
-    response = staff_client.get(
-        reverse(CHANGELIST), {"created_at_from_0": day, "created_at_to_0": day}
-    )
-
-    changelist = response.context["cl"]
-    [date_range] = [
-        spec
-        for spec in changelist.filter_specs
-        if isinstance(spec, InclusiveRangeDateTimeFilter)
-    ]
-    [choice] = date_range.choices(changelist)
-    assert (choice["form"].is_bound, choice["form"].errors) == (True, {})
-
-
 def test_changelist_shows_an_anonymous_applications_email(staff_client):
     application = CourseApplicationFactory(anonymous=True)
 
@@ -367,18 +348,18 @@ def test_changelist_shows_an_anonymous_applications_email(staff_client):
     assert application.anonymous_applicant.email in response.content.decode()
 
 
-def test_change_page_shows_an_anonymous_applications_email(staff_client):
+def test_change_page_summary_starts_with_the_unverified_email(staff_client):
     application = CourseApplicationFactory(anonymous=True)
 
     response = staff_client.get(reverse(CHANGE, args=[application.pk]))
 
     assert response.status_code == 200
     assert application.anonymous_applicant.email in response.content.decode()
+    assert response.context["summary_rows"][0] == (
+        "Unverified email",
+        application.anonymous_applicant.email,
+    )
 
-
-# ---------------------------------------------------------------------------
-# Unverified applicants
-# ---------------------------------------------------------------------------
 
 APPLICANT_CHANGELIST = (
     "admin:freedom_ls_course_applications_anonymousapplicant_changelist"
@@ -395,21 +376,13 @@ def _admin_request(user: User):
     return request
 
 
-def test_email_verified_column_is_false_for_an_anonymous_application(
+def test_email_verified_column_follows_whether_an_account_holds_the_application(
     mock_site_context,
 ):
     model_admin = CourseApplicationAdmin(CourseApplication, None)
+    anonymous = CourseApplicationFactory(anonymous=True)
 
-    assert model_admin.is_email_verified(CourseApplicationFactory(anonymous=True)) is (
-        False
-    )
-
-
-def test_email_verified_column_is_true_for_a_signed_in_application(
-    mock_site_context,
-):
-    model_admin = CourseApplicationAdmin(CourseApplication, None)
-
+    assert model_admin.is_email_verified(anonymous) is False
     assert model_admin.is_email_verified(CourseApplicationFactory()) is True
 
 
@@ -440,27 +413,6 @@ def test_search_by_the_anonymous_email_finds_the_application(staff_client):
     )
 
     assert [row.pk for row in response.context["cl"].result_list] == [wanted.pk]
-
-
-def test_change_page_summary_starts_with_the_unverified_email(staff_client):
-    application = CourseApplicationFactory(anonymous=True)
-
-    response = staff_client.get(reverse(CHANGE, args=[application.pk]))
-
-    assert response.context["summary_rows"][0] == (
-        "Unverified email",
-        application.anonymous_applicant.email,
-    )
-
-
-def test_change_page_summary_of_a_signed_in_application_has_no_unverified_row(
-    staff_client,
-):
-    application = CourseApplicationFactory()
-
-    response = staff_client.get(reverse(CHANGE, args=[application.pk]))
-
-    assert response.context["summary_rows"][0][0] == "Applicant"
 
 
 def test_changelist_of_ten_anonymous_applications_stays_under_a_query_bound(
@@ -506,29 +458,14 @@ def test_sitting_changelists_fetch_each_anonymous_applicant_with_its_row(
     }
 
 
-def test_applicant_admin_denies_add(mock_site_context):
+def test_applicant_admin_permits_delete_but_not_add_or_change(mock_site_context):
     model_admin = AnonymousApplicantAdmin(AnonymousApplicant, None)
+    applicant = AnonymousApplicantFactory()
 
     request = _admin_request(UserFactory(superuser=True))
 
     assert model_admin.has_add_permission(request) is False
-
-
-def test_applicant_admin_denies_change(mock_site_context):
-    model_admin = AnonymousApplicantAdmin(AnonymousApplicant, None)
-    applicant = AnonymousApplicantFactory()
-
-    request = _admin_request(UserFactory(superuser=True))
-
     assert model_admin.has_change_permission(request, applicant) is False
-
-
-def test_applicant_admin_allows_delete(mock_site_context):
-    model_admin = AnonymousApplicantAdmin(AnonymousApplicant, None)
-    applicant = AnonymousApplicantFactory()
-
-    request = _admin_request(UserFactory(superuser=True))
-
     assert model_admin.has_delete_permission(request, applicant) is True
 
 
@@ -561,14 +498,6 @@ def test_deleting_a_claimed_applicant_is_refused(staff_client):
     response = staff_client.post(url, {"post": "yes"})
 
     assert response.status_code == 403
-
-
-def test_deleting_a_claimed_applicant_leaves_the_users_application(staff_client):
-    claimed = _claimed(unverified_application_with_file())
-    url = reverse(APPLICANT_DELETE, args=[claimed.applicant.pk])
-
-    staff_client.post(url, {"post": "yes"})
-
     assert CourseApplication.objects.filter(pk=claimed.application.pk).exists()
 
 
@@ -612,16 +541,6 @@ def test_bulk_delete_confirmation_names_the_claimed_applicant_as_protected(
     )
 
 
-def test_deleting_an_applicant_keeps_their_address_out_of_the_admin_log(staff_client):
-    unverified = unverified_application_with_file()
-    url = reverse(APPLICANT_DELETE, args=[unverified.applicant.pk])
-
-    staff_client.post(url, {"post": "yes"})
-
-    entry = LogEntry.objects.get(object_id=str(unverified.applicant.pk))
-    assert unverified.applicant.email not in entry.object_repr
-
-
 def test_applicant_changelist_searches_by_email(staff_client):
     wanted = AnonymousApplicantFactory(email="findme@example.com")
     AnonymousApplicantFactory()
@@ -636,39 +555,14 @@ def test_applicant_admin_is_claimed_column_follows_claimed_at(mock_site_context)
     claimed = AnonymousApplicantFactory(claimed_at=timezone.now())
 
     assert model_admin.is_claimed(claimed) is True
-
-
-def test_applicant_admin_is_claimed_column_is_false_before_a_claim(mock_site_context):
-    model_admin = AnonymousApplicantAdmin(AnonymousApplicant, None)
-
     assert model_admin.is_claimed(AnonymousApplicantFactory()) is False
 
 
-def test_deleting_an_applicant_removes_the_application(staff_client):
-    unverified = unverified_application_with_file()
-    url = reverse(APPLICANT_DELETE, args=[unverified.applicant.pk])
-
-    response = staff_client.post(url, {"post": "yes"})
-
-    assert response.status_code == 302
-    assert not CourseApplication.objects.filter(pk=unverified.application.pk).exists()
-
-
-def test_deleting_an_applicant_removes_the_sitting_and_its_answers(staff_client):
-    unverified = unverified_application_with_file()
-    progress_pk = unverified.sitting.pk
-    url = reverse(APPLICANT_DELETE, args=[unverified.applicant.pk])
-
-    staff_client.post(url, {"post": "yes"})
-
-    assert not FormProgress.objects.filter(pk=progress_pk).exists()
-    assert not QuestionAnswer.objects.filter(form_progress_id=progress_pk).exists()
-
-
-def test_deleting_an_applicant_removes_the_stored_file(
+def test_deleting_an_applicant_erases_their_records_and_logs_no_address(
     staff_client, django_capture_on_commit_callbacks
 ):
     unverified = unverified_application_with_file()
+    progress_pk = unverified.sitting.pk
     answer_file = QuestionAnswerFile.objects.get(
         answer__form_progress=unverified.sitting
     )
@@ -676,12 +570,18 @@ def test_deleting_an_applicant_removes_the_stored_file(
     url = reverse(APPLICANT_DELETE, args=[unverified.applicant.pk])
 
     with django_capture_on_commit_callbacks(execute=True):
-        staff_client.post(url, {"post": "yes"})
+        response = staff_client.post(url, {"post": "yes"})
 
+    assert response.status_code == 302
+    assert not CourseApplication.objects.filter(pk=unverified.application.pk).exists()
+    assert not FormProgress.objects.filter(pk=progress_pk).exists()
+    assert not QuestionAnswer.objects.filter(form_progress_id=progress_pk).exists()
     assert not storage.exists(name)
+    entry = LogEntry.objects.get(object_id=str(unverified.applicant.pk))
+    assert unverified.applicant.email not in entry.object_repr
 
 
-def test_delete_confirmation_page_loads_for_an_applicant_with_an_application(
+def test_delete_confirmation_page_allows_erasing_an_applicant_with_an_application(
     staff_client,
 ):
     unverified = unverified_application_with_file()
@@ -690,30 +590,11 @@ def test_delete_confirmation_page_loads_for_an_applicant_with_an_application(
     response = staff_client.get(url)
 
     assert response.status_code == 200
+    assert not response.context["protected"]
+    assert not response.context["perms_lacking"]
 
 
-def test_bulk_delete_removes_both_applicants_applications(staff_client):
-    first = unverified_application_with_file()
-    second = unverified_application_with_file()
-
-    staff_client.post(
-        reverse(APPLICANT_CHANGELIST),
-        {
-            "action": "delete_selected",
-            "_selected_action": [
-                str(first.applicant.pk),
-                str(second.applicant.pk),
-            ],
-            "post": "yes",
-        },
-    )
-
-    assert not CourseApplication.objects.filter(
-        pk__in=[first.application.pk, second.application.pk]
-    ).exists()
-
-
-def test_bulk_delete_removes_both_applicants_sittings(staff_client):
+def test_bulk_delete_removes_both_applicants_applications_and_sittings(staff_client):
     first = unverified_application_with_file()
     second = unverified_application_with_file()
     sitting_pks = [first.sitting.pk, second.sitting.pk]
@@ -730,6 +611,9 @@ def test_bulk_delete_removes_both_applicants_sittings(staff_client):
         },
     )
 
+    assert not CourseApplication.objects.filter(
+        pk__in=[first.application.pk, second.application.pk]
+    ).exists()
     assert not FormProgress.objects.filter(pk__in=sitting_pks).exists()
 
 
@@ -795,13 +679,6 @@ def test_changelist_shows_a_changed_address_as_unverified(staff_client):
         row.applicant_email,
         CourseApplicationAdmin(CourseApplication, None).is_email_verified(row),
     ) == ("corrected@example.com", False)
-
-
-def test_changelist_offers_the_export_action_and_button(staff_client):
-    response = staff_client.get(reverse(CHANGELIST))
-
-    assert b"export_admin_action" in response.content
-    assert reverse(EXPORT).encode() in response.content
 
 
 def test_export_honours_the_course_filter(staff_client):

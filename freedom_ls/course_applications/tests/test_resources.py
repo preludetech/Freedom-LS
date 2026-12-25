@@ -97,43 +97,29 @@ def _export_row(client: Client, application: CourseApplication) -> dict[str, str
     return dict(zip(header, row, strict=True))
 
 
-def test_export_header_is_the_fixed_columns_in_order(staff_client):
-    application = CourseApplicationFactory()
-
-    response = _export_selected(
-        staff_client, "courseapplication", [str(application.pk)]
-    )
-
-    header, _ = _rows(response)
-    assert header == list(APPLICATION_EXPORT_FIELDS)
-
-
-def test_state_column_follows_is_email_verified_and_holds_the_state(
-    staff_client: Client,
-) -> None:
-    application = CourseApplicationFactory(rejected=True)
-
-    response = _export_selected(
-        staff_client, "courseapplication", [str(application.pk)]
-    )
-
-    header, rows = _rows(response)
-    assert header.index("state") == header.index("is_email_verified") + 1
-    assert rows[0][header.index("state")] == "rejected"
-
-
-def test_a_user_held_application_writes_the_users_details(staff_client):
+def test_a_user_held_application_exports_the_fixed_columns_and_the_users_details(
+    staff_client,
+):
     application = CourseApplicationFactory(
-        user=UserFactory(first_name="Ada", last_name="Lovelace")
+        rejected=True, user=UserFactory(first_name="Ada", last_name="Lovelace")
     )
 
-    row = _export_row(staff_client, application)
+    response = _export_selected(
+        staff_client, "courseapplication", [str(application.pk)]
+    )
 
+    header, (values,) = _rows(response)
+    assert header == list(APPLICATION_EXPORT_FIELDS)
+    assert header.index("state") == header.index("is_email_verified") + 1
+    row = dict(zip(header, values, strict=True))
+    assert row["state"] == "rejected"
     assert row["id"] == str(application.pk)
     assert row["applicant_email"] == application.user.email
     assert row["applicant_name"] == "Ada Lovelace"
     assert row["is_email_verified"] == "TRUE"
     assert row["course"] == application.course.title
+    assert row["is_submitted"] == "TRUE"
+    assert row["submitted_time"] == application.submitted_at.isoformat()
 
 
 def test_an_unclaimed_anonymous_application_writes_the_applicants_details(
@@ -155,17 +141,6 @@ def test_a_draft_is_not_submitted_and_has_no_submitted_time(staff_client):
 
     assert row["is_submitted"] == "FALSE"
     assert row["submitted_time"] == ""
-
-
-def test_a_submitted_application_exports_its_submitted_at_as_submitted_time(
-    staff_client: Client,
-) -> None:
-    application = CourseApplicationFactory()
-
-    row = _export_row(staff_client, application)
-
-    assert row["is_submitted"] == "TRUE"
-    assert row["submitted_time"] == application.submitted_at.isoformat()
 
 
 def test_a_completed_sitting_writes_its_completed_time(staff_client):
@@ -479,18 +454,7 @@ def _versioned_choice_application(course, form):
     return application
 
 
-def test_an_answer_on_an_earlier_version_exports_that_versions_option_text(
-    staff_client,
-):
-    course, form = gated_course_with_form()
-    application = _versioned_choice_application(course, form)
-
-    row = _export_row(staff_client, application)
-
-    assert row["How did you find us"] == "Search"
-
-
-def test_the_version_column_follows_its_question_and_holds_the_version_number(
+def test_an_answer_on_an_earlier_version_exports_its_option_text_and_version_number(
     staff_client,
 ):
     course, form = gated_course_with_form()
@@ -502,6 +466,7 @@ def test_the_version_column_follows_its_question_and_holds_the_version_number(
 
     header, rows = _rows(response)
     position = header.index("How did you find us")
+    assert rows[0][position] == "Search"
     assert header[position + 1] == "How did you find us (version)"
     assert rows[0][position + 1] == "1"
 

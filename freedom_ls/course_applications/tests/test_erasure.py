@@ -35,15 +35,7 @@ def test_erasing_an_applicant_whose_application_has_no_sitting(mock_site_context
     assert not CourseApplication.objects.filter(pk=application.pk).exists()
 
 
-def test_erasing_an_applicant_removes_the_sitting(mock_site_context):
-    unverified = unverified_application_with_file()
-
-    erase_anonymous_applicant(unverified.applicant)
-
-    assert not FormProgress.objects.filter(pk=unverified.sitting.pk).exists()
-
-
-def test_erasing_an_applicant_removes_the_answer_file_row_and_stored_object(
+def test_erasing_an_applicant_removes_the_sitting_and_the_answer_file(
     mock_site_context, django_capture_on_commit_callbacks
 ):
     unverified = unverified_application_with_file()
@@ -55,6 +47,7 @@ def test_erasing_an_applicant_removes_the_answer_file_row_and_stored_object(
     with django_capture_on_commit_callbacks(execute=True):
         erase_anonymous_applicant(unverified.applicant)
 
+    assert not FormProgress.objects.filter(pk=unverified.sitting.pk).exists()
     assert not QuestionAnswerFile.objects.filter(pk=answer_file.pk).exists()
     assert not storage.exists(name)
 

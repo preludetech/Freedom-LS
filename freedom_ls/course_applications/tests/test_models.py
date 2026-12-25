@@ -64,6 +64,7 @@ class TestCourseApplicationUniqueConstraint:
         second = CourseApplicationFactory(anonymous=True, course=course)
 
         assert first.pk != second.pk
+        assert CourseApplication.objects.filter(course=course).count() == 2
 
     def test_different_users_can_apply_to_same_course(self, mock_site_context):
         """Different users may each have one application for the same course."""
@@ -87,12 +88,6 @@ class TestCourseApplicationUniqueConstraint:
 @pytest.mark.django_db
 class TestCourseApplicationSitting:
     """The applicant's sitting of the form, and what may delete it."""
-
-    def test_an_application_needs_no_sitting(self, mock_site_context):
-        """A course with no application form still takes applications."""
-        app = CourseApplicationFactory()
-
-        assert app.form_progress is None
 
     def test_a_sitting_with_an_application_cannot_be_deleted(self, mock_site_context):
         """The sitting is the only record of what this applicant was asked, so
@@ -135,13 +130,8 @@ class TestCourseApplicationSitting:
 
 
 @pytest.mark.django_db
-class TestIsSubmitted:
-    """Draft versus submitted is the sitting's completed_time."""
-
-    def test_an_application_with_no_sitting_is_submitted(self, mock_site_context):
-        assert CourseApplicationFactory().is_submitted is True
-
-    def test_an_open_sitting_is_a_draft(self, mock_site_context):
+class TestSubmission:
+    def test_an_open_sitting_is_a_draft_with_no_submitted_time(self, mock_site_context):
         user = UserFactory()
         form = FormFactory(strategy=FormStrategy.UNSCORED)
         app = CourseApplicationFactory(
@@ -149,8 +139,11 @@ class TestIsSubmitted:
         )
 
         assert app.is_submitted is False
+        assert app.submitted_time is None
 
-    def test_a_completed_sitting_is_submitted(self, mock_site_context):
+    def test_a_completed_sitting_is_submitted_when_it_completed(
+        self, mock_site_context
+    ):
         user = UserFactory()
         form = FormFactory(strategy=FormStrategy.UNSCORED)
         app = CourseApplicationFactory(
@@ -160,82 +153,46 @@ class TestIsSubmitted:
         submit_application(app)
 
         assert app.is_submitted is True
-
-
-@pytest.mark.django_db
-class TestSubmittedTime:
-    def test_a_submitted_application_reports_its_submitted_at(
-        self, mock_site_context: Site
-    ) -> None:
-        app = CourseApplicationFactory()
-
-        assert app.submitted_time == app.submitted_at
-
-    def test_an_open_sitting_has_no_submitted_time(self, mock_site_context):
-        user = UserFactory()
-        app = CourseApplicationFactory(
-            user=user, form_progress=FormProgressFactory(user=user)
-        )
-
-        assert app.submitted_time is None
-
-    def test_a_completed_sitting_is_submitted_when_it_completed(
-        self, mock_site_context
-    ):
-        user = UserFactory()
-        app = CourseApplicationFactory(
-            user=user, form_progress=FormProgressFactory(user=user)
-        )
-        app.form_progress.complete()
-        submit_application(app)
-
         assert app.submitted_time == app.submitted_at
         assert app.submitted_time is not None
 
 
 @pytest.mark.django_db
 class TestAnonymousApplications:
-    def test_signed_in_application_is_email_verified(self, mock_site_context):
-        assert CourseApplicationFactory().is_email_verified is True
-
-    def test_anonymous_application_is_not_email_verified(self, mock_site_context):
-        assert CourseApplicationFactory(anonymous=True).is_email_verified is False
-
-    def test_anonymous_application_reports_the_applicants_email(
-        self, mock_site_context
-    ):
-        application = CourseApplicationFactory(anonymous=True)
-
-        assert application.applicant_email == application.anonymous_applicant.email
-
-    def test_signed_in_application_reports_the_users_email(self, mock_site_context):
+    def test_a_signed_in_application_with_no_form_reports_the_user(
+        self, mock_site_context: Site
+    ) -> None:
         application = CourseApplicationFactory()
+        user = application.user
 
-        assert application.applicant_email == application.user.email
+        assert application.is_submitted is True
+        assert application.submitted_time == application.submitted_at
+        assert application.is_email_verified is True
+        assert application.applicant_email == user.email
+        assert (
+            application.applicant_name == f"{user.first_name} {user.last_name}".strip()
+        )
+        assert application.unverified_applicant is None
 
-    def test_anonymous_application_reports_the_applicants_name(self, mock_site_context):
+    def test_an_unclaimed_application_reports_the_anonymous_applicant(
+        self, mock_site_context: Site
+    ) -> None:
         application = CourseApplicationFactory(anonymous=True)
         applicant = application.anonymous_applicant
 
+        assert application.is_email_verified is False
+        assert application.applicant_email == applicant.email
         assert (
             application.applicant_name
             == f"{applicant.first_name} {applicant.last_name}"
         )
-
-    def test_signed_in_application_reports_the_users_name(self, mock_site_context):
-        application = CourseApplicationFactory()
-        user = application.user
-
-        assert (
-            application.applicant_name == f"{user.first_name} {user.last_name}".strip()
+        assert application.unverified_applicant == applicant
+        # The label names the applicant where it would otherwise print `None`
+        # for the missing user.
+        assert str(application) == (
+            f"CourseApplication(anonymous {application.anonymous_applicant_id}, "
+            f"{application.course_id})"
         )
-
-    def test_two_anonymous_applications_for_one_course_coexist(self, mock_site_context):
-        course = CourseFactory()
-        CourseApplicationFactory(course=course, anonymous=True)
-        CourseApplicationFactory(course=course, anonymous=True)
-
-        assert CourseApplication.objects.filter(course=course).count() == 2
 
     def test_deleting_an_applicant_removes_its_application(self, mock_site_context):
         application = CourseApplicationFactory(anonymous=True)
@@ -250,19 +207,6 @@ def test_an_anonymous_applicants_label_leaves_out_the_address(mock_site_context)
     applicant = AnonymousApplicantFactory(email="secret@example.com")
 
     assert "secret@example.com" not in str(applicant)
-
-
-@pytest.mark.django_db
-def test_an_unclaimed_applications_label_names_the_applicant_not_none(
-    mock_site_context,
-):
-    """An unclaimed application's label printed `None` where the user belongs."""
-    application = CourseApplicationFactory(anonymous=True)
-
-    assert str(application) == (
-        f"CourseApplication(anonymous {application.anonymous_applicant_id}, "
-        f"{application.course_id})"
-    )
 
 
 @pytest.mark.django_db
@@ -289,28 +233,10 @@ def test_a_claim_link_older_than_the_max_age_is_not_live(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_an_unclaimed_applications_unverified_applicant_is_its_applicant(
-    mock_site_context,
-):
-    application = CourseApplicationFactory(anonymous=True)
-
-    assert application.unverified_applicant == application.anonymous_applicant
-
-
-@pytest.mark.django_db
 def test_a_claimed_application_has_no_unverified_applicant(mock_site_context):
     application = CourseApplicationFactory(anonymous=True)
     application.user = UserFactory()
     application.save(update_fields=["user"])
-
-    assert application.unverified_applicant is None
-
-
-@pytest.mark.django_db
-def test_a_signed_in_applicants_application_has_no_unverified_applicant(
-    mock_site_context,
-):
-    application = CourseApplicationFactory()
 
     assert application.unverified_applicant is None
 
@@ -333,11 +259,6 @@ class TestStateProperties:
         application = CourseApplicationFactory(withdrawn=True)
 
         assert application.is_submitted is True
-
-    def test_submitted_time_is_submitted_at(self, mock_site_context: Site) -> None:
-        application = CourseApplicationFactory()
-
-        assert application.submitted_time == application.submitted_at
 
     @pytest.mark.parametrize(
         ("state", "expected"),
