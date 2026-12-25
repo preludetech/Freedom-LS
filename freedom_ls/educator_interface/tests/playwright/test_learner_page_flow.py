@@ -331,7 +331,7 @@ def _check_the_learner_course_page_with_a_quiz_open(page: Page, url: str) -> Non
             expect(attempt).to_be_visible()
             assert_canvas_holds_only_boxes(page)
             assert_no_horizontal_overflow(page)
-            # The same table id is the panel's own, apart from the deadline panels.
+            # The deadline panels name the form too, so look only in the answers table.
             page.locator("#learner_course_form_answers-table").get_by_role(
                 "link", name="Intake form"
             ).locator("visible=true").click()
