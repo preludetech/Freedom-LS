@@ -1,10 +1,12 @@
 """The actions of the public profile section, each saving part of the signed-in
 user's own profile."""
 
+import copy
 from typing import cast
 
 from panel_framework.actions import (
     INLINE_FORM_TEMPLATE,
+    REFRESH_SUBMIT_NAME,
     EditAction,
     FormPanelAction,
     PostOnClickAction,
@@ -16,7 +18,7 @@ from panel_framework.events import build_hx_trigger
 
 from django import forms
 from django.contrib import messages
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, QueryDict
 from django.urls import reverse
 
 from freedom_ls.base.analytics_events import visitor_country
@@ -32,7 +34,7 @@ from freedom_ls.public_profiles.forms import (
     handle_unavailable_error,
 )
 from freedom_ls.public_profiles.handles import suggest_handle
-from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.models import City, PublicProfile
 from freedom_ls.public_profiles.publishing import (
     HandleTakenError,
     change_handle,
@@ -103,12 +105,28 @@ def _guessed_country(request: HttpRequest) -> str:
     return browser_country(accept_language, countries) or ""
 
 
+def _without_foreign_city[Query: QueryDict](query: Query) -> Query:
+    """The query without its city, when that city is not in its country."""
+    city = query.get("city", "")
+    if not city or (
+        city.isdecimal()
+        and City.objects.filter(pk=city, country_code=query.get("country", "")).exists()
+    ):
+        return query
+    # A mutable copy, typed as what it stands in for.
+    kept = copy.copy(query)
+    del kept["city"]
+    return kept
+
+
 class EditPlaceAction(EditAction):
     """The Place dialog. It suggests a country to a profile that has none, and
     nothing is stored until the learner saves."""
 
     action_name = "edit_place"
     capability = CHANGE_OWN_PUBLIC_PROFILE
+    refresh_on_change = ("country",)
+    after_fields_template = "public_profiles/partials/city_credit.html"
 
     def __init__(self, profile: PublicProfile) -> None:
         super().__init__(
@@ -123,6 +141,17 @@ class EditPlaceAction(EditAction):
         if not _profile_of(ctx).country:
             kwargs["initial"] = {"country": _guessed_country(ctx.request)}
         return kwargs
+
+    def get_form(self, ctx: PanelContext) -> forms.BaseForm:
+        # A refresh binds the dialog to what was typed only while all of it is
+        # valid, so a city left over from another country would throw away every
+        # value. A save keeps the city, and the form refuses it.
+        request = ctx.request
+        if request.method != "POST":
+            request.GET = _without_foreign_city(request.GET)
+        elif REFRESH_SUBMIT_NAME in request.POST:
+            request.POST = _without_foreign_city(request.POST)
+        return super().get_form(ctx)
 
 
 def _profile_of(ctx: PanelContext) -> PublicProfile:

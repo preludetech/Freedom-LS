@@ -2,6 +2,7 @@
 
 import lxml.html
 import pytest
+from panel_framework.actions import REFRESH_SUBMIT_NAME
 
 from django.contrib import messages
 from django.test import Client
@@ -9,6 +10,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.models import User
 from freedom_ls.public_profiles.factories import (
+    CityFactory,
     ProfileHandleFactory,
     SitePublicProfileConfigFactory,
 )
@@ -445,3 +447,88 @@ def test_a_country_that_is_not_on_offer_is_refused(signed_in):
 
     assert response.status_code == 422
     assert PublicProfile.objects.get(user=user).country == ""
+
+
+def _search_cities(client: Client, **query: str) -> lxml.html.HtmlElement:
+    response = client.get(_edit_place_url(), {"city__search": "Spring", **query})
+    assert response.status_code == 200
+    return lxml.html.fromstring(response.content)
+
+
+def _option_values(options: lxml.html.HtmlElement) -> list[str]:
+    return [str(value) for value in options.xpath(".//*[@role='option']/@data-value")]
+
+
+def test_a_city_search_finds_only_cities_of_the_chosen_country(signed_in):
+    client, _ = signed_in
+    here = CityFactory(name="Springs", country_code="ZA")
+    CityFactory(name="Springfield", country_code="US")
+
+    found = _option_values(_search_cities(client, country="ZA"))
+
+    assert found == [str(here.pk)]
+
+
+def test_a_city_search_with_no_country_chosen_finds_nothing(signed_in):
+    client, _ = signed_in
+    CityFactory(name="Springs", country_code="ZA")
+
+    options = _search_cities(client, country="")
+
+    assert _option_values(options) == []
+    assert "Choose a country first." in options.text_content()
+
+
+def test_changing_the_country_clears_the_city_and_keeps_the_other_values(signed_in):
+    client, user = signed_in
+    city = CityFactory(country_code="ZA")
+    PublicProfile.objects.filter(user=user).update(country="ZA", city=city)
+
+    response = client.get(
+        _edit_place_url(),
+        {"country": "NA", "city": str(city.pk), "willing_to_move": "on"},
+        headers={**HTMX, "HX-Trigger-Name": "country"},
+    )
+
+    dialog = _dialog(response.content)
+    assert dialog.xpath(".//select[@name='country']/option[@selected]/@value") == ["NA"]
+    assert _value(dialog, "city") == ""
+    assert dialog.xpath(".//input[@name='willing_to_move']/@checked")
+
+
+def test_the_refresh_button_clears_a_city_of_another_country(signed_in):
+    client, _ = signed_in
+    city = CityFactory(country_code="ZA")
+
+    response = client.post(
+        _edit_place_url(),
+        {"country": "NA", "city": str(city.pk), REFRESH_SUBMIT_NAME: ""},
+        headers=HTMX,
+    )
+
+    dialog = _dialog(response.content)
+    assert _value(dialog, "city") == ""
+
+
+def test_saving_a_city_of_another_country_is_refused(signed_in):
+    client, user = signed_in
+    city = CityFactory(country_code="ZA")
+
+    response = client.post(
+        _edit_place_url(), {"country": "NA", "city": str(city.pk)}, headers=HTMX
+    )
+
+    assert response.status_code == 422
+    assert PublicProfile.objects.get(user=user).city is None
+
+
+def test_saving_a_city_stores_it(signed_in):
+    client, user = signed_in
+    city = CityFactory(country_code="ZA")
+
+    response = client.post(
+        _edit_place_url(), {"country": "ZA", "city": str(city.pk)}, headers=HTMX
+    )
+
+    assert response.status_code == 204
+    assert PublicProfile.objects.get(user=user).city == city

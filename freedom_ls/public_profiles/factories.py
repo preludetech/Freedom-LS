@@ -6,6 +6,7 @@ import factory
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.public_profiles.models import (
+    City,
     ProfileHandle,
     PublicProfile,
     PublicProfileConsent,
@@ -18,6 +19,18 @@ from freedom_ls.site_aware_models.factories import SiteAwareFactory
 class SitePublicProfileConfigFactory(SiteAwareFactory):
     class Meta:
         model = SitePublicProfileConfig
+
+
+class CityFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = City
+
+    geonames_id = factory.Sequence(lambda n: n + 1)
+    name = factory.Faker("city")
+    ascii_name = factory.SelfAttribute("name")
+    region = factory.Faker("state")
+    country_code = "ZA"
+    population = 1000
 
 
 class PublicProfileFactory(SiteAwareFactory):

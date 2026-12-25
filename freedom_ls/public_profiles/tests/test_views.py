@@ -16,6 +16,7 @@ from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.public_profiles.countries import country_name
 from freedom_ls.public_profiles.factories import (
+    CityFactory,
     ProfileHandleFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
@@ -240,6 +241,24 @@ def test_a_country_shows_alone_when_the_owner_is_not_willing_to_move(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("region", "expected"),
+    [("Eastern Cape", "Graaff-Reinet, Eastern Cape"), ("", "Graaff-Reinet")],
+)
+def test_the_place_line_names_the_city_its_region_and_the_country(
+    mock_site_context, client, region, expected
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    city = CityFactory(name="Graaff-Reinet", region=region, country_code="ZA")
+    handle = _public_handle(country="ZA", city=city)
+
+    page = html.fromstring(client.get(_url(handle.handle)).content)
+
+    line = _by_testid(page, "public-profile-place-line")
+    assert line.text_content().strip() == f"{expected}, {country_name('ZA')}"
+
+
+@pytest.mark.django_db
 def test_willing_to_move_shows_without_a_country(mock_site_context, client):
     SitePublicProfileConfigFactory(enabled=True)
     handle = _public_handle(willing_to_move=True)
@@ -247,7 +266,7 @@ def test_willing_to_move_shows_without_a_country(mock_site_context, client):
     page = html.fromstring(client.get(_url(handle.handle)).content)
 
     assert _by_testid(page, "public-profile-willing-to-move") is not None
-    assert _by_testid(page, "public-profile-country") is None
+    assert _by_testid(page, "public-profile-place-line") is None
 
 
 @pytest.mark.django_db
@@ -267,7 +286,7 @@ def test_the_blurb_and_the_place_stay_out_of_the_link_preview_tags(
             ".//meta[@name='description' or starts-with(@property, 'og:')]"
         )
     )
-    assert _by_testid(page, "public-profile-country") is not None
+    assert _by_testid(page, "public-profile-place-line") is not None
     assert "private-blurb-words" not in previewed
     assert country_name("ZA") not in previewed
 

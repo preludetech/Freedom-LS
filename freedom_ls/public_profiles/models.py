@@ -38,6 +38,36 @@ class SitePublicProfileConfig(SiteAwareModel, TimestampedModel):
         return f"{self.site.domain}: {self.display_name}"
 
 
+class City(models.Model):
+    """A town or city from GeoNames. Reference data that every site shares, so it
+    is not site-aware."""
+
+    geonames_id = models.PositiveIntegerField(primary_key=True)
+    name = models.CharField(max_length=200)
+    ascii_name = models.CharField(max_length=200)
+    #: The province or state. GeoNames has none for some cities.
+    region = models.CharField(max_length=200, blank=True)
+    country_code = models.CharField(max_length=2)
+    population = models.PositiveIntegerField()
+
+    class Meta:
+        verbose_name_plural = "cities"
+        indexes = [
+            models.Index(
+                fields=["country_code", "-population"],
+                name="city_country_population_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.label
+
+    @property
+    def label(self) -> str:
+        """The name and region, which tells towns of the same name apart."""
+        return ", ".join(part for part in (self.name, self.region) if part)
+
+
 class PublicProfileQuerySet(models.QuerySet["PublicProfile"]):
     def public(self) -> PublicProfileQuerySet:
         """Profiles anyone may open."""
@@ -68,6 +98,14 @@ class PublicProfile(SiteAwareModel, TimestampedModel):
     open_to_work = models.BooleanField(default=False)
     #: A two-letter code from the bundled country list.
     country = models.CharField(max_length=2, blank=True)
+    #: A city of `country`.
+    city = models.ForeignKey(
+        City,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="public_profiles",
+    )
     willing_to_move = models.BooleanField(default=False)
     linkedin_url = models.URLField(max_length=500, blank=True)
     github_url = models.URLField(max_length=500, blank=True)

@@ -1,15 +1,23 @@
 """The forms of the public profile section."""
 
+import functools
 import hashlib
+from collections.abc import Mapping
+from typing import cast
+
+from panel_framework.forms import SearchChoiceField
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import models
 from django.utils import timezone
+from django.utils.datastructures import MultiValueDict
 
+from freedom_ls.public_profiles.cities import search_cities
 from freedom_ls.public_profiles.countries import country_choices
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
-from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
+from freedom_ls.public_profiles.models import City, PublicProfile, WorkExperience
 from freedom_ls.public_profiles.month_year import MonthYearField
 from freedom_ls.public_profiles.social_links import SOCIAL_LINKS, SocialUrlField
 
@@ -31,11 +39,50 @@ class PlaceForm(forms.ModelForm):
     country = forms.ChoiceField(
         label="Country", choices=_country_options, required=False
     )
+    city = SearchChoiceField(
+        City.objects.all(),
+        label="City",
+        search=search_cities,
+        search_with=("country",),
+        required=False,
+        help_text="If your town is not listed, choose the nearest one.",
+    )
 
     class Meta:
         model = PublicProfile
-        fields = ["country", "willing_to_move"]
+        fields = ["country", "city", "willing_to_move"]
         labels = {"willing_to_move": "Willing to move"}
+
+    def __init__(
+        self,
+        data: Mapping[str, object] | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+        *,
+        instance: PublicProfile | None = None,
+        initial: dict[str, object] | None = None,
+    ) -> None:
+        super().__init__(data, files, instance=instance, initial=initial)
+        city = cast(SearchChoiceField, self.fields["city"])
+        # None when the query a search sends does not name the field.
+        country = self["country"].value() or ""
+        # Only the search is narrowed. The field keeps every city, so a city from
+        # another country is shown back by name beside its error.
+        city.search = functools.partial(search_cities, country=country)
+        if not country:
+            city.no_results_message = "Choose a country first."
+
+    def clean(self) -> dict[str, object]:
+        cleaned = super().clean() or {}
+        city = cleaned.get("city")
+        if city and "country" in cleaned and city.country_code != cleaned["country"]:
+            self.add_error(
+                "city",
+                ValidationError(
+                    "Choose a town in the selected country.",
+                    code="city_not_in_country",
+                ),
+            )
+        return cleaned
 
 
 class WorkExperienceForm(forms.ModelForm):

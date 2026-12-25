@@ -2,7 +2,9 @@
   "source": "GeoNames",
   "url": "https://download.geonames.org/export/dump/",
   "files": [
-    "countryInfo.txt"
+    "countryInfo.txt",
+    "admin1CodesASCII.txt",
+    "cities500.txt"
   ],
   "date": "2026-12-25",
   "licence": "CC BY 4.0",

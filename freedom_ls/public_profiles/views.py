@@ -15,6 +15,12 @@ from freedom_ls.public_profiles.panels.config import PublicProfileConfig
 from freedom_ls.public_profiles.social_links import filled_links
 
 
+def _place_line(profile: PublicProfile) -> str:
+    """City, region and country, leaving out what is not there."""
+    city = profile.city.label if profile.city else ""
+    return ", ".join(part for part in (city, country_name(profile.country)) if part)
+
+
 def _render_profile(
     request: HttpRequest, profile: PublicProfile, **preview_context: str
 ) -> HttpResponse:
@@ -24,7 +30,7 @@ def _render_profile(
         {
             "profile": profile,
             "display_name": site_config.display_name(profile.site),
-            "place": country_name(profile.country),
+            "place": _place_line(profile),
             "work_experience": profile.work_experience.in_order(),
             "links": filled_links(profile),
             **preview_context,
@@ -38,7 +44,7 @@ def public_profile(request: HttpRequest, handle: str) -> HttpResponse:
     profile = (
         PublicProfile.objects.public()
         .filter(handles__handle=handle.lower(), handles__is_current=True)
-        .select_related("user", "site")
+        .select_related("user", "site", "city")
         .first()
     )
     if profile is None:

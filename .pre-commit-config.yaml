@@ -18,7 +18,8 @@ repos:
       - id: check-added-large-files
         args: ['--maxkb=1024']
         # pytest-split's duration table holds one entry per test, so it outgrows the limit.
-        exclude: '^\.test_durations$'
+        # The city list is generated from GeoNames and ships with the app.
+        exclude: '^(\.test_durations|freedom_ls/public_profiles/data/cities\.tsv\.gz)$'
       - id: check-ast
       - id: debug-statements
       - id: detect-private-key

@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.models import User
 from freedom_ls.public_profiles.factories import (
+    CityFactory,
     ProfileHandleFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
@@ -275,3 +276,14 @@ def test_another_learners_work_experience_entry_is_not_found(
     theirs.refresh_from_db()
     assert theirs.job_title == "Theirs"
     assert _listed(_experience_panel(client)) == []
+
+
+def test_the_place_panel_names_the_city(signed_in, client):
+    city = CityFactory(name="Graaff-Reinet", region="Eastern Cape")
+    profile = _profile(signed_in, is_on=False)
+    PublicProfile.objects.filter(pk=profile.pk).update(country="ZA", city=city)
+
+    page = lxml.html.fromstring(client.get(section_url()).content)
+
+    (panel,) = page.xpath("//section[@data-panel='place']")
+    assert city.label in panel.text_content()

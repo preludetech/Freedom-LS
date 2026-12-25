@@ -4,7 +4,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from freedom_ls.public_profiles.forms import WorkExperienceForm
+from freedom_ls.public_profiles.factories import CityFactory, PublicProfileFactory
+from freedom_ls.public_profiles.forms import PlaceForm, WorkExperienceForm
 
 END_BEFORE_START = "end_before_start"
 
@@ -105,3 +106,30 @@ def test_years_run_from_this_one_back_seventy():
     years = [value for value, _ in widget.choices if value != ""]
 
     assert years == list(range(2026, 1955, -1))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("country", ["NA", ""])
+def test_a_city_outside_the_chosen_country_is_refused(mock_site_context, country):
+    city = CityFactory(country_code="ZA")
+
+    form = PlaceForm(
+        {"country": country, "city": str(city.pk)}, instance=PublicProfileFactory()
+    )
+
+    assert not form.is_valid()
+    assert [error.code for error in form.errors.as_data()["city"]] == [
+        "city_not_in_country"
+    ]
+
+
+@pytest.mark.django_db
+def test_a_city_of_the_chosen_country_is_accepted(mock_site_context):
+    city = CityFactory(country_code="ZA")
+
+    form = PlaceForm(
+        {"country": "ZA", "city": str(city.pk)}, instance=PublicProfileFactory()
+    )
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["city"] == city

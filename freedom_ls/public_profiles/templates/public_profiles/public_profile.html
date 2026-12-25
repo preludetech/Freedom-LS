@@ -33,7 +33,7 @@ nothing else the person wrote or uploaded.
             {% endif %}
             {% if place or profile.willing_to_move %}
                 <div class="wrap-break-word" data-testid="public-profile-place">
-                    {% if place %}<span data-testid="public-profile-country">{{ place }}</span>{% endif %}
+                    {% if place %}<span data-testid="public-profile-place-line">{{ place }}</span>{% endif %}
                     {% if place and profile.willing_to_move %}<span aria-hidden="true">&middot;</span>{% endif %}
                     {% if profile.willing_to_move %}
                         <span data-testid="public-profile-willing-to-move">Willing to move</span>

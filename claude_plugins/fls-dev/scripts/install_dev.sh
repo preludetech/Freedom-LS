@@ -21,3 +21,8 @@ fi
 # Apply migrations. `--no-sync`: the rebuild has just synced, and a second sync would
 # replace a linked package worktree with the locked copy.
 uv run --no-sync manage.py migrate
+
+# Load the city list, where the project installs the app that holds it.
+if uv run --no-sync manage.py help load_cities >/dev/null 2>&1; then
+    uv run --no-sync manage.py load_cities
+fi
