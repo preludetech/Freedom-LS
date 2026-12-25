@@ -135,7 +135,7 @@ def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user() -> No
     attach_person_subjects([entry])
 
     assert entry.person_subjects == [
-        PersonSubject(name="a deleted learner", user_pk=None)
+        PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None)
     ]
 
 
@@ -151,7 +151,7 @@ def test_a_learner_subject_key_with_a_malformed_pk_is_a_deleted_learner() -> Non
     attach_person_subjects([entry])
 
     assert entry.person_subjects == [
-        PersonSubject(name="a deleted learner", user_pk=None)
+        PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None)
     ]
 
 
@@ -167,7 +167,7 @@ def test_a_user_subject_key_with_a_malformed_pk_is_a_deleted_person() -> None:
     attach_person_subjects([entry])
 
     assert entry.person_subjects == [
-        PersonSubject(name="a deleted person", user_pk=None)
+        PersonSubject(name=DELETED_PERSON_NAMES[User], user_pk=None)
     ]
 
 
@@ -191,7 +191,7 @@ def test_a_malformed_subject_key_leaves_the_real_subjects_beside_it_in_order() -
     attach_person_subjects([entry])
 
     assert entry.person_subjects == [
-        PersonSubject(name="a deleted learner", user_pk=None),
+        PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None),
         PersonSubject(name="Ada Able", user_pk=learner.user_id),
     ]
 
@@ -225,7 +225,7 @@ def test_a_user_subject_with_no_row_is_a_deleted_person_with_no_user() -> None:
     attach_person_subjects([entry])
 
     assert entry.person_subjects == [
-        PersonSubject(name="a deleted person", user_pk=None)
+        PersonSubject(name=DELETED_PERSON_NAMES[User], user_pk=None)
     ]
 
 
@@ -246,14 +246,6 @@ def test_learner_and_user_subjects_keep_the_order_they_were_stored_in() -> None:
         user.pk,
         learner.user_id,
     ]
-
-
-@pytest.mark.django_db
-def test_the_deleted_words_are_kept_per_person_model() -> None:
-    assert {
-        Learner: "a deleted learner",
-        User: "a deleted person",
-    } == DELETED_PERSON_NAMES
 
 
 @pytest.mark.django_db

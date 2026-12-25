@@ -43,7 +43,7 @@
                     <p id="import-file-limits" class="mt-2 text-center font-mono text-xs text-muted">.csv &middot; up to {{ max_rows }} rows &middot; {{ max_file_size }}</p>
                 </div>
                 {% if cohort %}
-                    <p class="text-sm">Every learner in the file is added to <strong>{{ cohort.name }}</strong>. The <code>cohort</code> column is ignored.</p>
+                    <p class="text-sm" data-testid="import-cohort-note">Every learner in the file is added to <strong>{{ cohort.name }}</strong>. The <code>cohort</code> column is ignored.</p>
                 {% endif %}
                 <c-panel-button-footer variant="primary" type="submit" class="w-full sm:w-auto">Upload and preview</c-panel-button-footer>
             </form>
@@ -57,7 +57,7 @@
                 <c-panel-table caption="File format" cards="true" data-format-table="true">
                     <c-slot name="head"><tr><th scope="col">Column</th><th scope="col">Required</th><th scope="col">Format</th></tr></c-slot>
                     {% for row in format_rows %}
-                        <tr>
+                        <tr data-required="{% if row.requirement == "Required" %}true{% else %}false{% endif %}">
                             <td class="align-top break-words"><code>{{ row.name }}</code></td>
                             <td class="align-top {% if row.requirement == "Required" %}font-semibold{% else %}text-muted{% endif %}">{{ row.requirement }}</td>
                             <td class="align-top">

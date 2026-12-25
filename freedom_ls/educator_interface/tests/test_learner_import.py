@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import cast
 
 import pytest
@@ -16,6 +17,9 @@ from freedom_ls.base.csv_import import CsvImportError
 from freedom_ls.educator_interface import learner_import as learner_import_module
 from freedom_ls.educator_interface.learner_import import (
     COHORT_UNAVAILABLE_REASON,
+    EMPTY_EMAIL_REASON,
+    INVALID_EMAIL_REASON,
+    NAME_MAX_LENGTH,
     PERMISSION_LOST_MESSAGE,
     commit_rows,
     create_learner_import,
@@ -105,7 +109,7 @@ def test_a_mixed_file_is_labelled_row_by_row(
         (3, ImportLabel.ALREADY_MEMBER),
     ]
     assert rows[3].preview_label == ImportLabel.ERROR
-    assert rows[3].preview_reason == "This isn't a valid email address."
+    assert rows[3].preview_reason == INVALID_EMAIL_REASON
     assert learner_import.status == ImportStatus.PREVIEWED
     assert learner_import.row_count == 4
 
@@ -118,10 +122,8 @@ def test_a_repeated_email_is_an_error_naming_the_first_line(
     learner_import = create_learner_import(admin, organisation, None, upload)
 
     last = LearnerImportRow.objects.get(learner_import=learner_import, line_number=5)
-    assert (last.preview_label, last.preview_reason) == (
-        ImportLabel.ERROR,
-        "Same email as line 2.",
-    )
+    assert last.preview_label == ImportLabel.ERROR
+    assert re.findall(r"\d+", last.preview_reason) == ["2"]
 
 
 def test_a_blank_email_and_an_over_long_name_are_errors(
@@ -137,10 +139,10 @@ def test_a_blank_email_and_an_over_long_name_are_errors(
             learner_import=learner_import
         ).order_by("line_number")
     ]
-    assert reasons == [
-        "Email is empty.",
-        "The first_name column is longer than 150 characters.",
-    ]
+    empty_email, long_name = reasons
+    assert empty_email == EMPTY_EMAIL_REASON
+    assert "first_name" in long_name
+    assert str(NAME_MAX_LENGTH) in long_name
 
 
 def test_a_cohort_cell_matches_only_cohorts_the_user_can_add_to(
@@ -165,9 +167,8 @@ def test_a_cohort_cell_matches_only_cohorts_the_user_can_add_to(
         )
     )
     assert rows[0].preview_label == ImportLabel.NEW_ACCOUNT
-    assert rows[1].preview_reason == (
-        "No active cohort called 'Theirs' that you can add learners to."
-    )
+    assert rows[1].preview_label == ImportLabel.ERROR
+    assert "'Theirs'" in rows[1].preview_reason
     assert rows[2].preview_label == ImportLabel.ERROR
 
 
@@ -198,9 +199,7 @@ def test_a_cohort_cell_matches_the_exact_name_before_a_case_insensitive_one(
         ImportLabel.ERROR,
         ImportLabel.NEW_ACCOUNT,
     ]
-    assert rows[2].final_reason == (
-        "'GROUP A' matches more than one cohort. Use its exact name."
-    )
+    assert "'GROUP A'" in rows[2].final_reason
     assert [m.learner.user.email for m in upper.cohortmembership_set.all()] == [
         "a@example.com"
     ]

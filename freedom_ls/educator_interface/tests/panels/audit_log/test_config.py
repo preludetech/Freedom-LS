@@ -100,12 +100,12 @@ def test_a_cohort_admin_gets_a_404_on_the_audit_log_and_no_menu_entry(
     nested = client.get(_interface_url(organisation.slug, "audit-log/anything"))
 
     (nav,) = page.cssselect("#sidebar-nav")
-    labels = [a.text_content().strip() for a in nav.cssselect("a")]
-    assert ("Audit log" in labels, response.status_code, nested.status_code) == (
-        False,
-        404,
-        404,
-    )
+    hrefs = [a.get("href") for a in nav.cssselect("a")]
+    assert (
+        _interface_url(organisation.slug, "audit-log") in hrefs,
+        response.status_code,
+        nested.status_code,
+    ) == (False, 404, 404)
 
 
 @pytest.mark.django_db
@@ -115,11 +115,10 @@ def test_the_audit_log_toolbar_offers_the_csv_export(staff_client: Client):
 
     document = _audit_log_document(staff_client, organisation)
 
-    links = [
-        a for a in document.cssselect("a") if a.text_content().strip() == "Export CSV"
-    ]
-    assert links
-    assert all("audit_log-export=csv" in a.get("href") for a in links)
+    assert document.cssselect("#main-content a[href*='audit_log-export=csv']")
+    # An admin who may read the log is also given its menu entry.
+    hrefs = [a.get("href") for a in document.cssselect("#sidebar-nav a")]
+    assert _interface_url(organisation.slug, "audit-log") in hrefs
 
 
 @pytest.mark.django_db

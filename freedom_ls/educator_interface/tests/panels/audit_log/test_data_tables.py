@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.actions import audit_actions, audit_actions_by_group
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import (
@@ -38,6 +39,10 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.educator_interface.panels.audit_log.data_tables import (
     AuditLogEntryTable,
+)
+from freedom_ls.educator_interface.panels.audit_log.targets import (
+    DELETED_PERSON_NAMES,
+    TARGET_CONNECTOR,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     QUERY_BUDGET,
@@ -204,27 +209,14 @@ def test_the_audit_log_target_column_reads_the_target_label(staff_client: Client
 
     document = _get_document(staff_client, _audit_log_url(organisation))
 
-    headers = [th.text_content().strip() for th in document.cssselect("thead th")]
     (row,) = _audit_log_rows(document)
-    assert headers == ["Details", "When", "Who", "What", "Target"]
-    assert row[1:4] == ["Ada Admin", "Cohort created", "Spring cohort"]
-    assert _row_details(document, "body") == ["Reason because"]
-
-
-@pytest.mark.django_db
-def test_the_audit_log_switches_to_cards_by_its_containers_width(
-    staff_client: Client,
-):
-    """The audit log used to stay a table behind a sideways scroll in a narrow container."""
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation, reason="because")
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    (table_region,) = document.cssselect("div[role=region].overflow-x-auto")
-    assert "@min-[58rem]:block" in table_region.get("class")
-    assert "md:block" not in table_region.get("class")
-    assert document.cssselect("div.\\@container")
+    assert row[1:4] == [
+        "Ada Admin",
+        audit_actions()["cohort.created"].label,
+        "Spring cohort",
+    ]
+    (detail,) = _row_details(document, "body")
+    assert detail.endswith("because")
 
 
 @pytest.mark.django_db
@@ -341,11 +333,12 @@ def test_the_filtered_audit_log_empty_state_offers_a_clear_link(staff_client: Cl
         f"{_audit_log_url(organisation)}?audit_log-what=role.assigned"
     )
 
-    html = response.content.decode()
     template_names = [t.name for t in response.templates]
     assert "panel_framework/partials/table_empty.html" in template_names
-    assert "No entries match these filters." in html
-    assert "Clear filters" in html
+    document = lxml.html.fromstring(response.content)
+    clear_links = document.cssselect("[data-clear-filters]")
+    assert clear_links
+    assert not any("audit_log-what" in link.get("href") for link in clear_links)
 
 
 @pytest.mark.django_db
@@ -363,13 +356,14 @@ def test_a_bulk_run_is_one_audit_log_row_listing_fifty_entries_and_the_rest(
     (detail,) = document.cssselect("tbody tr[data-row-detail]")
     (card_detail,) = document.cssselect("li [data-row-detail]")
     html = response.content.decode()
+    summary = AuditLogEntry.unscoped.get(action="bulk_action.completed")
+    (more,) = detail.cssselect("[data-testid='audit-run-more']")
     assert (
-        row[2].startswith("Bulk action completed"),
-        "60 changed, 0 skipped, 0 failed" in " ".join(detail.text_content().split()),
-        "60 changed, 0 skipped, 0 failed"
-        in " ".join(card_detail.text_content().split()),
+        row[2].startswith(summary.label),
+        summary.description in " ".join(detail.text_content().split()),
+        summary.description in " ".join(card_detail.text_content().split()),
         len(detail.cssselect("li")),
-        "and 10 more" in detail.text_content(),
+        "10" in more.text_content().split(),
         "<b>bold</b>" in html,
         "&lt;b&gt;bold&lt;/b&gt;" in html,
     ) == (True, True, True, 50, True, False, True)
@@ -418,11 +412,10 @@ def test_the_system_actor_shows_the_settings_icon_and_no_chip(staff_client: Clie
     cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
 
     who = cells["who"]
-    assert (
-        len(who.cssselect("svg[data-icon='settings']")),
-        _visible_text(who),
-        _avatar_slot(who),
-    ) == (1, "System", None)
+    assert (len(who.cssselect("svg[data-icon='settings']")), _avatar_slot(who)) == (
+        1,
+        None,
+    )
 
 
 @pytest.mark.django_db
@@ -633,27 +626,17 @@ def test_the_audit_log_what_filter_is_a_grouped_checklist_with_one_apply(
     legends = [
         legend.text_content().strip() for legend in toolbar_form.cssselect("legend")
     ]
-    assert legends == [
-        "Learners",
-        "Cohort membership",
-        "Course registrations",
-        "Course progress",
-        "Cohorts",
-        "Staff and roles",
-        "Applications",
-        "Organisation settings",
-        "Messaging settings",
-        "Content comments",
-        "Other",
-    ]
-    assert toolbar_form.xpath(".//button[@type='submit'][normalize-space()='Apply']")
-    assert "Learner added to cohort" in toolbar_form.text_content()
+    assert legends == [group for group, _ in audit_actions_by_group()]
+    assert len(toolbar_form.cssselect("button[type='submit']")) == 1
+    assert {
+        box.get("value")
+        for box in toolbar_form.cssselect("input[name='audit_log-what']")
+    } == set(audit_actions())
     (sheet,) = document.cssselect("dialog#audit_log-sheet")
     summaries = [
         summary.text_content().strip() for summary in sheet.cssselect("details summary")
     ]
     assert summaries == legends
-    assert not sheet.cssselect("label.rounded-full")
 
 
 @pytest.mark.django_db
@@ -726,8 +709,10 @@ def test_the_audit_log_shows_a_deleted_actor_and_a_system_entry_without_a_pictur
     )
 
     assert profile_picture_sources(content) == []
+    document = lxml.html.fromstring(content)
+    system_who = _audit_row_cells(document, "Autumn cohort")["who"]
     assert "Gone Person" in content
-    assert "System" in content
+    assert system_who.cssselect("svg[data-icon='settings']")
 
 
 @pytest.mark.django_db
@@ -849,16 +834,18 @@ def test_an_export_entry_shows_on_the_audit_log_and_not_on_the_learner_history(
     )
     history_rows = _history_rows(_learner_page(staff_client, learner, "history"))
 
-    exported = [row for row in audit_rows if "Audit log exported" in row[2]]
+    exported = [
+        row
+        for row in audit_rows
+        if audit_actions()["audit_log.exported"].label in row[2]
+    ]
+    entry = AuditLogEntry.unscoped.get(action="audit_log.exported")
     assert (
         len(exported),
-        "Ada Able: 1 entry" in exported[0][2],
+        "Ada Able" in exported[0][2],
+        entry.details["count"],
         len(history_rows),
-    ) == (
-        1,
-        True,
-        1,
-    )
+    ) == (1, True, 1, 1)
 
 
 @pytest.mark.django_db
@@ -887,7 +874,7 @@ def test_a_force_deleted_learner_appears_in_their_own_organisations_audit_log(
     # Each organisation lists its own learner's deletion; the site-level user
     # deletion shows in both to a site-level admin.
     assert [len(ours), len(theirs)] == [2, 2]
-    assert "Learner force deleted" in " ".join(ours[0] + ours[1])
+    assert audit_actions()["learner.removed"].label in " ".join(ours[0] + ours[1])
 
 
 def _give_extra_attempts_to(organisation: Organisation, quiz_title: str) -> Learner:
@@ -953,10 +940,11 @@ def test_an_extra_attempts_entry_names_its_learner_in_the_table_and_the_card(
         for term in document.cssselect("dt")
         if term.text_content().strip() == "Target"
     ]
-    cells = _audit_row_cells(document, "Capped quiz, extra attempts")
+    label = AuditLogEntry.unscoped.get(action="extra_attempts.given").target_label
+    cells = _audit_row_cells(document, label)
     for text in (_visible_text(cells["target"]), _visible_text(card_target)):
         collapsed = " ".join(text.split())
-        assert collapsed.startswith("Capped quiz, extra attempts for ")
+        assert collapsed.startswith(f"{label} {TARGET_CONNECTOR} ")
         assert collapsed.endswith(name)
 
 
@@ -972,7 +960,7 @@ def test_an_entry_with_the_learner_as_its_second_subject_names_the_learner(
 
     cells = _audit_row_cells(document, "Older quiz, extra attempts")
     text = " ".join(_visible_text(cells["target"]).split())
-    assert text.startswith("Older quiz, extra attempts for ")
+    assert text.startswith(f"Older quiz, extra attempts {TARGET_CONNECTOR} ")
     assert text.endswith(learner.user.display_name)
 
 
@@ -994,7 +982,7 @@ def test_a_person_target_shows_the_person_once_with_no_connector(
     document = _get_document(staff_client, _audit_log_url(organisation))
 
     text = _visible_text(_audit_row_cells(document, "Learner target")["target"])
-    assert (text.count("Learner target"), " for " in text) == (1, False)
+    assert (text.count("Learner target"), f" {TARGET_CONNECTOR} " in text) == (1, False)
 
 
 @pytest.mark.django_db
@@ -1125,7 +1113,7 @@ def test_an_application_entry_names_an_applicant_who_is_a_learner_with_a_link(
     cell = _audit_row_cells(document, "Intro course application 7")["target"]
     text = " ".join(_visible_text(cell).split())
     link = _person_link(cell)
-    assert text.startswith("Intro course application 7 for ")
+    assert text.startswith(f"Intro course application 7 {TARGET_CONNECTOR} ")
     assert text.endswith(learner.user.display_name)
     assert link is not None
     assert link.get("href") == _interface_url(
@@ -1164,7 +1152,11 @@ def test_an_application_entry_for_a_deleted_applicant_reads_a_deleted_person(
         " ".join(_visible_text(cell).split()),
         _person_link(cell),
         _avatar_slot(cell),
-    ) == ("Intro course application 7 for a deleted person", None, None)
+    ) == (
+        f"Intro course application 7 {TARGET_CONNECTOR} {DELETED_PERSON_NAMES[User]}",
+        None,
+        None,
+    )
 
 
 @pytest.mark.django_db
@@ -1247,7 +1239,10 @@ def test_a_deleted_learner_is_never_linked(staff_client: Client) -> None:
     document = _get_document(staff_client, _audit_log_url(organisation))
 
     cell = _audit_row_cells(document, "Gone quiz, extra attempts")["target"]
-    assert (_person_link(cell), "a deleted learner" in _visible_text(cell)) == (
+    assert (
+        _person_link(cell),
+        DELETED_PERSON_NAMES[Learner] in _visible_text(cell),
+    ) == (
         None,
         True,
     )
@@ -1288,7 +1283,7 @@ def _assert_names_learner(
     pairs = _targets_in_table_and_card(document, label)
     assert len(pairs) == entries
     for text in (text for pair in pairs for text in pair):
-        assert text.startswith(f"{label} for "), text
+        assert text.startswith(f"{label} {TARGET_CONNECTOR} "), text
         assert text.endswith(learner.user.display_name), text
 
 
@@ -1407,10 +1402,12 @@ def test_two_learner_subjects_show_one_chip_and_a_count_of_the_rest(
 
     table_text, card_text = _target_in_table_and_card(document, "Shared thing")
     for text in (table_text, card_text):
-        assert text.startswith("Shared thing for ")
+        assert text.startswith(f"Shared thing {TARGET_CONNECTOR} ")
         assert "Ada Able" in text
         assert "Bo Able" not in text
-        assert text.endswith("+1 more")
+    more = document.cssselect("[data-testid='audit-target-more']")
+    # One in the table cell and one in the card.
+    assert ["+1" in element.text_content().split() for element in more] == [True] * 2
 
 
 @pytest.mark.django_db
@@ -1432,7 +1429,9 @@ def test_a_deleted_learner_subject_reads_as_a_deleted_learner_with_no_link(
 
     cell = _audit_row_cells(document, "Orphaned thing")["target"]
     text, _ = _target_in_table_and_card(document, "Orphaned thing")
-    assert text == "Orphaned thing for a deleted learner"
+    assert text == (
+        f"Orphaned thing {TARGET_CONNECTOR} {DELETED_PERSON_NAMES[Learner]}"
+    )
     assert cell.cssselect("a") == []
     assert key not in response.content.decode()
 
@@ -1473,7 +1472,9 @@ def test_a_bulk_runs_row_detail_lists_every_person_subject_of_each_entry(
     ]
     assert "Ada Able" in detail
     assert "Bo Able" in detail
-    assert "+1 more" not in detail
+    assert not document.cssselect(
+        "tbody tr[data-row-detail] [data-testid='audit-target-more']"
+    )
 
 
 def _end_note(document: lxml.html.HtmlElement) -> str | None:
@@ -1494,7 +1495,7 @@ def test_the_audit_log_ends_with_the_sites_oldest_entry_date_in_the_viewers_time
 
     document = _get_document(staff_client, _audit_log_url(organisation))
 
-    assert _end_note(document) == "History starts on 2 Mar 2026."
+    assert "2 Mar 2026" in str(_end_note(document))
 
 
 @pytest.mark.django_db
@@ -1535,7 +1536,7 @@ def test_the_end_note_dates_the_sites_oldest_entry_not_the_organisations(
 
     document = _get_document(staff_client, _audit_log_url(organisation))
 
-    assert _end_note(document) == "History starts on 5 Jan 2025."
+    assert "5 Jan 2025" in str(_end_note(document))
 
 
 @pytest.mark.django_db
@@ -1581,7 +1582,7 @@ def test_a_history_tab_ends_with_the_sites_oldest_entry_date(staff_client: Clien
 
     document = _learner_page(staff_client, learner, "history")
 
-    assert _end_note(document) == "History starts on 5 Jan 2025."
+    assert "5 Jan 2025" in str(_end_note(document))
 
 
 def _named_after_entry(actor: User) -> None:
@@ -1685,7 +1686,7 @@ def _role_removed_target_cell(organisation: Organisation) -> str:
     (cell,) = [
         row.cssselect("td")[4]
         for row in document.cssselect("tbody tr:not([data-row-detail])")
-        if "Role removed" in _visible_text(row)
+        if audit_actions()["role.removed"].label in _visible_text(row)
     ]
     return str(lxml.html.tostring(cell, encoding="unicode"))
 

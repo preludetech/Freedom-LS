@@ -73,6 +73,7 @@ HEADER_DESCRIPTIONS = {
 }
 ERROR_CSV_HEADER = (*HEADERS, "reason")
 
+EMPTY_EMAIL_REASON = "Email is empty."
 INVALID_EMAIL_REASON = "This isn't a valid email address."
 OTHER_SITE_REASON = "This address belongs to an account on another site."
 COHORT_UNAVAILABLE_REASON = "That cohort can no longer take learners."
@@ -259,7 +260,7 @@ def check_rows(
         first_line_of.setdefault(_clean_email(email).lower(), line_number)
     for row in rows:
         email = _clean_email(row.email)
-        error = _length_error(email, row) if email else "Email is empty."
+        error = _length_error(email, row) if email else EMPTY_EMAIL_REASON
         if not error and first_line_of[email.lower()] != row.line_number:
             error = f"Same email as line {first_line_of[email.lower()]}."
         cohort: Cohort | None = learner_import.cohort

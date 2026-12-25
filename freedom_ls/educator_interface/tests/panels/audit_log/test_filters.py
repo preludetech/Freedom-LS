@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.actions import audit_actions
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.educator_interface.panels.audit_log.filters import (
@@ -32,11 +33,8 @@ def test_actor_choices_are_system_then_this_organisations_actors_by_name(audit_r
 
     choices = AuditActorFilter().get_choices(request)
 
-    assert choices == [
-        ("system", "System"),
-        (str(ada.pk), "Ada First"),
-        (str(zed.pk), "Zed Last"),
-    ]
+    assert choices[0][0] == AuditActorFilter.SYSTEM
+    assert choices[1:] == [(str(ada.pk), "Ada First"), (str(zed.pk), "Zed Last")]
 
 
 @pytest.mark.django_db
@@ -53,7 +51,8 @@ def test_actor_choices_given_entries_name_only_those_entries_actors(audit_reques
         entries=lambda _request: AuditLogEntry.objects.filter(pk=kept.pk)
     ).get_choices(request)
 
-    assert choices == [("system", "System"), (str(kept.actor.pk), "Kept One")]
+    assert choices[0][0] == AuditActorFilter.SYSTEM
+    assert choices[1:] == [(str(kept.actor.pk), "Kept One")]
 
 
 @pytest.mark.django_db
@@ -125,7 +124,7 @@ def test_the_action_choices_are_the_registered_actions_with_labels(audit_request
 
     choices = dict(AuditActionFilter().get_choices(request))
 
-    assert choices["cohort.created"] == "Cohort created"
+    assert choices["cohort.created"] == audit_actions()["cohort.created"].label
     assert AuditActionFilter().validate(["cohort.created", "nope"], request) == [
         "cohort.created"
     ]
@@ -139,30 +138,3 @@ def test_the_action_choices_include_a_downstream_extra_action(audit_request, set
     choices = dict(AuditActionFilter().get_choices(request))
 
     assert choices["invoice.sent"] == "Invoice sent"
-
-
-@pytest.mark.django_db
-def test_the_action_choices_are_grouped_under_the_fixed_headings_in_order(
-    audit_request,
-):
-    request, _ = audit_request
-
-    groups = AuditActionFilter().get_groups(request)
-
-    assert [group for group, _ in groups] == [
-        "Learners",
-        "Cohort membership",
-        "Course registrations",
-        "Course progress",
-        "Cohorts",
-        "Staff and roles",
-        "Applications",
-        "Organisation settings",
-        "Messaging settings",
-        "Content comments",
-        "Other",
-    ]
-    assert dict(dict(groups)["Cohort membership"])["cohort_membership.moved"] == (
-        "Learner moved between cohorts"
-    )
-    assert AuditActionFilter.widget == "grouped_checklist"

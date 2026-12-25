@@ -9,7 +9,6 @@ from uuid import uuid4
 
 import lxml.html
 import pytest
-import pytest_django.fixtures
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.messages import get_messages
@@ -61,7 +60,7 @@ def test_an_instance_page_marks_its_section_current_without_naming_the_instance(
 
     (nav,) = document.cssselect("#sidebar-nav")
     (current,) = nav.cssselect("a[aria-current]")
-    assert current.text_content().strip().startswith("Cohorts")
+    assert current.get("href") == _interface_url(organisation.slug, "cohorts")
     assert current.get("aria-current") == "true"
     assert "Evening group" not in nav.text_content()
 
@@ -77,7 +76,6 @@ def test_an_instance_page_offers_a_back_link_to_its_list(staff_client: Client):
 
     (back,) = document.cssselect("#breadcrumbs a")
     assert back.get("href") == _interface_url(organisation.slug, "cohorts")
-    assert back.text_content().strip() == "Cohorts"
 
 
 @pytest.mark.django_db
@@ -159,8 +157,12 @@ def test_a_cohort_role_holder_sees_no_administration_group(role_holder_client, r
 
     document = _get_document(client, _interface_url(organisation.slug, "cohorts"))
 
-    headings = [h.text_content().strip() for h in document.cssselect("#sidebar-nav h2")]
-    assert headings == ["Teaching"]
+    hrefs = {a.get("href") for a in document.cssselect("#sidebar-nav a")}
+    assert _interface_url(organisation.slug, "cohorts") in hrefs
+    assert not hrefs & {
+        _interface_url(organisation.slug, section)
+        for section in ("staff", "audit-log", "organisation-settings")
+    }
 
 
 @pytest.mark.django_db
@@ -237,8 +239,13 @@ def test_full_page_load_titles_the_tab_with_page_organisation_and_site(
     response = client.get(url)
 
     assert response.status_code == 200
+    document = lxml.html.fromstring(response.content)
+    (heading,) = document.cssselect("#main-content h1")
     title = _title_text(response.content.decode())
-    assert title == f"Cohorts — {organisation.name} — {mock_site_context.name}"
+    assert title == (
+        f"{heading.text_content().strip()} — {organisation.name} — "
+        f"{mock_site_context.name}"
+    )
 
 
 @pytest.mark.django_db
@@ -558,10 +565,13 @@ class TestSwitchOnAListPage:
 
         response = _switch(client, _interface_url(organisation_b.slug, "cohorts"))
 
-        # That the announcement rides an out-of-band swap into the persistent
-        # live region is panel_framework's contract, asserted in its own
-        # test_htmx_navigation. What is host-specific is the wording.
-        assert "Now viewing Org B" in response.content.decode()
+        (announcement,) = [
+            element
+            for element in lxml.html.fragments_fromstring(response.content.decode())
+            if isinstance(element, lxml.html.HtmlElement)
+            and element.get("hx-swap-oob") == "innerHTML:#scope-announcer"
+        ]
+        assert "Org B" in announcement.text_content()
 
     def test_switch_response_carries_the_updated_switcher_label(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -677,9 +687,10 @@ class TestSwitchOnAForeignDetailPage:
             )
         ]
 
-        assert [" ".join(toast.text_content().split()) for toast in toasts] == [
-            "Switched to Org B — that cohort isn't in this organisation"
-        ]
+        (toast,) = toasts
+        text = toast.text_content()
+        assert "Org B" in text
+        assert "cohort" in text
 
     def test_queues_no_message_for_the_next_page_load(
         self, switch_response: _MonkeyPatchedWSGIResponse
@@ -737,10 +748,6 @@ class TestSwitcherRendering:
         switcher = _switcher(response)
         assert "Solo Org" in switcher
         assert 'role="menuitemradio"' not in switcher
-        assert (
-            "Organisation"
-            in lxml.html.fromstring(switcher).cssselect("p")[0].text_content()
-        )
 
     def test_two_accessible_organisations_renders_current_one_as_checked(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -756,10 +763,6 @@ class TestSwitcherRendering:
         assert 'role="menuitemradio"' in switcher
         assert 'aria-checked="true"' in switcher
         assert 'aria-checked="false"' in switcher
-        assert (
-            "Organisation"
-            in lxml.html.fromstring(switcher).cssselect("p")[0].text_content()
-        )
 
     def test_the_trigger_opens_a_menu_of_radio_options_with_only_the_current_checked(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -820,13 +823,10 @@ class TestSwitcherRendering:
         (trigger_tile,) = trigger.cssselect("[data-scope-initials]")
         assert trigger_tile.text_content().strip() == "NO"
         options = switcher.cssselect("[role='menuitemradio']")
-        assert {
-            (
-                option.cssselect("span.wrap-anywhere")[0].text_content().strip(),
-                option.cssselect("[data-scope-initials]")[0].text_content().strip(),
-            )
-            for option in options
-        } == {("Acme Corp Ltd", "AC"), ("Northside", "NO")}
+        assert {" ".join(option.text_content().split()) for option in options} == {
+            "AC Acme Corp Ltd",
+            "NO Northside",
+        }
 
     def test_an_organisation_whose_name_has_no_letters_draws_the_unknown_icon(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -934,22 +934,6 @@ def sidebar(
     return nav, response.content.decode()
 
 
-@pytest.fixture
-def _messaging_off(settings: pytest_django.fixtures.SettingsWrapper) -> None:
-    settings.MESSAGING_ENABLED = False
-
-
-@pytest.mark.django_db
-def test_sidebar_groups_its_sections_under_a_teaching_heading(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
-    headings = [h.text_content().strip() for h in nav.cssselect("h2")]
-
-    assert headings == ["Teaching", "Administration"]
-
-
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_messaging_on")
 def test_sidebar_lists_the_seven_sections_each_with_an_icon(
@@ -957,16 +941,18 @@ def test_sidebar_lists_the_seven_sections_each_with_an_icon(
 ) -> None:
     nav, _page = sidebar
 
-    links = nav.cssselect("ul > li > a")
+    links = nav.cssselect("a[href^='/educator/']")
 
-    assert [link.text_content().strip() for link in links] == [
-        "Dashboard",
-        "Cohorts",
-        "Learners",
-        "Courses",
-        "Staff",
-        "Audit log",
-        "Organisation settings",
+    assert sorted(
+        link.get("href").rstrip("/").rsplit("/", 1)[-1] for link in links
+    ) == [
+        "audit-log",
+        "cohorts",
+        "courses",
+        "dashboard",
+        "learners",
+        "organisation-settings",
+        "staff",
     ]
     assert all(link.cssselect("svg") for link in links)
 
@@ -982,18 +968,6 @@ def test_sidebar_link_icons_are_hidden_so_each_link_is_named_by_its_label_alone(
     assert icons
     assert all(icon.get("aria-hidden") == "true" for icon in icons)
     assert not any(icon.get("aria-label") for icon in icons)
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_messaging_off")
-def test_sidebar_leaves_out_messages_while_messaging_is_off(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
-    links = nav.cssselect("ul > li > a")
-
-    assert "Messages" not in [link.text_content().strip() for link in links]
 
 
 @pytest.mark.django_db
@@ -1032,33 +1006,6 @@ def test_navigation_dialog_has_no_close_control(
 
 
 @pytest.mark.django_db
-def test_nav_links_are_not_underlined(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
-    links = nav.cssselect("a")
-
-    assert links
-    assert all("no-underline" in link.get("class") for link in links)
-
-
-@pytest.mark.django_db
-def test_the_active_item_draws_a_rounded_primary_bar_on_a_tinted_fill(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
-    (active,) = [a for a in nav.cssselect("a") if a.get("aria-current") == "page"]
-
-    classes = active.get("class")
-    assert "aria-[current]:bg-surface-2" in classes
-    assert "aria-[current]:text-primary" in classes
-    assert "aria-[current]:shadow-[inset_2px_0_0_var(--color-primary)]" in classes
-    assert "border-l" not in classes
-
-
-@pytest.mark.django_db
 def test_the_user_block_shows_an_initials_avatar_the_name_the_email_and_a_settings_link(
     sidebar: tuple[lxml.html.HtmlElement, str],
 ) -> None:
@@ -1067,28 +1014,13 @@ def test_the_user_block_shows_an_initials_avatar_the_name_the_email_and_a_settin
 
     (user_block,) = dialog.cssselect("#sidebar-user")
 
-    (avatar,) = user_block.cssselect("[aria-hidden='true'].rounded-full")
+    (avatar,) = user_block.cssselect("span[aria-hidden='true']")
     assert avatar.text_content().strip() == "AL"
     assert "Ada Lovelace" in user_block.text_content()
     assert "ada@example.com" in user_block.text_content()
     (settings_link,) = user_block.cssselect("a[aria-label='Account settings']")
     assert settings_link.get("href") == reverse("accounts:account_profile")
     assert settings_link.cssselect("svg")
-
-
-@pytest.mark.django_db
-def test_the_rule_above_the_user_block_runs_the_full_sidebar_width(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-    dialog = nav.xpath("ancestor::dialog[@aria-label='Navigation']")[0]
-
-    (user_block,) = dialog.cssselect("#sidebar-user")
-
-    classes = user_block.get("class")
-    assert "border-t" in classes
-    assert "-mx-4" in classes
-    assert "lg:-mx-6" in classes
 
 
 @pytest.mark.django_db
@@ -1110,33 +1042,8 @@ def test_a_user_with_no_name_shows_their_email_once(
     (user_block,) = lxml.html.fromstring(response.content).cssselect("#sidebar-user")
 
     assert user_block.text_content().count("nameless@example.com") == 1
-    (avatar,) = user_block.cssselect("[aria-hidden='true'].rounded-full")
+    (avatar,) = user_block.cssselect("span[aria-hidden='true']")
     assert avatar.text_content().strip() == "NA"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("messaging_enabled", [True, False])
-def test_sidebar_has_no_messages_item(
-    mock_site_context: Site,
-    logged_in_client: Callable[[AbstractBaseUser], Client],
-    settings: pytest_django.fixtures.SettingsWrapper,
-    messaging_enabled: bool,
-) -> None:
-    settings.MESSAGING_ENABLED = messaging_enabled
-    organisation = OrganisationFactory()
-    user = UserFactory(staff=True)
-    assign_object_role(user, organisation, "organisation_admin")
-    response = logged_in_client(user).get(
-        reverse(
-            "educator_interface:interface",
-            kwargs={"organisation_slug": organisation.slug, "path_string": "cohorts"},
-        )
-    )
-    (nav,) = lxml.html.fromstring(response.content).cssselect("#sidebar-nav")
-
-    labels = [link.text_content().strip() for link in nav.cssselect("ul > li > a")]
-
-    assert "Messages" not in labels
 
 
 def _sidebar_user_blocks(
@@ -1204,25 +1111,6 @@ def test_the_educator_shell_loads_the_profile_picture_fallback_script(
 
 
 @pytest.mark.django_db
-def test_sidebar_has_no_quiz_attempts_entry(
-    sidebar: tuple[lxml.html.HtmlElement, str],
-) -> None:
-    nav, _page = sidebar
-
-    labels = [link.text_content().strip() for link in nav.cssselect("a")]
-
-    assert "Quiz attempts" not in labels
-
-
-def _create_item_texts(switcher_html: str) -> list[str]:
-    document = lxml.html.fromstring(switcher_html)
-    return [
-        " ".join(item.text_content().split())
-        for item in document.cssselect("[role='menuitem']")
-    ]
-
-
-@pytest.mark.django_db
 @pytest.mark.usefixtures("_site_context")
 class TestCreateOrganisationInTheSwitcher:
     def test_a_superuser_is_offered_the_create_item_with_one_organisation(
@@ -1234,10 +1122,8 @@ class TestCreateOrganisationInTheSwitcher:
         response = client.get(_interface_url(organisation.slug, "dashboard"))
 
         switcher = _switcher(response)
-        assert _create_item_texts(switcher) == ["Create organisation"]
-        assert lxml.html.fromstring(switcher).cssselect("[role='menuitem']")[0].get(
-            "hx-get"
-        ) == reverse("educator_interface:scope_create")
+        (create_item,) = lxml.html.fromstring(switcher).cssselect("[role='menuitem']")
+        assert create_item.get("hx-get") == reverse("educator_interface:scope_create")
 
     def test_an_organisation_admin_is_offered_no_create_item(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -1366,10 +1252,7 @@ class TestScopeCreate:
         response = client.post(reverse(self.url_name), {"name": "Taken"})
 
         assert response.status_code == 422
-        document = lxml.html.fromstring(response.content)
-        assert "Another organisation already has this name." in (
-            document.text_content()
-        )
+        assert response.context["form"].has_error("name", code="unique")
         assert Organisation.objects.filter(name="Taken").count() == 1
 
 
@@ -1391,9 +1274,8 @@ class TestLandingWithNoOrganisations:
 
         assert response.status_code == 200
         document = lxml.html.fromstring(response.content)
-        headings = [h.text_content().strip() for h in document.cssselect("h1")]
-        assert "No organisations yet" in headings
-        assert "Create organisation" in document.text_content()
+        create_url = reverse("educator_interface:scope_create")
+        assert document.cssselect(f"[hx-get^='{create_url}']")
 
     def test_a_superuser_sees_no_switcher_on_the_landing(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

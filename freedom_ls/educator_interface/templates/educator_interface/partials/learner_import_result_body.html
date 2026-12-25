@@ -7,7 +7,7 @@ once the page re-renders.
 <c-panel-card>
     {% if learner_import.status == "done" %}
         <span aria-hidden="true"><c-icon name="success" class="size-16 text-success" /></span>
-        <h2 tabindex="-1" autofocus class="mt-3 font-display text-xl font-semibold">Added {{ added_count }} learner{{ added_count|pluralize }}.{% if not_added_count %} {{ not_added_count }} row{{ not_added_count|pluralize }} {{ not_added_count|pluralize:"was,were" }} not added.{% endif %}</h2>
+        <h2 tabindex="-1" autofocus class="mt-3 font-display text-xl font-semibold"><span data-testid="import-added">Added {{ added_count }} learner{{ added_count|pluralize }}.</span>{% if not_added_count %} <span data-testid="import-not-added">{{ not_added_count }} row{{ not_added_count|pluralize }} {{ not_added_count|pluralize:"was,were" }} not added.</span>{% endif %}</h2>
         <p class="mt-1 text-sm text-muted">{{ learner_import.file_name }}{% if learner_import.finished_at %} &middot; completed <c-datetime :value="learner_import.finished_at" />{% endif %}</p>
         <c-panel-list class="mt-4">
             {% for item in label_counts %}
@@ -16,15 +16,15 @@ once the page re-renders.
                 </c-panel-list-row>
             {% endfor %}
             {% if new_account_count %}
-                <li class="py-3">{{ new_account_count }} setup email{{ new_account_count|pluralize }} {{ new_account_count|pluralize:"was,were" }} sent.</li>
+                <li class="py-3" data-testid="import-setup-email">{{ new_account_count }} setup email{{ new_account_count|pluralize }} {{ new_account_count|pluralize:"was,were" }} sent.</li>
             {% endif %}
         </c-panel-list>
     {% else %}
         <span aria-hidden="true"><c-icon name="error" class="size-16 text-error" /></span>
-        <h2 tabindex="-1" autofocus class="mt-3 font-display text-xl font-semibold">Stopped after {{ learner_import.processed_count }} of {{ learner_import.row_count }} rows</h2>
+        <h2 tabindex="-1" autofocus class="mt-3 font-display text-xl font-semibold" data-testid="import-stopped">Stopped after {{ learner_import.processed_count }} of {{ learner_import.row_count }} rows</h2>
         {% if learner_import.error_message %}<div class="mt-3"><c-panel-callout tone="error">{{ learner_import.error_message }}</c-panel-callout></div>{% endif %}
     {% endif %}
-    <p class="mt-4 text-sm text-muted">Uploading the whole file again is safe: rows already added show as 'already a member'.</p>
+    <p class="mt-4 text-sm text-muted" data-testid="import-reupload-safe">Uploading the whole file again is safe: rows already added show as 'already a member'.</p>
     <c-slot name="actions">
         <c-panel-button-footer href="{{ upload_url }}">Import another file</c-panel-button-footer>
         <c-panel-button-footer variant="primary" href="{{ learners_url }}" icon_right="next">{% if learner_import.cohort %}Back to the cohort's learners{% else %}Back to learners{% endif %}</c-panel-button-footer>

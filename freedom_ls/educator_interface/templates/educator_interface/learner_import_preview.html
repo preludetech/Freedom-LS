@@ -7,8 +7,8 @@
 {% block standalone_main %}
     <c-panel-card>
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <c-chip>{{ learner_import.file_name }} &middot; {{ learner_import.row_count }} row{{ learner_import.row_count|pluralize }}</c-chip>
-            <c-panel-button-footer href="{{ upload_url }}" icon_left="retry">Upload a different file</c-panel-button-footer>
+            <c-chip data-testid="import-file">{{ learner_import.file_name }} &middot; {{ learner_import.row_count }} row{{ learner_import.row_count|pluralize }}</c-chip>
+            <c-panel-button-footer href="{{ upload_url }}" icon_left="retry" data-testid="import-reupload">Upload a different file</c-panel-button-footer>
         </div>
     </c-panel-card>
     <c-panel-stat-row>
@@ -83,18 +83,18 @@
     <c-panel-card>
         {% if add_count %}
             <ul class="ml-0 list-none space-y-1 text-sm text-muted">
-                {% if new_account_count %}<li>{{ new_account_count }} new account{{ new_account_count|pluralize }} will get a setup email.</li>{% endif %}
+                {% if new_account_count %}<li data-testid="import-setup-email">{{ new_account_count }} new account{{ new_account_count|pluralize }} will get a setup email.</li>{% endif %}
                 <li>Existing accounts keep their names.</li>
                 <li>Counts can change if someone else adds these learners before you confirm.</li>
-                {% if in_background %}<li>This import runs in the background. The result page will show progress.</li>{% endif %}
+                {% if in_background %}<li data-testid="import-background">This import runs in the background. The result page will show progress.</li>{% endif %}
             </ul>
             <form method="post" class="mt-4 flex sm:justify-end">
                 {% csrf_token %}
                 <c-panel-button-footer variant="primary" type="submit" class="w-full sm:w-auto">Add {{ add_count }} learner{{ add_count|pluralize }}</c-panel-button-footer>
             </form>
         {% else %}
-            <p class="font-semibold">Nothing can be added: every row has an error or is already a member.</p>
-            <p class="mt-4"><c-panel-button-footer variant="primary" href="{{ upload_url }}" class="w-full sm:w-auto">Upload a different file</c-panel-button-footer></p>
+            <p class="font-semibold" data-testid="import-nothing-to-add">Nothing can be added: every row has an error or is already a member.</p>
+            <p class="mt-4"><c-panel-button-footer variant="primary" href="{{ upload_url }}" class="w-full sm:w-auto" data-testid="import-reupload">Upload a different file</c-panel-button-footer></p>
         {% endif %}
     </c-panel-card>
 {% endblock standalone_main %}

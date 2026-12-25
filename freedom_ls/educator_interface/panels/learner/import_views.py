@@ -329,7 +329,7 @@ def learner_import(request: HttpRequest, organisation_slug: str) -> HttpResponse
                 user, organisation, cohort, form.cleaned_data["file"]
             )
         except CsvImportError as error:
-            form.add_error("file", str(error))
+            form.add_error("file", ValidationError(str(error), code=error.code))
         else:
             return _see_other(
                 _import_url("learner_import_preview", organisation, str(created.pk))

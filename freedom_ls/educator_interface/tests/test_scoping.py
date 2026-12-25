@@ -255,9 +255,8 @@ class TestRoleWithoutStaffMember:
 
         assert response.status_code == 403
         assert self.TEMPLATE in self._template_names(response)
-        body = response.content.decode()
-        assert "Mark moderator" in body
-        assert "Alpha Academy" in body
+        assert response.context["organisation_name"] == "Alpha Academy"
+        assert len(response.context["role_names"]) == 1
 
     def test_the_organisations_url_explains_the_role(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -277,9 +276,8 @@ class TestRoleWithoutStaffMember:
 
         assert response.status_code == 403
         assert self.TEMPLATE in self._template_names(response)
-        body = response.content.decode()
-        assert "Mark moderator" in body
-        assert "Alpha Academy" in body
+        assert response.context["organisation_name"] == "Alpha Academy"
+        assert len(response.context["role_names"]) == 1
 
     def test_the_root_redirects_to_a_working_organisation_while_the_other_is_a_403(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

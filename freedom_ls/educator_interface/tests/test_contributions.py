@@ -54,6 +54,11 @@ def restore_children() -> Iterator[None]:
     OrganisationSettingsStack.children.update(saved)
 
 
+def _panel_names(html: str) -> set[str]:
+    document = lxml.html.fromstring(html)
+    return {e.get("data-panel") for e in document.cssselect("[data-panel]")}
+
+
 def _page(client: Client, organisation: Organisation, suffix: str = "") -> str:
     response = client.get(
         _interface_url(organisation.slug, f"organisation-settings{suffix}")
@@ -75,8 +80,7 @@ def test_with_nothing_contributed_the_page_has_only_the_profile_tab(
     organisation = OrganisationFactory()
     html = _page(staff_client, organisation)
 
-    assert "Logos" in html
-    assert "About" in html
+    assert {"logos", "about"} <= _panel_names(html)
     assert "__tabs/settings" not in html
     response = staff_client.get(
         _interface_url(organisation.slug, "organisation-settings/__tabs/settings")
@@ -97,7 +101,8 @@ def test_a_contributed_panel_renders_on_the_settings_tab(
 
     assert "Stub contribution" not in profile
     assert "Stub contribution" in settings
-    assert "Logos" not in settings
+    assert "logos" in _panel_names(profile)
+    assert "logos" not in _panel_names(settings)
 
 
 @pytest.mark.django_db

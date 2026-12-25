@@ -37,8 +37,6 @@ from freedom_ls.organisations.models import Organisation
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
-SITE_NOTE = "Site-wide entries show in every organisation's log."
-
 
 def _site_level_entry(label: str = "Site thing", **overrides: object):
     return AuditLogEntryFactory(
@@ -326,10 +324,7 @@ def test_the_site_wide_note_shows_only_to_a_site_level_admin(staff_client: Clien
         _client_for(organisation_admin_viewer(organisation)), organisation
     ).cssselect('[data-testid="audit-site-wide-note"]')
 
-    assert (
-        [n.text_content().strip() for n in admin_note],
-        org_admin_note,
-    ) == ([SITE_NOTE], [])
+    assert (len(admin_note), org_admin_note) == (1, [])
 
 
 @pytest.mark.django_db

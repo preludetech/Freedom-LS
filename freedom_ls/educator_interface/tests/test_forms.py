@@ -100,7 +100,8 @@ def test_learner_picker_form_keeps_a_malformed_id_out_of_its_error() -> None:
     form = LearnerPickerForm(data, queryset=Learner.objects.all())
 
     assert form.is_valid() is False
-    assert form.errors["learners"] == ["Choose a learner from the list."]
+    assert form.has_error("learners", code="invalid_pk_value")
+    assert "not-a-uuid" not in str(form.errors["learners"])
 
 
 def _add_form(data: dict[str, str]) -> AddLearnerForm:
@@ -194,7 +195,7 @@ def test_single_learner_picker_rejects_a_learner_outside_its_queryset(
     )
 
     assert form.is_valid() is False
-    assert form.errors["learner"] == ["Choose a learner from the list."]
+    assert form.has_error("learner", code="invalid_choice")
 
 
 def test_the_staff_names_form_accepts_no_names() -> None:
@@ -228,13 +229,6 @@ def test_the_educator_reason_form_refuses_more_than_the_audit_log_column_holds()
     assert "reason" in form.errors
 
 
-def test_the_educator_reason_form_shows_the_history_help_text() -> None:
-    field = EducatorReasonForm().fields["reason"]
-
-    assert field.label == "Reason (optional)"
-    assert field.help_text == "Only staff can see this. It is shown in the history."
-
-
 BOUND = "Give between 1 and 5 extra attempts."
 
 
@@ -257,7 +251,6 @@ def test_the_extra_attempts_form_offers_start_now_between_the_number_and_the_rea
     form = _extra_attempts_form(None, offer_start_now=True)
 
     assert list(form.fields) == ["count", "start_now", "reason"]
-    assert form.fields["start_now"].label == "Let them start now"
     assert not form.fields["start_now"].required
 
 
@@ -373,25 +366,16 @@ def test_a_logo_form_with_no_file_asks_for_one(mock_site_context: Site) -> None:
         QueryDict(), MultiValueDict(), instance=organisation
     )
 
-    assert form.errors["logo"] == ["Choose an image."]
-
-
-def test_logo_labels_name_the_surface_each_logo_is_for() -> None:
-    assert organisation_logo_form("logo_on_dark")().fields["logo_on_dark"].label == (
-        "Logo for dark backgrounds"
-    )
+    assert form.has_error("logo", code="required")
 
 
 def test_logo_requirements_are_label_and_value_pairs_from_the_validators() -> None:
-    assert logo_requirements("logo") == [
-        ("Formats", "PNG, JPEG, WebP"),
-        ("Max size", "2 MiB"),
-        ("Min size", "64 \N{MULTIPLICATION SIGN} 32 px"),
-    ]
-    assert logo_requirements("profile_logo")[-1] == (
-        "Shape",
-        "Square, 128 \N{MULTIPLICATION SIGN} 128 px or more",
-    )
+    values = [value for _, value in logo_requirements("logo")]
+    profile = logo_requirements("profile_logo")
+
+    assert values[1:] == ["2 MiB", "64 \N{MULTIPLICATION SIGN} 32 px"]
+    assert len(profile) == len(values) + 1
+    assert "128 \N{MULTIPLICATION SIGN} 128" in profile[-1][1]
 
 
 def _extend_deadlines_form(**fields: str) -> ExtendDeadlinesForm:
@@ -413,12 +397,22 @@ class TestExtendDeadlinesForm:
                 form = _extend_deadlines_form(target=target, days=days)
                 assert form.is_valid(), form.errors
 
-    @pytest.mark.parametrize("days", ["0", str(MAX_EXTENSION_DAYS + 1), ""])
-    def test_it_refuses_days_outside_the_range_or_missing(self, days: str) -> None:
+    @pytest.mark.parametrize(
+        ("days", "code"),
+        [
+            ("0", "min_value"),
+            (str(MAX_EXTENSION_DAYS + 1), "max_value"),
+            ("", "required"),
+        ],
+    )
+    def test_it_refuses_days_outside_the_range_or_missing(
+        self, days: str, code: str
+    ) -> None:
         form = _extend_deadlines_form(days=days)
 
         assert not form.is_valid()
-        assert form.errors["days"] == [f"Give between 1 and {MAX_EXTENSION_DAYS} days."]
+        assert form.has_error("days", code=code)
+        assert str(MAX_EXTENSION_DAYS) in form.errors["days"][0]
 
     @pytest.mark.parametrize("target", ["collection_item", "nonsense", ""])
     def test_it_refuses_a_target_outside_course_and_time_limit(

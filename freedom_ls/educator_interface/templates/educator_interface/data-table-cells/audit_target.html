@@ -19,7 +19,7 @@
                         {% endwith %}
                     {% endif %}
                 </span>
-                {% if parts.more and not all_people %}<span>+{{ parts.more }} more</span>{% endif %}
+                {% if parts.more and not all_people %}<span data-testid="audit-target-more">+{{ parts.more }} more</span>{% endif %}
             </span>
         {% else %}
             {{ parts.label }}

@@ -34,6 +34,6 @@ a corrected file" link beside the download.
         </c-slot>
     </c-panel-table>
     {% if error_count > error_rows|length %}
-        <p class="mt-2">Showing the first {{ error_rows|length }} of {{ error_count }}. Download the error rows to see them all.</p>
+        <p class="mt-2" data-testid="import-error-cap">Showing the first {{ error_rows|length }} of {{ error_count }}. Download the error rows to see them all.</p>
     {% endif %}
 </c-panel-callout>
