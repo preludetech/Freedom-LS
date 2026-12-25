@@ -56,7 +56,8 @@ def _action_names(panel: lxml.html.HtmlElement) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_learner_detail_page_is_titled_with_the_learners_name_not_the_user_str(
+@pytest.mark.usefixtures("_messaging_on")
+def test_the_learner_page_opens_on_overview_under_the_learners_name_and_email(
     staff_client: Client,
 ):
     organisation = OrganisationFactory(name="Northside")
@@ -67,29 +68,32 @@ def test_learner_detail_page_is_titled_with_the_learners_name_not_the_user_str(
         user__email="ada@example.com",
     )
 
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"learners/{learner.pk}")
-    )
+    document = _learner_page(staff_client, learner)
 
     (heading,) = document.cssselect("#instance-title")
     assert heading.text_content().strip() == "Ada Lovelace"
     assert str(learner) not in lxml.html.tostring(document, encoding="unicode")
-
-
-@pytest.mark.django_db
-def test_an_active_learner_header_has_no_badge_and_only_edit(staff_client: Client):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, user__first_name="Ada")
-
-    header = _header_of(
-        _get_document(
-            staff_client, _interface_url(organisation.slug, f"learners/{learner.pk}")
-        )
-    )
-
+    header = _header_of(document)
+    assert "ada@example.com" in header.text_content()
     assert not header.cssselect("[data-tone]")
     (button,) = header.cssselect(".btn")
     assert button.get("aria-label") == "Edit learner name"
+    (refresher,) = document.cssselect("#instance-header [data-refresh-events]")
+    assert refresher.get("data-refresh-events") == LEARNER_CHANGED
+    (nav,) = document.cssselect("nav[aria-label='Learner sections']")
+    links = nav.cssselect("a")
+    assert [link.get("href").rsplit("/", 1)[-1] for link in links] == [
+        "overview",
+        "courses",
+        "messages",
+        "settings",
+        "history",
+    ]
+    (active,) = [a for a in links if a.get("aria-current") == "page"]
+    assert active.get("href").endswith("/__tabs/overview")
+    (panel,) = document.cssselect("section[data-panel='cohorts']")
+    assert _action_names(panel) == ["add_to_cohort"]
+    assert panel.cssselect("footer .btn") == []
 
 
 @pytest.mark.django_db
@@ -136,25 +140,7 @@ def test_an_organisation_admin_gets_no_edit_for_an_account_used_elsewhere(
 
 
 @pytest.mark.django_db
-def test_the_header_offers_a_cohort_admin_no_edit(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    learner = _add_member(cohort)
-    client = logged_in_client(_cohort_admin_on(organisation, cohort))
-
-    header = _header_of(
-        _get_document(
-            client, _interface_url(organisation.slug, f"learners/{learner.pk}")
-        )
-    )
-
-    assert not _title_edit_triggers(header)
-
-
-@pytest.mark.django_db
-def test_learner_settings_holds_the_account_panel_and_no_name_form(
+def test_learner_settings_holds_the_account_panel_with_deactivate_and_no_name_form(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -170,6 +156,14 @@ def test_learner_settings_holds_the_account_panel_and_no_name_form(
     assert panels == list(LearnerSettingsStack.children)
     assert panels[0] == "account"
     assert not settings.cssselect("form[hx-post$='/__actions/edit_name']")
+    (account,) = settings.cssselect("section[data-panel='account']")
+    actions = [
+        trigger_url(button).rsplit("/", 1)[-1]
+        for button in account.cssselect("footer [hx-get]")
+    ]
+    # Resend setup email is offered only while the learner is pending. Add to
+    # cohort and Register for a course sit with the cohorts and the courses.
+    assert actions == ["deactivate"]
 
 
 @pytest.mark.django_db
@@ -185,19 +179,6 @@ def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Clien
 
     (badge,) = header.cssselect("[data-tone]")
     assert badge.text_content().strip() == LearnerStatus.INACTIVE.label
-
-
-@pytest.mark.django_db
-def test_add_to_cohort_sits_in_the_learners_cohorts_panel_header(staff_client: Client):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
-
-    document = _get_document(staff_client, page_url)
-
-    (panel,) = document.cssselect("section[data-panel='cohorts']")
-    assert _action_names(panel) == ["add_to_cohort"]
-    assert panel.cssselect("footer .btn") == []
 
 
 @pytest.mark.django_db
@@ -223,16 +204,13 @@ def test_the_learners_cohorts_table_shows_as_cards_when_its_panel_is_narrow(
 
 
 @pytest.mark.django_db
-def test_a_cohort_admin_gets_the_cohort_and_course_actions_but_no_settings_tab(
+def test_a_cohort_admin_gets_the_cohort_and_course_actions_but_no_edit_or_settings(
     mock_site_context, logged_in_client
 ):
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     learner = _add_member(cohort)
-    grantor = LearnerFactory(user__superuser=True).user
-    educator = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, educator, "cohort_admin", cohort)
-    client = logged_in_client(educator)
+    client = logged_in_client(_cohort_admin_on(organisation, cohort))
     page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
 
     overview = _get_document(client, page_url)
@@ -243,6 +221,7 @@ def test_a_cohort_admin_gets_the_cohort_and_course_actions_but_no_settings_tab(
     (courses_panel,) = courses.cssselect("section[data-panel='courses']")
     assert _action_names(courses_panel) == ["register_for_course"]
     assert not overview.cssselect("a[href$='/__tabs/settings']")
+    assert not _title_edit_triggers(_header_of(overview))
 
 
 @pytest.mark.django_db
@@ -266,39 +245,6 @@ def test_the_learner_settings_tab_is_hidden_from_a_cohort_viewer(
 
 
 @pytest.mark.django_db
-def test_the_learner_header_refreshes_on_learner_changed(staff_client: Client):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"learners/{learner.pk}")
-    )
-
-    (refresher,) = document.cssselect("#instance-header [data-refresh-events]")
-    assert refresher.get("data-refresh-events") == LEARNER_CHANGED
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_messaging_on")
-def test_the_learner_page_has_overview_courses_messages_and_history_tabs(
-    staff_client: Client,
-):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-
-    document = _learner_page(staff_client, learner)
-
-    (nav,) = document.cssselect("nav[aria-label='Learner sections']")
-    links = nav.cssselect("a")
-    assert [link.get("href").rsplit("/", 1)[-1] for link in links] == [
-        "overview",
-        "courses",
-        "messages",
-        "settings",
-        "history",
-    ]
-
-
-@pytest.mark.django_db
 def test_the_learner_page_has_no_messages_tab_when_messaging_is_off(
     staff_client: Client, settings: SettingsWrapper
 ):
@@ -318,56 +264,16 @@ def test_the_learner_page_has_no_messages_tab_when_messaging_is_off(
 
 
 @pytest.mark.django_db
-def test_the_learner_page_opens_on_the_overview_tab(staff_client: Client):
-    learner = LearnerFactory(organisation=OrganisationFactory())
-
-    document = _learner_page(staff_client, learner)
-
-    (nav,) = document.cssselect("nav[aria-label='Learner sections']")
-    (active,) = [a for a in nav.cssselect("a") if a.get("aria-current") == "page"]
-    assert active.get("href").endswith("/__tabs/overview")
-
-
-@pytest.mark.django_db
-def test_the_learner_header_carries_the_email_subtitle_and_no_active_badge(
-    staff_client: Client,
-):
-    learner = LearnerFactory(
-        organisation=OrganisationFactory(), user__email="ada@example.com"
-    )
-
-    document = _learner_page(staff_client, learner)
-
-    (title,) = document.cssselect("#instance-title")
-    header = title.xpath("ancestor::div[contains(@class, 'justify-between')][1]")[0]
-    assert not header.cssselect("[data-tone]")
-    assert "ada@example.com" in header.text_content()
-
-
-@pytest.mark.django_db
-def test_the_learner_details_card_leaves_the_name_and_email_to_the_header(
+def test_the_learner_overview_shows_the_last_active_date_and_leaves_name_to_the_header(
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(
         organisation=OrganisationFactory(),
-        user__first_name="Ada",
-        user__email="ada@example.com",
-    )
-
-    document = _learner_page(staff_client, learner, "overview")
-
-    (details,) = document.cssselect("section[data-panel='details'] dl")
-    assert "Ada" not in details.text_content()
-    assert "ada@example.com" not in details.text_content()
-
-
-@pytest.mark.django_db
-def test_the_learner_overview_last_active_row_shows_the_date(
-    staff_client: Client,
-) -> None:
-    learner = LearnerFactory(
-        organisation=OrganisationFactory(),
-        user=UserFactory(last_active=datetime(2026, 3, 4, 15, 30, tzinfo=UTC)),
+        user=UserFactory(
+            first_name="Ada",
+            email="ada@example.com",
+            last_active=datetime(2026, 3, 4, 15, 30, tzinfo=UTC),
+        ),
     )
 
     document = _learner_page(staff_client, learner, "overview")
@@ -376,6 +282,9 @@ def test_the_learner_overview_last_active_row_shows_the_date(
         "//dt[normalize-space()='Last active']/following-sibling::dd[1]"
     )
     assert value.text_content().strip() == "4 Mar 2026"
+    (details,) = document.cssselect("section[data-panel='details'] dl")
+    assert "Ada" not in details.text_content()
+    assert "ada@example.com" not in details.text_content()
 
 
 @pytest.mark.django_db

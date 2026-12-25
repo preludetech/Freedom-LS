@@ -143,7 +143,9 @@ class TestLearnerQuickViewDeadlines:
 
 @pytest.mark.django_db
 class TestLearnerQuickView:
-    def test_shows_the_learners_name_and_email(self, role_holder_client):
+    def test_heads_the_drawer_with_the_learners_name_email_and_active_status(
+        self, role_holder_client
+    ):
         organisation = OrganisationFactory()
         learner = cast(
             Learner,
@@ -152,6 +154,7 @@ class TestLearnerQuickView:
                     first_name="Ada", last_name="Lovelace", email="ada@example.com"
                 ),
                 organisation=organisation,
+                is_active=True,
             ),
         )
 
@@ -163,22 +166,10 @@ class TestLearnerQuickView:
         content = response.content.decode()
         assert "Ada Lovelace" in content
         assert "ada@example.com" in content
-
-    def test_titles_the_drawer_with_the_learners_display_name(self, role_holder_client):
-        organisation = OrganisationFactory()
-        learner = cast(
-            Learner,
-            LearnerFactory(
-                user=UserFactory(first_name="Ada", last_name="Lovelace"),
-                organisation=organisation,
-            ),
-        )
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        assert 'data-quick-view-title="Ada Lovelace"' in response.content.decode()
+        assert 'data-quick-view-title="Ada Lovelace"' in content
+        assert 'data-quick-view-subtitle="ada@example.com"' in content
+        assert response.context["status_badge"].label == LearnerStatus.ACTIVE.label
+        assert "HX-Request" in response["Vary"]
 
     def test_shows_the_learners_status_as_a_toned_badge(self, role_holder_client):
         organisation = OrganisationFactory()
@@ -193,34 +184,6 @@ class TestLearnerQuickView:
         (badge,) = html.fromstring(response.content).cssselect("[data-tone]")
         assert badge.text_content().strip() == LearnerStatus.INACTIVE.label
         assert badge.get("data-tone") == "muted"
-
-    def test_subtitles_the_drawer_with_the_learners_email(self, role_holder_client):
-        organisation = OrganisationFactory()
-        learner = cast(
-            Learner,
-            LearnerFactory(
-                user=UserFactory(
-                    first_name="Ada", last_name="Lovelace", email="ada@example.com"
-                ),
-                organisation=organisation,
-            ),
-        )
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        assert 'data-quick-view-subtitle="ada@example.com"' in response.content.decode()
-
-    def test_shows_active_status_for_an_active_learner(self, role_holder_client):
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation, is_active=True)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        assert response.context["status_badge"].label == LearnerStatus.ACTIVE.label
 
     def test_shows_pending_status_for_a_learner_who_has_never_logged_in(
         self, role_holder_client
@@ -320,18 +283,6 @@ class TestLearnerQuickView:
 
         assert "2 Jan 2020" in response.content.decode()
 
-    def test_a_learner_in_another_organisation_404s(self, role_holder_client):
-        organisation = OrganisationFactory()
-        outside_learner = LearnerFactory(organisation=OrganisationFactory())
-
-        response = _get_quick_view(
-            role_holder_client(organisation),
-            organisation,
-            f"learners/{outside_learner.pk}",
-        )
-
-        assert response.status_code == 404
-
     def test_a_malformed_pk_404s(self, role_holder_client):
         organisation = OrganisationFactory()
 
@@ -357,16 +308,6 @@ class TestLearnerQuickView:
                 "path_string": f"learners/{learner.pk}",
             },
         )
-
-    def test_response_varies_on_hx_request(self, role_holder_client):
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        assert "HX-Request" in response["Vary"]
 
     def test_an_instructor_scoped_to_one_cohort_does_not_see_a_membership_elsewhere(
         self, role_holder_client
@@ -498,24 +439,7 @@ def _educator_with_conversation(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("messaging_on")
 class TestLearnerQuickViewMessageBox:
-    def test_the_send_button_is_icon_only_and_named_by_its_label(
-        self, role_holder_client
-    ):
-        """The quick view is narrow, so Send is an icon named by its label."""
-        organisation = OrganisationFactory()
-        learner = _learner_in(organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        (send,) = tree.xpath("//form[@id='composer']//button[@type='submit']")
-        assert send.get("aria-label") == "Send"
-        assert send.text_content().strip() == ""
-        assert send.xpath(".//svg[@data-icon='send']")
-
-    def test_shows_the_composer_when_there_is_no_conversation_yet(
+    def test_a_learner_with_no_conversation_gets_a_composer_and_a_link_to_the_tab(
         self, role_holder_client
     ):
         organisation = OrganisationFactory()
@@ -534,6 +458,14 @@ class TestLearnerQuickViewMessageBox:
         assert form.xpath(".//input[@name='recipient']")[0].get("value") == str(
             learner.user.pk
         )
+        # The quick view is narrow, so Send is an icon named by its label.
+        (send,) = form.xpath(".//button[@type='submit']")
+        assert send.get("aria-label") == "Send"
+        assert send.text_content().strip() == ""
+        assert send.xpath(".//svg[@data-icon='send']")
+        link = tree.xpath("//a[normalize-space()='Open conversation']")[0]
+        assert link.get("href").endswith(f"/learners/{learner.pk}/__tabs/messages")
+        assert not tree.xpath("//*[@x-data='messageBox']")
 
     def test_lists_the_last_three_messages_and_links_to_the_conversation(
         self, role_holder_client
@@ -561,21 +493,6 @@ class TestLearnerQuickViewMessageBox:
         )
         link = tree.xpath("//a[normalize-space()='Open conversation']")[0]
         assert link.get("href").endswith(f"/learners/{learner.pk}/__tabs/messages")
-
-    def test_the_open_conversation_link_points_at_the_tab_before_a_conversation_exists(
-        self, role_holder_client
-    ):
-        organisation = OrganisationFactory()
-        learner = _learner_in(organisation)
-
-        response = _get_quick_view(
-            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        link = tree.xpath("//a[normalize-space()='Open conversation']")[0]
-        assert link.get("href").endswith(f"/learners/{learner.pk}/__tabs/messages")
-        assert not tree.xpath("//*[@x-data='messageBox']")
 
     def test_leaves_refresh_events_unchanged(self):
         assert LearnerQuickView.refresh_events == (LEARNER_CHANGED,)

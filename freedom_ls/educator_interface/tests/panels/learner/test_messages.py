@@ -113,7 +113,7 @@ class TestLearnerMessagesTab:
         assert "for me" in text
         assert "for them" not in text
 
-    def test_the_thread_inside_the_panel_draws_no_header_of_its_own(
+    def test_opening_the_tab_reads_the_thread_shown_without_a_header_of_its_own(
         self, msg_client_for
     ):
         """The panel's Messages title heads the conversation, so the thread
@@ -123,9 +123,11 @@ class TestLearnerMessagesTab:
         learner = _msg_learner(organisation)
         conversation = _msg_conversation(educator, learner.user)
         MessageFactory(conversation=conversation, sender=learner.user, body="hi")
+        assert unread_conversation_count(educator) == 1
 
         document = _tab_document(msg_client_for(educator), learner)
 
+        assert unread_conversation_count(educator) == 0
         (panel,) = document.xpath("//section[@data-panel='conversation']")
         (pane,) = panel.xpath(".//section[@x-data='conversationThread']")
         assert not pane.xpath(".//header")
@@ -147,18 +149,6 @@ class TestLearnerMessagesTab:
         region_id = document.xpath("//section[@data-panel='conversation']")[0].get("id")
         assert composer.get("hx-target") == f"#{region_id}"
         assert composer.get("hx-swap") == "outerHTML"
-
-    def test_opening_the_tab_moves_the_educators_read_marker(self, msg_client_for):
-        organisation = OrganisationFactory()
-        educator = _msg_educator(organisation)
-        learner = _msg_learner(organisation)
-        conversation = _msg_conversation(educator, learner.user)
-        MessageFactory(conversation=conversation, sender=learner.user, body="hi")
-        assert unread_conversation_count(educator) == 1
-
-        _tab_document(msg_client_for(educator), learner)
-
-        assert unread_conversation_count(educator) == 0
 
     def test_an_educator_of_another_organisation_gets_404(self, msg_client_for):
         organisation = OrganisationFactory()
@@ -376,35 +366,15 @@ class TestOversight:
     def scene(self):
         return _oversight_scene()
 
-    def test_the_oversight_dialog_ends_in_a_close_button(self, msg_client_for, scene):
-        organisation, _educator, learner, conversation = scene
-        admin = _msg_educator(organisation)
-
-        response = _open_conversation(msg_client_for(admin), learner, conversation.pk)
-
-        page = lxml.html.fromstring(response.content.decode())
-        assert [b.text_content().strip() for b in page.cssselect("footer button")][
-            -1:
-        ] == ["Close"]
-
-    def test_the_oversight_dialog_has_one_header(self, msg_client_for, scene):
-        """The dialog used to repeat the person in a pane header under its own
-        title."""
-        organisation, _educator, learner, conversation = scene
-        admin = _msg_educator(organisation)
-
-        response = _open_conversation(msg_client_for(admin), learner, conversation.pk)
-
-        page = lxml.html.fromstring(response.content.decode())
-        assert len(page.xpath("//header")) == 1
-
-    def test_an_organisation_admin_reads_the_thread_read_only(
+    def test_an_organisation_admin_reads_the_thread_read_only_and_is_audited(
         self, msg_client_for, scene
     ):
         organisation, educator, learner, conversation = scene
         admin = _msg_educator(organisation)
+        client = msg_client_for(admin)
+        before = _read_markers(conversation)
 
-        response = _open_conversation(msg_client_for(admin), learner, conversation.pk)
+        response = _open_conversation(client, learner, conversation.pk)
 
         assert response.status_code == 200
         page = lxml.html.fromstring(response.content.decode())
@@ -415,6 +385,21 @@ class TestOversight:
         assert response.context["viewer_role_label"] == ORGANISATION_ADMIN_LABEL
         assert page.xpath("//*[@data-testid='thread-read-only-banner']")
         assert not page.xpath("//*[@id='composer']")
+        # The dialog's own title is its one header: the thread adds no pane
+        # header repeating the person.
+        assert len(page.xpath("//header")) == 1
+        assert [b.text_content().strip() for b in page.cssselect("footer button")][
+            -1:
+        ] == ["Close"]
+        assert _read_markers(conversation) == before
+        (entry,) = _viewed_entries()
+        assert entry.target_label == f"Conversation with {educator.display_name}"
+        assert entry.actor == admin
+        assert entry.organisation == organisation
+        assert entry.target == conversation
+        assert subject_key(learner) in entry.subjects
+        history = _learner_page(client, learner, "history").text_content()
+        assert audit_actions()["conversation.viewed"].label in history
 
     def test_a_site_admin_is_named_as_one(
         self, msg_client_for, scene, mock_site_context
@@ -429,19 +414,6 @@ class TestOversight:
 
         assert response.context["viewer_role_label"] == SITE_ADMIN_LABEL
 
-    def test_the_open_writes_one_entry_naming_the_learner(self, msg_client_for, scene):
-        organisation, educator, learner, conversation = scene
-        admin = _msg_educator(organisation)
-
-        _open_conversation(msg_client_for(admin), learner, conversation.pk)
-
-        (entry,) = _viewed_entries()
-        assert entry.target_label == f"Conversation with {educator.display_name}"
-        assert entry.actor == admin
-        assert entry.organisation == organisation
-        assert entry.target == conversation
-        assert subject_key(learner) in entry.subjects
-
     def test_a_second_open_writes_a_second_entry(self, msg_client_for, scene):
         organisation, _, learner, conversation = scene
         client = msg_client_for(_msg_educator(organisation))
@@ -450,25 +422,6 @@ class TestOversight:
         _open_conversation(client, learner, conversation.pk)
 
         assert len(_viewed_entries()) == 2
-
-    def test_the_open_moves_no_read_marker(self, msg_client_for, scene):
-        organisation, _, learner, conversation = scene
-        before = _read_markers(conversation)
-
-        _open_conversation(
-            msg_client_for(_msg_educator(organisation)), learner, conversation.pk
-        )
-
-        assert _read_markers(conversation) == before
-
-    def test_the_entry_shows_on_the_learners_history_tab(self, msg_client_for, scene):
-        organisation, _, learner, conversation = scene
-        client = msg_client_for(_msg_educator(organisation))
-        _open_conversation(client, learner, conversation.pk)
-
-        text = _learner_page(client, learner, "history").text_content()
-
-        assert audit_actions()["conversation.viewed"].label in text
 
     def test_a_plain_get_is_404_and_writes_nothing(self, msg_client_for, scene):
         organisation, _, learner, conversation = scene

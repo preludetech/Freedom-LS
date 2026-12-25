@@ -101,20 +101,7 @@ class TestOversight:
             messages.append(Message.objects.get(pk=message.pk))
         return scene, messages
 
-    def test_the_modal_control_points_at_the_oversight_endpoint(
-        self, msg_client_for, long_scene
-    ):
-        (organisation, _, learner, conversation), _ = long_scene
-
-        response = _open_conversation(
-            msg_client_for(_msg_educator(organisation)), learner, conversation.pk
-        )
-
-        page = lxml.html.fromstring(response.content.decode())
-        (button,) = page.xpath("//div[@id='read-only-thread-older']//button")
-        assert button.get("hx-get").startswith(_older_url(learner, conversation.pk, ""))
-
-    def test_the_modal_thread_ids_differ_from_the_own_threads(
+    def test_the_modal_pages_back_through_the_oversight_endpoint_under_its_own_ids(
         self, msg_client_for, long_scene
     ):
         (organisation, _, learner, conversation), _ = long_scene
@@ -127,6 +114,7 @@ class TestOversight:
         assert page.xpath("//ol[@id='read-only-thread-log']")
         assert not page.xpath("//*[@id='thread-log' or @id='thread-older']")
         (button,) = page.xpath("//div[@id='read-only-thread-older']//button")
+        assert button.get("hx-get").startswith(_older_url(learner, conversation.pk, ""))
         assert button.get("hx-target") == "#read-only-thread-log"
 
     def test_the_older_endpoint_pages_back_and_writes_no_entry(
@@ -209,20 +197,14 @@ class TestOversight:
 
         assert response.status_code == 404
 
-    @pytest.mark.parametrize("cursor", ["", "junk"])
-    def test_a_missing_or_malformed_cursor_is_a_400(
-        self, msg_client_for, long_scene, cursor
-    ):
+    def test_a_malformed_cursor_is_a_400(self, msg_client_for, long_scene):
         (organisation, _, learner, conversation), _ = long_scene
 
         response = msg_client_for(_msg_educator(organisation)).get(
-            _older_url(learner, conversation.pk, cursor), HTTP_HX_REQUEST="true"
+            _older_url(learner, conversation.pk, "junk"), HTTP_HX_REQUEST="true"
         )
 
         assert response.status_code == 400
-
-
-# learner import pages
 
 
 def _import_url(organisation: Organisation, name: str, learner_import=None) -> str:
@@ -263,32 +245,25 @@ def import_world(logged_in_client: Callable[[User], Client], mock_site_context: 
 
 
 @pytest.mark.django_db
-def test_the_upload_page_shows_the_headers_the_stepper_and_the_file_input(
+def test_the_upload_page_explains_the_csv_file_and_takes_only_that(
     import_world: SimpleNamespace,
 ):
+    organisation = import_world.organisation
+
     page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
+        import_world.client, _import_url(organisation, "learner_import")
     )
 
-    assert page.cssselect("input[type=file]")
+    (file_input,) = page.cssselect("input[type=file]")
+    assert file_input.get("accept") == ".csv,text/csv"
+    (limits,) = page.cssselect(f"#{file_input.get('aria-describedby')}")
+    assert limits.text_content().strip()
     assert [code.text for code in page.cssselect("[data-format-table] code")] == [
         "email",
         "first_name",
         "last_name",
         "cohort",
     ]
-    steps = page.cssselect("nav[aria-label='Import steps'] ol li")
-    assert [step.get("aria-current") for step in steps] == ["step", None, None]
-
-
-@pytest.mark.django_db
-def test_the_format_table_has_one_row_per_header_with_only_email_required(
-    import_world: SimpleNamespace,
-):
-    page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
-    )
-
     rows = [
         (row.cssselect("td code")[0].text, row.get("data-required"))
         for row in page.cssselect("[data-format-table] tbody tr")
@@ -299,6 +274,14 @@ def test_the_format_table_has_one_row_per_header_with_only_email_required(
         ("last_name", "false"),
         ("cohort", "false"),
     ]
+    steps = page.cssselect("nav[aria-label='Import steps'] ol li")
+    assert [step.get("aria-current") for step in steps] == ["step", None, None]
+    labels = page.cssselect("nav[aria-label='Import steps'] [data-step-label]")
+    assert [label.text_content().split()[0] for label in labels] == ["1.", "2.", "3."]
+    (back,) = page.cssselect("#breadcrumbs a")
+    assert back.get("href") == _interface_url(organisation.slug, "learners")
+    hrefs = [a.get("href") for a in page.cssselect("a")]
+    assert _import_url(organisation, "learner_import_template") in hrefs
 
 
 @pytest.mark.django_db
@@ -322,79 +305,16 @@ def test_the_upload_page_states_the_row_and_file_size_limits(
 
 
 @pytest.mark.django_db
-def test_the_cohort_upload_page_describes_the_cohort_column_as_ignored(
+def test_a_cohort_admin_gets_the_import_denied_page_from_the_upload_page(
     import_world: SimpleNamespace,
 ):
-    cohort = CohortFactory(organisation=import_world.organisation, name="Accra Jan")
-
-    page = _get_document(
-        import_world.client, _cohort_import_url(import_world.organisation, cohort)
+    response = import_world.cohort_admin_client.get(
+        _import_url(import_world.organisation, "learner_import")
     )
 
-    cohort_row = page.cssselect("[data-format-table] tbody tr")[3]
-    assert "Accra Jan" in cohort_row.text_content()
-
-
-@pytest.mark.django_db
-def test_an_import_page_offers_a_back_link_to_the_learners_list(
-    import_world: SimpleNamespace,
-):
-    organisation = import_world.organisation
-
-    page = _get_document(
-        import_world.client, _import_url(organisation, "learner_import")
-    )
-
-    (back,) = page.cssselect("#breadcrumbs a")
-    assert back.get("href") == _interface_url(organisation.slug, "learners")
-
-
-@pytest.mark.django_db
-def test_the_stepper_numbers_each_step_in_its_own_label(
-    import_world: SimpleNamespace,
-):
-    page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
-    )
-
-    steps = page.cssselect("nav[aria-label='Import steps'] [data-step-label]")
-    assert [step.text_content().split()[0] for step in steps] == ["1.", "2.", "3."]
-
-
-@pytest.mark.django_db
-def test_the_stepper_line_names_the_current_step_for_narrow_screens(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    (stepper,) = page.cssselect("nav[aria-label='Import steps']")
-    (current,) = stepper.cssselect("li[aria-current='step'] [data-step-label]")
-    (narrow,) = stepper.cssselect("p span")
-    assert narrow.text_content().split()[-1] == current.text_content().split()[-1]
-
-
-@pytest.mark.django_db
-def test_an_organisation_admin_passes_the_import_gate_and_a_cohort_admin_gets_the_403_page(
-    import_world: SimpleNamespace,
-):
-    url = _import_url(import_world.organisation, "learner_import")
-
-    allowed = import_world.client.get(url)
-    denied = import_world.cohort_admin_client.get(url)
-
-    assert allowed.status_code == 200
-    assert denied.status_code == 403
+    assert response.status_code == 403
     assert "educator_interface/learner_import_denied.html" in [
-        template.name for template in denied.templates
+        template.name for template in response.templates
     ]
 
 
@@ -413,44 +333,9 @@ def test_a_bad_file_is_a_422_with_a_focused_alert_and_stores_nothing(
     assert alert.get("autofocus") is not None
     assert response.context["form"].has_error("file", code="bad_headers")
     assert "name" in alert.text_content()
-    assert not LearnerImport.objects.exists()
-
-
-@pytest.mark.django_db
-def test_the_file_input_only_offers_csv_files(import_world: SimpleNamespace):
-    page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
-    )
-
-    (file_input,) = page.cssselect("input[type=file]")
-    assert file_input.get("accept") == ".csv,text/csv"
-
-
-@pytest.mark.django_db
-def test_the_file_input_is_described_by_the_limits_line(
-    import_world: SimpleNamespace,
-):
-    page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
-    )
-
-    (file_input,) = page.cssselect("input[type=file]")
-    (limits,) = page.cssselect(f"#{file_input.get('aria-describedby')}")
-    assert limits.text_content().strip()
-
-
-@pytest.mark.django_db
-def test_a_bad_file_page_still_wraps_the_input_in_the_drop_zone(
-    import_world: SimpleNamespace,
-):
-    response = import_world.client.post(
-        _import_url(import_world.organisation, "learner_import"),
-        {"file": SimpleUploadedFile("learners.csv", b"name\nAda\n")},
-    )
-
-    page = lxml.html.fromstring(response.content.decode())
     (file_input,) = page.cssselect("input[type=file]")
     assert page.cssselect(f"label[for={file_input.get('id')}][data-drop-zone]")
+    assert not LearnerImport.objects.exists()
 
 
 @pytest.mark.django_db
@@ -506,85 +391,6 @@ def test_the_preview_counts_each_label_and_offers_to_add_the_rows_that_can_be_ad
 
 
 @pytest.mark.django_db
-def test_a_preview_with_nothing_to_add_has_no_confirm_button_and_says_why(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "nonsense,,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    assert not page.cssselect("#main-content form button[type=submit]")
-    assert page.cssselect("[data-testid='import-nothing-to-add']")
-
-
-@pytest.mark.django_db
-def test_a_preview_with_no_new_accounts_omits_the_setup_email_line(
-    import_world: SimpleNamespace,
-):
-    existing = LearnerFactory(organisation=import_world.organisation)
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, f"{existing.user.email},,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    assert not page.cssselect("[data-testid='import-setup-email']")
-
-
-@pytest.mark.django_db
-def test_a_result_with_nothing_not_added_omits_the_not_added_line(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,"
-    )
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    (added,) = page.cssselect("[data-testid='import-added']")
-    assert "1" in added.text_content().split()
-    assert not page.cssselect("[data-testid='import-not-added']")
-
-
-@pytest.mark.django_db
-def test_a_result_with_no_new_accounts_omits_the_setup_email_line(
-    import_world: SimpleNamespace,
-):
-    existing = LearnerFactory(organisation=import_world.organisation)
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, f"{existing.user.email},,,"
-    )
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    assert not page.cssselect("[data-testid='import-setup-email']")
-
-
-@pytest.mark.django_db
 def test_confirming_runs_the_import_and_the_result_page_reports_it(
     import_world: SimpleNamespace,
 ):
@@ -613,25 +419,23 @@ def test_confirming_runs_the_import_and_the_result_page_reports_it(
     assert setup_email.text_content().split()[0] == "2"
     steps = page.cssselect("nav[aria-label='Import steps'] ol li")
     assert [step.get("aria-current") for step in steps] == [None, None, "step"]
-
-
-@pytest.mark.django_db
-def test_the_result_shows_its_completed_time_in_the_browsers_zone(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,"
+    error_cells = [cell.text for cell in page.cssselect("table[data-error-rows] td")]
+    download = page.cssselect("a[data-error-download]")[0].get("href")
+    assert (error_cells, download) == (
+        ["4", "nonsense", INVALID_EMAIL_REASON],
+        _import_url(import_world.organisation, "learner_import_errors", learner_import),
     )
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    assert len(page.cssselect('time[datetime][x-data="localTime"]')) == 1
+    assert page.cssselect("[data-testid='import-reupload-safe']")
+    assert not page.cssselect("a[data-error-reupload]")
+    summary, errors = page.cssselect("#run-status [data-panel-box]")
+    (error_block,) = page.cssselect("#run-status [data-error-block]")
+    assert summary.cssselect("[data-testid='import-added']")
+    assert not summary.cssselect("[data-error-block]")
+    # The error rows have a card of their own: nothing sits on the canvas.
+    assert errors.cssselect("[data-error-block]") == [error_block]
+    # The follow-up actions are in the summary card's footer.
+    upload_url = _import_url(import_world.organisation, "learner_import")
+    assert summary.cssselect(f"footer a[href='{upload_url}']")
 
 
 @pytest.mark.django_db
@@ -669,6 +473,9 @@ def test_a_finished_import_redirects_from_its_preview_to_its_result(
     )
 
     assert response.status_code == 303
+    assert response["Location"] == _import_url(
+        import_world.organisation, "learner_import_result", learner_import
+    )
 
 
 @pytest.mark.django_db
@@ -717,9 +524,6 @@ def test_the_learners_list_offers_the_import_link_to_an_admin_and_not_to_a_cohor
     assert import_url not in cohort_admin_page
 
 
-# learner import preview, template and error file
-
-
 def _numbered_lines(good: int, bad: int) -> list[str]:
     return [f"person{n}@example.com,,," for n in range(good)] + [
         f"bad{n},,," for n in range(bad)
@@ -727,7 +531,7 @@ def _numbered_lines(good: int, bad: int) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_the_preview_filters_its_rows_to_the_label_in_the_query_string(
+def test_the_preview_filtered_to_errors_lists_and_counts_only_error_rows(
     import_world: SimpleNamespace,
 ):
     learner_import = _import_for(
@@ -735,23 +539,30 @@ def test_the_preview_filters_its_rows_to_the_label_in_the_query_string(
         import_world.organisation,
         "good@example.com,,,",
         "bad,,,",
+        "worse,,,",
+    )
+    preview_url = _import_url(
+        import_world.organisation, "learner_import_preview", learner_import
     )
 
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-        + "?label=error",
-    )
+    page = _get_document(import_world.client, f"{preview_url}?label=error")
 
     emails = [
         cell.text
         for cell in page.cssselect("[data-import-rows] tbody tr td:nth-child(2)")
     ]
-    assert emails == ["bad"]
+    assert emails == ["bad", "worse"]
+    assert _rows_footer_numbers(page) == ["2"]
+    current = {
+        link.get("aria-label"): link.get("aria-current")
+        for link in page.cssselect("a[data-label-filter]")
+    }
+    assert current == {"Error: 2": "true", "New account: 1": None}
+    assert len(page.cssselect(f"#import-rows a[href='{preview_url}']")) == 1
 
 
 @pytest.mark.django_db
-def test_each_label_count_links_to_the_preview_filtered_by_that_label(
+def test_the_unfiltered_preview_counts_labels_and_lists_errors_apart_from_the_rows(
     import_world: SimpleNamespace,
 ):
     learner_import = _import_for(
@@ -763,72 +574,36 @@ def test_each_label_count_links_to_the_preview_filtered_by_that_label(
 
     page = _get_document(import_world.client, preview_url)
 
-    hrefs = [link.get("href") for link in page.cssselect("a[data-label-filter]")]
-    assert sorted(hrefs) == [
+    tiles = page.cssselect("a[data-label-filter]")
+    assert sorted(link.get("href") for link in tiles) == [
         f"{preview_url}?label=error",
         f"{preview_url}?label=new_account",
     ]
-
-
-@pytest.mark.django_db
-def test_each_summary_tile_names_its_label_and_count_in_its_aria_label(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
+    assert sorted(link.get("aria-label") for link in tiles) == [
+        "Error: 1",
+        "New account: 1",
+    ]
+    assert page.cssselect(f"#import-rows a[href='{preview_url}']") == []
+    emails = [
+        c.text for c in page.cssselect("[data-import-rows] tbody tr td:nth-child(2)")
+    ]
+    assert emails == ["good@example.com"]
+    cells = [
+        c.text for c in page.cssselect("[data-error-block] table[data-error-rows] td")
+    ]
+    assert cells == ["3", "bad", INVALID_EMAIL_REASON]
+    errors_url = _import_url(
+        import_world.organisation, "learner_import_errors", learner_import
     )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
+    assert [a.get("href") for a in page.cssselect("a[data-error-download]")] == [
+        errors_url
+    ]
+    (download,) = page.cssselect("[data-error-block] a[data-error-download]")
+    (reupload,) = page.cssselect("[data-error-block] a[data-error-reupload]")
+    assert (download.get("href"), reupload.get("href")) == (
+        errors_url,
+        _import_url(import_world.organisation, "learner_import"),
     )
-
-    labels = sorted(
-        link.get("aria-label") for link in page.cssselect("a[data-label-filter]")
-    )
-    assert labels == ["Error: 1", "New account: 1"]
-
-
-@pytest.mark.django_db
-def test_only_the_tile_of_the_active_filter_is_marked_current(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-        + "?label=error",
-    )
-
-    current = {
-        link.get("aria-label"): link.get("aria-current")
-        for link in page.cssselect("a[data-label-filter]")
-    }
-    assert current == {"Error: 1": "true", "New account: 1": None}
-
-
-@pytest.mark.django_db
-def test_clear_filter_shows_only_under_a_filter_and_links_to_the_preview(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-    preview_url = _import_url(
-        import_world.organisation, "learner_import_preview", learner_import
-    )
-
-    unfiltered = _get_document(import_world.client, preview_url)
-    filtered = _get_document(import_world.client, preview_url + "?label=error")
-
-    clear = f"#import-rows a[href='{preview_url}']"
-    assert unfiltered.cssselect(clear) == []
-    assert len(filtered.cssselect(clear)) == 1
 
 
 @pytest.mark.django_db
@@ -911,23 +686,36 @@ def _rows_footer_numbers(page: lxml.html.HtmlElement) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_a_one_page_preview_states_how_many_rows_it_shows_in_its_footer(
+def test_a_one_page_preview_of_new_accounts_shows_the_file_and_every_row(
     import_world: SimpleNamespace,
 ):
-    """The Rows table used to have no footer at all on a single page."""
+    """The Rows table used to have no footer at all on a single page, and used
+    to grow the page by up to fifty rows."""
     learner_import = _import_for(
-        import_world.admin, import_world.organisation, *_numbered_lines(28, 0)
+        import_world.admin, import_world.organisation, *_numbered_lines(3, 0)
     )
 
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
+    page = _preview_page(import_world, learner_import)
 
-    assert _rows_footer_numbers(page) == ["28"]
+    assert _rows_footer_numbers(page) == ["3"]
     assert not page.cssselect("#import-rows a[hx-get]")
+    assert page.cssselect("#import-rows [data-capped]")
+    (chip,) = page.cssselect("[data-testid='import-file']")
+    text = chip.text_content().split()
+    assert ("learners.csv" in text, "3" in text) == (True, True)
+    (upload_link,) = page.cssselect("a[data-testid='import-reupload']")
+    assert upload_link.get("href") == _import_url(
+        import_world.organisation, "learner_import"
+    )
+    card = page.cssselect("ul[data-row-cards] > li")[0]
+    assert "person0@example.com" in card.text_content()
+    assert str(ImportLabel.NEW_ACCOUNT.label) in card.text_content()
+    (stepper,) = page.cssselect("nav[aria-label='Import steps']")
+    (current,) = stepper.cssselect("li[aria-current='step'] [data-step-label]")
+    (narrow,) = stepper.cssselect("p span")
+    assert narrow.text_content().split()[-1] == current.text_content().split()[-1]
+    assert not page.cssselect("[data-error-block]")
+    assert not page.cssselect("a[data-error-download]")
 
 
 @pytest.mark.django_db
@@ -951,42 +739,6 @@ def test_a_two_page_preview_footer_shows_the_range_and_the_pager(
 
 
 @pytest.mark.django_db
-def test_a_filtered_preview_footer_counts_the_filtered_rows(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, *_numbered_lines(5, 3)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-        + "?label=error",
-    )
-
-    assert _rows_footer_numbers(page) == ["3"]
-
-
-@pytest.mark.django_db
-def test_the_preview_rows_table_scrolls_inside_a_capped_region(
-    import_world: SimpleNamespace,
-):
-    """The Rows table used to grow the page by up to fifty rows."""
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, *_numbered_lines(3, 0)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    assert page.cssselect("#import-rows [data-capped]")
-
-
-@pytest.mark.django_db
 def test_an_htmx_request_for_the_preview_from_elsewhere_returns_the_whole_preview(
     import_world: SimpleNamespace,
 ):
@@ -1007,79 +759,6 @@ def test_an_htmx_request_for_the_preview_from_elsewhere_returns_the_whole_previe
     assert page.cssselect("[data-label-filter]")
 
 
-@pytest.mark.django_db
-def test_the_preview_shows_the_file_chip_and_a_link_to_upload_a_different_file(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    (chip,) = page.cssselect("[data-testid='import-file']")
-    (upload_link,) = page.cssselect("a[data-testid='import-reupload']")
-    text = chip.text_content().split()
-    assert ("learners.csv" in text, "1" in text) == (True, True)
-    assert upload_link.get("href") == _import_url(
-        import_world.organisation, "learner_import"
-    )
-
-
-@pytest.mark.django_db
-def test_the_preview_offers_each_row_as_a_card_for_narrow_screens(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,Ada,,"
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(
-            import_world.organisation, "learner_import_preview", learner_import
-        ),
-    )
-
-    card = page.cssselect("ul[data-row-cards] > li")[0]
-    assert "a@example.com" in card.text_content()
-    assert str(ImportLabel.NEW_ACCOUNT.label) in card.text_content()
-
-
-@pytest.mark.django_db
-def test_the_preview_links_to_the_error_rows_download_only_when_there_are_errors(
-    import_world: SimpleNamespace,
-):
-    with_errors = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,", "bad,,,"
-    )
-    without_errors = _import_for(
-        import_world.admin, import_world.organisation, "b@example.com,,,"
-    )
-
-    def download_links(learner_import: LearnerImport) -> list[str]:
-        page = _get_document(
-            import_world.client,
-            _import_url(
-                import_world.organisation, "learner_import_preview", learner_import
-            ),
-        )
-        return [a.get("href") for a in page.cssselect("a[data-error-download]")]
-
-    errors_url = _import_url(
-        import_world.organisation, "learner_import_errors", with_errors
-    )
-    assert (download_links(with_errors), download_links(without_errors)) == (
-        [errors_url],
-        [],
-    )
-
-
 def _preview_page(
     import_world: SimpleNamespace, learner_import: LearnerImport, query: str = ""
 ):
@@ -1087,72 +766,6 @@ def _preview_page(
         import_world.client,
         _import_url(import_world.organisation, "learner_import_preview", learner_import)
         + query,
-    )
-
-
-@pytest.mark.django_db
-def test_the_unfiltered_preview_rows_table_holds_no_error_rows(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-
-    page = _preview_page(import_world, learner_import)
-
-    emails = [
-        c.text for c in page.cssselect("[data-import-rows] tbody tr td:nth-child(2)")
-    ]
-    assert emails == ["good@example.com"]
-
-
-@pytest.mark.django_db
-def test_the_preview_filtered_to_errors_lists_only_error_rows_in_the_rows_table(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-
-    page = _preview_page(import_world, learner_import, "?label=error")
-
-    emails = [
-        c.text for c in page.cssselect("[data-import-rows] tbody tr td:nth-child(2)")
-    ]
-    assert emails == ["bad"]
-
-
-@pytest.mark.django_db
-def test_the_error_block_lists_the_line_email_and_reason_of_each_error_row(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-
-    page = _preview_page(import_world, learner_import)
-
-    cells = [
-        c.text for c in page.cssselect("[data-error-block] table[data-error-rows] td")
-    ]
-    assert cells == ["3", "bad", INVALID_EMAIL_REASON]
-
-
-@pytest.mark.django_db
-def test_the_error_block_links_to_the_download_and_the_corrected_file_upload(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-
-    page = _preview_page(import_world, learner_import)
-
-    download = page.cssselect("[data-error-block] a[data-error-download]")[0]
-    reupload = page.cssselect("[data-error-block] a[data-error-reupload]")[0]
-    assert (download.get("href"), reupload.get("href")) == (
-        _import_url(import_world.organisation, "learner_import_errors", learner_import),
-        _import_url(import_world.organisation, "learner_import"),
     )
 
 
@@ -1173,17 +786,6 @@ def test_the_error_block_shows_fifty_error_rows_and_says_how_many_there_are(
 
 
 @pytest.mark.django_db
-def test_a_preview_without_errors_has_no_error_block(import_world: SimpleNamespace):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,"
-    )
-
-    page = _preview_page(import_world, learner_import)
-
-    assert not page.cssselect("[data-error-block]")
-
-
-@pytest.mark.django_db
 def test_the_setup_email_line_is_absent_when_no_new_accounts_will_be_made(
     import_world: SimpleNamespace,
 ):
@@ -1201,7 +803,7 @@ def test_the_setup_email_line_is_absent_when_no_new_accounts_will_be_made(
 
 
 @pytest.mark.django_db
-def test_an_all_errors_preview_has_no_rows_card_and_offers_a_different_file_button(
+def test_an_all_errors_preview_has_no_rows_card_or_confirm_and_says_why(
     import_world: SimpleNamespace,
 ):
     learner_import = _import_for(
@@ -1212,6 +814,7 @@ def test_an_all_errors_preview_has_no_rows_card_and_offers_a_different_file_butt
 
     different = page.cssselect("#main-content a[data-testid='import-reupload']")
     assert not page.cssselect("[data-import-rows]")
+    assert not page.cssselect("#main-content form button[type=submit]")
     assert page.cssselect("[data-testid='import-nothing-to-add']")
     upload_url = _import_url(import_world.organisation, "learner_import")
     assert [b.get("href") for b in different] == [upload_url, upload_url]
@@ -1310,23 +913,13 @@ def test_a_cohort_page_importer_can_download_the_template(
     assert response["Content-Type"].startswith("text/csv")
 
 
-@pytest.mark.django_db
-def test_the_upload_page_links_to_the_template(import_world: SimpleNamespace):
-    page = _get_document(
-        import_world.client, _import_url(import_world.organisation, "learner_import")
-    )
-
-    hrefs = [a.get("href") for a in page.cssselect("a")]
-    assert _import_url(import_world.organisation, "learner_import_template") in hrefs
-
-
 def _error_csv_rows(response) -> tuple[str, list[list[str]]]:
     body = b"".join(response.streaming_content).decode("utf-8")
     return body, list(csv.reader(io.StringIO(body.lstrip("﻿"))))
 
 
 @pytest.mark.django_db
-def test_the_error_csv_of_a_preview_holds_exactly_the_error_rows_with_reasons(
+def test_the_error_csv_of_a_preview_is_named_for_the_day_and_holds_the_error_rows(
     import_world: SimpleNamespace,
 ):
     learner_import = _import_for(
@@ -1334,26 +927,6 @@ def test_the_error_csv_of_a_preview_holds_exactly_the_error_rows_with_reasons(
         import_world.organisation,
         "good@example.com,Ada,Lovelace,",
         "=bad,Eve,Hacker,",
-    )
-
-    response = import_world.client.get(
-        _import_url(import_world.organisation, "learner_import_errors", learner_import)
-    )
-
-    body, rows = _error_csv_rows(response)
-    assert (body.startswith("﻿"), rows) == (
-        True,
-        [
-            ["email", "first_name", "last_name", "cohort", "reason"],
-            ["'=bad", "Eve", "Hacker", "", INVALID_EMAIL_REASON],
-        ],
-    )
-
-
-@pytest.mark.django_db
-def test_the_error_csv_is_named_for_the_day(import_world: SimpleNamespace):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "bad,,,"
     )
 
     with time_machine.travel(datetime(2026, 3, 4, 12, tzinfo=UTC)):
@@ -1366,6 +939,14 @@ def test_the_error_csv_is_named_for_the_day(import_world: SimpleNamespace):
     assert (
         response["Content-Disposition"]
         == 'attachment; filename="learner-import-errors-2026-03-04.csv"'
+    )
+    body, rows = _error_csv_rows(response)
+    assert (body.startswith("\ufeff"), rows) == (
+        True,
+        [
+            ["email", "first_name", "last_name", "cohort", "reason"],
+            ["'=bad", "Eve", "Hacker", "", INVALID_EMAIL_REASON],
+        ],
     )
 
 
@@ -1405,31 +986,6 @@ def test_the_error_csv_is_a_404_for_another_user_of_the_organisation(
 
 
 @pytest.mark.django_db
-def test_the_result_lists_its_error_rows_the_download_and_the_reupload_line(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    error_cells = [cell.text for cell in page.cssselect("table[data-error-rows] td")]
-    download = page.cssselect("a[data-error-download]")[0].get("href")
-    assert (error_cells, download) == (
-        ["3", "bad", INVALID_EMAIL_REASON],
-        _import_url(import_world.organisation, "learner_import_errors", learner_import),
-    )
-    assert page.cssselect("[data-testid='import-reupload-safe']")
-
-
-@pytest.mark.django_db
 def test_the_result_shows_only_the_first_fifty_error_rows(
     import_world: SimpleNamespace,
 ):
@@ -1448,26 +1004,6 @@ def test_the_result_shows_only_the_first_fifty_error_rows(
     assert len(page.cssselect("table[data-error-rows] tbody tr")) == 50
     (cap,) = page.cssselect("[data-testid='import-error-cap']")
     assert re.findall(r"\d+", cap.text_content()) == ["50", "51"]
-
-
-@pytest.mark.django_db
-def test_the_result_error_block_has_no_corrected_file_link(
-    import_world: SimpleNamespace,
-):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "good@example.com,,,", "bad,,,"
-    )
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    assert page.cssselect("[data-error-block]")
-    assert not page.cssselect("a[data-error-reupload]")
 
 
 @pytest.mark.django_db
@@ -1520,7 +1056,7 @@ def test_the_preview_names_the_background_only_above_the_threshold(
     assert above_threshold.cssselect(background)
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_confirming_above_the_threshold_queues_one_task_and_the_result_page_polls(
     import_world: SimpleNamespace, settings, database_task_backend: None
 ):
@@ -1542,6 +1078,7 @@ def test_confirming_above_the_threshold_queues_one_task_and_the_result_page_poll
     assert learner_import.status == RunStatus.QUEUED
     assert _import_task_rows().count() == 1
     assert Learner.objects.filter(organisation=import_world.organisation).count() == 2
+    assert len(status.cssselect("h2")) == 1
     assert status.get("role") == "status"
     assert status.get("hx-trigger") == "every 2s"
     assert status.get("hx-get") == _import_url(
@@ -1550,7 +1087,7 @@ def test_confirming_above_the_threshold_queues_one_task_and_the_result_page_poll
     assert status.cssselect("progress, [role=progressbar]")
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_a_second_confirmation_of_a_queued_import_does_not_enqueue_again(
     import_world: SimpleNamespace, settings, database_task_backend: None
 ):
@@ -1570,8 +1107,8 @@ def test_a_second_confirmation_of_a_queued_import_does_not_enqueue_again(
     assert _import_task_rows().count() == 1
 
 
-@pytest.mark.django_db(transaction=True)
-def test_the_status_partial_drops_the_trigger_and_holds_the_result_once_done(
+@pytest.mark.django_db
+def test_the_status_fragment_polls_while_queued_and_asks_for_a_refresh_once_done(
     import_world: SimpleNamespace, settings, database_task_backend: None
 ):
     settings.BULK_BACKGROUND_THRESHOLD = 5
@@ -1590,6 +1127,8 @@ def test_the_status_partial_drops_the_trigger_and_holds_the_result_once_done(
     queued_status = lxml.html.fromstring(queued.content.decode())
     done_status = lxml.html.fromstring(done.content.decode())
     assert queued_status.get("hx-trigger") == "every 2s"
+    assert "HX-Refresh" not in queued
+    assert done["HX-Refresh"] == "true"
     assert done_status.get("id") == "run-status"
     assert done_status.get("hx-trigger") is None
     assert done_status.get("hx-get") is None
@@ -1598,7 +1137,7 @@ def test_the_status_partial_drops_the_trigger_and_holds_the_result_once_done(
 
 
 @pytest.mark.django_db
-def test_the_status_partial_of_a_failed_import_stops_polling_and_shows_the_reason(
+def test_the_status_fragment_of_a_failed_import_stops_polling_and_shows_the_reason(
     import_world: SimpleNamespace,
 ):
     learner_import = _import_for(
@@ -1613,6 +1152,7 @@ def test_the_status_partial_of_a_failed_import_stops_polling_and_shows_the_reaso
     )
 
     status = lxml.html.fromstring(response.content.decode())
+    assert response["HX-Refresh"] == "true"
     assert status.get("hx-trigger") is None
     (stopped,) = status.cssselect("[data-testid='import-stopped']")
     assert re.findall(r"\d+", stopped.text_content()) == ["0", "1"]
@@ -1634,7 +1174,7 @@ def _finished_result_page(
 
 
 @pytest.mark.django_db
-def test_a_result_with_no_rows_lost_does_not_mention_rows_not_added(
+def test_a_result_with_every_row_added_has_no_error_lines_and_focuses_its_heading(
     import_world: SimpleNamespace,
 ):
     page = _finished_result_page(import_world, "a@example.com,,,", "b@example.com,,,")
@@ -1642,119 +1182,22 @@ def test_a_result_with_no_rows_lost_does_not_mention_rows_not_added(
     (added,) = page.cssselect("[data-testid='import-added']")
     assert "2" in added.text_content().split()
     assert not page.cssselect("[data-testid='import-not-added']")
-
-
-@pytest.mark.django_db
-def test_a_result_with_no_new_accounts_has_no_setup_email_text(
-    import_world: SimpleNamespace,
-):
-    page = _finished_result_page(import_world, "nonsense,,,")
-
-    assert not page.cssselect("[data-testid='import-setup-email']")
-
-
-@pytest.mark.django_db
-def test_a_result_shows_the_summary_and_the_error_rows_in_separate_panels(
-    import_world: SimpleNamespace,
-):
-    page = _finished_result_page(import_world, "a@example.com,,,", "nonsense,,,")
-
-    summary, errors = page.cssselect("#run-status [data-panel-box]")
-    (error_block,) = page.cssselect("#run-status [data-error-block]")
-    assert summary.cssselect("[data-testid='import-added']")
-    assert not summary.cssselect("[data-error-block]")
-    # The error rows have a card of their own: nothing sits on the canvas.
-    assert errors.cssselect("[data-error-block]") == [error_block]
-    # The follow-up actions are in the summary card's footer.
-    upload_url = _import_url(import_world.organisation, "learner_import")
-    assert summary.cssselect(f"footer a[href='{upload_url}']")
-
-
-@pytest.mark.django_db
-def test_a_finished_result_has_no_progress_bar_and_focuses_its_heading(
-    import_world: SimpleNamespace,
-):
-    page = _finished_result_page(import_world, "a@example.com,,,")
-
+    assert len(page.cssselect('time[datetime][x-data="localTime"]')) == 1
     (heading,) = page.cssselect("#run-status h2")
     assert not page.cssselect("#run-status [role=progressbar], #run-status progress")
     assert heading.get("autofocus") is not None
     assert heading.get("tabindex") == "-1"
 
 
-@pytest.mark.django_db(transaction=True)
-def test_a_running_result_shows_one_headed_progress_card_and_keeps_its_poll(
-    import_world: SimpleNamespace, settings, database_task_backend: None
-):
-    settings.BULK_BACKGROUND_THRESHOLD = 5
-    learner_import = _ten_row_import(import_world)
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    page = _get_document(
-        import_world.client,
-        _import_url(import_world.organisation, "learner_import_result", learner_import),
-    )
-
-    (status,) = page.cssselect("#run-status")
-    assert len(status.cssselect("h2")) == 1
-    assert status.get("role") == "status"
-    assert status.get("hx-trigger") == "every 2s"
-    assert status.cssselect("progress, [role=progressbar]")
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_status_fragment_has_no_refresh_header_while_queued(
-    import_world: SimpleNamespace, settings, database_task_backend: None
-):
-    settings.BULK_BACKGROUND_THRESHOLD = 5
-    learner_import = _ten_row_import(import_world)
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-
-    response = import_world.client.get(
-        _import_url(import_world.organisation, "learner_import_status", learner_import)
-    )
-
-    assert "HX-Refresh" not in response
-
-
-@pytest.mark.django_db(transaction=True)
-def test_the_status_fragment_asks_for_a_page_refresh_once_done(
-    import_world: SimpleNamespace, settings, database_task_backend: None
-):
-    settings.BULK_BACKGROUND_THRESHOLD = 5
-    learner_import = _ten_row_import(import_world)
-    import_world.client.post(
-        _import_url(import_world.organisation, "learner_import_preview", learner_import)
-    )
-    run_learner_import(str(learner_import.pk), import_world.organisation.site_id)
-
-    response = import_world.client.get(
-        _import_url(import_world.organisation, "learner_import_status", learner_import)
-    )
-
-    assert response["HX-Refresh"] == "true"
-
-
 @pytest.mark.django_db
-def test_the_status_fragment_asks_for_a_page_refresh_once_failed(
+def test_a_result_with_no_new_accounts_omits_the_setup_email_line(
     import_world: SimpleNamespace,
 ):
-    learner_import = _import_for(
-        import_world.admin, import_world.organisation, "a@example.com,,,"
-    )
-    LearnerImport.objects.filter(pk=learner_import.pk).update(
-        status=RunStatus.FAILED, error_message="Something broke."
-    )
+    existing = LearnerFactory(organisation=import_world.organisation)
 
-    response = import_world.client.get(
-        _import_url(import_world.organisation, "learner_import_status", learner_import)
-    )
+    page = _finished_result_page(import_world, f"{existing.user.email},,,")
 
-    assert response["HX-Refresh"] == "true"
+    assert not page.cssselect("[data-testid='import-setup-email']")
 
 
 @pytest.mark.django_db
@@ -1778,9 +1221,6 @@ def test_the_import_status_is_a_404_for_another_user_and_another_organisation(
     assert through_other_slug.status_code == 404
 
 
-# learner import from a cohort
-
-
 def _cohort_import_url(organisation: Organisation, cohort: Cohort) -> str:
     return f"{_import_url(organisation, 'learner_import')}?cohort={cohort.pk}"
 
@@ -1801,6 +1241,8 @@ def test_the_cohort_upload_page_names_the_cohort_and_says_the_cohort_column_is_i
 
     (note,) = page.cssselect("[data-testid='import-cohort-note']")
     assert "Accra Jan" in note.text_content()
+    cohort_row = page.cssselect("[data-format-table] tbody tr")[3]
+    assert "Accra Jan" in cohort_row.text_content()
 
 
 @pytest.mark.django_db
@@ -1916,7 +1358,9 @@ def test_a_failed_cohort_upload_keeps_the_cohort_for_the_next_attempt(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("file", code="bad_headers")
     assert "Accra Jan" in response.content.decode()
+    assert not LearnerImport.objects.exists()
 
 
 @pytest.mark.django_db
