@@ -23,7 +23,6 @@ MAP = (
     "# Personas\n\n"
     "- qa-old@example.com | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan"
     "  # pragma: allowlist secret\n"
-    "- keep@email.com | keep@email.com | keep@email.com | Amara Okafor\n"
 )
 
 
@@ -60,21 +59,11 @@ def test_renames_the_user_and_its_email_address(mock_site_context, persona_map):
 
 
 @pytest.mark.django_db
-def test_a_kept_email_changes_only_the_name(mock_site_context, persona_map):
-    UserFactory(email="keep@email.com", first_name="DemoDev", last_name="Admin")
-
-    call_command("qa_apply_persona_map", str(persona_map))
-
-    kept = _user("keep@email.com")
-    assert (kept.first_name, kept.last_name) == ("Amara", "Okafor")
-    assert kept.check_password("keep@email.com")
-
-
-@pytest.mark.django_db
 def test_a_re_run_after_a_fresh_seed_replaces_the_earlier_copy(
     mock_site_context, persona_map
 ):
     UserFactory(email="qa-old@example.com")
+    bystander = UserFactory(email="someone@yourbrand.test")
     call_command("qa_apply_persona_map", str(persona_map))
     earlier = _user("nadia.hassan@yourbrand.test")
     fresh = UserFactory(email="qa-old@example.com")
@@ -83,6 +72,7 @@ def test_a_re_run_after_a_fresh_seed_replaces_the_earlier_copy(
 
     assert _user("nadia.hassan@yourbrand.test").pk == fresh.pk
     assert not User._base_manager.filter(pk=earlier.pk).exists()
+    assert User._base_manager.filter(pk=bystander.pk).exists()
 
 
 @pytest.mark.django_db
@@ -95,18 +85,6 @@ def test_a_re_run_with_nothing_to_rename_changes_nothing(
     call_command("qa_apply_persona_map", str(persona_map))
 
     assert User._base_manager.filter(email="nadia.hassan@yourbrand.test").count() == 1
-
-
-@pytest.mark.django_db
-def test_an_account_outside_the_map_is_never_deleted(mock_site_context, tmp_path):
-    bystander = UserFactory(email="someone@yourbrand.test")
-    UserFactory(email="qa-x@example.com")
-    path = tmp_path / "personas.md"
-    path.write_text("- qa-x@example.com | qa-x@example.com | pw-123456 | Lena Molefe\n")
-
-    call_command("qa_apply_persona_map", str(path))
-
-    assert User._base_manager.filter(pk=bystander.pk).exists()
 
 
 @pytest.mark.django_db

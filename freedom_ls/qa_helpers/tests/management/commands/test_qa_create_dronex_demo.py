@@ -28,21 +28,22 @@ def _learners() -> list[User]:
     return list(User.objects.filter(learner__cohortmembership__isnull=False))
 
 
-def test_each_cohort_gets_its_learners_and_no_person_twice(demo_site: Site) -> None:
+def test_each_cohort_gets_its_distinct_learners_and_a_rerun_adds_none(
+    demo_site: Site,
+) -> None:
     call_command("qa_create_dronex_demo", "--site-name", "DemoDev", "--no-render")
 
-    for demo_cohort in demo.DEMO_COHORTS:
-        cohort = Cohort.objects.get(name=demo_cohort.name)
-        assert (
-            CohortMembership.objects.filter(cohort=cohort).count()
-            == demo_cohort.num_learners
-        )
+    cohort_sizes = {
+        cohort.name: CohortMembership.objects.filter(
+            cohort=Cohort.objects.get(name=cohort.name)
+        ).count()
+        for cohort in demo.DEMO_COHORTS
+    }
+    assert cohort_sizes == {
+        cohort.name: cohort.num_learners for cohort in demo.DEMO_COHORTS
+    }
     names = [(user.first_name, user.last_name) for user in _learners()]
     assert len(names) == len(set(names))
-
-
-def test_a_second_run_adds_no_learners(demo_site: Site) -> None:
-    call_command("qa_create_dronex_demo", "--site-name", "DemoDev", "--no-render")
     learners = User.objects.count()
 
     call_command("qa_create_dronex_demo", "--site-name", "DemoDev", "--no-render")

@@ -36,7 +36,9 @@ def seeded_site(mock_site_context: Site) -> Site:
     return site
 
 
-def test_the_form_holds_one_question_of_each_type(seeded_site: Site) -> None:
+def test_two_runs_make_one_form_with_one_question_of_each_type(
+    seeded_site: Site,
+) -> None:
     questions = FormQuestion.objects.filter(
         form_page__form__slug=seed.FORM_SLUG
     ).order_by("order")
@@ -47,9 +49,6 @@ def test_the_form_holds_one_question_of_each_type(seeded_site: Site) -> None:
         QuestionType.SHORT_TEXT,
         QuestionType.LONG_TEXT,
     ]
-
-
-def test_a_second_run_makes_no_new_rows(seeded_site: Site) -> None:
     assert Course.objects.filter(slug=seed.COURSE_SLUG).count() == 1
     assert Form.objects.filter(slug=seed.FORM_SLUG).count() == 1
     assert FormPage.objects.filter(form__slug=seed.FORM_SLUG).count() == 1

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from django.conf import settings
+from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.db.models import Prefetch
 from django.test import override_settings
@@ -71,27 +72,16 @@ def _seed_users() -> list[User]:
     return list(User._base_manager.filter(email__endswith=EMAIL_DOMAIN))
 
 
-@pytest.mark.django_db
-def test_a_double_run_makes_one_row_per_person_cohort_and_course(seeded_site) -> None:
+def _assert_one_row_each(site: Site) -> None:
     emails = [user.email for user in _seed_users()]
     assert len(emails) == len(set(emails)) == 15
     assert Cohort._base_manager.filter(name__in=COHORT_NAMES).count() == 5
-    assert Course._base_manager.filter(site=seeded_site).count() == 4
-    assert Topic._base_manager.filter(site=seeded_site).count() == 6
-    assert ContentCollectionItem._base_manager.filter(site=seeded_site).count() == 6
+    assert Course._base_manager.filter(site=site).count() == 4
+    assert Topic._base_manager.filter(site=site).count() == 6
+    assert ContentCollectionItem._base_manager.filter(site=site).count() == 6
 
 
-@pytest.mark.django_db
-def test_a_course_is_found_by_slug_when_its_title_changed(seeded_site) -> None:
-    Course._base_manager.filter(slug=PUB_COURSE[1]).update(title="Renamed")
-    with override_settings(FORCE_SITE_NAME=None):
-        call_command("qa_create_learner_administration_scenario")
-    assert Course._base_manager.filter(slug=PUB_COURSE[1]).count() == 1
-    assert Topic._base_manager.filter(site=seeded_site).count() == 6
-
-
-@pytest.mark.django_db
-def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site) -> None:
+def _assert_the_people_sit_where_the_scenario_puts_them() -> None:
     organisations = {
         cohort.name: cohort.organisation.name
         for cohort in Cohort._base_manager.select_related("organisation").all()
@@ -104,11 +94,6 @@ def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site) -> None:
         COHORT_S: "Northwind Logistics",
     }
 
-
-@pytest.mark.django_db
-def test_the_default_organisation_learner_is_the_only_one_outside_both(
-    seeded_site,
-) -> None:
     outside = Learner._base_manager.exclude(
         organisation__slug__in=["your-brand", "northwind-logistics"]
     ).select_related("user", "organisation")
@@ -117,21 +102,12 @@ def test_the_default_organisation_learner_is_the_only_one_outside_both(
     ]
     assert outside[0].organisation.is_default
 
-
-@pytest.mark.django_db
-def test_the_org_admin_is_oliver_grant(seeded_site) -> None:
     oliver = User._base_manager.get(email=ORG_ADMIN_EMAIL)
     assert (oliver.first_name, oliver.last_name) == ("Oliver", "Grant")
 
-
-@pytest.mark.django_db
-def test_the_learner_on_another_site_stays_on_it(seeded_site) -> None:
     avery = User._base_manager.get(email="avery.collins@yourbrand.test")
     assert avery.site.name == "Elsewhere"
 
-
-@pytest.mark.django_db
-def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
     cohorts = Cohort._base_manager.filter(name__in=COHORT_NAMES)
     organisations = Organisation._base_manager.filter(
         slug__in=["your-brand", "northwind-logistics"]
@@ -139,6 +115,15 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
     assert (
         identities_that_read_as_test_data(_seed_users(), cohorts, organisations) == []
     )
+
+
+@pytest.mark.django_db
+def test_a_course_is_found_by_slug_when_its_title_changed(seeded_site) -> None:
+    Course._base_manager.filter(slug=PUB_COURSE[1]).update(title="Renamed")
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_learner_administration_scenario")
+    assert Course._base_manager.filter(slug=PUB_COURSE[1]).count() == 1
+    assert Topic._base_manager.filter(site=seeded_site).count() == 6
 
 
 def _learner(email: str) -> Learner:
@@ -187,19 +172,12 @@ def _ben_summaries(site) -> tuple[list[RankedCourseSummary], list]:
         return ranked_course_summaries(learner, details), details
 
 
-@pytest.mark.django_db
-def test_bens_learners_row_shows_progress_from_completed_items(seeded_site) -> None:
-    summaries, details = _ben_summaries(seeded_site)
+def _assert_ben_shows_progress_and_no_activity_flag(site: Site) -> None:
+    summaries, details = _ben_summaries(site)
 
     assert [s.course.title for s in summaries] == [PUB_COURSE[0]]
     assert 0 < summaries[0].progress_percentage < 100
     assert all(detail.completed_item_count > 0 for detail in details)
-
-
-@pytest.mark.django_db
-def test_ben_is_not_flagged_as_having_no_recorded_activity(seeded_site) -> None:
-    summaries, details = _ben_summaries(seeded_site)
-
     assert all(
         flag.rule_id != NoRecordedActivityRule.id for s in summaries for flag in s.flags
     )
@@ -212,14 +190,22 @@ def test_ben_is_not_flagged_as_having_no_recorded_activity(seeded_site) -> None:
 
 
 @pytest.mark.django_db
-def test_a_rerun_adds_no_topic_completions(seeded_site) -> None:
-    before = TopicProgress._base_manager.count()
-    assert before > 0
-
+def test_two_runs_build_one_of_each_real_looking_person_cohort_and_course(
+    mock_site_context,
+) -> None:
+    site = SiteFactory(name="DemoDev")
+    SiteFactory(name="Elsewhere")
     with override_settings(FORCE_SITE_NAME=None):
         call_command("qa_create_learner_administration_scenario")
+        completions = TopicProgress._base_manager.count()
 
-    assert TopicProgress._base_manager.count() == before
+        call_command("qa_create_learner_administration_scenario")
+
+    assert completions > 0
+    assert TopicProgress._base_manager.count() == completions
+    _assert_one_row_each(site)
+    _assert_the_people_sit_where_the_scenario_puts_them()
+    _assert_ben_shows_progress_and_no_activity_flag(site)
 
 
 @pytest.mark.django_db

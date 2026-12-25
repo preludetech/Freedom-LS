@@ -26,9 +26,11 @@ def qa_site(mock_site_context) -> Site:
     return site
 
 
-def test_a_second_run_resets_the_same_repo_and_adds_no_rows(qa_site):
+def test_the_seed_builds_one_real_looking_repo_and_a_second_run_resets_it(qa_site):
     call_command("qa_create_content_repo_scenario")
     repo = ContentRepo.objects.get()
+    texts = [repo.name, repo.clone_url, repo.default_branch, repo.content_path]
+    assert [text for text in texts if TEST_DATA_PATTERN.search(text)] == []
     ContentRepo.objects.filter(pk=repo.pk).update(content_path="elsewhere")
     entries = AuditLogEntry._base_manager.count()
 
@@ -40,11 +42,3 @@ def test_a_second_run_resets_the_same_repo_and_adds_no_rows(qa_site):
     assert reset.content_path == "courses"
     assert reset.token
     assert AuditLogEntry._base_manager.count() == entries
-
-
-def test_the_repo_reads_as_a_real_one(qa_site):
-    call_command("qa_create_content_repo_scenario")
-
-    repo = ContentRepo.objects.get()
-    texts = [repo.name, repo.clone_url, repo.default_branch, repo.content_path]
-    assert [text for text in texts if TEST_DATA_PATTERN.search(text)] == []

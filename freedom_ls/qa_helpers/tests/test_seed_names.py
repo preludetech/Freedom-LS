@@ -8,7 +8,6 @@ pytestmark = pytest.mark.dev_tooling
 @pytest.mark.parametrize(
     ("first", "last", "expected"),
     [
-        ("Amara", "Okonkwo", "amara.okonkwo"),
         ("Sanne", "Bergström", "sanne.bergstrom"),
         ("Mary Ann", "O'Brien", "maryann.obrien"),
         ("Rustam", "Okonkwo-2", "rustam.okonkwo-2"),

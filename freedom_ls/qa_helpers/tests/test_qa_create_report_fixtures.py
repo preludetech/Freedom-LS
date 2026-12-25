@@ -53,7 +53,7 @@ def _learner_emails(organisation) -> set[str]:
 
 
 @pytest.mark.django_db
-def test_a_reset_in_one_organisation_leaves_another_organisations_learners(
+def test_a_reset_deletes_only_its_own_organisations_learners(
     mock_site_context,
 ):
     """--reset must not reach across organisations.
@@ -72,25 +72,9 @@ def test_a_reset_in_one_organisation_leaves_another_organisations_learners(
 
     _reset_fixtures(site, reset, [fixture])
 
+    assert not _learner_emails(reset)
     assert len(_learner_emails(keep)) == 2
     assert CohortMembership.objects.filter(learner__organisation=keep).count() == 2
-
-
-@pytest.mark.django_db
-def test_a_reset_deletes_its_own_organisations_learners(mock_site_context):
-    """The other half of the scoping claim: the target really is cleared.
-
-    Without this, scoping the delete to nothing at all would pass the test
-    above for the wrong reason.
-    """
-    site = mock_site_context
-    fixture = _fixture()
-    organisation = OrganisationFactory(name="Reset Organisation", slug="reset")
-    _seed_cohort(site, organisation, fixture)
-
-    _reset_fixtures(site, organisation, [fixture])
-
-    assert not _learner_emails(organisation)
 
 
 @pytest.mark.django_db

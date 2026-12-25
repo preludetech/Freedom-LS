@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -50,11 +51,19 @@ def test_second_call_keeps_one_organisation_and_a_replaced_logo(
     assert again.logo.name == replaced_name
 
 
-@pytest.mark.parametrize(("field_name", "path"), YOUR_BRAND_LOGOS)
-def test_logo_fixture_passes_logo_validation(field_name: str, path: Path):
+def _logo_is_refused(path: Path) -> bool:
     upload = SimpleUploadedFile(path.name, path.read_bytes(), content_type="image/png")
+    try:
+        validate_organisation_logo(upload)
+    except ValidationError:
+        return True
+    return False
 
-    validate_organisation_logo(upload)
+
+def test_every_logo_fixture_passes_logo_validation() -> None:
+    refused = [path.name for _, path in YOUR_BRAND_LOGOS if _logo_is_refused(path)]
+
+    assert refused == []
 
 
 @pytest.mark.django_db

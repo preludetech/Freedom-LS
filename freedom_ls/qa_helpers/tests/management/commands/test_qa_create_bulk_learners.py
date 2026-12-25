@@ -38,12 +38,13 @@ def _run(*args: str) -> None:
     call_command("qa_create_bulk_learners", "--site-name", "DemoDev", *args)
 
 
-def test_cohort_holds_every_learner_and_is_registered_on_the_course(
+def test_cohort_holds_every_learner_on_the_course_and_a_rerun_adds_nobody(
     qa_site: Site,
 ) -> None:
     course = CourseFactory(slug="c1")
+    args = ("--count", "3", "--cohort-name", COHORT_NAME, "--course-slug", "c1")
 
-    _run("--count", "3", "--cohort-name", COHORT_NAME, "--course-slug", "c1")
+    _run(*args)
 
     org = get_default_organisation(qa_site)
     cohort = Cohort.objects.get(name=COHORT_NAME, organisation=org)
@@ -55,15 +56,8 @@ def test_cohort_holds_every_learner_and_is_registered_on_the_course(
         cohort=cohort, course=course
     ).exists()
 
-
-def test_second_run_adds_nobody_twice(qa_site: Site) -> None:
-    CourseFactory(slug="c1")
-    args = ("--count", "3", "--cohort-name", COHORT_NAME, "--course-slug", "c1")
-
-    _run(*args)
     _run(*args)
 
-    cohort = Cohort.objects.get(name=COHORT_NAME)
     assert Cohort.objects.filter(name=COHORT_NAME).count() == 1
     assert CohortMembership.objects.filter(cohort=cohort).count() == 3
     assert CohortCourseRegistration.objects.filter(cohort=cohort).count() == 1

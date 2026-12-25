@@ -61,6 +61,16 @@ from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 
 
+def _content_that_reads_as_test_data(course: Course) -> list[str]:
+    return identities_that_read_as_test_data(
+        users=[],
+        courses=[course],
+        topics=Topic.objects.all(),
+        forms=Form.objects.all(),
+        form_questions=FormQuestion.objects.all(),
+    )
+
+
 def _placements(collection: Course | CoursePart) -> list[ContentCollectionItem]:
     return list(
         ContentCollectionItem.objects.filter(
@@ -85,7 +95,7 @@ def _due(item: ContentCollectionItem) -> tuple[int | None, time | None]:
     return item.due_days_after_registration, item.due_time
 
 
-def test_warehouse_induction_built_twice_is_one_course_with_three_parts(
+def test_warehouse_induction_built_twice_is_one_real_looking_course_with_three_parts(
     mock_site_context,
 ):
     course = ensure_warehouse_induction_course(mock_site_context)
@@ -104,11 +114,6 @@ def test_warehouse_induction_built_twice_is_one_course_with_three_parts(
     ]
     assert CoursePart.objects.count() == 3
 
-
-def test_warehouse_induction_items_carry_their_due_settings(mock_site_context):
-    course = ensure_warehouse_induction_course(mock_site_context)
-    ensure_warehouse_induction_course(mock_site_context)
-
     due = {
         _child(item).title: _due(item)
         for part_item in _placements(course)
@@ -126,13 +131,6 @@ def test_warehouse_induction_items_carry_their_due_settings(mock_site_context):
     }
     assert ContentCollectionItem.objects.count() == 10
 
-
-def test_warehouse_induction_quiz_has_a_pass_mark_and_explained_questions(
-    mock_site_context,
-):
-    ensure_warehouse_induction_course(mock_site_context)
-    ensure_warehouse_induction_course(mock_site_context)
-
     quiz = Form.objects.get(title="Knowledge Check")
     questions = FormQuestion.objects.filter(form_page__form=quiz)
 
@@ -146,9 +144,6 @@ def test_warehouse_induction_quiz_has_a_pass_mark_and_explained_questions(
     )
     assert Form.objects.get(title="Course Feedback").strategy == FormStrategy.UNSCORED
 
-
-def test_warehouse_induction_quiz_questions_have_saved_versions(mock_site_context):
-    ensure_warehouse_induction_course(mock_site_context)
     quiz = Form.objects.get(title="Knowledge Check")
 
     versions_before = _version_count(quiz)
@@ -156,6 +151,8 @@ def test_warehouse_induction_quiz_questions_have_saved_versions(mock_site_contex
 
     assert versions_before == 3
     assert _version_count(quiz) == 3
+
+    assert _content_that_reads_as_test_data(course) == []
 
 
 def test_a_rebuild_saves_a_new_version_when_a_question_differs_from_its_latest(
@@ -195,22 +192,7 @@ def _version_count(form: Form) -> int:
     return FormQuestionVersion.unfiltered.filter(question__form_page__form=form).count()
 
 
-def test_warehouse_induction_reads_as_real_content(mock_site_context):
-    course = ensure_warehouse_induction_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
-
-
-def test_receiving_goods_built_twice_is_one_course_ending_with_a_topic(
+def test_receiving_goods_built_twice_is_one_real_looking_course_ending_with_a_topic(
     mock_site_context,
 ):
     course = ensure_receiving_goods_course(mock_site_context)
@@ -224,12 +206,6 @@ def test_receiving_goods_built_twice_is_one_course_ending_with_a_topic(
     assert ContentCollectionItem.objects.count() == 4
     assert File.objects.count() == 2
 
-
-def test_receiving_goods_second_topic_shows_its_pictures_and_video(
-    mock_site_context,
-):
-    course = ensure_receiving_goods_course(mock_site_context)
-    ensure_receiving_goods_course(mock_site_context)
     topic = _child(_placements(course)[1])
     assert isinstance(topic, Topic)
 
@@ -242,23 +218,10 @@ def test_receiving_goods_second_topic_shows_its_pictures_and_video(
         assert picture.file.url in html
         assert picture.file.size > 0
 
-
-def test_receiving_goods_reads_as_real_content(mock_site_context):
-    course = ensure_receiving_goods_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_delivery_schedules_built_twice_is_one_course_of_four_items(
+def test_delivery_schedules_built_twice_is_one_real_looking_course_of_four_items(
     mock_site_context,
 ):
     course = ensure_delivery_schedules_course(mock_site_context)
@@ -271,10 +234,6 @@ def test_delivery_schedules_built_twice_is_one_course_of_four_items(
     assert [type(child) for child in children] == [Topic, Form, Topic, Form]
     assert ContentCollectionItem.objects.count() == 4
 
-
-def test_delivery_schedules_quizzes_carry_their_settings(mock_site_context):
-    course = ensure_delivery_schedules_course(mock_site_context)
-    ensure_delivery_schedules_course(mock_site_context)
     check, final = (
         _child(item) for item in _placements(course) if isinstance(_child(item), Form)
     )
@@ -292,23 +251,10 @@ def test_delivery_schedules_quizzes_carry_their_settings(mock_site_context):
     assert final.quiz_pass_percentage == 50
     assert final.quiz_show_incorrect is False
 
-
-def test_delivery_schedules_reads_as_real_content(mock_site_context):
-    course = ensure_delivery_schedules_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_safety_programme_built_twice_is_one_course_with_an_application_form(
+def test_safety_programme_built_twice_is_one_real_looking_course_with_an_application_form(
     mock_site_context,
 ):
     course = ensure_safety_programme_application_course(mock_site_context)
@@ -329,23 +275,10 @@ def test_safety_programme_built_twice_is_one_course_with_an_application_form(
     assert Topic.objects.count() == 1
     assert ContentCollectionItem.objects.count() == 1
 
-
-def test_safety_programme_reads_as_real_content(mock_site_context):
-    course = ensure_safety_programme_application_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_forklift_refresher_built_twice_is_one_course_with_details_and_two_reference_parts(
+def test_forklift_refresher_built_twice_is_one_real_looking_course_with_details_and_two_reference_parts(
     mock_site_context,
 ):
     course = ensure_forklift_refresher_course(mock_site_context)
@@ -365,10 +298,6 @@ def test_forklift_refresher_built_twice_is_one_course_with_details_and_two_refer
     assert CoursePart.objects.count() == 3
     assert CourseReferencePart.objects.count() == 2
 
-
-def test_forklift_refresher_reference_parts_are_in_order(mock_site_context):
-    course = ensure_forklift_refresher_course(mock_site_context)
-
     reference_parts = CourseReferencePart.objects.filter(course=course).order_by(
         "order"
     )
@@ -379,10 +308,6 @@ def test_forklift_refresher_reference_parts_are_in_order(mock_site_context):
     ]
     assert all(_placements(r.course_part) for r in reference_parts)
 
-
-def test_forklift_refresher_topics_use_standard_markdown(mock_site_context):
-    ensure_forklift_refresher_course(mock_site_context)
-
     content = "\n".join(t.content for t in Topic.objects.all())
 
     assert "\n## " in content
@@ -390,23 +315,10 @@ def test_forklift_refresher_topics_use_standard_markdown(mock_site_context):
     assert "\n> " in content
     assert "| --- |" in content or "|---|" in content
 
-
-def test_forklift_refresher_reads_as_real_content(mock_site_context):
-    course = ensure_forklift_refresher_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_safe_lifting_built_twice_is_one_course_with_each_minimum_set(
+def test_safe_lifting_built_twice_is_one_real_looking_course_with_each_minimum_set(
     mock_site_context,
 ):
     course = ensure_safe_lifting_course(mock_site_context)
@@ -439,20 +351,7 @@ def test_safe_lifting_built_twice_is_one_course_with_each_minimum_set(
     )
     assert quiz_minimum_seconds(Form.objects.get()) == 240
 
-
-def test_safe_lifting_reads_as_real_content(mock_site_context):
-    course = ensure_safe_lifting_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
     assert not any(
         "qa-mlt" in slug
         for slug in [
@@ -462,7 +361,7 @@ def test_safe_lifting_reads_as_real_content(mock_site_context):
     )
 
 
-def test_assessment_integrity_built_twice_is_one_course_with_two_declaration_quizzes(
+def test_assessment_integrity_built_twice_is_one_real_looking_course_with_two_declaration_quizzes(
     mock_site_context,
 ):
     course = ensure_assessment_integrity_course(mock_site_context)
@@ -485,23 +384,10 @@ def test_assessment_integrity_built_twice_is_one_course_with_two_declaration_qui
     assert own.declaration_text != ""
     assert default.declaration_text == ""
 
-
-def test_assessment_integrity_reads_as_real_content(mock_site_context):
-    course = ensure_assessment_integrity_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_stock_counting_built_twice_is_one_course_with_a_fully_shuffled_quiz(
+def test_stock_counting_built_twice_is_one_real_looking_course_with_a_fully_shuffled_quiz(
     mock_site_context,
 ):
     course = ensure_stock_counting_course(mock_site_context)
@@ -521,23 +407,10 @@ def test_stock_counting_built_twice_is_one_course_with_a_fully_shuffled_quiz(
     assert quiz.shuffle_options is True
     assert FormPage.objects.filter(form=quiz).count() == 3
 
-
-def test_stock_counting_reads_as_real_content(mock_site_context):
-    course = ensure_stock_counting_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_shipping_documents_built_twice_is_one_course_with_two_drawing_pages(
+def test_shipping_documents_built_twice_is_one_real_looking_course_with_two_drawing_pages(
     mock_site_context,
 ):
     course = ensure_shipping_documents_course(mock_site_context)
@@ -557,9 +430,6 @@ def test_shipping_documents_built_twice_is_one_course_with_two_drawing_pages(
     assert quiz.strategy == FormStrategy.QUIZ
     assert quiz.shuffle_questions is True
 
-
-def test_shipping_documents_pages_draw_from_a_pool_and_from_groups(mock_site_context):
-    course = ensure_shipping_documents_course(mock_site_context)
     quiz = course.viewable_items()[1]
     pool_page, grouped_page = FormPage.objects.filter(form=quiz).order_by("order")
 
@@ -576,23 +446,10 @@ def test_shipping_documents_pages_draw_from_a_pool_and_from_groups(mock_site_con
         assert grouped_page.questions.filter(group=group).count() == 2
     assert grouped_page.questions.filter(group="").count() == 0
 
-
-def test_shipping_documents_reads_as_real_content(mock_site_context):
-    course = ensure_shipping_documents_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
+    assert _content_that_reads_as_test_data(course) == []
 
 
-def test_hazardous_goods_built_twice_is_one_course_with_a_timed_quiz(
+def test_hazardous_goods_built_twice_is_one_real_looking_course_with_a_timed_quiz(
     mock_site_context,
 ):
     course = ensure_hazardous_goods_course(mock_site_context)
@@ -613,6 +470,8 @@ def test_hazardous_goods_built_twice_is_one_course_with_a_timed_quiz(
     for page in FormPage.objects.filter(form=quiz):
         assert page.questions.count() == 2
 
+    assert _content_that_reads_as_test_data(course) == []
+
 
 def test_hazardous_goods_resets_a_hand_edited_time_limit(mock_site_context):
     course = ensure_hazardous_goods_course(mock_site_context)
@@ -626,21 +485,6 @@ def test_hazardous_goods_resets_a_hand_edited_time_limit(mock_site_context):
     assert quiz.time_limit_minutes == 10
 
 
-def test_hazardous_goods_reads_as_real_content(mock_site_context):
-    course = ensure_hazardous_goods_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
-
-
 def _presence(
     item: Topic | CoursePart | Form,
 ) -> tuple[int | None, int | None, str | None]:
@@ -651,7 +495,7 @@ def _presence(
     )
 
 
-def test_loading_dock_built_twice_is_one_course_with_a_rule_per_item(
+def test_loading_dock_built_twice_is_one_real_looking_course_with_a_rule_per_item(
     mock_site_context,
 ):
     course = ensure_loading_dock_course(mock_site_context)
@@ -681,6 +525,8 @@ def test_loading_dock_built_twice_is_one_course_with_a_rule_per_item(
     assert _presence(quiz) == (None, None, None)
     assert _presence(disturbance_quiz) == (None, None, None)
 
+    assert _content_that_reads_as_test_data(course) == []
+
 
 def test_loading_dock_resets_a_hand_edited_rule(mock_site_context):
     course = ensure_loading_dock_course(mock_site_context)
@@ -696,21 +542,6 @@ def test_loading_dock_resets_a_hand_edited_rule(mock_site_context):
     closing.refresh_from_db()
     assert part.presence_timeout_seconds == 150
     assert closing.presence_timeout_seconds is None
-
-
-def test_loading_dock_reads_as_real_content(mock_site_context):
-    course = ensure_loading_dock_course(mock_site_context)
-
-    assert (
-        identities_that_read_as_test_data(
-            users=[],
-            courses=[course],
-            topics=Topic.objects.all(),
-            forms=Form.objects.all(),
-            form_questions=FormQuestion.objects.all(),
-        )
-        == []
-    )
 
 
 def test_no_seeded_topic_opens_with_a_heading_repeating_its_title(mock_site_context):

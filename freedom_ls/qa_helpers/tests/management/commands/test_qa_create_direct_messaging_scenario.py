@@ -56,7 +56,9 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 
 
 @pytest.mark.django_db
-def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None:
+def test_the_deleted_partner_is_the_only_user_removed_and_a_rerun_reuses_it(
+    mock_site_context,
+) -> None:
     edu = cast(User, UserFactory(email=EDU_EMAIL))
     bystander = UserFactory(email="bystander@yourbrand.test")
 
@@ -77,22 +79,14 @@ def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None
         ),
         key=str,
     ) == sorted([None, edu.pk], key=str)
-
-
-@pytest.mark.django_db
-def test_a_rerun_reuses_the_conversation_and_deletes_nothing(
-    mock_site_context,
-) -> None:
-    edu = cast(User, UserFactory(email=EDU_EMAIL))
-    first = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
     users_before = User._base_manager.count()
 
-    second = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
+    again = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
 
-    assert second.pk == first.pk
+    assert again.pk == conversation.pk
     assert Conversation._base_manager.count() == 1
     assert User._base_manager.count() == users_before
-    assert second.last_message_at == NOW.replace(day=8)
+    assert again.last_message_at == NOW.replace(day=8)
 
 
 @pytest.mark.django_db
@@ -157,18 +151,6 @@ def test_strip_roles_keeps_the_grants_the_seed_is_about_to_make(
 
 
 @pytest.mark.django_db
-def test_a_rerun_writes_no_audit_entries(mock_site_context) -> None:
-    _site_named("DemoDev")
-    with override_settings(FORCE_SITE_NAME=None):
-        call_command("qa_create_direct_messaging_scenario")
-        entries = AuditLogEntry._base_manager.count()
-
-        call_command("qa_create_direct_messaging_scenario")
-
-    assert AuditLogEntry._base_manager.count() == entries
-
-
-@pytest.mark.django_db
 def test_strip_roles_takes_the_personas_guardian_rows(mock_site_context) -> None:
     # Bulk-deleting role assignments leaves their synced guardian rows behind,
     # still granting view_cohort.
@@ -221,14 +203,6 @@ def test_forced_site_is_seeded_when_no_site_name_is_given(mock_site_context) -> 
 
 
 @pytest.mark.django_db
-def test_demodev_is_seeded_when_no_site_is_forced(mock_site_context) -> None:
-    _site_named("DemoDev")
-    with override_settings(FORCE_SITE_NAME=None):
-        call_command("qa_create_direct_messaging_scenario")
-    assert _seeded_persona_sites() == ["DemoDev"]
-
-
-@pytest.mark.django_db
 def test_explicit_site_name_wins_over_the_forced_site(mock_site_context) -> None:
     SiteFactory(name="Pinned")
     _site_named("Chosen")
@@ -246,17 +220,7 @@ def test_forced_site_that_does_not_exist_is_reported(mock_site_context) -> None:
         call_command("qa_create_direct_messaging_scenario")
 
 
-@pytest.fixture
-def seeded_site(mock_site_context):
-    _site_named("DemoDev")
-    with override_settings(FORCE_SITE_NAME=None):
-        call_command("qa_create_direct_messaging_scenario")
-        call_command("qa_create_direct_messaging_scenario")
-    return Site.objects.get(name="DemoDev")
-
-
-@pytest.mark.django_db
-def test_a_double_run_makes_one_row_per_person_and_cohort(seeded_site) -> None:
+def _assert_the_personas_and_cohorts(site: Site) -> None:
     assert User._base_manager.filter(email__in=PERSONAS).count() == len(PERSONAS)
     assert (
         Cohort._base_manager.filter(
@@ -264,11 +228,8 @@ def test_a_double_run_makes_one_row_per_person_and_cohort(seeded_site) -> None:
         ).count()
         == 3
     )
-    assert Conversation._base_manager.filter(site=seeded_site).count() == 7
+    assert Conversation._base_manager.filter(site=site).count() == 7
 
-
-@pytest.mark.django_db
-def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site) -> None:
     organisations = {
         cohort.name: cohort.organisation.name
         for cohort in Cohort._base_manager.select_related("organisation").all()
@@ -279,9 +240,6 @@ def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site) -> None:
         "Depot Drivers": "Northwind Logistics",
     }
 
-
-@pytest.mark.django_db
-def test_the_persona_map_people_are_created_as_named(seeded_site) -> None:
     elena = User._base_manager.get(email=EDU_EMAIL)
     assert (elena.first_name, elena.last_name) == ("Elena", "Rossi")
     lerato = User._base_manager.get(email="lerato.molefe@yourbrand.test")
@@ -290,8 +248,7 @@ def test_the_persona_map_people_are_created_as_named(seeded_site) -> None:
     assert (oliver.first_name, oliver.last_name) == ("Oliver", "Grant")
 
 
-@pytest.mark.django_db
-def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
+def _assert_the_seeded_data_reads_as_real() -> None:
     users = User._base_manager.filter(email__in=PERSONAS)
     cohorts = Cohort._base_manager.filter(
         name__in=["Spring Intake", "Evening Class", "Depot Drivers"]
@@ -301,33 +258,34 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
     )
     assert identities_that_read_as_test_data(users, cohorts, organisations) == []
 
-
-@pytest.mark.django_db
-def test_spring_intake_is_registered_for_the_seeded_induction_course(
-    seeded_site,
-) -> None:
     registration = CohortCourseRegistration._base_manager.get(
         cohort__name="Spring Intake"
     )
     assert registration.course.slug == "warehouse-induction"
 
 
-@pytest.mark.django_db
-def test_a_second_run_adds_no_courses_course_parts_or_collection_items(
-    seeded_site,
-) -> None:
-    counts = (
+def _row_counts() -> tuple[int, ...]:
+    return (
         Course._base_manager.count(),
         CoursePart._base_manager.count(),
         ContentCollectionItem._base_manager.count(),
+        AuditLogEntry._base_manager.count(),
     )
 
+
+@pytest.mark.django_db
+def test_two_runs_on_demodev_build_one_of_everything_when_no_site_is_forced(
+    mock_site_context,
+) -> None:
+    _site_named("DemoDev")
     with override_settings(FORCE_SITE_NAME=None):
         call_command("qa_create_direct_messaging_scenario")
+        counts = _row_counts()
 
-    assert counts == (
-        Course._base_manager.count(),
-        CoursePart._base_manager.count(),
-        ContentCollectionItem._base_manager.count(),
-    )
+        call_command("qa_create_direct_messaging_scenario")
+
+    assert _row_counts() == counts
     assert Course._base_manager.filter(slug="warehouse-induction").count() == 1
+    assert _seeded_persona_sites() == ["DemoDev"]
+    _assert_the_personas_and_cohorts(Site.objects.get(name="DemoDev"))
+    _assert_the_seeded_data_reads_as_real()

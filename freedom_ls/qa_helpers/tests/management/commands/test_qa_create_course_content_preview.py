@@ -66,13 +66,6 @@ SEED_EMAILS = [
 ]
 
 
-@pytest.fixture
-def seeded_site(qa_site: Site) -> Site:
-    call_command("qa_create_course_content_preview", site_name=qa_site.name)
-    call_command("qa_create_course_content_preview", site_name=qa_site.name)
-    return qa_site
-
-
 def _version_every_question() -> None:
     for question in FormQuestion._base_manager.all():
         save_question_version(question, list(question.options.all()), "")
@@ -101,9 +94,11 @@ def test_content_preview_rerun_removes_comments_left_on_its_courses(qa_site):
     assert not ContentComment.objects.filter(course_id=course.pk).exists()
 
 
-def test_a_second_run_makes_one_row_per_person_cohort_and_course(
-    seeded_site: Site,
-) -> None:
+def _seeded_courses() -> list[Course]:
+    return list(Course.objects.filter(slug__in=seed.ALL_SLUGS))
+
+
+def _assert_one_row_per_person_cohort_and_course() -> None:
     assert User.objects.filter(email__in=SEED_EMAILS).count() == len(SEED_EMAILS)
     assert Cohort.objects.filter(name=seed.DEMODEV_COHORT).count() == 1
     assert Cohort.objects.filter(name=seed.OTHER_ORG_COHORT).count() == 1
@@ -116,7 +111,7 @@ def test_a_second_run_makes_one_row_per_person_cohort_and_course(
     assert Course.objects.filter(slug__in=seed.ALL_SLUGS).count() == len(seed.ALL_SLUGS)
 
 
-def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site: Site) -> None:
+def _assert_both_organisations_hold_real_looking_data() -> None:
     home_cohort = Cohort.objects.get(name=seed.DEMODEV_COHORT)
     other_cohort = Cohort.objects.get(name=seed.OTHER_ORG_COHORT)
     other_course = Course.objects.get(slug=seed.OTHER_SLUG)
@@ -127,14 +122,10 @@ def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site: Site) ->
         "northwind-logistics"
     ]
 
-
-def test_no_part_is_called_module_one_or_empty_module(seeded_site: Site) -> None:
     titles = set(CoursePart.objects.values_list("title", flat=True))
 
     assert titles.isdisjoint({"Module one", "Empty module"})
 
-
-def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
     users = User.objects.filter(email__in=SEED_EMAILS)
     cohorts = Cohort.objects.filter(
         name__in=[seed.DEMODEV_COHORT, seed.OTHER_ORG_COHORT]
@@ -148,13 +139,7 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
     assert [title for title in titles if "QA" in title] == []
 
 
-def _seeded_courses() -> list[Course]:
-    return list(Course.objects.filter(slug__in=seed.ALL_SLUGS))
-
-
-def test_every_course_topic_and_form_the_seed_built_reads_as_real(
-    seeded_site: Site,
-) -> None:
+def _assert_the_content_reads_as_real_and_is_shared() -> None:
     topics = Topic.objects.filter(slug__startswith=seed.PREVIEW_SLUG) | (
         Topic.objects.filter(slug__startswith=seed.OTHER_SLUG)
     )
@@ -172,8 +157,6 @@ def test_every_course_topic_and_form_the_seed_built_reads_as_real(
         == []
     )
 
-
-def test_the_category_and_uploaded_files_read_as_real(seeded_site: Site) -> None:
     texts = [seed.CATEGORY_SLUG]
     texts += CourseCategory.objects.values_list("slug", flat=True)
     texts += File.objects.values_list("file_path", flat=True)
@@ -181,10 +164,6 @@ def test_the_category_and_uploaded_files_read_as_real(seeded_site: Site) -> None
 
     assert [text for text in texts if TEST_DATA_PATTERN.search(text)] == []
 
-
-def test_the_course_the_seed_builds_for_the_preview_has_its_own_title(
-    seeded_site: Site,
-) -> None:
     titles = [course.title for course in _seeded_courses()]
     learner_administration_titles = {
         title
@@ -200,29 +179,38 @@ def test_the_course_the_seed_builds_for_the_preview_has_its_own_title(
     assert set(titles).isdisjoint(learner_administration_titles)
     assert "Workplace Communication" not in titles
 
+    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
 
-def test_a_second_run_adds_no_course_part_topic_or_form(qa_site: Site) -> None:
-    call_command("qa_create_course_content_preview", site_name=qa_site.name)
-    counts = (
-        Course.objects.count(),
-        CoursePart.objects.count(),
-        Topic.objects.count(),
-        Form.objects.count(),
-    )
-
-    call_command("qa_create_course_content_preview", site_name=qa_site.name)
-
-    assert counts == (
-        Course.objects.count(),
-        CoursePart.objects.count(),
-        Topic.objects.count(),
-        Form.objects.count(),
-    )
+    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
+    assert [o.slug for o in course.shared_with.all()] == ["northwind-logistics"]
+    assert [r.course_part.title for r in course.reference_parts.all()] == [
+        "Style guide"
+    ]
 
 
-def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
-    seeded_site: Site,
-) -> None:
+def _assert_the_site_roles_and_pictures(site: Site) -> None:
+    roles = {
+        a.user.email: a.role
+        for a in SiteRoleAssignment.objects.filter(
+            site=site,
+            is_active=True,
+            user__email__in=[
+                seed.MAINTAINER_EMAIL,
+                seed.SITE_ADMIN_EMAIL,
+            ],
+        ).select_related("user")
+    }
+
+    assert roles == {
+        seed.MAINTAINER_EMAIL: "content_maintainer",
+        seed.SITE_ADMIN_EMAIL: "site_admin",
+    }
+
+    assert User.objects.get(email=seed.PICTURE_AUTHOR_EMAIL).profile_picture
+    assert not User.objects.get(email=seed.INITIALS_AUTHOR_EMAIL).profile_picture
+
+
+def _assert_the_comments_cover_their_anchors_and_markers() -> None:
     course = Course.objects.get(slug=seed.PREVIEW_SLUG)
     comments = ContentComment.objects.filter(course=course)
     anchor_kinds = {
@@ -235,10 +223,6 @@ def test_comments_cover_every_anchor_kind_and_a_second_run_does_not_double_them(
     assert comments.filter(organisation__slug="northwind-logistics").count() == 1
     assert max(c.replies.count() for c in comments) == 2
 
-
-def test_the_changed_and_retired_comments_report_their_markers(
-    seeded_site: Site,
-) -> None:
     course = Course.objects.get(slug=seed.PREVIEW_SLUG)
     reading = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-02_reading")
     old = Topic._base_manager.get(slug=f"{seed.PREVIEW_SLUG}-06_old_reading")
@@ -252,10 +236,6 @@ def test_the_changed_and_retired_comments_report_their_markers(
     assert retired.content_retired
     assert not any(c.content_changed for c in comments_on(course, welcome))
 
-
-def test_every_quote_is_in_its_content_except_the_one_edited_away(
-    seeded_site: Site,
-) -> None:
     course = Course.objects.get(slug=seed.PREVIEW_SLUG)
     topics = Topic._base_manager.filter(slug__startswith=seed.PREVIEW_SLUG)
     missing = [
@@ -272,45 +252,7 @@ def test_every_quote_is_in_its_content_except_the_one_edited_away(
     assert max(reading.content.count(quote) for quote in quotes) == 2
 
 
-def test_one_comment_author_has_a_picture_and_the_other_only_initials(
-    seeded_site: Site,
-) -> None:
-    assert User.objects.get(email=seed.PICTURE_AUTHOR_EMAIL).profile_picture
-    assert not User.objects.get(email=seed.INITIALS_AUTHOR_EMAIL).profile_picture
-
-
-def test_the_course_is_shared_and_has_a_reference_part(seeded_site: Site) -> None:
-    course = Course.objects.get(slug=seed.PREVIEW_SLUG)
-
-    assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
-    assert [o.slug for o in course.shared_with.all()] == ["northwind-logistics"]
-    assert [r.course_part.title for r in course.reference_parts.all()] == [
-        "Style guide"
-    ]
-
-
-def test_the_maintainer_and_site_admin_hold_their_site_roles(seeded_site: Site) -> None:
-    roles = {
-        a.user.email: a.role
-        for a in SiteRoleAssignment.objects.filter(
-            site=seeded_site,
-            is_active=True,
-            user__email__in=[
-                seed.MAINTAINER_EMAIL,
-                seed.SITE_ADMIN_EMAIL,
-            ],
-        ).select_related("user")
-    }
-
-    assert roles == {
-        seed.MAINTAINER_EMAIL: "content_maintainer",
-        seed.SITE_ADMIN_EMAIL: "site_admin",
-    }
-
-
-def test_resolved_and_reopened_comments_have_their_status_and_history(
-    seeded_site: Site,
-) -> None:
+def _assert_the_comments_have_their_status_and_ages() -> None:
     course = Course.objects.get(slug=seed.PREVIEW_SLUG)
     welcome = Topic.objects.get(slug=f"{seed.PREVIEW_SLUG}-01_welcome")
 
@@ -328,8 +270,6 @@ def test_resolved_and_reopened_comments_have_their_status_and_history(
         ContentComment.Status.OPEN,
     ]
 
-
-def test_a_quiz_comment_is_resolved(seeded_site: Site) -> None:
     quiz = Form.objects.get(slug=f"{seed.PREVIEW_SLUG}-module-quiz")
 
     resolved = [
@@ -340,16 +280,42 @@ def test_a_quiz_comment_is_resolved(seeded_site: Site) -> None:
 
     assert [c.is_quiz_comment for c in resolved] == [True]
 
-
-def test_the_comments_were_written_over_many_days(seeded_site: Site) -> None:
     written = [comment.created_at for comment in ContentComment.objects.all()]
 
     assert len({moment.date() for moment in written}) == len(written)
     assert max(written) <= timezone.now() - timedelta(days=1)
 
+    aged = {
+        days: ContentComment.objects.get(text=text).created_at.date()
+        for days, text in seed.AGED_COMMENTS.items()
+    }
+    assert aged == {
+        days: (timezone.now() - timedelta(days=days)).date()
+        for days in seed.AGED_COMMENTS
+    }
 
-@pytest.mark.parametrize("days", seed.AGED_COMMENTS)
-def test_a_comment_exists_in_each_age_band(seeded_site: Site, days: int) -> None:
-    aged = ContentComment.objects.get(text=seed.AGED_COMMENTS[days])
 
-    assert aged.created_at.date() == (timezone.now() - timedelta(days=days)).date()
+def _content_counts() -> tuple[int, int, int, int]:
+    return (
+        Course.objects.count(),
+        CoursePart.objects.count(),
+        Topic.objects.count(),
+        Form.objects.count(),
+    )
+
+
+def test_two_runs_build_one_real_looking_course_with_its_comments(
+    qa_site: Site,
+) -> None:
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+    counts = _content_counts()
+
+    call_command("qa_create_course_content_preview", site_name=qa_site.name)
+
+    assert _content_counts() == counts
+    _assert_one_row_per_person_cohort_and_course()
+    _assert_both_organisations_hold_real_looking_data()
+    _assert_the_content_reads_as_real_and_is_shared()
+    _assert_the_site_roles_and_pictures(qa_site)
+    _assert_the_comments_cover_their_anchors_and_markers()
+    _assert_the_comments_have_their_status_and_ages()

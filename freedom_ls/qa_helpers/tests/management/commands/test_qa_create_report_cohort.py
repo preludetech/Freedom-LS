@@ -75,29 +75,32 @@ def test_names_past_the_end_of_the_list_are_real_and_distinct() -> None:
     assert len(emails) == 130
 
 
-def test_two_cohorts_in_your_brand_share_no_person(mock_site_context: Site) -> None:
+def test_two_cohorts_in_your_brand_hold_distinct_real_people_and_rebuild_in_place(
+    mock_site_context: Site,
+) -> None:
     brand = ensure_your_brand_organisation(mock_site_context)
 
-    _build(mock_site_context, "Autumn Cohort", 6, brand)
-    _build(mock_site_context, "Winter Cohort", 1, brand)
+    autumn = _build(mock_site_context, "Autumn Cohort", 6, brand)
+    winter = _build(mock_site_context, "Winter Cohort", 1, brand)
 
     names = _full_names(brand)
     assert len(names) == 7
     assert len(set(names)) == 7
-    for name in ("Amara Okonkwo", "Chidi Abara", "Giulia Marchetti"):
-        assert names.count(name) <= 1
-
-
-def test_emails_come_from_the_name(mock_site_context: Site) -> None:
-    brand = ensure_your_brand_organisation(mock_site_context)
-
-    _build(mock_site_context, "Autumn Cohort", 3, brand)
-
-    emails = set(
-        User.objects.filter(learner__organisation=brand).values_list("email", flat=True)
-    )
+    users = User.objects.filter(learner__organisation=brand)
+    emails = {user.email for user in users}
     assert "amara.okonkwo@yourbrand.test" in emails
     assert all(email.endswith("@yourbrand.test") for email in emails)
+    assert identities_that_read_as_test_data(users, [autumn, winter]) == []
+    counts = (User.objects.count(), Learner.objects.count(), Cohort.objects.count())
+
+    _build(mock_site_context, "Autumn Cohort", 6, brand)
+    _build(mock_site_context, "Winter Cohort", 1, brand)
+
+    assert (
+        User.objects.count(),
+        Learner.objects.count(),
+        Cohort.objects.count(),
+    ) == counts
 
 
 def test_another_organisation_uses_its_own_domain(mock_site_context: Site) -> None:
@@ -110,32 +113,6 @@ def test_another_organisation_uses_its_own_domain(mock_site_context: Site) -> No
     )
     assert emails
     assert all(email.endswith("@northside.test") for email in emails)
-
-
-def test_a_second_run_adds_nothing(mock_site_context: Site) -> None:
-    brand = ensure_your_brand_organisation(mock_site_context)
-    _build(mock_site_context, "Autumn Cohort", 4, brand)
-    _build(mock_site_context, "Winter Cohort", 2, brand)
-    counts = (User.objects.count(), Learner.objects.count(), Cohort.objects.count())
-
-    _build(mock_site_context, "Autumn Cohort", 4, brand)
-    _build(mock_site_context, "Winter Cohort", 2, brand)
-
-    assert (
-        User.objects.count(),
-        Learner.objects.count(),
-        Cohort.objects.count(),
-    ) == counts
-
-
-def test_nothing_the_seed_created_reads_as_test_data(
-    mock_site_context: Site,
-) -> None:
-    brand = ensure_your_brand_organisation(mock_site_context)
-    cohort = _build(mock_site_context, "Autumn Cohort", 5, brand)
-
-    users = User.objects.filter(learner__organisation=brand)
-    assert identities_that_read_as_test_data(users, [cohort]) == []
 
 
 def test_a_name_whose_address_someone_else_holds_is_skipped(

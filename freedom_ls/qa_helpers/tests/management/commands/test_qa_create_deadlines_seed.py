@@ -57,7 +57,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
     PEOPLE_NAMES,
 )
 from freedom_ls.qa_helpers.seeded_courses import (
-    ensure_receiving_goods_course,
     ensure_warehouse_induction_course,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
@@ -141,32 +140,24 @@ def _seed_record(email: str, course: Course) -> CourseProgress:
     return CourseProgress._base_manager.get(learner__user__email=email, course=course)
 
 
-@pytest.mark.django_db
-def test_seed_twice_leaves_one_config_row_and_one_override_per_owner(qa_site):
-    ensure_warehouse_induction_course(qa_site)
-
-    call_command("qa_create_deadlines_seed")
-    call_command("qa_create_deadlines_seed")
-
-    assert CohortDeadlineConfig._base_manager.count() == 1
-    assert LearnerCourseRegistrationDeadlineConfig._base_manager.count() == 3
-    assert LearnerDeadlineOverride._base_manager.count() == 3
-    assert (
-        LearnerDeadlineOverride._base_manager.filter(
-            course_progress__learner__user__email="anele.zulu@yourbrand.test",
-            collection_item__isnull=True,
-        ).count()
-        == 1
+def _item_deadline(record: CourseProgress, title: str) -> datetime | None:
+    item = next(
+        item
+        for item in record.course.viewable_collection_items()
+        if getattr(item.child, "title", None) == title
     )
+    return course_deadlines(record).items[item.pk].due_at
 
 
-@pytest.mark.django_db
-def test_seed_resolves_the_documented_policies_and_restored_time_limit(qa_site):
-    parts = ensure_warehouse_induction_course(qa_site)
-    plain = ensure_receiving_goods_course(qa_site)
+PAUSE_AND_EXTENSION_EMAILS = (
+    "kabelo.moloi@yourbrand.test",
+    "zanele.cele@yourbrand.test",
+    "henri.joubert@yourbrand.test",
+    "farai.chikwanha@yourbrand.test",
+)
 
-    call_command("qa_create_deadlines_seed")
 
+def _assert_the_policies_resolve(parts: Course, plain: Course) -> None:
     policy = get_deadline_policy()
     solo = policy.resolve(_seed_record("anele.zulu@yourbrand.test", parts))
     assert solo.close_items is True
@@ -192,14 +183,7 @@ def test_seed_resolves_the_documented_policies_and_restored_time_limit(qa_site):
     assert ended.time_limit.due_at < timezone.now()
 
 
-@pytest.mark.django_db
-def test_seed_builds_solo_feedback_override_open_attempt_and_cohort_completion(
-    qa_site,
-):
-    parts = ensure_warehouse_induction_course(qa_site)
-
-    call_command("qa_create_deadlines_seed")
-
+def _assert_the_overrides_attempt_and_completion(parts: Course) -> None:
     solo = _seed_record("anele.zulu@yourbrand.test", parts)
     feedback = LearnerDeadlineOverride._base_manager.get(
         course_progress=solo, collection_item__isnull=False
@@ -216,169 +200,137 @@ def test_seed_builds_solo_feedback_override_open_attempt_and_cohort_completion(
     assert welcome.complete_time is not None
 
 
-def _item_deadline(record: CourseProgress, title: str) -> datetime | None:
-    item = next(
-        item
-        for item in record.course.viewable_collection_items()
-        if getattr(item.child, "title", None) == title
+def _assert_the_people_are_named_and_in_your_brand() -> None:
+    your_brand = Organisation._base_manager.get(name="Your Brand")
+    assert Cohort._base_manager.get(name=COHORT_NAME).organisation == your_brand
+    assert (
+        Learner._base_manager.filter(user__email__in=list(PEOPLE_NAMES))
+        .exclude(organisation=your_brand)
+        .count()
+        == 0
     )
-    return course_deadlines(record).items[item.pk].due_at
+
+    users = list(User.objects.filter(email__in=list(PEOPLE_NAMES)))
+    assert all(user.first_name and user.last_name for user in users)
+    assert (
+        identities_that_read_as_test_data(
+            users, Cohort._base_manager.filter(name=COHORT_NAME)
+        )
+        == []
+    )
 
 
-PAUSE_AND_EXTENSION_EMAILS = (
-    "kabelo.moloi@yourbrand.test",
-    "zanele.cele@yourbrand.test",
-    "henri.joubert@yourbrand.test",
-    "farai.chikwanha@yourbrand.test",
-)
-
-
-@pytest.fixture
-def seeded_once(qa_site) -> Course:
-    parts = ensure_warehouse_induction_course(qa_site)
-    call_command("qa_create_deadlines_seed")
-    return parts
-
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_paused_learner_paused_with_a_planned_resume(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
+def _assert_the_pauses_and_extensions_hold(course: Course) -> None:
     now = timezone.now()
-    paused = _seed_record("kabelo.moloi@yourbrand.test", seeded_once)
+    paused = _seed_record("kabelo.moloi@yourbrand.test", course)
     paused_open = open_pause(paused, now)
     assert paused_open is not None
     assert paused_open.planned_resume_on is not None
     assert timedelta(days=1) < now - paused_open.started_at < timedelta(days=3)
     assert course_deadlines(paused, now=now).pause == paused_open
-
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_paused_learners_form_attempt_and_topic_progress(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    paused = _seed_record("kabelo.moloi@yourbrand.test", seeded_once)
     assert paused.form_attempts.count() == 1
     assert paused.topic_progress.count() == 2
 
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_open_ended_pause_without_a_planned_resume(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    no_resume = _seed_record("zanele.cele@yourbrand.test", seeded_once)
+    no_resume = _seed_record("zanele.cele@yourbrand.test", course)
     no_resume_pause = open_pause(no_resume, timezone.now())
     assert no_resume_pause is not None
     assert no_resume_pause.planned_resume_on is None
 
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_resumed_learners_ended_pause(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    now = timezone.now()
-    resumed = _seed_record("henri.joubert@yourbrand.test", seeded_once)
+    resumed = _seed_record("henri.joubert@yourbrand.test", course)
     assert open_pause(resumed, now) is None
     pause = CoursePause._base_manager.get(course_progress=resumed)
     assert pause.ended_at is not None
     assert pause.paused_days(now, course_deadlines(resumed).zone) == 3
 
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_extended_learner_unpaused(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", course)
     assert open_pause(extended, timezone.now()) is None
 
-
-@pytest.mark.django_db
-def test_rerun_keeps_the_extended_learners_extensions(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", course)
     assert sorted(
         DeadlineExtension._base_manager.filter(course_progress=extended).values_list(
             "days", flat=True
         )
     ) == [2, 5, 7]
 
-
-@pytest.mark.django_db
-def test_rerun_shifts_the_extended_learners_key_ideas_due_date_by_the_extensions(
-    seeded_once,
-):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", course)
     key_ideas_due = _item_deadline(extended, "Key Ideas")
     assert key_ideas_due is not None
     assert timedelta(days=27) < key_ideas_due - extended.created_at < timedelta(days=29)
 
+    assert CoursePause._base_manager.count() == 3
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("email", PAUSE_AND_EXTENSION_EMAILS)
-def test_rerun_leaves_one_course_record_per_pause_and_extension_learner(
-    seeded_once, email
-):
-    # Act
-    call_command("qa_create_deadlines_seed")
 
-    # Assert
-    assert (
-        CourseProgress._base_manager.filter(
-            learner__user__email=email, course=seeded_once
-        ).count()
-        == 1
+def _assert_each_pause_and_extension_learner_keeps_one_aged_record(
+    course: Course,
+) -> None:
+    now = timezone.now()
+    records = {
+        email: list(
+            CourseProgress._base_manager.filter(
+                learner__user__email=email, course=course
+            )
+        )
+        for email in PAUSE_AND_EXTENSION_EMAILS
+    }
+    assert {email: len(found) for email, found in records.items()} == dict.fromkeys(
+        PAUSE_AND_EXTENSION_EMAILS, 1
+    )
+    young = [
+        email
+        for email, (record,) in records.items()
+        if now - record.created_at <= timedelta(days=9)
+    ]
+    assert young == []
+    unaged_welcome = [
+        email
+        for email, (record,) in records.items()
+        if not record.topic_progress.filter(
+            topic__title="Welcome", complete_time__lt=now - timedelta(days=8)
+        ).exists()
+    ]
+    assert unaged_welcome == []
+
+
+def _row_counts() -> tuple[int, ...]:
+    return (
+        Course._base_manager.count(),
+        CoursePart._base_manager.count(),
+        ContentCollectionItem._base_manager.count(),
+        AuditLogEntry._base_manager.count(),
+        LearnerCourseRegistration._base_manager.count(),
     )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("email", PAUSE_AND_EXTENSION_EMAILS)
-def test_rerun_keeps_the_learners_aged_registration(seeded_once, email):
-    # Act
+def test_two_runs_build_the_documented_people_policies_and_pauses(qa_site):
     call_command("qa_create_deadlines_seed")
 
-    # Assert
-    record = _seed_record(email, seeded_once)
-    assert timezone.now() - record.created_at > timedelta(days=9)
+    parts = Course._base_manager.get(slug="warehouse-induction")
+    plain = Course._base_manager.get(slug="receiving-goods")
+    _assert_the_policies_resolve(parts, plain)
+    _assert_the_overrides_attempt_and_completion(parts)
+    _assert_the_people_are_named_and_in_your_brand()
+    counts = _row_counts()
 
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("email", PAUSE_AND_EXTENSION_EMAILS)
-def test_rerun_keeps_the_learners_welcome_completion_aged(seeded_once, email):
-    # Act
     call_command("qa_create_deadlines_seed")
 
-    # Assert
-    now = timezone.now()
-    record = _seed_record(email, seeded_once)
-    assert record.topic_progress.filter(
-        topic__title="Welcome", complete_time__lt=now - timedelta(days=8)
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_rerun_leaves_three_pause_records_in_total(seeded_once):
-    # Act
-    call_command("qa_create_deadlines_seed")
-
-    # Assert
-    assert CoursePause._base_manager.count() == 3
+    assert _row_counts() == counts
+    assert Course._base_manager.filter(slug="warehouse-induction").count() == 1
+    assert CohortDeadlineConfig._base_manager.count() == 1
+    assert LearnerCourseRegistrationDeadlineConfig._base_manager.count() == 3
+    assert LearnerDeadlineOverride._base_manager.count() == 3
+    assert (
+        LearnerDeadlineOverride._base_manager.filter(
+            course_progress__learner__user__email="anele.zulu@yourbrand.test",
+            collection_item__isnull=True,
+        ).count()
+        == 1
+    )
+    emails = list(PEOPLE_NAMES)
+    assert User.objects.filter(email__in=emails).count() == len(emails)
+    assert Cohort._base_manager.filter(name=COHORT_NAME).count() == 1
+    _assert_the_pauses_and_extensions_hold(parts)
+    _assert_each_pause_and_extension_learner_keeps_one_aged_record(parts)
 
 
 @pytest.mark.django_db
@@ -396,82 +348,3 @@ def test_a_run_that_fails_while_pausing_leaves_the_next_run_to_build_the_pauses(
     call_command("qa_create_deadlines_seed")
 
     assert CoursePause._base_manager.count() == 3
-
-
-@pytest.mark.django_db
-def test_seed_twice_makes_one_person_per_email_and_one_cohort(qa_site):
-    ensure_warehouse_induction_course(qa_site)
-
-    call_command("qa_create_deadlines_seed")
-    call_command("qa_create_deadlines_seed")
-
-    emails = list(PEOPLE_NAMES)
-    assert User.objects.filter(email__in=emails).count() == len(emails)
-    assert Cohort._base_manager.filter(name=COHORT_NAME).count() == 1
-
-
-@pytest.mark.django_db
-def test_seed_builds_its_cohort_and_learners_in_your_brand(qa_site):
-    ensure_warehouse_induction_course(qa_site)
-
-    call_command("qa_create_deadlines_seed")
-
-    your_brand = Organisation._base_manager.get(name="Your Brand")
-    assert Cohort._base_manager.get(name=COHORT_NAME).organisation == your_brand
-    assert (
-        Learner._base_manager.filter(user__email__in=list(PEOPLE_NAMES))
-        .exclude(organisation=your_brand)
-        .count()
-        == 0
-    )
-
-
-@pytest.mark.django_db
-def test_seed_names_every_person_and_nothing_reads_as_test_data(qa_site):
-    ensure_warehouse_induction_course(qa_site)
-
-    call_command("qa_create_deadlines_seed")
-
-    users = list(User.objects.filter(email__in=list(PEOPLE_NAMES)))
-    assert all(user.first_name and user.last_name for user in users)
-    assert (
-        identities_that_read_as_test_data(
-            users, Cohort._base_manager.filter(name=COHORT_NAME)
-        )
-        == []
-    )
-
-
-@pytest.mark.django_db
-def test_seed_uses_the_induction_course_and_a_second_run_adds_no_course_content(
-    qa_site,
-):
-    call_command("qa_create_deadlines_seed")
-    counts = (
-        Course._base_manager.count(),
-        CoursePart._base_manager.count(),
-        ContentCollectionItem._base_manager.count(),
-    )
-
-    call_command("qa_create_deadlines_seed")
-
-    assert Course._base_manager.filter(slug="warehouse-induction").count() == 1
-    assert counts == (
-        Course._base_manager.count(),
-        CoursePart._base_manager.count(),
-        ContentCollectionItem._base_manager.count(),
-    )
-
-
-@pytest.mark.django_db
-def test_a_rerun_writes_no_audit_entries_or_registrations(qa_site):
-    call_command("qa_create_deadlines_seed")
-    entries = AuditLogEntry._base_manager.count()
-    registrations = LearnerCourseRegistration._base_manager.count()
-
-    call_command("qa_create_deadlines_seed")
-
-    assert (
-        AuditLogEntry._base_manager.count(),
-        LearnerCourseRegistration._base_manager.count(),
-    ) == (entries, registrations)

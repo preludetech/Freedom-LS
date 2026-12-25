@@ -51,8 +51,26 @@ def _emails() -> list[str]:
     return [qa_create_audit_log_history._email_for(*name) for name in PEOPLE]
 
 
-def test_a_second_run_writes_no_second_copy_of_anything(seed_site: Site) -> None:
+def test_the_seed_builds_real_looking_your_brand_data_once(seed_site: Site) -> None:
+    persona_map = settings.BASE_DIR / ".claude/user-docs/personas.md"
+    persona_emails = {
+        persona.new_email for persona in parse_persona_map(persona_map.read_text())
+    }
+
     call_command("qa_create_audit_log_history")
+
+    cohorts = Cohort.objects.filter(name__in=COHORT_NAMES)
+    learners = Learner.objects.filter(user__email__in=_emails())
+    assert {c.organisation.slug for c in cohorts} == {YOUR_BRAND_SLUG}
+    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
+    users_but_the_admin = User.objects.exclude(email="demodev@email.com")
+    assert identities_that_read_as_test_data(users_but_the_admin, cohorts) == []
+    members = User.objects.filter(
+        learner__cohortmembership__cohort__name=qa_create_audit_log_history.COHORT_NAME
+    ).values_list("email", flat=True)
+    # No bulk learner takes an address the persona map gives to another flow.
+    assert set(members) & persona_emails == set()
+    assert len(set(members)) == qa_create_audit_log_history.BULK_COUNT + 2
     entries = AuditLogEntry.objects.count()
     users = User.objects.count()
 
@@ -64,23 +82,6 @@ def test_a_second_run_writes_no_second_copy_of_anything(seed_site: Site) -> None
         Cohort.objects.filter(name__in=COHORT_NAMES).count(),
         User.objects.filter(email__in=_emails()).count(),
     ) == (entries, users, 2, len(PEOPLE))
-
-
-def test_the_data_is_in_your_brand(seed_site: Site) -> None:
-    call_command("qa_create_audit_log_history")
-
-    cohorts = Cohort.objects.filter(name__in=COHORT_NAMES)
-    learners = Learner.objects.filter(user__email__in=_emails())
-    assert {c.organisation.slug for c in cohorts} == {YOUR_BRAND_SLUG}
-    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
-
-
-def test_no_name_or_email_reads_as_test_data(seed_site: Site) -> None:
-    call_command("qa_create_audit_log_history")
-
-    users = User.objects.exclude(email="demodev@email.com")
-    cohorts = Cohort.objects.filter(name__in=COHORT_NAMES)
-    assert identities_that_read_as_test_data(users, cohorts) == []
 
 
 def test_slug_shared_with_another_site_names_the_seed_sites_organisation() -> None:
@@ -97,23 +98,6 @@ def test_slug_shared_with_another_site_names_the_seed_sites_organisation() -> No
         call_command("qa_create_audit_log_history", organisation_slug="shared")
 
     assert not AuditLogEntry.objects.exists()
-
-
-def test_no_bulk_learner_takes_an_address_the_persona_map_gives_another_flow(
-    seed_site: Site,
-) -> None:
-    persona_map = settings.BASE_DIR / ".claude/user-docs/personas.md"
-    persona_emails = {
-        persona.new_email for persona in parse_persona_map(persona_map.read_text())
-    }
-
-    call_command("qa_create_audit_log_history")
-
-    members = User.objects.filter(
-        learner__cohortmembership__cohort__name=qa_create_audit_log_history.COHORT_NAME
-    ).values_list("email", flat=True)
-    assert set(members) & persona_emails == set()
-    assert len(set(members)) == qa_create_audit_log_history.BULK_COUNT + 2
 
 
 def test_bulk_names_leave_out_names_already_taken() -> None:

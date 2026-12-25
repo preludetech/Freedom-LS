@@ -45,7 +45,7 @@ def _reset(email: str, slug: str) -> None:
 
 
 @pytest.mark.django_db
-def test_a_reset_removes_the_anonymous_application_for_that_address_and_course(
+def test_a_reset_removes_only_the_anonymous_application_for_that_address_and_course(
     qa_site,
 ):
     UserFactory(email="qa.applicant@example.com")
@@ -59,6 +59,7 @@ def test_a_reset_removes_the_anonymous_application_for_that_address_and_course(
         form_progress=FormProgressFactory(user=None),
     )
     progress_pk = application.form_progress.pk
+    other = AnonymousApplicantFactory(course=course, email="someone.else@example.com")
 
     _reset("qa.applicant@example.com", course.slug)
 
@@ -67,16 +68,6 @@ def test_a_reset_removes_the_anonymous_application_for_that_address_and_course(
     ).exists()
     assert not CourseApplication.objects.filter(pk=application.pk).exists()
     assert not FormProgress.objects.filter(pk=progress_pk).exists()
-
-
-@pytest.mark.django_db
-def test_a_reset_keeps_another_addresses_anonymous_application(qa_site):
-    UserFactory(email="qa.applicant@example.com")
-    course = CourseFactory()
-    other = AnonymousApplicantFactory(course=course, email="someone.else@example.com")
-
-    _reset("qa.applicant@example.com", course.slug)
-
     assert AnonymousApplicant.objects.filter(pk=other.pk).exists()
 
 
@@ -96,29 +87,7 @@ def test_a_reset_works_for_an_applicant_who_never_claimed(qa_site):
 
 
 @pytest.mark.django_db
-def test_a_reset_withdraws_a_claimed_application(qa_site):
-    user = UserFactory(email="qa.applicant@example.com")
-    course = CourseFactory()
-    CourseApplicationFactory(anonymous=True, user=user, course=course)
-
-    _reset("qa.applicant@example.com", course.slug)
-
-    assert not CourseApplication.objects.filter(user=user, course=course).exists()
-
-
-@pytest.mark.django_db
-def test_a_reset_finds_the_account_whatever_the_case_of_the_address(qa_site):
-    user = UserFactory(email="QA.Applicant@example.com")
-    course = CourseFactory()
-    CourseApplicationFactory(user=user, course=course)
-
-    _reset("qa.applicant@example.com", course.slug)
-
-    assert not CourseApplication.objects.filter(user=user, course=course).exists()
-
-
-@pytest.mark.django_db
-def test_a_reset_takes_a_claimed_applications_applicant_row_with_it(qa_site):
+def test_a_reset_withdraws_a_claimed_application_and_its_applicant_row(qa_site):
     user = UserFactory(email="qa.applicant@example.com")
     course = CourseFactory()
     applicant = AnonymousApplicantFactory(
@@ -130,4 +99,16 @@ def test_a_reset_takes_a_claimed_applications_applicant_row_with_it(qa_site):
 
     _reset("qa.applicant@example.com", course.slug)
 
+    assert not CourseApplication.objects.filter(user=user, course=course).exists()
     assert not AnonymousApplicant.objects.filter(pk=applicant.pk).exists()
+
+
+@pytest.mark.django_db
+def test_a_reset_finds_the_account_whatever_the_case_of_the_address(qa_site):
+    user = UserFactory(email="QA.Applicant@example.com")
+    course = CourseFactory()
+    CourseApplicationFactory(user=user, course=course)
+
+    _reset("qa.applicant@example.com", course.slug)
+
+    assert not CourseApplication.objects.filter(user=user, course=course).exists()

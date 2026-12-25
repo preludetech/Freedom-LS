@@ -70,20 +70,16 @@ def seeded_site(mock_site_context: Site) -> Site:
     return site
 
 
-def test_the_course_has_a_believable_title_and_one_row(seeded_site: Site) -> None:
+def _assert_one_course_quiz_and_cohort_in_your_brand() -> None:
     courses = Course.objects.filter(slug=seed.COURSE_SLUG)
 
     assert [course.title for course in courses] == ["Timed Quiz Practice"]
 
-
-def test_a_second_run_makes_one_quiz_and_cohort_each(seeded_site: Site) -> None:
     assert Form.objects.filter(slug__in=[s.slug for s in seed.QUIZZES]).count() == len(
         seed.QUIZZES
     )
     assert Cohort.objects.filter(name=COHORT_NAME).count() == 1
 
-
-def test_the_data_is_in_your_brand(seeded_site: Site) -> None:
     cohort = Cohort.objects.get(name=COHORT_NAME)
     registration = LearnerCourseRegistration.objects.get(course__slug=seed.COURSE_SLUG)
 
@@ -91,7 +87,7 @@ def test_the_data_is_in_your_brand(seeded_site: Site) -> None:
     assert registration.learner.organisation.slug == YOUR_BRAND_SLUG
 
 
-def test_every_seeded_question_has_a_version(seeded_site: Site) -> None:
+def _assert_every_question_has_a_version_and_the_persona_is_registered() -> None:
     questions = _seeded_questions()
     versioned = FormQuestionVersion.unfiltered.filter(
         question__in=questions
@@ -100,20 +96,6 @@ def test_every_seeded_question_has_a_version(seeded_site: Site) -> None:
     assert len(questions) == len(seed.QUIZZES) * len(seed.PAGES)
     assert set(versioned) == {question.pk for question in questions}
 
-
-def test_a_question_left_without_a_version_gains_one_on_the_next_run(
-    seeded_site: Site,
-) -> None:
-    page = FormPage.objects.filter(form__slug=seed.QUIZZES[0].slug).first()
-    question = FormQuestionFactory(form_page=page, site=seeded_site, order=5)
-    assert not FormQuestionVersion.unfiltered.filter(question=question).exists()
-
-    _run(seeded_site)
-
-    assert FormQuestionVersion.unfiltered.filter(question=question).count() == 1
-
-
-def test_the_registered_learner_is_the_flow_persona(seeded_site: Site) -> None:
     registrations = LearnerCourseRegistration.objects.filter(
         course__slug=seed.COURSE_SLUG
     )
@@ -130,7 +112,7 @@ def test_the_registered_learner_is_the_flow_persona(seeded_site: Site) -> None:
     ).exists()
 
 
-def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
+def _assert_the_seeded_names_read_as_real() -> None:
     cohorts = Cohort.objects.filter(name=COHORT_NAME)
     users = User.objects.filter(email=LEARNER_EMAIL)
     courses = Course.objects.filter(slug=seed.COURSE_SLUG)
@@ -150,6 +132,26 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
         == []
     )
     assert [p.title for p in pages if "QA" in p.title or "qa-" in p.slug] == []
+
+
+def test_two_runs_build_one_real_looking_course_for_the_flow_persona(
+    seeded_site: Site,
+) -> None:
+    _assert_one_course_quiz_and_cohort_in_your_brand()
+    _assert_every_question_has_a_version_and_the_persona_is_registered()
+    _assert_the_seeded_names_read_as_real()
+
+
+def test_a_question_left_without_a_version_gains_one_on_the_next_run(
+    seeded_site: Site,
+) -> None:
+    page = FormPage.objects.filter(form__slug=seed.QUIZZES[0].slug).first()
+    question = FormQuestionFactory(form_page=page, site=seeded_site, order=5)
+    assert not FormQuestionVersion.unfiltered.filter(question=question).exists()
+
+    _run(seeded_site)
+
+    assert FormQuestionVersion.unfiltered.filter(question=question).count() == 1
 
 
 def test_the_defaults_build_the_loading_dock_course_on_an_empty_database(

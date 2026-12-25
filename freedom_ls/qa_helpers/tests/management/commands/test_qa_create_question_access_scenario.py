@@ -101,14 +101,8 @@ def _seed_your_brand(site: Site) -> None:
     )
 
 
-def test_your_brand_slug_creates_the_organisation_and_seeds_it(
-    your_brand_site: Site,
-) -> None:
-    assert not Organisation._base_manager.filter(slug="your-brand").exists()
-
-    _seed_your_brand(your_brand_site)
-
-    brand = Organisation._base_manager.get(site=your_brand_site, slug="your-brand")
+def _assert_your_brand_holds_the_personas_and_cohorts(site: Site) -> None:
+    brand = Organisation._base_manager.get(site=site, slug="your-brand")
     assert brand.name == "Your Brand"
     persona_emails = [p.email for p in scenario.PERSONAS]
     staff_orgs = set(
@@ -137,11 +131,43 @@ def test_your_brand_slug_creates_the_organisation_and_seeds_it(
         course__slug=scenario.PREVIEW_SLUG,
     ).exists()
 
+    organisations = set(
+        Cohort._base_manager.filter(
+            name__in=[scenario.REPORT_COHORT, scenario.CLEAN_COHORT]
+        ).values_list("organisation__slug", flat=True)
+    )
+    assert organisations == {YOUR_BRAND_SLUG}
 
-def test_seeding_your_brand_twice_keeps_one_organisation_and_registration(
+
+def _assert_the_seeded_names_read_as_real() -> None:
+    cohorts = Cohort._base_manager.filter(
+        name__in=[
+            scenario.REPORT_COHORT,
+            scenario.CLEAN_COHORT,
+            scenario.DEMODEV_COHORT,
+        ]
+    )
+    users = User.objects.filter(
+        email__in=[p.email for p in scenario.PERSONAS]
+    ) | User.objects.filter(learner__cohortmembership__cohort__in=cohorts)
+    forms = Form._base_manager.filter(slug__startswith=scenario.PREVIEW_SLUG)
+
+    assert identities_that_read_as_test_data(users.distinct(), cohorts) == []
+    assert [form.title for form in forms if "QA" in form.title] == []
+    report_names = [scenario.REPORT_COHORT, scenario.CLEAN_COHORT]
+    assert [n for n in report_names if "Report" in n or "Clean" in n] == []
+
+
+def test_two_your_brand_runs_create_the_organisation_and_seed_it_once(
     your_brand_site: Site,
 ) -> None:
+    assert not Organisation._base_manager.filter(slug="your-brand").exists()
+
     _seed_your_brand(your_brand_site)
+
+    _assert_your_brand_holds_the_personas_and_cohorts(your_brand_site)
+    _assert_the_seeded_names_read_as_real()
+
     _seed_your_brand(your_brand_site)
 
     assert (
@@ -157,6 +183,17 @@ def test_seeding_your_brand_twice_keeps_one_organisation_and_registration(
         ).count()
         == 1
     )
+    persona_emails = [p.email for p in scenario.PERSONAS]
+    assert User.objects.filter(email__in=persona_emails).count() == len(persona_emails)
+    assert StaffMember._base_manager.filter(
+        user__email__in=persona_emails
+    ).count() == len(persona_emails)
+    for name in (
+        scenario.REPORT_COHORT,
+        scenario.CLEAN_COHORT,
+        scenario.DEMODEV_COHORT,
+    ):
+        assert Cohort._base_manager.filter(name=name).count() == 1
 
 
 def test_reseeding_in_another_organisation_leaves_personas_staff_there_only(
@@ -202,61 +239,6 @@ def test_reseeding_reactivates_a_deactivated_cohort_registration(
         course__slug=scenario.PREVIEW_SLUG,
     )
     assert [r.is_active for r in registrations] == [True]
-
-
-def test_a_second_run_makes_one_row_per_person_and_cohort(
-    your_brand_site: Site,
-) -> None:
-    _seed_your_brand(your_brand_site)
-    _seed_your_brand(your_brand_site)
-
-    persona_emails = [p.email for p in scenario.PERSONAS]
-    assert User.objects.filter(email__in=persona_emails).count() == len(persona_emails)
-    assert StaffMember._base_manager.filter(
-        user__email__in=persona_emails
-    ).count() == len(persona_emails)
-    for name in (
-        scenario.REPORT_COHORT,
-        scenario.CLEAN_COHORT,
-        scenario.DEMODEV_COHORT,
-    ):
-        assert Cohort._base_manager.filter(name=name).count() == 1
-
-
-def test_the_report_cohorts_are_in_your_brand(your_brand_site: Site) -> None:
-    _seed_your_brand(your_brand_site)
-
-    organisations = set(
-        Cohort._base_manager.filter(
-            name__in=[scenario.REPORT_COHORT, scenario.CLEAN_COHORT]
-        ).values_list("organisation__slug", flat=True)
-    )
-    assert organisations == {YOUR_BRAND_SLUG}
-
-
-def test_nothing_the_seed_created_reads_as_test_data(your_brand_site: Site) -> None:
-    _seed_your_brand(your_brand_site)
-
-    cohorts = Cohort._base_manager.filter(
-        name__in=[
-            scenario.REPORT_COHORT,
-            scenario.CLEAN_COHORT,
-            scenario.DEMODEV_COHORT,
-        ]
-    )
-    users = User.objects.filter(
-        email__in=[p.email for p in scenario.PERSONAS]
-    ) | User.objects.filter(learner__cohortmembership__cohort__in=cohorts)
-    forms = Form._base_manager.filter(slug__startswith=scenario.PREVIEW_SLUG)
-
-    assert identities_that_read_as_test_data(users.distinct(), cohorts) == []
-    assert [form.title for form in forms if "QA" in form.title] == []
-
-
-def test_the_report_cohorts_have_realistic_names(your_brand_site: Site) -> None:
-    for name in (scenario.REPORT_COHORT, scenario.CLEAN_COHORT):
-        assert "Report" not in name
-        assert "Clean" not in name
 
 
 def test_the_preview_course_lookup_follows_the_preview_seed_slug() -> None:

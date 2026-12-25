@@ -57,7 +57,7 @@ def _claimed_application(user):
 
 
 @pytest.mark.django_db
-def test_a_reset_removes_a_claimed_applicant_row(qa_site):
+def test_a_reset_removes_a_claimed_application_and_a_second_finds_nothing(qa_site):
     user = UserFactory(email=QA_EMAIL)
     application = _claimed_application(user)
 
@@ -66,16 +66,11 @@ def test_a_reset_removes_a_claimed_applicant_row(qa_site):
     assert not AnonymousApplicant.objects.filter(
         pk=application.anonymous_applicant.pk
     ).exists()
-
-
-@pytest.mark.django_db
-def test_a_reset_removes_a_claimed_applications_sitting(qa_site):
-    user = UserFactory(email=QA_EMAIL)
-    application = _claimed_application(user)
+    assert not FormProgress.objects.filter(pk=application.form_progress.pk).exists()
 
     _clean(QA_EMAIL)
 
-    assert not FormProgress.objects.filter(pk=application.form_progress.pk).exists()
+    assert CourseApplication.objects.filter(user=user).count() == 0
 
 
 @pytest.mark.django_db
@@ -92,14 +87,3 @@ def test_a_reset_removes_an_unclaimed_application_for_the_address(qa_site):
     _clean(QA_EMAIL)
 
     assert not CourseApplication.objects.filter(pk=application.pk).exists()
-
-
-@pytest.mark.django_db
-def test_a_second_reset_finds_nothing_left_to_remove(qa_site):
-    user = UserFactory(email=QA_EMAIL)
-    _claimed_application(user)
-    _clean(QA_EMAIL)
-
-    _clean(QA_EMAIL)
-
-    assert CourseApplication.objects.filter(user=user).count() == 0

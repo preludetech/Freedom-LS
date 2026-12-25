@@ -59,13 +59,42 @@ def _asha_refusals() -> dict[str, tuple[int, AttemptRefusal | None]]:
     return decisions
 
 
+def _row_counts() -> tuple[int, ...]:
+    return (
+        Course.objects.count(),
+        ContentCollectionItem.objects.count(),
+        Form.objects.count(),
+        Topic.objects.count(),
+        User.objects.count(),
+        Cohort.objects.count(),
+    )
+
+
 @pytest.mark.django_db
-def test_a_rerun_replaces_every_record_the_previous_run_made(qa_site: Site) -> None:
+def test_the_seed_builds_a_cohort_course_and_a_rerun_replaces_every_record(
+    qa_site: Site,
+) -> None:
     call_command("qa_seed_attempt_status")
+
+    course = Course.objects.get(slug=ATTEMPT_COURSE_SLUG)
+    titles = [item.child.title for item in course.viewable_collection_items()]
+    assert course.title == "Flight deck procedures"
+    assert titles == [
+        "Instrument interpretation",
+        "Radio procedures",
+        "Pre-flight checks",
+        "Emergency procedures",
+        "Annual recertification",
+        "Aviation safety awareness",
+    ]
+    assert Course.objects.get(slug=PLAIN_COURSE_SLUG).title == "Aviation safety basics"
+    assert Cohort.objects.filter(name=COHORT_NAME).count() == 1
+    counts = _row_counts()
     first_run = set(FormProgress.objects.values_list("pk", flat=True))
 
     call_command("qa_seed_attempt_status")
 
+    assert _row_counts() == counts
     sittings = FormProgress.objects.all()
     assert sittings.count() == 12
     assert first_run.isdisjoint(sittings.values_list("pk", flat=True))
@@ -94,46 +123,3 @@ def test_a_learner_email_taken_on_another_site_stops_the_run_and_keeps_that_user
         call_command("qa_seed_attempt_status")
 
     assert User._base_manager.filter(pk=outsider.pk).exists()
-
-
-@pytest.mark.django_db
-def test_the_seed_builds_a_flight_deck_course_for_a_cohort(qa_site: Site) -> None:
-    call_command("qa_seed_attempt_status")
-
-    course = Course.objects.get(slug=ATTEMPT_COURSE_SLUG)
-    titles = [item.child.title for item in course.viewable_collection_items()]
-    assert course.title == "Flight deck procedures"
-    assert titles == [
-        "Instrument interpretation",
-        "Radio procedures",
-        "Pre-flight checks",
-        "Emergency procedures",
-        "Annual recertification",
-        "Aviation safety awareness",
-    ]
-    assert Course.objects.get(slug=PLAIN_COURSE_SLUG).title == "Aviation safety basics"
-    assert Cohort.objects.filter(name=COHORT_NAME).count() == 1
-
-
-@pytest.mark.django_db
-def test_a_second_run_leaves_the_same_row_counts(qa_site: Site) -> None:
-    call_command("qa_seed_attempt_status")
-    counts = (
-        Course.objects.count(),
-        ContentCollectionItem.objects.count(),
-        Form.objects.count(),
-        Topic.objects.count(),
-        User.objects.count(),
-        Cohort.objects.count(),
-    )
-
-    call_command("qa_seed_attempt_status")
-
-    assert (
-        Course.objects.count(),
-        ContentCollectionItem.objects.count(),
-        Form.objects.count(),
-        Topic.objects.count(),
-        User.objects.count(),
-        Cohort.objects.count(),
-    ) == counts

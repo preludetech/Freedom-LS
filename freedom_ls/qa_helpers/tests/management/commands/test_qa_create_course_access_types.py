@@ -33,7 +33,9 @@ LEARNER_EMAIL = "busisiwe.ngcobo@yourbrand.test"
 
 
 @pytest.mark.django_db
-def test_the_learner_and_courses_carry_realistic_names(seed_site: Site) -> None:
+def test_the_seed_names_its_learner_and_courses_and_a_rerun_adds_none(
+    seed_site: Site,
+) -> None:
     call_command(COMMAND)
 
     learner = User.objects.get(email=LEARNER_EMAIL)
@@ -45,11 +47,6 @@ def test_the_learner_and_courses_carry_realistic_names(seed_site: Site) -> None:
     assert Course.objects.get(slug="advanced-forklift-operation").access_config == {
         "access_type": "application_gated"
     }
-
-
-@pytest.mark.django_db
-def test_a_rerun_adds_no_users_courses_or_topics(seed_site: Site) -> None:
-    call_command(COMMAND)
     counts = (User.objects.count(), Course.objects.count(), Topic.objects.count())
 
     call_command(COMMAND)

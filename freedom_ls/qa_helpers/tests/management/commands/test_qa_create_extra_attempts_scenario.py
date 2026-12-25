@@ -74,13 +74,7 @@ def _standings(email: str) -> dict[str, AttemptDecision]:
     return standings
 
 
-@pytest.mark.django_db
-def test_the_course_holds_four_quizzes_with_an_80_percent_pass_mark(
-    qa_site: Site,
-) -> None:
-    call_command(COMMAND)
-
-    course = Course.objects.get(slug=COURSE_SLUG)
+def _assert_the_course_holds_four_quizzes(course: Course) -> None:
     quizzes = {
         item.child.title: (
             item.child.max_attempts,
@@ -98,19 +92,7 @@ def test_the_course_holds_four_quizzes_with_an_80_percent_pass_mark(
     }
 
 
-@pytest.mark.django_db
-def test_a_rerun_leaves_one_of_each_user_and_course(qa_site: Site) -> None:
-    call_command(COMMAND)
-    call_command(COMMAND)
-
-    assert User.objects.filter(email__in=EMAILS).count() == len(EMAILS)
-    assert Course.objects.filter(slug=COURSE_SLUG).count() == 1
-
-
-@pytest.mark.django_db
-def test_the_learners_hold_the_standings_the_scenario_names(qa_site: Site) -> None:
-    call_command(COMMAND)
-
+def _assert_the_learners_hold_their_standings() -> None:
     spent = _standings("sam.dlamini@yourbrand.test")["Navigation assessment"]
     assert (spent.used, spent.max_attempts) == (2, 2)
     waiting = _standings("wren.fraser@yourbrand.test")
@@ -126,14 +108,8 @@ def test_the_learners_hold_the_standings_the_scenario_names(qa_site: Site) -> No
     assert (staff.used, staff.max_attempts) == (2, 2)
 
 
-@pytest.mark.django_db
-def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
-    qa_site: Site,
-) -> None:
-    call_command(COMMAND)
-
+def _assert_the_restarted_learner_holds_a_new_run(course: Course) -> None:
     restarted = User.objects.get(email="rae.jacobs@yourbrand.test")
-    course = Course.objects.get(slug=COURSE_SLUG)
     assert LearnerCourseRegistration.objects.filter(
         learner__user=restarted,
         course=course,
@@ -145,59 +121,29 @@ def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
     ).exists()
 
 
-@pytest.mark.django_db
-def test_the_staff_learner_may_change_registrations(qa_site: Site) -> None:
-    call_command(COMMAND)
-
-    organisation = ensure_your_brand_organisation(qa_site)
+def _assert_staff_capabilities_and_learner_organisation(site: Site) -> None:
+    organisation = ensure_your_brand_organisation(site)
     staff = User.objects.get(email="stan.naidoo@yourbrand.test")
     assert can(staff, CHANGE_LEARNER_REGISTRATION, organisation)
-
-
-@pytest.mark.django_db
-def test_the_viewer_may_not_change_registrations(qa_site: Site) -> None:
-    call_command(COMMAND)
-
-    organisation = ensure_your_brand_organisation(qa_site)
     viewer = User.objects.get(email="vic.moyo@yourbrand.test")
     assert not can(viewer, CHANGE_LEARNER_REGISTRATION, organisation)
-
-
-@pytest.mark.django_db
-def test_the_viewer_may_view_a_cohort_learner(qa_site: Site) -> None:
-    """The viewer's role used to grant no learner view, so a learner's course
-    page was a 404 for them."""
-    call_command(COMMAND)
-
-    viewer = User.objects.get(email="vic.moyo@yourbrand.test")
+    # Without a learner view, a learner's course page is a 404 for the viewer.
     learner = Learner.objects.get(user__email="sam.dlamini@yourbrand.test")
     assert can(viewer, VIEW_LEARNER, learner)
-
-
-@pytest.mark.django_db
-def test_a_rerun_leaves_one_cohort_in_your_brand(qa_site: Site) -> None:
-    call_command(COMMAND)
-    call_command(COMMAND)
-
-    organisation = ensure_your_brand_organisation(qa_site)
-    cohorts = Cohort.objects.filter(name=COHORT_NAME)
-    assert [cohort.organisation for cohort in cohorts] == [organisation]
-
-
-@pytest.mark.django_db
-def test_the_learners_are_in_your_brand(qa_site: Site) -> None:
-    call_command(COMMAND)
-
-    organisation = ensure_your_brand_organisation(qa_site)
-    learner = Learner.objects.get(user__email="sam.dlamini@yourbrand.test")
     assert learner.organisation == organisation
 
 
 @pytest.mark.django_db
-def test_nothing_the_seed_built_reads_as_test_data(qa_site: Site) -> None:
+def test_the_seed_builds_the_standings_it_names_and_a_rerun_adds_nothing(
+    qa_site: Site,
+) -> None:
     call_command(COMMAND)
 
     course = Course.objects.get(slug=COURSE_SLUG)
+    _assert_the_course_holds_four_quizzes(course)
+    _assert_the_learners_hold_their_standings()
+    _assert_the_restarted_learner_holds_a_new_run(course)
+    _assert_staff_capabilities_and_learner_organisation(qa_site)
     assert (
         identities_that_read_as_test_data(
             User.objects.filter(email__in=EMAILS),
@@ -209,12 +155,8 @@ def test_nothing_the_seed_built_reads_as_test_data(qa_site: Site) -> None:
         )
         == []
     )
-
-
-@pytest.mark.django_db
-def test_a_rerun_adds_no_courses_quizzes_or_cohorts(qa_site: Site) -> None:
-    call_command(COMMAND)
     counts = (Course.objects.count(), Form.objects.count(), Cohort.objects.count())
+    entries = AuditLogEntry._base_manager.count()
 
     call_command(COMMAND)
 
@@ -223,13 +165,9 @@ def test_a_rerun_adds_no_courses_quizzes_or_cohorts(qa_site: Site) -> None:
         Form.objects.count(),
         Cohort.objects.count(),
     ) == counts
-
-
-@pytest.mark.django_db
-def test_a_rerun_writes_no_audit_entries(qa_site: Site) -> None:
-    call_command(COMMAND)
-    entries = AuditLogEntry._base_manager.count()
-
-    call_command(COMMAND)
-
     assert AuditLogEntry._base_manager.count() == entries
+    assert User.objects.filter(email__in=EMAILS).count() == len(EMAILS)
+    assert Course.objects.filter(slug=COURSE_SLUG).count() == 1
+    organisation = ensure_your_brand_organisation(qa_site)
+    cohorts = Cohort.objects.filter(name=COHORT_NAME)
+    assert [cohort.organisation for cohort in cohorts] == [organisation]

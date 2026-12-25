@@ -36,40 +36,20 @@ def seeded_site(qa_site: Site) -> Site:
     return qa_site
 
 
-@pytest.mark.parametrize("name", [WITH_PROFILE_LOGO_NAME, WIDE_LOGO_NAME])
-def test_running_twice_leaves_one_organisation_per_name(seeded_site, name):
-    assert Organisation.objects.filter(site=seeded_site, name=name).count() == 1
-
-
-def test_profile_logo_organisation_has_a_profile_logo(seeded_site):
-    organisation = Organisation.objects.get(
-        site=seeded_site, name=WITH_PROFILE_LOGO_NAME
+def test_running_twice_leaves_one_organisation_per_mark_branch(
+    seeded_site: Site,
+) -> None:
+    organisations = Organisation.objects.filter(
+        site=seeded_site, name__in=[WITH_PROFILE_LOGO_NAME, WIDE_LOGO_NAME]
     )
 
-    assert organisation.profile_logo
-
-
-def test_profile_logo_organisation_has_a_bio(seeded_site):
-    organisation = Organisation.objects.get(
-        site=seeded_site, name=WITH_PROFILE_LOGO_NAME
+    assert sorted(o.name for o in organisations) == sorted(
+        [WITH_PROFILE_LOGO_NAME, WIDE_LOGO_NAME]
     )
-
-    assert organisation.bio
-
-
-def test_wide_logo_organisation_has_a_logo(seeded_site):
-    organisation = Organisation.objects.get(site=seeded_site, name=WIDE_LOGO_NAME)
-
-    assert organisation.logo
-
-
-def test_wide_logo_organisation_has_no_profile_logo(seeded_site):
-    organisation = Organisation.objects.get(site=seeded_site, name=WIDE_LOGO_NAME)
-
-    assert not organisation.profile_logo
-
-
-def test_wide_logo_organisation_has_no_bio(seeded_site):
-    organisation = Organisation.objects.get(site=seeded_site, name=WIDE_LOGO_NAME)
-
-    assert organisation.bio == ""
+    with_profile_logo = organisations.get(name=WITH_PROFILE_LOGO_NAME)
+    assert with_profile_logo.profile_logo
+    assert with_profile_logo.bio
+    wide_logo = organisations.get(name=WIDE_LOGO_NAME)
+    assert wide_logo.logo
+    assert not wide_logo.profile_logo
+    assert wide_logo.bio == ""
