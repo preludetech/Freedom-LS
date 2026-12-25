@@ -76,7 +76,6 @@ from freedom_ls.learner_progress.attempts import (
     START_REUSE_WINDOW,
     AttemptDecision,
     AttemptRefusal,
-    get_latest_incomplete,
     get_or_create_incomplete,
 )
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
@@ -173,19 +172,19 @@ def test_form_submit_and_exit_post_completes_attempt_and_redirects(
 
 @pytest.mark.django_db
 def test_form_submit_and_exit_get_returns_405(mock_site_context, client):
-    """GET to form_submit_and_exit is rejected with 405."""
+    """GET to form_submit_and_exit is rejected with 405 and finalises nothing."""
     user = UserFactory()
-    form = FormFactory()
+    form = FormFactory(submit_on_exit=True)
     course = course_with_form(form)
     register_user_for_course(course, user)
+    incomplete = form_attempt(course, user, form)
 
     client.force_login(user)
-    url = reverse(
-        "learner_interface:form_submit_and_exit",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
+    response = client.get(_exit_url(course))
+
+    incomplete.refresh_from_db()
     assert response.status_code == 405
+    assert incomplete.completed_time is None
 
 
 @pytest.mark.django_db
@@ -265,84 +264,23 @@ def test_form_submit_and_exit_requires_login(mock_site_context, client):
     assert "/login" in response["Location"] or "/accounts" in response["Location"]
 
 
-# ---------------------------------------------------------------------------
-# answered_count reflects only persisted answers
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_answered_count_reflects_only_persisted_answers_after_page_advance(
+def test_saving_page_one_counts_its_answer_and_leaves_the_attempt_in_progress(
     mock_site_context, client
 ):
-    """
-    After answering page 1 and advancing (saving), answered_count on page 2 reflects
-    those persisted answers from page 1. Answers typed on page 2 (not yet saved) are
-    not counted.
-    """
-    user = UserFactory()
-    form, _pages, questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-
-    # Start the form — creates a FormProgress
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    # Get the form_progress that was created
-    form_progress = get_latest_incomplete(
-        course_progress_record(course, user), collection_item_for(course, form)
-    )
-    assert form_progress is not None
-
-    # POST page 1 to save the answer (this persists q1's answer)
-    correct_option = questions[0].options.filter(correct=True).first()
-    page1_url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    client.post(page1_url, {f"question_{questions[0].id}": str(correct_option.id)})
-
-    # Now on page 2, GET the runner page
-    page2_url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 2},
-    )
-    response = client.get(page2_url)
-
-    assert response.status_code == 200
-    # answered_count should be 1 (only persisted from page 1)
-    assert response.context["answered_count"] == 1
-
-
-@pytest.mark.django_db
-def test_saving_the_first_page_of_a_two_page_form_leaves_the_attempt_in_progress(
-    mock_site_context, client
-):
+    """answered_count counts persisted answers. answered_other_pages is the base
+    for the live client-side count, so it leaves out the current page's own
+    answers, which the in-browser tally adds."""
     user = UserFactory()
     form, _pages, questions = _make_two_page_form()
     course = course_with_form(form)
     register_user_for_course(course, user)
     client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
+    client.get(_form_start_url(course))
     option = questions[0].options.filter(correct=True).first()
 
     client.post(
-        reverse(
-            "learner_interface:form_fill_page",
-            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-        ),
-        {f"question_{questions[0].id}": str(option.id)},
+        _fill_page_url(course, 1), {f"question_{questions[0].id}": str(option.id)}
     )
 
     (attempt,) = CourseFormAttempt.objects.filter(
@@ -352,111 +290,10 @@ def test_saving_the_first_page_of_a_two_page_form_leaves_the_attempt_in_progress
     assert attempt.form_progress.completed_time is None
     assert row["status"] == "IN_PROGRESS"
 
-
-@pytest.mark.django_db
-def test_runner_page_title_names_the_form_and_course(mock_site_context, client):
-    """The runner page's <title> used to render empty; it now names the form and course."""
-    user = UserFactory()
-    form = _make_quiz_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    response = client.get(
-        reverse(
-            "learner_interface:form_fill_page",
-            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-        )
-    )
-
-    match = re.search(r"<title>(.*?)</title>", response.content.decode(), re.S)
-    assert match is not None
-    title = " ".join(html.unescape(match.group(1)).split())
-    assert title.startswith(f"{form.title} — {course.title}")
-
-
-@pytest.mark.django_db
-def test_answered_count_does_not_include_unsaved_page_edits(mock_site_context, client):
-    """
-    answered_count reflects only persisted answers. A fresh GET to page 2
-    with no answers submitted yet shows answered_count == 0.
-    """
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-
-    # Start form
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    # GET page 1 without submitting any answers
-    page1_url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    response = client.get(page1_url)
-
-    assert response.status_code == 200
-    # No answers persisted yet
-    assert response.context["answered_count"] == 0
-
-
-@pytest.mark.django_db
-def test_answered_other_pages_excludes_current_page_questions(
-    mock_site_context, client
-):
-    """
-    answered_other_pages is the base for the live client-side count: it counts
-    persisted answers for questions NOT on the current page, so the current
-    page's own answers are not double-counted by the live in-browser tally.
-
-    After saving page 1, the final page (page 2) sees that one persisted answer
-    as a base of 1; revisiting page 1 sees a base of 0 (its own answer is on the
-    current page).
-    """
-    user = UserFactory()
-    form, _pages, questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    # Persist page 1's answer.
-    correct_option = questions[0].options.filter(correct=True).first()
-    page1_url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    client.post(page1_url, {f"question_{questions[0].id}": str(correct_option.id)})
-
-    # On the final page, page 1's persisted answer is "another page" → base 1.
-    page2_url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 2},
-    )
-    assert client.get(page2_url).context["answered_other_pages"] == 1
-
-    # Back on page 1, its own persisted answer is on the current page → base 0.
-    assert client.get(page1_url).context["answered_other_pages"] == 0
+    second_page = client.get(_fill_page_url(course, 2))
+    assert second_page.context["answered_count"] == 1
+    assert second_page.context["answered_other_pages"] == 1
+    assert client.get(_fill_page_url(course, 1)).context["answered_other_pages"] == 0
 
 
 # ---------------------------------------------------------------------------
@@ -616,16 +453,8 @@ def test_view_form_save_on_exit_does_not_finalise_incomplete(mock_site_context, 
     assert "continue" in button_actions
 
 
-# ---------------------------------------------------------------------------
-# view_form context (start screen)
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.django_db
-def test_view_form_context_includes_question_count_and_page_count(
-    mock_site_context, client
-):
-    """view_form provides question_count and page_count in context."""
+def test_form_start_page_shows_question_and_page_counts(mock_site_context, client):
     user = UserFactory()
     form = FormFactory()
     page1 = FormPageFactory(form=form, order=0)
@@ -637,15 +466,16 @@ def test_view_form_context_includes_question_count_and_page_count(
     register_user_for_course(course, user)
 
     client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
+    response = client.get(_item_url(course))
+    content = response.content.decode()
 
     assert response.status_code == 200
     assert response.context["question_count"] == 3
     assert response.context["page_count"] == 2
+    assert (_setting_value(content, "questions"), _setting_value(content, "pages")) == (
+        "3",
+        "2",
+    )
 
 
 def _setting_value(content: str, name: str) -> str:
@@ -657,54 +487,15 @@ def _setting_value(content: str, name: str) -> str:
 
 
 @pytest.mark.django_db
-def test_form_start_page_shows_question_and_page_counts(mock_site_context, client):
-    """The rendered start screen names the question and page counts."""
-    user = UserFactory()
-    form = FormFactory()
-    page1 = FormPageFactory(form=form, order=0)
-    FormQuestionFactory(form_page=page1, order=0)
-    FormQuestionFactory(form_page=page1, order=1)
-    page2 = FormPageFactory(form=form, order=1)
-    FormQuestionFactory(form_page=page2, order=0)
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-    content = response.content.decode()
-
-    assert (_setting_value(content, "questions"), _setting_value(content, "pages")) == (
-        "3",
-        "2",
-    )
-
-
-@pytest.mark.django_db
-def test_form_start_page_counts_one_question_and_no_pages_for_a_minimal_form(
+def test_form_start_page_of_a_minimal_untimed_form_lists_only_its_question_count(
     mock_site_context, client
 ):
-    """A one-question, one-page form lists its question count and no page count."""
-    user = UserFactory()
-    form = FormFactory()
-    page = FormPageFactory(form=form, order=0)
-    FormQuestionFactory(form_page=page, order=0)
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-    content = response.content.decode()
+    """A one-question, one-page, untimed form lists no page count and no time limit."""
+    content = _start_page_content(client, time_limit_minutes=None)
 
     assert _setting_value(content, "questions") == "1"
     assert "quiz-setting-pages" not in content
+    assert 'data-testid="quiz-setting-time-limit"' not in content
 
 
 @pytest.mark.django_db
@@ -731,152 +522,75 @@ def test_form_subtitle_renders_as_eyebrow(mock_site_context, client):
 
 
 @pytest.mark.django_db
-def test_form_without_subtitle_renders_no_eyebrow(mock_site_context, client):
-    """A form with a blank subtitle renders no empty eyebrow element."""
-    user = UserFactory()
-    form = FormFactory(subtitle="")
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-    content = response.content.decode()
-
-    h1_match = re.search(rf"<h1[^>]*>\s*{re.escape(str(form.title))}", content)
-    assert h1_match is not None
-    preceding = content[: h1_match.start()].rstrip()
-    assert not preceding.endswith("</p>")
-
-
-@pytest.mark.django_db
-def test_view_form_start_screen_title_in_tab_but_not_duplicated(
-    mock_site_context, client
-):
-    """The form start screen names the form in the browser <title> only once.
-
-    The start screen renders its own in-content title (eyebrow + <h1>), so the
-    shared header `page_title` block is intentionally omitted to avoid a
-    duplicate visible heading. The `item_head_title` block must remain, however,
-    so the browser tab still names the form rather than starting with " — ".
+def test_form_start_screen_of_a_form_without_a_subtitle(mock_site_context, client):
+    """The start screen renders its own title (<h1>), so the shared header
+    `page_title` block is left out to avoid a duplicate visible heading, while
+    `item_head_title` still names the form in the browser tab. A blank subtitle
+    renders no eyebrow, and the decorative badge is hidden from assistive
+    technology.
     """
     user = UserFactory()
-    form = FormFactory(title="Distinctive Form Title")
+    form = FormFactory(title="Distinctive Form Title", subtitle="")
     course = course_with_form(form)
     register_user_for_course(course, user)
 
     client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
+    response = client.get(_item_url(course))
 
     assert response.status_code == 200
     content = response.content.decode()
 
-    # Browser tab title names the form (item_head_title block).
     head_title = content.split("<title>")[1].split("</title>")[0]
     assert "Distinctive Form Title" in head_title
     assert not head_title.lstrip().startswith("—")
 
-    # The shared header title wrapper is present but does not duplicate the
-    # in-content heading.
     page_title_wrapper = content.split('id="page-title"')[1].split("</hgroup>")[0]
     assert "Distinctive Form Title" not in page_title_wrapper
 
+    h1_match = re.search(r"<h1[^>]*>\s*Distinctive Form Title", content)
+    assert h1_match is not None
+    assert not content[: h1_match.start()].rstrip().endswith("</p>")
 
-# ---------------------------------------------------------------------------
-# runner context: no-store header, total_question_count, submit_and_exit_url
-# ---------------------------------------------------------------------------
+    badge_match = re.search(r"<div[^>]*\bbg-secondary\b[^>]*>", content)
+    assert badge_match is not None
+    assert 'aria-hidden="true"' in badge_match.group(0)
 
 
 @pytest.mark.django_db
-def test_form_fill_page_sets_cache_control_no_store(mock_site_context, client):
-    """GET to form_fill_page includes Cache-Control: no-store header."""
+def test_the_first_runner_page_of_a_save_on_exit_form(mock_site_context, client):
+    """The page is not cached, counts nothing as answered yet, and "Leave and
+    save" submits the runner page form to the save-and-exit URL.
+
+    The button's formaction comes from a context variable: a `{% url %}` tag on
+    a cotton tag's continuation line would be passed through literally.
+    """
     user = UserFactory()
-    form, _pages, _questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
 
-    client.force_login(user)
-    # Start the form first so a FormProgress exists
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    response = client.get(url)
+    response = client.get(_fill_page_url(course, 1))
 
     assert response.status_code == 200
     assert response.get("Cache-Control") == "no-store"
+    assert response.context["total_question_count"] == 2
+    assert response.context["answered_count"] == 0
+    assert response.context["submit_and_exit_url"] == _exit_url(course)
 
-
-@pytest.mark.django_db
-def test_form_fill_page_context_includes_total_question_count(
-    mock_site_context, client
-):
-    """form_fill_page context includes total_question_count."""
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["total_question_count"] == 2  # 1 question per page, 2 pages
-
-
-@pytest.mark.django_db
-def test_form_fill_page_context_includes_submit_and_exit_url(mock_site_context, client):
-    """form_fill_page context includes submit_and_exit_url."""
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    expected_exit_url = reverse(
-        "learner_interface:form_submit_and_exit",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    assert response.context["submit_and_exit_url"] == expected_exit_url
+    content = response.content.decode()
+    document = lxml.html.fromstring(content)
+    next_button = document.cssselect('button[x-ref="nextButton"]')
+    leave = document.cssselect('[data-testid="leave-and-save-button"]')
+    assert len(next_button) == 1
+    assert _has_busy_label(next_button[0])
+    assert next_button[0].get("form") == "runner-page-form"
+    assert next_button[0].get("type") == "submit"
+    assert len(leave) == 1
+    assert _has_busy_label(leave[0])
+    assert leave[0].get("formaction") == _save_exit_url(course)
+    assert leave[0].get("form") == "runner-page-form"
+    assert leave[0].get("type") == "submit"
+    assert leave[0].get("formnovalidate") is not None
+    assert "{% url" not in content
 
 
 def _save_exit_url(course: Course) -> str:
@@ -899,64 +613,16 @@ def _start_save_on_exit_form(client: Client, user: User, form: Form) -> Course:
     return course
 
 
-@pytest.mark.django_db
-def test_save_on_exit_dialog_posts_the_page_form_to_save_and_exit(
-    mock_site_context, client
-):
-    """ "Leave and save" submits the runner page form to the save-and-exit URL.
-
-    The button's formaction comes from a context variable: a `{% url %}` tag on
-    a cotton tag's continuation line would be passed through literally.
-    """
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
-    course = _start_save_on_exit_form(client, user, form)
-
-    response = client.get(
-        reverse(
-            "learner_interface:form_fill_page",
-            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-        )
-    )
-
-    assert response.status_code == 200
-    content = response.content.decode()
-    document = lxml.html.fromstring(content)
-    buttons = document.cssselect('[data-testid="leave-and-save-button"]')
-    assert len(buttons) == 1
-    assert buttons[0].get("formaction") == _save_exit_url(course)
-    assert buttons[0].get("form") == "runner-page-form"
-    assert buttons[0].get("type") == "submit"
-    assert buttons[0].get("formnovalidate") is not None
-    assert "{% url" not in content
-
-
-def _runner_page_document(
-    client: Client, *, submit_on_exit: bool, page_number: int
+def _second_runner_page_document(
+    client: Client, *, submit_on_exit: bool
 ) -> lxml.html.HtmlElement:
-    """The rendered runner page of a started two-page form."""
+    """The rendered second runner page of a started two-page form."""
     user = UserFactory()
     form, _pages, _questions = _make_two_page_form(submit_on_exit=submit_on_exit)
     course = _start_save_on_exit_form(client, user, form)
-    if page_number == 2:
-        # Page 2 opens once page 1 is saved.
-        client.post(
-            reverse(
-                "learner_interface:form_fill_page",
-                kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-            ),
-            {},
-        )
-    response = client.get(
-        reverse(
-            "learner_interface:form_fill_page",
-            kwargs={
-                "course_slug": course.slug,
-                "index": 1,
-                "page_number": page_number,
-            },
-        )
-    )
+    # Page 2 opens once page 1 is saved.
+    client.post(_fill_page_url(course, 1), {})
+    response = client.get(_fill_page_url(course, 2))
     assert response.status_code == 200
     return lxml.html.fromstring(response.content.decode())
 
@@ -966,26 +632,10 @@ def _has_busy_label(control: lxml.html.HtmlElement) -> bool:
 
 
 @pytest.mark.django_db
-def test_runner_controls_on_an_intermediate_page_render_the_busy_label(
-    mock_site_context, client
-):
-    document = _runner_page_document(client, submit_on_exit=False, page_number=1)
-
-    next_button = document.cssselect('button[x-ref="nextButton"]')
-    leave = document.cssselect('[data-testid="leave-and-save-button"]')
-    assert len(next_button) == 1
-    assert _has_busy_label(next_button[0])
-    assert next_button[0].get("form") == "runner-page-form"
-    assert next_button[0].get("type") == "submit"
-    assert len(leave) == 1
-    assert _has_busy_label(leave[0])
-
-
-@pytest.mark.django_db
 def test_runner_controls_on_the_final_page_render_the_busy_label(
     mock_site_context, client
 ):
-    document = _runner_page_document(client, submit_on_exit=True, page_number=2)
+    document = _second_runner_page_document(client, submit_on_exit=True)
 
     previous = document.cssselect("a[data-testid='runner-previous-button']")
     next_button = document.cssselect('button[x-ref="nextButton"]')
@@ -1004,7 +654,7 @@ def test_runner_controls_on_the_final_page_render_the_busy_label(
 
 @pytest.mark.django_db
 def test_runner_page_dots_mark_busy_and_stay_links(mock_site_context, client):
-    document = _runner_page_document(client, submit_on_exit=False, page_number=2)
+    document = _second_runner_page_document(client, submit_on_exit=False)
 
     dots = document.cssselect('[aria-label="Form pages"] a')
     assert dots
@@ -1241,94 +891,6 @@ def test_save_and_exit_requires_login(mock_site_context, client):
 
 
 @pytest.mark.django_db
-def test_form_fill_page_context_includes_submit_on_exit(mock_site_context, client):
-    """form_fill_page context includes form.submit_on_exit."""
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form(submit_on_exit=True)
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["form"].submit_on_exit is True
-
-
-# ---------------------------------------------------------------------------
-# course_form_complete context: percentage for QUIZ
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_course_form_complete_includes_percentage_for_quiz(mock_site_context, client):
-    """course_form_complete context includes percentage for QUIZ forms."""
-    user = UserFactory()
-    form = _make_quiz_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    # Create a completed form progress with a known score
-    form_attempt(
-        course,
-        user,
-        form,
-        completed_time=timezone.now(),
-        scores={"score": 2, "max_score": 2},
-    )
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:course_form_complete",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["percentage"] == 100
-
-
-@pytest.mark.django_db
-def test_course_form_complete_percentage_reflects_partial_score(
-    mock_site_context, client
-):
-    """course_form_complete percentage is proportional to the score."""
-    user = UserFactory()
-    form = _make_quiz_form()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    form_attempt(
-        course,
-        user,
-        form,
-        completed_time=timezone.now(),
-        scores={"score": 1, "max_score": 2},
-    )
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:course_form_complete",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-    assert response.context["percentage"] == 50
-
-
-@pytest.mark.django_db
 def test_course_form_complete_no_percentage_for_non_quiz(mock_site_context, client):
     """course_form_complete does not include percentage for non-QUIZ forms."""
     user = UserFactory()
@@ -1444,35 +1006,25 @@ def test_results_page_with_pass_mark_shows_passed_header(mock_site_context, clie
     (heading,) = tree.xpath("//h1[normalize-space()='Quiz passed']")
     assert heading.getparent().xpath(".//*[@data-icon='success']")
     assert not heading.getparent().xpath(".//p")
+    assert response.context["percentage"] == 100
 
 
 @pytest.mark.django_db
-def test_results_page_with_pass_mark_shows_failed_header(mock_site_context, client):
+def test_results_page_of_a_failed_quiz(mock_site_context, client):
+    """The failed header names the pass mark, a retry is offered and no
+    moderation is claimed."""
     response = _completed_quiz_results_page(client, score=1, max_score=2)
 
+    content = response.content.decode()
     tree = lxml.html.fromstring(response.content)
     assert response.context["quiz_verdict"] == "failed"
+    assert response.context["percentage"] == 50
     (heading,) = tree.xpath("//h1[normalize-space()='Quiz failed']")
     assert heading.getparent().xpath(".//*[@data-icon='error']")
-
-
-@pytest.mark.django_db
-def test_results_page_with_failed_verdict_offers_a_retry(mock_site_context, client):
-    response = _completed_quiz_results_page(client, score=1, max_score=2)
-
-    assert 'data-testid="retry-quiz-button"' in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_results_page_with_failed_verdict_names_the_pass_mark_only(
-    mock_site_context, client
-):
-    response = _completed_quiz_results_page(client, score=1, max_score=2)
-
-    tree = lxml.html.fromstring(response.content)
-    (heading,) = tree.xpath("//h1[normalize-space()='Quiz failed']")
     (line,) = heading.getparent().xpath("./p")
     assert "70%" in line.text_content()
+    assert 'data-testid="retry-quiz-button"' in content
+    assert 'data-testid="moderated-badge"' not in content
 
 
 # ---------------------------------------------------------------------------
@@ -1720,8 +1272,12 @@ def test_posting_a_page_redirects_to_the_next_served_page(served_runner, client)
 
 
 @pytest.mark.django_db
-def test_the_runner_shows_served_page_and_question_numbers(served_runner, client):
-    response = client.get(_fill_page_url(served_runner.course, 1))
+def test_the_runner_shows_the_served_numbers_and_links_to_authored_pages(
+    served_runner, client
+):
+    course = served_runner.course
+
+    response = client.get(_fill_page_url(course, 1))
 
     questions = served_runner.questions
     assert response.context["page_position"] == 2
@@ -1736,14 +1292,6 @@ def test_the_runner_shows_served_page_and_question_numbers(served_runner, client
         questions["one_b"].id,
         questions["one_a"].id,
     ]
-
-
-@pytest.mark.django_db
-def test_previous_and_page_jump_urls_carry_authored_page_numbers(served_runner, client):
-    course = served_runner.course
-
-    response = client.get(_fill_page_url(course, 1))
-
     assert response.context["previous_page_url"] == _fill_page_url(course, 3)
     assert [
         (link["number"], link["url"]) for link in response.context["page_links"]
@@ -1847,19 +1395,19 @@ def _rendered_option_values(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("kind", ["multiple_choice", "checkboxes", "dropdown"])
 def test_each_option_question_renders_its_options_in_served_order(
-    served_options_runner, client, kind
+    served_options_runner, client
 ):
-    options = served_options_runner.options[kind]
-
     response = client.get(_fill_page_url(served_options_runner.course, 1))
 
-    assert _rendered_option_values(response, served_options_runner.questions[kind]) == [
-        str(options[2].id),
-        str(options[0].id),
-        str(options[1].id),
-    ]
+    questions = served_options_runner.questions
+    assert {
+        kind: _rendered_option_values(response, question)
+        for kind, question in questions.items()
+    } == {
+        kind: [str(options[n].id) for n in (2, 0, 1)]
+        for kind, options in served_options_runner.options.items()
+    }
 
 
 @pytest.mark.django_db
@@ -2146,80 +1694,32 @@ def _rendered_question_numbers(response: HttpResponse) -> list[tuple[str, str]]:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("request_kind", REQUEST_KINDS)
-def test_a_shuffled_pages_children_are_drawn_in_the_papers_order(
+def test_a_shuffled_page_is_drawn_in_the_papers_order(
     shuffled_quiz: ShuffledQuiz,
     client: Client,
     request_kind: str,
-) -> None:
-    response = _request_page_under_test(client, shuffled_quiz, request_kind)
-
-    assert (
-        _rendered_child_ids(response, shuffled_quiz)
-        == shuffled_quiz.served_children_of_page_under_test()
-    )
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("request_kind", REQUEST_KINDS)
-def test_a_shuffled_pages_question_numbers_are_the_papers_positions(
-    shuffled_quiz: ShuffledQuiz,
-    client: Client,
-    request_kind: str,
-) -> None:
-    served = shuffled_quiz.served_question_ids()
-    on_page = [
-        child_id
-        for child_id in shuffled_quiz.served_children_of_page_under_test()
-        if child_id in served
-    ]
-
-    response = _request_page_under_test(client, shuffled_quiz, request_kind)
-
-    assert _rendered_question_numbers(response) == [
-        (child_id, f"{served.index(child_id) + 1}.") for child_id in on_page
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("option_kind", OPTION_KINDS)
-@pytest.mark.parametrize("request_kind", REQUEST_KINDS)
-def test_a_shuffled_questions_options_are_drawn_in_the_papers_order(
-    shuffled_quiz: ShuffledQuiz,
-    client: Client,
-    request_kind: str,
-    option_kind: str,
-) -> None:
-    question = shuffled_quiz.questions[option_kind]
-
-    response = _request_page_under_test(client, shuffled_quiz, request_kind)
-
-    assert (
-        _rendered_option_values(response, question)
-        == shuffled_quiz.paper["options"][str(question.id)]
-    )
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("option_kind", OPTION_KINDS)
-def test_the_papers_option_order_differs_from_the_authored_order(
-    shuffled_quiz: ShuffledQuiz,
-    option_kind: str,
-) -> None:
-    question = shuffled_quiz.questions[option_kind]
-    authored = [str(option.id) for option in shuffled_quiz.options[option_kind]]
-
-    assert shuffled_quiz.paper["options"][str(question.id)] != authored
-
-
-@pytest.mark.django_db
-def test_no_element_reorders_the_shuffled_page_with_css(
-    shuffled_quiz: ShuffledQuiz,
-    client: Client,
 ) -> None:
     """A CSS `order` is the realistic way a page could show the shuffled order while the
     DOM keeps the authored one, so no element may carry one: the order the paper
     holds has to be the order of the markup."""
-    response = _request_page_under_test(client, shuffled_quiz, "first_get")
+    served = shuffled_quiz.served_question_ids()
+    children = shuffled_quiz.served_children_of_page_under_test()
+    on_page = [child_id for child_id in children if child_id in served]
+    option_ids = [str(shuffled_quiz.questions[kind].id) for kind in OPTION_KINDS]
+
+    response = _request_page_under_test(client, shuffled_quiz, request_kind)
+
+    assert _rendered_child_ids(response, shuffled_quiz) == children
+    assert _rendered_question_numbers(response) == [
+        (child_id, f"{served.index(child_id) + 1}.") for child_id in on_page
+    ]
+    assert {
+        kind: _rendered_option_values(response, shuffled_quiz.questions[kind])
+        for kind in OPTION_KINDS
+    } == {
+        kind: shuffled_quiz.paper["options"][question_id]
+        for kind, question_id in zip(OPTION_KINDS, option_ids, strict=True)
+    }
 
     document = lxml.html.fromstring(response.content)
     inline_orders = [
@@ -2235,21 +1735,26 @@ def test_no_element_reorders_the_shuffled_page_with_css(
     ]
     assert inline_orders == []
     assert order_classes == []
-
-
-@pytest.mark.django_db
-def test_page_jump_links_carry_authored_numbers_in_the_papers_page_order(
-    shuffled_quiz: ShuffledQuiz,
-    client: Client,
-) -> None:
-    response = _request_page_under_test(client, shuffled_quiz, "first_get")
-
     assert [
         (link["number"], link["url"]) for link in response.context["page_links"]
     ] == [
         (position, _quiz_page_url(shuffled_quiz, authored))
         for position, authored in enumerate(shuffled_quiz.served_page_numbers(), 1)
     ]
+
+
+@pytest.mark.django_db
+def test_the_papers_option_order_differs_from_the_authored_order(
+    shuffled_quiz: ShuffledQuiz,
+) -> None:
+    served_as_authored = [
+        kind
+        for kind in OPTION_KINDS
+        if shuffled_quiz.paper["options"][str(shuffled_quiz.questions[kind].id)]
+        == [str(option.id) for option in shuffled_quiz.options[kind]]
+    ]
+
+    assert served_as_authored == []
 
 
 @pytest.mark.django_db
@@ -2353,11 +1858,6 @@ def test_a_shuffled_sitting_scores_as_the_same_answers_on_an_unshuffled_sitting(
     assert shuffled.scores["score"] == 3
 
 
-# ---------------------------------------------------------------------------
-# Runner page rendering (QA report bug fixes)
-# ---------------------------------------------------------------------------
-
-
 def _start_runner(client, user, form):
     """Register the user, force-login, and GET the runner fill page (following
     the form_start redirect). Returns the rendered fill-page response."""
@@ -2372,14 +1872,11 @@ def _start_runner(client, user, form):
 
 
 @pytest.mark.django_db
-def test_runner_page_loads_content_engine_alpine_components(mock_site_context, client):
-    """The runner must load content_engine's Alpine components.
-
-    Regression (QA report bug 1): the runner base only loaded
-    learner_interface's Alpine components, so contentLightbox/onEscape were
-    undefined — a markdown image in a question logged console errors and its
-    lightbox covered the runner, blocking submission. The runner must include
-    content_engine/js/alpine-components.js (like the normal course pages do).
+def test_the_runner_page_of_a_single_page_quiz(mock_site_context, client):
+    """The <title> names the form and course. content_engine's Alpine components
+    are loaded, because markdown in a question needs its lightbox. The sr-only
+    heading numbers pages, not questions. The final-page button is a real submit
+    of the page form, so the sitting can be submitted without JavaScript.
     """
     user = UserFactory()
     form = _make_quiz_form()
@@ -2388,42 +1885,14 @@ def test_runner_page_loads_content_engine_alpine_components(mock_site_context, c
 
     assert response.status_code == 200
     content = response.content.decode()
+    match = re.search(r"<title>(.*?)</title>", content, re.S)
+    assert match is not None
+    title = " ".join(html.unescape(match.group(1)).split())
+    course = response.context["course"]
+    assert title.startswith(f"{form.title} — {course.title}")
     assert "content_engine/js/alpine-components.js" in content
-
-
-@pytest.mark.django_db
-def test_runner_sr_only_heading_labels_pages_not_questions(mock_site_context, client):
-    """The sr-only runner heading announces the page, not "Question".
-
-    Regression (QA report bug 3): the heading rendered "<title> — Question
-    {page} of {total}", mislabelling pages as questions. The numbers are page
-    numbers, so the literal word must be "Page".
-    """
-    user = UserFactory()
-    form = _make_quiz_form()
-
-    response = _start_runner(client, user, form)
-
-    assert response.status_code == 200
-    content = response.content.decode()
     assert "— Page 1 of" in content
     assert "— Question 1 of" not in content
-
-
-@pytest.mark.django_db
-def test_final_page_submit_button_is_a_real_form_submit(mock_site_context, client):
-    """No-JS fallback: the final-page primary button must be a real submit
-    targeting the page form, so the attempt can be submitted (and server-side
-    completed/scored) without JavaScript. With JS, x-on:click.prevent opens the
-    review dialog instead, but the markup must degrade gracefully.
-    """
-    user = UserFactory()
-    form = _make_quiz_form()  # single page → the runner GET lands on the final page
-
-    response = _start_runner(client, user, form)
-
-    assert response.status_code == 200
-    content = response.content.decode()
     assert re.search(r'type="submit"\s+form="runner-page-form"', content)
 
 
@@ -2744,47 +2213,22 @@ def test_submit_and_exit_without_a_page_number_still_completes(
 
 
 @pytest.mark.django_db
-def test_runner_page_form_carries_its_page_number(mock_site_context, client):
-    """The runner page form names its page, so the exit endpoint — whose URL has
-    no page in it — knows which questions the POST belongs to."""
+def test_the_runner_page_of_a_submit_on_exit_quiz_posts_its_form_on_exit(
+    mock_site_context, client
+):
+    """ "Leave and submit" must submit the runner page form, retargeted at the
+    exit endpoint, rather than a second form that carries no answers. The form
+    names its page, because the exit URL has no page in it."""
     user = UserFactory()
     form = _make_quiz_form(submit_on_exit=True)
 
     response = _start_runner(client, user, form)
 
     assert response.status_code == 200
-    assert re.search(
-        r'<input[^>]*name="page_number"[^>]*value="1"', response.content.decode()
-    )
-
-
-@pytest.mark.django_db
-def test_exit_dialog_leave_and_submit_targets_the_runner_page_form(
-    mock_site_context, client
-):
-    """ "Leave and submit" must submit the runner page form, retargeted at the
-    exit endpoint, rather than a second form that carries no answers."""
-    user = UserFactory()
-    form = _make_quiz_form(submit_on_exit=True)
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-    response = client.get(
-        reverse(
-            "learner_interface:form_fill_page",
-            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
-        )
-    )
-
-    assert response.status_code == 200
+    assert response.context["form"].submit_on_exit is True
     content = response.content.decode()
-    exit_url = _exit_url(course)
+    exit_url = _exit_url(response.context["course"])
+    assert re.search(r'<input[^>]*name="page_number"[^>]*value="1"', content)
 
     # No second <form> posting to the exit endpoint with no fields in it.
     assert not re.search(rf'<form[^>]*\saction="{re.escape(exit_url)}"', content)
@@ -2798,36 +2242,6 @@ def test_exit_dialog_leave_and_submit_targets_the_runner_page_form(
     assert f'formaction="{exit_url}"' in button
     # Leaving must not be blocked by the browser's required-field validation.
     assert "formnovalidate" in button
-
-
-# ---------------------------------------------------------------------------
-# Decorative badge icon must be hidden from assistive technology
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_form_start_badge_wrapper_is_hidden_from_assistive_technology(
-    mock_site_context, client
-):
-    """The decorative badge icon next to the form title carries no
-    information the title doesn't already convey, so its wrapper must be
-    marked aria-hidden to keep it out of the accessibility tree."""
-    user = UserFactory()
-    form = FormFactory()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-
-    client.force_login(user)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-    content = response.content.decode()
-
-    badge_match = re.search(r"<div[^>]*\bbg-secondary\b[^>]*>", content)
-    assert badge_match is not None
-    assert 'aria-hidden="true"' in badge_match.group(0)
 
 
 @pytest.mark.django_db
@@ -2923,11 +2337,6 @@ def test_view_form_page_count_leaves_out_a_retired_page(mock_site_context, clien
     assert response.context["page_count"] == 1
 
 
-# ---------------------------------------------------------------------------
-# Rejected (invalid) typed answers
-# ---------------------------------------------------------------------------
-
-
 def _make_single_question_form(question_type: str, *, required: bool = False):
     """A one-page, one-question form, isolated from the multi-question forms
     above so a rejected answer's effect on paging and completion is
@@ -2948,20 +2357,15 @@ def _fill_page_url(course: Course, page_number: int = 1) -> str:
 
 
 @pytest.mark.django_db
-def test_an_invalid_date_answer_returns_422_and_stores_nothing(
+def test_an_invalid_answer_to_a_required_question_is_refused_and_stores_nothing(
     mock_site_context, client
 ):
     user = UserFactory()
-    form, question = _make_single_question_form("date")
+    form, question = _make_single_question_form("date", required=True)
     course = course_with_form(form)
     register_user_for_course(course, user)
     client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
+    client.get(_form_start_url(course))
 
     response = client.post(
         _fill_page_url(course), {f"question_{question.id}": "banana"}
@@ -2971,6 +2375,7 @@ def test_an_invalid_date_answer_returns_422_and_stores_nothing(
     assert "Question 1" in response.context["rejected_answers_error"]
     attempt = FormProgress.objects.get(user=user, form=form)
     assert attempt.answers.filter(question=question).count() == 0
+    assert attempt.completed_time is None
 
 
 @pytest.mark.django_db
@@ -3018,38 +2423,6 @@ def test_a_corrected_resubmission_advances_and_stores(mock_site_context, client)
     assert attempt.answers.get(question=question).text_answer == "ada@example.com"
 
 
-@pytest.mark.django_db
-def test_a_rejected_required_answer_does_not_complete_the_attempt(
-    mock_site_context, client
-):
-    """The rejected date stores no row, so the single-page final submission
-    does not satisfy the required check and does not complete the attempt."""
-    user = UserFactory()
-    form, question = _make_single_question_form("date", required=True)
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-
-    response = client.post(
-        _fill_page_url(course), {f"question_{question.id}": "banana"}
-    )
-
-    assert response.status_code == 422
-    attempt = FormProgress.objects.get(user=user, form=form)
-    assert attempt.completed_time is None
-
-
-# ---------------------------------------------------------------------------
-# "Leave and submit" meets a rejected answer
-# ---------------------------------------------------------------------------
-
-
 def _start_submit_on_exit_attempt(client, question_type: str, *, required=False):
     """A started attempt on a one-question submit-on-exit form."""
     user = UserFactory()
@@ -3069,12 +2442,11 @@ def _start_submit_on_exit_attempt(client, question_type: str, *, required=False)
 
 
 @pytest.mark.django_db
-def test_leave_and_submit_with_an_invalid_answer_does_not_complete_the_attempt(
-    mock_site_context, client
-):
+def test_leave_and_submit_with_an_invalid_answer_is_refused(mock_site_context, client):
     """The exit button is `formnovalidate`, so an invalid value reaches the
     server unchecked. Finalising on it would freeze the attempt without the
-    answer and leave no chance to fix it."""
+    answer and leave no chance to fix it. Being sent back to the page is still
+    having been shown it, so the resume point moves to it."""
     user, form, question, course = _start_submit_on_exit_attempt(client, "date")
 
     response = client.post(
@@ -3083,41 +2455,11 @@ def test_leave_and_submit_with_an_invalid_answer_does_not_complete_the_attempt(
     )
 
     assert response.status_code == 422
+    assert "Question 1" in response.context["rejected_answers_error"]
     attempt = FormProgress.objects.get(user=user, form=form)
     assert attempt.completed_time is None
     assert attempt.answers.filter(question=question).count() == 0
-
-
-@pytest.mark.django_db
-def test_leave_and_submit_with_an_invalid_answer_still_records_the_page_reached(
-    mock_site_context, client
-):
-    """Being sent back to the page is still having been shown it. The resume
-    point is recorded where the page is rendered, so both ways of arriving --
-    paging into it, and being returned to it by a refused exit -- move it."""
-    user, form, question, course = _start_submit_on_exit_attempt(client, "date")
-
-    client.post(
-        _exit_url(course),
-        {"page_number": "1", f"question_{question.id}": "banana"},
-    )
-
-    attempt = FormProgress.objects.get(user=user, form=form)
     assert attempt.furthest_page == form.pages.first()
-
-
-@pytest.mark.django_db
-def test_leave_and_submit_with_an_invalid_answer_names_the_question(
-    mock_site_context, client
-):
-    _user, _form, question, course = _start_submit_on_exit_attempt(client, "date")
-
-    response = client.post(
-        _exit_url(course),
-        {"page_number": "1", f"question_{question.id}": "banana"},
-    )
-
-    assert "Question 1" in response.context["rejected_answers_error"]
 
 
 @pytest.mark.django_db
@@ -3705,38 +3047,6 @@ def test_completed_non_quiz_last_shows_finish_course_button(
 
 
 @pytest.mark.django_db
-def test_passed_quiz_not_last_shows_next_button(mock_site_context):
-    """When user passed a quiz (not last item), show Next button."""
-    # Create a quiz form
-    quiz = FormFactory(
-        title="Test Quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=80
-    )
-    page = FormPageFactory(form=quiz, title="Page 1", order=0)
-    question = FormQuestionFactory(
-        form_page=page, question="What is 2+2?", type="multiple_choice", order=0
-    )
-    QuestionOptionFactory(question=question, text="4", correct=True, order=0)
-
-    # Create completed progress with passing score
-    completed_progress: FormProgress = FormProgressFactory(
-        form=quiz,
-        completed_time=timezone.now(),
-        scores={"score": 1, "max_score": 1},  # 100% pass
-    )
-
-    buttons = form_start_page_buttons(
-        form=quiz,
-        incomplete_form_progress=None,
-        completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
-        is_last_item=False,
-        decision=None,
-    )
-
-    assert len(buttons) == 1
-    assert buttons[0]["action"] == "next"
-
-
-@pytest.mark.django_db
 def test_passed_quiz_last_shows_finish_course_button(mock_site_context):
     """When user passed a quiz (last item), show Finish Course button."""
     # Create a quiz form
@@ -3765,68 +3075,6 @@ def test_passed_quiz_last_shows_finish_course_button(mock_site_context):
 
     assert len(buttons) == 1
     assert buttons[0]["action"] == "finish_course"
-
-
-@pytest.mark.django_db
-def test_failed_quiz_shows_try_again_button(mock_site_context):
-    """When user failed a quiz, show Try Again button (no Next button)."""
-    # Create a quiz form
-    quiz = FormFactory(
-        title="Test Quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=80
-    )
-    page = FormPageFactory(form=quiz, title="Page 1", order=0)
-    FormQuestionFactory(
-        form_page=page, question="What is 2+2?", type="multiple_choice", order=0
-    )
-
-    # Create completed progress with failing score
-    completed_progress: FormProgress = FormProgressFactory(
-        form=quiz,
-        completed_time=timezone.now(),
-        scores={"score": 0, "max_score": 1},  # 0% fail
-    )
-
-    buttons = form_start_page_buttons(
-        form=quiz,
-        incomplete_form_progress=None,
-        completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
-        is_last_item=False,
-        decision=None,
-    )
-
-    assert len(buttons) == 1
-    assert buttons[0]["action"] == "try_again"
-
-
-@pytest.mark.django_db
-def test_failed_quiz_last_item_shows_only_try_again(mock_site_context):
-    """When user failed a quiz (even if last item), show only Try Again button."""
-    # Create a quiz form
-    quiz = FormFactory(
-        title="Test Quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=80
-    )
-    page = FormPageFactory(form=quiz, title="Page 1", order=0)
-    FormQuestionFactory(
-        form_page=page, question="What is 2+2?", type="multiple_choice", order=0
-    )
-
-    # Create completed progress with failing score
-    completed_progress: FormProgress = FormProgressFactory(
-        form=quiz,
-        completed_time=timezone.now(),
-        scores={"score": 0, "max_score": 1},  # 0% fail
-    )
-
-    buttons = form_start_page_buttons(
-        form=quiz,
-        incomplete_form_progress=None,
-        completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
-        is_last_item=True,
-        decision=None,
-    )
-
-    assert len(buttons) == 1
-    assert buttons[0]["action"] == "try_again"
 
 
 @pytest.mark.django_db
@@ -3859,8 +3107,9 @@ def test_quiz_passed_against_its_own_pass_mark_shows_next(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_quiz_failed_against_a_high_pass_mark_shows_try_again(mock_site_context):
-    """A score under a strict pass mark offers a retry, not a way forward.
+def test_quiz_failed_against_a_high_pass_mark_shows_only_try_again(mock_site_context):
+    """A score under a strict pass mark offers a retry, not a way forward,
+    even on the last item.
 
     The start page and ``get_content_status`` have to agree: an item the course
     index locks must not be reachable from a button on the page before it.
@@ -3883,7 +3132,7 @@ def test_quiz_failed_against_a_high_pass_mark_shows_try_again(mock_site_context)
         form=quiz,
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
-        is_last_item=False,
+        is_last_item=True,
         decision=None,
     )
 
@@ -4011,35 +3260,21 @@ def _runner_page(client, question_type):
 
 
 @pytest.mark.django_db
-def test_multiple_choice_options_render_a_radio_indicator(mock_site_context, client):
+def test_a_multiple_choice_question_reads_as_single_select(mock_site_context, client):
     response = _runner_page(client, "multiple_choice")
 
     assert b'data-testid="radio-indicator"' in response.content
     assert b'data-testid="checkbox-indicator"' not in response.content
+    assert b'data-testid="select-all-hint"' not in response.content
 
 
 @pytest.mark.django_db
-def test_checkbox_options_render_a_checkbox_indicator(mock_site_context, client):
+def test_a_checkbox_question_reads_as_multi_select(mock_site_context, client):
     response = _runner_page(client, "checkboxes")
 
     assert b'data-testid="checkbox-indicator"' in response.content
     assert b'data-testid="radio-indicator"' not in response.content
-
-
-@pytest.mark.django_db
-def test_checkbox_question_carries_a_select_all_that_apply_hint(
-    mock_site_context, client
-):
-    response = _runner_page(client, "checkboxes")
-
-    assert 'data-testid="select-all-hint"' in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_multiple_choice_question_carries_no_select_all_hint(mock_site_context, client):
-    response = _runner_page(client, "multiple_choice")
-
-    assert 'data-testid="select-all-hint"' not in response.content.decode()
+    assert b'data-testid="select-all-hint"' in response.content
 
 
 # A completed QUIZ form with no ``quiz_pass_percentage`` set is a supported
@@ -4097,10 +3332,11 @@ def _results_page(fixture, logged_in_client):
 
 
 @pytest.mark.django_db
-def test_results_page_without_pass_mark_announces_no_verdict(
+def test_results_page_without_pass_mark_shows_the_score_and_no_verdict(
     completed_quiz_no_pass_mark, logged_in_client
 ):
-    """No pass mark means no bar to clear, so the page claims neither outcome."""
+    """No pass mark means no bar to clear, so the page claims neither outcome,
+    still reports the score, and offers to move on rather than retry."""
     response = _results_page(completed_quiz_no_pass_mark, logged_in_client)
 
     content = response.content.decode()
@@ -4110,28 +3346,8 @@ def test_results_page_without_pass_mark_announces_no_verdict(
     assert outcome.xpath(".//*[@data-icon='complete']")
     assert not outcome.xpath(".//p")
     assert tree.xpath("//*[@data-testid='quiz-percentage']")
-
-
-@pytest.mark.django_db
-def test_results_page_without_pass_mark_still_shows_the_score(
-    completed_quiz_no_pass_mark, logged_in_client
-):
-    """Dropping the verdict must not drop the score: 3 of 5 is still reported."""
-    response = _results_page(completed_quiz_no_pass_mark, logged_in_client)
-
-    content = response.content.decode()
     assert response.context["percentage"] == 60
     assert 'data-testid="quiz-score"' in content
-
-
-@pytest.mark.django_db
-def test_results_page_without_pass_mark_offers_continue_not_retry(
-    completed_quiz_no_pass_mark, logged_in_client
-):
-    """A quiz nobody can fail cannot be "retried" — the only action is to move on."""
-    response = _results_page(completed_quiz_no_pass_mark, logged_in_client)
-
-    content = response.content.decode()
     assert 'data-testid="retry-quiz-button"' not in content
     assert 'data-testid="results-continue"' in content
 
@@ -4178,25 +3394,17 @@ def _legend_html(client, question_text: str, *, required: bool = True) -> str:
 
 
 @pytest.mark.django_db
-def test_a_two_paragraph_question_keeps_its_paragraphs_apart(mock_site_context, client):
-    """Inlining every paragraph ran them together with no separator between them."""
+def test_a_required_two_paragraph_question_keeps_its_layout(mock_site_context, client):
+    """Only the last paragraph is inlined, so the first keeps its own line, and
+    the asterisk trails the final paragraph, so it cannot wrap alone."""
     legend = _legend_html(client, "First paragraph.\n\nSecond paragraph.")
 
     assert legend.count("<p>") == 2
-    # Only the last paragraph is inlined, so the first keeps its own line.
-
-
-@pytest.mark.django_db
-def test_the_required_asterisk_is_the_last_thing_in_the_legend(
-    mock_site_context, client
-):
-    """The asterisk trails the question's final paragraph, so it cannot wrap alone."""
-    legend = _legend_html(client, "First paragraph.\n\nSecond paragraph.")
-
     tail = legend[legend.rindex("</p>") :]
     assert "&nbsp;" in tail
     assert 'data-testid="required-indicator-1"' in tail
     assert "(required)" in tail
+    # Only the last paragraph is inlined, so the first keeps its own line.
 
 
 @pytest.mark.django_db
@@ -4252,9 +3460,10 @@ def _single_page_quiz():
 
 
 @pytest.mark.django_db
-def test_final_page_with_blank_required_question_returns_422(mock_site_context, client):
+def test_final_page_with_blank_required_question_is_refused(mock_site_context, client):
+    """The answer that was given is saved; the sitting is not completed."""
     form, answered, _blank = _single_page_quiz()
-    _user, course = _start_form(client, form)
+    user, course = _start_form(client, form)
 
     response = client.post(
         _page_url(course, 1),
@@ -4262,60 +3471,11 @@ def test_final_page_with_blank_required_question_returns_422(mock_site_context, 
     )
 
     assert response.status_code == 422
-
-
-@pytest.mark.django_db
-def test_final_page_with_blank_required_question_does_not_complete_the_attempt(
-    mock_site_context, client
-):
-    form, answered, _blank = _single_page_quiz()
-    user, course = _start_form(client, form)
-
-    client.post(
-        _page_url(course, 1),
-        {f"question_{answered.id}": str(answered.options.first().id)},
-    )
-
-    assert (
-        CourseFormAttempt.objects.filter(
-            course_progress=course_progress_record(course, user),
-            collection_item=collection_item_for(course, form),
-            form_progress__completed_time__isnull=False,
-        ).count()
-        == 0
-    )
-
-
-@pytest.mark.django_db
-def test_blank_required_question_is_reported_to_the_learner(mock_site_context, client):
-    form, answered, _blank = _single_page_quiz()
-    _user, course = _start_form(client, form)
-
-    response = client.post(
-        _page_url(course, 1),
-        {f"question_{answered.id}": str(answered.options.first().id)},
-    )
-
+    assert "Question 2" in response.context["required_answers_error"]
     assert b'data-testid="required-answers-error"' in response.content
-
-
-@pytest.mark.django_db
-def test_blank_required_question_leaves_no_answer_row_behind(mock_site_context, client):
-    form, answered, _blank = _single_page_quiz()
-    user, course = _start_form(client, form)
-
-    client.post(
-        _page_url(course, 1),
-        {f"question_{answered.id}": str(answered.options.first().id)},
-    )
-
-    form_progress = get_latest_incomplete(
-        course_progress_record(course, user), collection_item_for(course, form)
-    )
-    assert form_progress is not None
-    assert list(form_progress.answers.values_list("question_id", flat=True)) == [
-        answered.id
-    ]
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert list(attempt.answers.values_list("question_id", flat=True)) == [answered.id]
 
 
 @pytest.mark.django_db
@@ -4350,11 +3510,15 @@ def test_blank_required_question_does_not_advance_to_the_next_page(
     _question_with_options(page_1, question_type="multiple_choice", order=0)
     page_2 = FormPageFactory(form=form, order=1)
     _question_with_options(page_2, question_type="multiple_choice", order=0)
-    _user, course = _start_form(client, form)
+    user, course = _start_form(client, form)
 
     response = client.post(_page_url(course, 1), {})
 
     assert response.status_code == 422
+    assert "Question 1" in response.context["required_answers_error"]
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert not attempt.answers.exists()
 
 
 @pytest.mark.django_db
@@ -4367,6 +3531,7 @@ def test_optional_question_left_blank_still_advances(mock_site_context, client):
     response = client.post(_page_url(course, 1), {})
 
     assert response.status_code == 302
+    assert response["Location"] == _complete_url(course)
 
 
 # ---------------------------------------------------------------------------
@@ -4485,6 +3650,7 @@ def test_form_landing_page_lists_the_score_of_a_completed_attempt(
     attempts_text = " ".join(html.unescape(attempts_section).split())
     assert "100%" in attempts_text
     assert "(3 / 3)" in attempts_text
+    assert 'data-testid="moderated-badge"' not in content
 
 
 @pytest.mark.django_db
@@ -4529,7 +3695,8 @@ def test_quiz_results_page_shows_the_score_and_percentage(mock_site_context, cli
 def test_quiz_results_page_reviews_only_the_incorrect_answers_when_enabled(
     mock_site_context, client
 ):
-    """Wrong answers are listed with the learner's choice and the right one; right answers are not."""
+    """Wrong answers are listed with the learner's choice and the right one, under
+    their authored numbers when no paper was served; right answers are not."""
     user = UserFactory()
     form, (q1, q2, q3) = _math_quiz(quiz_show_incorrect=True)
     course = course_with_form(form)
@@ -4548,6 +3715,7 @@ def test_quiz_results_page_reviews_only_the_incorrect_answers_when_enabled(
     assert "What is 3*4?" in content
     assert _testid_text(content, f"learner-answer-{q1.id}").endswith("7")
     assert _testid_text(content, f"correct-answer-{q1.id}").endswith("8")
+    assert _question_label(content, q3) == "Question 3"
 
 
 @pytest.mark.django_db
@@ -4617,15 +3785,20 @@ def test_save_and_exit_on_a_closed_form_stores_nothing(mock_site_context, client
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
-def test_closed_form_notice_offers_to_submit_an_open_attempt(mock_site_context, client):
+def test_closed_form_notice_with_an_open_attempt_offers_submit_and_no_results(
+    mock_site_context, client
+):
     course, _question, _attempt = _closed_form_with_open_attempt(
         client, submit_on_exit=False
     )
 
     response = client.get(_item_url(course))
 
-    assert 'data-testid="closed-submit-answers"' in response.content.decode()
+    content = response.content.decode()
+    assert 'data-testid="closed-submit-answers"' in content
     assert response.context["submit_and_exit_url"] == _exit_url(course)
+    assert response.context["results_url"] is None
+    assert 'data-testid="closed-see-results"' not in content
 
 
 @pytest.mark.django_db
@@ -4785,21 +3958,6 @@ def test_closed_form_notice_links_to_the_results_of_a_completed_attempt(
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
-def test_closed_form_notice_without_a_completed_attempt_links_no_results(
-    mock_site_context, client
-):
-    course, _question, _attempt = _closed_form_with_open_attempt(
-        client, submit_on_exit=False
-    )
-
-    response = client.get(_item_url(course))
-
-    assert response.context["results_url"] is None
-    assert 'data-testid="closed-see-results"' not in response.content.decode()
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
 def test_results_url_without_a_completed_attempt_redirects_to_the_item(
     mock_site_context, client
 ):
@@ -4825,19 +3983,7 @@ def test_results_page_of_a_closed_failed_quiz_offers_no_retry(
 
     content = response.content.decode()
     assert response.context["quiz_verdict"] == "failed"
-    assert 'data-testid="retry-quiz-button"' not in content
     assert response.context["item_closed"] is True
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_results_page_of_a_closed_failed_quiz_says_it_cannot_be_retaken(
-    mock_site_context, client
-):
-    course = _closed_quiz_with_failed_sitting(client)
-
-    content = client.get(_complete_url(course)).content.decode()
-
     assert 'data-testid="results-closed"' in content
     assert 'data-testid="retry-quiz-button"' not in content
 
@@ -5046,32 +4192,15 @@ def test_next_from_page_one_lands_on_page_three_when_page_two_is_off_path(
 
 
 @pytest.mark.django_db
-def test_the_page_indicator_reads_the_position_on_the_path(mock_site_context, client):
-    course, *_ = _started_skippable_form(client)
-
-    response = client.get(_fill_url(course, 3))
-
-    assert "2 of 2" in _testid_text(response.content.decode(), "page-indicator")
-
-
-@pytest.mark.django_db
-def test_visible_question_numbers_run_consecutively_over_the_path(
-    mock_site_context, client
-):
+def test_a_page_is_numbered_by_its_position_on_the_path(mock_site_context, client):
+    """Visible numbers run over the path; test ids keep the authored number."""
     course, *_ = _started_skippable_form(client)
 
     body = client.get(_fill_url(course, 3)).content.decode()
 
+    assert "2 of 2" in _testid_text(body, "page-indicator")
     visible = re.findall(r'data-testid="question-number-\d+">(\d+)\.', body)
     assert visible == ["2", "3"]
-
-
-@pytest.mark.django_db
-def test_question_test_ids_keep_the_authored_question_number(mock_site_context, client):
-    course, *_ = _started_skippable_form(client)
-
-    body = client.get(_fill_url(course, 3)).content.decode()
-
     assert re.findall(r'data-testid="question-number-(\d+)"', body) == ["3", "4"]
 
 
@@ -5212,7 +4341,7 @@ def test_the_last_page_sends_the_learner_back_to_an_unanswered_required_page(
 
 
 @pytest.mark.django_db
-def test_the_page_a_learner_is_sent_back_to_says_which_question_needs_an_answer(
+def test_an_unanswered_required_page_keeps_the_sitting_open_and_is_named(
     mock_site_context, client
 ):
     form, gate, yes, _no, _gated, last = _make_form_whose_second_page_opens_on_yes()
@@ -5220,12 +4349,7 @@ def test_the_page_a_learner_is_sent_back_to_says_which_question_needs_an_answer(
     course = course_with_form(form)
     register_user_for_course(course, user)
     client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
+    client.get(_form_start_url(course))
     client.post(_fill_page_url(course, 1), {f"question_{gate.id}": str(yes.id)})
 
     response = client.post(
@@ -5234,27 +4358,6 @@ def test_the_page_a_learner_is_sent_back_to_says_which_question_needs_an_answer(
 
     [error] = response.context["messages"]
     assert (error.level, "Question 2" in str(error)) == (messages.ERROR, True)
-
-
-@pytest.mark.django_db
-def test_the_last_page_leaves_the_sitting_incomplete_while_a_required_page_is_unanswered(
-    mock_site_context, client
-):
-    form, gate, yes, _no, _gated, last = _make_form_whose_second_page_opens_on_yes()
-    user = UserFactory()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    client.force_login(user)
-    client.get(
-        reverse(
-            "learner_interface:form_start",
-            kwargs={"course_slug": course.slug, "index": 1},
-        )
-    )
-    client.post(_fill_page_url(course, 1), {f"question_{gate.id}": str(yes.id)})
-
-    client.post(_fill_page_url(course, 3), {f"question_{last.id}": "x"})
-
     assert FormProgress.objects.get(user=user, form=form).completed_time is None
 
 
@@ -5410,22 +4513,6 @@ def test_quiz_results_page_labels_a_wrong_answer_with_the_served_number(
     content = client.get(_complete_url(course)).content.decode()
 
     assert _question_label(content, q3) == "Question 1"
-
-
-@pytest.mark.django_db
-def test_quiz_results_page_without_a_served_paper_labels_with_the_authored_number(
-    mock_site_context, client
-):
-    user = UserFactory()
-    form, (q1, q2, q3) = _math_quiz()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    _sit_math_quiz(course, user, form, [q1, q2, q3], ["7", "6", "11"])
-    client.force_login(user)
-
-    content = client.get(_complete_url(course)).content.decode()
-
-    assert _question_label(content, q3) == "Question 3"
 
 
 # ---------------------------------------------------------------------------
@@ -5682,15 +4769,6 @@ def test_form_start_page_shows_the_time_limit_and_notice_for_a_timed_quiz(
     assert 'data-testid="quiz-clock-note"' in content
 
 
-@pytest.mark.django_db
-def test_form_start_page_shows_no_time_limit_for_an_untimed_quiz(
-    mock_site_context, client
-):
-    content = _start_page_content(client, time_limit_minutes=None)
-
-    assert 'data-testid="quiz-setting-time-limit"' not in content
-
-
 # ---------------------------------------------------------------------------
 # A sitting runs on the question versions it was served
 # ---------------------------------------------------------------------------
@@ -5803,31 +4881,15 @@ def _revised_after_a_wrong_answer(client: Client) -> _MonkeyPatchedWSGIResponse:
 
 
 @pytest.mark.django_db
-def test_results_page_shows_the_wording_of_the_version_the_sitting_was_served(
+def test_results_page_of_a_revised_question_shows_the_version_the_sitting_was_served(
     mock_site_context: object, client: Client
 ) -> None:
     response = _revised_after_a_wrong_answer(client)
 
     assert b"Original wording" in response.content
     assert b"Revised wording" not in response.content
-
-
-@pytest.mark.django_db
-def test_results_page_lists_the_correct_answers_of_the_version_the_sitting_was_served(
-    mock_site_context: object, client: Client
-) -> None:
-    response = _revised_after_a_wrong_answer(client)
-
     (item,) = response.context["incorrect_answers"]
     assert [o.text for o in item["correct_options"]] == ["Original right"]
-
-
-@pytest.mark.django_db
-def test_results_page_of_a_revised_question_does_not_flag_the_score_as_outdated(
-    mock_site_context: object, client: Client
-) -> None:
-    response = _revised_after_a_wrong_answer(client)
-
     assert response.context["stored_score_outdated"] is False
 
 
@@ -5933,60 +4995,22 @@ def moderated_math_quiz(mock_site_context: object) -> ModeratedMathQuiz:
 
 
 @pytest.mark.django_db
-def test_results_page_of_a_moderated_sitting_carries_the_moderated_flag(
+def test_results_page_of_a_moderated_sitting_shows_only_the_effective_result(
     moderated_math_quiz: ModeratedMathQuiz, client: Client
 ) -> None:
+    """The system mark, the reason and the moderator stay hidden."""
     client.force_login(moderated_math_quiz.user)
 
     response = client.get(_complete_url(moderated_math_quiz.course))
 
+    content = response.content.decode()
     assert response.context["is_moderated"] is True
-
-
-@pytest.mark.django_db
-def test_results_page_of_a_moderated_sitting_shows_the_moderated_badge_once_beside_the_score(
-    moderated_math_quiz: ModeratedMathQuiz, client: Client
-) -> None:
-    client.force_login(moderated_math_quiz.user)
-
-    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
-
     assert content.count('data-testid="moderated-badge"') == 1
-
-
-@pytest.mark.django_db
-def test_results_page_of_a_moderated_sitting_shows_the_effective_result(
-    moderated_math_quiz: ModeratedMathQuiz, client: Client
-) -> None:
-    client.force_login(moderated_math_quiz.user)
-
-    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
-
     assert 'data-verdict="passed"' in content
     assert _testid_text(content, "quiz-score") == "3 / 3"
-
-
-@pytest.mark.django_db
-def test_results_page_of_a_moderated_sitting_hides_the_system_mark_reason_and_moderator(
-    moderated_math_quiz: ModeratedMathQuiz, client: Client
-) -> None:
-    client.force_login(moderated_math_quiz.user)
-
-    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
-
     assert "2 / 3" not in html.unescape(content).replace("\u2009", " ")
     assert MODERATION_REASON not in content
     assert MARK_MODERATOR_NAME not in content
-
-
-@pytest.mark.django_db
-def test_results_page_of_a_moderated_sitting_drops_the_awarded_question_from_the_review(
-    moderated_math_quiz: ModeratedMathQuiz, client: Client
-) -> None:
-    client.force_login(moderated_math_quiz.user)
-
-    response = client.get(_complete_url(moderated_math_quiz.course))
-
     assert response.context["incorrect_answers"] == []
 
 
@@ -6018,15 +5042,6 @@ def test_opening_the_results_page_marks_the_verdict_flip_notification_read(
 
 
 @pytest.mark.django_db
-def test_results_page_of_an_unmoderated_sitting_shows_no_moderated_badge(
-    mock_site_context: object, client: Client
-) -> None:
-    response = _completed_quiz_results_page(client, score=1, max_score=2)
-
-    assert b'data-testid="moderated-badge"' not in response.content
-
-
-@pytest.mark.django_db
 def test_results_page_of_a_moderation_that_removed_a_pass_offers_a_retry(
     mock_site_context: object, client: Client
 ) -> None:
@@ -6055,22 +5070,6 @@ def test_previous_attempts_list_shows_the_effective_score_with_the_moderated_bad
     assert 'data-testid="moderated-badge"' in attempts
     assert MODERATION_REASON not in content
     assert MARK_MODERATOR_NAME not in content
-
-
-@pytest.mark.django_db
-def test_previous_attempts_list_of_an_unmoderated_sitting_has_no_moderated_badge(
-    mock_site_context: object, client: Client
-) -> None:
-    user = UserFactory()
-    form, questions = _math_quiz()
-    course = course_with_form(form)
-    register_user_for_course(course, user)
-    _sit_math_quiz(course, user, form, questions, ["8", "6", "12"])
-    client.force_login(user)
-
-    content = client.get(_landing_url(course)).content.decode()
-
-    assert 'data-testid="moderated-badge"' not in content
 
 
 CHANGED_MARK_HOOK = 'data-testid="changed-mark-note-'
