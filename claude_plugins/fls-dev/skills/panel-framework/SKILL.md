@@ -246,9 +246,12 @@ FLS calls the same rule functions on its templates and code.
   text or control on `.panel-canvas` with no `[data-panel-box]` ancestor. The section smoke test,
   the dashboard, import and account-page flows call it. Call it from the browser test of any new
   page.
-- `educator_interface/tests/playwright/test_touch_targets.py` checks that a small button keeps its
-  desktop height on a phone and that its hit area is 44px, a dialog footer's buttons included, with
-  no overlap between them. Run it after any change to a panel template.
+- The 44px hit area (`SMALLEST_CONTROL`), a small button's desktop height on a phone
+  (`BUTTON_HEIGHT`) and dialog footer hit areas that do not overlap (`HIT_AREA_SPAN`) come from
+  `educator_interface/tests/playwright/helpers.py`. In that directory,
+  `test_create_cohort_add_and_add_another.py` checks all three, `test_cohort_management_flow.py`
+  the first two, and `test_deactivate_reactivate.py` and `test_extra_attempts_flow.py` the hit
+  area. Run these flows after any change to a panel template.
 - `accounts/tests/test_allauth_pages.py` checks that an allauth management page puts the toggle and
   the `<h1>` in one row of the header band and its form in a card with the buttons in the footer.
   `accounts/tests/playwright/test_profile_picture_flow.py` measures footer placement and the
