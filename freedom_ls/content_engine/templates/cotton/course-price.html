@@ -25,9 +25,9 @@ kind comparisons use the PriceKind values: "fixed", "range", "discounted",
             From {{ price.formatted_low_amount }}
         {% endif %}
     {% elif price.kind == "discounted" %}
-        <span class="sr-only">Original price:</span>
+        <span class="sr-only" data-testid="course-price-original-label">Original price:</span>
         <s class="opacity-60">{{ price.formatted_amount }}</s>
-        <span class="sr-only">Now:</span>
+        <span class="sr-only" data-testid="course-price-sale-label">Now:</span>
         {{ price.formatted_sale_amount }}
     {% endif %}
     {% if variant == "full" and price.tax_note %}
