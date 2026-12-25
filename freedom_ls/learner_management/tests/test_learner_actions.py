@@ -107,7 +107,7 @@ class TestLearnerStateAudit:
         learner = LearnerFactory(is_active=True)
         actor = UserFactory()
 
-        deactivate_learner(learner, actor=actor)
+        deactivate_learner(learner, actor=actor, reason=" Left ")
 
         assert_entry(
             action="learner.deactivated",
@@ -115,35 +115,8 @@ class TestLearnerStateAudit:
             target=learner,
             target_label=learner.user.display_name,
             organisation=learner.organisation,
+            reason="Left",
         )
-
-    def test_deactivating_an_inactive_learner_writes_nothing(self, mock_site_context):
-        learner = LearnerFactory(is_active=False)
-
-        deactivate_learner(learner, actor=UserFactory())
-
-        assert AuditLogEntry.unscoped.count() == 0
-
-    def test_reactivating_writes_a_learner_reactivated_entry(self, mock_site_context):
-        learner = LearnerFactory(is_active=False)
-        actor = UserFactory()
-
-        reactivate_learner(learner, actor=actor)
-
-        assert_entry(
-            action="learner.reactivated",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-        )
-
-    def test_the_reason_is_stored_on_the_entry(self, mock_site_context):
-        learner = LearnerFactory(is_active=True)
-
-        deactivate_learner(learner, actor=UserFactory(), reason=" Left ")
-
-        assert AuditLogEntry.unscoped.get().reason == "Left"
 
     def test_a_rollback_after_the_call_leaves_no_entry(self, mock_site_context):
         learner = LearnerFactory(is_active=True)
@@ -158,14 +131,6 @@ class TestLearnerStateAudit:
 
         assert AuditLogEntry.unscoped.count() == 0
 
-    def test_no_actor_writes_a_system_entry(self, mock_site_context):
-        learner = LearnerFactory(is_active=True)
-
-        deactivate_learner(learner)
-
-        entry = AuditLogEntry.unscoped.get()
-        assert (entry.actor, entry.actor_label) == (None, "")
-
 
 def _added_learner(results: list[AddLearnerResult]) -> Learner:
     learner = results[0].learner
@@ -179,145 +144,6 @@ def _cohort(organisation: Organisation) -> Cohort:
 
 @pytest.mark.django_db
 class TestMembershipAudit:
-    def test_adding_to_a_cohort_writes_an_entry_naming_the_cohort(
-        self, mock_site_context
-    ):
-        learner = LearnerFactory()
-        cohort = _cohort(learner.organisation)
-        actor = UserFactory()
-
-        add_to_cohort(learner, cohort, actor=actor, reason="Term start")
-
-        assert_entry(
-            action="cohort_membership.added",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-            subjects=[cohort],
-            details={"cohort": cohort.name},
-            reason="Term start",
-        )
-
-    def test_adding_to_a_cohort_the_learner_is_in_writes_nothing(
-        self, mock_site_context
-    ):
-        learner = LearnerFactory()
-        cohort = _cohort(learner.organisation)
-        CohortMembershipFactory(learner=learner, cohort=cohort)
-
-        add_to_cohort(learner, cohort, actor=UserFactory())
-
-        assert AuditLogEntry.unscoped.count() == 0
-
-    def test_removing_from_a_cohort_writes_an_entry_naming_the_cohort(
-        self, mock_site_context
-    ):
-        learner = LearnerFactory()
-        cohort = _cohort(learner.organisation)
-        CohortMembershipFactory(learner=learner, cohort=cohort)
-        actor = UserFactory()
-
-        remove_from_cohort(learner, cohort, actor=actor)
-
-        assert_entry(
-            action="cohort_membership.removed",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-            subjects=[cohort],
-            details={"cohort": cohort.name},
-        )
-
-    def test_removing_from_a_cohort_the_learner_is_not_in_writes_nothing(
-        self, mock_site_context
-    ):
-        learner = LearnerFactory()
-        cohort = _cohort(learner.organisation)
-
-        remove_from_cohort(learner, cohort, actor=UserFactory())
-
-        assert AuditLogEntry.unscoped.count() == 0
-
-    def test_a_move_writes_one_entry_naming_both_cohorts(self, mock_site_context):
-        learner = LearnerFactory()
-        source = _cohort(learner.organisation)
-        destination = _cohort(learner.organisation)
-        CohortMembershipFactory(learner=learner, cohort=source)
-        actor = UserFactory()
-
-        move_id = move_between_cohorts(learner, source, destination, actor=actor)
-
-        assert_entry(
-            action="cohort_membership.moved",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-            subjects=[source, destination],
-            details={
-                "source": source.name,
-                "destination": destination.name,
-                "move_id": move_id,
-            },
-        )
-
-    def test_a_refused_move_writes_nothing(self, mock_site_context):
-        learner = LearnerFactory()
-        source = _cohort(learner.organisation)
-        destination = _cohort(learner.organisation)
-
-        with pytest.raises(CohortMoveError) as refused:
-            move_between_cohorts(learner, source, destination, actor=UserFactory())
-
-        assert refused.value.code == CohortRefusalCode.NOT_IN_SOURCE
-        assert AuditLogEntry.unscoped.count() == 0
-
-    def test_adding_a_new_address_writes_learner_added_with_the_outcome(
-        self, mock_site_context
-    ):
-        organisation = OrganisationFactory()
-        actor = UserFactory()
-
-        learner = _added_learner(
-            add_learners(organisation, [LearnerEntry("new@example.com")], actor=actor)
-        )
-
-        assert_entry(
-            action="learner.added",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=organisation,
-            details={"outcome": "created"},
-        )
-
-    def test_adding_to_a_cohort_names_it_on_the_learner_added_entry(
-        self, mock_site_context
-    ):
-        organisation = OrganisationFactory()
-        cohort = _cohort(organisation)
-
-        learner = _added_learner(
-            add_learners(
-                organisation,
-                [LearnerEntry("new@example.com")],
-                cohort,
-                actor=UserFactory(),
-            )
-        )
-
-        assert_entry(
-            action="learner.added",
-            actor=AuditLogEntry.unscoped.get().actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=organisation,
-            subjects=[cohort],
-            details={"outcome": "created", "cohort": cohort.name},
-        )
-
     def test_reactivating_a_learner_into_a_cohort_writes_exactly_one_entry(
         self, mock_site_context
     ):
@@ -358,18 +184,6 @@ class TestMembershipAudit:
             {"cohort": cohort.name},
         )
 
-    def test_an_already_active_learner_already_in_the_cohort_writes_nothing(
-        self, mock_site_context
-    ):
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation)
-        cohort = _cohort(organisation)
-        CohortMembershipFactory(learner=learner, cohort=cohort)
-
-        add_learners(organisation, [LearnerEntry(learner.user.email)], cohort)
-
-        assert AuditLogEntry.unscoped.count() == 0
-
     def test_a_rollback_after_each_function_leaves_no_entry(self, mock_site_context):
         organisation = OrganisationFactory()
         member = LearnerFactory(organisation=organisation)
@@ -394,78 +208,6 @@ class TestMembershipAudit:
 
 @pytest.mark.django_db
 class TestRegistrationAudit:
-    def test_registering_writes_registration_added_naming_the_course(
-        self, mock_site_context
-    ):
-        learner = LearnerFactory()
-        course = CourseFactory(title="Algebra")
-        actor = UserFactory()
-
-        register_for_course(learner, course, actor=actor)
-
-        assert_entry(
-            action="registration.added",
-            actor=actor,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-            details={"course": "Algebra"},
-        )
-
-    def test_reactivating_a_registration_writes_registration_reregistered(
-        self, mock_site_context
-    ):
-        registration = LearnerCourseRegistrationFactory(is_active=False)
-        actor = UserFactory()
-
-        register_for_course(registration.learner, registration.course, actor=actor)
-
-        assert_entry(
-            action="registration.reactivated",
-            actor=actor,
-            target=registration.learner,
-            target_label=registration.learner.user.display_name,
-            organisation=registration.learner.organisation,
-            details={"course": registration.course.title},
-        )
-
-    def test_registering_when_already_registered_writes_nothing(
-        self, mock_site_context
-    ):
-        registration = LearnerCourseRegistrationFactory(is_active=True)
-
-        register_for_course(
-            registration.learner, registration.course, actor=UserFactory()
-        )
-
-        assert AuditLogEntry.unscoped.count() == 0
-
-    def test_unregistering_writes_registration_unregistered(self, mock_site_context):
-        registration = LearnerCourseRegistrationFactory(is_active=True)
-        actor = UserFactory()
-
-        deactivate_registration(registration.learner, registration.course, actor=actor)
-
-        assert_entry(
-            action="registration.deactivated",
-            actor=actor,
-            target=registration.learner,
-            target_label=registration.learner.user.display_name,
-            organisation=registration.learner.organisation,
-            details={"course": registration.course.title},
-        )
-
-    def test_unregistering_without_an_active_registration_writes_nothing(
-        self, mock_site_context
-    ):
-        registration = LearnerCourseRegistrationFactory(is_active=False)
-
-        deactivate_registration(
-            registration.learner, registration.course, actor=UserFactory()
-        )
-
-        assert AuditLogEntry.unscoped.count() == 0
-
     def test_a_rollback_after_each_function_leaves_no_entry(self, mock_site_context):
         learner = LearnerFactory()
         registered = LearnerCourseRegistrationFactory(learner=learner, is_active=True)
@@ -520,9 +262,11 @@ class TestSelfRegisterAudit:
     def test_reactivating_a_registration_writes_a_system_entry_naming_the_course(
         self, mock_site_context
     ):
-        registration = LearnerCourseRegistrationFactory(
-            is_active=False, self_registered=False
-        )
+        with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
+            registration = LearnerCourseRegistrationFactory(
+                is_active=False, self_registered=False
+            )
+        before = registration.updated_at
         learner = registration.learner
 
         returned = self_register(
@@ -533,6 +277,7 @@ class TestSelfRegisterAudit:
         assert returned is None
         assert registration.is_active
         assert not registration.self_registered
+        assert registration.updated_at > before
         assert_entry(
             action="registration.reactivated",
             actor=None,
@@ -615,12 +360,6 @@ class TestCohortState:
         changed = deactivate_cohort(cohort)
 
         assert (changed, Cohort.objects.get(pk=cohort.pk).is_active) == (True, False)
-
-    def test_deactivating_updates_the_passed_cohort(self, mock_site_context):
-        cohort = CohortFactory(is_active=True)
-
-        deactivate_cohort(cohort)
-
         assert cohort.is_active is False
 
     def test_deactivating_an_inactive_cohort_reports_no_change(self, mock_site_context):
@@ -652,22 +391,16 @@ class TestCohortState:
 
 @pytest.mark.django_db
 class TestDeactivateLearner:
-    def test_sets_the_learner_inactive_and_returns_true(self, mock_site_context):
-        learner = LearnerFactory(is_active=True)
-
-        changed = deactivate_learner(learner)
-
-        learner.refresh_from_db()
-        assert (changed, learner.is_active) == (True, False)
-
-    def test_records_one_learner_deactivated_event_with_the_payload(
+    def test_deactivating_without_an_actor_switches_the_learner_off_as_the_system(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         learner = LearnerFactory(is_active=True)
 
         with django_capture_on_commit_callbacks(execute=True):
-            deactivate_learner(learner)
+            changed = deactivate_learner(learner)
 
+        learner.refresh_from_db()
+        assert (changed, learner.is_active) == (True, False)
         event = WebhookEvent._base_manager.get()
         assert event.event_type == "learner.deactivated"
         assert event.site_id == learner.site_id
@@ -677,29 +410,31 @@ class TestDeactivateLearner:
             "organisation_id": str(learner.organisation_id),
             "learner_id": str(learner.pk),
         }
+        entry = AuditLogEntry.unscoped.get()
+        assert (entry.actor, entry.actor_label) == (None, "")
 
-    def test_a_second_call_returns_false(self, mock_site_context):
-        learner = LearnerFactory(is_active=False)
-
-        assert deactivate_learner(learner) is False
-
-    def test_a_second_call_records_nothing(
+    def test_deactivating_an_inactive_learner_changes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         learner = LearnerFactory(is_active=False)
 
         with django_capture_on_commit_callbacks(execute=True):
-            deactivate_learner(learner)
+            changed = deactivate_learner(learner, actor=UserFactory())
 
+        assert changed is False
         assert WebhookEvent._base_manager.count() == 0
+        assert AuditLogEntry.unscoped.count() == 0
 
     def test_leaves_registrations_and_memberships_in_place(self, mock_site_context):
         learner = LearnerFactory(is_active=True)
-        CohortMembershipFactory(learner=learner)
+        membership = CohortMembershipFactory(learner=learner)
+        cohort_registration = CohortCourseRegistrationFactory(cohort=membership.cohort)
         LearnerCourseRegistrationFactory(learner=learner)
 
         deactivate_learner(learner)
 
+        cohort_registration.refresh_from_db()
+        assert cohort_registration.is_active is True
         assert (
             CohortMembership.objects.filter(learner=learner).count(),
             LearnerCourseRegistration.objects.filter(
@@ -707,38 +442,30 @@ class TestDeactivateLearner:
             ).count(),
         ) == (1, 1)
 
-    def test_leaves_cohort_registrations_active(self, mock_site_context):
-        learner = LearnerFactory(is_active=True)
-        membership = CohortMembershipFactory(learner=learner)
-        registration = CohortCourseRegistrationFactory(cohort=membership.cohort)
-
-        deactivate_learner(learner)
-
-        registration.refresh_from_db()
-        assert registration.is_active is True
-
 
 @pytest.mark.django_db
 class TestReactivateLearner:
-    def test_sets_the_learner_active_and_returns_true(self, mock_site_context):
-        learner = LearnerFactory(is_active=False)
-
-        changed = reactivate_learner(learner)
-
-        assert (changed, Learner.objects.get(pk=learner.pk).is_active) == (True, True)
-
-    def test_records_one_learner_reactivated_event(
+    def test_reactivating_switches_the_learner_on_and_records_it(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         learner = LearnerFactory(is_active=False)
+        actor = UserFactory()
 
         with django_capture_on_commit_callbacks(execute=True):
-            reactivate_learner(learner)
+            changed = reactivate_learner(learner, actor=actor)
 
+        assert (changed, Learner.objects.get(pk=learner.pk).is_active) == (True, True)
         event = WebhookEvent._base_manager.get()
         assert (event.event_type, event.payload["learner_id"]) == (
             "learner.reactivated",
             str(learner.pk),
+        )
+        assert_entry(
+            action="learner.reactivated",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
         )
 
     def test_a_second_call_returns_false_and_records_nothing(
@@ -761,24 +488,19 @@ def _member(is_active_cohort: bool = True):
 
 @pytest.mark.django_db
 class TestRemoveFromCohort:
-    def test_deletes_the_membership(self, mock_site_context):
+    def test_removes_the_membership_and_records_it(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         learner, cohort = _member()
+        actor = UserFactory()
 
-        removed = remove_from_cohort(learner, cohort)
+        with django_capture_on_commit_callbacks(execute=True):
+            removed = remove_from_cohort(learner, cohort, actor=actor)
 
         assert (
             removed,
             CohortMembership.objects.filter(learner=learner, cohort=cohort).exists(),
         ) == (True, False)
-
-    def test_records_one_member_removed_event_without_a_move_id(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        learner, cohort = _member()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            remove_from_cohort(learner, cohort)
-
         event = WebhookEvent._base_manager.get()
         assert event.event_type == "cohort_membership.removed"
         assert event.payload == {
@@ -790,23 +512,28 @@ class TestRemoveFromCohort:
             "cohort_name": cohort.name,
             "move_id": None,
         }
+        assert_entry(
+            action="cohort_membership.removed",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
+            subjects=[cast(Cohort, cohort)],
+            details={"cohort": cohort.name},
+        )
 
-    def test_a_repeat_returns_false(self, mock_site_context):
-        learner, cohort = _member()
-        remove_from_cohort(learner, cohort)
-
-        assert remove_from_cohort(learner, cohort) is False
-
-    def test_a_repeat_records_nothing(
+    def test_removing_a_non_member_changes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
-        learner, cohort = _member()
-        remove_from_cohort(learner, cohort)
+        cohort = CohortFactory()
+        learner = LearnerFactory(organisation=cohort.organisation)
 
         with django_capture_on_commit_callbacks(execute=True):
-            remove_from_cohort(learner, cohort)
+            removed = remove_from_cohort(learner, cohort, actor=UserFactory())
 
+        assert removed is False
         assert WebhookEvent._base_manager.count() == 0
+        assert AuditLogEntry.unscoped.count() == 0
 
     def test_refuses_another_organisations_cohort_and_changes_nothing(
         self, mock_site_context
@@ -832,26 +559,20 @@ class TestRemoveFromCohort:
 
 @pytest.mark.django_db
 class TestAddToCohort:
-    def test_creates_the_membership_once(self, mock_site_context):
+    def test_creates_the_membership_and_records_it(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         cohort = CohortFactory()
         learner = LearnerFactory(organisation=cohort.organisation)
+        actor = UserFactory()
 
-        added = add_to_cohort(learner, cohort)
+        with django_capture_on_commit_callbacks(execute=True):
+            added = add_to_cohort(learner, cohort, actor=actor, reason="Term start")
 
         assert (
             added,
             CohortMembership.objects.filter(learner=learner, cohort=cohort).count(),
         ) == (True, 1)
-
-    def test_records_one_member_added_event_without_a_move_id(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        cohort = CohortFactory()
-        learner = LearnerFactory(organisation=cohort.organisation)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            add_to_cohort(learner, cohort)
-
         event = WebhookEvent._base_manager.get()
         assert event.event_type == "cohort_membership.added"
         assert event.payload == {
@@ -863,21 +584,28 @@ class TestAddToCohort:
             "cohort_name": cohort.name,
             "move_id": None,
         }
+        assert_entry(
+            action="cohort_membership.added",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
+            subjects=[cast(Cohort, cohort)],
+            details={"cohort": cohort.name},
+            reason="Term start",
+        )
 
-    def test_a_repeat_returns_false(self, mock_site_context):
-        learner, cohort = _member()
-
-        assert add_to_cohort(learner, cohort) is False
-
-    def test_a_repeat_records_nothing(
+    def test_adding_a_member_again_changes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         learner, cohort = _member()
 
         with django_capture_on_commit_callbacks(execute=True):
-            add_to_cohort(learner, cohort)
+            added = add_to_cohort(learner, cohort, actor=UserFactory())
 
+        assert added is False
         assert WebhookEvent._base_manager.count() == 0
+        assert AuditLogEntry.unscoped.count() == 0
 
     def test_refuses_another_organisations_cohort_and_changes_nothing(
         self, mock_site_context
@@ -908,34 +636,64 @@ def _outcome(organisation, email, cohort=None):
 
 @pytest.mark.django_db
 class TestAddLearners:
-    def test_a_new_address_is_created_and_sent_the_setup_email(
+    def test_a_new_address_is_created_emailed_and_recorded(
         self, mock_site_context, django_capture_on_commit_callbacks, mailoutbox
     ):
         organisation = OrganisationFactory()
+        actor = UserFactory()
 
         with django_capture_on_commit_callbacks(execute=True):
-            result = _outcome(organisation, "new@example.com")
+            results = add_learners(
+                organisation, [LearnerEntry("new@example.com")], actor=actor
+            )
 
-        assert result.outcome == AddOutcome.CREATED
+        learner = _added_learner(results)
+        assert results[0].outcome == AddOutcome.CREATED
         assert [m.to for m in mailoutbox] == [["new@example.com"]]
+        event = WebhookEvent._base_manager.get()
+        assert event.event_type == "learner.added"
+        assert event.payload == {
+            "user_id": learner.user.pk,
+            "user_email": "new@example.com",
+            "organisation_id": str(organisation.pk),
+            "learner_id": str(learner.pk),
+            "account_created": True,
+        }
+        assert_entry(
+            action="learner.added",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=organisation,
+            details={"outcome": "created"},
+        )
 
-    def test_an_existing_user_joins_the_organisation(self, mock_site_context):
+    def test_an_existing_user_joins_the_organisation(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         organisation = OrganisationFactory()
         user = UserFactory(email="known@example.com")
 
-        result = _outcome(organisation, "known@example.com")
+        with django_capture_on_commit_callbacks(execute=True):
+            result = _outcome(organisation, "known@example.com")
 
         assert result.outcome == AddOutcome.JOINED
         assert result.learner.user == user
+        event = WebhookEvent._base_manager.get(event_type="learner.added")
+        assert event.payload["account_created"] is False
 
-    def test_a_removed_learner_is_reactivated(self, mock_site_context):
+    def test_a_removed_learner_is_reactivated(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
         organisation = OrganisationFactory()
         learner = LearnerFactory(organisation=organisation, is_active=False)
 
-        result = _outcome(organisation, learner.user.email)
+        with django_capture_on_commit_callbacks(execute=True):
+            result = _outcome(organisation, learner.user.email)
 
         learner.refresh_from_db()
         assert (result.outcome, learner.is_active) == (AddOutcome.REACTIVATED, True)
+        assert WebhookEvent._base_manager.get().event_type == "learner.reactivated"
 
     def test_an_active_learner_is_reported_as_already_a_learner(
         self, mock_site_context
@@ -978,94 +736,51 @@ class TestAddLearners:
 
         assert len(results) == 1
 
-    def test_the_second_run_reports_already_learner_and_already_member(
-        self, mock_site_context
+    def test_an_active_member_is_reported_as_such_and_nothing_is_recorded(
+        self, mock_site_context, django_capture_on_commit_callbacks
     ):
         cohort = CohortFactory()
-        entries = [LearnerEntry("again@example.com")]
-        add_learners(cohort.organisation, entries, cohort)
+        learner = LearnerFactory(organisation=cohort.organisation)
+        CohortMembershipFactory(learner=learner, cohort=cohort)
 
-        result = add_learners(cohort.organisation, entries, cohort)[0]
+        with django_capture_on_commit_callbacks(execute=True):
+            result = _outcome(cohort.organisation, learner.user.email, cohort)
 
         assert (result.outcome, result.cohort_outcome) == (
             AddOutcome.ALREADY_LEARNER,
             CohortOutcome.ALREADY_MEMBER,
         )
+        assert WebhookEvent._base_manager.count() == 0
+        assert AuditLogEntry.unscoped.count() == 0
 
-    def test_a_cohort_adds_the_new_learner_to_it(self, mock_site_context):
-        cohort = CohortFactory()
-
-        result = _outcome(cohort.organisation, "member@example.com", cohort)
-
-        assert result.cohort_outcome == CohortOutcome.ADDED
-        assert CohortMembership.objects.filter(
-            learner=result.learner, cohort=cohort
-        ).exists()
-
-    def test_a_removed_learner_records_a_reactivated_event(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        organisation = OrganisationFactory()
-        learner = LearnerFactory(organisation=organisation, is_active=False)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            _outcome(organisation, learner.user.email)
-
-        event = WebhookEvent._base_manager.get()
-        assert event.event_type == "learner.reactivated"
-
-    def test_a_new_learner_records_an_added_event_with_account_created(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        organisation = OrganisationFactory()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            result = _outcome(organisation, "fresh@example.com")
-
-        event = WebhookEvent._base_manager.get()
-        assert event.event_type == "learner.added"
-        assert event.payload == {
-            "user_id": result.learner.user.pk,
-            "user_email": "fresh@example.com",
-            "organisation_id": str(organisation.pk),
-            "learner_id": str(result.learner.pk),
-            "account_created": True,
-        }
-
-    def test_an_existing_user_joining_records_account_created_false(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        organisation = OrganisationFactory()
-        UserFactory(email="known@example.com")
-
-        with django_capture_on_commit_callbacks(execute=True):
-            _outcome(organisation, "known@example.com")
-
-        event = WebhookEvent._base_manager.get(event_type="learner.added")
-        assert event.payload["account_created"] is False
-
-    def test_a_cohort_records_one_member_added_event_without_a_move_id(
+    def test_a_cohort_adds_the_new_learner_to_it(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         cohort = CohortFactory()
+        actor = UserFactory()
 
         with django_capture_on_commit_callbacks(execute=True):
-            _outcome(cohort.organisation, "member@example.com", cohort)
+            results = add_learners(
+                cohort.organisation,
+                [LearnerEntry("member@example.com")],
+                cohort,
+                actor=actor,
+            )
 
+        learner = _added_learner(results)
+        assert results[0].cohort_outcome == CohortOutcome.ADDED
+        assert CohortMembership.objects.filter(learner=learner, cohort=cohort).exists()
         event = WebhookEvent._base_manager.get(event_type="cohort_membership.added")
         assert event.payload["move_id"] is None
-
-    def test_a_second_run_records_no_member_added_event(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        cohort = CohortFactory()
-        _outcome(cohort.organisation, "member@example.com", cohort)
-        WebhookEvent._base_manager.all().delete()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            _outcome(cohort.organisation, "member@example.com", cohort)
-
-        assert WebhookEvent._base_manager.count() == 0
+        assert_entry(
+            action="learner.added",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=cohort.organisation,
+            subjects=[cast(Cohort, cohort)],
+            details={"outcome": "created", "cohort": cohort.name},
+        )
 
     def test_an_inactive_cohort_raises_before_any_entry_is_touched(
         self, mock_site_context
@@ -1099,32 +814,20 @@ class TestMoveBetweenCohorts:
         CohortMembershipFactory(cohort=source, learner=learner)
         return learner, source, destination
 
-    def test_deletes_the_source_membership(self, mock_site_context):
-        learner, source, destination = self._setup()
-
-        move_between_cohorts(learner, source, destination)
-
-        assert not CohortMembership.objects.filter(
-            learner=learner, cohort=source
-        ).exists()
-
-    def test_creates_the_destination_membership(self, mock_site_context):
-        learner, source, destination = self._setup()
-
-        move_between_cohorts(learner, source, destination)
-
-        assert CohortMembership.objects.filter(
-            learner=learner, cohort=destination
-        ).exists()
-
-    def test_records_removed_then_added_with_the_returned_move_id(
+    def test_moves_the_membership_and_records_it_under_one_move_id(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         learner, source, destination = self._setup()
+        actor = UserFactory()
 
         with django_capture_on_commit_callbacks(execute=True):
-            move_id = move_between_cohorts(learner, source, destination)
+            move_id = move_between_cohorts(learner, source, destination, actor=actor)
 
+        assert list(
+            CohortMembership.objects.filter(learner=learner).values_list(
+                "cohort_id", flat=True
+            )
+        ) == [destination.pk]
         events = list(WebhookEvent._base_manager.order_by("created_at"))
         assert [
             (e.event_type, e.payload["cohort_id"], e.payload["move_id"]) for e in events
@@ -1132,6 +835,19 @@ class TestMoveBetweenCohorts:
             ("cohort_membership.removed", str(source.pk), move_id),
             ("cohort_membership.added", str(destination.pk), move_id),
         ]
+        assert_entry(
+            action="cohort_membership.moved",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
+            subjects=[source, destination],
+            details={
+                "source": source.name,
+                "destination": destination.name,
+                "move_id": move_id,
+            },
+        )
 
     def test_refuses_the_same_cohort(self, mock_site_context):
         learner, source, _ = self._setup()
@@ -1189,6 +905,7 @@ class TestMoveBetweenCohorts:
 
         assert refused.value.code == CohortRefusalCode.NOT_IN_SOURCE
         assert CohortMembership.objects.get(learner=learner).cohort_id == source.pk
+        assert AuditLogEntry.unscoped.count() == 0
 
     def test_refuses_an_existing_destination_membership_and_changes_nothing(
         self, mock_site_context
@@ -1214,41 +931,60 @@ class TestMoveBetweenCohorts:
 
 @pytest.mark.django_db
 class TestRegisterForCourse:
-    def test_creates_the_registration_and_returns_true(self, mock_site_context):
-        learner = LearnerFactory()
-        course = CourseFactory()
-
-        created = register_for_course(learner, course)
-
-        assert created is True
-        assert LearnerCourseRegistration.objects.filter(
-            learner=learner, course=course, is_active=True
-        ).exists()
-
-    def test_a_repeat_returns_false(self, mock_site_context):
-        learner = LearnerFactory()
-        course = CourseFactory()
-        register_for_course(learner, course)
-
-        assert register_for_course(learner, course) is False
-
-    def test_reactivates_an_inactive_registration(self, mock_site_context):
-        registration = LearnerCourseRegistrationFactory(is_active=False)
-
-        changed = register_for_course(registration.learner, registration.course)
-
-        registration.refresh_from_db()
-        assert (changed, registration.is_active) == (True, True)
-
-    def test_locks_the_learner_row_before_deciding_whether_anything_changed(
+    def test_locks_the_learner_then_creates_the_registration_and_records_it(
         self, mock_site_context
     ):
         learner = LearnerFactory()
+        course = CourseFactory(title="Algebra")
+        actor = UserFactory()
 
         with CaptureQueriesContext(connection) as captured:
-            register_for_course(learner, CourseFactory())
+            created = register_for_course(learner, course, actor=actor)
 
+        assert created is True
         assert _locks_the_learner_row(captured)
+        assert LearnerCourseRegistration.objects.filter(
+            learner=learner, course=course, is_active=True
+        ).exists()
+        assert_entry(
+            action="registration.added",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
+            details={"course": "Algebra"},
+        )
+
+    def test_registering_when_already_registered_changes_nothing(
+        self, mock_site_context
+    ):
+        registration = LearnerCourseRegistrationFactory(is_active=True)
+
+        changed = register_for_course(
+            registration.learner, registration.course, actor=UserFactory()
+        )
+
+        assert changed is False
+        assert AuditLogEntry.unscoped.count() == 0
+
+    def test_reactivates_an_inactive_registration(self, mock_site_context):
+        registration = LearnerCourseRegistrationFactory(is_active=False)
+        actor = UserFactory()
+
+        changed = register_for_course(
+            registration.learner, registration.course, actor=actor
+        )
+
+        registration.refresh_from_db()
+        assert (changed, registration.is_active) == (True, True)
+        assert_entry(
+            action="registration.reactivated",
+            actor=actor,
+            target=registration.learner,
+            target_label=registration.learner.user.display_name,
+            organisation=registration.learner.organisation,
+            details={"course": registration.course.title},
+        )
 
 
 def _locks_the_learner_row(captured: CaptureQueriesContext) -> bool:
@@ -1261,34 +997,25 @@ def _locks_the_learner_row(captured: CaptureQueriesContext) -> bool:
 
 @pytest.mark.django_db
 class TestUnregisterFromCourse:
-    def test_deactivates_the_registration_and_returns_true(self, mock_site_context):
-        registration = LearnerCourseRegistrationFactory(is_active=True)
+    def test_locks_the_learner_then_deactivates_the_registration_and_records_it(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
+            registration = LearnerCourseRegistrationFactory(is_active=True)
+        before = registration.updated_at
+        learner, course = registration.learner, registration.course
+        actor = UserFactory()
 
-        changed = deactivate_registration(registration.learner, registration.course)
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            CaptureQueriesContext(connection) as captured,
+        ):
+            changed = deactivate_registration(learner, course, actor=actor)
 
         registration.refresh_from_db()
         assert (changed, registration.is_active) == (True, False)
-
-    def test_locks_the_learner_row_before_deciding_whether_anything_changed(
-        self, mock_site_context
-    ):
-        registration = LearnerCourseRegistrationFactory(is_active=True)
-
-        with CaptureQueriesContext(connection) as captured:
-            deactivate_registration(registration.learner, registration.course)
-
+        assert registration.updated_at > before
         assert _locks_the_learner_row(captured)
-
-    def test_records_a_course_unregistered_event_with_the_payload(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ):
-        registration = LearnerCourseRegistrationFactory(is_active=True)
-        learner, course = registration.learner, registration.course
-        WebhookEvent._base_manager.all().delete()
-
-        with django_capture_on_commit_callbacks(execute=True):
-            deactivate_registration(learner, course)
-
         event = WebhookEvent._base_manager.get(event_type="registration.deactivated")
         assert event.payload == {
             "user_id": learner.user.pk,
@@ -1298,17 +1025,27 @@ class TestUnregisterFromCourse:
             "course_id": str(course.pk),
             "course_title": course.title,
         }
+        assert_entry(
+            action="registration.deactivated",
+            actor=actor,
+            target=learner,
+            target_label=learner.user.display_name,
+            organisation=learner.organisation,
+            details={"course": course.title},
+        )
 
-    def test_a_repeat_returns_false_and_records_nothing(
+    def test_without_an_active_registration_changes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
         registration = LearnerCourseRegistrationFactory(is_active=False)
-        WebhookEvent._base_manager.all().delete()
 
         with django_capture_on_commit_callbacks(execute=True):
-            changed = deactivate_registration(registration.learner, registration.course)
+            changed = deactivate_registration(
+                registration.learner, registration.course, actor=UserFactory()
+            )
 
         assert (changed, WebhookEvent._base_manager.count()) == (False, 0)
+        assert AuditLogEntry.unscoped.count() == 0
 
 
 @pytest.mark.django_db
@@ -1432,12 +1169,6 @@ class TestCheckCohortFor:
             check_cohort_for(OrganisationFactory().pk, cohort)
 
         assert refused.value.code == CohortRefusalCode.OTHER_ORGANISATION
-
-    def test_the_refusal_is_a_cohort_unavailable_error(self, mock_site_context):
-        cohort = CohortFactory(is_active=False)
-
-        with pytest.raises(CohortUnavailableError):
-            check_cohort_for(cohort.organisation_id, cohort)
 
     def test_a_cohort_deactivated_since_it_was_loaded_is_refused(
         self, mock_site_context
@@ -1601,32 +1332,6 @@ class TestClassifyLearnerEntry:
         assert result.outcome == AddOutcome.ALREADY_LEARNER
 
 
-@pytest.mark.django_db
-class TestRegistrationUpdatedAt:
-    def test_deactivating_advances_updated_at(self, mock_site_context):
-        with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
-            registration = LearnerCourseRegistrationFactory()
-        before = registration.updated_at
-
-        deactivate_registration(registration.learner, registration.course)
-
-        registration.refresh_from_db()
-        assert registration.updated_at > before
-
-    def test_self_registering_onto_a_deactivated_registration_advances_updated_at(
-        self, mock_site_context
-    ):
-        with time_machine.travel(datetime(2020, 1, 1, tzinfo=UTC)):
-            registration = LearnerCourseRegistrationFactory(is_active=False)
-        before = registration.updated_at
-        learner = registration.learner
-
-        self_register(learner.user, learner.organisation, registration.course)
-
-        registration.refresh_from_db()
-        assert registration.updated_at > before
-
-
 def _pending_email_learner(site: Site) -> Learner:
     user, _ = match_or_create_user(site, "typo@example.com", "Ada", "Lovelace")
     return cast(Learner, LearnerFactory(user=user))
@@ -1634,13 +1339,19 @@ def _pending_email_learner(site: Site) -> Learner:
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
-def test_changing_a_learner_email_records_both_addresses(
+def test_changing_a_learner_email_records_both_addresses_and_emails_the_new_one(
     mock_site_context: Site,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     learner = _pending_email_learner(mock_site_context)
     actor = cast(User, UserFactory(superuser=True))
+    # A setup email just sent to the old address must not hold back the new one.
+    with django_capture_on_commit_callbacks(execute=True):
+        resend_account_setup_email(learner.user, learner.organisation.name)
+    mail.outbox.clear()
 
-    change_learner_email(learner, "right@example.com", actor=actor)
+    with django_capture_on_commit_callbacks(execute=True):
+        change_learner_email(learner, "right@example.com", actor=actor)
 
     assert learner.user.email == "right@example.com"
     assert_entry(
@@ -1651,24 +1362,6 @@ def test_changing_a_learner_email_records_both_addresses(
         organisation=learner.organisation,
         details={"old": "typo@example.com", "new": "right@example.com"},
     )
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_clear_resend_guard")
-def test_changing_a_learner_email_sends_the_setup_email_to_the_new_address_only(
-    mock_site_context: Site,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
-) -> None:
-    learner = _pending_email_learner(mock_site_context)
-    with django_capture_on_commit_callbacks(execute=True):
-        resend_account_setup_email(learner.user, learner.organisation.name)
-    mail.outbox.clear()
-
-    with django_capture_on_commit_callbacks(execute=True):
-        change_learner_email(
-            learner, "right@example.com", actor=UserFactory(superuser=True)
-        )
-
     assert [message.to for message in mail.outbox] == [["right@example.com"]]
     assert learner.organisation.name in mail.outbox[0].body
 

@@ -43,14 +43,6 @@ def _entries_since(mark: set[object]) -> list[str]:
     )
 
 
-def test_a_site_admin_with_is_staff_and_no_model_permission_opens_the_page(
-    mock_site_context: Site, logged_in_client: Callable[[User], Client]
-) -> None:
-    client = logged_in_client(_site_admin(mock_site_context))
-
-    assert client.get(reverse(CHANGELIST)).status_code == 200
-
-
 def test_a_superuser_opens_the_page(staff_client: Client) -> None:
     assert staff_client.get(reverse(CHANGELIST)).status_code == 200
 
@@ -76,7 +68,7 @@ def test_a_content_maintainer_with_is_staff_cannot_open_the_page(
     assert response.status_code == 403
 
 
-def test_a_site_admin_row_is_absent_from_the_list_and_its_change_page_is_not_found(
+def test_a_site_admin_with_no_model_permission_opens_a_list_without_site_admin_rows(
     mock_site_context: Site, logged_in_client: Callable[[User], Client]
 ) -> None:
     admin_user = _site_admin(mock_site_context)
@@ -88,6 +80,7 @@ def test_a_site_admin_row_is_absent_from_the_list_and_its_change_page_is_not_fou
     listing = client.get(reverse(CHANGELIST))
     detail = client.get(reverse(CHANGE, args=[row.pk]))
 
+    assert listing.status_code == 200
     assert b"other-admin@example.com" not in listing.content
     assert detail.status_code == 302  # the admin answers a missing row with a redirect
 

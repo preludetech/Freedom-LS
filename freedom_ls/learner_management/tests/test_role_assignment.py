@@ -341,11 +341,13 @@ def test_deactivating_ones_own_staff_member_row_is_refused_as_self(
     admin = _organisation_admin(organisation)
     _organisation_admin(organisation)
     member = StaffMember.objects.get(user=admin, organisation=organisation)
+    entries_before = AuditLogEntry.unscoped.count()
 
     with pytest.raises(RoleChangeRefused) as exc_info:
         set_staff_member_active(admin, member, False)
 
     assert exc_info.value.reason == RefusalReason.SELF
+    assert AuditLogEntry.unscoped.count() == entries_before
 
 
 @pytest.mark.django_db
@@ -707,14 +709,6 @@ def test_a_user_without_the_admin_role_is_not_the_last_organisation_admin(
 
 @pytest.mark.django_db
 class TestMemberAndRoleAudit:
-    def _member(self, organisation: Organisation) -> StaffMember:
-        user = UserFactory()
-        assign_object_role(user, organisation, "organisation_admin")
-        member: StaffMember = StaffMember.objects.get(
-            user=user, organisation=organisation
-        )
-        return member
-
     def test_suspending_writes_an_entry_with_the_user_as_a_subject(
         self, mock_site_context: Site
     ) -> None:
@@ -767,17 +761,6 @@ class TestMemberAndRoleAudit:
 
         assert AuditLogEntry.unscoped.count() == 0
 
-    def test_a_refused_suspension_writes_nothing(self, mock_site_context: Site) -> None:
-        organisation = OrganisationFactory()
-        member = self._member(organisation)
-        before = AuditLogEntry.unscoped.count()
-
-        with pytest.raises(RoleChangeRefused):
-            set_staff_member_active(member.user, member, False)
-
-        assert AuditLogEntry.unscoped.count() == before
-
-    @pytest.mark.django_db(transaction=True)
     def test_a_rolled_back_outer_transaction_leaves_no_entry(
         self, mock_site_context: Site
     ) -> None:

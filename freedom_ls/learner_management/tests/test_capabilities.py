@@ -86,24 +86,7 @@ def test_an_anonymous_user_is_denied(mock_site_context: Site) -> None:
 
 
 @pytest.mark.django_db
-def test_a_site_admin_can_view_and_add_cohorts_in_any_organisation_on_its_site(
-    mock_site_context: Site,
-) -> None:
-    """Closes the gap in role_based_permissions/tests/test_utils.py's
-    TestSiteRoleFunctions: a site role was only ever proven to sync onto
-    guardian, never checked against an object it doesn't share a content
-    type with."""
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    user = UserFactory()
-    assign_site_role(user, "site_admin")
-
-    assert can(user, VIEW_COHORT, cohort) is True
-    assert can(user, ADD_COHORT, organisation) is True
-
-
-@pytest.mark.django_db
-def test_a_site_grant_counts_on_every_scope_on_its_site(
+def test_a_site_grant_counts_on_every_scope_with_no_staff_member_row(
     mock_site_context: Site,
 ) -> None:
     organisation = OrganisationFactory()
@@ -111,6 +94,7 @@ def test_a_site_grant_counts_on_every_scope_on_its_site(
     learner = LearnerFactory(organisation=organisation)
     user = UserFactory()
     assign_site_role(user, "site_admin")
+    assert not StaffMember.objects.filter(user=user).exists()
 
     answers = [
         can(user, VIEW_COHORT, scope)
@@ -118,23 +102,24 @@ def test_a_site_grant_counts_on_every_scope_on_its_site(
     ]
 
     assert answers == [True, True, True, True]
+    assert can(user, ADD_COHORT, organisation) is True
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("scope_kind", ["organisation", "cohort", "learner"])
 def test_an_organisation_admin_can_view_every_scope_inside_its_organisation(
-    mock_site_context: Site, scope_kind: str
+    mock_site_context: Site,
 ) -> None:
     organisation = OrganisationFactory()
-    scopes = {
-        "organisation": organisation,
-        "cohort": CohortFactory(organisation=organisation),
-        "learner": LearnerFactory(organisation=organisation),
-    }
+    cohort = CohortFactory(organisation=organisation)
+    learner = LearnerFactory(organisation=organisation)
     user = UserFactory()
     assign_object_role(user, organisation, "organisation_admin")
 
-    assert can(user, VIEW_COHORT, scopes[scope_kind]) is True
+    answers = [
+        can(user, VIEW_COHORT, scope) for scope in (organisation, cohort, learner)
+    ]
+
+    assert answers == [True, True, True]
 
 
 @pytest.mark.django_db
@@ -211,20 +196,6 @@ def test_a_changed_role_config_takes_effect_after_clear_caches(
     ):
         clear_caches()
         assert can(user, capability, cohort) is True
-
-
-@pytest.mark.django_db
-def test_a_site_admin_needs_no_staff_member_row(mock_site_context: Site) -> None:
-    """A site-level grant never routes through the StaffMember gate --
-    _site_grants stays ungated, so a site admin need not belong to every
-    organisation on the site to see into all of them."""
-    organisation = OrganisationFactory()
-    cohort = CohortFactory(organisation=organisation)
-    user = UserFactory()
-    assign_site_role(user, "site_admin")
-
-    assert not StaffMember.objects.filter(user=user).exists()
-    assert can(user, VIEW_COHORT, cohort) is True
 
 
 @pytest.mark.django_db
@@ -532,23 +503,21 @@ def test_a_write_re_asks_after_a_staff_member_is_deactivated(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("scope_kind", ["organisation", "cohort", "learner"])
 def test_an_organisation_admin_can_view_every_scope_inside_its_organisation_in_a_read_request(
-    mock_site_context: Site, scope_kind: str
+    mock_site_context: Site,
 ) -> None:
     organisation = OrganisationFactory()
-    scopes = {
-        "organisation": organisation,
-        "cohort": CohortFactory(organisation=organisation),
-        "learner": LearnerFactory(organisation=organisation),
-    }
+    cohort = CohortFactory(organisation=organisation)
+    learner = LearnerFactory(organisation=organisation)
     user = UserFactory()
     assign_object_role(user, organisation, "organisation_admin")
 
     with _ambient(_request("get"), mock_site_context):
-        answer = can(user, VIEW_COHORT, scopes[scope_kind])
+        answers = [
+            can(user, VIEW_COHORT, scope) for scope in (organisation, cohort, learner)
+        ]
 
-    assert answer is True
+    assert answers == [True, True, True]
 
 
 @pytest.mark.django_db

@@ -82,10 +82,12 @@ def test_a_site_admin_assignment_creates_no_staff_member(
 
 
 @pytest.mark.django_db
-def test_deleting_a_cohort_removes_its_active_and_inactive_assignments(
+def test_deleting_a_cohort_removes_its_assignments_and_guardian_rows(
     mock_site_context,
 ) -> None:
     cohort = CohortFactory()
+    cohort_type = ContentType.objects.get_for_model(cohort)
+    cohort_pk = str(cohort.pk)
     assign_object_role(UserFactory(), cohort, "cohort_admin")
     ObjectRoleAssignmentFactory(
         target_object=cohort, role="cohort_viewer", is_active=False
@@ -94,17 +96,6 @@ def test_deleting_a_cohort_removes_its_active_and_inactive_assignments(
     cohort.delete()
 
     assert ObjectRoleAssignment._base_manager.count() == 0
-
-
-@pytest.mark.django_db
-def test_deleting_a_cohort_removes_its_guardian_rows(mock_site_context) -> None:
-    cohort = CohortFactory()
-    cohort_type = ContentType.objects.get_for_model(cohort)
-    cohort_pk = str(cohort.pk)
-    assign_object_role(UserFactory(), cohort, "cohort_admin")
-
-    cohort.delete()
-
     assert not UserObjectPermission.objects.filter(
         content_type=cohort_type, object_pk=cohort_pk
     ).exists()

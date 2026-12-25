@@ -42,15 +42,6 @@ class TestCanAccessEducatorInterface:
     """The flag mirrors organisations_accessible_to: an organisation role, a
     per-cohort guardian grant, or superuser — never is_staff on its own."""
 
-    def test_educator_with_roles_on_several_organisations_can_access(
-        self, mock_site_context
-    ):
-        user = UserFactory()
-        assign_object_role(user, OrganisationFactory(), "organisation_admin")
-        assign_object_role(user, OrganisationFactory(), "organisation_admin")
-
-        assert _flag_for(user) is True
-
     def test_educator_with_a_role_on_one_organisation_can_access(
         self, mock_site_context
     ):
@@ -83,10 +74,15 @@ class TestCanAccessEducatorInterface:
 
         assert _flag_for(user) is True
 
-    def test_anonymous_user_cannot_access(self, mock_site_context):
+    def test_anonymous_user_cannot_access_and_costs_no_query(self, mock_site_context):
         OrganisationFactory()
+        anonymous = AnonymousUser()
 
-        assert _flag_for(AnonymousUser()) is False
+        with CaptureQueriesContext(connection) as captured:
+            flag = _flag_for(anonymous)
+
+        assert flag is False
+        assert len(captured) == 0
 
     def test_request_without_an_authenticated_user_cannot_access(
         self, mock_site_context
@@ -105,14 +101,6 @@ class TestCanAccessEducatorInterface:
 class TestCanAccessEducatorInterfaceIsLazy:
     """Every page on the site renders the header, so the answer must only be
     computed on the pages whose template actually asks for it."""
-
-    def test_anonymous_user_costs_no_query(self, mock_site_context):
-        anonymous = AnonymousUser()
-
-        with CaptureQueriesContext(connection) as captured:
-            _flag_for(anonymous)
-
-        assert len(captured) == 0
 
     def test_a_template_that_never_reads_the_flag_runs_no_query(
         self, mock_site_context

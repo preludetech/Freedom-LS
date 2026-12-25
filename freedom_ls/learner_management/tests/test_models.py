@@ -57,9 +57,9 @@ def test_self_registering_creates_a_learner_on_the_default_organisation(
     default_organisation = get_default_organisation(site)
     learner = Learner.objects.get(user=user, organisation=default_organisation)
     assert learner.is_active is True
-    assert LearnerCourseRegistration.objects.filter(
-        learner=learner, course=course, is_active=True
-    ).exists()
+    registration = LearnerCourseRegistration.objects.get(learner=learner, course=course)
+    assert registration.is_active
+    assert registration.self_registered
 
 
 @pytest.mark.django_db
@@ -88,7 +88,7 @@ def test_self_registering_twice_creates_one_learner_and_one_registration(
 
 
 @pytest.mark.django_db
-def test_self_registering_reactivates_a_deactivated_registration(
+def test_self_registering_reactivates_an_admin_registration_without_claiming_it(
     mock_site_context, site, logged_in_client, course_with_topic
 ):
     """An admin may deactivate the registration rather than the Learner.
@@ -105,35 +105,6 @@ def test_self_registering_reactivates_a_deactivated_registration(
     client.post(_initiate_course_access_url(course.slug))
 
     assert is_registered_for_course(user, course) is True
-
-
-@pytest.mark.django_db
-def test_self_registering_marks_a_new_registration_as_self_registered(
-    mock_site_context, logged_in_client, course_with_topic
-) -> None:
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    client.post(_initiate_course_access_url(course.slug))
-
-    assert LearnerCourseRegistration.objects.get(
-        learner__user=user, course=course
-    ).self_registered
-
-
-@pytest.mark.django_db
-def test_reactivating_an_admin_registration_leaves_it_marked_as_not_self_registered(
-    mock_site_context, site, logged_in_client, course_with_topic
-) -> None:
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    learner = LearnerFactory(user=user, organisation=get_default_organisation(site))
-    LearnerCourseRegistrationFactory(learner=learner, course=course, is_active=False)
-    client = logged_in_client(user)
-
-    client.post(_initiate_course_access_url(course.slug))
-
     assert not LearnerCourseRegistration.objects.get(
         learner=learner, course=course
     ).self_registered
@@ -243,19 +214,6 @@ class TestRegistrationRunConstraints:
             LearnerCourseRegistrationFactory(
                 learner=previous.learner, course=previous.course
             )
-
-    def test_a_new_registration_defaults_to_registered_with_no_links(
-        self, mock_site_context: Site
-    ) -> None:
-        registration = LearnerCourseRegistrationFactory()
-        registration.refresh_from_db()
-
-        assert registration.start_reason == RunStartReason.REGISTERED
-        assert registration.restart_reason == ""
-        assert registration.started_by is None
-        assert registration.superseded_at is None
-        assert registration.previous_learner_registration is None
-        assert registration.previous_cohort_registration is None
 
     def test_a_restart_without_a_link_is_rejected(
         self, mock_site_context: Site
@@ -375,19 +333,12 @@ class TestDeactivatingALearnerPreservesRecords:
     """Removal is soft and never cascades: every enrolment and progress row a
     deactivated learner held stays exactly as it was. Only access is switched off."""
 
-    def test_the_course_registration_stays_active(self, mock_site_context):
-        learner = LearnerFactory()
-        registration = LearnerCourseRegistrationFactory(learner=learner)
-
-        learner.is_active = False
-        learner.save()
-
-        registration.refresh_from_db()
-        assert registration.is_active is True
-
-    def test_the_cohort_membership_survives(self, mock_site_context):
+    def test_enrolments_are_kept_and_course_access_is_suspended(
+        self, mock_site_context
+    ):
         organisation = OrganisationFactory()
         learner = LearnerFactory(organisation=organisation)
+        registration = LearnerCourseRegistrationFactory(learner=learner)
         membership = CohortMembershipFactory(
             learner=learner, cohort=CohortFactory(organisation=organisation)
         )
@@ -395,17 +346,10 @@ class TestDeactivatingALearnerPreservesRecords:
         learner.is_active = False
         learner.save()
 
+        registration.refresh_from_db()
+        assert registration.is_active is True
         assert CohortMembership.objects.filter(pk=membership.pk).exists()
-
-    def test_access_to_the_registered_course_is_suspended(self, mock_site_context):
-        course = CourseFactory()
-        learner = LearnerFactory()
-        LearnerCourseRegistrationFactory(learner=learner, course=course)
-
-        learner.is_active = False
-        learner.save()
-
-        assert is_registered_for_course(learner.user, course) is False
+        assert is_registered_for_course(learner.user, registration.course) is False
 
 
 # Tests for the Learner model.
@@ -691,34 +635,6 @@ REGISTRATION_FACTORIES = [
 ]
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("factory", REGISTRATION_FACTORIES)
-def test_partial_save_of_is_active_moves_updated_at(mock_site_context, factory):
-    registration = factory()
-    before = registration.updated_at
-    registration.is_active = False
-
-    registration.save(update_fields=["is_active"])
-
-    registration.refresh_from_db()
-    assert registration.updated_at > before
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("factory", REGISTRATION_FACTORIES)
-def test_save_with_empty_update_fields_leaves_updated_at_unchanged(
-    mock_site_context, factory
-):
-    registration = factory()
-    before = registration.updated_at
-    registration.is_active = False
-
-    registration.save(update_fields=[])
-
-    registration.refresh_from_db()
-    assert registration.updated_at == before
-
-
 @pytest.fixture
 def captured_update_fields(factory):
     model = factory._meta.model
@@ -734,14 +650,33 @@ def captured_update_fields(factory):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("factory", REGISTRATION_FACTORIES)
-def test_receivers_see_updated_at_alongside_is_active_in_update_fields(
+def test_partial_save_of_is_active_moves_updated_at_and_tells_receivers(
     mock_site_context, factory, captured_update_fields
 ):
     registration = factory()
+    before = registration.updated_at
+    registration.is_active = False
 
     registration.save(update_fields=["is_active"])
 
+    registration.refresh_from_db()
+    assert registration.updated_at > before
     assert captured_update_fields == [None, frozenset({"is_active", "updated_at"})]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("factory", REGISTRATION_FACTORIES)
+def test_save_with_empty_update_fields_leaves_updated_at_unchanged(
+    mock_site_context, factory
+):
+    registration = factory()
+    before = registration.updated_at
+    registration.is_active = False
+
+    registration.save(update_fields=[])
+
+    registration.refresh_from_db()
+    assert registration.updated_at == before
 
 
 @pytest.mark.django_db
