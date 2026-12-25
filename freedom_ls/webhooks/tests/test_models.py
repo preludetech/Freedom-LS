@@ -50,8 +50,6 @@ class TestWebhookEndpoint:
         # Should not raise
         endpoint.clean()
 
-    # --- has_transformation property ---
-
     def test_has_transformation_false_when_body_template_is_empty(
         self, mock_site_context: object
     ) -> None:
