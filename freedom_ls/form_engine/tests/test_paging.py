@@ -637,7 +637,7 @@ def test_served_resume_falls_back_to_the_answers_when_the_reached_page_is_delete
 
 
 @pytest.mark.django_db
-def test_page_links_list_served_order_with_served_labels_and_authored_urls(
+def test_page_links_follow_served_order_and_lock_pages_after_the_limit(
     served_three,
 ):
     path = current_path(served_three)
@@ -649,6 +649,7 @@ def test_page_links_list_served_order_with_served_labels_and_authored_urls(
         (2, "/p/1"),
         (3, "/p/2"),
     ]
+    assert [link["is_accessible"] for link in links] == [True, False, False]
 
 
 @pytest.mark.django_db
@@ -662,15 +663,6 @@ def test_page_links_make_accessible_every_page_up_to_the_resume_page_by_served_p
     links = build_page_links(served_three, 3, lambda number: f"/p/{number}", path)
 
     assert [link["is_accessible"] for link in links] == [True, True, True]
-
-
-@pytest.mark.django_db
-def test_page_links_lock_pages_served_after_the_limit(served_three):
-    path = current_path(served_three)
-
-    links = build_page_links(served_three, 3, lambda number: f"/p/{number}", path)
-
-    assert [link["is_accessible"] for link in links] == [True, False, False]
 
 
 @pytest.mark.django_db

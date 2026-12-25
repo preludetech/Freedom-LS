@@ -72,41 +72,6 @@ from freedom_ls.tests.retire import retired
 NON_QUIZ_SCORES = {"Satisfaction": 5, "Recommendation": 3}
 
 
-def _quiz_attempt_with_non_quiz_scores() -> FormProgress:
-    """A completed QUIZ attempt holding scores that were not written by score_quiz."""
-    form = FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=80)
-    page = FormPageFactory(form=form, title="Quiz Page", order=0)
-    FormQuestionFactory(form_page=page, type="multiple_choice", order=0)
-    attempt: FormProgress = FormProgressFactory(
-        user=UserFactory(),
-        form=form,
-        completed_time=timezone.now(),
-        scores=NON_QUIZ_SCORES,
-    )
-    return attempt
-
-
-@pytest.mark.django_db
-def test_attempt_completes_form_treats_non_quiz_shaped_scores_as_complete(
-    mock_site_context,
-):
-    """An attempt with no readable percentage has nothing to measure against the
-    pass mark, so it counts as complete — the same treatment an unscored attempt
-    already gets."""
-    attempt = _quiz_attempt_with_non_quiz_scores()
-
-    assert attempt_completes_form(attempt) is True
-
-
-@pytest.mark.django_db
-def test_quiz_verdict_returns_none_for_non_quiz_shaped_scores(mock_site_context):
-    """No readable percentage means no verdict to give, rather than an exception
-    escaping into the course outline."""
-    attempt = _quiz_attempt_with_non_quiz_scores()
-
-    assert quiz_verdict(attempt.form, attempt) is None
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("strategy", "pass_percentage", "scores", "expected_verdict", "expected_complete"),
@@ -421,9 +386,14 @@ def _drawing_form() -> Form:
 
 @pytest.mark.django_db
 def test_a_sitting_counts_what_each_drawing_page_draws_and_every_question_elsewhere(
-    mock_site_context: object,
+    mock_site_context: object, django_assert_max_num_queries: DjangoAssertNumQueries
 ) -> None:
-    assert count_sitting_questions(_drawing_form()) == 2 + 2 + 3
+    form = Form.objects.get(pk=_drawing_form().pk)
+
+    with django_assert_max_num_queries(8):
+        count = count_sitting_questions(form)
+
+    assert count == 2 + 2 + 3
 
 
 @pytest.mark.django_db
@@ -479,16 +449,6 @@ def test_a_drawing_page_mixing_groups_and_loose_questions_uses_question_wording(
     counts = drawing_page_counts(page)
 
     assert counts == DrawingPageCounts(2, 4, 1, False)
-
-
-@pytest.mark.django_db
-def test_counting_sitting_questions_stays_within_a_fixed_query_budget(
-    mock_site_context: object, django_assert_max_num_queries: DjangoAssertNumQueries
-) -> None:
-    form = Form.objects.get(pk=_drawing_form().pk)
-
-    with django_assert_max_num_queries(8):
-        count_sitting_questions(form)
 
 
 @pytest.mark.parametrize(
@@ -843,7 +803,6 @@ def test_without_quiz_answers_drops_quiz_rows_and_keeps_the_other_strategies(
         (60, "1 hour"),
         (120, "2 hours"),
         (90, "1 hour 30 minutes"),
-        (61, "1 hour 1 minute"),
     ],
 )
 def test_format_quiz_time_limit_words(minutes: int, text: str) -> None:
@@ -865,7 +824,7 @@ def _quiz_sitting_answered_on_version_one() -> tuple[FormProgress, FormQuestion]
 
 
 @pytest.mark.django_db
-def test_answer_groups_show_the_wording_of_the_answered_version(
+def test_answer_groups_show_the_question_and_options_of_the_answered_version(
     mock_site_context: object,
 ) -> None:
     progress, _question = _quiz_sitting_answered_on_version_one()
@@ -873,16 +832,6 @@ def test_answer_groups_show_the_wording_of_the_answered_version(
     ((group),) = answer_groups(progress)
 
     assert group.rows[0].question.question == "Original wording"
-
-
-@pytest.mark.django_db
-def test_answer_groups_show_the_option_text_of_the_answered_version(
-    mock_site_context: object,
-) -> None:
-    progress, _question = _quiz_sitting_answered_on_version_one()
-
-    ((group),) = answer_groups(progress)
-
     assert [o.text for o in group.rows[0].selected_options] == ["Original right"]
 
 

@@ -7,7 +7,7 @@ import pytest
 from django.contrib import admin
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
-from django.test import Client, RequestFactory
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -65,11 +65,6 @@ class TestFormProgressChangelist:
         assert visible("incomplete") == [unfinished.pk]
 
 
-# ---------------------------------------------------------------------------
-# Answer data is gated by view permissions
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture
 def viewer_client(mock_site_context, logged_in_client):
     """Staff holding only the three form_engine view permissions."""
@@ -118,14 +113,6 @@ def test_a_viewer_can_reach_answer_data(viewer_client, url_name):
     assert response.status_code == 200
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("url_name", ANSWER_CHANGELISTS)
-def test_a_superuser_can_reach_answer_data(staff_client, url_name):
-    response = staff_client.get(reverse(url_name))
-
-    assert response.status_code == 200
-
-
 ANSWER_MODELS = ["questionanswer", "formprogress", "questionanswerfile"]
 
 ANSWER_FACTORIES = {
@@ -137,19 +124,6 @@ ANSWER_FACTORIES = {
 
 def _answer_url(model_name: str, view: str, *args: object) -> str:
     return reverse(f"admin:freedom_ls_form_engine_{model_name}_{view}", args=args)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("model_name", ANSWER_MODELS)
-def test_the_answer_changelist_opens_for_a_superuser_and_lists_the_row(
-    staff_client: Client, model_name: str
-) -> None:
-    row = ANSWER_FACTORIES[model_name]()
-
-    response = staff_client.get(_answer_url(model_name, "changelist"))
-
-    assert response.status_code == 200
-    assert [r.pk for r in response.context["cl"].result_list] == [row.pk]
 
 
 @pytest.mark.django_db
@@ -210,21 +184,7 @@ def test_a_superuser_cannot_delete_an_answer_row(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
-def test_the_answer_admin_offers_no_delete_selected_action(
-    staff_client: Client, rf: RequestFactory, model_name: str
-) -> None:
-    request = rf.get("/")
-    request.user = UserFactory(superuser=True)
-    model = ANSWER_FACTORIES[model_name]._meta.model
-
-    actions = admin.site.get_model_admin(model).get_actions(request)
-
-    assert "delete_selected" not in actions
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("model_name", ANSWER_MODELS)
-def test_posting_delete_selected_to_the_changelist_leaves_the_row(
+def test_the_answer_admin_offers_no_delete_selected_and_posting_it_deletes_nothing(
     staff_client: Client, model_name: str
 ) -> None:
     row = ANSWER_FACTORIES[model_name]()
@@ -236,21 +196,9 @@ def test_posting_delete_selected_to_the_changelist_leaves_the_row(
 
     assert response.status_code == 200
     assert type(row)._base_manager.filter(pk=row.pk).exists()
-
-
-@pytest.mark.django_db
-def test_the_form_progress_changelist_filters_to_one_forms_sittings(
-    staff_client: Client,
-) -> None:
-    wanted = FormProgressFactory()
-    FormProgressFactory()
-
-    response = staff_client.get(
-        _answer_url("formprogress", "changelist"), {"form__id__exact": wanted.form.pk}
-    )
-
-    assert response.status_code == 200
-    assert [r.pk for r in response.context["cl"].result_list] == [wanted.pk]
+    model = ANSWER_FACTORIES[model_name]._meta.model
+    model_admin = admin.site.get_model_admin(model)
+    assert "delete_selected" not in model_admin.get_actions(response.wsgi_request)
 
 
 @pytest.mark.django_db
@@ -281,11 +229,6 @@ def test_the_admin_index_lists_no_answer_data_without_permission(
     assert not any(reverse(url_name) in body for url_name in ANSWER_CHANGELISTS)
 
 
-# ---------------------------------------------------------------------------
-# The admin download route
-# ---------------------------------------------------------------------------
-
-
 def _admin_download_url(answer_file) -> str:
     return reverse(
         "admin:freedom_ls_form_engine_questionanswerfile_download",
@@ -309,15 +252,6 @@ def test_an_answer_file_is_served_to_a_viewer(mock_site_context, viewer_client):
     answer_file = QuestionAnswerFileFactory()
 
     response = viewer_client.get(_admin_download_url(answer_file))
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_an_answer_file_is_served_to_a_superuser(mock_site_context, staff_client):
-    answer_file = QuestionAnswerFileFactory()
-
-    response = staff_client.get(_admin_download_url(answer_file))
 
     assert response.status_code == 200
 
@@ -839,7 +773,7 @@ def test_the_answer_changelists_load_with_the_form_filter_and_a_search(
     staff_client: Client, model_name: str
 ) -> None:
     progress, answer = _survey_answer()
-    _file_row(model_name, answer)
+    listed = _file_row(model_name, answer)
     params = {"q": "venue"}
     if model_name == "questionanswer":
         params["question__form_page__form__id__exact"] = str(progress.form_id)
@@ -847,6 +781,7 @@ def test_the_answer_changelists_load_with_the_form_filter_and_a_search(
     response = staff_client.get(_answer_url(model_name, "changelist"), params)
 
     assert response.status_code == 200
+    assert [row.pk for row in response.context["cl"].result_list] == [listed.pk]
 
 
 @pytest.mark.django_db

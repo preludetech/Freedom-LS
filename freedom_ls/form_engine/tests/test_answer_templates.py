@@ -76,14 +76,17 @@ def _rows(document: lxml.html.HtmlElement) -> list[tuple[str, list[str]]]:
     return rows
 
 
-def test_the_question_shows_its_number_and_text_but_not_its_id() -> None:
+def test_an_unanswered_text_question_shows_its_number_and_text_and_no_answer() -> None:
     question = _question("long_text")
 
-    text = _render(question, None).text_content()
+    document = _render(question, None)
 
+    text = document.text_content()
     assert "3." in text
     assert str(question.id) not in text
     assert "Which one?" in text
+    assert document.cssselect("[data-testid='text-answer']") == []
+    assert _marks(document) == []
 
 
 @pytest.mark.parametrize("question_type", ["long_text", "short_text", "number", "date"])
@@ -104,16 +107,6 @@ def test_a_text_answer_reads_as_text_under_the_learner_answer_label(
     assert "Point out the exits" in block.text_content()
 
 
-def test_a_file_answer_shows_its_name_and_size() -> None:
-    question = _question("file_upload")
-    answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
-    QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
-
-    text = " ".join(_render(question, answer).text_content().split())
-
-    assert "licence.pdf (12 bytes)" in text
-
-
 def test_a_file_answer_with_a_download_url_links_its_name_to_it() -> None:
     question = _question("file_upload")
     answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
@@ -126,15 +119,17 @@ def test_a_file_answer_with_a_download_url_links_its_name_to_it() -> None:
     assert link.text_content() == "licence.pdf"
 
 
-def test_a_file_answer_without_a_download_url_draws_its_name_as_text() -> None:
+def test_a_file_answer_without_a_download_url_shows_its_name_and_size_as_text() -> None:
     question = _question("file_upload")
     answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
     QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
 
     document = _render(question, answer)
 
-    assert document.cssselect("a") == []
-    assert "licence.pdf" in document.text_content()
+    assert document.cssselect(f"a, {FORM_CONTROLS}") == []
+    (block,) = document.cssselect("[data-testid='text-answer']")
+    assert _marks(block) == ["learner"]
+    assert "licence.pdf (12 bytes)" in " ".join(block.text_content().split())
 
 
 def test_a_file_answer_missing_from_storage_shows_its_name_without_a_size() -> None:
@@ -160,15 +155,6 @@ def test_a_long_text_answer_keeps_its_line_breaks() -> None:
 
     (text,) = document.cssselect("[data-testid='text-answer'] p")
     assert text.text_content() == "One\nTwo"
-
-
-def test_an_unanswered_text_question_shows_no_answer_block() -> None:
-    question = _question("long_text")
-
-    document = _render(question, None)
-
-    assert document.cssselect("[data-testid='text-answer']") == []
-    assert _marks(document) == []
 
 
 @pytest.mark.parametrize(
@@ -214,16 +200,3 @@ def test_the_correct_mark_needs_the_answer_key() -> None:
     document = _render(question, answer)
 
     assert "correct" not in _marks(document)
-
-
-def test_a_file_answer_names_the_file_and_offers_no_upload() -> None:
-    question = _question("file_upload")
-    answer = cast(QuestionAnswer, QuestionAnswerFactory(question=question))
-    QuestionAnswerFileFactory(answer=answer, original_filename="licence.pdf")
-
-    document = _render(question, answer)
-
-    assert document.cssselect(FORM_CONTROLS) == []
-    (block,) = document.cssselect("[data-testid='text-answer']")
-    assert _marks(block) == ["learner"]
-    assert "licence.pdf" in block.text_content()

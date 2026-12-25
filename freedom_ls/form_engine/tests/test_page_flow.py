@@ -210,8 +210,11 @@ def test_a_default_submission_is_accepted(two_page_form):
 
 
 @pytest.mark.django_db
-def test_context_names_the_next_page_when_there_is_one(two_page_form, sitting):
-    current = resolve_page(full_path(two_page_form), 1)
+def test_context_of_the_first_page_names_the_next_page_and_its_path(
+    two_page_form, sitting
+):
+    path = full_path(two_page_form)
+    current = resolve_page(path, 1)
 
     context = page_context(
         two_page_form, current, sitting, PageSubmission(), _url_for_page
@@ -220,6 +223,8 @@ def test_context_names_the_next_page_when_there_is_one(two_page_form, sitting):
     assert context["has_next_page"] is True
     assert context["next_page_url"] == "/page/2/"
     assert context["previous_page_url"] is None
+    assert context["sitting_path"] is path
+    assert context["read_only"] is False
 
 
 @pytest.mark.django_db
@@ -241,18 +246,6 @@ def test_context_names_the_latest_version_of_each_question_on_the_page(
 
 
 @pytest.mark.django_db
-def test_context_carries_the_path_it_was_built_from(two_page_form, sitting):
-    path = full_path(two_page_form)
-    current = resolve_page(path, 1)
-
-    context = page_context(
-        two_page_form, current, sitting, PageSubmission(), _url_for_page
-    )
-
-    assert context["sitting_path"] is path
-
-
-@pytest.mark.django_db
 def test_context_has_no_next_page_on_the_last_page(two_page_form, sitting):
     current = resolve_page(full_path(two_page_form), 2)
 
@@ -266,13 +259,10 @@ def test_context_has_no_next_page_on_the_last_page(two_page_form, sitting):
 
 
 @pytest.mark.django_db
-def test_context_is_editable_unless_the_caller_says_otherwise(two_page_form, sitting):
+def test_context_is_read_only_when_the_caller_says_so(two_page_form, sitting):
     current = resolve_page(full_path(two_page_form), 1)
 
-    editable = page_context(
-        two_page_form, current, sitting, PageSubmission(), _url_for_page
-    )
-    locked = page_context(
+    context = page_context(
         two_page_form,
         current,
         sitting,
@@ -281,8 +271,7 @@ def test_context_is_editable_unless_the_caller_says_otherwise(two_page_form, sit
         read_only=True,
     )
 
-    assert editable["read_only"] is False
-    assert locked["read_only"] is True
+    assert context["read_only"] is True
 
 
 @pytest.mark.django_db
@@ -389,32 +378,14 @@ def test_page_context_next_skips_an_off_path_page(gated_form):
 
 
 @pytest.mark.django_db
-def test_page_context_previous_skips_an_off_path_page(gated_form):
-    context = _context_for_no_answer(gated_form, 3)
-
-    assert context["previous_page_url"] == "/page/1/"
-
-
-@pytest.mark.django_db
-def test_page_context_labels_a_page_by_its_place_on_the_path(gated_form):
-    context = _context_for_no_answer(gated_form, 3)
-
-    assert (context["current_page_num"], context["page_position"]) == (3, 2)
-    assert context["total_pages"] == 2
-
-
-@pytest.mark.django_db
-def test_page_children_exclude_an_off_path_question_and_content_block(gated_form):
-    context = _context_for_no_answer(gated_form, 3)
-
-    assert context["page_children"] == gated_form.last_questions
-
-
-@pytest.mark.django_db
-def test_question_positions_are_consecutive_on_the_path(gated_form):
+def test_page_context_of_a_later_page_counts_only_what_is_on_the_path(gated_form):
     context = _context_for_no_answer(gated_form, 3)
 
     first, second = gated_form.last_questions
+    assert context["previous_page_url"] == "/page/1/"
+    assert (context["current_page_num"], context["page_position"]) == (3, 2)
+    assert context["total_pages"] == 2
+    assert context["page_children"] == gated_form.last_questions
     assert context["question_positions"] == {
         gated_form.choice.id: 1,
         first.id: 2,
