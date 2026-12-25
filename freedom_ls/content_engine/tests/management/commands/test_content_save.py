@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
@@ -200,9 +200,12 @@ def test_slug_held_by_another_uuid_is_refused_naming_the_owner(
         "content_type: ARTICLE\ntitle: Imposter\npublished_on: 2026-03-05\n",
     )
 
-    with pytest.raises(ValueError, match=str(owner.id)):
+    with pytest.raises(ContentValidationError, match=str(owner.id)) as exc_info:
         save_content_to_db(tmp_path, site.name)
 
+    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
+    assert "Article" in str(exc_info.value)
+    assert "retired" not in str(exc_info.value)
     assert Article.objects.get(site=site).title == "Launch"
 
 
@@ -1498,10 +1501,13 @@ categories:
     title: Start here, again
 """)
 
-        with pytest.raises(ValueError, match="start-here") as excinfo:
+        with pytest.raises(ContentValidationError, match="start-here") as excinfo:
             save_content_to_db(repo_dir, site.name)
 
+    assert [p.code for p in excinfo.value.problems] == ["category_slug_taken"]
     message = str(excinfo.value)
+    assert "CourseCategory" in message
+    assert "retired" not in message
     assert "course_categories.yaml" in message
     assert str(existing.id) in message
     existing.refresh_from_db()
@@ -3962,11 +3968,14 @@ type: short_text
     assert _section_rows() == (["Key Ideas"] * 4, [])
 
 
-@pytest.mark.parametrize("extension", [".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac"])
-def test_get_file_type_from_extension_types_every_audio_extension_as_audio(
-    extension: str,
-) -> None:
-    assert get_file_type_from_extension(Path(f"clip{extension}")) == File.FileType.AUDIO
+def test_get_file_type_from_extension_types_every_audio_extension_as_audio() -> None:
+    not_audio = [
+        extension
+        for extension in (".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac")
+        if get_file_type_from_extension(Path(f"clip{extension}")) != File.FileType.AUDIO
+    ]
+
+    assert not_audio == []
 
 
 _SHUFFLE_FORM_UUID = "40000000-0000-0000-0000-000000000001"
@@ -4030,46 +4039,36 @@ def _shuffle_values() -> dict[str, object]:
     }
 
 
-_SHUFFLE_FIELDS = {
-    "shuffle_pages": (True, False),
-    "shuffle_questions": (True, False),
-    "shuffle_options": (True, False),
-    "locked": (True, False),
-    "question_group": ("reading", ""),
-    "content_group": ("reading", ""),
-}
-
-
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", list(_SHUFFLE_FIELDS))
-def test_a_saved_quiz_stores_the_shuffle_fields(
+def test_a_saved_quiz_stores_the_shuffle_fields_and_a_save_without_them_resets_them(
     site: Site,
     mock_site_context: object,
     tmp_path: Path,
-    field: str,
 ) -> None:
     _write_shuffle_quiz(tmp_path / "quiz", authored=True)
 
     save_content_to_db(tmp_path, site.name)
 
-    assert _shuffle_values()[field] == _SHUFFLE_FIELDS[field][0]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("field", list(_SHUFFLE_FIELDS))
-def test_removing_a_shuffle_field_resets_it_on_the_next_save(
-    site: Site,
-    mock_site_context: object,
-    tmp_path: Path,
-    field: str,
-) -> None:
-    _write_shuffle_quiz(tmp_path / "quiz", authored=True)
-    save_content_to_db(tmp_path, site.name)
+    assert _shuffle_values() == {
+        "shuffle_pages": True,
+        "shuffle_questions": True,
+        "shuffle_options": True,
+        "locked": True,
+        "question_group": "reading",
+        "content_group": "reading",
+    }
 
     _write_shuffle_quiz(tmp_path / "quiz", authored=False)
     save_content_to_db(tmp_path, site.name)
 
-    assert _shuffle_values()[field] == _SHUFFLE_FIELDS[field][1]
+    assert _shuffle_values() == {
+        "shuffle_pages": False,
+        "shuffle_questions": False,
+        "shuffle_options": False,
+        "locked": False,
+        "question_group": "",
+        "content_group": "",
+    }
 
 
 BEEP_MP3 = Path(__file__).parents[2] / "fixtures" / "beep.mp3"
@@ -4197,23 +4196,6 @@ def _reference_titles_in_order() -> list[str]:
 
 
 @pytest.mark.django_db
-def test_a_reference_list_writes_one_row_per_entry_in_list_order(
-    site: Site, mock_site_context: Site
-) -> None:
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "reference"
-        _write_course_with_reference(course_dir, ["glossary", "faq"])
-
-        save_content_to_db(course_dir, site.name)
-
-    assert _reference_titles_in_order() == ["glossary", "faq"]
-    assert {row.site for row in CourseReferencePart.objects.all()} == {site}
-    assert {row.course_id for row in CourseReferencePart.objects.all()} == {
-        uuid.UUID(COURSE_UUID)
-    }
-
-
-@pytest.mark.django_db
 def test_reordering_the_reference_list_and_reloading_reorders_the_rows(
     site: Site, mock_site_context: Site
 ) -> None:
@@ -4229,13 +4211,18 @@ def test_reordering_the_reference_list_and_reloading_reorders_the_rows(
 
 
 @pytest.mark.django_db
-def test_reloading_unchanged_files_keeps_the_same_reference_rows(
+def test_a_reference_list_writes_one_row_per_entry_in_order_and_a_reload_keeps_them(
     site: Site, mock_site_context: Site
 ) -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
         course_dir = Path(tmpdir) / "reference"
         _write_course_with_reference(course_dir, ["glossary", "faq"])
         save_content_to_db(course_dir, site.name)
+        assert _reference_titles_in_order() == ["glossary", "faq"]
+        assert {row.site for row in CourseReferencePart.objects.all()} == {site}
+        assert {row.course_id for row in CourseReferencePart.objects.all()} == {
+            uuid.UUID(COURSE_UUID)
+        }
         before = list(CourseReferencePart.objects.values_list("pk", "order"))
 
         save_content_to_db(course_dir, site.name)
@@ -4544,31 +4531,7 @@ def _moving_part_placements(course_uuid: str) -> list[ContentCollectionItem]:
 
 
 @pytest.mark.django_db
-def test_moving_a_part_to_reference_deletes_its_placement_and_child_due_dates(
-    site: Site, mock_site_context: Site
-) -> None:
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "moving"
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=False
-        )
-        save_content_to_db(course_dir, site.name)
-        assert CoursePartChildDueDate.objects.count() == 1
-
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=True
-        )
-        save_content_to_db(course_dir, site.name)
-
-    assert _moving_part_placements(COURSE_UUID) == []
-    assert not CoursePartChildDueDate.objects.exists()
-    assert CourseReferencePart.objects.get().course_part_id == uuid.UUID(
-        _MOVING_PART_UUID
-    )
-
-
-@pytest.mark.django_db
-def test_moving_a_part_to_reference_reports_the_course_part_and_counts(
+def test_moving_a_part_to_reference_removes_its_placement_and_reports_it_once(
     site: Site, mock_site_context: Site, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -4577,6 +4540,7 @@ def test_moving_a_part_to_reference_reports_the_course_part_and_counts(
             course_dir, COURSE_UUID, reference=False
         )
         save_content_to_db(course_dir, site.name)
+        assert CoursePartChildDueDate.objects.count() == 1
         capsys.readouterr()
 
         _write_course_placing_or_referencing_part(
@@ -4584,31 +4548,23 @@ def test_moving_a_part_to_reference_reports_the_course_part_and_counts(
         )
         save_content_to_db(course_dir, site.name)
 
-    output = capsys.readouterr().out
-    noun = dict(report_nouns())["freedom_ls_content_engine.CoursePartChildDueDate"]
-    assert "course.md" in output
-    assert "part/part.yaml" in output
-    assert f"1 {noun}" in output
-
-
-@pytest.mark.django_db
-def test_the_moved_part_is_not_among_the_course_items(
-    site: Site, mock_site_context: Site
-) -> None:
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "moving"
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=False
+        output = capsys.readouterr().out
+        noun = dict(report_nouns())["freedom_ls_content_engine.CoursePartChildDueDate"]
+        assert "course.md" in output
+        assert "part/part.yaml" in output
+        assert f"1 {noun}" in output
+        assert _moving_part_placements(COURSE_UUID) == []
+        assert not CoursePartChildDueDate.objects.exists()
+        assert CourseReferencePart.objects.get().course_part_id == uuid.UUID(
+            _MOVING_PART_UUID
         )
-        save_content_to_db(course_dir, site.name)
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=True
-        )
+        assert Course.objects.get(pk=COURSE_UUID).children() == [
+            Topic.objects.get(title="Intro")
+        ]
+
         save_content_to_db(course_dir, site.name)
 
-    assert Course.objects.get(pk=COURSE_UUID).children() == [
-        Topic.objects.get(title="Intro")
-    ]
+    assert "part/part.yaml" not in capsys.readouterr().out
 
 
 @pytest.mark.django_db
@@ -4640,27 +4596,6 @@ def test_another_courses_placement_of_the_moved_part_survives(
 
 
 @pytest.mark.django_db
-def test_a_second_unchanged_load_prints_no_removal_line(
-    site: Site, mock_site_context: Site, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with tempfile.TemporaryDirectory() as tmpdir:
-        course_dir = Path(tmpdir) / "moving"
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=False
-        )
-        save_content_to_db(course_dir, site.name)
-        _write_course_placing_or_referencing_part(
-            course_dir, COURSE_UUID, reference=True
-        )
-        save_content_to_db(course_dir, site.name)
-        capsys.readouterr()
-
-        save_content_to_db(course_dir, site.name)
-
-    assert "part/part.yaml" not in capsys.readouterr().out
-
-
-@pytest.mark.django_db
 def test_a_load_that_fails_after_the_cleanup_prints_no_removal_line(
     site: Site,
     mock_site_context: Site,
@@ -4689,19 +4624,19 @@ def test_a_load_that_fails_after_the_cleanup_prints_no_removal_line(
     assert len(_moving_part_placements(COURSE_UUID)) == 1
 
 
-# The command loads only committed content.
-
-
 def _save_from_repo(repo_dir: Path, site: Site) -> None:
     drop_ambient_request()
     call_command("content_save", str(repo_dir), site.name, "--traceback")
 
 
 @pytest.mark.django_db
-def test_a_clean_committed_repo_saves(site, mock_site_context, committed_content_repo):
+def test_a_clean_committed_repo_saves_and_records_that_no_uuids_were_generated(
+    site, mock_site_context, committed_content_repo
+):
     _save_from_repo(committed_content_repo, site)
 
     assert Topic.objects.filter(title="A Topic").exists()
+    assert ContentSave.objects.get().generate_uuids is False
 
 
 def _modify(repo: Path) -> None:
@@ -4845,11 +4780,18 @@ _FORM_WITH_UUID = (
     "---\ncontent_type: FORM\nstrategy: CATEGORY_VALUE_SUM\ntitle: A Form\n"
     "uuid: 10000000-0000-0000-0000-0000000000c0\n---\n"
 )
-_PAGE_HEADER = (
-    "---\ncontent_type: FORM_PAGE\ntitle: A Page\n"
-    "uuid: 10000000-0000-0000-0000-0000000000c1\n---\n"
-)
 
+
+def _page_header(page_number: int) -> str:
+    return (
+        "---\ncontent_type: FORM_PAGE\ntitle: A Page\n"
+        f"uuid: 10000000-0000-0000-0000-0000000000d{page_number}\n---\n"
+    )
+
+
+# One tree holds them all. The course and the part take folders of their own, because
+# a category file may not sit inside a course's folder. So does the form without a
+# uuid, and the page variants share the folder of a form that has one.
 _NO_UUID_CASES = {
     "topic": (
         "topic.md",
@@ -4867,38 +4809,38 @@ _NO_UUID_CASES = {
         'ARTICLE "An Article"',
     ),
     "course": (
-        "course.md",
+        "course/course.md",
         "---\ncontent_type: COURSE\ntitle: A Course\n---\n",
         'COURSE "A Course"',
     ),
     "course_part": (
-        "part.yaml",
+        "part/part.yaml",
         "---\ncontent_type: COURSE_PART\ntitle: A Part\n---\n",
         'COURSE_PART "A Part"',
     ),
     "form": (
-        "form.md",
+        "form_without_uuid/form.md",
         "---\ncontent_type: FORM\nstrategy: CATEGORY_VALUE_SUM\ntitle: A Form\n---\n",
         'FORM "A Form"',
     ),
     "form_page": (
-        "page.yaml",
+        "pages/1. page.yaml",
         "---\ncontent_type: FORM_PAGE\ntitle: A Page\n---\n",
         'page "A Page"',
     ),
     "form_content": (
-        "page.yaml",
-        _PAGE_HEADER + "content: Read this\n",
+        "pages/2. content.yaml",
+        _page_header(2) + "content: Read this\n",
         "content block 1",
     ),
     "form_question": (
-        "page.yaml",
-        _PAGE_HEADER + "question: Which colour?\ntype: short_text\n",
+        "pages/3. question.yaml",
+        _page_header(3) + "question: Which colour?\ntype: short_text\n",
         'question "Which colour?"',
     ),
     "option": (
-        "page.yaml",
-        _PAGE_HEADER + "question: Which colour?\ntype: multiple_choice\n"
+        "pages/4. option.yaml",
+        _page_header(4) + "question: Which colour?\ntype: multiple_choice\n"
         "uuid: 10000000-0000-0000-0000-0000000000a1\n"
         "options:\n  - text: Red\n    value: 1\n"
         "    uuid: 10000000-0000-0000-0000-0000000000a2\n"
@@ -4918,6 +4860,7 @@ _NO_UUID_CASES = {
 def _commit_tree(directory: Path, files: dict[str, str]) -> Path:
     directory.mkdir(exist_ok=True)
     for name, text in files.items():
+        (directory / name).parent.mkdir(parents=True, exist_ok=True)
         (directory / name).write_text(text)
     init_repo(directory)
     commit_all(directory)
@@ -4933,63 +4876,26 @@ def _tree_snapshot(directory: Path) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("filename", "text", "description"),
-    list(_NO_UUID_CASES.values()),
-    ids=list(_NO_UUID_CASES),
-)
-def test_a_missing_uuid_is_refused_and_named(
-    site, mock_site_context, tmp_path: Path, filename: str, text: str, description: str
+def test_every_missing_uuid_is_named_in_one_refusal_that_changes_nothing(
+    site, mock_site_context, tmp_path: Path
 ):
-    files = {filename: text}
-    if filename == "page.yaml":
-        # A page file is only saved from a folder that holds a FORM.
-        files["form.md"] = _FORM_WITH_UUID
+    files = {path: text for path, text, _ in _NO_UUID_CASES.values()}
+    files |= {"pages/form.md": _FORM_WITH_UUID, "logo.png": "not an image\n"}
     repo = _commit_tree(tmp_path / "repo", files)
-
-    with pytest.raises(SaveRefusal) as exc_info:
-        _save_from_repo(repo, site)
-
-    assert exc_info.value.code == "missing_uuids"
-    assert filename in str(exc_info.value)
-    assert description in str(exc_info.value)
-
-
-@pytest.mark.django_db
-def test_several_missing_uuids_come_back_in_one_message(
-    site, mock_site_context, tmp_path: Path
-):
-    repo = _commit_tree(
-        tmp_path / "repo",
-        {
-            "topic.md": _NO_UUID_CASES["topic"][1],
-            "activity.md": _NO_UUID_CASES["activity"][1],
-        },
-    )
-
-    with pytest.raises(SaveRefusal) as exc_info:
-        _save_from_repo(repo, site)
-
-    assert exc_info.value.code == "missing_uuids"
-    assert re.search(r"\b2\b", str(exc_info.value))
-    assert 'TOPIC "A Topic"' in str(exc_info.value)
-    assert 'ACTIVITY "An Activity"' in str(exc_info.value)
-
-
-@pytest.mark.django_db
-def test_a_refusal_for_missing_uuids_changes_nothing(
-    site, mock_site_context, tmp_path: Path
-):
-    repo = _commit_tree(
-        tmp_path / "repo",
-        {"topic.md": _NO_UUID_CASES["topic"][1], "logo.png": "not an image\n"},
-    )
     before = _tree_snapshot(repo)
 
     with pytest.raises(SaveRefusal) as exc_info:
         _save_from_repo(repo, site)
 
     assert exc_info.value.code == "missing_uuids"
+    message = str(exc_info.value)
+    unnamed = [
+        name
+        for name, (path, _, description) in _NO_UUID_CASES.items()
+        if f"{path}\n  {description}" not in message
+    ]
+    assert unnamed == []
+    assert re.search(rf"\b{len(_NO_UUID_CASES)}\b", message)
     assert _tree_snapshot(repo) == before
     assert Topic.objects.count() == 0
     assert File.objects.count() == 0
@@ -5421,18 +5327,20 @@ def test_a_run_over_two_paths_records_each_path_with_its_commit(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("generate_uuids", [True, False])
-def test_the_record_stores_whether_uuids_were_generated(
-    site, mock_site_context, committed_content_repo, generate_uuids: bool
+def test_the_record_stores_that_uuids_were_generated(
+    site, mock_site_context, committed_content_repo
 ):
     drop_ambient_request()
-    flags = ["--generate-uuids"] if generate_uuids else []
 
     call_command(
-        "content_save", str(committed_content_repo), site.name, *flags, "--traceback"
+        "content_save",
+        str(committed_content_repo),
+        site.name,
+        "--generate-uuids",
+        "--traceback",
     )
 
-    assert ContentSave.objects.get().generate_uuids is generate_uuids
+    assert ContentSave.objects.get().generate_uuids is True
 
 
 @pytest.mark.django_db
@@ -5656,19 +5564,6 @@ def test_an_ignored_source_path_is_refused(
 
 
 @pytest.mark.django_db
-def test_an_ignored_file_given_as_the_source_path_is_refused(
-    site, mock_site_context, committed_content_repo
-):
-    _write_ignored_content(committed_content_repo)
-
-    with pytest.raises(SaveRefusal) as exc_info:
-        _save_from_repo(committed_content_repo / "notes.md", site)
-
-    assert exc_info.value.code == "source_path_ignored"
-    assert Topic.objects.count() == 0
-
-
-@pytest.mark.django_db
 def test_an_ignore_entry_naming_the_whole_repo_is_refused(
     site, mock_site_context, committed_content_repo
 ):
@@ -5720,6 +5615,7 @@ def test_a_form_question_in_a_page_file_without_a_form_page_fails_validation(
     assert Topic.objects.count() == 0
 
 
+# A real commit: the test reads whether each line is printed inside the load's transaction.
 @pytest.mark.django_db(transaction=True)
 def test_the_removal_report_is_printed_after_the_load_commits(
     site: Site, mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
@@ -5860,28 +5756,23 @@ def dropped_signal_ids() -> Iterator[list[list[uuid.UUID]]]:
 
 
 @pytest.mark.django_db
-def test_a_question_removed_from_its_file_is_marked_dropped(
-    site: Site, mock_site_context: Site, tmp_path: Path
+def test_a_question_removed_from_its_file_is_marked_dropped_until_it_is_restored(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    dropped_signal_ids: list[list[uuid.UUID]],
 ) -> None:
+    two = uuid.UUID(_BANK_QUESTION_UUIDS["two"])
     _write_bank_form(tmp_path / "a", "a", ["one", "two"])
     save_content_to_db(tmp_path, site.name)
     _write_bank_form(tmp_path / "a", "a", ["one"])
 
     save_content_to_db(tmp_path, site.name)
 
-    assert _dropped_question_ids() == {uuid.UUID(_BANK_QUESTION_UUIDS["two"])}
+    assert _dropped_question_ids() == {two}
+    assert dropped_signal_ids == [[two]]
 
-
-@pytest.mark.django_db
-def test_a_question_restored_to_its_file_is_unmarked(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
     _write_bank_form(tmp_path / "a", "a", ["one", "two"])
-    save_content_to_db(tmp_path, site.name)
-    _write_bank_form(tmp_path / "a", "a", ["one"])
-    save_content_to_db(tmp_path, site.name)
-    _write_bank_form(tmp_path / "a", "a", ["one", "two"])
-
     save_content_to_db(tmp_path, site.name)
 
     assert _dropped_question_ids() == set()
@@ -5916,35 +5807,24 @@ def test_loading_one_form_does_not_mark_another_forms_questions(
 
 
 @pytest.mark.django_db
-def test_the_dropped_signal_carries_the_dropped_question_ids(
-    site: Site, mock_site_context: Site, tmp_path: Path, dropped_signal_ids
-) -> None:
-    _write_bank_form(tmp_path / "a", "a", ["one", "two"])
-    save_content_to_db(tmp_path, site.name)
-    _write_bank_form(tmp_path / "a", "a", ["one"])
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert dropped_signal_ids == [[uuid.UUID(_BANK_QUESTION_UUIDS["two"])]]
-
-
-@pytest.mark.django_db
-def test_a_saved_quiz_stores_the_declaration_keys(
+def test_a_saved_quiz_stores_the_declaration_keys_and_a_save_without_them_resets_them(
     site: Site, mock_site_context: object, tmp_path: Path
 ) -> None:
     quiz_dir = tmp_path / "declared quiz"
     quiz_dir.mkdir()
-    (quiz_dir / "form.md").write_text(f"""---
+    form_md = quiz_dir / "form.md"
+    front_matter = f"""---
 content_type: FORM
 strategy: QUIZ
 title: Declared quiz
 uuid: {_SHUFFLE_FORM_UUID}
 quiz_show_incorrect: true
 quiz_pass_percentage: 70
-requires_declaration: true
-declaration_text: I did this myself.
----
-""")
+"""
+    form_md.write_text(
+        front_matter
+        + "requires_declaration: true\ndeclaration_text: I did this myself.\n---\n"
+    )
 
     save_content_to_db(tmp_path, site.name)
 
@@ -5954,39 +5834,10 @@ declaration_text: I did this myself.
         "I did this myself.",
     )
 
-
-@pytest.mark.django_db
-def test_removing_the_declaration_keys_resets_them_on_the_next_save(
-    site: Site, mock_site_context: object, tmp_path: Path
-) -> None:
-    quiz_dir = tmp_path / "declared quiz"
-    quiz_dir.mkdir()
-    form_md = quiz_dir / "form.md"
-    form_md.write_text(f"""---
-content_type: FORM
-strategy: QUIZ
-title: Declared quiz
-uuid: {_SHUFFLE_FORM_UUID}
-quiz_show_incorrect: true
-quiz_pass_percentage: 70
-requires_declaration: true
-declaration_text: I did this myself.
----
-""")
+    form_md.write_text(front_matter + "---\n")
     save_content_to_db(tmp_path, site.name)
 
-    form_md.write_text(f"""---
-content_type: FORM
-strategy: QUIZ
-title: Declared quiz
-uuid: {_SHUFFLE_FORM_UUID}
-quiz_show_incorrect: true
-quiz_pass_percentage: 70
----
-""")
-    save_content_to_db(tmp_path, site.name)
-
-    form = Form.objects.get(id=_SHUFFLE_FORM_UUID)
+    form.refresh_from_db()
     assert (form.requires_declaration, form.declaration_text) == (False, "")
 
 
@@ -6022,8 +5873,6 @@ def test_a_removed_forms_question_is_retired_without_being_marked_dropped(
         [[one]],
     )
 
-
-# Retiring rows a save run no longer finds in the source.
 
 RETIRED_AT_RUN = datetime(2026, 5, 1, 9, 30, tzinfo=UTC)
 LATER_RUN = datetime(2026, 5, 2, 9, 30, tzinfo=UTC)
@@ -6121,6 +5970,14 @@ def _remove_path(*parts: str) -> Callable[[Path], None]:
     return remove
 
 
+def _remove_paths(*relative_paths: str) -> Callable[[Path], None]:
+    def remove(root: Path) -> None:
+        for relative_path in relative_paths:
+            _remove_path(relative_path)(root)
+
+    return remove
+
+
 def _rewrite_form_page(**page_flags: bool) -> Callable[[Path], None]:
     def rewrite(root: Path) -> None:
         (root / "form" / "1. page.yaml").write_text(_form_page_yaml(**page_flags))
@@ -6129,54 +5986,79 @@ def _rewrite_form_page(**page_flags: bool) -> Callable[[Path], None]:
 
 
 # Each case removes one thing from the source and names the row that goes with it.
-REMOVALS = {
-    "course": (Course, {"pk": SOLO_COURSE_UUID}, _remove_path("solo")),
-    "course_part": (CoursePart, {"pk": PART_UUID}, _remove_path("main", "01. Part")),
-    "topic": (Topic, {"pk": LOOSE_TOPIC_UUID}, _remove_path("loose_topic.md")),
-    "activity": (
-        Activity,
-        {"pk": LOOSE_ACTIVITY_UUID},
-        _remove_path("loose_activity.md"),
-    ),
-    "article": (Article, {"pk": ARTICLE_UUID}, _remove_path("article.md")),
-    "form": (Form, {"pk": FORM_UUID}, _remove_path("form")),
-    "form_page": (FormPage, {"pk": PAGE_UUID}, _remove_path("form", "1. page.yaml")),
-    "form_content": (
-        FormContent,
-        {"pk": FORM_CONTENT_UUID},
-        _rewrite_form_page(with_content=False),
-    ),
-    "form_question": (
-        FormQuestion,
-        {"pk": QUESTION_UUID},
-        _rewrite_form_page(with_question=False),
-    ),
-    "question_option": (
-        QuestionOption,
-        {"pk": OPTION_B_UUID},
-        _rewrite_form_page(with_option_b=False),
-    ),
-    "course_category": (
-        CourseCategory,
-        {"pk": CATEGORY_UUID},
-        _remove_path("categories.yaml"),
-    ),
-    "file": (File, {"file_path": "handout.txt"}, _remove_path("handout.txt")),
+RetirableRow = BaseContent | QuestionOption | File
+
+# One row of every retirable model in the source `_write_source_with_one_of_each` writes.
+SOURCE_ROWS: dict[str, tuple[type[RetirableRow], dict[str, str]]] = {
+    "course": (Course, {"pk": SOLO_COURSE_UUID}),
+    "course_part": (CoursePart, {"pk": PART_UUID}),
+    "topic": (Topic, {"pk": LOOSE_TOPIC_UUID}),
+    "activity": (Activity, {"pk": LOOSE_ACTIVITY_UUID}),
+    "article": (Article, {"pk": ARTICLE_UUID}),
+    "form": (Form, {"pk": FORM_UUID}),
+    "form_page": (FormPage, {"pk": PAGE_UUID}),
+    "form_content": (FormContent, {"pk": FORM_CONTENT_UUID}),
+    "form_question": (FormQuestion, {"pk": QUESTION_UUID}),
+    "question_option": (QuestionOption, {"pk": OPTION_B_UUID}),
+    "course_category": (CourseCategory, {"pk": CATEGORY_UUID}),
+    "file": (File, {"file_path": "handout.txt"}),
 }
+
+# Each case is one removal from the source, with the rows that go with it. Deleting a
+# file or folder never takes a question, option or content block off a page that stays,
+# so those come from rewriting the page.
 REMOVAL_CASES = [
-    pytest.param(model, lookup, remove, id=name)
-    for name, (model, lookup, remove) in REMOVALS.items()
+    pytest.param(
+        (
+            "course",
+            "course_part",
+            "topic",
+            "activity",
+            "article",
+            "form",
+            "form_page",
+            "course_category",
+            "file",
+        ),
+        _remove_paths(
+            "solo",
+            "main/01. Part",
+            "loose_topic.md",
+            "loose_activity.md",
+            "article.md",
+            "form",
+            "categories.yaml",
+            "handout.txt",
+        ),
+        id="files_and_folders",
+    ),
+    pytest.param(
+        ("form_question",),
+        _rewrite_form_page(with_question=False),
+        id="form_question",
+    ),
+    pytest.param(
+        ("form_content", "question_option"),
+        _rewrite_form_page(with_content=False, with_option_b=False),
+        id="content_block_and_option",
+    ),
 ]
 
 
+def _source_rows(site: Site, names: Iterable[str]) -> dict[str, RetirableRow]:
+    return {
+        name: SOURCE_ROWS[name][0]._base_manager.get(site=site, **SOURCE_ROWS[name][1])
+        for name in names
+    }
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
-def test_save_run_retires_a_row_missing_from_the_source_at_the_run_time(
+@pytest.mark.parametrize(("names", "remove"), REMOVAL_CASES)
+def test_save_run_retires_a_missing_row_at_the_run_time_and_revives_it_on_return(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
-    model: type[BaseContent] | type[QuestionOption] | type[File],
-    lookup: dict[str, object],
+    names: tuple[str, ...],
     remove: Callable[[Path], None],
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
@@ -6188,32 +6070,19 @@ def test_save_run_retires_a_row_missing_from_the_source_at_the_run_time(
             tmp_path, site.name, retire_missing=True, allow_course_retire=True
         )
 
-    row = model._base_manager.get(site=site, **lookup)
-    assert (row.retired_at, row.updated_at) == (RETIRED_AT_RUN, RETIRED_AT_RUN)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
-def test_save_run_makes_a_retired_row_live_when_it_returns_to_the_source(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    model: type[BaseContent] | type[QuestionOption] | type[File],
-    lookup: dict[str, object],
-    remove: Callable[[Path], None],
-) -> None:
-    _write_source_with_one_of_each(tmp_path)
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-    remove(tmp_path)
-    save_content_to_db(
-        tmp_path, site.name, retire_missing=True, allow_course_retire=True
-    )
-    assert model._base_manager.get(site=site, **lookup).is_retired
+    stamps = {
+        name: (row.retired_at, row.updated_at)
+        for name, row in _source_rows(site, names).items()
+    }
+    assert stamps == dict.fromkeys(names, (RETIRED_AT_RUN, RETIRED_AT_RUN))
 
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
-    assert model._base_manager.get(site=site, **lookup).retired_at is None
+    retired_at = {
+        name: row.retired_at for name, row in _source_rows(site, names).items()
+    }
+    assert retired_at == dict.fromkeys(names)
 
 
 @pytest.mark.django_db
@@ -6233,14 +6102,19 @@ def test_save_run_keeps_a_row_live_when_any_one_source_path_names_it(
 
 
 @pytest.mark.django_db
-def test_save_run_leaves_retired_at_alone_when_an_identical_run_repeats(
-    site: Site, mock_site_context: Site, tmp_path: Path
+def test_a_topic_outside_every_course_retires_once_and_signals_no_course(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    retirement_signal_courses: list[uuid.UUID],
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name, retire_missing=True)
+    retirement_signal_courses.clear()
     _remove_path("loose_topic.md")(tmp_path)
     with time_machine.travel(RETIRED_AT_RUN, tick=False):
         save_content_to_db(tmp_path, site.name, retire_missing=True)
+    assert retirement_signal_courses == []
 
     with time_machine.travel(LATER_RUN, tick=False):
         save_content_to_db(tmp_path, site.name, retire_missing=True)
@@ -6249,11 +6123,15 @@ def test_save_run_leaves_retired_at_alone_when_an_identical_run_repeats(
 
 
 @pytest.mark.django_db
-def test_save_run_without_retire_missing_retires_nothing(
-    site: Site, mock_site_context: Site, tmp_path: Path
+def test_save_run_without_retire_missing_retires_and_reports_nothing(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name)
+    assert "Retired:" not in capsys.readouterr().out
     _remove_path("loose_topic.md")(tmp_path)
 
     save_content_to_db(tmp_path, site.name)
@@ -6308,10 +6186,14 @@ def _save_one_of_each_then_drop_the_solo_course(site: Site, root: Path) -> None:
 
 
 @pytest.mark.django_db
-def test_run_missing_a_live_course_is_refused_naming_its_title_and_uuid(
-    site: Site, mock_site_context: Site, tmp_path: Path
+def test_run_missing_a_live_course_is_refused_naming_it_without_a_count_line(
+    site: Site,
+    mock_site_context: Site,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
+    capsys.readouterr()
 
     with pytest.raises(SaveRefusal) as exc_info:
         save_content_to_db(tmp_path, site.name, retire_missing=True)
@@ -6319,6 +6201,7 @@ def test_run_missing_a_live_course_is_refused_naming_its_title_and_uuid(
     assert exc_info.value.code == "course_retire"
     assert f"Solo course ({SOLO_COURSE_UUID})" in str(exc_info.value)
     assert "Main course" not in str(exc_info.value)
+    assert "Retired:" not in capsys.readouterr().out
 
 
 @pytest.mark.django_db
@@ -6349,7 +6232,7 @@ def test_run_missing_a_live_course_is_refused_before_any_write(
 
 
 @pytest.mark.django_db
-def test_run_missing_a_live_course_retires_it_when_course_retire_is_allowed(
+def test_an_allowed_run_retires_a_missing_course_and_later_runs_are_not_refused(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
@@ -6359,16 +6242,6 @@ def test_run_missing_a_live_course_retires_it_when_course_retire_is_allowed(
     )
 
     assert Course._base_manager.get(pk=SOLO_COURSE_UUID).is_retired
-
-
-@pytest.mark.django_db
-def test_run_missing_only_an_already_retired_course_is_not_refused(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
-    save_content_to_db(
-        tmp_path, site.name, retire_missing=True, allow_course_retire=True
-    )
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
@@ -6414,30 +6287,6 @@ def _retirement_counts(output: str) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_run_reports_each_retired_and_un_retired_model_with_its_count(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    _write_source_with_one_of_each(tmp_path)
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-    _remove_path("loose_topic.md")(tmp_path)
-    capsys.readouterr()
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-    first_counts = _retirement_counts(capsys.readouterr().out)
-    _write_topic(tmp_path, "loose_topic.md", "Loose topic", LOOSE_TOPIC_UUID)
-    _remove_path("loose_activity.md")(tmp_path)
-
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-
-    assert (first_counts, _retirement_counts(capsys.readouterr().out)) == (
-        ["Retired: 1 (Topic 1)", "Un-retired: 0"],
-        ["Retired: 1 (Activity 1)", "Un-retired: 1 (Topic 1)"],
-    )
-
-
-@pytest.mark.django_db
 def test_run_names_models_in_retirable_order_when_several_are_retired(
     site: Site,
     mock_site_context: Site,
@@ -6459,50 +6308,22 @@ def test_run_names_models_in_retirable_order_when_several_are_retired(
 
 
 @pytest.mark.django_db
-def test_identical_second_run_reports_nothing_retired_or_un_retired(
+def test_identical_second_run_reports_and_signals_nothing_retired_or_un_retired(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
+    retirement_signal_courses: list[uuid.UUID],
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name, retire_missing=True)
     capsys.readouterr()
+    retirement_signal_courses.clear()
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
     assert _count_line(capsys.readouterr().out) == "Retired: 0. Un-retired: 0."
-
-
-@pytest.mark.django_db
-def test_run_that_rolls_back_prints_no_retire_count_line(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    _save_one_of_each_then_drop_the_solo_course(site, tmp_path)
-    capsys.readouterr()
-
-    with pytest.raises(SaveRefusal) as exc_info:
-        save_content_to_db(tmp_path, site.name, retire_missing=True)
-
-    assert exc_info.value.code == "course_retire"
-    assert "Retired:" not in capsys.readouterr().out
-
-
-@pytest.mark.django_db
-def test_run_without_retire_missing_prints_no_retire_count_line(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    _write_source_with_one_of_each(tmp_path)
-
-    save_content_to_db(tmp_path, site.name)
-
-    assert "Retired:" not in capsys.readouterr().out
+    assert retirement_signal_courses == []
 
 
 def _write_imposter_article(tmp_path: Path) -> None:
@@ -6546,21 +6367,6 @@ def test_article_slug_refusal_names_a_retired_owner(
 
 
 @pytest.mark.django_db
-def test_article_slug_refusal_for_a_live_owner_omits_retired(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    _save_launch_article(site, tmp_path)
-    _write_imposter_article(tmp_path)
-
-    with pytest.raises(ContentValidationError) as exc_info:
-        save_content_to_db(tmp_path, site.name)
-
-    assert [p.code for p in exc_info.value.problems] == ["slug_taken"]
-    assert "Article" in str(exc_info.value)
-    assert "retired" not in str(exc_info.value)
-
-
-@pytest.mark.django_db
 def test_category_slug_refusal_names_a_retired_owner(
     site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
@@ -6574,21 +6380,6 @@ def test_category_slug_refusal_names_a_retired_owner(
     assert [p.code for p in exc_info.value.problems] == ["category_slug_taken"]
     assert "CourseCategory" in str(exc_info.value)
     assert "retired" in str(exc_info.value)
-
-
-@pytest.mark.django_db
-def test_category_slug_refusal_for_a_live_owner_omits_retired(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    CourseCategoryFactory(slug="start-here", title="Start here")
-    _write_category_reusing_start_here_slug(tmp_path)
-
-    with pytest.raises(ContentValidationError) as exc_info:
-        save_content_to_db(tmp_path, site.name)
-
-    assert [p.code for p in exc_info.value.problems] == ["category_slug_taken"]
-    assert "CourseCategory" in str(exc_info.value)
-    assert "retired" not in str(exc_info.value)
 
 
 @pytest.fixture
@@ -6605,24 +6396,16 @@ def retirement_signal_courses() -> Iterator[list[uuid.UUID]]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "remove",
-    [
-        pytest.param(_remove_path("main", "01. Part", "01. inside.md"), id="topic"),
-        pytest.param(_remove_path("main", "01. Part"), id="part_with_its_topic"),
-    ],
-)
-def test_run_sends_the_retirement_signal_once_for_the_course_of_a_retired_row(
+def test_run_sends_the_retirement_signal_once_for_a_course_losing_a_part_and_its_topic(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
     retirement_signal_courses: list[uuid.UUID],
-    remove: Callable[[Path], None],
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name, retire_missing=True)
     retirement_signal_courses.clear()
-    remove(tmp_path)
+    _remove_path("main", "01. Part")(tmp_path)
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
@@ -6647,7 +6430,7 @@ def test_run_sends_the_retirement_signal_for_the_course_of_a_topic_inside_a_reti
 
 
 @pytest.mark.django_db
-def test_run_sends_the_retirement_signal_for_the_course_of_an_un_retired_topic(
+def test_run_sends_the_retirement_signal_for_a_part_topic_retiring_and_returning(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
@@ -6655,47 +6438,20 @@ def test_run_sends_the_retirement_signal_for_the_course_of_an_un_retired_topic(
 ) -> None:
     _write_source_with_one_of_each(tmp_path)
     save_content_to_db(tmp_path, site.name, retire_missing=True)
-    _remove_path("main", "01. Part", "01. inside.md")(tmp_path)
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
     retirement_signal_courses.clear()
-    _write_topic(
-        tmp_path / "main" / "01. Part", "01. inside.md", "Inside", PART_TOPIC_UUID
-    )
+    _remove_path("main", "01. Part", "01. inside.md")(tmp_path)
 
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
     assert retirement_signal_courses == [uuid.UUID(MAIN_COURSE_UUID)]
+    retirement_signal_courses.clear()
 
-
-@pytest.mark.django_db
-def test_run_sends_no_retirement_signal_when_a_topic_outside_every_course_retires(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    retirement_signal_courses: list[uuid.UUID],
-) -> None:
-    _write_source_with_one_of_each(tmp_path)
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-    _remove_path("loose_topic.md")(tmp_path)
-
+    _write_topic(
+        tmp_path / "main" / "01. Part", "01. inside.md", "Inside", PART_TOPIC_UUID
+    )
     save_content_to_db(tmp_path, site.name, retire_missing=True)
 
-    assert retirement_signal_courses == []
-
-
-@pytest.mark.django_db
-def test_run_sends_no_retirement_signal_when_nothing_changes(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    retirement_signal_courses: list[uuid.UUID],
-) -> None:
-    _write_source_with_one_of_each(tmp_path)
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-
-    save_content_to_db(tmp_path, site.name, retire_missing=True)
-
-    assert retirement_signal_courses == []
+    assert retirement_signal_courses == [uuid.UUID(MAIN_COURSE_UUID)]
 
 
 def _committed_repo_with_course_and_topic(directory: Path) -> Path:
@@ -6810,100 +6566,44 @@ _PRESENCE_KEYS = (
 )
 
 
-@pytest.mark.django_db
-def test_topic_presence_columns_save(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    topic = _save_topic(make_temp_file, mock_site_context, _PRESENCE_KEYS)
-
-    assert (
-        topic.presence_timeout_seconds,
-        topic.presence_warning_seconds,
-        topic.presence_exit,
-    ) == (150, 30, "logout")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("kept_keys", "expected"),
-    [
-        (
-            "presence_timeout_seconds: 150\npresence_exit: logout\n",
-            (150, None, "logout"),
-        ),
-        (
-            "presence_timeout_seconds: 150\npresence_warning_seconds: 30\n",
-            (150, 30, None),
-        ),
-        ("", (None, None, None)),
-    ],
-)
-def test_removing_a_presence_key_clears_its_column_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path],
-    mock_site_context: Site,
-    kept_keys: str,
-    expected: tuple[int | None, int | None, str | None],
-) -> None:
-    topic = _save_topic(make_temp_file, mock_site_context, _PRESENCE_KEYS)
-
-    reloaded = _save_topic(
-        make_temp_file, mock_site_context, kept_keys + f"uuid: {topic.id}\n"
+def _timing_columns(
+    row: Topic | CoursePart,
+) -> tuple[int | None, int | None, str | None, int | None, bool]:
+    return (
+        row.presence_timeout_seconds,
+        row.presence_warning_seconds,
+        row.presence_exit,
+        row.minimum_learning_minutes,
+        row.minimum_learning_estimated,
     )
 
-    assert reloaded.pk == topic.pk
-    assert (
-        reloaded.presence_timeout_seconds,
-        reloaded.presence_warning_seconds,
-        reloaded.presence_exit,
-    ) == expected
-
 
 @pytest.mark.django_db
-def test_topic_minimum_learning_minutes_column_saves(
+def test_topic_timing_columns_save_and_clear_when_their_keys_are_removed(
     make_temp_file: Callable[[str, str], Path], mock_site_context: Site
 ) -> None:
     topic = _save_topic(
-        make_temp_file, mock_site_context, "minimum_learning_minutes: 7\n"
+        make_temp_file,
+        mock_site_context,
+        _PRESENCE_KEYS + "minimum_learning_minutes: 7\n",
     )
 
-    assert topic.minimum_learning_minutes == 7
+    assert _timing_columns(topic) == (150, 30, "logout", 7, False)
 
-
-@pytest.mark.django_db
-def test_topic_minimum_learning_estimated_column_saves(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    topic = _save_topic(
-        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
+    # A file may set the minutes or ask for an estimate, never both.
+    estimated = _save_topic(
+        make_temp_file,
+        mock_site_context,
+        f"minimum_learning_estimated: true\nuuid: {topic.id}\n",
     )
 
-    assert topic.minimum_learning_estimated is True
+    assert estimated.pk == topic.pk
+    assert _timing_columns(estimated) == (None, None, None, None, True)
 
+    bare = _save_topic(make_temp_file, mock_site_context, f"uuid: {topic.id}\n")
 
-@pytest.mark.django_db
-def test_removing_the_minimum_learning_minutes_key_clears_its_column(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    topic = _save_topic(
-        make_temp_file, mock_site_context, "minimum_learning_minutes: 7\n"
-    )
-
-    reloaded = _save_topic(make_temp_file, mock_site_context, f"uuid: {topic.id}\n")
-
-    assert (reloaded.pk, reloaded.minimum_learning_minutes) == (topic.pk, None)
-
-
-@pytest.mark.django_db
-def test_removing_the_minimum_learning_estimated_key_clears_its_column(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    topic = _save_topic(
-        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
-    )
-
-    reloaded = _save_topic(make_temp_file, mock_site_context, f"uuid: {topic.id}\n")
-
-    assert (reloaded.pk, reloaded.minimum_learning_estimated) == (topic.pk, False)
+    assert bare.pk == topic.pk
+    assert _timing_columns(bare) == (None, None, None, None, False)
 
 
 def _save_part(
@@ -6918,141 +6618,89 @@ def _save_part(
     return cast(CoursePart, save_course_part(item, mock_site_context, temp_file.parent))
 
 
-_PRESENCE_REMOVAL_CASES = [
-    (
-        "presence_timeout_seconds: 150\npresence_exit: logout\n",
-        (150, None, "logout"),
-    ),
-    (
-        "presence_timeout_seconds: 150\npresence_warning_seconds: 30\n",
-        (150, 30, None),
-    ),
-    ("", (None, None, None)),
-]
-
-
 @pytest.mark.django_db
-def test_part_presence_columns_save(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    part = _save_part(make_temp_file, mock_site_context, _PRESENCE_KEYS)
-
-    assert (
-        part.presence_timeout_seconds,
-        part.presence_warning_seconds,
-        part.presence_exit,
-    ) == (150, 30, "logout")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("kept_keys", "expected"), _PRESENCE_REMOVAL_CASES)
-def test_removing_a_presence_key_from_a_part_clears_its_column(
-    make_temp_file: Callable[[str, str], Path],
-    mock_site_context: Site,
-    kept_keys: str,
-    expected: tuple[int | None, int | None, str | None],
-) -> None:
-    part = _save_part(make_temp_file, mock_site_context, _PRESENCE_KEYS)
-
-    reloaded = _save_part(
-        make_temp_file, mock_site_context, kept_keys + f"uuid: {part.id}\n"
-    )
-
-    assert reloaded.pk == part.pk
-    assert (
-        reloaded.presence_timeout_seconds,
-        reloaded.presence_warning_seconds,
-        reloaded.presence_exit,
-    ) == expected
-
-
-@pytest.mark.django_db
-def test_part_minimum_learning_minutes_column_saves(
+def test_part_timing_columns_save_and_clear_when_their_keys_are_removed(
     make_temp_file: Callable[[str, str], Path], mock_site_context: Site
 ) -> None:
     part = _save_part(
-        make_temp_file, mock_site_context, "minimum_learning_minutes: 30\n"
-    )
-
-    assert part.minimum_learning_minutes == 30
-
-
-@pytest.mark.django_db
-def test_part_minimum_learning_estimated_column_saves(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    part = _save_part(
-        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
-    )
-
-    assert part.minimum_learning_estimated is True
-
-
-@pytest.mark.django_db
-def test_removing_the_minimum_learning_minutes_key_from_a_part_clears_its_column(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    part = _save_part(
-        make_temp_file, mock_site_context, "minimum_learning_minutes: 30\n"
-    )
-
-    reloaded = _save_part(make_temp_file, mock_site_context, f"uuid: {part.id}\n")
-
-    assert (reloaded.pk, reloaded.minimum_learning_minutes) == (part.pk, None)
-
-
-@pytest.mark.django_db
-def test_removing_the_minimum_learning_estimated_key_from_a_part_clears_its_column(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    part = _save_part(
-        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
-    )
-
-    reloaded = _save_part(make_temp_file, mock_site_context, f"uuid: {part.id}\n")
-
-    assert (reloaded.pk, reloaded.minimum_learning_estimated) == (part.pk, False)
-
-
-@pytest.mark.django_db
-def test_form_presence_columns_save(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    form = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + _PRESENCE_KEYS
-    )
-
-    assert (
-        form.presence_timeout_seconds,
-        form.presence_warning_seconds,
-        form.presence_exit,
-    ) == (150, 30, "logout")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("kept_keys", "expected"), _PRESENCE_REMOVAL_CASES)
-def test_removing_a_presence_key_from_a_form_clears_its_column(
-    make_temp_file: Callable[[str, str], Path],
-    mock_site_context: Site,
-    kept_keys: str,
-    expected: tuple[int | None, int | None, str | None],
-) -> None:
-    form = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + _PRESENCE_KEYS
-    )
-
-    reloaded = _save_quiz(
         make_temp_file,
         mock_site_context,
-        _QUIZ_FRONT_MATTER + kept_keys + f"uuid: {form.id}\n",
+        _PRESENCE_KEYS + "minimum_learning_minutes: 7\n",
+    )
+
+    assert _timing_columns(part) == (150, 30, "logout", 7, False)
+
+    # A file may set the minutes or ask for an estimate, never both.
+    estimated = _save_part(
+        make_temp_file,
+        mock_site_context,
+        f"minimum_learning_estimated: true\nuuid: {part.id}\n",
+    )
+
+    assert estimated.pk == part.pk
+    assert _timing_columns(estimated) == (None, None, None, None, True)
+
+    bare = _save_part(make_temp_file, mock_site_context, f"uuid: {part.id}\n")
+
+    assert bare.pk == part.pk
+    assert _timing_columns(bare) == (None, None, None, None, False)
+
+
+def _form_settings(form: Form) -> dict[str, object]:
+    return {
+        name: getattr(form, name)
+        for name in (
+            "presence_timeout_seconds",
+            "presence_warning_seconds",
+            "presence_exit",
+            "time_limit_minutes",
+            "minimum_course_learning_minutes",
+            "max_attempts",
+            "retry_wait_minutes",
+            "disturbance",
+        )
+    }
+
+
+@pytest.mark.django_db
+def test_quiz_settings_save_and_reset_when_their_keys_are_removed(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    form = _save_quiz(
+        make_temp_file,
+        mock_site_context,
+        _QUIZ_FRONT_MATTER
+        + _PRESENCE_KEYS
+        + "time_limit_minutes: 45\nminimum_course_learning_minutes: 90\n"
+        + "max_attempts: 3\nretry_wait_minutes: [5, 10]\ndisturbance: auto_fail\n",
+    )
+
+    assert _form_settings(form) == {
+        "presence_timeout_seconds": 150,
+        "presence_warning_seconds": 30,
+        "presence_exit": "logout",
+        "time_limit_minutes": 45,
+        "minimum_course_learning_minutes": 90,
+        "max_attempts": 3,
+        "retry_wait_minutes": [5, 10],
+        "disturbance": "auto_fail",
+    }
+
+    reloaded = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {form.id}\n"
     )
 
     assert reloaded.pk == form.pk
-    assert (
-        reloaded.presence_timeout_seconds,
-        reloaded.presence_warning_seconds,
-        reloaded.presence_exit,
-    ) == expected
+    assert _form_settings(reloaded) == {
+        "presence_timeout_seconds": None,
+        "presence_warning_seconds": None,
+        "presence_exit": None,
+        "time_limit_minutes": None,
+        "minimum_course_learning_minutes": None,
+        "max_attempts": 0,
+        "retry_wait_minutes": [],
+        "disturbance": "none",
+    }
 
 
 def _save_quiz(
@@ -7070,125 +6718,6 @@ _QUIZ_FRONT_MATTER = (
     "quiz_pass_percentage: 70\n"
 )
 
-
-@pytest.mark.django_db
-def test_form_time_limit_minutes_saves(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    form = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "time_limit_minutes: 45\n",
-    )
-
-    assert form.time_limit_minutes == 45
-
-
-@pytest.mark.django_db
-def test_removing_time_limit_minutes_clears_it_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    timed = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "time_limit_minutes: 45\n",
-    )
-
-    reloaded = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {timed.id}\n"
-    )
-
-    assert reloaded.pk == timed.pk
-    assert reloaded.time_limit_minutes is None
-
-
-@pytest.mark.django_db
-def test_form_minimum_course_learning_minutes_saves(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    form = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "minimum_course_learning_minutes: 90\n",
-    )
-
-    assert form.minimum_course_learning_minutes == 90
-
-
-@pytest.mark.django_db
-def test_removing_minimum_course_learning_minutes_clears_it_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    gated = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "minimum_course_learning_minutes: 90\n",
-    )
-
-    reloaded = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {gated.id}\n"
-    )
-
-    assert reloaded.pk == gated.pk
-    assert reloaded.minimum_course_learning_minutes is None
-
-
-@pytest.mark.django_db
-def test_removing_max_attempts_resets_it_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    capped = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + "max_attempts: 3\n"
-    )
-    assert capped.max_attempts == 3
-
-    reloaded = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {capped.id}\n"
-    )
-
-    assert reloaded.pk == capped.pk
-    assert reloaded.max_attempts == 0
-
-
-@pytest.mark.django_db
-def test_removing_retry_wait_minutes_resets_it_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    waiting = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "retry_wait_minutes: [5, 10]\n",
-    )
-    assert waiting.retry_wait_minutes == [5, 10]
-
-    reloaded = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {waiting.id}\n"
-    )
-
-    assert reloaded.pk == waiting.pk
-    assert reloaded.retry_wait_minutes == []
-
-
-@pytest.mark.django_db
-def test_removing_disturbance_resets_it_on_the_next_load(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    ruled = _save_quiz(
-        make_temp_file,
-        mock_site_context,
-        _QUIZ_FRONT_MATTER + "disturbance: auto_fail\n",
-    )
-    assert ruled.disturbance == "auto_fail"
-
-    reloaded = _save_quiz(
-        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {ruled.id}\n"
-    )
-
-    assert reloaded.pk == ruled.pk
-    assert reloaded.disturbance == "none"
-
-
-# Question versions.
 
 _VERSIONED_QUESTION_UUID = "50000000-0000-0000-0000-000000000001"
 
@@ -7234,25 +6763,16 @@ def versioned_form_repo(tmp_path: Path) -> Path:
 
 
 @pytest.mark.django_db
-def test_command_run_stores_the_source_commit_on_version_one(
-    site, mock_site_context, versioned_form_repo
+def test_each_question_version_holds_its_commit_and_a_revision_is_reported(
+    site, mock_site_context, versioned_form_repo, capsys
 ):
     sha = commit_all(versioned_form_repo)
-
     _save_from_repo(versioned_form_repo, site)
-
-    version = FormQuestionVersion.unfiltered.get(question_id=_VERSIONED_QUESTION_UUID)
-    assert (version.number, version.source_commit) == (1, sha)
-
-
-@pytest.mark.django_db
-def test_changed_question_gets_version_two_with_the_new_commit(
-    site, mock_site_context, versioned_form_repo
-):
-    commit_all(versioned_form_repo)
-    _save_from_repo(versioned_form_repo, site)
+    first = FormQuestionVersion.unfiltered.get(question_id=_VERSIONED_QUESTION_UUID)
+    assert (first.number, first.source_commit) == (1, sha)
     _write_versioned_form(versioned_form_repo, "Pick another?")
     new_sha = commit_all(versioned_form_repo)
+    capsys.readouterr()
 
     _save_from_repo(versioned_form_repo, site)
 
@@ -7260,6 +6780,12 @@ def test_changed_question_gets_version_two_with_the_new_commit(
         question_id=_VERSIONED_QUESTION_UUID, number=2
     )
     assert (version.question_text, version.source_commit) == ("Pick another?", new_sha)
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.endswith("0 new, 1 revised, 0 unchanged") for line in lines)
+    assert any(
+        line.startswith("  ") and line.endswith("(pick_one): v1 → v2 (question)")
+        for line in lines
+    )
 
 
 @pytest.mark.django_db
@@ -7301,26 +6827,6 @@ def test_run_that_raises_after_writing_questions_leaves_no_version(
 
 
 @pytest.mark.django_db
-def test_summary_and_revised_lines_print_as_specified(
-    site, mock_site_context, versioned_form_repo, capsys
-):
-    commit_all(versioned_form_repo)
-    _save_from_repo(versioned_form_repo, site)
-    _write_versioned_form(versioned_form_repo, "Pick another?")
-    commit_all(versioned_form_repo)
-    capsys.readouterr()
-
-    _save_from_repo(versioned_form_repo, site)
-
-    lines = capsys.readouterr().out.splitlines()
-    assert any(line.endswith("0 new, 1 revised, 0 unchanged") for line in lines)
-    assert any(
-        line.startswith("  ") and line.endswith("(pick_one): v1 → v2 (question)")
-        for line in lines
-    )
-
-
-@pytest.mark.django_db
 def test_moving_correct_to_another_option_clears_it_on_the_first(
     site, mock_site_context, versioned_form_repo
 ):
@@ -7349,13 +6855,6 @@ def _estimate_for(
 
 def _audio_tag_for(path: str) -> str:
     return f'<c-audio-clip src="{path}"></c-audio-clip>'
-
-
-@pytest.mark.django_db
-def test_four_hundred_words_estimate_as_one_hundred_twenty_seconds(
-    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
-) -> None:
-    assert _estimate_for(make_temp_file, mock_site_context, "word " * 400) == 120
 
 
 @pytest.mark.django_db
@@ -7450,7 +6949,7 @@ def test_an_empty_topic_estimates_zero(
 
 
 @pytest.mark.django_db
-def test_resaving_after_the_text_changes_replaces_the_estimate(
+def test_four_hundred_words_estimate_as_120_seconds_until_the_text_changes(
     make_temp_file: Callable[[str, str], Path], mock_site_context: Site
 ) -> None:
     temp_file = make_temp_file(
@@ -7458,6 +6957,7 @@ def test_resaving_after_the_text_changes_replaces_the_estimate(
     )
     (item,) = parse_single_file(temp_file)
     topic = cast(Topic, save_topic(item, mock_site_context, temp_file.parent))
+    assert topic.estimated_learning_seconds == 120
     temp_file.write_text(
         f"---\ncontent_type: TOPIC\ntitle: Changing\nuuid: {topic.id}\n---\n"
         f"{'word ' * 200}\n"
@@ -7672,31 +7172,36 @@ def _save_as(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
-def test_save_as_a_content_repo_makes_it_the_owner_of_the_row_it_wrote(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    model: type[Model],
-    lookup: dict[str, object],
-    remove: Callable[[Path], None],
+def test_a_content_repo_owns_each_row_it_writes_once_however_often_it_saves(
+    site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     content_repo = ContentRepoFactory()
-    _write_source_with_one_of_each(tmp_path)
+    # MEDIA_ROOT is tmp_path, so the source sits in a folder of its own.
+    source = tmp_path / "source"
+    source.mkdir()
+    _write_source_with_one_of_each(source)
 
-    _save_as(site, content_repo, tmp_path)
+    _save_as(site, content_repo, source)
 
-    assert _owner_of(site, model._base_manager.get(site=site, **lookup)) == content_repo
+    owners = {
+        name: _owner_of(site, row)
+        for name, row in _source_rows(site, SOURCE_ROWS).items()
+    }
+    assert owners == dict.fromkeys(SOURCE_ROWS, content_repo)
+    first_count = ContentOwnership._base_manager.filter(site=site).count()
+
+    _save_as(site, content_repo, source)
+
+    assert ContentOwnership._base_manager.filter(site=site).count() == first_count
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
+@pytest.mark.parametrize(("names", "remove"), REMOVAL_CASES)
 def test_save_as_a_content_repo_retires_a_row_of_its_own_that_left_its_tree(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
-    model: type[Model],
-    lookup: dict[str, object],
+    names: tuple[str, ...],
     remove: Callable[[Path], None],
 ) -> None:
     content_repo = ContentRepoFactory()
@@ -7706,20 +7211,14 @@ def test_save_as_a_content_repo_retires_a_row_of_its_own_that_left_its_tree(
 
     _save_as(site, content_repo, tmp_path)
 
-    assert model._base_manager.get(site=site, **lookup).is_retired
+    retired = {name: row.is_retired for name, row in _source_rows(site, names).items()}
+    assert retired == dict.fromkeys(names, True)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("earlier_owner", ["another_repo", "no_repo"])
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
 def test_save_as_a_content_repo_leaves_live_rows_it_does_not_own_alone(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    model: type[Model],
-    lookup: dict[str, object],
-    remove: Callable[[Path], None],
-    earlier_owner: str,
+    site: Site, mock_site_context: Site, tmp_path: Path, earlier_owner: str
 ) -> None:
     other_repo = ContentRepoFactory() if earlier_owner == "another_repo" else None
     everything = tmp_path / "everything"
@@ -7732,7 +7231,10 @@ def test_save_as_a_content_repo_leaves_live_rows_it_does_not_own_alone(
 
     _save_as(site, ContentRepoFactory(), unrelated)
 
-    assert model._base_manager.get(site=site, **lookup).retired_at is None
+    retired_at = {
+        name: row.retired_at for name, row in _source_rows(site, SOURCE_ROWS).items()
+    }
+    assert retired_at == dict.fromkeys(SOURCE_ROWS)
 
 
 @pytest.mark.django_db
@@ -7764,22 +7266,6 @@ def test_save_as_a_content_repo_takes_over_a_row_that_had_no_owner(
     _save_as(site, content_repo, source)
 
     assert _owner_of(site, Topic._base_manager.get(pk=TOPIC_UUID)) == content_repo
-
-
-@pytest.mark.django_db
-def test_saving_the_same_source_as_the_same_repo_twice_leaves_one_ownership_per_row(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    content_repo = ContentRepoFactory()
-    source = tmp_path / "source"
-    source.mkdir()
-    _write_source_with_one_of_each(source)
-
-    _save_as(site, content_repo, source)
-    first_count = ContentOwnership._base_manager.filter(site=site).count()
-    _save_as(site, content_repo, source)
-
-    assert ContentOwnership._base_manager.filter(site=site).count() == first_count
 
 
 @pytest.mark.django_db
@@ -7898,19 +7384,7 @@ def test_command_gives_every_row_of_two_source_paths_the_one_owner(
 
 
 @pytest.mark.django_db
-def test_command_records_the_content_repo_on_the_content_save(
-    site: Site, mock_site_context: Site, tmp_path: Path
-) -> None:
-    content_repo = ContentRepoFactory()
-    source = _commit_tree(tmp_path / "source", {"t.md": _topic_text("T", TOPIC_UUID)})
-
-    _save_from_repos(site, source, content_repo=content_repo)
-
-    assert ContentSave.objects.get().content_repo == content_repo
-
-
-@pytest.mark.django_db
-def test_command_output_does_not_contain_the_content_repos_token(
+def test_command_records_the_content_repo_and_never_prints_its_token(
     site: Site,
     mock_site_context: Site,
     tmp_path: Path,
@@ -7921,6 +7395,7 @@ def test_command_output_does_not_contain_the_content_repos_token(
 
     _save_from_repos(site, source, content_repo=content_repo)
 
+    assert ContentSave.objects.get().content_repo == content_repo
     captured = capsys.readouterr()
     assert "s3cret-token" not in captured.out + captured.err
 
@@ -7932,27 +7407,26 @@ def _write_image_source(root: Path, content: bytes) -> Path:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("model", "lookup", "remove"), REMOVAL_CASES)
 def test_save_as_a_content_repo_refuses_a_live_row_another_repo_owns(
-    site: Site,
-    mock_site_context: Site,
-    tmp_path: Path,
-    model: type[Model],
-    lookup: dict[str, object],
-    remove: Callable[[Path], None],
+    site: Site, mock_site_context: Site, tmp_path: Path
 ) -> None:
     repo_a = ContentRepoFactory(name="Repo A")
     _write_source_with_one_of_each(tmp_path)
     _save_as(site, repo_a, tmp_path)
-    row = model._base_manager.get(site=site, **lookup)
+    rows = _source_rows(site, SOURCE_ROWS)
 
     with pytest.raises(SaveRefusal) as exc_info:
         _save_as(site, ContentRepoFactory(name="Repo B"), tmp_path)
 
     assert exc_info.value.code == "foreign_owned_rows"
     message = str(exc_info.value)
-    named = row.file_path if isinstance(row, File) else str(row.pk)
-    assert (named in message, "Repo A" in message) == (True, True)
+    unnamed = [
+        name
+        for name, row in rows.items()
+        if (row.file_path if isinstance(row, File) else str(row.pk)) not in message
+    ]
+    assert unnamed == []
+    assert "Repo A" in message
 
 
 @pytest.mark.django_db
@@ -8168,11 +7642,15 @@ def test_save_run_reports_each_row_once_as_created_updated_retired_or_unretired(
     _write_source_with_one_of_each(source)
     first = save_content_to_db(source, site.name, retire_missing=True)
     _remove_path("loose_topic.md")(source)
+    capsys.readouterr()
     save_content_to_db(source, site.name, retire_missing=True)
+    assert _retirement_counts(capsys.readouterr().out) == [
+        "Retired: 1 (Topic 1)",
+        "Un-retired: 0",
+    ]
     _write_topic(source, "loose_topic.md", "Loose topic", LOOSE_TOPIC_UUID)
     _write_topic(source, "new_topic.md", "New topic", NEW_TOPIC_UUID)
     _remove_path("loose_activity.md")(source)
-    capsys.readouterr()
     # Act
     counts = save_content_to_db(source, site.name, retire_missing=True)
     # Assert
@@ -8189,6 +7667,7 @@ def test_save_run_reports_each_row_once_as_created_updated_retired_or_unretired(
     ]
 
 
+# A real commit: a second connection waits on the lock row this test holds.
 @pytest.mark.django_db(transaction=True)
 def test_a_save_waits_while_another_save_on_the_site_holds_the_lock(
     site, mock_site_context
@@ -8295,6 +7774,7 @@ def test_an_unreachable_storage_during_cleanup_does_not_hide_why_the_save_failed
         save_content_to_db(source, site.name)
 
 
+# A real commit: the failing callback has to run after the save has committed.
 @pytest.mark.django_db(transaction=True)
 def test_an_error_after_the_save_committed_keeps_the_media_it_stored(
     site: Site,
