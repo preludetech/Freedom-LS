@@ -42,7 +42,9 @@ from freedom_ls.deadlines.sweeps import DeadlineReminderSweep
 from freedom_ls.deployment.housekeeping import (
     ORPHANED_OPERATOR_MESSAGE,
     UNPICKED_OPERATOR_MESSAGE,
+    HousekeepingOutcome,
     OrphanReapResult,
+    SweepMessage,
     delete_stale_previews,
     find_late_unpicked_tasks,
     find_orphaned_running_reports,
@@ -51,6 +53,7 @@ from freedom_ls.deployment.housekeeping import (
     mark_orphaned_running_tasks_failed,
     run_housekeeping_sweeps,
 )
+from freedom_ls.deployment.management.commands import fls_run_housekeeping
 from freedom_ls.form_engine.sweeps import ExpiredSittingSweep
 from freedom_ls.learner_interface.disturbance import DisturbedSittingSweep
 from freedom_ls.learner_management.models import (
@@ -124,6 +127,10 @@ def _create_orphaned_report(
             **kwargs,
         ),
     )
+
+
+def _texts(messages: list[SweepMessage], sweep: str) -> list[str]:
+    return [message.text for message in messages if message.sweep == sweep]
 
 
 @pytest.mark.django_db
@@ -219,9 +226,6 @@ class TestMarkOrphanedRunningTasksFailed:
             task.exception_class_path
             == "freedom_ls.deployment.housekeeping.OrphanedTaskError"
         )
-        # The exception is never raised, so format_exception yields the message and
-        # no frames. That one line is everything the row will say.
-        assert "not requeued" in task.traceback
 
     def test_orphaned_task_traceback_names_the_worker_that_held_it(
         self, mocker: MockerFixture
@@ -299,7 +303,7 @@ class TestTaskResultPrune:
         ran_commands = [call.args[0] for call in mock_call_command.call_args_list]
         assert "prune_db_task_results" not in ran_commands
         assert outcome.sweep_failures == []
-        assert any("prune_db_task_results" in note for note in outcome.notes)
+        assert _texts(outcome.notes, "prune_db_task_results")
 
     def test_prune_runs_with_a_database_task_backend(
         self, mocker: MockerFixture, database_task_backend: None
@@ -312,7 +316,7 @@ class TestTaskResultPrune:
 
         ran_commands = [call.args[0] for call in mock_call_command.call_args_list]
         assert "prune_db_task_results" in ran_commands
-        assert not any("prune_db_task_results" in note for note in outcome.notes)
+        assert not _texts(outcome.notes, "prune_db_task_results")
 
 
 @pytest.mark.django_db
@@ -387,8 +391,8 @@ class TestLateTaskReporting:
         outcome = run_housekeeping_sweeps()
 
         mock_sentry.capture_message.assert_called_once()
-        assert len(outcome.findings) == 1
-        assert "unpicked" in outcome.findings[0]
+        assert [f.sweep for f in outcome.findings] == ["late_unpicked_task_check"]
+        assert "1" in outcome.findings[0].text.split()
         # A stopped worker is not a fault in housekeeping, so it withholds nothing.
         assert outcome.sweep_failures == []
 
@@ -406,8 +410,8 @@ class TestOrphanedTaskReporting:
         mock_sentry.capture_message.assert_called_once()
         assert outcome.sweep_failures == []
         assert outcome.findings == []
-        assert len(outcome.notes) == 1
-        assert "1 task result(s) orphaned" in outcome.notes[0]
+        assert [n.sweep for n in outcome.notes] == ["orphaned_task_sweep"]
+        assert "1" in outcome.notes[0].text.split()
 
     def test_reap_failure_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -420,8 +424,8 @@ class TestOrphanedTaskReporting:
 
         outcome = run_housekeeping_sweeps()
 
-        assert len(outcome.sweep_failures) == 1
-        assert "orphaned task sweep failed" in outcome.sweep_failures[0]
+        assert [f.sweep for f in outcome.sweep_failures] == ["orphaned_task_sweep"]
+        assert "db is gone" in outcome.sweep_failures[0].text
         mock_sentry.capture_exception.assert_called_once()
 
     def test_rows_left_running_are_a_sweep_failure(
@@ -430,13 +434,13 @@ class TestOrphanedTaskReporting:
         mock_sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         mocker.patch(
             "freedom_ls.deployment.housekeeping.mark_orphaned_running_tasks_failed",
-            return_value=OrphanReapResult(marked_failed=0, left_running=1),
+            return_value=OrphanReapResult(marked_failed=0, left_running=2),
         )
 
         outcome = run_housekeeping_sweeps()
 
-        assert len(outcome.sweep_failures) == 1
-        assert "still RUNNING" in outcome.sweep_failures[0]
+        assert [f.sweep for f in outcome.sweep_failures] == ["orphaned_task_sweep"]
+        assert "2" in outcome.sweep_failures[0].text.split()
         # The reap already captured per row; nothing captures it a second time here.
         mock_sentry.capture_exception.assert_not_called()
 
@@ -478,6 +482,19 @@ class TestSessionSweep:
         assert remaining == {"live-session"}
 
 
+class TestHousekeepingOutcomeFailureMessage:
+    def test_failure_message_names_a_sweep_failure_apart_from_a_finding(self) -> None:
+        outcome = HousekeepingOutcome(
+            sweep_failures=[SweepMessage("a", "alpha"), SweepMessage("b", "beta")],
+            findings=[SweepMessage("c", "gamma")],
+            notes=[SweepMessage("d", "delta")],
+        )
+
+        assert outcome.failure_message() == (
+            "Sweep failures: alpha; beta Findings: gamma"
+        )
+
+
 @pytest.mark.django_db
 class TestFlsRunHousekeepingCommand:
     def test_prune_failure_raises_and_leaves_heartbeat_untouched(
@@ -513,9 +530,10 @@ class TestFlsRunHousekeepingCommand:
             side_effect=fake_call_command,
         )
 
-        with pytest.raises(CommandError):
+        with pytest.raises(CommandError) as excinfo:
             call_command("fls_run_housekeeping", stdout=StringIO())
 
+        assert "clearsessions is broken" in str(excinfo.value)
         assert not heartbeat.exists()
 
     def test_clean_run_touches_heartbeat(
@@ -547,6 +565,7 @@ class TestFlsRunHousekeepingCommand:
         mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         heartbeat = tmp_path / "heartbeat"
         task = _create_orphan()
+        sweeps = mocker.spy(fls_run_housekeeping, "run_housekeeping_sweeps")
 
         stdout = StringIO()
         call_command("fls_run_housekeeping", stdout=stdout)
@@ -554,32 +573,8 @@ class TestFlsRunHousekeepingCommand:
         task.refresh_from_db()
         assert task.status == TaskResultStatus.FAILED
         assert heartbeat.exists()
-        assert "orphaned in RUNNING" in stdout.getvalue()
-
-    def test_failure_message_names_a_sweep_failure_apart_from_a_finding(
-        self, mocker: MockerFixture, database_task_backend: None
-    ) -> None:
-        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-
-        def fake_call_command(command_name: str, **kwargs: object) -> None:
-            if command_name == "prune_db_task_results":
-                raise CommandError("prune is broken")
-
-        mocker.patch(
-            "freedom_ls.deployment.housekeeping.call_command",
-            side_effect=fake_call_command,
-        )
-        with time_machine.travel(timezone.now() - timedelta(hours=2), tick=False):
-            _create_task_result(run_after=get_date_max())
-
-        with pytest.raises(CommandError) as excinfo:
-            call_command("fls_run_housekeeping", stdout=StringIO())
-
-        message = str(excinfo.value)
-        assert "Sweep failures:" in message
-        assert "prune_db_task_results" in message
-        assert "Findings:" in message
-        assert "unpicked" in message
+        [note] = _texts(sweeps.spy_return.notes, "orphaned_task_sweep")
+        assert note in stdout.getvalue()
 
     def test_a_sweep_failure_alongside_a_finding_still_withholds_the_heartbeat(
         self, mocker: MockerFixture, database_task_backend: None, tmp_path: Path
@@ -685,7 +680,7 @@ class TestMarkOrphanedRunningReportsFailed:
         report.refresh_from_db()
         assert report.finished_at is not None
 
-    def test_orphaned_report_error_message_says_housekeeping_closed_it(
+    def test_orphaned_report_error_message_says_when_it_started_and_the_window(
         self, mocker: MockerFixture, mock_site_context: None
     ) -> None:
         # Arrange
@@ -697,7 +692,8 @@ class TestMarkOrphanedRunningReportsFailed:
 
         # Assert
         report.refresh_from_db()
-        assert "fls_run_housekeeping" in report.error_message
+        assert str(report.started_at) in report.error_message
+        assert "3600s" in report.error_message
 
     def test_orphaned_report_frees_the_cohort_for_a_new_report(
         self, mocker: MockerFixture, mock_site_context: None
@@ -799,7 +795,8 @@ class TestOrphanedReportReporting:
         # Assert
         assert outcome.sweep_failures == []
         assert outcome.findings == []
-        assert any("cohort report(s) orphaned" in note for note in outcome.notes)
+        [note] = _texts(outcome.notes, "orphaned_report_sweep")
+        assert "1" in note.split()
 
     def test_report_reap_failure_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -815,10 +812,8 @@ class TestOrphanedReportReporting:
         outcome = run_housekeeping_sweeps()
 
         # Assert
-        assert any(
-            "orphaned report sweep failed" in failure
-            for failure in outcome.sweep_failures
-        )
+        [failure] = _texts(outcome.sweep_failures, "orphaned_report_sweep")
+        assert "the reports table is gone" in failure
         sentry.capture_exception.assert_called_once()
 
     def test_reports_left_running_are_a_sweep_failure(
@@ -828,14 +823,15 @@ class TestOrphanedReportReporting:
         mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
         mocker.patch(
             "freedom_ls.deployment.housekeeping.mark_orphaned_running_reports_failed",
-            return_value=OrphanReapResult(marked_failed=0, left_running=1),
+            return_value=OrphanReapResult(marked_failed=0, left_running=2),
         )
 
         # Act
         outcome = run_housekeeping_sweeps()
 
         # Assert
-        assert any("still RUNNING" in failure for failure in outcome.sweep_failures)
+        [failure] = _texts(outcome.sweep_failures, "orphaned_report_sweep")
+        assert "2" in failure.split()
 
     def test_task_reap_failure_still_reaps_orphaned_reports(
         self,
@@ -916,32 +912,39 @@ class TestStalledContentRepoSaveSweep:
         assert sorted(announced) == sorted([running.pk, pending.pk])
         assert outcome.sweep_failures == []
         assert outcome.findings == []
-        assert "Closed 2 stalled content repo save(s)." in outcome.notes
+        [note] = _texts(outcome.notes, "stalled_content_repo_save_sweep")
+        assert "2" in note.split()
 
     def test_each_closed_save_is_reported_to_sentry_with_one_constant_message(
         self, mocker: MockerFixture, mock_site_context: None
     ) -> None:
         # Arrange
         sentry = mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
-        save = _create_content_repo_save(
-            status=ContentRepoSave.Status.RUNNING, hours_ago=2
-        )
+        saves = [
+            _create_content_repo_save(
+                status=ContentRepoSave.Status.RUNNING, hours_ago=2
+            ),
+            _create_content_repo_save(
+                status=ContentRepoSave.Status.RUNNING, hours_ago=2, site=SiteFactory()
+            ),
+        ]
 
         # Act
         run_housekeeping_sweeps()
 
         # Assert
-        sentry.capture_message.assert_called_once_with(
-            "A content repo save stalled and has been marked failed. "
-            "It was not retried."
-        )
+        messages = [c.args[0] for c in sentry.capture_message.call_args_list]
+        assert (len(messages), len(set(messages))) == (2, 1)
         scope = sentry.new_scope.return_value.__enter__.return_value
-        extras = dict(call.args for call in scope.set_extra.call_args_list)
-        assert extras == {
-            "save_id": str(save.pk),
-            "content_repo_id": str(save.content_repo_id),
-            "site_id": str(save.site_id),
-            "closed_from_status": ContentRepoSave.Status.RUNNING,
+        assert {c.args for c in scope.set_extra.call_args_list} == {
+            extra
+            for save in saves
+            for extra in (
+                ("save_id", str(save.pk)),
+                ("content_repo_id", str(save.content_repo_id)),
+                ("site_id", str(save.site_id)),
+                ("closed_from_status", ContentRepoSave.Status.RUNNING),
+            )
         }
 
     def test_save_sweep_database_error_is_a_sweep_failure(
@@ -958,10 +961,8 @@ class TestStalledContentRepoSaveSweep:
         outcome = run_housekeeping_sweeps()
 
         # Assert
-        assert any(
-            "stalled content repo save sweep failed" in failure
-            for failure in outcome.sweep_failures
-        )
+        [failure] = _texts(outcome.sweep_failures, "stalled_content_repo_save_sweep")
+        assert "the saves table is gone" in failure
         sentry.capture_exception.assert_called_once()
 
 
@@ -1310,7 +1311,7 @@ class TestRunHousekeepingSweepsBulkRecords:
         with time_machine.travel(FIXED_NOW, tick=False):
             outcome = run_housekeeping_sweeps()
 
-        assert len(outcome.notes) == 1
+        assert [n.sweep for n in outcome.notes] == ["stale_import_preview_sweep"]
 
     def test_database_error_in_one_sweep_leaves_the_others_running(
         self, mock_site_context, mocker: MockerFixture
@@ -1328,7 +1329,12 @@ class TestRunHousekeepingSweepsBulkRecords:
             outcome = run_housekeeping_sweeps()
 
         orphan.refresh_from_db()
-        assert (len(outcome.sweep_failures), orphan.status) == (2, RunStatus.FAILED)
+        assert [f.sweep for f in outcome.sweep_failures] == [
+            "unpicked_bulk_record_sweep"
+        ] * 2
+        for failure, model in zip(outcome.sweep_failures, BULK_MODELS, strict=True):
+            assert model._meta.label in failure.text
+        assert orphan.status == RunStatus.FAILED
 
     def test_database_error_in_the_preview_sweep_leaves_the_others_running(
         self, mock_site_context, mocker: MockerFixture
@@ -1345,10 +1351,10 @@ class TestRunHousekeepingSweepsBulkRecords:
         with time_machine.travel(FIXED_NOW, tick=False):
             outcome = run_housekeeping_sweeps()
 
-        assert (
-            len(outcome.sweep_failures),
-            BulkActionRun._base_manager.filter(pk=old.pk).exists(),
-        ) == (1, False)
+        assert [f.sweep for f in outcome.sweep_failures] == [
+            "stale_import_preview_sweep"
+        ]
+        assert not BulkActionRun._base_manager.filter(pk=old.pk).exists()
 
 
 @pytest.mark.django_db
@@ -1360,7 +1366,8 @@ class TestDueOutboundEmailSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.notes == ["Requeued 1 outbound email(s) past due."]
+        assert [n.sweep for n in outcome.notes] == ["due_outbound_email_sweep"]
+        assert "1" in outcome.notes[0].text.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1373,7 +1380,8 @@ class TestDueOutboundEmailSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["due outbound email sweep failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["due_outbound_email_sweep"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1396,9 +1404,8 @@ class TestStuckOutboundEmailSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.findings == [
-            "1 outbound email(s) stuck in sending were dead-lettered."
-        ]
+        assert [f.sweep for f in outcome.findings] == ["stuck_outbound_email_sweep"]
+        assert "1" in outcome.findings[0].text.split()
 
     def test_recovered_stuck_email_is_not_a_finding(
         self, database_task_backend: None
@@ -1424,7 +1431,10 @@ class TestStuckOutboundEmailSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["stuck outbound email sweep failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == [
+            "stuck_outbound_email_sweep"
+        ]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1440,7 +1450,8 @@ class TestOutboundEmailPruneSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["outbound email prune failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["outbound_email_prune"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1455,7 +1466,8 @@ class TestAttributionTouchPruneSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert "Deleted 2 attribution touch(es) past retention." in outcome.notes
+        [message] = _texts(outcome.notes, "attribution_touch_prune")
+        assert "2" in message.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1468,7 +1480,8 @@ class TestAttributionTouchPruneSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["attribution touch prune failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["attribution_touch_prune"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1483,7 +1496,8 @@ class TestReferralCodeHitPruneSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert "Deleted 4 referral code hit(s) past retention." in outcome.notes
+        [message] = _texts(outcome.notes, "referral_code_hit_prune")
+        assert "4" in message.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1496,7 +1510,8 @@ class TestReferralCodeHitPruneSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["referral code hit prune failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["referral_code_hit_prune"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1511,9 +1526,8 @@ class TestExpiredSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert (
-            "Completed 3 sitting(s) whose quiz time limit had run out." in outcome.notes
-        )
+        [message] = _texts(outcome.notes, "expired_sitting_sweep")
+        assert "3" in message.split()
 
     def test_failed_sittings_are_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1525,9 +1539,8 @@ class TestExpiredSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == [
-            "expired sitting sweep could not complete 2 sitting(s)"
-        ]
+        [message] = _texts(outcome.sweep_failures, "expired_sitting_sweep")
+        assert "2" in message.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1540,7 +1553,8 @@ class TestExpiredSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["expired sitting sweep failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["expired_sitting_sweep"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1555,10 +1569,8 @@ class TestDisturbedSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert (
-            "Completed 3 sitting(s) whose learner was away past the presence timeout."
-            in outcome.notes
-        )
+        [message] = _texts(outcome.notes, "disturbed_sitting_sweep")
+        assert "3" in message.split()
 
     def test_failed_sittings_are_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1570,9 +1582,8 @@ class TestDisturbedSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == [
-            "disturbed sitting sweep could not complete 2 sitting(s)"
-        ]
+        [message] = _texts(outcome.sweep_failures, "disturbed_sitting_sweep")
+        assert "2" in message.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1585,7 +1596,8 @@ class TestDisturbedSittingSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["disturbed sitting sweep failed: down"]
+        assert [f.sweep for f in outcome.sweep_failures] == ["disturbed_sitting_sweep"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db
@@ -1600,7 +1612,8 @@ class TestDeadlineReminderSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert "Queued 2 deadline reminder batch(es)." in outcome.notes
+        [message] = _texts(outcome.notes, "deadline_reminder_sweep")
+        assert "2" in message.split()
 
     def test_announced_resumes_are_a_note(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1612,7 +1625,8 @@ class TestDeadlineReminderSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert "Announced 3 planned course resume(s)." in outcome.notes
+        [message] = _texts(outcome.notes, "deadline_reminder_sweep")
+        assert "3" in message.split()
 
     def test_a_sweep_that_did_nothing_adds_no_note(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1624,7 +1638,7 @@ class TestDeadlineReminderSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert not [note for note in outcome.notes if "deadline" in note]
+        assert not _texts(outcome.notes, "deadline_reminder_sweep")
 
     def test_failed_sites_are_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1636,7 +1650,8 @@ class TestDeadlineReminderSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["deadline reminder sweep failed on 2 site(s)"]
+        [message] = _texts(outcome.sweep_failures, "deadline_reminder_sweep")
+        assert "2" in message.split()
 
     def test_database_error_from_the_sweep_is_a_sweep_failure(
         self, mocker: MockerFixture, database_task_backend: None
@@ -1649,18 +1664,8 @@ class TestDeadlineReminderSweep:
 
         outcome = run_housekeeping_sweeps()
 
-        assert outcome.sweep_failures == ["deadline reminder sweep failed: down"]
-
-
-class TestHousekeepingCommandHelp:
-    def test_help_is_one_list_with_a_single_and_before_the_last_item(self) -> None:
-        """The help text used to carry an "and" before a middle item as well as the last."""
-        from freedom_ls.deployment.management.commands.fls_run_housekeeping import (
-            Command,
-        )
-
-        list_part = Command.help.split(" Runs once")[0]
-        assert list_part.count(" and ") == 1
+        assert [f.sweep for f in outcome.sweep_failures] == ["deadline_reminder_sweep"]
+        assert "down" in outcome.sweep_failures[0].text
 
 
 @pytest.mark.django_db

@@ -64,6 +64,13 @@ class OrphanReapResult(NamedTuple):
     left_running: int
 
 
+class SweepMessage(NamedTuple):
+    """One line of a run's outcome, and the sweep it came from."""
+
+    sweep: str
+    text: str
+
+
 class HousekeepingOutcome(NamedTuple):
     """What one run did, split by who has to act on it.
 
@@ -77,9 +84,9 @@ class HousekeepingOutcome(NamedTuple):
     than the outcome itself.
     """
 
-    sweep_failures: list[str]
-    findings: list[str]
-    notes: list[str]
+    sweep_failures: list[SweepMessage]
+    findings: list[SweepMessage]
+    notes: list[SweepMessage]
 
     def failure_message(self) -> str:
         """The CommandError text, labelled so the two exit causes stay apart.
@@ -89,9 +96,11 @@ class HousekeepingOutcome(NamedTuple):
         """
         parts: list[str] = []
         if self.sweep_failures:
-            parts.append("Sweep failures: " + "; ".join(self.sweep_failures))
+            parts.append(
+                "Sweep failures: " + "; ".join(m.text for m in self.sweep_failures)
+            )
         if self.findings:
-            parts.append("Findings: " + "; ".join(self.findings))
+            parts.append("Findings: " + "; ".join(m.text for m in self.findings))
         return " ".join(parts)
 
 
@@ -306,9 +315,9 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
     dies must still leave expired sessions cleared, and both must still leave the
     late-task check run.
     """
-    sweep_failures: list[str] = []
-    findings: list[str] = []
-    notes: list[str] = []
+    sweep_failures: list[SweepMessage] = []
+    findings: list[SweepMessage] = []
+    notes: list[SweepMessage] = []
 
     # prune_db_task_results refuses any other backend. The immediate backend, the
     # development and test default, stores no task results, so there is nothing
@@ -318,18 +327,27 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             call_command("prune_db_task_results", queue_name="*")
         except SWEEP_FAILURES as exc:
             sentry_sdk.capture_exception(exc)
-            sweep_failures.append(f"prune_db_task_results failed: {exc}")
+            sweep_failures.append(
+                SweepMessage(
+                    "prune_db_task_results", f"prune_db_task_results failed: {exc}"
+                )
+            )
     else:
         notes.append(
-            "Skipped prune_db_task_results: the default task backend does not "
-            "store task results."
+            SweepMessage(
+                "prune_db_task_results",
+                "Skipped prune_db_task_results: the default task backend does not "
+                "store task results.",
+            )
         )
 
     try:
         call_command("clearsessions")
     except SWEEP_FAILURES as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"clearsessions failed: {exc}")
+        sweep_failures.append(
+            SweepMessage("clearsessions", f"clearsessions failed: {exc}")
+        )
 
     try:
         late_count = find_late_unpicked_tasks(
@@ -337,7 +355,11 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
         ).count()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"late unpicked task check failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "late_unpicked_task_check", f"late unpicked task check failed: {exc}"
+            )
+        )
     else:
         if late_count:
             sentry_sdk.capture_message(
@@ -345,7 +367,12 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
                 f"{config.HOUSEKEEPING_UNPICKED_TASK_MAX_AGE_SECONDS}s; "
                 f"no worker is consuming."
             )
-            findings.append(f"{late_count} task result(s) unpicked past the window.")
+            findings.append(
+                SweepMessage(
+                    "late_unpicked_task_check",
+                    f"{late_count} task result(s) unpicked past the window.",
+                )
+            )
 
     # Last of the four, because either order is safe and this one keeps the diff
     # additive. The prune deletes finished rows older than its fourteen-day default
@@ -357,18 +384,26 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
         )
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"orphaned task sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage("orphaned_task_sweep", f"orphaned task sweep failed: {exc}")
+        )
     else:
         if reaped.marked_failed:
             # The sweep worked, so this fails nothing. What it found is an
             # application failure and it reaches the operator through Sentry.
             notes.append(
-                f"Closed {reaped.marked_failed} task result(s) orphaned in RUNNING."
+                SweepMessage(
+                    "orphaned_task_sweep",
+                    f"Closed {reaped.marked_failed} task result(s) orphaned in RUNNING.",
+                )
             )
         if reaped.left_running:
             sweep_failures.append(
-                f"{reaped.left_running} orphaned task result(s) could not be closed "
-                f"and are still RUNNING."
+                SweepMessage(
+                    "orphaned_task_sweep",
+                    f"{reaped.left_running} orphaned task result(s) could not be closed "
+                    f"and are still RUNNING.",
+                )
             )
 
     # Last, on the same reasoning as the sweep above. Closing the task row does not
@@ -380,17 +415,27 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
         )
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"orphaned report sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "orphaned_report_sweep", f"orphaned report sweep failed: {exc}"
+            )
+        )
     else:
         if reaped_reports.marked_failed:
             notes.append(
-                f"Closed {reaped_reports.marked_failed} cohort report(s) orphaned "
-                f"in RUNNING."
+                SweepMessage(
+                    "orphaned_report_sweep",
+                    f"Closed {reaped_reports.marked_failed} cohort report(s) orphaned "
+                    f"in RUNNING.",
+                )
             )
         if reaped_reports.left_running:
             sweep_failures.append(
-                f"{reaped_reports.left_running} orphaned cohort report(s) could not "
-                f"be closed and are still RUNNING."
+                SweepMessage(
+                    "orphaned_report_sweep",
+                    f"{reaped_reports.left_running} orphaned cohort report(s) could not "
+                    f"be closed and are still RUNNING.",
+                )
             )
 
     # A stalled save is the one save its site is allowed to have in flight, so
@@ -399,7 +444,12 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
         closed_saves = close_stalled_saves(timezone.now())
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"stalled content repo save sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "stalled_content_repo_save_sweep",
+                f"stalled content repo save sweep failed: {exc}",
+            )
+        )
     else:
         for save in closed_saves:
             # A constant message, so every stalled save groups into one recurring
@@ -415,20 +465,36 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
                     "It was not retried."
                 )
         if closed_saves:
-            notes.append(f"Closed {len(closed_saves)} stalled content repo save(s).")
+            notes.append(
+                SweepMessage(
+                    "stalled_content_repo_save_sweep",
+                    f"Closed {len(closed_saves)} stalled content repo save(s).",
+                )
+            )
 
     try:
         previews_deleted = delete_stale_previews()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"stale import preview sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "stale_import_preview_sweep",
+                f"stale import preview sweep failed: {exc}",
+            )
+        )
     else:
         if previews_deleted:
-            notes.append(f"Deleted {previews_deleted} unconfirmed learner import(s).")
+            notes.append(
+                SweepMessage(
+                    "stale_import_preview_sweep",
+                    f"Deleted {previews_deleted} unconfirmed learner import(s).",
+                )
+            )
 
     # One try per sweep and model, so a failure on one table leaves the rest run.
-    bulk_sweeps: tuple[tuple[str, str, Callable[[type[Model]], int]], ...] = (
+    bulk_sweeps: tuple[tuple[str, str, str, Callable[[type[Model]], int]], ...] = (
         (
+            "unpicked_bulk_record_sweep",
             "unpicked bulk record sweep",
             "Closed {count} {name}(s) never picked up by a worker.",
             lambda model: mark_unpicked_runs_failed(
@@ -441,6 +507,7 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             ),
         ),
         (
+            "orphaned_bulk_record_sweep",
             "orphaned bulk record sweep",
             "Closed {count} {name}(s) orphaned in RUNNING.",
             lambda model: mark_orphaned_runs_failed(
@@ -453,6 +520,7 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             ),
         ),
         (
+            "finished_bulk_record_sweep",
             "finished bulk record sweep",
             "Deleted {count} finished {name}(s) past retention.",
             lambda model: delete_finished_records(
@@ -460,115 +528,195 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             ),
         ),
     )
-    for failure_label, note_template, sweep in bulk_sweeps:
+    for sweep_name, failure_label, note_template, sweep in bulk_sweeps:
         for model in BULK_RECORD_MODELS:
             try:
                 count = sweep(model)
             except DatabaseError as exc:
                 sentry_sdk.capture_exception(exc)
                 sweep_failures.append(
-                    f"{failure_label} failed for {model._meta.label}: {exc}"
+                    SweepMessage(
+                        sweep_name,
+                        f"{failure_label} failed for {model._meta.label}: {exc}",
+                    )
                 )
             else:
                 if count:
                     notes.append(
-                        note_template.format(count=count, name=model._meta.verbose_name)
+                        SweepMessage(
+                            sweep_name,
+                            note_template.format(
+                                count=count, name=model._meta.verbose_name
+                            ),
+                        )
                     )
 
     try:
         requeued = requeue_due_outbound_email()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"due outbound email sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "due_outbound_email_sweep", f"due outbound email sweep failed: {exc}"
+            )
+        )
     else:
         if requeued:
-            notes.append(f"Requeued {requeued} outbound email(s) past due.")
+            notes.append(
+                SweepMessage(
+                    "due_outbound_email_sweep",
+                    f"Requeued {requeued} outbound email(s) past due.",
+                )
+            )
 
     try:
         dead_lettered = recover_stuck_outbound_email()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"stuck outbound email sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "stuck_outbound_email_sweep",
+                f"stuck outbound email sweep failed: {exc}",
+            )
+        )
     else:
         if dead_lettered:
             findings.append(
-                f"{len(dead_lettered)} outbound email(s) stuck in sending were "
-                f"dead-lettered."
+                SweepMessage(
+                    "stuck_outbound_email_sweep",
+                    f"{len(dead_lettered)} outbound email(s) stuck in sending were "
+                    f"dead-lettered.",
+                )
             )
 
     try:
         prune_outbound_email()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"outbound email prune failed: {exc}")
+        sweep_failures.append(
+            SweepMessage("outbound_email_prune", f"outbound email prune failed: {exc}")
+        )
 
     try:
         touches_deleted = prune_attribution_touches()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"attribution touch prune failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "attribution_touch_prune", f"attribution touch prune failed: {exc}"
+            )
+        )
     else:
         if touches_deleted:
             notes.append(
-                f"Deleted {touches_deleted} attribution touch(es) past retention."
+                SweepMessage(
+                    "attribution_touch_prune",
+                    f"Deleted {touches_deleted} attribution touch(es) past retention.",
+                )
             )
 
     try:
         hits_deleted = prune_referral_code_hits()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"referral code hit prune failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "referral_code_hit_prune", f"referral code hit prune failed: {exc}"
+            )
+        )
     else:
         if hits_deleted:
-            notes.append(f"Deleted {hits_deleted} referral code hit(s) past retention.")
+            notes.append(
+                SweepMessage(
+                    "referral_code_hit_prune",
+                    f"Deleted {hits_deleted} referral code hit(s) past retention.",
+                )
+            )
 
     try:
         expired_sittings = complete_expired_sittings()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"expired sitting sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "expired_sitting_sweep", f"expired sitting sweep failed: {exc}"
+            )
+        )
     else:
         if expired_sittings.completed:
             notes.append(
-                f"Completed {expired_sittings.completed} sitting(s) whose quiz "
-                "time limit had run out."
+                SweepMessage(
+                    "expired_sitting_sweep",
+                    f"Completed {expired_sittings.completed} sitting(s) whose quiz "
+                    "time limit had run out.",
+                )
             )
         if expired_sittings.failed:
             sweep_failures.append(
-                f"expired sitting sweep could not complete "
-                f"{expired_sittings.failed} sitting(s)"
+                SweepMessage(
+                    "expired_sitting_sweep",
+                    f"expired sitting sweep could not complete "
+                    f"{expired_sittings.failed} sitting(s)",
+                )
             )
 
     try:
         disturbed_sittings = complete_disturbed_sittings()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"disturbed sitting sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "disturbed_sitting_sweep", f"disturbed sitting sweep failed: {exc}"
+            )
+        )
     else:
         if disturbed_sittings.completed:
             notes.append(
-                f"Completed {disturbed_sittings.completed} sitting(s) whose learner "
-                "was away past the presence timeout."
+                SweepMessage(
+                    "disturbed_sitting_sweep",
+                    f"Completed {disturbed_sittings.completed} sitting(s) whose learner "
+                    "was away past the presence timeout.",
+                )
             )
         if disturbed_sittings.failed:
             sweep_failures.append(
-                f"disturbed sitting sweep could not complete "
-                f"{disturbed_sittings.failed} sitting(s)"
+                SweepMessage(
+                    "disturbed_sitting_sweep",
+                    f"disturbed sitting sweep could not complete "
+                    f"{disturbed_sittings.failed} sitting(s)",
+                )
             )
 
     try:
         reminders = send_deadline_reminders()
     except DatabaseError as exc:
         sentry_sdk.capture_exception(exc)
-        sweep_failures.append(f"deadline reminder sweep failed: {exc}")
+        sweep_failures.append(
+            SweepMessage(
+                "deadline_reminder_sweep", f"deadline reminder sweep failed: {exc}"
+            )
+        )
     else:
         if reminders.announced:
-            notes.append(f"Announced {reminders.announced} planned course resume(s).")
+            notes.append(
+                SweepMessage(
+                    "deadline_reminder_sweep",
+                    f"Announced {reminders.announced} planned course resume(s).",
+                )
+            )
         if reminders.enqueued:
-            notes.append(f"Queued {reminders.enqueued} deadline reminder batch(es).")
+            notes.append(
+                SweepMessage(
+                    "deadline_reminder_sweep",
+                    f"Queued {reminders.enqueued} deadline reminder batch(es).",
+                )
+            )
         if reminders.failed:
             sweep_failures.append(
-                f"deadline reminder sweep failed on {reminders.failed} site(s)"
+                SweepMessage(
+                    "deadline_reminder_sweep",
+                    f"deadline reminder sweep failed on {reminders.failed} site(s)",
+                )
             )
 
     return HousekeepingOutcome(

@@ -25,7 +25,7 @@ class Command(BaseCommand):
         outcome = run_housekeeping_sweeps()
 
         for note in outcome.notes:
-            self.stdout.write(note)
+            self.stdout.write(note.text)
 
         # A heartbeat covers only this container's own work. A stalled queue and a
         # worker that died holding a task are both faults elsewhere, so a finding
