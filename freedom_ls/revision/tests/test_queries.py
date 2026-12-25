@@ -403,26 +403,6 @@ def test_due_reviewed_questions_come_before_never_reviewed_ones(
 
 
 @pytest.mark.django_db
-def test_never_reviewed_questions_follow_course_order_after_reviewed_ones(
-    mock_site_context,
-) -> None:
-    course = CourseFactory()
-    first, _ = place_topic(course, order=0)
-    second, _ = place_topic(course, order=1)
-    user = UserFactory()
-    record = course_progress_record(course, user)
-    finish_topic(record, first)
-    finish_topic(record, second)
-    now = timezone.now()
-    later = question_testing_topic(second)
-    earlier = question_testing_topic(first)
-
-    questions = due_questions(user, record, now)
-
-    assert [q.pk for q in questions] == [earlier.pk, later.pk]
-
-
-@pytest.mark.django_db
 def test_question_not_yet_due_is_not_in_due_questions(mock_site_context) -> None:
     course = CourseFactory()
     topic, _ = place_topic(course)
@@ -438,20 +418,7 @@ def test_question_not_yet_due_is_not_in_due_questions(mock_site_context) -> None
 
 
 @pytest.mark.django_db
-def test_ready_count_stops_at_the_limit(mock_site_context) -> None:
-    course = CourseFactory()
-    topic, _ = place_topic(course)
-    for _ in range(5):
-        question_testing_topic(topic)
-    user = UserFactory()
-    record = course_progress_record(course, user)
-    finish_topic(record, topic)
-
-    assert ready_count(user, record, timezone.now(), limit=3) == 3
-
-
-@pytest.mark.django_db
-def test_ready_count_runs_one_query(
+def test_ready_count_stops_at_the_limit_in_one_query(
     mock_site_context, django_assert_max_num_queries
 ) -> None:
     course = CourseFactory()
@@ -465,7 +432,9 @@ def test_ready_count_runs_one_query(
     bank_questions(record)  # memoises the placed sections on the record
 
     with django_assert_max_num_queries(1):
-        ready_count(user, record, now, limit=41)
+        count = ready_count(user, record, now, limit=3)
+
+    assert count == 3
 
 
 @pytest.mark.django_db

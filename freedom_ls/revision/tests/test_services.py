@@ -57,13 +57,18 @@ def banked(mock_site_context: Site) -> tuple[User, CourseProgress, FormQuestion]
 
 
 @pytest.mark.django_db
-def test_first_answer_creates_the_schedule(banked) -> None:
+def test_first_answer_creates_the_schedule_and_writes_no_quiz_attempt(banked) -> None:
     user, record, question = banked
 
     record_answer(user, record, question, _correct_ids(question), NOW)
 
     schedule = RevisionSchedule.objects.get(user=user, question=question)
     assert (schedule.reps, schedule.lapses, schedule.due > NOW) == (1, 0, True)
+    assert (
+        QuestionAnswer.objects.count(),
+        FormProgress.objects.count(),
+        RevisionReview.objects.count(),
+    ) == (0, 0, 1)
 
 
 @pytest.mark.django_db
@@ -118,19 +123,6 @@ def test_editing_an_option_afterwards_leaves_the_stored_marking(banked) -> None:
 
     review.refresh_from_db()
     assert review.was_correct is True
-
-
-@pytest.mark.django_db
-def test_record_answer_writes_no_quiz_attempt(banked) -> None:
-    user, record, question = banked
-
-    record_answer(user, record, question, _correct_ids(question), NOW)
-
-    assert (
-        QuestionAnswer.objects.count(),
-        FormProgress.objects.count(),
-        RevisionReview.objects.count(),
-    ) == (0, 0, 1)
 
 
 @pytest.mark.django_db
@@ -278,7 +270,7 @@ def test_guessed_right_answer_is_due_sooner_than_one_left_alone(
 
 
 @pytest.mark.django_db
-def test_re_rated_schedule_equals_a_first_time_hard(banked) -> None:
+def test_guessing_re_rates_the_schedule_as_a_first_time_hard(banked) -> None:
     user, record, question = banked
     review = record_answer(user, record, question, _correct_ids(question), NOW)
     first_time_hard = scheduler.review(scheduler.new_card(NOW), Rating.Hard, NOW)[0]
@@ -289,6 +281,7 @@ def test_re_rated_schedule_equals_a_first_time_hard(banked) -> None:
     assert _schedule_columns(schedule) == tuple(
         scheduler.columns_from_card(first_time_hard).values()
     )
+    assert (schedule.reps, schedule.lapses) == (1, 0)
 
 
 @pytest.mark.django_db
@@ -327,17 +320,6 @@ def test_guessing_a_review_a_later_one_replaced_is_refused(banked) -> None:
 
     with pytest.raises(GuessRefused):
         mark_guessed(stale)
-
-
-@pytest.mark.django_db
-def test_guessing_leaves_reps_and_lapses_unchanged(banked) -> None:
-    user, record, question = banked
-    review = record_answer(user, record, question, _correct_ids(question), NOW)
-
-    mark_guessed(review)
-
-    schedule = RevisionSchedule.objects.get(user=user, question=question)
-    assert (schedule.reps, schedule.lapses) == (1, 0)
 
 
 def _three_banked_questions() -> tuple[User, CourseProgress, list[FormQuestion]]:
