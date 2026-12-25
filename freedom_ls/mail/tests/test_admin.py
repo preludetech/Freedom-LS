@@ -324,8 +324,9 @@ def test_resend_skips_rows_that_cannot_be_resent_and_says_why(
     [(level, text)] = messages_of(response)
     assert level == messages.WARNING
     assert text.startswith("3 emails ")
-    for row in (sent, sending, scrubbed):
-        assert f"1 {resend_blocker(row)}" in text
+    assert f"1 {resend_blocker(sent)}" in text
+    assert f"1 {resend_blocker(sending)}" in text
+    assert f"1 {resend_blocker(scrubbed)}" in text
 
 
 def test_resend_of_mixed_selection_queues_only_resendable_row(
