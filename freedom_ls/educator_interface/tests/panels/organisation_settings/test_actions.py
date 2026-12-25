@@ -10,6 +10,8 @@ import lxml.html
 import pytest
 from PIL import Image
 
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -19,6 +21,7 @@ from django.test import Client
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.educator_interface.events import ORGANISATION_CHANGED
+from freedom_ls.educator_interface.forms import LOGO_LABELS
 from freedom_ls.educator_interface.panels.organisation_settings.actions import (
     LOGO_FALLBACKS,
 )
@@ -47,6 +50,10 @@ def _edit_url(organisation: Organisation) -> str:
     )
 
 
+def _toast_levels(response: _MonkeyPatchedWSGIResponse) -> list[int]:
+    return [message.level for message in get_messages(response.wsgi_request)]
+
+
 def _entries(organisation: Organisation) -> list[AuditLogEntry]:
     return list(
         AuditLogEntry.unscoped.filter(
@@ -65,7 +72,7 @@ def test_saving_the_bio_stores_it_and_answers_200_with_a_toast(
 
     organisation.refresh_from_db()
     assert response.status_code == 200
-    assert "About saved" in response.content.decode()
+    assert _toast_levels(response) == [messages.SUCCESS]
     assert organisation.bio == "New bio"
 
 
@@ -104,7 +111,8 @@ def test_the_entry_is_shown_on_the_organisation_audit_log(
 
     rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
 
-    assert any("Organisation settings changed" in " ".join(row) for row in rows)
+    (row,) = rows
+    assert str(organisation.name) in " ".join(row)
 
 
 @pytest.mark.django_db
@@ -127,11 +135,9 @@ def test_a_bio_over_500_characters_answers_422_with_the_error_and_keeps_the_bio(
 
     organisation.refresh_from_db()
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (error,) = document.cssselect(
-        "form#organisation-about-form [role=alert]:not([hidden])"
-    )
     assert response.status_code == 422
-    assert "500 characters" in error.text_content()
+    assert document.cssselect("form#organisation-about-form [role=alert]:not([hidden])")
+    assert response.context["form"].has_error("bio", code="max_length")
     assert organisation.bio == "Old bio"
     assert _entries(organisation) == []
 
@@ -227,14 +233,9 @@ def test_the_change_dialog_lists_the_requirements_and_shows_the_example(
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     assert response.status_code == 200
     assert document.cssselect(f"[data-drop-zone] input[type=file][name={field_name}]")
-    (requirements,) = document.cssselect("[data-logo-requirements]")
-    assert [dt.text_content() for dt in requirements.cssselect("dt")][:3] == [
-        "Formats",
-        "Max size",
-        "Min size",
-    ]
+    assert document.cssselect("[data-logo-requirements]")
     (example,) = document.cssselect("[data-logo-example]")
-    assert "Example" in example.text_content()
+    assert response.context["example_is_stored"] is False
     assert any(
         f"example-logos/{field_name}.png" in (img.get("src") or "")
         for img in example.cssselect("img")
@@ -253,7 +254,7 @@ def test_the_change_dialog_shows_the_stored_logo_when_there_is_one(
 
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     (example,) = document.cssselect("[data-logo-example]")
-    assert "Your current logo" in example.text_content()
+    assert response.context["example_is_stored"] is True
     assert stored_url in [img.get("src") for img in example.cssselect("img")]
 
 
@@ -270,7 +271,7 @@ def test_choosing_a_file_stores_it_in_that_logo_field_only(
 
     stored = _stored_organisation(organisation)
     assert response.status_code == 200
-    assert "Logo saved" in response.content.decode()
+    assert _toast_levels(response) == [messages.SUCCESS]
     assert ORGANISATION_CHANGED in response["HX-Trigger"]
     assert "closeModal" in response["HX-Trigger"]
     assert bool(getattr(stored, field_name))
@@ -325,7 +326,8 @@ def test_saving_with_no_file_asks_for_one(staff_client: Client) -> None:
     response = _post_files(staff_client, _change_url(organisation, "logo"), {})
 
     assert response.status_code == 422
-    assert _field_errors(response, "logo") == ["Choose an image."]
+    assert response.context["form"].has_error("logo", code="required")
+    assert len(_field_errors(response, "logo")) == 1
 
 
 @pytest.mark.django_db
@@ -338,7 +340,9 @@ def test_saving_with_no_file_over_a_stored_logo_asks_for_one_and_records_nothing
     response = _post_files(staff_client, _change_url(organisation, "logo"), {})
 
     assert response.status_code == 422
-    assert _field_errors(response, "logo") == ["Choose an image."]
+    form = response.context["form"]
+    assert form.errors["logo"] == [form.fields["logo"].error_messages["required"]]
+    assert len(_field_errors(response, "logo")) == 1
     assert _stored_organisation(organisation).logo.name == old_name
     assert _entries(organisation) == []
 
@@ -355,9 +359,7 @@ def test_a_change_writes_one_entry_naming_the_logo_and_no_file_bytes(
 
     (entry,) = _entries(organisation)
     assert entry.details == {
-        "fields": [
-            {"field": "logo", "label": "Logo for light backgrounds", "change": "set"}
-        ]
+        "fields": [{"field": "logo", "label": LOGO_LABELS["logo"], "change": "set"}]
     }
     assert "mark.png" not in str(entry.details)
 
@@ -373,7 +375,9 @@ def test_the_remove_confirm_names_the_logo(
     response = staff_client.get(_remove_url(organisation, field_name))
 
     assert response.status_code == 200
-    assert "Remove the " in response.content.decode()
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    title = document.get_element_by_id("app-modal-title").text_content()
+    assert LOGO_LABELS[field_name].lower() in title.lower()
     assert _lines_by_testid(response)["logo-fallback"] == [LOGO_FALLBACKS[field_name]]
 
 
@@ -507,7 +511,7 @@ def test_renaming_changes_the_name_keeps_the_slug_and_writes_one_entry(
 
     organisation.refresh_from_db()
     assert response.status_code == 200
-    assert "Name saved" in response.content.decode()
+    assert _toast_levels(response) == [messages.SUCCESS]
     assert ORGANISATION_CHANGED in response.headers.get("HX-Trigger", "")
     assert (organisation.name, organisation.slug) == ("New name", slug)
     (entry,) = _rename_entries(organisation)
@@ -537,7 +541,7 @@ def test_a_name_another_organisation_holds_answers_422_with_a_field_error(
 
     organisation.refresh_from_db()
     assert response.status_code == 422
-    assert "Another organisation already has this name." in response.content.decode()
+    assert response.context["form"].has_error("name", code="unique")
     assert organisation.name == "Mine"
     assert _rename_entries(organisation) == []
 

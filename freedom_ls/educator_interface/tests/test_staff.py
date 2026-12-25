@@ -17,6 +17,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.staff import (
+    ORGANISATION_SCOPE,
     RoleEntry,
     shown_cohort_roles,
     staff_role_entries,
@@ -146,7 +147,7 @@ class TestRoleEntryScope:
     def test_an_organisation_role_reads_whole_organisation(
         self, mock_site_context: Site
     ) -> None:
-        assert _entry("organisation_admin").scope == "Whole organisation"
+        assert _entry("organisation_admin").scope == ORGANISATION_SCOPE
 
     @pytest.mark.parametrize(
         "role",
@@ -163,7 +164,7 @@ class TestRoleEntryScope:
         entry = _entry(role)
 
         assert entry.target == "organisation"
-        assert entry.scope == "Whole organisation"
+        assert entry.scope == ORGANISATION_SCOPE
 
     def test_a_cohort_role_names_every_cohort(self, mock_site_context: Site) -> None:
         cohorts = _cohorts(OrganisationFactory(), "Alpha", "Bravo", "Charlie", "Delta")
@@ -323,16 +324,9 @@ def test_a_member_rows_deactivate_trigger_names_the_member(
         if f"deactivate?user={member.pk}" in trigger_url(button)
     ]
     assert button.get("aria-label") == "Deactivate Thandi Nkosi"
-    assert button.text_content().strip() == "Deactivate staff member"
     # It sits in the last column, which holds the buttons for the whole person.
     cell = button.xpath("ancestor::td")[0]
     assert cell.getnext() is None
-    headers = [th.text_content().strip() for th in document.cssselect("thead th")]
-    assert headers[-3:] == [
-        "Organisation roles",
-        "Cohort roles",
-        "Staff member actions",
-    ]
 
 
 @pytest.mark.django_db
@@ -345,33 +339,33 @@ def test_a_staff_member_with_no_roles_says_so_and_offers_deactivate(
 
     document = _staff_page(staff_client, organisation)
 
-    (cell,) = [
-        cell
-        for cell in document.cssselect("tbody td")
-        if "No roles yet" in cell.text_content()
-    ]
+    # The viewer is a superuser with no row, so the member is the only one.
+    (note,) = document.cssselect("tbody td [data-testid='staff-no-roles']")
+    cell = note.xpath("ancestor::td")[0]
     assert not cell.cssselect("li")
     row = cell.xpath("ancestor::tr")[0]
-    (button,) = [
-        button
+    urls = [
+        trigger_url(button)
         for button in row.cssselect("td:last-child a[aria-haspopup='dialog'][hx-get]")
-        if button.text_content().strip() == "Deactivate staff member"
     ]
-    assert f"deactivate?user={member.pk}" in trigger_url(button)
+    assert any(f"deactivate?user={member.pk}" in url for url in urls)
 
 
 def _card_role_groups(
     document: lxml.html.HtmlElement, user: User
 ) -> list[tuple[str, list[str]]]:
-    """The role groups on a person's card: each group's labelling heading and
-    the text of its entries."""
+    """The role groups on a person's card: the kind of role each group's
+    labelling heading names and the text of its entries."""
     groups = document.xpath(
         "//li[.//div[@data-card-primary-line][contains(., $email)]]//*[@role='group']",
         email=user.email,
     )
     return [
         (
-            document.get_element_by_id(group.get("aria-labelledby")).text_content(),
+            document.get_element_by_id(group.get("aria-labelledby"))
+            .get("id")
+            .removeprefix("staff-card-")
+            .split("-roles-")[0],
             [" ".join(e.text_content().split()) for e in group.cssselect("li")],
         )
         for group in groups
@@ -389,8 +383,8 @@ def test_a_staff_card_groups_roles_under_their_headings(staff_client: Client) ->
     document = _staff_page(staff_client, organisation)
 
     assert _card_role_groups(document, member) == [
-        ("Organisation roles", ["Organisation admin"]),
-        ("Cohort roles", ["Alpha Cohort viewer"]),
+        ("organisation", ["Organisation admin"]),
+        ("cohort", ["Alpha Cohort viewer"]),
     ]
 
 
@@ -405,9 +399,7 @@ def test_a_staff_card_leaves_out_a_role_group_with_nothing_in_it(
 
     document = _staff_page(staff_client, organisation)
 
-    assert _card_role_groups(document, member) == [
-        ("Cohort roles", ["Alpha Cohort viewer"])
-    ]
+    assert _card_role_groups(document, member) == [("cohort", ["Alpha Cohort viewer"])]
 
 
 def _staff_quick_view(
@@ -438,13 +430,14 @@ def test_the_staff_quick_view_says_when_and_by_whom_each_role_was_added(
     response = _staff_quick_view(staff_client, organisation, member)
     table = _staff_page(staff_client, organisation)
 
-    text = " ".join(lxml.html.fromstring(response.content).text_content().split())
-    assert response.status_code == 200
-    assert "Added 3 Nov 2026 by Ada Admin" in text
-    assert (
-        "Added 3 Nov 2026"
-        not in table.cssselect("[data-table-region]")[0].text_content()
+    (role,) = lxml.html.fromstring(response.content).cssselect(
+        "[data-testid='quick-view-role']"
     )
+    text = " ".join(role.text_content().split())
+    assert response.status_code == 200
+    assert "3 Nov 2026" in text
+    assert "Ada Admin" in text
+    assert "3 Nov 2026" not in table.cssselect("[data-table-region]")[0].text_content()
 
 
 @pytest.mark.django_db
@@ -489,26 +482,19 @@ def test_the_staff_quick_view_is_a_404_for_someone_not_on_the_staff(
 
 @pytest.mark.django_db
 class TestMembersEmptyState:
-    def test_an_organisation_with_no_members_says_so(
-        self, staff_client: Client
-    ) -> None:
-        document = _staff_page(staff_client, OrganisationFactory())
-
-        message = document.cssselect("[data-table-region] table tbody td p")[0]
-        assert message.text_content().strip() == (
-            "No staff yet. Add the first staff member to give someone access to this "
-            "organisation."
-        )
-
     def test_the_add_member_action_is_offered_to_an_admin_in_the_header_only(
         self, staff_client: Client
     ) -> None:
         document = _staff_page(staff_client, OrganisationFactory())
 
-        (trigger,) = document.cssselect(
-            "#main-content a[aria-haspopup='dialog'][hx-get*='/staff/__actions/add_staff_member']"
+        assert (
+            len(
+                document.cssselect(
+                    "#main-content a[aria-haspopup='dialog'][hx-get*='/staff/__actions/add_staff_member']"
+                )
+            )
+            == 1
         )
-        assert trigger.text_content().strip() == "Add staff member"
         assert not document.cssselect(
             "[data-table-region] table tbody td a[aria-haspopup='dialog']"
         )
@@ -535,15 +521,7 @@ class TestMembersEmptyState:
             )
         )
 
-        assert "Add staff member" not in response.content.decode()
-
-    def test_a_search_with_no_match_says_nothing_matched(
-        self, staff_client: Client
-    ) -> None:
-        document = _staff_page(staff_client, OrganisationFactory(), "?staff-q=zzz")
-
-        message = document.cssselect("[data-table-region] table tbody td p")[0]
-        assert message.text_content().strip() == "No staff members match these filters."
+        assert "staff/__actions/add_staff_member" not in response.content.decode()
 
     def test_clear_filters_drops_the_search_and_filters(
         self, staff_client: Client
@@ -554,40 +532,18 @@ class TestMembersEmptyState:
             "?staff-q=zzz&staff-role=organisation_admin",
         )
 
-        (link,) = [
-            a
-            for a in document.cssselect("[data-table-region] table tbody td a")
-            if a.text_content().strip() == "Clear filters"
-        ]
+        (link,) = document.cssselect(
+            "[data-table-region] table tbody td a[data-clear-filters]"
+        )
         href = link.get("href")
         assert "staff-q" not in href
-        assert "members-role" not in href
-
-
-@pytest.mark.django_db
-def test_row_action_buttons_are_small_and_sit_in_an_actions_wrapper(
-    staff_client: Client,
-) -> None:
-    """A button in a table cell takes the small size inside the actions
-    wrapper, so two of them never touch."""
-    organisation = OrganisationFactory()
-    other = UserFactory(email="other@example.com")
-    assign_role(UserFactory(superuser=True), other, "organisation_admin", organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    buttons = document.cssselect("td .btn")
-    assert buttons
-    assert all("btn-sm" in button.get("class").split() for button in buttons)
-    assert all(
-        "gap-2" in button.getparent().get("class", "").split() for button in buttons
-    )
+        assert "staff-role" not in href
 
 
 def _row_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
-    """The labels of the row-level triggers for `user`, in page order."""
+    """The actions of the row-level triggers for `user`, in page order."""
     return [
-        button.text_content().strip()
+        trigger_url(button).split("__actions/")[1].split("?")[0]
         for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
         if f"user={user.pk}" in trigger_url(button)
     ]
@@ -602,8 +558,8 @@ def test_edit_roles_is_the_first_row_trigger(staff_client: Client) -> None:
     document = _staff_page(staff_client, organisation)
 
     assert _row_triggers(document, member) == [
-        "Edit roles",
-        "Deactivate staff member",
+        "edit_roles",
+        "deactivate",
     ]
 
 
@@ -624,8 +580,8 @@ def test_an_inactive_staff_members_row_offers_reactivate(staff_client: Client) -
     document = _staff_page(staff_client, organisation)
 
     assert _row_triggers(document, member) == [
-        "Edit roles",
-        "Reactivate staff member",
+        "edit_roles",
+        "reactivate",
     ]
 
 
@@ -642,7 +598,7 @@ def test_a_site_level_admins_row_offers_edit_roles_and_no_state_trigger(
 
     document = _staff_page(staff_client, organisation)
 
-    assert _row_triggers(document, site_admin) == ["Edit roles"]
+    assert _row_triggers(document, site_admin) == ["edit_roles"]
 
 
 def _staff_table(organisation: Organisation, person: User) -> str:
@@ -695,27 +651,3 @@ def test_more_staff_rows_with_pictures_cost_no_more_queries(
     )
 
     assert len(profile_picture_sources(content)) >= 5
-
-
-@pytest.mark.django_db
-def test_the_staff_name_width_cap_follows_the_container_not_the_viewport(
-    staff_client: Client,
-) -> None:
-    """A staff name was cut to the table column's width on a card at tablet widths.
-
-    The table switches to cards on the container's width, so the cap that keeps
-    the name column narrow must apply on that same container width and never on
-    the viewport's `md` breakpoint.
-    """
-    organisation = OrganisationFactory()
-    member = UserFactory(first_name="Colin", last_name="Cohortadmin")
-    assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
-
-    document = _staff_page(staff_client, organisation)
-
-    capped = document.xpath("//*[contains(@class, 'max-w-64')]")
-    assert capped
-    for element in capped:
-        classes = element.get("class").split()
-        assert "md:max-w-64" not in classes
-        assert "@min-[58rem]:max-w-64" in classes

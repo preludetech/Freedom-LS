@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import lxml.html
 import pytest
+import time_machine
 
 from django.test import Client
 from django.urls import reverse
@@ -15,11 +18,16 @@ from freedom_ls.educator_interface.tests.helpers import (
     _staff_document,
     _staff_member_row,
 )
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.factories import (
+    CohortFactory,
+    StaffMemberFactory,
+)
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
-def _staff_quick_view_text(client: Client, organisation, email: str) -> str:
+def _staff_quick_view(
+    client: Client, organisation, email: str
+) -> lxml.html.HtmlElement:
     user = User.objects.get(email=email)
     response = client.get(
         reverse(
@@ -32,8 +40,11 @@ def _staff_quick_view_text(client: Client, organisation, email: str) -> str:
         HTTP_HX_REQUEST="true",
     )
     assert response.status_code == 200
-    body = lxml.html.fromstring(response.content.decode())
-    return " ".join(body.text_content().split())
+    return lxml.html.fromstring(response.content.decode())
+
+
+GRANTOR = "[data-testid='quick-view-role-grantor']"
+NO_ROLES = "[data-testid='quick-view-no-roles']"
 
 
 @pytest.mark.django_db
@@ -49,32 +60,32 @@ def test_a_role_names_who_added_it(role_holder_client):
     client = role_holder_client(organisation, "organisation_admin")
 
     row = _staff_member_row(_staff_document(client, organisation), "added@example.com")
-    quick_view = _staff_quick_view_text(client, organisation, "added@example.com")
+    quick_view = _staff_quick_view(client, organisation, "added@example.com")
 
-    assert "by Grace Hopper" not in row.text_content()
-    assert "by Grace Hopper" in quick_view
+    (grantor_note,) = quick_view.cssselect(GRANTOR)
+    assert "Grace Hopper" not in row.text_content()
+    assert "Grace Hopper" in grantor_note.text_content()
 
 
 @pytest.mark.django_db
-def test_a_role_with_no_recorded_grantor_reads_added_without_a_by_clause(
-    role_holder_client,
-):
+def test_a_role_with_no_recorded_grantor_names_nobody(role_holder_client):
     organisation = OrganisationFactory()
     grantor = UserFactory(superuser=True)
-    _hold(
-        UserFactory(email="orphan@example.com"),
-        "organisation_admin",
-        organisation,
-        grantor,
-    )
+    with time_machine.travel(datetime(2026, 11, 3, 7, 37, tzinfo=UTC), tick=False):
+        _hold(
+            UserFactory(email="orphan@example.com"),
+            "organisation_admin",
+            organisation,
+            grantor,
+        )
     grantor.delete()
     client = role_holder_client(organisation, "organisation_admin")
 
-    text = _staff_quick_view_text(client, organisation, "orphan@example.com")
+    quick_view = _staff_quick_view(client, organisation, "orphan@example.com")
 
-    assert "Added" in text
-    assert " by " not in text
-    assert "Not recorded" not in text
+    (role,) = quick_view.cssselect("[data-testid='quick-view-role']")
+    assert "3 Nov 2026" in role.text_content()
+    assert quick_view.cssselect(GRANTOR) == []
 
 
 @pytest.fixture
@@ -132,7 +143,20 @@ def test_a_cohort_holding_two_roles_is_listed_once(many_roles_quick_view):
 
 
 @pytest.mark.django_db
-def test_the_quick_view_of_a_role_holder_does_not_say_no_roles_yet(
-    many_roles_quick_view,
+def test_the_quick_view_of_a_role_holder_has_no_empty_note(many_roles_quick_view):
+    assert many_roles_quick_view.cssselect(NO_ROLES) == []
+
+
+@pytest.mark.django_db
+def test_the_quick_view_of_a_staff_member_with_no_role_has_an_empty_note(
+    role_holder_client,
 ):
-    assert "No roles yet" not in many_roles_quick_view.text_content()
+    organisation = OrganisationFactory()
+    StaffMemberFactory(
+        organisation=organisation, user=UserFactory(email="none@example.com")
+    )
+    client = role_holder_client(organisation, "organisation_admin")
+
+    quick_view = _staff_quick_view(client, organisation, "none@example.com")
+
+    assert quick_view.cssselect(NO_ROLES)

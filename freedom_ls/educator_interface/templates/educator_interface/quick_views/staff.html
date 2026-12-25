@@ -10,17 +10,17 @@ Context: organisation_roles (RoleEntry list), cohort_roles (ShownCohortRole list
             {% for entry in organisation_roles %}
                 <li data-testid="quick-view-role">
                     <span class="block font-medium">{{ entry.display_name }}</span>
-                    <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} by {{ entry.assigned_by.display_name }}{% endif %}</span>
+                    <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} <span data-testid="quick-view-role-grantor">by {{ entry.assigned_by.display_name }}</span>{% endif %}</span>
                 </li>
             {% endfor %}
             {% for entry in cohort_roles %}
                 <li data-testid="quick-view-role">
                     <span class="block font-medium">{{ entry.label }}</span>
-                    <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} by {{ entry.assigned_by.display_name }}{% endif %}</span>
+                    <span class="block text-sm text-muted">Added <c-date :value="entry.assigned_at" />{% if entry.assigned_by %} <span data-testid="quick-view-role-grantor">by {{ entry.assigned_by.display_name }}</span>{% endif %}</span>
                 </li>
             {% empty %}
                 {% if not organisation_roles %}
-                    <li>No roles yet</li>
+                    <li data-testid="quick-view-no-roles">No roles yet</li>
                 {% endif %}
             {% endfor %}
         </ul>

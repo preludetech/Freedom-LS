@@ -98,7 +98,7 @@ names_form to edit_roles.html's context.
             </noscript>
             {% endif %}
             {% if not needs_term and not results %}
-            <p class="text-muted">No one matches '{{ term }}'.{% if not searches_pickable_only %} Type their full email to add someone else.{% endif %}</p>
+            <p class="text-muted">No one matches '{{ term }}'.{% if not searches_pickable_only %} <span data-testid="staff-search-add-by-email">Type their full email to add someone else.</span>{% endif %}</p>
             {% endif %}
         </div>
         {% endpartialdef %}

@@ -26,7 +26,7 @@ deactivated.
     <ul>{% for line in deactivated %}<li>{{ line }}</li>{% endfor %}</ul>
 </div>
 {% if leaves_no_organisation_admin %}
-<c-panel-callout tone="warning">{% if is_self %}You're{% else %}{{ person.display_name }} is{% endif %} the only organisation admin. After this, nobody in the organisation can administer it until you add one.</c-panel-callout>
+<c-panel-callout tone="warning" data-testid="role-review-only-admin">{% if is_self %}You're{% else %}{{ person.display_name }} is{% endif %} the only organisation admin. After this, nobody in the organisation can administer it until you add one.</c-panel-callout>
 {% endif %}
 {% include "panel_framework/partials/reason_field.html" %}
 {% endif %}

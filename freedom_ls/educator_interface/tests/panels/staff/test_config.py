@@ -90,10 +90,12 @@ def test_the_sidebar_of_a_staff_viewer_lists_staff_alone(role_holder_client):
     document = _staff_document(client, organisation)
 
     (nav,) = document.cssselect("#sidebar-nav")
-    assert [a.text_content().strip() for a in nav.cssselect("a")] == ["Staff"]
+    assert [a.get("href") for a in nav.cssselect("a")] == [
+        _interface_url(organisation.slug, "staff")
+    ]
 
 
-ONLY_STAFF_MEMBER_LINE = "You're the only staff member here."
+ONLY_STAFF_MEMBER_NOTE = "[data-testid='staff-only-member']"
 
 
 @pytest.mark.django_db
@@ -101,9 +103,9 @@ def test_a_lone_organisation_admin_is_told_they_are_the_only_member(role_holder_
     organisation = OrganisationFactory()
     client = role_holder_client(organisation, "organisation_admin")
 
-    text = _staff_document(client, organisation).text_content()
+    document = _staff_document(client, organisation)
 
-    assert ONLY_STAFF_MEMBER_LINE in text
+    assert document.cssselect(ONLY_STAFF_MEMBER_NOTE)
 
 
 @pytest.mark.django_db
@@ -112,9 +114,9 @@ def test_the_only_member_line_goes_once_a_second_member_exists(role_holder_clien
     client = role_holder_client(organisation, "organisation_admin")
     _hold(UserFactory(), "organisation_admin", organisation)
 
-    text = _staff_document(client, organisation).text_content()
+    document = _staff_document(client, organisation)
 
-    assert ONLY_STAFF_MEMBER_LINE not in text
+    assert not document.cssselect(ONLY_STAFF_MEMBER_NOTE)
 
 
 @pytest.mark.django_db

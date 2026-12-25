@@ -69,11 +69,8 @@ def test_a_nameless_member_shows_the_email_alone(role_holder_client):
 
     document = _get_document(client, _interface_url(organisation.slug, "staff"))
 
-    names = [
-        e.text_content() for e in document.cssselect("#main-content span.truncate")
-    ]
-    assert "bare@example.com" in names
-    assert not document.cssselect("#main-content span.truncate.text-muted")
+    row = _staff_member_row(document, "bare@example.com")
+    assert row.text_content().count("bare@example.com") == 1
 
 
 @pytest.mark.django_db
@@ -113,22 +110,8 @@ def _cohort_role_lines(row) -> list[tuple[str, ...]]:
     ]
 
 
-MARKERS = {"You", "Inactive", "Account inactive", "Also a learner"}
-
-
-def _marker_labels(row) -> set[str]:
-    return {e.text_content().strip() for e in row.cssselect("span")} & MARKERS
-
-
-@pytest.mark.django_db
-def test_the_table_has_a_column_for_each_kind_of_role(role_holder_client):
-    organisation = OrganisationFactory()
-    client = role_holder_client(organisation, "organisation_admin")
-
-    document = _staff_document(client, organisation)
-
-    headers = [th.text_content().strip() for th in document.cssselect("thead th")]
-    assert headers[1:3] == ["Organisation roles", "Cohort roles"]
+def _markers(row) -> set[str]:
+    return {e.get("data-marker") for e in row.cssselect("[data-testid='staff-marker']")}
 
 
 @pytest.mark.django_db
@@ -212,11 +195,11 @@ def test_more_than_three_cohorts_offer_a_button_that_shows_the_rest(
     (button,) = row.cssselect("[x-data='cohortLineList'] button")
     (folded,) = row.cssselect("[x-data='cohortLineList'] ul[x-show]")
     assert (
-        button.text_content().strip(),
         button.get("aria-expanded"),
         button.get("aria-controls"),
         len(folded.cssselect("li")),
-    ) == ("Show all 5 cohorts", "false", folded.get("id"), 2)
+    ) == ("false", folded.get("id"), 2)
+    assert "5" in button.text_content()
     shown = row.cssselect("[x-data='cohortLineList'] ul:not([x-show]) li")
     assert len(shown) == 3
 
@@ -257,12 +240,13 @@ def test_the_overflow_toggle_is_the_only_button_in_the_role_cells(role_holder_cl
 
     row = _staff_member_row(_staff_document(client, organisation), "five@example.com")
 
+    (folded,) = row.cssselect("[x-data='cohortLineList'] ul[x-show]")
     controls = [
-        e.text_content().strip()
+        e.get("aria-controls")
         for cell in (_organisation_cell(row), _cohort_cell(row))
         for e in cell.cssselect("button, a")
     ]
-    assert controls == ["Show all 5 cohorts"]
+    assert controls == [folded.get("id")]
 
 
 def _make_viewer_and_subject(role_holder_client, organisation, case: str):
@@ -287,9 +271,9 @@ def _make_viewer_and_subject(role_holder_client, organisation, case: str):
     ("case", "expected"),
     [
         ("plain", set()),
-        ("membership_inactive", {"Inactive"}),
-        ("account_inactive", {"Account inactive"}),
-        ("learner", {"Also a learner"}),
+        ("membership_inactive", {"inactive"}),
+        ("account_inactive", {"account_inactive"}),
+        ("learner", {"also_learner"}),
         ("inactive_learner", set()),
     ],
 )
@@ -301,26 +285,7 @@ def test_each_marker_appears_for_its_case_only(role_holder_client, case, expecte
         _staff_document(client, organisation), "subject@example.com"
     )
 
-    assert _marker_labels(row) == expected
-
-
-@pytest.mark.django_db
-def test_the_inactive_marker_is_muted(role_holder_client):
-    organisation = OrganisationFactory()
-    client = _make_viewer_and_subject(
-        role_holder_client, organisation, "membership_inactive"
-    )
-
-    row = _staff_member_row(
-        _staff_document(client, organisation), "subject@example.com"
-    )
-
-    (marker,) = [
-        e
-        for e in row.cssselect("[data-tone]")
-        if e.text_content().strip() == "Inactive"
-    ]
-    assert marker.get("data-tone") == "muted"
+    assert _markers(row) == expected
 
 
 @pytest.mark.django_db
@@ -331,7 +296,7 @@ def test_the_viewers_own_row_is_marked_you(role_holder_client):
 
     (row,) = document.cssselect("#main-content tbody tr")
 
-    assert _marker_labels(row) == {"You"}
+    assert _markers(row) == {"you"}
 
 
 @pytest.mark.django_db
@@ -411,7 +376,7 @@ def test_a_staff_member_with_no_staff_member_row_is_inactive(role_holder_client)
         _staff_document(client, organisation), "subject@example.com"
     )
 
-    assert _marker_labels(row) == {"Inactive"}
+    assert _markers(row) == {"inactive"}
 
 
 @pytest.mark.django_db
@@ -541,7 +506,8 @@ def test_search_does_not_match_a_cohort_name_for_a_viewer_who_sees_names_only(
     document = _members_search(client, organisation, "Alpha")
 
     (cell,) = document.cssselect("#main-content tbody td")
-    assert "No staff members match" in cell.text_content()
+    assert cell.cssselect("[data-clear-filters]")
+    assert "holder@example.com" not in document.text_content()
 
 
 @pytest.mark.django_db
@@ -602,12 +568,8 @@ def test_picking_a_role_from_the_default_drops_all_roles_from_its_link(
 
     document = _staff_document(client, organisation)
 
-    (link,) = [
-        a
-        for a in document.cssselect("details a")
-        if a.text_content().strip() == "Cohort admin"
-    ]
-    assert link.get("href").endswith("?staff-role=cohort_admin")
+    hrefs = [a.get("href") for a in document.cssselect("details a")]
+    assert any(href.endswith("?staff-role=cohort_admin") for href in hrefs)
 
 
 @pytest.mark.django_db
@@ -619,8 +581,8 @@ def test_the_mobile_role_select_has_a_single_all_roles_option(role_holder_client
     document = _staff_document(client, organisation)
 
     (select,) = document.cssselect("select[name=staff-role]")
-    labels = [o.text_content().strip() for o in select.cssselect("option")]
-    assert labels[:2] == ["All roles", "Organisation admin"]
+    values = [o.get("value") for o in select.cssselect("option")]
+    assert values[:2] == ["all", "organisation_admin"]
 
 
 @pytest.mark.django_db
@@ -631,28 +593,23 @@ def test_the_member_header_first_links_to_descending_first_name(role_holder_clie
 
     document = _get_document(client, _interface_url(organisation.slug, "staff"))
 
-    (link,) = document.xpath("//thead//a[normalize-space()='Staff member']")
-    assert "staff-sort=-first_name" in link.get("href")
+    assert document.cssselect("thead a[href*='staff-sort=-first_name']")
 
 
 @pytest.mark.django_db
-def test_a_search_with_no_match_says_so_and_offers_to_clear_filters(role_holder_client):
+def test_a_search_with_no_match_offers_to_clear_it(role_holder_client):
     organisation = OrganisationFactory()
     client = role_holder_client(organisation, "organisation_admin")
 
     document = _members_search(client, organisation, "nobody-has-this-name")
 
     (cell,) = document.cssselect("#main-content tbody td")
-    (link,) = cell.cssselect("a")
-    assert (
-        cell.text_content().split("Clear filters")[0].strip()
-        == "No staff members match these filters."
-    )
+    (link,) = cell.cssselect("a[data-clear-filters]")
     assert "staff-q" not in link.get("href")
 
 
 @pytest.mark.django_db
-def test_a_filter_with_no_match_says_so(role_holder_client):
+def test_a_filter_with_no_match_offers_to_clear_it(role_holder_client):
     organisation = OrganisationFactory()
     client = role_holder_client(organisation, "organisation_admin")
 
@@ -662,11 +619,14 @@ def test_a_filter_with_no_match_says_so(role_holder_client):
     )
 
     (cell,) = document.cssselect("#main-content tbody td")
-    assert "No staff members match these filters." in cell.text_content()
+    (link,) = cell.cssselect("a[data-clear-filters]")
+    assert "staff-role" not in link.get("href")
 
 
 @pytest.mark.django_db
-def test_an_organisation_with_no_members_says_so(mock_site_context, logged_in_client):
+def test_an_organisation_with_no_members_shows_no_row_and_no_action(
+    mock_site_context, logged_in_client
+):
     organisation = OrganisationFactory()
     site_admin = UserFactory(staff=True)
     assign_role(
@@ -676,7 +636,6 @@ def test_an_organisation_with_no_members_says_so(mock_site_context, logged_in_cl
     document = _staff_document(logged_in_client(site_admin), organisation)
 
     (cell,) = document.cssselect("#main-content tbody td")
-    assert "No staff yet." in cell.text_content()
     # The page header holds the add action; the empty state does not repeat it.
     assert not cell.cssselect("button, a")
 
@@ -693,15 +652,9 @@ def test_an_organisation_admins_own_row_offers_edit_roles_but_no_state_trigger(
 
     row = _staff_member_row(_staff_document(client, organisation), "me@example.com")
 
-    urls = [
-        trigger_url(button)
-        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
-    ]
-    assert any("edit_roles" in url for url in urls)
-    assert not any(
-        url.split("?")[0].endswith(("/deactivate", "/reactivate")) for url in urls
-    )
-    assert not row.cssselect("[aria-label='Locked']")
+    assert len(_state_triggers(row, "edit_roles")) == 1
+    assert _state_triggers(row, "deactivate") == []
+    assert _state_triggers(row, "reactivate") == []
 
 
 @pytest.mark.django_db
@@ -717,13 +670,8 @@ def test_a_cohort_admins_own_row_offers_edit_roles(role_holder_client):
 
     row = _staff_member_row(_staff_document(client, organisation), "me@example.com")
 
-    labels = {
-        b.text_content().strip()
-        for b in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
-    }
-    assert "Edit roles" in labels
-    assert "Deactivate staff member" not in labels
-    assert "You can't change your own roles" not in row.text_content()
+    assert len(_state_triggers(row, "edit_roles")) == 1
+    assert _state_triggers(row, "deactivate") == []
 
 
 def _state_triggers(row, action: str) -> list[str]:

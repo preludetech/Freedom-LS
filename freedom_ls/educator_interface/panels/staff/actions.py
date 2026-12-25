@@ -21,6 +21,7 @@ from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import (
@@ -115,6 +116,8 @@ from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 __all__ = [
+    "CHOOSE_ROLE_MESSAGE",
+    "NAME_TOO_LONG_MESSAGE",
     "NOTHING_CHANGED_MESSAGE",
     "OTHER_SITE_MESSAGE",
     "OUTSIDE_CHANGEABLE_MESSAGE",
@@ -272,7 +275,9 @@ REFUSAL_MESSAGES: dict[RefusalReason, str] = {
     ),
 }
 
+CHOOSE_ROLE_MESSAGE = "Choose a role on {cohort}."
 LOST_STAFF_ACCESS_MESSAGE = "You no longer have staff access."
+NAME_TOO_LONG_MESSAGE = "A name can be at most {length} characters."
 NOTHING_CHANGED_MESSAGE = "Nothing has changed."
 OUTSIDE_CHANGEABLE_MESSAGE = "One of the roles you chose is not yours to change."
 
@@ -952,7 +957,7 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
     def _other_site_response(self, ctx: PanelContext, email: str) -> HttpResponse:
         form = StaffEmailForm({"email": email})
         form.is_valid()
-        form.add_error("email", OTHER_SITE_MESSAGE)
+        form.add_error("email", ValidationError(OTHER_SITE_MESSAGE, code="other_site"))
         return self._email_step(ctx, form, status=422)
 
     def _match(self, ctx: PanelContext, email: str) -> User | HttpResponse | None:
@@ -1019,7 +1024,7 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
         self, ctx: PanelContext, user: User, changeable: Changeable
     ) -> str:
         if user._state.adding and not StaffNamesForm(ctx.request.POST).is_valid():
-            return f"A name can be at most {STAFF_NAME_MAX_LENGTH} characters."
+            return NAME_TOO_LONG_MESSAGE.format(length=STAFF_NAME_MAX_LENGTH)
         return ""
 
     def _has_staff_row(self, ctx: PanelContext, user: User) -> bool:
@@ -1135,7 +1140,7 @@ class AddStaffMemberToCohortAction(CohortLimitedRolesMixin, AddStaffMemberAction
     ) -> str:
         cohort = cast(Cohort, ctx.instance)
         if ctx.request.POST.get(f"cohort_role_{cohort.pk}") not in COHORT_ROLES:
-            return f"Choose a role on {_cohort_label(cohort)}."
+            return CHOOSE_ROLE_MESSAGE.format(cohort=_cohort_label(cohort))
         return super()._input_error(ctx, user, changeable)
 
     def _cohort_rows(

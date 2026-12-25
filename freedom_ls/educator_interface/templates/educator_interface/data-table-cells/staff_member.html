@@ -17,10 +17,10 @@ the table wider than its card at 1280px.
 <c-panel-person-link :user="object" :picture_url="object.profile_picture_url" quick_view_url="{% if shows_roles %}{{ staff_url }}/{{ object.pk }}/__quick-view{% endif %}" class="min-w-0 [td_&]:min-w-0! @min-[58rem]:max-w-64">
     {% if object.pk == viewer.pk or object.is_inactive or not object.is_active or object.learner_rows %}
         <c-slot name="badges">
-            {% if object.pk == viewer.pk %}<c-panel-status-badge tone="info" label="You" />{% endif %}
-            {% if object.is_inactive %}<c-panel-status-badge tone="muted" label="Inactive" />{% endif %}
-            {% if not object.is_active %}<c-panel-status-badge tone="muted" label="Account inactive" />{% endif %}
-            {% if object.learner_rows %}<c-panel-status-badge tone="muted" label="Also a learner" />{% endif %}
+            {% if object.pk == viewer.pk %}<c-panel-status-badge tone="info" label="You" data-testid="staff-marker" data-marker="you" />{% endif %}
+            {% if object.is_inactive %}<c-panel-status-badge tone="muted" label="Inactive" data-testid="staff-marker" data-marker="inactive" />{% endif %}
+            {% if not object.is_active %}<c-panel-status-badge tone="muted" label="Account inactive" data-testid="staff-marker" data-marker="account_inactive" />{% endif %}
+            {% if object.learner_rows %}<c-panel-status-badge tone="muted" label="Also a learner" data-testid="staff-marker" data-marker="also_learner" />{% endif %}
         </c-slot>
     {% endif %}
 </c-panel-person-link>

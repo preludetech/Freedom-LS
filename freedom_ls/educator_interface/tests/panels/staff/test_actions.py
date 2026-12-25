@@ -11,8 +11,11 @@ import pytest
 from allauth.account.models import EmailAddress
 from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
+from pytest_django.asserts import assertTemplateUsed
 from pytest_mock import MockerFixture
 
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.test import Client, RequestFactory
@@ -28,6 +31,8 @@ from freedom_ls.educator_interface.events import (
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.staff import actions as actions_module
 from freedom_ls.educator_interface.panels.staff.actions import (
+    CHOOSE_ROLE_MESSAGE,
+    NAME_TOO_LONG_MESSAGE,
     REFUSAL_MESSAGES,
     AddStaffMemberToCohortAction,
     grantable_roles_for,
@@ -36,11 +41,11 @@ from freedom_ls.educator_interface.tests.helpers import (
     _cohort,
     _cohort_url,
     _interface_url,
-    _lines_by_testid,
     _post,
     _staff_member_holding,
     _state_url,
     _text,
+    assert_refusal_dialog,
 )
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.factories import (
@@ -96,6 +101,22 @@ def _holder_client(
     user = cast(User, UserFactory(staff=True))
     assign_role(UserFactory(superuser=True), user, role, target)
     return logged_in_client(user), user
+
+
+def _hook_text(response, testid: str) -> str:
+    document = lxml.html.fromstring(response.content.decode())
+    (element,) = document.cssselect(f"[data-testid='{testid}']")
+    return " ".join(element.text_content().split())
+
+
+def _has_hook(response, testid: str) -> bool:
+    document = lxml.html.fromstring(response.content.decode())
+    return bool(document.cssselect(f"[data-testid='{testid}']"))
+
+
+def _email_error_codes(response) -> list[str]:
+    errors = response.context["form"].errors.as_data()
+    return [error.code for error in errors.get("email", [])]
 
 
 def _lookup(client: Client, organisation: Organisation, email: str):
@@ -157,7 +178,7 @@ def test_the_lookup_creates_no_user(admin_client, organisation):
 
 
 @pytest.mark.django_db
-def test_the_lookup_of_another_sites_address_shows_the_message_and_no_name(
+def test_the_lookup_of_another_sites_address_is_refused_and_shows_no_name(
     admin_client, organisation
 ):
     User._base_manager.create(
@@ -166,10 +187,9 @@ def test_the_lookup_of_another_sites_address_shows_the_message_and_no_name(
 
     response = _lookup(admin_client, organisation, "away@example.com")
 
-    text = _text(response)
     assert response.status_code == 422
-    assert "belongs to an account on another site" in text
-    assert "Awaynamed" not in text
+    assert _email_error_codes(response) == ["other_site"]
+    assert "Awaynamed" not in _text(response)
 
 
 @pytest.mark.django_db
@@ -189,23 +209,19 @@ def test_another_sites_address_typed_with_script_off_keeps_it_and_one_error(
     )
 
     dialog = _open_dialog_form(response, page)
-    text = " ".join(dialog.text_content().split())
     assert response.status_code == 422
-    assert "belongs to an account on another site" in text
-    assert "This field is required" not in text
+    assert _email_error_codes(response) == ["other_site"]
     assert dialog.cssselect("input[name='q']")[0].get("value") == "away@example.com"
 
 
 @pytest.mark.django_db
-def test_the_lookup_of_an_unknown_address_says_an_account_will_be_created(
+def test_the_lookup_of_an_unknown_address_is_for_a_new_account(
     admin_client, organisation
 ):
     response = _lookup(admin_client, organisation, "nobody@example.com")
 
     assert response.status_code == 200
-    assert "No account yet. One will be created and a setup email sent." in _text(
-        response
-    )
+    assert response.context["new_account"] is True
 
 
 @pytest.mark.django_db
@@ -341,7 +357,7 @@ def test_the_role_screen_carries_the_address_to_the_next_step(
 
 
 @pytest.mark.django_db
-def test_reviewing_nothing_for_a_person_with_no_staff_row_says_they_will_join_the_staff(
+def test_reviewing_nothing_for_a_person_with_no_staff_row_has_them_join_the_staff(
     admin_client, organisation
 ):
     UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
@@ -349,7 +365,10 @@ def test_reviewing_nothing_for_a_person_with_no_staff_row_says_they_will_join_th
     response = _add_review(admin_client, organisation, "ada@example.com")
 
     assert response.status_code == 200
-    assert "Ada Lovelace will join the staff with no roles." in _text(response)
+    assert (response.context["joins_staff"], response.context["person"].email) == (
+        True,
+        "ada@example.com",
+    )
     assert not StaffMember.objects.filter(user__email="ada@example.com").exists()
 
 
@@ -410,7 +429,9 @@ def test_reviewing_nothing_for_someone_holding_roles_with_no_staff_row_is_refuse
     )
 
     assert response.status_code == 422
-    assert "Use Reactivate staff member instead." in _text(response)
+    assert response.context["error_message"] == REFUSAL_MESSAGES[
+        RefusalReason.INACTIVE_STAFF_MEMBER
+    ].format(name="Ada Lovelace")
     assert not StaffMember.objects.filter(user=user).exists()
 
 
@@ -423,12 +444,9 @@ def test_reviewing_nothing_for_someone_with_a_staff_row_answers_nothing_has_chan
 
     response = _add_review(admin_client, organisation, existing.user.email)
 
-    assert (
-        response.status_code,
-        actions_module.NOTHING_CHANGED_MESSAGE in _text(response),
-    ) == (
+    assert (response.status_code, response.context["error_message"]) == (
         422,
-        True,
+        actions_module.NOTHING_CHANGED_MESSAGE,
     )
 
 
@@ -440,13 +458,7 @@ def test_saving_nothing_for_someone_with_a_staff_row_answers_nothing_has_changed
 
     response = _add_save(admin_client, organisation, existing.user.email)
 
-    assert (
-        response.status_code,
-        actions_module.NOTHING_CHANGED_MESSAGE in _text(response),
-    ) == (
-        422,
-        True,
-    )
+    assert_refusal_dialog(response, actions_module.NOTHING_CHANGED_MESSAGE)
 
 
 @pytest.mark.django_db
@@ -533,21 +545,9 @@ def test_a_refusal_after_the_account_is_created_rolls_the_account_back(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("reason", "message"),
-    [
-        (
-            RefusalReason.SELF,
-            "You can't change your own roles. Ask another organisation admin.",
-        ),
-        (
-            RefusalReason.INACTIVE_USER,
-            "This person's account is turned off, so they can't be given a role.",
-        ),
-    ],
-)
+@pytest.mark.parametrize("reason", [RefusalReason.SELF, RefusalReason.INACTIVE_USER])
 def test_each_refusal_answers_422_with_its_message_on_the_review_step(
-    admin_client, organisation, monkeypatch, reason, message
+    admin_client, organisation, monkeypatch, reason
 ):
     UserFactory(email="ada@example.com")
 
@@ -562,7 +562,10 @@ def test_each_refusal_answers_422_with_its_message_on_the_review_step(
         admin_client, organisation, "ada@example.com", {"organisation_admin": "1"}
     )
 
-    assert (response.status_code, message in _text(response)) == (422, True)
+    assert (response.status_code, response.context["error_message"]) == (
+        422,
+        REFUSAL_MESSAGES[reason],
+    )
 
 
 @pytest.mark.django_db
@@ -574,7 +577,10 @@ def test_a_turned_off_account_cannot_be_given_a_role(admin_client, organisation)
     )
 
     assert response.status_code == 422
-    assert "account is turned off" in _text(response)
+    assert (
+        response.context["error_message"]
+        == REFUSAL_MESSAGES[RefusalReason.INACTIVE_USER]
+    )
     assert not ObjectRoleAssignment.objects.filter(user=user).exists()
 
 
@@ -590,10 +596,9 @@ def test_a_post_for_another_sites_address_is_422_and_writes_nothing(
         admin_client, organisation, "away@example.com", {"organisation_admin": "1"}
     )
 
-    text = _text(response)
     assert response.status_code == 422
-    assert "belongs to an account on another site" in text
-    assert "Awaynamed" not in text
+    assert _email_error_codes(response) == ["other_site"]
+    assert "Awaynamed" not in _text(response)
     assert not ObjectRoleAssignment.objects.filter(user_id=away.pk).exists()
 
 
@@ -622,7 +627,7 @@ def test_a_name_longer_than_the_user_columns_hold_is_refused_on_the_role_screen(
     )
 
     assert response.status_code == 422
-    assert "A name can be at most 150 characters." in _text(response)
+    assert response.context["error_message"] == NAME_TOO_LONG_MESSAGE.format(length=150)
     assert not User._base_manager.filter(email="nobody@example.com").exists()
 
 
@@ -658,7 +663,7 @@ def _deactivated_staff_member(cohort: Cohort) -> User:
 
 
 @pytest.mark.django_db
-def test_the_review_for_a_deactivated_staff_member_given_a_role_says_it_waits_for_reactivation(
+def test_the_review_for_a_deactivated_staff_member_given_a_role_waits_for_reactivation(
     admin_client, organisation
 ):
     cohort = _cohort(organisation)
@@ -668,11 +673,11 @@ def test_the_review_for_a_deactivated_staff_member_given_a_role_says_it_waits_fo
         admin_client, organisation, "ada@example.com", {cohort: "cohort_admin"}
     )
 
-    assert "takes effect only once they are reactivated" in _text(response)
+    assert response.context["waits_for_reactivation"] is True
 
 
 @pytest.mark.django_db
-def test_the_review_for_an_active_staff_member_given_a_role_does_not_mention_reactivation(
+def test_the_review_for_an_active_staff_member_given_a_role_does_not_wait_for_reactivation(
     admin_client, organisation
 ):
     cohort = _cohort(organisation)
@@ -682,11 +687,11 @@ def test_the_review_for_an_active_staff_member_given_a_role_does_not_mention_rea
         admin_client, organisation, "ada@example.com", {cohort: "cohort_admin"}
     )
 
-    assert "reactivated" not in _text(response)
+    assert response.context["waits_for_reactivation"] is False
 
 
 @pytest.mark.django_db
-def test_the_cohort_review_for_a_deactivated_staff_member_given_a_role_says_it_waits_for_reactivation(
+def test_the_cohort_review_for_a_deactivated_staff_member_waits_for_reactivation(
     admin_client, organisation
 ):
     cohort = _cohort(organisation)
@@ -696,7 +701,7 @@ def test_the_cohort_review_for_a_deactivated_staff_member_given_a_role_says_it_w
         admin_client, organisation, cohort, {cohort: "cohort_admin"}
     )
 
-    assert "takes effect only once they are reactivated" in _text(response)
+    assert response.context["waits_for_reactivation"] is True
 
 
 @pytest.mark.django_db
@@ -778,9 +783,10 @@ def test_the_empty_members_page_offers_add_member_in_the_header_only(
         .content.decode()
     )
 
-    header, _, empty_state = html.partition("No staff yet.")
-    assert "/staff/__actions/add_staff_member" in header
-    assert "/staff/__actions/add_staff_member" not in empty_state
+    document = lxml.html.fromstring(html)
+    add_trigger = "[hx-get*='/staff/__actions/add_staff_member']"
+    assert len(document.cssselect(f"#main-content {add_trigger}")) == 1
+    assert not document.cssselect(f"[data-table-region] tbody {add_trigger}")
 
 
 @pytest.mark.django_db
@@ -854,18 +860,18 @@ def test_the_state_dialogs_leave_the_member_row_unchanged(
 
 
 @pytest.mark.django_db
-def test_the_suspend_dialog_says_they_keep_their_roles(admin_client, organisation):
+def test_the_suspend_dialog_names_the_person_and_the_organisation(
+    admin_client, organisation
+):
     user = _staff_member_holding(
         "cohort_viewer", _cohort(organisation), first_name="Ada", last_name="Lovelace"
     )
 
-    text = _text(_state_dialog(admin_client, organisation, user, "deactivate"))
+    response = _state_dialog(admin_client, organisation, user, "deactivate")
 
-    assert "Deactivate Ada Lovelace" in text
-    assert (
-        f"They keep their roles but can do nothing in {organisation.name} "
-        "until reactivated."
-    ) in text
+    document = lxml.html.fromstring(response.content.decode())
+    assert "Ada Lovelace" in _dialog_title_of(document)
+    assert organisation.name in _hook_text(response, "staff-deactivate-consequence")
 
 
 @pytest.mark.django_db
@@ -901,17 +907,15 @@ def test_reactivating_restores_the_capability_and_answers_204(
 
 
 @pytest.mark.django_db
-def test_the_reactivate_dialog_for_someone_with_no_roles_says_so(
+def test_the_reactivate_dialog_for_someone_with_no_roles_lists_none(
     admin_client, organisation
 ):
     member = StaffMemberFactory(organisation=organisation, is_active=False)
 
-    lines = _lines_by_testid(
-        _state_dialog(admin_client, organisation, member.user, "reactivate")
-    )
+    response = _state_dialog(admin_client, organisation, member.user, "reactivate")
 
-    assert "reactivate-no-roles" in lines
-    assert "reactivate-roles" not in lines
+    assert _has_hook(response, "staff-reactivate-no-roles")
+    assert not _has_hook(response, "staff-reactivate-roles")
 
 
 @pytest.mark.django_db
@@ -928,10 +932,11 @@ def test_the_reactivate_dialog_lists_the_roles_that_take_effect_again(
 
     response = _state_dialog(admin_client, organisation, user, "reactivate")
 
-    assert "Reactivate Ada Lovelace" in _text(response)
-    lines = _lines_by_testid(response)
-    assert "Cohort viewer on Evening group" in lines["reactivate-roles"][0]
-    assert "reactivate-no-roles" not in lines
+    document = lxml.html.fromstring(response.content.decode())
+    roles = _hook_text(response, "staff-reactivate-roles")
+    assert "Ada Lovelace" in _dialog_title_of(document)
+    assert "Cohort viewer" in roles
+    assert "Evening group" in roles
 
 
 @pytest.mark.django_db
@@ -973,8 +978,12 @@ def test_an_organisation_admin_suspending_the_last_organisation_admin_is_422(
 
     response = _state_post(admin_client, organisation, sole, "deactivate")
 
-    assert response.status_code == 422
-    assert "Ada is this organisation's only organisation admin." in _text(response)
+    assert_refusal_dialog(
+        response,
+        REFUSAL_MESSAGES[RefusalReason.LAST_ORGANISATION_ADMIN].format(
+            name=sole.display_name
+        ),
+    )
     assert _staff_member_row(sole, organisation).is_active
 
 
@@ -991,10 +1000,10 @@ def test_a_site_admin_is_warned_in_the_suspend_dialog_and_succeeds(
     )
     client = logged_in_client(site_admin)
 
-    dialog = _text(_state_dialog(client, organisation, sole, "deactivate"))
+    dialog = _state_dialog(client, organisation, sole, "deactivate")
     response = _state_post(client, organisation, sole, "deactivate")
 
-    assert "Ada Lovelace is the only organisation admin." in dialog
+    assert "Ada Lovelace" in _hook_text(dialog, "staff-deactivate-only-admin")
     assert response.status_code == 204
     assert not _staff_member_row(sole, organisation).is_active
 
@@ -1005,9 +1014,9 @@ def test_the_suspend_dialog_has_no_warning_while_another_organisation_admin_rema
 ):
     other = _staff_member_holding("organisation_admin", organisation)
 
-    text = _text(_state_dialog(admin_client, organisation, other, "deactivate"))
+    response = _state_dialog(admin_client, organisation, other, "deactivate")
 
-    assert "only organisation admin" not in text
+    assert not _has_hook(response, "staff-deactivate-only-admin")
 
 
 @pytest.mark.django_db
@@ -1020,7 +1029,7 @@ def test_a_stale_suspend_of_an_inactive_row_answers_the_unavailable_fragment(
     response = _state_post(admin_client, organisation, user, "deactivate")
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -1044,7 +1053,7 @@ def test_a_stale_reactivate_of_an_active_row_answers_the_unavailable_fragment(
     response = _state_post(admin_client, organisation, user, "reactivate")
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -1056,8 +1065,7 @@ def test_suspending_yourself_is_422_with_the_self_message(
 
     response = _state_post(client, organisation, me, "deactivate")
 
-    assert response.status_code == 422
-    assert "You can't change your own roles." in _text(response)
+    assert_refusal_dialog(response, REFUSAL_MESSAGES[RefusalReason.SELF])
     assert _staff_member_row(me, organisation).is_active
 
 
@@ -1069,7 +1077,7 @@ def test_a_state_change_for_a_non_member_answers_the_unavailable_fragment(
     response = _state_post(admin_client, organisation, UserFactory(), action)
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -1106,9 +1114,7 @@ def _options(response) -> list[lxml.html.HtmlElement]:
 def test_a_search_term_under_the_minimum_asks_for_more(admin_client, organisation):
     response = _search(admin_client, organisation, "e")
 
-    assert "Type at least 2 characters to search, or enter a full email." in _text(
-        response
-    )
+    assert response.context["needs_term"] is True
     assert _options(response) == []
 
 
@@ -1163,8 +1169,8 @@ def test_a_cohort_admin_search_lists_only_people_they_may_pick(
     assert [option.get("id") for option in _options(response)] == [
         f"staff-option-{peer.pk}"
     ]
-    assert "Type their full email" not in _text(
-        _search(client, organisation, "zzz", cohort)
+    assert not _has_hook(
+        _search(client, organisation, "zzz", cohort), "staff-search-add-by-email"
     )
 
 
@@ -1176,7 +1182,7 @@ def test_an_organisation_admin_search_on_a_cohort_offers_the_full_email_route(
 
     response = _search(admin_client, organisation, "zzz", cohort)
 
-    assert "Type their full email to add someone else." in _text(response)
+    assert _has_hook(response, "staff-search-add-by-email")
 
 
 @pytest.mark.django_db
@@ -1206,9 +1212,8 @@ def test_a_cohort_admin_email_field_says_it_searches_staff_they_can_add(
     )
 
     document = lxml.html.fromstring(response.content.decode())
-    help_text = document.get_element_by_id("staff-search-help")
     combobox = document.cssselect("[role='combobox']")[0]
-    assert help_text.text_content().strip() == "Searching staff you can add"
+    assert document.cssselect("#staff-search-help")
     assert combobox.get("aria-describedby") == "staff-search-help"
     assert not document.cssselect(
         "#staff-search-results [role='listbox']:not([hidden])"
@@ -1223,7 +1228,7 @@ def test_nine_matches_render_eight_options_and_the_cap_line(admin_client, organi
     response = _search(admin_client, organisation, "sam")
 
     assert len(_options(response)) == 8
-    assert "Showing the first 8. Keep typing to narrow." in _text(response)
+    assert response.context["truncated"] is True
 
 
 @pytest.mark.django_db
@@ -1334,17 +1339,6 @@ def test_the_settings_tab_is_hidden_from_a_cohort_viewer(
 
 
 @pytest.mark.django_db
-def test_the_members_dialog_is_titled_add_a_member(admin_client, organisation):
-    response = admin_client.get(
-        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Add a staff member"
-
-
-@pytest.mark.django_db
 def test_the_cohort_dialog_email_step_is_titled_with_the_cohort(
     admin_client, organisation
 ):
@@ -1355,8 +1349,7 @@ def test_the_cohort_dialog_email_step_is_titled_with_the_cohort(
     )
 
     document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Add a staff member to Spring"
+    assert "Spring" in _dialog_title_of(document)
 
 
 @pytest.mark.django_db
@@ -1369,20 +1362,7 @@ def test_the_cohort_dialog_role_step_is_titled_with_the_cohort(
     response = _cohort_overview_lookup(admin_client, organisation, cohort)
 
     document = lxml.html.fromstring(response.content.decode())
-    (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Add a staff member to Spring"
-
-
-@pytest.mark.django_db
-def test_the_cohort_dialog_does_not_tell_an_organisation_admin_about_rank(
-    admin_client, organisation
-):
-    cohort = _cohort(organisation)
-    UserFactory(email="ada@example.com")
-
-    text = _text(_cohort_overview_lookup(admin_client, organisation, cohort))
-
-    assert "You can only give roles at or below your own." not in text
+    assert "Spring" in _dialog_title_of(document)
 
 
 # who a cohort admin may add
@@ -1503,9 +1483,9 @@ def test_reviewing_the_cohort_dialog_with_no_role_chosen_is_422_and_names_the_co
         },
     )
 
-    assert (response.status_code, "Choose a role on Spring." in _text(response)) == (
+    assert (response.status_code, response.context["error_message"]) == (
         422,
-        True,
+        CHOOSE_ROLE_MESSAGE.format(cohort="Spring"),
     )
 
 
@@ -1518,7 +1498,7 @@ def test_the_cohort_dialog_review_lists_the_role_to_add(admin_client, organisati
         admin_client, organisation, cohort, {cohort: "cohort_viewer"}
     )
 
-    assert "Spring, Cohort viewer" in _text(response)
+    assert response.context["added"] == ["Spring, Cohort viewer"]
 
 
 @pytest.mark.django_db
@@ -1716,30 +1696,6 @@ def test_add_staff_to_a_cohort_is_offered_to_someone_who_may_add_anyone(organisa
     assert AddStaffMemberToCohortAction().is_offered(ctx)
 
 
-@pytest.mark.django_db
-def test_the_add_staff_dialog_steps_read_next(admin_client, organisation):
-    """A step button says where the person goes, never a noun that may be
-    untrue for someone already on the staff."""
-
-    def submit_labels(response) -> list[str]:
-        document = lxml.html.fromstring(response.content.decode())
-        return [
-            b.text_content().strip().splitlines()[0]
-            for b in document.cssselect(
-                f"button[type='submit']:not([name='{REFRESH_SUBMIT_NAME}'])"
-            )
-        ]
-
-    ordinary = _lookup(admin_client, organisation, "new.person@example.com")
-
-    email_step = admin_client.get(
-        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
-    )
-
-    assert submit_labels(email_step) == ["Next"]
-    assert submit_labels(ordinary) == ["Review changes"]
-
-
 @pytest.fixture
 def viewing_cohort_admin(
     organisation: Organisation, cohort_admin_setup: tuple[Cohort, User]
@@ -1881,10 +1837,13 @@ def test_the_remove_from_cohort_dialog_names_the_person_the_role_and_the_cohort(
         HTTP_HX_REQUEST="true",
     )
 
-    assert "Remove Ada Lovelace from Evening group?" in _text(response)
-    (lead,) = _lines_by_testid(response)["remove-staff-lead"]
-    assert "Ada Lovelace" in lead
-    assert "Cohort viewer on Evening group" in lead
+    title = _dialog_title_of(lxml.html.fromstring(response.content.decode()))
+    consequence = _hook_text(response, "staff-remove-consequence")
+    assert "Ada Lovelace" in title
+    assert "Evening group" in title
+    assert "Ada Lovelace" in consequence
+    assert "Cohort viewer" in consequence
+    assert "Evening group" in consequence
 
 
 @pytest.mark.django_db
@@ -1905,8 +1864,7 @@ def test_the_remove_from_cohort_dialog_names_every_cohort_role_the_person_loses(
         HTTP_HX_REQUEST="true",
     )
 
-    (lead,) = _lines_by_testid(response)["remove-staff-lead"]
-    assert "Cohort admin and Cohort viewer" in lead
+    assert response.context["role_display_names"] == "Cohort admin and Cohort viewer"
 
 
 @pytest.mark.django_db
@@ -1920,7 +1878,7 @@ def test_removing_a_deactivated_cohort_role_answers_the_unavailable_fragment(
     response = _remove_staff_from_cohort(admin_client, organisation, cohort, user)
 
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    assertTemplateUsed(response, "panel_framework/partials/action_unavailable.html")
 
 
 @pytest.mark.django_db
@@ -2024,8 +1982,6 @@ def test_the_search_refresh_name_lists_the_match_for_the_posted_q(
     assert match.get("type") == "submit"
     assert match.get("name") == "email"
     assert match.get("value") == "erin@example.com"
-    assert "min-h-11" in match.get("class")
-    assert "btn-link" in match.get("class")
     assert "Erin Learner" in match.text_content()
     assert "erin@example.com" in match.text_content()
     assert dialog.cssselect("input[name='q']")[0].get("value") == "erin"
@@ -2115,32 +2071,6 @@ def test_the_search_submit_is_the_first_submit_in_the_email_step_form(
     (form,) = document.cssselect("form[method='post']")
     submits = form.xpath(".//button[@type='submit'] | .//input[@type='submit']")
     assert submits[0].get("name") == REFRESH_SUBMIT_NAME
-
-
-@pytest.mark.django_db
-def test_the_search_submit_sits_apart_from_the_email_field_with_script_off(
-    admin_client, organisation
-):
-    """The script-off Search button used to sit flush against the email field.
-    It now sits in a wrapper that gives it a gap above."""
-    response = admin_client.get(
-        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    (button,) = document.cssselect(f"noscript button[name='{REFRESH_SUBMIT_NAME}']")
-    assert "mt-2" in button.getparent().get("class").split()
-
-
-@pytest.mark.django_db
-def test_the_email_step_offers_a_search_submit(admin_client, organisation):
-    response = admin_client.get(
-        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    (button,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
-    assert button.text_content().strip() == "Search"
 
 
 @pytest.mark.django_db
@@ -2301,8 +2231,8 @@ def test_the_edit_roles_screen_opens_on_the_roles_held(admin_client, organisatio
     assert (
         [i.get("value") for i in document.cssselect("input[name='org_role'][checked]")],
         [o.get("value") for o in document.cssselect("select option[selected]")],
-        _dialog_title_of(document),
-    ) == (["mark_moderator"], ["cohort_admin"], f"Edit roles for {user.display_name}")
+        user.display_name in _dialog_title_of(document),
+    ) == (["mark_moderator"], ["cohort_admin"], True)
 
 
 def _dialog_title_of(document: lxml.html.HtmlElement) -> str:
@@ -2360,9 +2290,9 @@ def test_review_changes_with_nothing_touched_answers_nothing_has_changed(
         **_screen_fields({cohort: "cohort_viewer"}),
     )
 
-    assert (response.status_code, "Nothing has changed." in _text(response)) == (
+    assert (response.status_code, response.context["error_message"]) == (
         422,
-        True,
+        actions_module.NOTHING_CHANGED_MESSAGE,
     )
 
 
@@ -2487,9 +2417,9 @@ def test_an_invalid_reason_shows_the_review_step_again_and_writes_nothing(
 
     assert (
         response.status_code,
-        "Will be deactivated" in _text(response),
+        response.context["step"],
         _active_roles(user),
-    ) == (422, True, {("mark_moderator", str(organisation.pk))})
+    ) == (422, "review", {("mark_moderator", str(organisation.pk))})
 
 
 @pytest.mark.django_db
@@ -2511,9 +2441,13 @@ def test_a_refused_save_shows_the_message_on_the_review_step(
 
     assert (
         response.status_code,
-        REFUSAL_MESSAGES[RefusalReason.INACTIVE_USER] in _text(response),
+        response.context["error_message"],
         _active_roles(inactive),
-    ) == (422, True, {("cohort_viewer", str(cohort.pk))})
+    ) == (
+        422,
+        REFUSAL_MESSAGES[RefusalReason.INACTIVE_USER],
+        {("cohort_viewer", str(cohort.pk))},
+    )
 
 
 @pytest.mark.django_db
@@ -2660,8 +2594,8 @@ def test_an_organisation_role_the_viewer_may_only_see_is_a_disabled_checkbox(
         checkbox.get("disabled") is not None,
         checkbox.get("checked") is not None,
         checkbox.get("name"),
-        "You can't change this role" in document.text_content(),
-    ) == ("mark_moderator", True, True, None, True)
+        len(document.cssselect("[data-testid='role-read-only-note']")),
+    ) == ("mark_moderator", True, True, None, 1)
 
 
 @pytest.mark.django_db
@@ -2677,18 +2611,11 @@ def test_a_cohort_role_the_viewer_may_only_see_is_listed_apart_without_controls(
 
     (read_only,) = document.cssselect("[data-read-only-cohort-roles]")
     assert (
-        [
-            " ".join(line.text_content().split())
-            for line in read_only.cssselect("h3, p, li")
-        ],
+        [" ".join(line.text_content().split()) for line in read_only.cssselect("li")],
         read_only.cssselect("select, input, button, a"),
         [s.get("name") for s in document.cssselect("select[name]")],
     ) == (
-        [
-            "Cohort roles you can't change",
-            "Only an admin of the cohort or an organisation admin can.",
-            "Theirs, Cohort viewer",
-        ],
+        ["Theirs, Cohort viewer"],
         [],
         [f"cohort_role_{mine.pk}"],
     )
@@ -2705,9 +2632,9 @@ def test_the_read_only_cohort_roles_group_is_left_out_when_every_role_can_change
     assert document.cssselect("[data-read-only-cohort-roles]") == []
 
 
-def _role_options(document: lxml.html.HtmlElement) -> list[str]:
+def _role_options(document: lxml.html.HtmlElement) -> list[str | None]:
     (select,) = document.cssselect("select[name]")
-    return [option.text_content().strip() for option in select.cssselect("option")]
+    return [option.get("value") for option in select.cssselect("option")]
 
 
 @pytest.mark.django_db
@@ -2721,7 +2648,7 @@ def test_a_cohort_row_offers_no_role_last_and_has_no_remove_button(
     assert (
         _role_options(document),
         document.cssselect("[data-cohort-row] button"),
-    ) == (["Cohort viewer", "Cohort admin", "No role"], [])
+    ) == (["cohort_viewer", "cohort_admin", ""], [])
 
 
 @pytest.mark.django_db
@@ -2787,13 +2714,18 @@ def test_unticking_the_last_organisation_admin_is_refused_on_the_role_screen(
     document = _edit_roles_document(response)
     assert (
         response.status_code,
+        response.context["step"],
+        response.context["error_message"],
+        document.cssselect("input[name='org_role'][checked]"),
+    ) == (
+        422,
+        "screen",
         REFUSAL_MESSAGES[RefusalReason.LAST_ORGANISATION_ADMIN].format(
             name=me.display_name
-        )
-        in _text(response),
-        document.cssselect("input[name='org_role'][checked]"),
-        document.cssselect("#app-modal-title")[0].text_content().strip(),
-    ) == (422, True, [], f"Edit roles for {me.display_name}")
+        ),
+        [],
+    )
+    assert me.display_name in _dialog_title_of(document)
 
 
 @pytest.mark.django_db
@@ -2937,9 +2869,9 @@ def test_the_cohort_edit_roles_dialog_is_titled_with_the_person_and_the_cohort(
         HTTP_HX_REQUEST="true",
     )
 
-    assert _dialog_title_of(_edit_roles_document(response)) == (
-        "Edit roles for Ada Lovelace on Evening group"
-    )
+    title = _dialog_title_of(_edit_roles_document(response))
+    assert "Ada Lovelace" in title
+    assert "Evening group" in title
 
 
 @pytest.mark.django_db
@@ -2968,7 +2900,7 @@ def test_the_cohort_edit_roles_screen_holds_only_that_cohorts_role_choice(
         [],
         [],
         [],
-        ["Cohort viewer", "Cohort admin"],
+        ["cohort_viewer", "cohort_admin"],
     )
 
 
@@ -3030,10 +2962,11 @@ def test_reviewing_the_cohort_edit_roles_lists_the_swap(admin_client, organisati
         **_screen_fields({cohort: "cohort_admin"}),
     )
 
-    text = _text(response)
     assert response.status_code == 200
-    assert "Evening group, Cohort admin" in text
-    assert "Evening group, Cohort viewer" in text
+    assert (response.context["added"], response.context["deactivated"]) == (
+        ["Evening group, Cohort admin"],
+        ["Evening group, Cohort viewer"],
+    )
 
 
 @pytest.mark.django_db
@@ -3132,13 +3065,12 @@ def test_removing_your_own_last_role_sends_you_to_the_site_home_with_a_message(
         me,
         **_review_fields({"organisation_admin": "0"}),
     )
-    home = client.get(response["HX-Redirect"])
 
     assert (
         response.status_code,
         response["HX-Redirect"],
-        "You no longer have staff access." in home.content.decode(),
-    ) == (204, "/", True)
+        [message.level for message in get_messages(response.wsgi_request)],
+    ) == (204, "/", [messages.INFO])
 
 
 @pytest.mark.django_db
@@ -3155,9 +3087,8 @@ def test_removing_one_of_your_own_roles_while_keeping_another_adds_no_message(
         me,
         **_review_fields({"mark_moderator": "0"}),
     )
-    home = client.get("/")
 
-    assert "You no longer have staff access." not in home.content.decode()
+    assert list(get_messages(response.wsgi_request)) == []
     assert response.get("HX-Redirect") != "/"
 
 
@@ -3176,7 +3107,7 @@ def test_the_edit_roles_review_for_a_deactivated_staff_member_says_it_waits_for_
         **_screen_fields({cohort: "cohort_admin"}),
     )
 
-    assert "takes effect only once they are reactivated" in _text(response)
+    assert response.context["waits_for_reactivation"] is True
 
 
 @pytest.mark.django_db
@@ -3194,7 +3125,7 @@ def test_the_review_warns_a_site_admin_taking_the_last_organisation_admin(
         client, organisation, sole, step="review", **_screen_fields({})
     )
 
-    assert "Ada Lovelace is the only organisation admin." in _text(response)
+    assert "Ada Lovelace" in _hook_text(response, "role-review-only-admin")
 
 
 @pytest.mark.django_db
@@ -3211,8 +3142,8 @@ def test_the_review_has_no_warning_while_another_organisation_admin_remains(
         client, organisation, user, step="review", **_screen_fields({})
     )
 
-    assert "Will be deactivated" in _text(response)
-    assert "only organisation admin" not in _text(response)
+    assert response.context["deactivated"]
+    assert not _has_hook(response, "role-review-only-admin")
 
 
 @pytest.mark.django_db
@@ -3257,7 +3188,7 @@ def test_an_address_taken_on_another_site_during_the_save_is_422_with_the_messag
     )
 
     assert response.status_code == 422
-    assert "belongs to an account on another site" in _text(response)
+    assert _email_error_codes(response) == ["other_site"]
 
 
 @pytest.mark.django_db

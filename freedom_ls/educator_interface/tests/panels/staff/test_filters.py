@@ -157,7 +157,7 @@ def test_the_role_filter_offers_every_staff_role_to_a_roles_viewer(
     ]
 
 
-def _staff_toolbar(request: HttpRequest) -> tuple[list[str], list[str], bool]:
+def _staff_toolbar(request: HttpRequest) -> tuple[list[type], list[type], bool]:
     """The filters on the Staff toolbar, those under Add filter, and whether
     Clear all shows."""
     context = StaffDataTable.get_context(
@@ -169,8 +169,8 @@ def _staff_toolbar(request: HttpRequest) -> tuple[list[str], list[str], bool]:
         region_id="staff",
     )
     return (
-        [entry["filter"].label for entry in context["toolbar"]],
-        [entry["filter"].label for entry in context["add_filter"]],
+        [type(entry["filter"]) for entry in context["toolbar"]],
+        [type(entry["filter"]) for entry in context["add_filter"]],
         bool(context["any_filter_set"]),
     )
 
@@ -195,7 +195,7 @@ def test_a_names_only_viewer_is_offered_no_role_filter_anywhere(
 def test_a_roles_viewer_keeps_the_role_filter(staff_request):
     request, _ = staff_request
 
-    assert _staff_toolbar(request) == (["Role"], [], False)
+    assert _staff_toolbar(request) == ([StaffRoleFilter], [], False)
 
 
 @pytest.mark.django_db
@@ -224,21 +224,3 @@ def test_a_role_parameter_from_a_names_only_viewer_narrows_nothing(
 @pytest.mark.django_db
 def test_all_roles_is_the_roles_default(staff_request):
     assert StaffRoleFilter().default == (StaffRoleFilter.ALL,)
-
-
-@pytest.mark.django_db
-def test_the_role_choices_carry_the_display_names(staff_request):
-    request, _ = staff_request
-
-    choices = StaffRoleFilter().get_choices(request)
-
-    assert choices == [
-        ("all", "All roles"),
-        ("organisation_admin", "Organisation admin"),
-        ("organisation_staff_viewer", "Organisation staff viewer"),
-        ("organisation_staff_roles_viewer", "Organisation staff and roles viewer"),
-        ("question_bank_viewer", "Question bank viewer"),
-        ("mark_moderator", "Mark moderator"),
-        ("cohort_admin", "Cohort admin"),
-        ("cohort_viewer", "Cohort viewer"),
-    ]

@@ -19,17 +19,15 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 
-MENU_LABEL = "Organisation settings"
-
 
 def _settings_url(organisation: Organisation) -> str:
     return _interface_url(organisation.slug, "organisation-settings")
 
 
-def _menu_labels(client: Client, organisation: Organisation) -> list[str]:
+def _menu_hrefs(client: Client, organisation: Organisation) -> list[str]:
     document = _get_document(client, _interface_url(organisation.slug, "cohorts"))
     (nav,) = document.cssselect("#sidebar-nav")
-    return [link.text_content().strip() for link in nav.cssselect("a")]
+    return [link.get("href") for link in nav.cssselect("a")]
 
 
 @pytest.mark.django_db
@@ -52,7 +50,7 @@ def test_an_admin_sees_the_menu_entry_and_opens_the_page(
     response = client.get(_settings_url(organisation))
 
     assert response.status_code == 200
-    assert MENU_LABEL in _menu_labels(client, organisation)
+    assert _settings_url(organisation) in _menu_hrefs(client, organisation)
 
 
 @pytest.mark.django_db
@@ -68,7 +66,7 @@ def test_a_cohort_admin_has_no_menu_entry_and_gets_a_404(
     response = client.get(_settings_url(organisation))
 
     assert response.status_code == 404
-    assert MENU_LABEL not in _menu_labels(client, organisation)
+    assert _settings_url(organisation) not in _menu_hrefs(client, organisation)
 
 
 @pytest.mark.django_db
@@ -125,10 +123,9 @@ def test_the_tab_title_names_the_page_instead_of_repeating_the_organisation(
     )
 
     (title,) = document.cssselect("title")
-    assert (
-        title.text_content().strip()
-        == f"{MENU_LABEL} — Northside — {mock_site_context.name}"
-    )
+    page_name, scope, site_name = title.text_content().strip().split(" — ")
+    assert page_name != scope
+    assert (scope, site_name) == ("Northside", mock_site_context.name)
     assert (
         document.cssselect("#main-content h1")[0].text_content().strip() == "Northside"
     )

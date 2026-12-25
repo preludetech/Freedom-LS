@@ -35,7 +35,7 @@ box, so focusing a field can scroll the dialog's header out of view.
         <span>
             <span class="block font-semibold">{{ role.display_name }}</span>
             <span class="block text-muted">{{ role.description }}</span>
-            {% if role.read_only %}<span class="block text-muted">You can't change this role</span>{% endif %}
+            {% if role.read_only %}<span class="block text-muted" data-testid="role-read-only-note">You can't change this role</span>{% endif %}
             <span class="block text-muted" x-show="includer('{{ role.value }}') !== ''" x-cloak x-transition x-text="'Included in ' + includer('{{ role.value }}')"></span>
         </span>
     </label>
