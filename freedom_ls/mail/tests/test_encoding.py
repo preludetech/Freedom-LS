@@ -42,12 +42,14 @@ def test_keeps_the_long_url_intact_in_8bit_text_parts() -> None:
 
     parts = _body_parts(message.message())
 
-    assert parts
-    for part in parts:
-        assert part["Content-Transfer-Encoding"] == "8bit"
-        assert LONG_URL in part.get_payload()
-        assert "=\n" not in part.get_payload()
-        assert "=\r\n" not in part.get_payload()
+    encodings = {
+        part.get_content_type(): part["Content-Transfer-Encoding"] for part in parts
+    }
+    assert encodings == {"text/plain": "8bit", "text/html": "8bit"}
+    payloads = [part.get_payload() for part in parts]
+    assert [payload for payload in payloads if LONG_URL not in payload] == []
+    soft_breaks = ("=\n", "=\r\n")
+    assert [p for p in payloads if any(mark in p for mark in soft_breaks)] == []
 
 
 def test_forwards_the_policy_keyword() -> None:
