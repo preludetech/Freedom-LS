@@ -109,19 +109,6 @@ def test_a_cohort_admin_gets_a_404_on_the_audit_log_and_no_menu_entry(
 
 
 @pytest.mark.django_db
-def test_the_audit_log_toolbar_offers_the_csv_export(staff_client: Client):
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation)
-
-    document = _audit_log_document(staff_client, organisation)
-
-    assert document.cssselect("#main-content a[href*='audit_log-export=csv']")
-    # An admin who may read the log is also given its menu entry.
-    hrefs = [a.get("href") for a in document.cssselect("#sidebar-nav a")]
-    assert _interface_url(organisation.slug, "audit-log") in hrefs
-
-
-@pytest.mark.django_db
 def test_the_audit_log_export_honours_the_who_filter(staff_client: Client):
     organisation = OrganisationFactory()
     ada = UserFactory(first_name="Ada", last_name="Admin")
@@ -167,18 +154,6 @@ def test_the_audit_log_export_honours_the_when_filter(staff_client: Client):
     )
 
     assert [row[5] for row in rows] == ["Recent"]
-
-
-@pytest.mark.django_db
-def test_the_audit_log_export_is_named_for_the_organisation(staff_client: Client):
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation)
-
-    _header, _rows, disposition = _audit_log_export(staff_client, organisation)
-
-    assert disposition == (
-        f'attachment; filename="audit_log-{organisation.slug}-{timezone.localdate():%Y-%m-%d}.csv"'
-    )
 
 
 @pytest.mark.django_db
@@ -261,36 +236,22 @@ def test_the_audit_log_export_records_its_scope_and_applied_filters(
 
 
 @pytest.mark.django_db
-def test_the_audit_log_export_omits_its_own_entry_and_a_second_export_holds_it(
+def test_the_audit_log_export_is_named_for_the_organisation_and_omits_its_own_entry(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
     AuditLogEntryFactory(target=organisation, target_label="Ours")
 
-    _header, first_rows, _disposition = _audit_log_export(staff_client, organisation)
+    _header, first_rows, disposition = _audit_log_export(staff_client, organisation)
     _header, second_rows, _disposition = _audit_log_export(staff_client, organisation)
 
+    assert disposition == (
+        f'attachment; filename="audit_log-{organisation.slug}-{timezone.localdate():%Y-%m-%d}.csv"'
+    )
     assert (
         [row[4] for row in first_rows if "exported" in row[4]],
         len([row for row in second_rows if "exported" in row[4]]),
     ) == ([], 1)
-
-
-@pytest.mark.django_db
-def test_a_cohort_admin_gets_no_organisation_audit_log(
-    mock_site_context: Site, logged_in_client: Callable[[User], Client]
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    grantor = LearnerFactory(user__superuser=True).user
-    educator = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, educator, "cohort_admin", cohort)
-
-    response = logged_in_client(educator).get(
-        _interface_url(organisation.slug, "audit-log")
-    )
-
-    assert response.status_code == 404
 
 
 @pytest.mark.django_db
@@ -559,7 +520,7 @@ def test_a_cohort_admins_learner_history_tab_stays_within_budget(
 
 
 @pytest.mark.django_db
-def test_a_cohort_admins_learner_history_export_stays_within_budget(
+def test_a_cohort_admins_learner_history_export_loads_their_grants_once_within_budget(
     mock_site_context,
     logged_in_client,
     django_assert_max_num_queries: DjangoAssertNumQueries,
@@ -570,25 +531,9 @@ def test_a_cohort_admins_learner_history_export_stays_within_budget(
     url = _history_export_url(learner)
     _export_audit_csv(client, url)
 
-    with django_assert_max_num_queries(COHORT_ADMIN_HISTORY_EXPORT_BUDGET):
+    with django_assert_max_num_queries(COHORT_ADMIN_HISTORY_EXPORT_BUDGET) as captured:
         _header, rows, _disposition = _export_audit_csv(client, url)
 
     assert len(rows) == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("table", [SITE_GRANT_TABLE, OBJECT_GRANT_TABLE])
-def test_the_learner_history_export_loads_a_cohort_admins_grants_once_for_can(
-    mock_site_context, logged_in_client, table: str
-) -> None:
-    client, _organisation, _cohort, learner = _cohort_admin_with_history(
-        logged_in_client
-    )
-    url = _history_export_url(learner)
-    _export_audit_csv(client, url)
-
-    with CaptureQueriesContext(connection) as captured:
-        _header, rows, _disposition = _export_audit_csv(client, url)
-
-    assert len(rows) == 1
-    assert queries_reading(table, captured) <= EXPORT_GRANT_READS
+    assert queries_reading(SITE_GRANT_TABLE, captured) <= EXPORT_GRANT_READS
+    assert queries_reading(OBJECT_GRANT_TABLE, captured) <= EXPORT_GRANT_READS

@@ -71,17 +71,22 @@ def _site_admin(mock_site_context: Site) -> User:
 
 
 @pytest.mark.django_db
-def test_a_superuser_sees_a_site_level_entry_in_two_organisations_logs(
+def test_a_superuser_sees_a_site_level_entry_and_its_actor_in_two_organisations_logs(
     staff_client: Client,
 ):
     first = OrganisationFactory()
     second = OrganisationFactory()
-    _site_level_entry("Site thing")
+    _site_level_entry(actor=UserFactory(first_name="Sitewide", last_name="Actor"))
 
-    first_targets = _targets(_audit_log_document(staff_client, first))
+    first_document = _audit_log_document(staff_client, first)
     second_targets = _targets(_audit_log_document(staff_client, second))
 
-    assert (first_targets, second_targets) == (["Site thing"], ["Site thing"])
+    assert (_targets(first_document), second_targets) == (
+        ["Site thing"],
+        ["Site thing"],
+    )
+    who_options = [o.text_content() for o in first_document.cssselect("option")]
+    assert any("Sitewide Actor" in option for option in who_options)
 
 
 @pytest.mark.django_db
@@ -118,31 +123,6 @@ def test_an_organisation_admin_sees_no_site_level_entry_in_rows_filter_or_csv():
         any("Sitewide Actor" in option for option in who_options),
         any("Site thing" in " ".join(row) for row in csv_rows),
     ) == (["Ours"], False, False)
-
-
-@pytest.mark.django_db
-def test_a_site_level_admin_finds_a_site_level_actor_in_the_who_filter(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    _site_level_entry(actor=UserFactory(first_name="Sitewide", last_name="Actor"))
-
-    document = _audit_log_document(staff_client, organisation)
-
-    who_options = [o.text_content() for o in document.cssselect("option")]
-    assert any("Sitewide Actor" in option for option in who_options)
-
-
-@pytest.mark.django_db
-def test_a_site_level_admins_csv_includes_the_site_level_entry(staff_client: Client):
-    organisation = OrganisationFactory()
-    _site_level_entry("Site thing")
-
-    _, rows, _ = _export_audit_csv(
-        staff_client, _audit_log_url(organisation), table_key="audit_log"
-    )
-
-    assert any("Site thing" in " ".join(row) for row in rows)
 
 
 @pytest.mark.django_db
@@ -191,12 +171,20 @@ def _export_details(client: Client, organisation: Organisation, who: str = ""):
 
 
 @pytest.mark.django_db
-def test_an_export_entry_counts_only_the_organisations_own_rows(staff_client: Client):
+def test_a_site_level_admins_csv_holds_a_site_level_entry_the_export_count_leaves_out(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     AuditLogEntryFactory(target=organisation, target_label="Ours")
-    _site_level_entry()
+    _site_level_entry("Site thing")
 
-    assert _export_details(staff_client, organisation)["count"] == 1
+    _, rows, _ = _export_audit_csv(
+        staff_client, _audit_log_url(organisation), table_key="audit_log"
+    )
+
+    assert any("Site thing" in " ".join(row) for row in rows)
+    entry = AuditLogEntry.objects.get(action="audit_log.exported")
+    assert entry.details["count"] == 1
 
 
 @pytest.mark.django_db

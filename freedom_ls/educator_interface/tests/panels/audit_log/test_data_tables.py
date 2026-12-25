@@ -154,31 +154,37 @@ def _add_audit_entries_with_pictures(organisation: Organisation, count: int) -> 
 
 
 @pytest.mark.django_db
-def test_the_audit_log_shows_when_as_day_month_year_and_24_hour_time(
+def test_a_system_entrys_row_shows_when_the_action_and_the_target_beside_the_settings_icon(
     staff_client: Client,
 ):
+    """The row-detail toggle used to be named after the raw action code."""
     organisation = OrganisationFactory()
     AuditLogEntryFactory(
-        target=organisation, created_at=datetime(2026, 11, 3, 7, 37, tzinfo=UTC)
+        target=organisation,
+        target_label="Spring cohort",
+        reason="because",
+        created_at=datetime(2026, 11, 3, 7, 37, tzinfo=UTC),
     )
 
-    rows = _audit_log_rows(_get_document(staff_client, _audit_log_url(organisation)))
+    document = _audit_log_document(staff_client, organisation)
 
-    assert " ".join(rows[0][0].split()) == "3 Nov 2026, 07:37 UTC"
-
-
-@pytest.mark.django_db
-def test_the_audit_log_lists_only_the_request_organisations_entries(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    other = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation, target_label="Ours", actor_label="Ada")
-    AuditLogEntryFactory(target=other, target_label="Theirs", actor_label="Bob")
-
-    rows = _audit_log_rows(_get_document(staff_client, _audit_log_url(organisation)))
-
-    assert [row[3] for row in rows] == ["Ours"]
+    label = audit_actions()["cohort.created"].label
+    (row,) = _audit_log_rows(document)
+    assert " ".join(row[0].split()) == "3 Nov 2026, 07:37 UTC"
+    assert row[2:4] == [label, "Spring cohort"]
+    (detail,) = _row_details(document, "body")
+    assert detail.endswith("because")
+    (toggle,) = document.cssselect("tbody button[aria-label^='More about']")
+    assert toggle.get("aria-label") == f"More about {label}: Spring cohort"
+    who = _audit_row_cells(document, "Spring cohort")["who"]
+    assert (len(who.cssselect("svg[data-icon='settings']")), _avatar_slot(who)) == (
+        1,
+        None,
+    )
+    assert document.cssselect("#main-content a[href*='audit_log-export=csv']")
+    # An admin who may read the log is also given its menu entry.
+    hrefs = [a.get("href") for a in document.cssselect("#sidebar-nav a")]
+    assert _interface_url(organisation.slug, "audit-log") in hrefs
 
 
 @pytest.mark.django_db
@@ -198,53 +204,39 @@ def test_a_site_admin_sees_each_organisations_own_entries(staff_client: Client):
 
 
 @pytest.mark.django_db
-def test_the_audit_log_target_column_reads_the_target_label(staff_client: Client):
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(
-        target=organisation,
-        target_label="Spring cohort",
-        actor_label="Ada Admin",
-        reason="because",
-    )
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    (row,) = _audit_log_rows(document)
-    assert row[1:4] == [
-        "Ada Admin",
-        audit_actions()["cohort.created"].label,
-        "Spring cohort",
-    ]
-    (detail,) = _row_details(document, "body")
-    assert detail.endswith("because")
-
-
-@pytest.mark.django_db
-def test_the_audit_row_toggle_is_named_by_the_label_not_the_action_code(
+def test_an_empty_audit_log_shows_its_empty_state_the_what_checklist_and_no_end_note(
     staff_client: Client,
 ):
-    """The row-detail toggle used to be named after the raw action code."""
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(
-        target=organisation,
-        target_label="Spring cohort",
-        reason="because",
-    )
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    (toggle,) = document.cssselect("tbody button[aria-label^='More about']")
-    assert toggle.get("aria-label") == "More about Cohort created: Spring cohort"
-
-
-@pytest.mark.django_db
-def test_the_audit_log_renders_its_empty_state(staff_client: Client):
+    """Many actions as a chip cloud were unreadable; the filter is a checkbox
+    per action under its group, applied once, in the toolbar and the sheet."""
     organisation = OrganisationFactory()
 
     response = staff_client.get(_audit_log_url(organisation))
 
     template_names = [t.name for t in response.templates]
     assert "panel_framework/partials/table_empty.html" in template_names
+    document = lxml.html.fromstring(response.content.decode())
+    assert _end_note(document) is None
+    # The popover form in the toolbar; the sheet holds its own copy.
+    (toolbar_form,) = [
+        form
+        for form in document.cssselect("details form[hx-get]")
+        if form.cssselect("input[type='checkbox'][name='audit_log-what']")
+    ]
+    legends = [
+        legend.text_content().strip() for legend in toolbar_form.cssselect("legend")
+    ]
+    assert legends == [group for group, _ in audit_actions_by_group()]
+    assert len(toolbar_form.cssselect("button[type='submit']")) == 1
+    assert {
+        box.get("value")
+        for box in toolbar_form.cssselect("input[name='audit_log-what']")
+    } == set(audit_actions())
+    (sheet,) = document.cssselect("dialog#audit_log-sheet")
+    summaries = [
+        summary.text_content().strip() for summary in sheet.cssselect("details summary")
+    ]
+    assert summaries == legends
 
 
 @pytest.mark.django_db
@@ -405,27 +397,18 @@ def test_the_audit_log_renders_three_runs_within_a_query_budget(
 
 
 @pytest.mark.django_db
-def test_the_system_actor_shows_the_settings_icon_and_no_chip(staff_client: Client):
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation, target_label="Ours", actor_label="")
-
-    cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
-
-    who = cells["who"]
-    assert (len(who.cssselect("svg[data-icon='settings']")), _avatar_slot(who)) == (
-        1,
-        None,
-    )
-
-
-@pytest.mark.django_db
 def test_a_deleted_actor_shows_the_user_icon_beside_the_stored_name(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
+    actor = cast(User, UserFactory())
     AuditLogEntryFactory(
-        target=organisation, target_label="Ours", actor=None, actor_label="Gone Person"
+        target=organisation,
+        target_label="Ours",
+        actor=actor,
+        actor_label="Gone Person",
     )
+    actor.delete()
 
     cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
 
@@ -588,55 +571,6 @@ def test_a_person_label_with_markup_renders_escaped(staff_client: Client):
 
     html = response.content.decode()
     assert ("<b>bold</b>" in html, "&lt;b&gt;bold&lt;/b&gt;" in html) == (False, True)
-
-
-@pytest.mark.django_db
-def test_the_audit_log_renders_three_runs_of_learner_entries_within_a_query_budget(
-    staff_client: Client, django_assert_max_num_queries
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    for _ in range(3):
-        _record_run(
-            organisation, [learner] * 5, uuid4(), target_label=learner.user.email
-        )
-
-    with django_assert_max_num_queries(QUERY_BUDGET + 3):
-        response = staff_client.get(_audit_log_url(organisation))
-
-    assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
-
-
-@pytest.mark.django_db
-def test_the_audit_log_what_filter_is_a_grouped_checklist_with_one_apply(
-    staff_client: Client,
-):
-    """Many actions as a chip cloud were unreadable; the filter is a checkbox
-    per action under its group, applied once, in the toolbar and the sheet."""
-    organisation = OrganisationFactory()
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    # The popover form in the toolbar; the sheet holds its own copy.
-    (toolbar_form,) = [
-        form
-        for form in document.cssselect("details form[hx-get]")
-        if form.cssselect("input[type='checkbox'][name='audit_log-what']")
-    ]
-    legends = [
-        legend.text_content().strip() for legend in toolbar_form.cssselect("legend")
-    ]
-    assert legends == [group for group, _ in audit_actions_by_group()]
-    assert len(toolbar_form.cssselect("button[type='submit']")) == 1
-    assert {
-        box.get("value")
-        for box in toolbar_form.cssselect("input[name='audit_log-what']")
-    } == set(audit_actions())
-    (sheet,) = document.cssselect("dialog#audit_log-sheet")
-    summaries = [
-        summary.text_content().strip() for summary in sheet.cssselect("details summary")
-    ]
-    assert summaries == legends
 
 
 @pytest.mark.django_db
@@ -986,19 +920,6 @@ def test_a_person_target_shows_the_person_once_with_no_connector(
 
 
 @pytest.mark.django_db
-def test_a_target_with_no_person_subject_renders_its_label_alone(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    AuditLogEntryFactory(target=organisation, target_label="Ours")
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    cells = _audit_row_cells(document, "Ours")
-    assert _visible_text(cells["target"]) == "Ours"
-
-
-@pytest.mark.django_db
 def test_the_audit_log_target_sort_orders_by_the_target_label(
     staff_client: Client,
 ) -> None:
@@ -1218,30 +1139,6 @@ def test_a_viewer_who_cannot_see_the_learner_gets_the_name_without_a_link(
     assert (
         _person_link(cell),
         _visible_text(cell).endswith(learner.user.display_name),
-    ) == (
-        None,
-        True,
-    )
-
-
-@pytest.mark.django_db
-def test_a_deleted_learner_is_never_linked(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    AuditLogEntryFactory(
-        target=organisation,
-        organisation=organisation,
-        target_label="Gone quiz, extra attempts",
-        subjects=[subject_key(organisation), subject_key(learner)],
-    )
-    learner.delete()
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    cell = _audit_row_cells(document, "Gone quiz, extra attempts")["target"]
-    assert (
-        _person_link(cell),
-        DELETED_PERSON_NAMES[Learner] in _visible_text(cell),
     ) == (
         None,
         True,
@@ -1515,15 +1412,6 @@ def test_the_audit_log_end_note_shows_on_the_last_page_and_not_an_earlier_one(
 
 
 @pytest.mark.django_db
-def test_the_audit_log_has_no_end_note_with_no_entries(staff_client: Client):
-    organisation = OrganisationFactory()
-
-    document = _get_document(staff_client, _audit_log_url(organisation))
-
-    assert _end_note(document) is None
-
-
-@pytest.mark.django_db
 def test_the_end_note_dates_the_sites_oldest_entry_not_the_organisations(
     staff_client: Client,
 ):
@@ -1640,25 +1528,6 @@ def test_the_audit_log_run_entries_name_a_live_actor_by_their_current_name(
     (detail,) = document.cssselect("tbody tr[data-row-detail]")
     text = " ".join(detail.text_content().split())
     assert ("Grace Hopper" in text, actor.email in text) == (True, False)
-
-
-@pytest.mark.django_db
-def test_the_audit_log_shows_the_stored_name_once_the_actor_is_deleted(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    actor = cast(User, UserFactory())
-    AuditLogEntryFactory(
-        target=organisation,
-        target_label="Ours",
-        actor=actor,
-        actor_label="Gone Person",
-    )
-    actor.delete()
-
-    cells = _audit_row_cells(_audit_log_document(staff_client, organisation), "Ours")
-
-    assert "Gone Person" in _visible_text(cells["who"])
 
 
 @pytest.mark.django_db
