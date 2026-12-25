@@ -99,6 +99,7 @@ def test_a_plain_quiz_lists_questions_and_pass_mark_only(
         "auto-exit": None,
         "stay-active": None,
     }
+    assert _notes(response) == []
 
 
 @pytest.mark.django_db
@@ -198,15 +199,6 @@ def test_a_timed_quiz_under_a_rule_has_one_sentence_under_the_list(
         "quiz-clock-note",
         "quiz-disturbance-note:auto_fail",
     ]
-
-
-@pytest.mark.django_db
-def test_no_sentence_sits_under_the_list_without_a_time_limit_or_rule(
-    mock_site_context: object, client: Client
-) -> None:
-    response, _ = _start(client, _quiz())
-
-    assert _notes(response) == []
 
 
 @pytest.mark.django_db

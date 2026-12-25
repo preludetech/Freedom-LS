@@ -219,7 +219,9 @@ def test_form_fill_page_on_an_open_sitting_is_not_refused(scene: Scene) -> None:
 
 
 @pytest.mark.django_db
-def test_the_start_page_shows_the_reason_and_a_disabled_start(scene: Scene) -> None:
+def test_the_start_page_shows_a_disabled_start_with_the_time_left_on_the_course(
+    scene: Scene,
+) -> None:
     response = scene.client.get(scene.url("view_course_item"))
 
     tree = lxml.html.fromstring(response.content)
@@ -229,13 +231,6 @@ def test_the_start_page_shows_the_reason_and_a_disabled_start(scene: Scene) -> N
         button.get("disabled") is not None,
         button.get("aria-describedby"),
     ) == (True, True, "learning-time-reason")
-
-
-@pytest.mark.django_db
-def test_the_start_page_names_the_time_left_on_the_course(scene: Scene) -> None:
-    response = scene.client.get(scene.url("view_course_item"))
-
-    tree = lxml.html.fromstring(response.content)
     reason = tree.xpath("//*[@data-testid='learning-time-reason']")[0]
     text = " ".join(reason.text_content().split())
     assert "9 minutes" in text
@@ -243,19 +238,9 @@ def test_the_start_page_names_the_time_left_on_the_course(scene: Scene) -> None:
     assert "10 minutes" in text
     assert "sr-only" in reason.get("class").split()
     assert reason.get("id") == "learning-time-reason"
-
-
-@pytest.mark.django_db
-def test_the_start_page_shows_the_minutes_left_beside_the_disabled_start(
-    scene: Scene,
-) -> None:
-    response = scene.client.get(scene.url("view_course_item"))
-
-    tree = lxml.html.fromstring(response.content)
     status = tree.xpath("//*[@data-testid='learning-time-left']")[0]
     assert "9 min" in status.text_content()
     assert status.get("aria-hidden") == "true"
-    button = tree.xpath("//button[@id='learning-time-start']")[0]
     assert status.getparent() is button.getparent().getparent()
 
 

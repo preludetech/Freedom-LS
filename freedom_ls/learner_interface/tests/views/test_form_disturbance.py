@@ -72,69 +72,27 @@ def _disturbed_results(client: Client, outcome: Disturbance) -> str:
 
 
 @pytest.mark.django_db
-@time_machine.travel(DISTURBED_AT, tick=False)
-def test_the_results_page_of_a_logout_disturbed_sitting_shows_the_note_and_time(
+def test_the_results_of_an_auto_failed_sitting_note_the_logout_and_list_no_answers(
     mock_site_context: object, client: Client
 ) -> None:
     content = _disturbed_results(client, Disturbance.AUTO_FAIL)
 
     assert 'data-testid="disturbance-note"' in content
     assert 'data-kind="logout"' in content
-    assert 'datetime="2026-03-02T10:17:00' in content
-
-
-@pytest.mark.django_db
-@time_machine.travel(DISTURBED_AT, tick=False)
-def test_the_note_time_is_a_local_time_element_the_browser_shows_in_the_learners_zone(
-    mock_site_context: object, client: Client
-) -> None:
-    """The note used to print the time in the server zone, so a learner in another zone
-    read a different time here than in the retry wait on the same page."""
-    content = _disturbed_results(client, Disturbance.AUTO_FAIL)
-
+    # A local time element, which the browser shows in the learner's own zone.
     assert '<time datetime="2026-03-02T10:17:00+00:00" x-data="localTime"' in content
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("outcome", "text"),
-    [
-        (Disturbance.AUTO_FAIL, "failed with a score of 0"),
-        (Disturbance.AUTO_MARK, "marked with the answers you had saved"),
-    ],
-)
-def test_the_note_says_what_was_done_with_the_attempt(
-    mock_site_context: object, client: Client, outcome: Disturbance, text: str
-) -> None:
-    content = _disturbed_results(client, outcome)
-
-    assert text in content
-
-
-@pytest.mark.django_db
-def test_a_disturbed_sitting_is_not_called_changed_since_it_was_sat(
-    mock_site_context: object, client: Client
-) -> None:
-    content = _disturbed_results(client, Disturbance.AUTO_FAIL)
-
+    assert 'data-testid="disturbance-failed"' in content
     assert 'data-testid="stored-score-note"' not in content
-
-
-@pytest.mark.django_db
-def test_an_auto_failed_sitting_lists_no_incorrect_answers(
-    mock_site_context: object, client: Client
-) -> None:
-    content = _disturbed_results(client, Disturbance.AUTO_FAIL)
-
     assert 'data-testid="incorrect-answers-section"' not in content
 
 
 @pytest.mark.django_db
-def test_an_auto_marked_sitting_lists_its_incorrect_answers(
+def test_the_results_of_an_auto_marked_sitting_note_the_marking_and_list_its_answers(
     mock_site_context: object, client: Client
 ) -> None:
     content = _disturbed_results(client, Disturbance.AUTO_MARK)
 
+    assert 'data-testid="disturbance-marked"' in content
     assert 'data-testid="incorrect-answers-section"' in content
 
 
@@ -298,15 +256,17 @@ def ruled_course(mock_site_context: object, client: Client) -> RuledCourse:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize("route", ROUTES[:-1])
 @time_machine.travel(LATE, tick=False)
-def test_a_route_completes_an_away_sitting_as_away_at_the_away_instant(
+def test_a_route_completes_an_away_sitting_and_redirects_to_the_results(
     ruled_course: RuledCourse, client: Client, route: str
 ) -> None:
+    """The away check runs before the route stamps the return, so the sitting keeps
+    the instant the learner went away."""
     course, form, user, _record = ruled_course
     sitting = _last_touched_at_start(course, user, form)
 
-    _route_response(client, course, route)
+    response = _route_response(client, course, route)
 
     sitting.refresh_from_db()
     assert (
@@ -314,32 +274,25 @@ def test_a_route_completes_an_away_sitting_as_away_at_the_away_instant(
         sitting.completion_reason,
         sitting.disturbed_at,
     ) == (DisturbanceKind.AWAY, CompletionReason.DISTURBED_FAIL, AWAY_AT)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("route", ROUTES[:-1])
-@time_machine.travel(LATE, tick=False)
-def test_a_route_redirects_an_away_sitting_to_the_results(
-    ruled_course: RuledCourse, client: Client, route: str
-) -> None:
-    course, form, user, _record = ruled_course
-    _last_touched_at_start(course, user, form)
-
-    response = _route_response(client, course, route)
-
     assert response["Location"] == _results_url(course)
 
 
 @pytest.mark.django_db
 @time_machine.travel(LATE, tick=False)
-def test_the_results_route_renders_an_away_sitting(
+def test_the_results_route_completes_and_renders_an_away_sitting(
     ruled_course: RuledCourse, client: Client
 ) -> None:
     course, form, user, _record = ruled_course
-    _last_touched_at_start(course, user, form)
+    sitting = _last_touched_at_start(course, user, form)
 
     response = _route_response(client, course, "course_form_complete")
 
+    sitting.refresh_from_db()
+    assert (
+        sitting.disturbance_kind,
+        sitting.completion_reason,
+        sitting.disturbed_at,
+    ) == (DisturbanceKind.AWAY, CompletionReason.DISTURBED_FAIL, AWAY_AT)
     assert response.status_code == 200
 
 
@@ -389,20 +342,6 @@ def test_a_sitting_last_touched_before_a_pause_began_stays_open(
 
     sitting.refresh_from_db()
     assert sitting.completed_time is None
-
-
-@pytest.mark.django_db
-@time_machine.travel(LATE, tick=False)
-def test_the_away_check_runs_before_the_route_stamps_the_return(
-    ruled_course: RuledCourse, client: Client
-) -> None:
-    course, form, user, _record = ruled_course
-    sitting = _last_touched_at_start(course, user, form)
-
-    _route_response(client, course, "form_start")
-
-    sitting.refresh_from_db()
-    assert sitting.disturbed_at == AWAY_AT
 
 
 @pytest.mark.django_db
@@ -682,6 +621,8 @@ def test_opening_the_quiz_with_an_ordinary_finished_sitting_shows_the_start_page
     response = _route_response(client, course, "view_course_item")
 
     assert response.status_code == 200
+    assert b'data-testid="quiz-settings"' in response.content
+    assert b'data-testid="continue-form-button"' not in response.content
 
 
 @pytest.mark.django_db
@@ -697,3 +638,4 @@ def test_opening_the_quiz_with_a_sitting_open_after_a_disturbed_one_shows_the_st
     response = _route_response(client, course, "view_course_item")
 
     assert response.status_code == 200
+    assert b'data-testid="continue-form-button"' in response.content

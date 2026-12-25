@@ -132,22 +132,13 @@ def test_the_start_page_at_the_cap_says_no_attempts_are_left_and_offers_no_retry
     course, form, user = capped_course
     _use_up_sittings(course, user, form, MAX_ATTEMPTS)
 
-    testids = _testids(client.get(_start_page_url(course)))
+    response = client.get(_start_page_url(course))
 
+    testids = _testids(response)
+    tree = lxml.html.fromstring(response.content)
+    (row,) = tree.xpath("//*[@data-testid='quiz-setting-attempts']")
     assert "attempt-no-attempts-left" in testids
     assert "try-again-button" not in testids
-
-
-@pytest.mark.django_db
-def test_the_start_page_at_the_cap_puts_the_badge_on_the_attempts_row(
-    capped_course: tuple[Course, Form, User], client: Client
-) -> None:
-    course, form, user = capped_course
-    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
-
-    tree = lxml.html.fromstring(client.get(_start_page_url(course)).content)
-
-    (row,) = tree.xpath("//*[@data-testid='quiz-setting-attempts']")
     assert "2 of 2" in row.text_content()
     assert row.xpath(".//*[@data-testid='attempt-no-attempts-left']")
 
@@ -348,7 +339,7 @@ def test_form_start_during_a_wait_redirects_to_the_start_page_and_writes_nothing
 
 
 @pytest.mark.django_db
-def test_the_start_page_during_a_wait_shows_the_reason_and_a_disabled_try_again_button(
+def test_the_start_page_during_a_wait_shows_the_countdown_and_a_disabled_try_again_button(
     mock_site_context: object, client: Client
 ) -> None:
     course, _user = _waiting_course(client)
@@ -376,26 +367,15 @@ def test_the_start_page_during_a_wait_shows_the_reason_and_a_disabled_try_again_
         "get",
         reverse("learner_interface:form_start", kwargs=_kwargs(course)),
     )
-
-
-@pytest.mark.django_db
-def test_the_wait_status_sits_inside_the_retry_form_with_the_countdown_data(
-    mock_site_context: object, client: Client
-) -> None:
-    course, _user = _waiting_course(client)
-
-    with _after(DURING_THE_WAIT):
-        response = client.get(_start_page_url(course))
-
     tree = lxml.html.fromstring(response.content)
-    form_element = tree.xpath("//form[@x-data='attemptCountdown']")[0]
+    countdown = tree.xpath("//form[@x-data='attemptCountdown']")[0]
     decision = response.context["attempt_decision"]
-    status = form_element.xpath(".//*[@data-testid='attempt-wait-status']")[0]
-    reason = form_element.xpath(".//*[@data-testid='attempt-wait-reason']")[0]
+    status = countdown.xpath(".//*[@data-testid='attempt-wait-status']")[0]
+    reason = countdown.xpath(".//*[@data-testid='attempt-wait-reason']")[0]
     assert (
-        form_element.get("data-remaining-seconds"),
-        form_element.get("data-button-id"),
-        form_element.xpath(".//*[@data-testid='try-again-button']") != [],
+        countdown.get("data-remaining-seconds"),
+        countdown.get("data-button-id"),
+        countdown.xpath(".//*[@data-testid='try-again-button']") != [],
         status.get("aria-hidden"),
         status.text_content().strip(),
         reason.get("id"),
@@ -409,18 +389,6 @@ def test_the_wait_status_sits_inside_the_retry_form_with_the_countdown_data(
         "attempt-wait-reason",
         True,
     )
-
-
-@pytest.mark.django_db
-def test_no_wait_sentence_sits_outside_the_retry_form(
-    mock_site_context: object, client: Client
-) -> None:
-    course, _user = _waiting_course(client)
-
-    with _after(DURING_THE_WAIT):
-        response = client.get(_start_page_url(course))
-
-    tree = lxml.html.fromstring(response.content)
     assert not tree.xpath(
         "//*[@data-testid='attempt-wait-reason'][not(ancestor::form)]"
     )

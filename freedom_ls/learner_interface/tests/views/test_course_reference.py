@@ -229,20 +229,41 @@ def test_a_course_the_learner_cannot_see_is_a_404(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["listing", "topic"])
-def test_a_registered_learner_reads_the_page(
-    mock_site_context: Site, route: str
-) -> None:
+def test_a_registered_learner_reads_the_listing(mock_site_context: Site) -> None:
     course = _course_with_reference_topic()
     client, _user = _registered_client(course)
+    table = CourseReferencePart._meta.db_table
+    url = _reference_url(course, "listing")
 
-    response = client.get(_reference_url(course, route))
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(url)
 
+    page = _page(response)
+    names = [nav.get("aria-label") for nav in page.cssselect("nav[aria-label]")]
+    reads = [query for query in queries if f'FROM "{table}"' in query["sql"]]
     assert response.status_code == 200
+    assert len(reads) == 1
+    assert len(names) == len(set(names))
+    assert len(_toc_links(response)) == 1
 
 
 @pytest.mark.django_db
-def test_parts_and_topics_render_in_order_under_their_part_anchor(
+def test_a_registered_learner_reads_a_reference_topic(mock_site_context: Site) -> None:
+    course = _course_with_reference_topic()
+    client, _user = _registered_client(course)
+    table = CourseReferencePart._meta.db_table
+    url = _reference_url(course, "topic")
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(url)
+
+    reads = [query for query in queries if f'FROM "{table}"' in query["sql"]]
+    assert response.status_code == 200
+    assert len(reads) == 1
+
+
+@pytest.mark.django_db
+def test_parts_render_open_and_in_order_with_their_topics_under_their_anchor(
     mock_site_context: Site,
 ) -> None:
     course = CourseFactory()
@@ -259,25 +280,11 @@ def test_parts_and_topics_render_in_order_under_their_part_anchor(
         '#interface-main nav[aria-label="Reference topics"] > ul > li'
     )
     assert [part.get("id") for part in parts] == [earlier.slug, later.slug]
+    assert [part.get("data-start-expanded") for part in parts] == ["true", "true"]
     assert [li.text_content().strip() for li in parts[1].cssselect("ul li")] == [
         "Zeta",
         "Alpha",
     ]
-
-
-@pytest.mark.django_db
-def test_the_listing_opens_every_part(mock_site_context: Site) -> None:
-    course = CourseFactory()
-    _reference_part(course, TopicFactory(), order=0)
-    _reference_part(course, TopicFactory(), order=1)
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_reference_url(course, "listing")))
-
-    parts = page.cssselect(
-        '#interface-main nav[aria-label="Reference topics"] > ul > li'
-    )
-    assert [part.get("data-start-expanded") for part in parts] == ["true", "true"]
 
 
 @pytest.mark.django_db
@@ -320,10 +327,10 @@ def test_with_no_reference_topics_the_page_says_so(mock_site_context: Site) -> N
 
 
 @pytest.mark.django_db
-def test_the_breadcrumb_links_the_course_and_marks_reference_current(
+def test_the_listing_names_the_course_in_its_title_and_breadcrumb(
     mock_site_context: Site,
 ) -> None:
-    course = CourseFactory()
+    course = CourseFactory(title="Algebra")
     client, _user = _registered_client(course)
 
     page = _page(client.get(_reference_url(course, "listing")))
@@ -334,17 +341,6 @@ def test_the_breadcrumb_links_the_course_and_marks_reference_current(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
     assert len(current) == 1
-
-
-@pytest.mark.django_db
-def test_the_title_names_the_course(
-    mock_site_context: Site,
-) -> None:
-    course = CourseFactory(title="Algebra")
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_reference_url(course, "listing")))
-
     assert "Algebra" in page.findtext(".//title")
 
 
@@ -397,18 +393,15 @@ def test_reading_a_reference_page_creates_no_course_progress_record(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("parts", "topics"), [(1, 1), (3, 3)])
 @pytest.mark.parametrize("route", ["listing", "topic"])
 def test_the_query_count_does_not_grow_with_content(
     mock_site_context: Site,
     django_assert_max_num_queries: DjangoAssertNumQueries,
-    parts: int,
-    topics: int,
     route: str,
 ) -> None:
     course = CourseFactory()
-    for order in range(parts):
-        _reference_part(course, *[TopicFactory() for _ in range(topics)], order=order)
+    for order in range(3):
+        _reference_part(course, *[TopicFactory() for _ in range(3)], order=order)
     client, _user = _registered_client(course)
 
     with django_assert_max_num_queries(REFERENCE_QUERY_BOUND):
@@ -457,7 +450,7 @@ def test_anything_outside_the_courses_reference_parts_is_a_404(
 
 
 @pytest.mark.django_db
-def test_a_middle_topic_links_to_its_neighbours_in_the_part(
+def test_a_middle_topic_links_to_its_neighbours_and_has_no_progress_controls(
     mock_site_context: Site,
 ) -> None:
     course, part, topics = _topic_course()
@@ -471,12 +464,25 @@ def test_a_middle_topic_links_to_its_neighbours_in_the_part(
     assert previous.get("aria-label") == "Previous: One"
     assert following.get("href") == _topic_url(course, part, topics[2].slug)
     assert following.get("aria-label") == "Next: Three"
+    controls = page.cssselect("#interface-main a.btn")
+    assert len(controls) == 2
+    for control in controls:
+        assert control.cssselect("span[data-loading-label]")
+        [wrapper] = [a for a in control.iterancestors() if a.get("hx-boost") == "true"]
+        assert wrapper.get("hx-sync") == "#player-status:drop"
+    assert page.cssselect('[name="mark_complete"]') == []
+    assert page.cssselect('#interface-main form[method="post"]') == []
 
 
 @pytest.mark.django_db
-def test_the_first_topic_has_no_previous(mock_site_context: Site) -> None:
+def test_the_first_topic_has_no_previous_and_is_titled_and_linked_to_its_part(
+    mock_site_context: Site,
+) -> None:
     course, part, topics = _topic_course()
     client, _user = _registered_client(course)
+    listing = reverse(
+        "learner_interface:course_reference", kwargs={"course_slug": course.slug}
+    )
 
     page = _page(client.get(_topic_url(course, part, topics[0].slug)))
 
@@ -485,6 +491,14 @@ def test_the_first_topic_has_no_previous(mock_site_context: Site) -> None:
         for a in page.cssselect('nav[aria-label="Reference topics"] a')
     ]
     assert labels == ["Next: Two"]
+    assert page.findtext(".//title").strip().startswith("One — Formulas — Algebra — ")
+    crumbs = page.cssselect('nav[aria-label="Breadcrumb"] a')
+    assert [crumb.get("href") for crumb in crumbs] == [
+        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
+        listing,
+        f"{listing}#{part.slug}",
+    ]
+    assert [a for a in page.cssselect("#interface-main a") if a.get("href") == listing]
 
 
 @pytest.mark.django_db
@@ -501,51 +515,6 @@ def test_the_last_topic_has_no_next_even_when_a_later_part_has_topics(
         for a in page.cssselect('nav[aria-label="Reference topics"] a')
     ]
     assert labels == ["Previous: Two"]
-
-
-@pytest.mark.django_db
-def test_the_breadcrumb_and_back_link_point_at_the_reference_pages(
-    mock_site_context: Site,
-) -> None:
-    course, part, topics = _topic_course()
-    client, _user = _registered_client(course)
-    listing = reverse(
-        "learner_interface:course_reference", kwargs={"course_slug": course.slug}
-    )
-
-    page = _page(client.get(_topic_url(course, part, topics[0].slug)))
-
-    crumbs = page.cssselect('nav[aria-label="Breadcrumb"] a')
-    assert [crumb.get("href") for crumb in crumbs] == [
-        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
-        listing,
-        f"{listing}#{part.slug}",
-    ]
-    back = [a for a in page.cssselect("#interface-main a") if a.get("href") == listing]
-    assert back
-
-
-@pytest.mark.django_db
-def test_a_reference_topic_has_no_progress_controls(mock_site_context: Site) -> None:
-    course, part, topics = _topic_course()
-    client, _user = _registered_client(course)
-
-    response = client.get(_topic_url(course, part, topics[1].slug))
-    page = _page(response)
-
-    assert page.cssselect('[name="mark_complete"]') == []
-    assert page.cssselect('#interface-main form[method="post"]') == []
-
-
-@pytest.mark.django_db
-def test_the_topic_title_is_topic_part_course_site(mock_site_context: Site) -> None:
-    course, part, topics = _topic_course()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_topic_url(course, part, topics[0].slug)))
-
-    title = page.findtext(".//title").strip()
-    assert title.startswith("One — Formulas — Algebra — ")
 
 
 @pytest.mark.django_db
@@ -600,7 +569,7 @@ def _player_url(course: Course, name: str) -> str:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["topic_item", "form_item", "course_finish"])
+@pytest.mark.parametrize("route", ["form_item", "course_finish"])
 def test_the_reference_link_shows_on_player_pages(
     mock_site_context: Site, route: str
 ) -> None:
@@ -634,7 +603,7 @@ def test_the_reference_link_shows_on_a_closed_item_page(
 
 
 @pytest.mark.django_db
-def test_the_reference_link_shows_on_a_paused_learners_completed_topic(
+def test_a_paused_learner_sees_the_reference_link_and_titles_without_links(
     mock_site_context: Site,
 ) -> None:
     course = _player_course_with_reference()
@@ -647,18 +616,8 @@ def test_the_reference_link_shows_on_a_paused_learners_completed_topic(
     response = client.get(_player_url(course, "topic_item"))
 
     assert len(_toc_links(response)) == 1
-
-
-@pytest.mark.django_db
-def test_the_reference_link_shows_for_a_course_with_an_empty_learning_path(
-    mock_site_context: Site,
-) -> None:
-    course = _course_with_reference_topic()
-    client, _user = _registered_client(course)
-
-    response = client.get(_reference_url(course, "listing"))
-
-    assert len(_toc_links(response)) == 1
+    assert len(_sidebar_reference_rows(response)) == 1
+    assert _sidebar_reference_links(response) == []
 
 
 @pytest.mark.django_db
@@ -709,47 +668,66 @@ def test_the_reference_link_is_absent_where_an_ended_learner_keeps_no_outline(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("route", "current"),
-    [("listing", True), ("topic", False), ("player", False)],
-)
-def test_the_reference_link_is_current_only_on_reference_pages(
-    mock_site_context: Site, route: str, current: bool
+def test_the_listing_outline_marks_the_reference_link_current_and_sends_no_player_state(
+    mock_site_context: Site,
 ) -> None:
     course = _player_course_with_reference()
     client, _user = _registered_client(course)
-    url = (
-        _player_url(course, "topic_item")
-        if route == "player"
-        else _reference_url(course, route)
-    )
 
-    [link] = _toc_links(client.get(url))
+    response = client.get(_reference_url(course, "listing"))
 
-    assert (link.get("aria-current") == "page") is current
+    page = _page(response)
+    [link] = _toc_links(response)
+    assert link.get("aria-current") == "page"
+    [outline] = page.cssselect('#interface-main nav[aria-label="Reference topics"]')
+    assert _boost_wrapper_ancestors(outline) == ["#interface-main"]
+    assert page.cssselect("[hx-boost='true']")
+    assert not [e for e in page.cssselect("[hx-boost='true']") if e.get("hx-headers")]
 
 
 @pytest.mark.django_db
-def test_the_sidebar_lists_reference_parts_that_expand_to_topic_links(
+def test_a_reference_topic_page_sends_no_player_state_and_marks_no_listing_link(
     mock_site_context: Site,
 ) -> None:
-    course = CourseFactory()
-    course.items.create(child=TopicFactory(), order=0)
-    topic = TopicFactory(title="Cheat sheet")
-    part = _reference_part(course, topic, order=0)
+    course = _player_course_with_reference()
     client, _user = _registered_client(course)
 
-    page = _page(client.get(_player_url(course, "topic_item")))
+    response = client.get(_reference_url(course, "topic"))
 
+    page = _page(response)
+    [link] = _toc_links(response)
+    assert link.get("aria-current") != "page"
+    assert page.cssselect("[hx-boost='true']")
+    assert not [e for e in page.cssselect("[hx-boost='true']") if e.get("hx-headers")]
+
+
+@pytest.mark.django_db
+def test_the_player_sidebar_lists_reference_parts_that_expand_to_topic_links(
+    mock_site_context: Site,
+) -> None:
+    course = _player_course_with_reference()
+    client, _user = _registered_client(course)
+    part = course.reference_parts.get().course_part
+    topic = part.items.get().child
+
+    response = client.get(_player_url(course, "topic_item"))
+
+    page = _page(response)
     [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
     [reference] = page.cssselect('#course-toc-region nav[aria-label="Reference"]')
     [part_row] = reference.cssselect("ul > li[x-data='coursePart']")
     assert part.title in part_row.cssselect("button")[0].text_content()
     [link] = part_row.cssselect("ul a")
-    assert link.text_content().strip() == "Cheat sheet"
+    assert link.text_content().strip() == topic.title
     assert link.get("href") == _topic_url(course, part, topic.slug)
     assert part_row.get("data-contains-current") is None
+    assert part_row.get("data-storage-key") == course_part_storage_key(
+        course.slug, part.slug, "reference"
+    )
     assert outline is not reference
+    assert _boost_wrapper_ancestors(reference) == ["#interface-main"]
+    [listing_link] = _toc_links(response)
+    assert listing_link.get("aria-current") != "page"
 
 
 @pytest.mark.django_db
@@ -771,24 +749,6 @@ def test_the_sidebar_marks_the_reference_topic_being_read(
     assert current.text_content().strip() == "Second"
 
 
-@pytest.mark.django_db
-def test_reference_parts_keep_their_own_expanded_state_keys(
-    mock_site_context: Site,
-) -> None:
-    course = _player_course_with_reference()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_player_url(course, "topic_item")))
-
-    [part_row] = page.cssselect(
-        '#course-toc-region nav[aria-label="Reference"] li[x-data="coursePart"]'
-    )
-    part = course.reference_parts.get().course_part
-    assert part_row.get("data-storage-key") == course_part_storage_key(
-        course.slug, part.slug, "reference"
-    )
-
-
 def _sidebar_reference_rows(response: HttpResponse) -> list[lxml.html.HtmlElement]:
     """The reference topic rows in the outline panel."""
     rows: list[lxml.html.HtmlElement] = _page(response).cssselect(
@@ -803,23 +763,6 @@ def _sidebar_reference_links(response: HttpResponse) -> list[lxml.html.HtmlEleme
         '#course-toc-region nav[aria-label="Reference"] li[x-data="coursePart"] ul a'
     )
     return links
-
-
-@pytest.mark.django_db
-def test_a_paused_learner_sees_reference_titles_without_links(
-    mock_site_context: Site,
-) -> None:
-    course = _player_course_with_reference()
-    client = _paused(course)
-    user = CourseProgress.objects.get(course=course).learner.user
-    topic_completion(
-        course, user, course.viewable_items()[0], complete_time=REGISTERED_AT
-    )
-
-    response = client.get(_player_url(course, "topic_item"))
-
-    assert len(_sidebar_reference_rows(response)) == 1
-    assert _sidebar_reference_links(response) == []
 
 
 @pytest.mark.django_db
@@ -844,18 +787,6 @@ def test_an_ended_learner_keeping_the_outline_sees_reference_titles_without_link
 
     assert len(_sidebar_reference_rows(response)) == 1
     assert _sidebar_reference_links(response) == []
-
-
-@pytest.mark.django_db
-def test_a_learner_with_content_access_sees_reference_topic_links(
-    mock_site_context: Site,
-) -> None:
-    course = _player_course_with_reference()
-    client, _user = _registered_client(course)
-
-    response = client.get(_player_url(course, "topic_item"))
-
-    assert len(_sidebar_reference_links(response)) == 1
 
 
 @pytest.mark.django_db
@@ -895,36 +826,6 @@ def test_the_reference_sidebar_shows_the_next_deadline(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["listing", "topic"])
-def test_a_reference_page_reads_the_reference_parts_once(
-    mock_site_context: Site, route: str
-) -> None:
-    course = _course_with_reference_topic()
-    client, _user = _registered_client(course)
-    table = CourseReferencePart._meta.db_table
-    url = _reference_url(course, route)
-
-    with CaptureQueriesContext(connection) as queries:
-        client.get(url)
-
-    reads = [query for query in queries if f'FROM "{table}"' in query["sql"]]
-    assert len(reads) == 1
-
-
-@pytest.mark.django_db
-def test_every_navigation_landmark_on_the_listing_has_its_own_name(
-    mock_site_context: Site,
-) -> None:
-    course = _course_with_reference_topic()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_reference_url(course, "listing")))
-
-    names = [nav.get("aria-label") for nav in page.cssselect("nav[aria-label]")]
-    assert len(names) == len(set(names))
-
-
-@pytest.mark.django_db
 def test_a_reference_parts_state_key_holds_when_an_earlier_part_gains_a_topic(
     mock_site_context: Site,
 ) -> None:
@@ -955,67 +856,3 @@ def _boost_wrapper_ancestors(element: lxml.html.HtmlElement) -> list[str]:
         for ancestor in element.iterancestors()
         if ancestor.get("hx-boost") == "true"
     ]
-
-
-@pytest.mark.django_db
-def test_the_player_sidebar_reference_outline_is_inside_the_boost_wrapper(
-    mock_site_context: Site,
-) -> None:
-    course = _player_course_with_reference()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_player_url(course, "topic_item")))
-
-    [reference] = page.cssselect('#course-toc-region nav[aria-label="Reference"]')
-    assert _boost_wrapper_ancestors(reference) == ["#interface-main"]
-
-
-@pytest.mark.django_db
-def test_the_reference_listing_outline_is_inside_the_boost_wrapper(
-    mock_site_context: Site,
-) -> None:
-    course = _player_course_with_reference()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_player_url(course, "course_reference")))
-
-    [outline] = page.cssselect('#interface-main nav[aria-label="Reference topics"]')
-    assert _boost_wrapper_ancestors(outline) == ["#interface-main"]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("route", ["listing", "topic"])
-def test_reference_pages_send_no_player_state(
-    mock_site_context: Site, route: str
-) -> None:
-    course = _player_course_with_reference()
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_reference_url(course, route)))
-
-    assert page.cssselect("[hx-boost='true']")
-    assert not [e for e in page.cssselect("[hx-boost='true']") if e.get("hx-headers")]
-
-
-@pytest.mark.django_db
-def test_reference_previous_and_next_show_the_busy_label_and_sync(
-    mock_site_context: Site,
-) -> None:
-    course: Course = CourseFactory()
-    course.items.create(child=TopicFactory(), order=0)
-    part = _reference_part(
-        course,
-        TopicFactory(slug="ref-a"),
-        TopicFactory(slug="ref-b"),
-        TopicFactory(slug="ref-c"),
-    )
-    client, _user = _registered_client(course)
-
-    page = _page(client.get(_topic_url(course, part, "ref-b")))
-
-    controls = page.cssselect("#interface-main a.btn")
-    assert len(controls) == 2
-    for control in controls:
-        assert control.cssselect("span[data-loading-label]")
-        [wrapper] = [a for a in control.iterancestors() if a.get("hx-boost") == "true"]
-        assert wrapper.get("hx-sync") == "#player-status:drop"

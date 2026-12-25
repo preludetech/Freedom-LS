@@ -290,7 +290,7 @@ def test_form_start_on_a_survey_starts_a_sitting_as_before(
 
 
 @pytest.mark.django_db
-def test_the_page_shows_the_effective_declaration_text(
+def test_the_page_shows_the_declaration_and_an_empty_signature_to_fill_in(
     declaration_course: tuple[Course, Form, User], client: Client
 ) -> None:
     course, form, _user = declaration_course
@@ -300,6 +300,18 @@ def test_the_page_shows_the_effective_declaration_text(
     document = lxml.html.fromstring(response.content)
     [shown] = document.xpath('//*[@data-testid="declaration-text"]')
     assert form.effective_declaration_text() in shown.text_content()
+    # The back link is the only way back.
+    assert not document.xpath("//*[@data-testid='previous-button']")
+    assert document.xpath("//*[@data-testid='sign-declaration-button']")
+    [name_input] = document.xpath('//*[@data-testid="declaration-typed-name"]')
+    assert name_input.get("autocomplete") == "name"
+    assert name_input.get("value") is None
+    # A line about storing the name, time and IP address confused learners.
+    assert name_input.get("aria-describedby") is None
+    [hidden] = document.xpath('//input[@name="text_hash"]')
+    assert hidden.get("value") == declaration_text_hash(
+        form.effective_declaration_text()
+    )
 
 
 @pytest.mark.django_db
@@ -321,34 +333,6 @@ def test_each_declaration_paragraph_renders_on_its_own(
 
 
 @pytest.mark.django_db
-def test_the_declaration_footer_has_no_previous_button(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    """The footer repeated the back link as a Previous button; the back link is the only way back."""
-    course, _form, _user = declaration_course
-
-    response = client.get(_declaration_url(course))
-
-    document = lxml.html.fromstring(response.content)
-    assert not document.xpath("//*[@data-testid='previous-button']")
-    assert document.xpath("//*[@data-testid='sign-declaration-button']")
-
-
-@pytest.mark.django_db
-def test_the_name_field_has_no_helper_text_about_what_is_stored(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    """A line about storing the name, time and IP address under the field confused learners."""
-    course, _form, _user = declaration_course
-
-    response = client.get(_declaration_url(course))
-
-    document = lxml.html.fromstring(response.content)
-    [name_input] = document.xpath("//*[@data-testid='declaration-typed-name']")
-    assert name_input.get("aria-describedby") is None
-
-
-@pytest.mark.django_db
 def test_the_page_escapes_the_authors_declaration_text(
     mock_site_context: object, client: Client
 ) -> None:
@@ -364,35 +348,6 @@ def test_the_page_escapes_the_authors_declaration_text(
     document = lxml.html.fromstring(response.content)
     [shown] = document.xpath('//*[@data-testid="declaration-text"]')
     assert "<script>alert(1)</script>" in shown.text_content()
-
-
-@pytest.mark.django_db
-def test_the_page_offers_an_empty_name_field_that_asks_the_browser_for_a_name(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    course, _form, _user = declaration_course
-
-    response = client.get(_declaration_url(course))
-
-    document = lxml.html.fromstring(response.content)
-    [name_input] = document.xpath('//*[@data-testid="declaration-typed-name"]')
-    assert name_input.get("autocomplete") == "name"
-    assert name_input.get("value") is None
-
-
-@pytest.mark.django_db
-def test_the_page_carries_the_hash_of_the_text_it_shows(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    course, form, _user = declaration_course
-
-    response = client.get(_declaration_url(course))
-
-    document = lxml.html.fromstring(response.content)
-    [hidden] = document.xpath('//input[@name="text_hash"]')
-    assert hidden.get("value") == declaration_text_hash(
-        form.effective_declaration_text()
-    )
 
 
 @pytest.mark.django_db
@@ -414,17 +369,7 @@ def test_a_valid_signature_stores_the_declaration_as_rendered_and_opens_page_one
     assert declaration.ip_address == "203.0.113.7"
     assert declaration.form_progress.user == user
     assert declaration.site_id == declaration.form_progress.site_id
-
-
-@pytest.mark.django_db
-def test_a_valid_signature_writes_the_served_paper(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    course, form, _user = declaration_course
-
-    client.post(_declaration_url(course), _signature(form))
-
-    assert FormProgress.objects.get().served_paper is not None
+    assert declaration.form_progress.served_paper is not None
 
 
 @pytest.mark.django_db
@@ -604,52 +549,9 @@ def _rejected_page(
     return response.status_code, lxml.html.fromstring(response.content)
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        pytest.param({"agreed": ""}, id="unticked_box"),
-        pytest.param({"typed_name": ""}, id="blank_name"),
-        pytest.param({"typed_name": "   "}, id="whitespace_name"),
-        pytest.param({"text_hash": "stale"}, id="stale_hash"),
-    ],
-)
-def test_a_rejected_signature_returns_422_and_stores_nothing(
-    declaration_course: tuple[Course, Form, User],
-    client: Client,
-    overrides: dict[str, str],
+def _assert_linked_and_focused(
+    document: lxml.html.HtmlElement, field_id: str, error_id: str
 ) -> None:
-    status, _document = _rejected_page(declaration_course, client, **overrides)
-
-    assert status == 422
-    assert _sittings() == (0, 0, 0)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("overrides", "field_id", "error_id"),
-    [
-        pytest.param({"agreed": ""}, "id_agreed", "agreed-error", id="unticked_box"),
-        pytest.param(
-            {"typed_name": ""}, "id_typed_name", "typed_name-error", id="blank_name"
-        ),
-        pytest.param(
-            {"typed_name": "   "},
-            "id_typed_name",
-            "typed_name-error",
-            id="whitespace_name",
-        ),
-    ],
-)
-def test_a_field_error_is_linked_to_its_input_and_takes_focus(
-    declaration_course: tuple[Course, Form, User],
-    client: Client,
-    overrides: dict[str, str],
-    field_id: str,
-    error_id: str,
-) -> None:
-    _response, document = _rejected_page(declaration_course, client, **overrides)
-
     [error] = document.xpath(f'//*[@id="{error_id}"]')
     assert error.text_content().strip()
     [field] = document.xpath(f'//*[@id="{field_id}"]')
@@ -659,18 +561,40 @@ def test_a_field_error_is_linked_to_its_input_and_takes_focus(
 
 
 @pytest.mark.django_db
-def test_the_unticked_box_error_shares_a_group_with_its_tick_box(
+def test_an_unticked_box_returns_422_with_its_error_beside_the_box(
     declaration_course: tuple[Course, Form, User], client: Client
 ) -> None:
-    """The error used to be a separate form child, so a full section gap opened
-    between the tick box and its error."""
-    _response, document = _rejected_page(declaration_course, client, agreed="")
+    status, document = _rejected_page(declaration_course, client, agreed="")
 
+    assert status == 422
+    assert _sittings() == (0, 0, 0)
+    _assert_linked_and_focused(document, "id_agreed", "agreed-error")
+    # The error sits in the box's own group, with no section gap between them.
     [box] = document.xpath('//*[@id="id_agreed"]')
     [error] = document.xpath('//*[@id="agreed-error"]')
     group = error.getparent()
     assert group in box.iterancestors()
     assert group.tag != "form"
+    [name] = document.xpath('//*[@id="id_typed_name"]')
+    assert name.get("value") == "Thandi Nkosi"
+    assert not document.xpath('//*[@data-testid="declaration-changed"]')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "typed_name",
+    [pytest.param("", id="blank"), pytest.param("   ", id="whitespace")],
+)
+def test_a_missing_name_returns_422_with_its_error_and_keeps_the_box_ticked(
+    declaration_course: tuple[Course, Form, User], client: Client, typed_name: str
+) -> None:
+    status, document = _rejected_page(declaration_course, client, typed_name=typed_name)
+
+    assert status == 422
+    assert _sittings() == (0, 0, 0)
+    _assert_linked_and_focused(document, "id_typed_name", "typed_name-error")
+    [box] = document.xpath('//*[@id="id_agreed"]')
+    assert box.get("checked") is not None
 
 
 @pytest.mark.django_db
@@ -688,33 +612,15 @@ def test_the_first_field_in_error_alone_takes_focus(
 
 
 @pytest.mark.django_db
-def test_a_rejected_box_keeps_the_typed_name(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    _response, document = _rejected_page(declaration_course, client, agreed="")
-
-    [name] = document.xpath('//*[@id="id_typed_name"]')
-    assert name.get("value") == "Thandi Nkosi"
-
-
-@pytest.mark.django_db
-def test_a_rejected_name_keeps_the_box_ticked(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    _response, document = _rejected_page(declaration_course, client, typed_name=" ")
-
-    [box] = document.xpath('//*[@id="id_agreed"]')
-    assert box.get("checked") is not None
-
-
-@pytest.mark.django_db
 def test_a_stale_text_hash_explains_the_change_and_clears_both_fields(
     declaration_course: tuple[Course, Form, User], client: Client
 ) -> None:
     _course, form, _user = declaration_course
 
-    _response, document = _rejected_page(declaration_course, client, text_hash="stale")
+    status, document = _rejected_page(declaration_course, client, text_hash="stale")
 
+    assert status == 422
+    assert _sittings() == (0, 0, 0)
     assert document.xpath('//*[@data-testid="declaration-changed"]')
     [box] = document.xpath('//*[@id="id_agreed"]')
     [name] = document.xpath('//*[@id="id_typed_name"]')
@@ -744,15 +650,6 @@ def test_a_signature_without_a_text_hash_is_treated_as_a_changed_declaration(
         form.effective_declaration_text()
     )
     assert _sittings() == (0, 0, 0)
-
-
-@pytest.mark.django_db
-def test_a_field_error_shows_no_changed_callout(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    _response, document = _rejected_page(declaration_course, client, agreed="")
-
-    assert not document.xpath('//*[@data-testid="declaration-changed"]')
 
 
 def _exit_url(course: Course, index: int = 1) -> str:

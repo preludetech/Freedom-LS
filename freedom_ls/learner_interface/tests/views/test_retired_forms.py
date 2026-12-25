@@ -69,7 +69,7 @@ def _fill_page(client: Client, course: Course) -> bytes:
 
 
 @pytest.mark.django_db
-def test_survey_fill_page_does_not_render_a_retired_question_or_option(
+def test_survey_fill_page_leaves_out_retired_items_and_numbers_the_rest_without_a_gap(
     survey_with_retirements: tuple[Course, list[FormQuestion], QuestionOption],
     client: Client,
 ) -> None:
@@ -85,6 +85,13 @@ def test_survey_fill_page_does_not_render_a_retired_question_or_option(
     assert f"question_{questions[1].id}" not in rendered_names
     assert {f"question_{questions[i].id}" for i in (0, 2, 3)} <= rendered_names
     assert str(retired_option.id) not in rendered_values
+    numbers = [
+        fieldset.xpath(".//legend/span")[0].text_content().strip()
+        for fieldset in document.xpath(
+            "//fieldset[.//*[starts-with(@name, 'question_')]]"
+        )
+    ]
+    assert numbers == ["1.", "2.", "3."]
 
 
 @pytest.mark.django_db
@@ -102,25 +109,6 @@ def test_survey_fill_page_still_renders_a_retired_question_the_sitting_answered(
     document = lxml.html.fromstring(content)
     rendered_names = {node.get("name") for node in document.xpath("//*[@name]")}
     assert f"question_{questions[1].id}" in rendered_names
-
-
-@pytest.mark.django_db
-def test_survey_fill_page_numbers_the_live_questions_without_a_gap(
-    survey_with_retirements: tuple[Course, list[FormQuestion], QuestionOption],
-    client: Client,
-) -> None:
-    course, _questions, _option = survey_with_retirements
-
-    content = _fill_page(client, course)
-
-    document = lxml.html.fromstring(content)
-    numbers = [
-        fieldset.xpath(".//legend/span")[0].text_content().strip()
-        for fieldset in document.xpath(
-            "//fieldset[.//*[starts-with(@name, 'question_')]]"
-        )
-    ]
-    assert numbers == ["1.", "2.", "3."]
 
 
 @pytest.mark.django_db

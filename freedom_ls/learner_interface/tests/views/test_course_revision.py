@@ -321,22 +321,56 @@ def test_answer_ignores_an_option_of_another_question(mock_site_context) -> None
 
 
 @pytest.mark.django_db
-def test_right_answer_is_marked_correct_and_saved(mock_site_context) -> None:
+def test_a_right_answer_is_saved_and_fed_back_as_correct(mock_site_context) -> None:
     course, _, (question,), client = _banked_session()
 
     response = _post_answer(client, course, question, [str(_right_option(question).id)])
+    html = client.get(_revision_url(course)).content.decode()
 
     assert response.status_code == 200
     assert RevisionReview.objects.get().was_correct is True
+    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
+    assert result.get("data-tone") == "success"
+    assert 'data-mark="wrong"' not in html
+    assert 'data-testid="revision-guessed"' in html
+    assert 'data-testid="revision-explanation"' not in html
 
 
 @pytest.mark.django_db
-def test_unanswered_current_question_renders_the_question(mock_site_context) -> None:
+def test_the_unanswered_current_question_renders_in_the_stored_seeds_order(
+    mock_site_context,
+) -> None:
     course, _, (question,), client = _banked_session()
+    expected = [o.text for o in shuffled_options(question, 1)]
 
-    response = client.get(_revision_url(course))
+    content = client.get(_revision_url(course)).content.decode()
 
-    assert f"question_{question.id}" in response.content.decode()
+    assert f"question_{question.id}" in content
+    assert _option_texts_in_order(content, question.options.all()) == expected
+
+
+@pytest.mark.django_db
+def test_the_dashboard_renders_inside_the_course_player_as_the_current_outline_entry(
+    mock_site_context,
+) -> None:
+    course, user, _, _ = _banked_session()
+    topic_url = reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+
+    response = _client_for(user).get(_revision_url(course))
+
+    content = response.content.decode()
+    assert 'id="course-toc-region"' in content
+    assert f'href="{topic_url}"' in content
+    entry = re.search(r'data-testid="revision-link".*?</nav>', content, re.S)
+    assert entry is not None
+    assert 'aria-current="page"' in entry.group(0)
+    assert "1 due" in entry.group(0)
+    assert re.search(r'data-due="1">\s*1 question\b', content)
+    assert response.context["reference_linked"] is True
+    assert "next_deadline_card" in response.context
 
 
 @pytest.mark.django_db
@@ -348,10 +382,12 @@ def test_current_question_with_a_review_renders_its_feedback(mock_site_context) 
         course=course,
         reviewed_at=datetime(2026, 6, 1, tzinfo=UTC),
     )
+    expected = [o.text for o in shuffled_options(question, 1)]
 
-    response = client.get(_revision_url(course))
+    html = client.get(_revision_url(course)).content.decode()
 
-    assert 'data-testid="revision-feedback"' in response.content.decode()
+    assert 'data-testid="revision-feedback"' in html
+    assert _option_texts_in_order(html, question.options.all()) == expected
 
 
 @pytest.mark.django_db
@@ -437,7 +473,9 @@ def test_start_with_nothing_ready_stores_no_session(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_start_with_ready_questions_stores_a_session(mock_site_context) -> None:
+def test_start_with_ready_questions_stores_a_session_seeded_by_new_seed(
+    mock_site_context,
+) -> None:
     course = CourseFactory()
     topic, _ = place_topic(course)
     question_testing_topic(topic)
@@ -445,12 +483,11 @@ def test_start_with_ready_questions_stores_a_session(mock_site_context) -> None:
     finish_topic(course_progress_record(course, user), topic)
     client = _client_for(user)
 
-    response = client.post(_route_url("course_revision_start", course))
+    with patch("freedom_ls.revision.services.new_seed", return_value=4242):
+        response = client.post(_route_url("course_revision_start", course))
 
-    assert (
-        response.status_code,
-        f"revision_session:{course.id}" in client.session,
-    ) == (303, True)
+    assert response.status_code == 303
+    assert client.session[f"revision_session:{course.id}"]["seeds"] == [4242]
 
 
 def _option_texts_in_order(html: str, options) -> list[str]:
@@ -466,51 +503,6 @@ def _option_texts_in_order(html: str, options) -> list[str]:
         if text in option_texts and text not in found:
             found.append(text)
     return found
-
-
-@pytest.mark.django_db
-def test_card_renders_options_in_the_order_the_stored_seed_gives(
-    mock_site_context,
-) -> None:
-    course, _, (question,), client = _banked_session()
-    expected = [o.text for o in shuffled_options(question, 1)]
-
-    html = client.get(_revision_url(course)).content.decode()
-
-    assert _option_texts_in_order(html, question.options.all()) == expected
-
-
-@pytest.mark.django_db
-def test_feedback_renders_options_in_the_order_the_stored_seed_gives(
-    mock_site_context,
-) -> None:
-    course, user, (question,), client = _banked_session()
-    RevisionReviewFactory(
-        user=user,
-        question=question,
-        course=course,
-        reviewed_at=datetime(2026, 6, 1, tzinfo=UTC),
-    )
-    expected = [o.text for o in shuffled_options(question, 1)]
-
-    html = client.get(_revision_url(course)).content.decode()
-
-    assert _option_texts_in_order(html, question.options.all()) == expected
-
-
-@pytest.mark.django_db
-def test_start_stores_a_seed_from_new_seed(mock_site_context) -> None:
-    course = CourseFactory()
-    topic, _ = place_topic(course)
-    question_testing_topic(topic)
-    user = UserFactory()
-    finish_topic(course_progress_record(course, user), topic)
-    client = _client_for(user)
-
-    with patch("freedom_ls.revision.services.new_seed", return_value=4242):
-        client.post(_route_url("course_revision_start", course))
-
-    assert client.session[f"revision_session:{course.id}"]["seeds"] == [4242]
 
 
 def _course_with_due_backlog(user: User, size: int) -> Course:
@@ -554,39 +546,36 @@ def _feedback_html(*, explanation: str, answer_correctly: bool) -> str:
 
 
 @pytest.mark.django_db
-def test_feedback_shows_no_why_block_for_a_question_without_an_explanation(
+def test_a_wrong_answer_is_fed_back_with_the_correct_one_and_a_link_to_revisit(
     mock_site_context,
 ) -> None:
-    html = _feedback_html(explanation="", answer_correctly=True)
-
-    assert 'data-testid="revision-explanation"' not in html
-
-
-def _answered_html(
-    *, answer_correctly: bool
-) -> tuple[Course, FormQuestion, QuestionOption, str]:
     course, _, (question,), client = _banked_session()
-    option = _right_option(question) if answer_correctly else _wrong_option(question)
-    _post_answer(client, course, question, [str(option.id)])
+    chosen = _wrong_option(question)
+    href = reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+
+    _post_answer(client, course, question, [str(chosen.id)])
     html = client.get(_revision_url(course)).content.decode()
-    return course, question, option, html
-
-
-@pytest.mark.django_db
-def test_wrong_answer_marks_the_chosen_option_and_the_correct_one(
-    mock_site_context,
-) -> None:
-    _, _, _, html = _answered_html(answer_correctly=False)
 
     assert 'data-mark="wrong"' in html
     assert 'data-mark="correct"' in html
-
-
-@pytest.mark.django_db
-def test_right_answer_shows_no_wrong_choice_mark(mock_site_context) -> None:
-    _, _, _, html = _answered_html(answer_correctly=True)
-
-    assert 'data-mark="wrong"' not in html
+    assert 'id="revision-feedback"' in html
+    assert 'aria-live="polite"' in html
+    assert 'tabindex="-1"' in html
+    assert 'x-data="revisionFeedback"' in html
+    assert 'data-testid="revision-guessed"' not in html
+    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
+    assert result.get("data-tone") == "error"
+    assert _right_option(question).text in result.text_content()
+    assert _option_result(html, _right_option(question)) == "correct"
+    assert _option_result(html, chosen) == "wrong"
+    callout = html[html.index('data-testid="revision-result"') :]
+    link = re.search(rf'<a[^>]*href="{re.escape(href)}"[^>]*>.*?</a>', callout, re.S)
+    assert link is not None
+    assert 'data-variant="link"' in link.group(0)
+    assert 'data-testid="revision-section-link"' in link.group(0)
 
 
 @pytest.mark.django_db
@@ -605,16 +594,6 @@ def test_section_control_is_absent_when_the_placement_is_blocked(
     assert 'data-testid="revision-section-link"' not in html
 
 
-@pytest.mark.django_db
-def test_feedback_root_is_announced_and_takes_focus(mock_site_context) -> None:
-    _, _, _, html = _answered_html(answer_correctly=False)
-
-    assert 'id="revision-feedback"' in html
-    assert 'aria-live="polite"' in html
-    assert 'tabindex="-1"' in html
-    assert 'x-data="revisionFeedback"' in html
-
-
 def _post_guessed(client: Client, course: Course) -> _MonkeyPatchedWSGIResponse:
     return client.post(
         _route_url("course_revision_guessed", course), HTTP_HX_REQUEST="true"
@@ -628,22 +607,7 @@ def _right_answer_then_guessed() -> tuple[Course, FormQuestion, Client]:
 
 
 @pytest.mark.django_db
-def test_guessed_post_after_a_right_answer_shows_the_toggle_pressed(
-    mock_site_context,
-) -> None:
-    course, _, client = _right_answer_then_guessed()
-
-    response = _post_guessed(client, course)
-
-    assert (
-        response.status_code,
-        'aria-pressed="true"' in response.content.decode(),
-        RevisionReview.objects.get().rating,
-    ) == (200, True, 2)
-
-
-@pytest.mark.django_db
-def test_guessed_toggle_looks_different_when_pressed_than_when_released(
+def test_guessed_posts_after_a_right_answer_press_and_release_the_toggle(
     mock_site_context,
 ) -> None:
     """A pressed toggle used to render exactly like a released one.
@@ -660,25 +624,16 @@ def test_guessed_toggle_looks_different_when_pressed_than_when_released(
         ]
         return 'data-variant="primary"' in button, "<svg" in button
 
-    pressed = _toggle_markup(_post_guessed(client, course))
-    released = _toggle_markup(_post_guessed(client, course))
+    pressed = _post_guessed(client, course)
+    rating_after_first = RevisionReview.objects.get().rating
+    released = _post_guessed(client, course)
 
-    assert (pressed, released) == ((True, True), (False, False))
-
-
-@pytest.mark.django_db
-def test_guessed_post_on_a_guessed_review_shows_the_toggle_released(
-    mock_site_context,
-) -> None:
-    course, _, client = _right_answer_then_guessed()
-    _post_guessed(client, course)
-
-    response = _post_guessed(client, course)
-
-    assert (
-        'aria-pressed="false"' in response.content.decode(),
-        RevisionReview.objects.get().rating,
-    ) == (True, 3)
+    assert (pressed.status_code, rating_after_first) == (200, 2)
+    assert 'aria-pressed="true"' in pressed.content.decode()
+    assert _toggle_markup(pressed) == (True, True)
+    assert 'aria-pressed="false"' in released.content.decode()
+    assert _toggle_markup(released) == (False, False)
+    assert RevisionReview.objects.get().rating == 3
 
 
 @pytest.mark.django_db
@@ -689,13 +644,13 @@ def test_guessed_post_with_the_question_unanswered_returns_422(
 
     response = _post_guessed(client, course)
 
-    assert response.status_code == 422
+    assert (response.status_code, RevisionReview.objects.count()) == (422, 0)
 
 
 @pytest.mark.django_db
 def test_guessed_post_after_the_session_moved_on_returns_422(mock_site_context) -> None:
     course, user, questions, client = _banked_session(question_count=2)
-    RevisionReviewFactory(
+    review = RevisionReviewFactory(
         user=user,
         question=questions[0],
         course=course,
@@ -706,31 +661,9 @@ def test_guessed_post_after_the_session_moved_on_returns_422(mock_site_context) 
     response = _post_guessed(client, course)
 
     assert response.status_code == 422
-
-
-@pytest.mark.django_db
-def test_guessed_toggle_is_absent_after_a_wrong_answer(mock_site_context) -> None:
-    _, _, _, html = _answered_html(answer_correctly=False)
-
-    assert 'data-testid="revision-guessed"' not in html
-
-
-@pytest.mark.django_db
-def test_guessed_toggle_is_offered_after_a_right_answer(mock_site_context) -> None:
-    _, _, _, html = _answered_html(answer_correctly=True)
-
-    assert 'data-testid="revision-guessed"' in html
-
-
-def _ended_session(
-    *, answer_correctly: bool
-) -> tuple[Course, User, FormQuestion, Client]:
-    """A session whose one question was answered and whose index is past the end."""
-    course, user, (question,), client = _banked_session()
-    option = _right_option(question) if answer_correctly else _wrong_option(question)
-    _post_answer(client, course, question, [str(option.id)])
-    _store_session(client, course, [question], index=1)
-    return course, user, question, client
+    assert list(RevisionReview.objects.values_list("pk", "rating")) == [
+        (review.pk, review.rating)
+    ]
 
 
 @pytest.mark.django_db
@@ -756,15 +689,6 @@ def test_dashboard_counts_the_due_questions_of_the_learners_bank(
     assert response.status_code == 200
     assert re.search(r'data-due="2">\s*2 questions\b', content)
     assert f'action="{_route_url("course_revision_start", course)}"' in content
-
-
-@pytest.mark.django_db
-def test_dashboard_says_one_question_due_in_the_singular(mock_site_context) -> None:
-    course, user, _, _ = _banked_session()
-
-    content = _client_for(user).get(_revision_url(course)).content.decode()
-
-    assert re.search(r'data-due="1">\s*1 question\b', content)
 
 
 @pytest.mark.django_db
@@ -808,34 +732,6 @@ def test_start_with_nothing_due_stores_a_session_of_bank_questions(
 
 
 @pytest.mark.django_db
-def test_revision_page_renders_inside_the_course_player(mock_site_context) -> None:
-    course, user, _, _ = _banked_session()
-    topic_url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-
-    content = _client_for(user).get(_revision_url(course)).content.decode()
-
-    assert 'id="course-toc-region"' in content
-    assert f'href="{topic_url}"' in content
-
-
-@pytest.mark.django_db
-def test_revision_page_marks_the_outline_entry_as_the_current_page(
-    mock_site_context,
-) -> None:
-    course, user, _, _ = _banked_session()
-
-    content = _client_for(user).get(_revision_url(course)).content.decode()
-
-    entry = re.search(r'data-testid="revision-link".*?</nav>', content, re.S)
-    assert entry is not None
-    assert 'aria-current="page"' in entry.group(0)
-    assert "1 due" in entry.group(0)
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("answer_correctly", "tone"), [(True, "success"), (False, "error")]
 )
@@ -856,23 +752,6 @@ def test_feedback_puts_the_explanation_in_a_callout_of_the_results_tone(
     assert callout.group(1) == tone
 
 
-@pytest.mark.django_db
-def test_wrong_answer_callout_names_the_correct_answer(mock_site_context) -> None:
-    _, question, _, html = _answered_html(answer_correctly=False)
-
-    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
-    assert result.get("data-tone") == "error"
-    assert _right_option(question).text in result.text_content()
-
-
-@pytest.mark.django_db
-def test_right_answer_callout_says_correct(mock_site_context) -> None:
-    _, _, _, html = _answered_html(answer_correctly=True)
-
-    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
-    assert result.get("data-tone") == "success"
-
-
 def _option_result(html: str, option) -> str | None:
     """The result the option's row is marked with, None for an unmarked row."""
     [row] = [
@@ -882,31 +761,6 @@ def _option_result(html: str, option) -> str | None:
     ]
     result: str | None = row.get("data-result")
     return result
-
-
-@pytest.mark.django_db
-def test_the_correct_and_the_wrongly_chosen_option_rows_name_their_result(
-    mock_site_context,
-) -> None:
-    _, question, chosen, html = _answered_html(answer_correctly=False)
-
-    assert _option_result(html, _right_option(question)) == "correct"
-    assert _option_result(html, chosen) == "wrong"
-
-
-@pytest.mark.django_db
-def test_section_control_is_a_revisit_link_in_the_callout(mock_site_context) -> None:
-    course, _, _, html = _answered_html(answer_correctly=False)
-    href = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-
-    callout = html[html.index('data-testid="revision-result"') :]
-    link = re.search(rf'<a[^>]*href="{re.escape(href)}"[^>]*>.*?</a>', callout, re.S)
-    assert link is not None
-    assert 'data-variant="link"' in link.group(0)
-    assert 'data-testid="revision-section-link"' in link.group(0)
 
 
 def _done_html(outcomes: list[str]) -> tuple[str, Client, object]:
@@ -945,30 +799,18 @@ def test_done_card_counts_knew_hard_and_forgot(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_done_card_has_one_button_back_to_the_course(mock_site_context) -> None:
-    html, _, course = _done_html(["forgot"])
-    home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
-
-    assert re.findall(r'<a[^>]*href="([^"]*)"', html) == [home]
-    assert "<button" not in html
-
-
-@pytest.mark.django_db
-def test_done_card_shows_no_missed_list_and_no_next_revision(mock_site_context) -> None:
-    html, _, _ = _done_html(["forgot"])
-
-    assert 'data-testid="revision-section-link"' not in html
-    assert 'data-testid="revision-next"' not in html
-
-
-@pytest.mark.django_db
-def test_revision_page_after_the_done_card_is_the_dashboard_again(
+def test_the_done_card_offers_only_the_course_and_then_the_dashboard_returns(
     mock_site_context,
 ) -> None:
-    _, client, course = _done_html(["knew"])
+    html, client, course = _done_html(["forgot"])
+    home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
 
     content = client.get(_revision_url(course)).content.decode()
 
+    assert re.findall(r'<a[^>]*href="([^"]*)"', html) == [home]
+    assert "<button" not in html
+    assert 'data-testid="revision-section-link"' not in html
+    assert 'data-testid="revision-next"' not in html
     assert 'data-testid="revision-dashboard"' in content
     assert 'data-testid="revision-end"' not in content
 
@@ -1060,18 +902,6 @@ def test_an_answer_given_in_another_course_does_not_count_as_answered_here(
     content = client.get(_revision_url(course)).content.decode()
 
     assert 'data-testid="revision-feedback"' not in content
-
-
-@pytest.mark.django_db
-def test_revision_page_outline_links_reference_topics_and_carries_the_deadline(
-    mock_site_context,
-) -> None:
-    course, user, _, _ = _banked_session()
-
-    response = _client_for(user).get(_revision_url(course))
-
-    assert response.context["reference_linked"] is True
-    assert "next_deadline_card" in response.context
 
 
 @pytest.mark.django_db
