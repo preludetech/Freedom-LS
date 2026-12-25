@@ -84,8 +84,6 @@ class TestDropdownMenuTopLayer:
 
 
 class TestDropdownButtonRole:
-    """<c-button dropdown="true" /> is a menu item."""
-
     @pytest.mark.parametrize(
         "markup",
         [
