@@ -74,7 +74,9 @@ def test_landing_report_says_educator_opens_on_home_when_it_sorts_first() -> Non
     lines = qa_create_force_delete_users._landing_lines(site, home)
 
     text = "\n".join(line for line, _ in lines)
-    assert f"/educator/ opens on {home.name} ({home.slug})" in text
+    landing_line = lines[0][0]
+    assert home.name in landing_line
+    assert home.slug in landing_line
     assert f"/educator/organisations/{home.slug}/" in text
     assert all(colour != "yellow" for _, colour in lines)
 
@@ -86,7 +88,9 @@ def test_landing_report_warns_when_another_organisation_sorts_first() -> None:
     lines = qa_create_force_delete_users._landing_lines(site, home)
 
     text = "\n".join(line for line, _ in lines)
-    assert "/educator/ opens on Aaa First (aaa-first)" in text
+    landing_line = lines[0][0]
+    assert "Aaa First" in landing_line
+    assert "aaa-first" in landing_line
     assert f"/educator/organisations/{home.slug}/" in text
     warnings = [line for line, colour in lines if colour == "yellow"]
     assert len(warnings) == 1

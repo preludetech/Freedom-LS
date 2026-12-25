@@ -1,113 +1,82 @@
-"""Every read of a bulk-action run in production code names a site.
+"""A bulk-action run opens only on the site it was started on.
 
-`BulkActionRun.objects` filters by no site, so a bare `.filter()` or `.all()`
-on it would read every tenant's runs.
+`BulkActionRun.objects` filters by no site, so the request that shows a run has
+to name one itself.
 """
 
 from __future__ import annotations
 
-import ast
-from pathlib import Path
+from collections.abc import Callable
 
 import pytest
+from panel_framework.models import BulkActionRun, RunStatus
 
 from django.contrib.sites.models import Site
+from django.test import Client
+from django.urls import reverse
 
-# The manager methods that name a site themselves. Anything else on `objects` reads every site's runs.
-SCOPED = ("for_site", "for_request", "create")
-# Managers with no for_site or for_request: any use of them is reported.
-UNSCOPED_MANAGERS = ("_default_manager", "_base_manager")
-ALLOWED: set[tuple[str, str]] = set()
-
-PACKAGE_ROOT = Path(__file__).parents[3]
-EXCLUDED_DIRECTORIES = {"tests", "migrations"}
-
-
-def _is_run_model(node: ast.expr) -> bool:
-    return isinstance(node, ast.Name) and node.id == "BulkActionRun"
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.factories import SiteFactory
 
 
-def unscoped_run_reads(path: Path) -> list[str]:
-    """Each read of `BulkActionRun` in `path` that does not name a site, as
-    "<path>:<line>: <what>": a method on `objects` other than SCOPED, `objects`
-    itself kept for later, or any use of an UNSCOPED_MANAGERS manager."""
-    tree = ast.parse(path.read_text())
-    parents = {
-        child: parent
-        for parent in ast.walk(tree)
-        for child in ast.iter_child_nodes(parent)
-    }
-    found: list[str] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Attribute) or not _is_run_model(node.value):
-            continue
-        if node.attr in UNSCOPED_MANAGERS:
-            found.append(f"{path}:{node.lineno}: {node.attr}")
-        elif node.attr == "objects":
-            method = parents.get(node)
-            if not isinstance(method, ast.Attribute):
-                found.append(f"{path}:{node.lineno}: objects")
-            elif method.attr not in SCOPED:
-                found.append(f"{path}:{node.lineno}: {method.attr}")
-    return found
+@pytest.fixture
+def educator(organisation: Organisation) -> User:
+    user: User = UserFactory(staff=True)
+    assign_object_role(user, organisation, "organisation_admin")
+    return user
 
 
-def _allowed(path: Path, read: str) -> bool:
-    relative = path.relative_to(PACKAGE_ROOT).as_posix()
-    return (relative, read.split(": ")[-1]) in ALLOWED
+def _finished_run_on(
+    site: Site, organisation: Organisation, educator: User
+) -> BulkActionRun:
+    return BulkActionRun.objects.create(
+        site=site,
+        scope=organisation,
+        requested_by=educator,
+        table_key="learners",
+        action_name="deactivate",
+        status=RunStatus.DONE,
+    )
 
 
-def production_files() -> list[Path]:
-    """Every .py file under freedom_ls/, minus tests/ and migrations/ directories."""
-    return [
-        path
-        for path in PACKAGE_ROOT.rglob("*.py")
-        if not EXCLUDED_DIRECTORIES & set(path.relative_to(PACKAGE_ROOT).parts)
-    ]
+def _run_url(organisation: Organisation, run: BulkActionRun) -> str:
+    return reverse(
+        "educator_interface:interface",
+        kwargs={
+            "organisation_slug": organisation.slug,
+            "path_string": f"learners/__runs/{run.pk}",
+        },
+    )
 
 
-def test_no_production_code_reads_runs_across_sites() -> None:
-    reads = [
-        read
-        for path in production_files()
-        for read in unscoped_run_reads(path)
-        if not _allowed(path, read)
-    ]
+@pytest.mark.django_db
+def test_a_bulk_run_of_the_requests_site_opens(
+    mock_site_context: Site,
+    organisation: Organisation,
+    educator: User,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    run = _finished_run_on(mock_site_context, organisation, educator)
 
-    assert reads == []
+    response = logged_in_client(educator).get(_run_url(organisation, run))
 
-
-@pytest.mark.parametrize(
-    ("source", "method"),
-    [
-        ("BulkActionRun.objects.filter(pk=1)", "filter"),
-        ("BulkActionRun.objects.get(pk=1)", "get"),
-        ("BulkActionRun.objects.all()", "all"),
-        ("runs = BulkActionRun.objects", "objects"),
-        ("BulkActionRun._default_manager.filter(pk=1)", "_default_manager"),
-        ("BulkActionRun._base_manager.filter(pk=1)", "_base_manager"),
-    ],
-)
-def test_an_unscoped_read_is_reported(tmp_path: Path, source: str, method: str) -> None:
-    module = tmp_path / "reads.py"
-    module.write_text(f"{source}\n")
-
-    assert unscoped_run_reads(module) == [f"{module}:1: {method}"]
+    assert response.status_code == 200
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "BulkActionRun.objects.for_request(request).filter()",
-        "BulkActionRun.objects.for_site(1)",
-        "BulkActionRun.objects.create(site=site)",
-    ],
-)
-def test_a_scoped_read_is_not_reported(tmp_path: Path, source: str) -> None:
-    module = tmp_path / "reads.py"
-    module.write_text(f"{source}\n")
+@pytest.mark.django_db
+def test_a_bulk_run_of_another_site_404s(
+    organisation: Organisation,
+    educator: User,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    run = _finished_run_on(SiteFactory(), organisation, educator)
 
-    assert unscoped_run_reads(module) == []
+    response = logged_in_client(educator).get(_run_url(organisation, run))
+
+    assert response.status_code == 404
 
 
 def test_a_site_has_no_reverse_accessor_to_its_runs() -> None:

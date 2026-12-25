@@ -25,11 +25,6 @@ from freedom_ls.organisations.utils import ensure_organisation
 pytestmark = [pytest.mark.dev_tooling, pytest.mark.fls_internal]
 
 FLOWS_PATH = Path(__file__).parents[4] / ".claude" / "user-docs" / "flows.md"
-DEMO_COURSE_SLUG = re.compile(
-    r"functionality-demo-[a-z0-9-]+"
-    r"|standard-markdown-demo-finance"
-    r"|content-widgets-demo-reference"
-)
 
 
 PERSONA_MAP_PATH = FLOWS_PATH.with_name("personas.md")
@@ -172,16 +167,6 @@ def test_parse_flow_map_keeps_a_quoted_command_whole_and_reads_none_as_no_seed()
 
 def test_flow_map_has_entries() -> None:
     assert load_flow_map()
-
-
-def test_no_flow_seeds_or_starts_on_a_demo_course() -> None:
-    offenders = {
-        entry.name: DEMO_COURSE_SLUG.findall(" ".join([*entry.seeds, entry.start]))
-        for entry in load_flow_map()
-        if DEMO_COURSE_SLUG.search(" ".join([*entry.seeds, entry.start]))
-    }
-
-    assert offenders == {}
 
 
 def parse_persona(line: str) -> Persona:

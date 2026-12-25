@@ -265,9 +265,11 @@ def test_every_quote_is_in_its_content_except_the_one_edited_away(
         if comment.quote not in topic.content
     ]
 
-    assert missing == ["Some reading for the course."]
+    assert len(missing) == 1
+    # One quote appears twice, so only its surrounding text says which is meant.
     reading = topics.get(slug=f"{seed.PREVIEW_SLUG}-02_reading")
-    assert reading.content.count("the main point first") == 2
+    quotes = [c.quote for c in comments_on(course, reading) if c.quote]
+    assert max(reading.content.count(quote) for quote in quotes) == 2
 
 
 def test_one_comment_author_has_a_picture_and_the_other_only_initials(

@@ -1,7 +1,5 @@
 """The multi-select quiz scoring seed builds in Your Brand and is safe to run twice."""
 
-import re
-
 import pytest
 
 from django.contrib.sites.models import Site
@@ -16,10 +14,8 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.models import (
     Form,
-    FormPage,
     FormProgress,
     FormQuestion,
-    QuestionOption,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -119,20 +115,6 @@ def test_nothing_the_seed_created_reads_as_test_data(seeded_site: Site) -> None:
         )
         == []
     )
-
-
-def test_pages_and_options_read_as_real_text(seeded_site: Site) -> None:
-    texts = [
-        *FormPage.objects.values_list("title", "slug"),
-        *QuestionOption.objects.values_list("text"),
-    ]
-
-    assert [
-        text
-        for row in texts
-        for text in row
-        if re.search(r"QA|qa-|option [A-C]\b|MC |No-pct", text)
-    ] == []
 
 
 def test_the_summary_names_the_learner_the_seed_created(

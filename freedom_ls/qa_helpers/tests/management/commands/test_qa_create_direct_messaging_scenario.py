@@ -241,7 +241,7 @@ def test_explicit_site_name_wins_over_the_forced_site(mock_site_context) -> None
 def test_forced_site_that_does_not_exist_is_reported(mock_site_context) -> None:
     with (
         override_settings(FORCE_SITE_NAME="Missing"),
-        pytest.raises(click.ClickException, match="Site 'Missing' not found"),
+        pytest.raises(click.ClickException, match="'Missing'"),
     ):
         call_command("qa_create_direct_messaging_scenario")
 

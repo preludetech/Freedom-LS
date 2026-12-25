@@ -161,7 +161,7 @@ def test_a_completion_time_that_is_not_a_real_date_is_refused(qa_site: Site) -> 
     )
     record = cast(CourseProgress, CourseProgressFactory(course=course))
 
-    with pytest.raises(click.ClickException, match="not an ISO datetime"):
+    with pytest.raises(click.ClickException, match="2026-02-30T10:00"):
         call_command(
             "qa_set_item_completion",
             "--learner",
@@ -175,6 +175,8 @@ def test_a_completion_time_that_is_not_a_real_date_is_refused(qa_site: Site) -> 
             "--completed-at",
             "2026-02-30T10:00",
         )
+
+    assert not TopicProgress._base_manager.filter(course_progress=record).exists()
 
 
 @pytest.mark.django_db

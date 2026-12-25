@@ -8,21 +8,18 @@
 freedom_ls/content_engine/tests/demo_content/  # reads the shipped demo_content/ tree, which mirrors no module
 freedom_ls/blog/tests/demo_content/  # reads the shipped demo_content/ tree, which mirrors no module
 freedom_ls/learner_interface/tests/demo_content/  # reads the shipped demo_content/ tree, which mirrors no module
-freedom_ls/base/tests/invariants/  # repo-wide checks over templates, settings and theme files, which mirror no module
-freedom_ls/content_engine/tests/invariants/  # checks over vendored assets and the app's import boundaries, which mirror no module
+freedom_ls/base/tests/invariants/  # repo-wide checks of the admin registry, security headers, error pages, the stylesheet build and theme colours, which mirror no module
 freedom_ls/learner_interface/tests/views/  # tests of views.py, one module per page it renders
 freedom_ls/base/tests/components/  # tests of Cotton component templates, which have no Python module
 freedom_ls/form_engine/tests/invariants/  # proves the app imports without optional apps; mirrors no module
 freedom_ls/form_engine/tests/components/  # tests of Cotton component templates, which have no Python module
 freedom_ls/educator_interface/tests/invariants/  # permission and isolation matrices walked over every interface URL, and the project-wide system check; mirror no module
 freedom_ls/icons/tests/components/  # tests of the icon Cotton component template, which has no Python module
-freedom_ls/icons/tests/invariants/  # guards that keep the icons app standalone and its bundled data complete; mirrors no module
-freedom_ls/comms/tests/invariants/  # checks the app's import boundaries; mirrors no module
+freedom_ls/icons/tests/invariants/  # checks that the icons app runs standalone and its bundled data is complete; mirrors no module
 freedom_ls/course_applications/tests/invariants/  # proves collection skips the app's tests when it is not installed; mirrors no module
 freedom_ls/learner_interface/tests/components/  # tests of Cotton component templates, which have no Python module
 freedom_ls/audit_log/tests/invariants/  # checks the audit-action and webhook-event codes against the glossary vocabulary, and that a user's own account saves write no entry; mirrors no module
 freedom_ls/messaging_policy/tests/test_messages_button.py  # renders the comms header button under the shipped policy, which mirrors no single module
-freedom_ls/api/tests/invariants/  # compiles the code example in docs/api.md, which mirrors no module
 freedom_ls/content_engine/tests/components/  # tests of Cotton component templates, which have no Python module
 freedom_ls/accounts/tests/test_allauth_pages.py  # tests of allauth's management page layout, a template with no Python module
 freedom_ls/deadlines/tests/invariants/  # loads content through content_save and checks what a moved part leaves behind in deadlines; mirrors no module
@@ -32,8 +29,6 @@ freedom_ls/deadlines/tests/test_force_delete.py  # checks that the learner_progr
 freedom_ls/form_engine/tests/test_question_versions.py  # tests of the FormQuestionVersion model family, kept apart from the large test_models.py
 freedom_ls/educator_interface/tests/panels/common/test_table_toolbar_markup.py  # compares the markup of the cohort table toolbar; the toolbar is rendered by the panel_framework package, so there is no module here to mirror
 freedom_ls/learner_progress/tests/test_restart.py  # restarts a course through learner_management's service and checks learner_progress's readers; mirrors no single module
-freedom_ls/learner_management/tests/invariants/  # reads source files for registration lookups that name no run; mirrors no module
-freedom_ls/qa_helpers/tests/seed_conventions/  # tests of the test-only helpers that check QA seeds for a hardcoded default site and for names that read as test data; mirrors no production module
+freedom_ls/qa_helpers/tests/seed_conventions/  # tests of the test-only helper that checks QA seeds for names that read as test data; mirrors no production module
 freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py  # runs every seed over the shipped demo content and the persona map, so it tests no single module
 freedom_ls/qa_helpers/tests/flow_map/  # tests read the user manual's flow map, not one module
-freedom_ls/qa_helpers/tests/test_manual_seeds_exist.py  # checks the user manual names only existing commands, so it mirrors no module

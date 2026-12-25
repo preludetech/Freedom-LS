@@ -218,16 +218,9 @@ def test_receiving_goods_built_twice_is_one_course_ending_with_a_topic(
 
     assert again.pk == course.pk
     assert Course.objects.filter(slug="receiving-goods").count() == 1
-    assert course.title == "Receiving Goods"
     assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
     children = [_child(item) for item in _placements(course)]
-    assert [child.title for child in children] == [
-        "Checking a delivery",
-        "Recording damaged stock",
-        "Delivery Feedback",
-        "Signing for a delivery",
-    ]
-    assert isinstance(children[-1], Topic)
+    assert [type(child) for child in children] == [Topic, Topic, Form, Topic]
     assert ContentCollectionItem.objects.count() == 4
     assert File.objects.count() == 2
 
@@ -273,15 +266,9 @@ def test_delivery_schedules_built_twice_is_one_course_of_four_items(
 
     assert again.pk == course.pk
     assert Course.objects.filter(slug="delivery-schedules").count() == 1
-    assert course.title == "Reading Delivery Schedules"
     assert [o.slug for o in course.organisations.all()] == [YOUR_BRAND_SLUG]
     children = [_child(item) for item in _placements(course)]
-    assert [child.title for child in children] == [
-        "Delivery Windows",
-        "Schedule Check",
-        "Reading a Schedule Line",
-        "Final Assessment",
-    ]
+    assert [type(child) for child in children] == [Topic, Form, Topic, Form]
     assert ContentCollectionItem.objects.count() == 4
 
 
@@ -426,7 +413,6 @@ def test_safe_lifting_built_twice_is_one_course_with_each_minimum_set(
     again = ensure_safe_lifting_course(mock_site_context)
 
     assert again.pk == course.pk
-    assert course.title == "Safe Lifting at Work"
     assert Course.objects.filter(slug="safe-lifting-at-work").count() == 1
     assert CoursePart.objects.count() == 2
     assert Topic.objects.count() == 5

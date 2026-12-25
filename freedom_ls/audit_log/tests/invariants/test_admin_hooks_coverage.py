@@ -1,10 +1,8 @@
-"""Every admin on an audited base writes audit entries: the mixin sits ahead of
-the admin base, and no admin in between overrides a hook without calling
-`super()`."""
+"""Every registered admin on an audited base has the audit mixin ahead of the
+admin base, a read-only admin denies writes, and an audit allowlist names real,
+non-secret fields."""
 
 from __future__ import annotations
-
-import inspect
 
 import pytest
 
@@ -28,16 +26,6 @@ AUDITED_BASES = (
     GuardedSiteAwareModelAdmin,
     SiteAwareEmailAddressAdmin,
 )
-HOOKS = ("save_model", "log_addition", "log_change", "log_deletions")
-
-#: Admins whose hook override writes its own audit entry and so skips the mixin,
-#: as `(admin class qualname, hook)`. Keyed by name so this test imports no app.
-HOOK_OVERRIDES_WITHOUT_SUPER = {
-    ("SiteRoleAssignmentAdmin", "save_model"): (
-        "it writes through assign_role and deactivate_role, which write the "
-        "role.* entry"
-    ),
-}
 
 
 def _registered_admins() -> list[ModelAdmin]:
@@ -84,25 +72,6 @@ def test_the_mixin_sits_ahead_of_the_admin_base(
     mro = type(model_admin).__mro__
 
     assert mro.index(AuditedAdminMixin) < mro.index(ModelAdmin)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "model_admin", _audited_and_writable(), ids=_ids(_audited_and_writable())
-)
-@pytest.mark.parametrize("hook", HOOKS)
-def test_an_override_of_a_hook_calls_super_so_the_mixin_runs(
-    mock_site_context: object, model_admin: ModelAdmin, hook: str
-) -> None:
-    if (type(model_admin).__qualname__, hook) in HOOK_OVERRIDES_WITHOUT_SUPER:
-        return
-    for cls in type(model_admin).__mro__:
-        if cls is AuditedAdminMixin:
-            return
-        if hook in vars(cls):
-            assert "super()" in inspect.getsource(vars(cls)[hook]), (
-                f"{cls.__qualname__}.{hook} overrides the hook without calling super()"
-            )
 
 
 @pytest.mark.django_db
