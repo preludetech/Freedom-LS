@@ -13,10 +13,12 @@ pytestmark = pytest.mark.fls_internal
 COURSE_FILES = sorted((Path(__file__).parents[4] / "demo_content").glob("*/course.md"))
 
 
-@pytest.mark.parametrize("course_file", COURSE_FILES, ids=lambda p: p.parent.name)
-def test_a_demo_course_writes_its_slug_in_front_matter(course_file: Path) -> None:
-    assert frontmatter.load(course_file).metadata.get("slug")
+def test_every_demo_course_writes_its_slug_in_front_matter() -> None:
+    without_slug = [
+        course_file.parent.name
+        for course_file in COURSE_FILES
+        if not frontmatter.load(course_file).metadata.get("slug")
+    ]
 
-
-def test_the_demo_courses_are_found() -> None:
     assert COURSE_FILES
+    assert without_slug == []

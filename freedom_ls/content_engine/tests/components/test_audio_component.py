@@ -25,7 +25,9 @@ def _respelling(tree: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
 
 
 class TestResolvedAudioFile:
-    def test_renders_label_and_playback_hooks(self, mock_site_context: object) -> None:
+    def test_a_labelled_file_renders_its_playback_hooks_and_status_line(
+        self, mock_site_context: object
+    ) -> None:
         file_obj = audio_file("audio/bravo.mp3")
 
         html = render('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
@@ -36,20 +38,14 @@ class TestResolvedAudioFile:
         assert 'x-bind:aria-pressed="playing"' in html
         redirect = reverse("content_engine:audio_file", args=[file_obj.pk])
         assert f'data-src="{redirect}"' in html
-
-    def test_src_label_and_respelling_survive_sanitising(
-        self, mock_site_context: object
-    ) -> None:
-        audio_file("audio/bravo.mp3")
-
-        html = render(
-            '<c-audio src="audio/bravo.mp3" label="Bravo" respelling="BRAH VOH">'
-            "</c-audio>"
-        )
-
-        assert "Bravo" in html
-        assert "BRAH VOH" in html
-        assert "data-src=" in html
+        assert "audio-respelling" not in html
+        assert 'x-bind:aria-describedby="null"' in html
+        tree = lxml.html.fromstring(html)
+        (status,) = tree.xpath("//p[@role='status']")
+        assert status.get("x-text").startswith("failed ?")
+        assert status.get("x-show") is None
+        icon = tree.xpath("//button//span[@x-show='playing']//svg/@data-icon")
+        assert icon == ["audio_playing"]
 
     def test_unlisted_attribute_is_stripped(self, mock_site_context: object) -> None:
         audio_file("audio/bravo.mp3")
@@ -62,7 +58,7 @@ class TestResolvedAudioFile:
 
 
 class TestRespelling:
-    def test_respelling_renders_and_describes_the_button(
+    def test_an_all_capitals_respelling_renders_unstressed_and_describes_the_button(
         self, mock_site_context: object
     ) -> None:
         audio_file("audio/bravo.mp3")
@@ -72,10 +68,14 @@ class TestRespelling:
             "</c-audio>"
         )
 
-        assert "BRAH VOH" in html
+        assert "Bravo" in html
+        assert "data-src=" in html
         assert "x-id=\"['audio-respelling']\"" in html
         assert "x-bind:id=\"$id('audio-respelling')\"" in html
         assert "x-bind:aria-describedby=\"$id('audio-respelling')\"" in html
+        respelling = _respelling(lxml.html.fromstring(html))
+        assert respelling.text_content() == "BRAH VOH"
+        assert respelling.xpath(".//strong") == []
 
     def test_two_widgets_on_one_file_share_no_server_rendered_id(
         self, mock_site_context: object
@@ -91,29 +91,6 @@ class TestRespelling:
 
         assert ' id="audio-respelling' not in html
         assert html.count("x-bind:id=\"$id('audio-respelling')\"") == 2
-
-    def test_no_respelling_renders_no_respelling_element_or_description(
-        self, mock_site_context: object
-    ) -> None:
-        audio_file("audio/bravo.mp3")
-
-        html = render('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
-
-        assert "audio-respelling" not in html
-        assert 'x-bind:aria-describedby="null"' in html
-
-
-class TestErrorLine:
-    def test_status_line_is_always_rendered_and_its_text_follows_failure(
-        self, mock_site_context: object
-    ) -> None:
-        audio_file("audio/bravo.mp3")
-
-        tree = render_tree('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
-
-        (status,) = tree.xpath("//p[@role='status']")
-        assert status.get("x-text").startswith("failed ?")
-        assert status.get("x-show") is None
 
 
 class TestAuthorMistakes:
@@ -206,29 +183,3 @@ class TestRespellingStress:
         respelling = _respelling(tree)
         assert respelling.text_content() == "no-VEM-ber"
         assert respelling.xpath(".//strong/text()") == ["VEM"]
-
-    def test_respelling_all_in_capitals_emphasises_nothing(
-        self, mock_site_context: object
-    ) -> None:
-        audio_file("audio/bravo.mp3")
-
-        tree = render_tree(
-            '<c-audio src="audio/bravo.mp3" label="Bravo" respelling="BRAH VOH">'
-            "</c-audio>"
-        )
-
-        respelling = _respelling(tree)
-        assert respelling.text_content() == "BRAH VOH"
-        assert respelling.xpath(".//strong") == []
-
-
-class TestPlaybackIcons:
-    def test_playing_state_shows_the_audio_playing_icon(
-        self, mock_site_context: object
-    ) -> None:
-        audio_file("audio/bravo.mp3")
-
-        tree = render_tree('<c-audio src="audio/bravo.mp3" label="Bravo"></c-audio>')
-
-        icon = tree.xpath("//button//span[@x-show='playing']//svg/@data-icon")
-        assert icon == ["audio_playing"]

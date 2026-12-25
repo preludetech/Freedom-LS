@@ -42,10 +42,10 @@ def _seek(tree: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
 
 
 class TestResolvedClip:
-    def test_renders_group_with_title_and_title_attribute(
+    def test_a_clip_with_no_optional_parts_renders_its_group_seek_bar_and_play_button(
         self, mock_site_context: object
     ) -> None:
-        _audio_file()
+        file_obj = _audio_file(198.4)
 
         tree = _tree(CLIP.format(extra=""))
 
@@ -54,39 +54,47 @@ class TestResolvedClip:
         (title,) = tree.xpath("//span[@title='The talk']")
         assert title.text_content() == "The talk"
 
-    def test_seek_bar_uses_the_unrounded_duration(
-        self, mock_site_context: object
-    ) -> None:
-        _audio_file(198.4)
-
-        tree = _tree(CLIP.format(extra=""))
-
         seek = _seek(tree)
         assert seek.get("max") == "198.4"
+        assert seek.get("disabled") is None
         assert seek.get("aria-valuetext") == "0 seconds of 3 minutes 18 seconds"
         assert seek.get("aria-label") == "Seek The talk"
         (times,) = tree.xpath("//span[@aria-hidden='true']")
         assert "3:18" in times.text_content()
+        (elapsed_el,) = tree.xpath("//span[@x-text='elapsedText']")
+        (total_el,) = tree.xpath("//span[@x-text='totalText']")
+        assert elapsed_el.text_content() == "0:00"
+        assert total_el.text_content() == "3:18"
 
-    @pytest.mark.parametrize(
-        ("duration", "elapsed", "total"),
-        [(198.4, "0:00", "3:18"), (3725.0, "0:00:00", "1:02:05")],
-    )
-    def test_total_and_elapsed_text(
-        self,
-        mock_site_context: object,
-        duration: float,
-        elapsed: str,
-        total: str,
+        (button,) = tree.xpath("//button")
+        assert button.get("x-ref") == "play"
+        assert button.get("data-src") == reverse(
+            "content_engine:audio_file", args=[file_obj.pk]
+        )
+        assert button.get("aria-label") == "Play The talk"
+        assert "The talk" in button.get("data-retry-label")
+        assert button.get("x-bind:aria-pressed") == "playing"
+        assert button.get("x-on:click") == "toggle"
+
+        (status,) = tree.xpath("//p[@role='status']")
+        assert status.get("x-text") == "statusText"
+        assert (status.text or "").strip() == ""
+
+        assert not tree.xpath("//*[@data-testid='audio-clip-kind']")
+        assert not tree.xpath("//button[@*[name()='x-on:click']='toggleTranscript']")
+        assert not content_errors(tree)
+
+    def test_a_clip_of_an_hour_or_more_shows_hours_in_both_times(
+        self, mock_site_context: object
     ) -> None:
-        _audio_file(duration)
+        _audio_file(3725.0)
 
         tree = _tree(CLIP.format(extra=""))
 
         (elapsed_el,) = tree.xpath("//span[@x-text='elapsedText']")
         (total_el,) = tree.xpath("//span[@x-text='totalText']")
-        assert elapsed_el.text_content() == elapsed
-        assert total_el.text_content() == total
+        assert elapsed_el.text_content() == "0:00:00"
+        assert total_el.text_content() == "1:02:05"
 
     def test_null_duration_shows_placeholder_and_disabled_seek(
         self, mock_site_context: object
@@ -99,15 +107,6 @@ class TestResolvedClip:
         assert total_el.text_content() == "--:--"
         assert _seek(tree).get("disabled") is not None
 
-    def test_known_duration_leaves_the_seek_bar_enabled(
-        self, mock_site_context: object
-    ) -> None:
-        _audio_file(198.4)
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert _seek(tree).get("disabled") is None
-
     def test_kind_renders_when_given(self, mock_site_context: object) -> None:
         _audio_file()
 
@@ -116,43 +115,12 @@ class TestResolvedClip:
         (kind,) = tree.xpath("//*[@data-testid='audio-clip-kind']")
         assert kind.text_content() == "Listening exercise"
 
-    def test_no_kind_renders_no_kind_text(self, mock_site_context: object) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert not tree.xpath("//*[@data-testid='audio-clip-kind']")
-
     def test_unlisted_attribute_is_stripped(self, mock_site_context: object) -> None:
         _audio_file()
 
         html = _render(CLIP.format(extra=' onclick="alert(1)"'))
 
         assert "onclick" not in html
-
-    def test_status_line_is_always_rendered(self, mock_site_context: object) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert len(tree.xpath("//p[@role='status']")) == 1
-
-
-class TestPlayButton:
-    def test_play_button_carries_the_redirect_url_and_name(
-        self, mock_site_context: object
-    ) -> None:
-        file_obj = _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        (button,) = tree.xpath("//button[@x-ref='play']")
-        assert button.get("data-src") == reverse(
-            "content_engine:audio_file", args=[file_obj.pk]
-        )
-        assert button.get("aria-label") == "Play The talk"
-        assert button.get("x-bind:aria-pressed") == "playing"
-        assert button.get("x-on:click") == "toggle"
 
 
 class TestAuthorMistakes:
@@ -183,37 +151,6 @@ class TestAuthorMistakes:
         assert box.get("data-fault") == "audio-missing-title"
         assert "audio/talk.mp3" in box.text_content()
         assert not tree.xpath("//*[@x-data]")
-
-    def test_valid_clip_shows_no_error(self, mock_site_context: object) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert not content_errors(tree)
-
-
-class TestErrorState:
-    def test_empty_status_line_is_always_rendered(
-        self, mock_site_context: object
-    ) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        (status,) = tree.xpath("//p[@role='status']")
-        assert status.get("x-text") == "statusText"
-        assert (status.text or "").strip() == ""
-
-    def test_play_button_carries_the_retry_name_for_the_error_state(
-        self, mock_site_context: object
-    ) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        (button,) = tree.xpath("//button")
-        assert "The talk" in button.get("data-retry-label")
-        assert button.get("aria-label") == "Play The talk"
 
 
 class TestTranscript:
@@ -246,13 +183,6 @@ class TestTranscript:
 
         assert not tree.xpath("//button[@*[name()='x-on:click']='toggleTranscript']")
         assert not tree.xpath("//div[@x-show='transcriptOpen']")
-
-    def test_no_slot_renders_no_toggle(self, mock_site_context: object) -> None:
-        _audio_file()
-
-        tree = _tree(CLIP.format(extra=""))
-
-        assert not tree.xpath("//button[@*[name()='x-on:click']='toggleTranscript']")
 
     def test_script_and_event_handler_in_the_transcript_are_stripped(
         self, mock_site_context: object

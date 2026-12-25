@@ -1,4 +1,5 @@
-"""The shipped demo content loads through `content_save` on a clean database.
+"""The shipped demo content passes validation and loads through `content_save`
+on a clean database.
 
 Marked `fls_internal`: it reads `demo_content/`, which only this repo ships.
 """
@@ -13,10 +14,15 @@ from django.contrib.sites.models import Site
 from django.core.management import call_command
 
 from freedom_ls.content_engine.models import ContentSave
+from freedom_ls.content_engine.validate import validate
 from freedom_ls.tests.git_repos import commit_all, init_repo
 from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.fls_internal
+
+
+def test_the_shipped_demo_content_passes_validation() -> None:
+    validate(Path(django_settings.BASE_DIR) / "demo_content")
 
 
 @pytest.mark.django_db

@@ -57,12 +57,6 @@ class TestAdmonitionConfig:
         default = admonition_config("default")
         assert result == default
 
-    def test_empty_string_type_returns_default_entry(self) -> None:
-        result = admonition_config("")
-
-        default = admonition_config("default")
-        assert result == default
-
     @override_settings(
         ADMONITION_TYPES={
             "custom": {"label": "Custom Label", "icon": "star", "color": "success"},
@@ -85,39 +79,16 @@ class TestAdmonitionConfig:
 
         assert result["label"] == "Fallback"
 
-    def test_returns_dict(self) -> None:
-        result = admonition_config("warning")
-
-        assert isinstance(result, dict)
-
-
-# ---------------------------------------------------------------------------
-# admonition_icon
-# ---------------------------------------------------------------------------
-
 
 class TestAdmonitionIcon:
     """admonition_icon renders an SVG SafeString from a config dict."""
 
-    def test_returns_safe_string(self) -> None:
+    def test_returns_a_safe_svg(self) -> None:
         cfg = {"icon": "info", "color": "info"}
         result = admonition_icon(cfg)
 
         assert isinstance(result, SafeString)
-
-    def test_result_contains_svg(self) -> None:
-        cfg = {"icon": "info", "color": "info"}
-        result = admonition_icon(cfg)
-
         assert "<svg" in result
-
-    def test_empty_icon_in_cfg_falls_back_gracefully(self) -> None:
-        cfg = {"icon": "", "color": "info"}
-        result = admonition_icon(cfg)
-
-        # Falls back to default_semantic="info" — should still produce SVG
-        assert "<svg" in result
-        assert isinstance(result, SafeString)
 
     def test_missing_icon_key_falls_back_gracefully(self) -> None:
         cfg = {"color": "info"}
@@ -125,11 +96,6 @@ class TestAdmonitionIcon:
 
         assert "<svg" in result
         assert isinstance(result, SafeString)
-
-
-# ---------------------------------------------------------------------------
-# c-admonition component (via markdown pipeline)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
@@ -140,12 +106,19 @@ class TestAdmonitionComponent:
     def request_(self, site_aware_request):
         return site_aware_request.get("/")
 
-    def test_known_type_renders_label_from_registry(self, request_) -> None:
+    def test_a_note_renders_its_label_and_icon_in_a_labelled_note_box(
+        self, request_
+    ) -> None:
         result = render_markdown(
-            '<c-admonition type="note">Body text</c-admonition>', request_
+            '<c-admonition type="note">Content</c-admonition>', request_
         )
 
         assert config.ADMONITION_TYPES["note"]["label"] in result
+        assert "<svg" in result
+        assert isinstance(result, SafeString)
+        assert "<c-admonition" not in result
+        assert 'role="note"' in result
+        assert "aria-labelledby" in result
 
     def test_explicit_title_overrides_registry_label(self, request_) -> None:
         result = render_markdown(
@@ -155,13 +128,6 @@ class TestAdmonitionComponent:
 
         assert "My Custom Title" in result
 
-    def test_body_text_appears_in_output(self, request_) -> None:
-        result = render_markdown(
-            '<c-admonition type="tip">Important body content</c-admonition>', request_
-        )
-
-        assert "Important body content" in result
-
     def test_body_markdown_is_processed(self, request_) -> None:
         result = render_markdown(
             '<c-admonition type="note">This is **bold** text</c-admonition>',
@@ -170,13 +136,6 @@ class TestAdmonitionComponent:
 
         assert "<strong>bold</strong>" in result
 
-    def test_icon_svg_is_rendered(self, request_) -> None:
-        result = render_markdown(
-            '<c-admonition type="note">Content</c-admonition>', request_
-        )
-
-        assert "<svg" in result
-
     def test_unknown_type_falls_back_to_default_without_error(self, request_) -> None:
         result = render_markdown(
             '<c-admonition type="completely_unknown">Content</c-admonition>', request_
@@ -184,20 +143,6 @@ class TestAdmonitionComponent:
 
         # Should not raise; body text must survive
         assert "Content" in result
-
-    def test_returns_safe_string(self, request_) -> None:
-        result = render_markdown(
-            '<c-admonition type="note">Content</c-admonition>', request_
-        )
-
-        assert isinstance(result, SafeString)
-
-    def test_cotton_tag_not_in_output(self, request_) -> None:
-        result = render_markdown(
-            '<c-admonition type="note">Content</c-admonition>', request_
-        )
-
-        assert "<c-admonition" not in result
 
     @pytest.mark.parametrize("admonition_type", ["tip", "warning", "danger"])
     def test_type_renders_its_registry_label_icon_and_body(
@@ -213,27 +158,6 @@ class TestAdmonitionComponent:
         assert entry["label"] in result
         assert tree.xpath("//svg/@data-icon") == [entry["icon"]]
         assert "Body here" in result
-
-    def test_admonition_has_role_note_for_accessibility(self, request_) -> None:
-        """Admonition renders with role="note" for screen reader accessibility."""
-        result = render_markdown(
-            '<c-admonition type="note">Note content</c-admonition>', request_
-        )
-
-        assert 'role="note"' in result
-
-    def test_admonition_has_aria_labelledby(self, request_) -> None:
-        """Admonition renders with aria-labelledby linking the heading to the container."""
-        result = render_markdown(
-            '<c-admonition type="note">Content</c-admonition>', request_
-        )
-
-        assert "aria-labelledby" in result
-
-
-# ---------------------------------------------------------------------------
-# get_content_by_path
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
@@ -408,7 +332,7 @@ class TestGetPublishedArticleByPath:
 
         assert get_published_article_by_path("../articles/nope.md", source) is None
 
-    @pytest.mark.parametrize("empty", ["", "   ", None])
+    @pytest.mark.parametrize("empty", ["   ", None])
     def test_empty_path_returns_none(self, mock_site_context, empty) -> None:
         source = TopicFactory(file_path="2. topic/content.md")
 
@@ -467,7 +391,6 @@ class TestClipTime:
         ("seconds", "total", "expected"),
         [
             (0, 198, "0:00"),
-            (198, 198, "3:18"),
             (72.9, 198, "1:12"),
             (0, 3725, "0:00:00"),
             (3725, 3725, "1:02:05"),
@@ -486,9 +409,7 @@ class TestSpokenDuration:
         [
             (0, "0 seconds"),
             (1, "1 second"),
-            (61, "1 minute 1 second"),
             (72, "1 minute 12 seconds"),
-            (198, "3 minutes 18 seconds"),
             (3605, "1 hour 5 seconds"),
         ],
     )

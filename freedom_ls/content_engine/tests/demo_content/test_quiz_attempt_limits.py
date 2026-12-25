@@ -1,27 +1,19 @@
-"""The shipped mid-course demo quiz validates, saves and carries its attempt limits.
+"""The shipped mid-course demo quiz saves and carries its attempt limits.
 
 Marked `fls_internal`: it reads `demo_content/`, which only this repo ships.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from django.conf import settings
 from django.contrib.sites.models import Site
 
-from freedom_ls.content_engine.validate import validate
 from freedom_ls.form_engine.models import Form
 
 pytestmark = pytest.mark.fls_internal
 
 QUIZ_TITLE = "Mid course Quiz"
-
-
-def test_the_attempt_limited_demo_course_passes_validation() -> None:
-    validate(Path(settings.BASE_DIR) / "demo_content")
 
 
 @pytest.mark.django_db

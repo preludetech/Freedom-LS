@@ -25,7 +25,7 @@ APPLICATION_FORM_TITLE = "Application form"
 
 
 @pytest.mark.django_db
-def test_the_gated_demo_course_is_application_gated(
+def test_the_gated_demo_course_is_application_gated_by_the_demo_application_form(
     site, loaded_demo_content, mock_site_context
 ):
     course = Course.objects.get(title=GATED_COURSE_TITLE, site=site)
@@ -34,75 +34,11 @@ def test_the_gated_demo_course_is_application_gated(
         "access_type": "application_gated",
         "application_form": "../functionality_demo_application_form/form.md",
     }
-
-
-@pytest.mark.django_db
-def test_the_gated_demo_course_names_the_demo_application_form(
-    site, loaded_demo_content, mock_site_context
-):
-    course = Course.objects.get(title=GATED_COURSE_TITLE, site=site)
-
     assert course.application_form.title == APPLICATION_FORM_TITLE
 
 
 @pytest.mark.django_db
-def test_the_demo_application_form_is_unscored(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert form.strategy == FormStrategy.UNSCORED
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_asks_for_a_file(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(
-        form_page__form=form, type="file_upload"
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_asks_a_number_question(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(form_page__form=form, type="number").exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_asks_a_date_question(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(form_page__form=form, type="date").exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_asks_an_email_question(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(form_page__form=form, type="email").exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_asks_a_url_question(
-    site, loaded_demo_content, mock_site_context
-):
-    form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(form_page__form=form, type="url").exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_application_form_is_content_of_no_course(
+def test_the_demo_application_form_is_unscored_asks_typed_questions_and_is_in_no_course(
     site, loaded_demo_content, mock_site_context
 ):
     """An application form is not coursework, so it must not appear in any
@@ -110,12 +46,15 @@ def test_the_demo_application_form_is_content_of_no_course(
     """
     form = Form.objects.get(title=APPLICATION_FORM_TITLE, site=site)
 
-    assert (
-        ContentCollectionItem.objects.filter(
-            child_type=ContentType.objects.get_for_model(Form), child_id=form.id
-        ).count()
-        == 0
+    question_types = set(
+        FormQuestion.objects.filter(form_page__form=form).values_list("type", flat=True)
     )
+    placements = ContentCollectionItem.objects.filter(
+        child_type=ContentType.objects.get_for_model(Form), child_id=form.id
+    )
+    assert form.strategy == FormStrategy.UNSCORED
+    assert {"file_upload", "number", "date", "email", "url"} - question_types == set()
+    assert placements.count() == 0
 
 
 @pytest.mark.django_db

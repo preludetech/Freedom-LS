@@ -16,27 +16,30 @@ pytestmark = pytest.mark.fls_internal
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("course_dir", "organisation_slug", "audience"),
+    ("course_dir", "organisation_slug", "audience", "shared_with"),
     [
         (
             "functionality_demo_organisation_course_harbour",
             "harbour-college",
             CourseAudience.ORGANISATION_LEARNERS,
+            [],
         ),
         (
             "functionality_demo_organisation_course_northwind",
             "northwind-logistics",
             CourseAudience.PUBLIC,
+            ["harbour-college"],
         ),
     ],
 )
-def test_each_demo_organisation_course_loads_with_its_organisation_and_audience(
+def test_each_demo_organisation_course_loads_with_its_organisation_audience_and_shares(
     site,
     loaded_demo_content,
     mock_site_context,
     course_dir,
     organisation_slug,
     audience,
+    shared_with,
 ):
     course = Course.objects.get(site=site, file_path=f"{course_dir}/course.md")
 
@@ -45,20 +48,7 @@ def test_each_demo_organisation_course_loads_with_its_organisation_and_audience(
         organisation_slug
     ]
     assert course.audience == audience
-
-
-@pytest.mark.django_db
-def test_shared_demo_course_loads_shared_with_harbour_college(
-    site, loaded_demo_content, mock_site_context
-):
-    course = Course.objects.get(
-        site=site,
-        file_path="functionality_demo_organisation_course_northwind/course.md",
-    )
-
-    assert list(course.shared_with.values_list("slug", flat=True)) == [
-        "harbour-college"
-    ]
+    assert list(course.shared_with.values_list("slug", flat=True)) == shared_with
 
 
 @pytest.mark.django_db

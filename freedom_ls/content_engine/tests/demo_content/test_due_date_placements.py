@@ -43,49 +43,21 @@ def test_the_placement_course_directory_passes_the_placement_check_on_its_own():
 
 
 @pytest.mark.django_db
-def test_placement_gives_key_ideas_its_own_due_days(
+def test_the_placement_overrides_key_ideas_and_removes_the_knowledge_check_deadline(
     site, loaded_demo_content, mock_site_context
 ):
     course = Course.objects.get(title=PLACEMENT_COURSE_TITLE)
     part_placement = course.items.get()
     key_ideas = Topic.objects.get(title="Key Ideas")
-
-    row = CoursePartChildDueDate.objects.get(
-        part_collection_item=part_placement, collection_item__child_id=key_ideas.pk
-    )
-
-    assert row.due_days_after_registration == 3
-    assert row.no_due_date is False
-
-
-@pytest.mark.django_db
-def test_placement_removes_the_knowledge_check_deadline(
-    site, loaded_demo_content, mock_site_context
-):
-    course = Course.objects.get(title=PLACEMENT_COURSE_TITLE)
-    part_placement = course.items.get()
     knowledge_check = Form.objects.get(title="Knowledge Check")
 
-    row = CoursePartChildDueDate.objects.get(
-        part_collection_item=part_placement,
-        collection_item__child_id=knowledge_check.pk,
-    )
-
-    assert row.no_due_date is True
-    assert row.due_days_after_registration is None
-
-
-@pytest.mark.django_db
-def test_placement_holds_exactly_two_child_due_date_rows(
-    site, loaded_demo_content, mock_site_context
-):
-    course = Course.objects.get(title=PLACEMENT_COURSE_TITLE)
-
-    rows = CoursePartChildDueDate.objects.filter(
-        part_collection_item=course.items.get()
-    )
+    rows = CoursePartChildDueDate.objects.filter(part_collection_item=part_placement)
 
     assert rows.count() == 2
+    assert {
+        row.collection_item.child_id: (row.due_days_after_registration, row.no_due_date)
+        for row in rows.select_related("collection_item")
+    } == {key_ideas.pk: (3, False), knowledge_check.pk: (None, True)}
 
 
 @pytest.mark.django_db

@@ -9,7 +9,6 @@ from __future__ import annotations
 import pytest
 
 from freedom_ls.content_engine.models import ContentCollectionItem
-from freedom_ls.content_engine.validate import validate
 from freedom_ls.form_engine.models import Form, FormQuestion, QuestionOption
 
 pytestmark = pytest.mark.fls_internal
@@ -40,28 +39,24 @@ def test_the_bank_form_is_listed_by_no_course(
 
 
 @pytest.mark.django_db
-def test_the_bank_form_has_four_choice_questions_each_with_an_explanation(
+def test_the_bank_has_four_explained_choice_questions_three_testing_the_course_part(
     site, loaded_demo_content, mock_site_context
 ) -> None:
     questions = _bank_questions(site)
 
+    without_own_list = [q for q in questions if q.question != TOPIC_QUESTION]
+
     assert len(questions) == 4
     assert all(question.explanation for question in questions)
     assert all(question.options.filter(correct=True).exists() for question in questions)
-
-
-@pytest.mark.django_db
-def test_bank_questions_without_their_own_list_test_the_course_part(
-    site, loaded_demo_content, mock_site_context
-) -> None:
-    questions = [q for q in _bank_questions(site) if q.question != TOPIC_QUESTION]
-
-    assert len(questions) == 3
-    for question in questions:
-        assert [part.title for part in question.course_parts.all()] == [
-            CORE_CONCEPTS_PART
-        ]
-        assert not question.topics.exists()
+    assert len(without_own_list) == 3
+    assert [
+        (
+            [part.title for part in question.course_parts.all()],
+            list(question.topics.all()),
+        )
+        for question in without_own_list
+    ] == [([CORE_CONCEPTS_PART], [])] * 3
 
 
 @pytest.mark.django_db
@@ -96,7 +91,3 @@ def test_knowledge_check_questions_store_their_explanations(
     ).exclude(explanation="")
 
     assert explained.count() >= 3
-
-
-def test_the_demo_content_tree_passes_validation() -> None:
-    validate("demo_content")

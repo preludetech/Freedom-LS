@@ -1,6 +1,6 @@
 """The demo form the course player's own runner serves.
 
-`test_demo_content_application_form.py` covers the application shell's form;
+`test_application_form.py` covers the application shell's form;
 this covers the in-course survey. Its shape is what the browser tests drive
 directly, and each fact pinned here is a one-word authoring detail that would
 otherwise be undone without anyone noticing.
@@ -20,56 +20,21 @@ SURVEY_TITLE = "Course Feedback Survey"
 
 
 @pytest.mark.django_db
-def test_the_demo_survey_requires_its_checkbox_group(
+def test_the_demo_survey_submits_on_exit_and_asks_typed_and_required_checkbox_questions(
     site, loaded_demo_content, mock_site_context
 ):
-    """A checkbox group is the one question the browser cannot validate itself,
-    so the runner reveals its own "Select at least one option." message. Without
-    a required group shipped in demo content, nothing exercises that path.
-    """
     survey = Form.objects.get(title=SURVEY_TITLE, site=site)
 
-    assert FormQuestion.objects.filter(
-        form_page__form=survey, type="checkboxes", required=True
-    ).exists()
+    questions = FormQuestion.objects.filter(form_page__form=survey)
 
-
-@pytest.mark.django_db
-def test_the_demo_survey_submits_on_exit(site, loaded_demo_content, mock_site_context):
-    """`form_submit_and_exit` refuses any form that does not set this, so the
-    survey is the demo form that scores on exit rather than leaving the sitting
-    open.
-    """
-    survey = Form.objects.get(title=SURVEY_TITLE, site=site)
-
+    # `form_submit_and_exit` refuses any form that does not set this.
     assert survey.submit_on_exit is True
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("question_type", ["date", "email", "url"])
-def test_the_demo_survey_asks_a_typed_question(
-    site, loaded_demo_content, mock_site_context, question_type
-):
-    """The typed question types are otherwise demonstrated only in the
-    application shell, leaving the course player's runner unexercised.
-    """
-    survey = Form.objects.get(title=SURVEY_TITLE, site=site)
-
-    assert FormQuestion.objects.filter(
-        form_page__form=survey, type=question_type
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_the_demo_survey_asks_no_dropdown_question(
-    site, loaded_demo_content, mock_site_context
-):
-    """`score_category_value_sum` reads option values from `multiple_choice`
-    and `dropdown` questions alone. A dropdown here would join the survey's
-    `max_value` and move every score this form has ever stored.
-    """
-    survey = Form.objects.get(title=SURVEY_TITLE, site=site)
-
-    assert not FormQuestion.objects.filter(
-        form_page__form=survey, type="dropdown"
-    ).exists()
+    # A checkbox group is the one question the browser cannot validate itself, so
+    # only a required one exercises the runner's own message.
+    assert questions.filter(type="checkboxes", required=True).exists()
+    question_types = set(questions.values_list("type", flat=True))
+    # The typed question types are otherwise shown only in the application shell.
+    assert {"date", "email", "url"} - question_types == set()
+    # `score_category_value_sum` reads option values from `dropdown` questions, so
+    # one here would move every score this form has stored.
+    assert "dropdown" not in question_types

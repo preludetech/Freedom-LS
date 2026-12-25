@@ -16,7 +16,6 @@ from freedom_ls.content_engine.management.commands.content_save import (
     save_content_to_db,
 )
 from freedom_ls.content_engine.models import Article, ArticleVisibility
-from freedom_ls.content_engine.validate import validate
 from freedom_ls.tests.app_guards import app_not_installed
 
 pytestmark = pytest.mark.fls_internal
@@ -34,13 +33,14 @@ def test_the_demo_set_has_a_hidden_article(
 
 
 @pytest.mark.django_db
-def test_the_demo_set_has_an_article_that_hides_its_date(
+def test_the_undated_notes_article_hides_its_date_and_has_no_image(
     site, loaded_demo_content, mock_site_context
 ):
     article = Article.objects.get(site=site, slug="undated-notes")
 
     assert article.show_date is False
     assert article.author
+    assert article.image_file is None
 
 
 @pytest.mark.django_db
@@ -51,15 +51,6 @@ def test_the_getting_started_article_has_the_drone_flight_image(
 
     assert article.image_file is not None
     assert article.image_file.file_path.endswith("images/backyard-drone-flight.jpg")
-
-
-@pytest.mark.django_db
-def test_the_undated_notes_article_has_no_image(
-    site, loaded_demo_content, mock_site_context
-):
-    article = Article.objects.get(site=site, slug="undated-notes")
-
-    assert article.image_file is None
 
 
 @pytest.mark.django_db
@@ -95,7 +86,3 @@ def test_loading_a_copy_of_the_demo_articles_twice_leaves_the_files_unchanged(
     save_content_to_db(tmp_path, site.name)
 
     assert {p.name: p.read_bytes() for p in copy.glob("*.md")} == after_first
-
-
-def test_the_host_validator_passes_on_the_demo_content():
-    validate(settings.BASE_DIR / "demo_content")

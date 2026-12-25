@@ -25,22 +25,6 @@ GROUP_NAME = "sky-picture"
 
 
 @pytest.mark.django_db
-def test_the_demo_quiz_has_three_pages_and_every_shuffle_knob_on(
-    site: Site,
-    loaded_demo_content: Site,
-    mock_site_context: object,
-) -> None:
-    form = Form.objects.get(title=QUIZ_TITLE, site=site)
-
-    assert (
-        form.pages.count() >= 3,
-        form.shuffle_pages,
-        form.shuffle_questions,
-        form.shuffle_options,
-    ) == (True, True, True, True)
-
-
-@pytest.mark.django_db
 def test_the_demo_quiz_locks_exactly_one_option(
     site: Site,
     loaded_demo_content: Site,
@@ -54,7 +38,7 @@ def test_the_demo_quiz_locks_exactly_one_option(
 
 
 @pytest.mark.django_db
-def test_the_demo_quiz_groups_a_picture_with_two_questions_beside_ungrouped_ones(
+def test_the_demo_quiz_has_every_shuffle_knob_on_and_groups_a_picture_with_two_questions(
     site: Site,
     loaded_demo_content: Site,
     mock_site_context: object,
@@ -65,6 +49,12 @@ def test_the_demo_quiz_groups_a_picture_with_two_questions_beside_ungrouped_ones
     grouped = [child for child in children if child.group == GROUP_NAME]
     ungrouped = [child for child in children if not child.group]
 
+    assert (
+        form.pages.count() >= 3,
+        form.shuffle_pages,
+        form.shuffle_questions,
+        form.shuffle_options,
+    ) == (True, True, True, True)
     assert (
         [type(child).__name__ for child in grouped],
         "c-picture" in grouped[0].content,
