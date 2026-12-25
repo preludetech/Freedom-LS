@@ -106,9 +106,6 @@ if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
 
-# bulk learner state actions
-
-
 def _skip_line(action: BulkAction, reason: str, count: int) -> str:
     return action.confirmation_skip_line(BulkCount("skipped", reason, count))
 
@@ -118,13 +115,6 @@ def _result_counts(response) -> dict[tuple[str, str], int]:
         (item.status, item.reason): item.count
         for item in response.context["result"].counts
     }
-
-
-def _deactivate_dialog(staff_client: Client, count: int = 2) -> lxml.html.HtmlElement:
-    organisation = OrganisationFactory()
-    learners = [_bulk_learner(organisation=organisation) for _ in range(count)]
-    response = _bulk_post(staff_client, organisation, "deactivate", learners)
-    return lxml.html.fromstring(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -174,7 +164,7 @@ def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
 
 
 @pytest.mark.django_db
-def test_bulk_deactivate_dialog_title_is_a_question_with_the_count(
+def test_bulk_deactivate_dialog_asks_with_the_count_and_focuses_cancel(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -185,6 +175,12 @@ def test_bulk_deactivate_dialog_title_is_a_question_with_the_count(
     assert response.context[
         "title"
     ] == DeactivateLearnersBulkAction().confirmation_title(2, {})
+    document = lxml.html.fromstring(response.content.decode())
+    (confirm,) = document.cssselect("form button[type=submit]")
+    assert confirm.get("data-variant") == "primary"
+    assert DeactivateLearnersBulkAction.loading_text in confirm.text_content()
+    (focused,) = document.cssselect("[data-modal-footer] button[autofocus]")
+    assert focused.get("type") == "button"
 
 
 @pytest.mark.django_db
@@ -218,46 +214,6 @@ def test_a_bulk_dialog_title_is_the_action_label_when_nothing_will_change(
 
 
 @pytest.mark.django_db
-def test_bulk_deactivate_confirm_button_is_primary_and_names_the_work_in_flight(
-    staff_client: Client,
-):
-    document = _deactivate_dialog(staff_client)
-
-    (confirm,) = document.cssselect("form button[type=submit]")
-    assert confirm.get("data-variant") == "primary"
-    assert DeactivateLearnersBulkAction.loading_text in confirm.text_content()
-
-
-@pytest.mark.django_db
-def test_bulk_deactivate_cancel_is_focused(staff_client: Client):
-    document = _deactivate_dialog(staff_client)
-
-    (focused,) = document.cssselect("[data-modal-footer] button[autofocus]")
-    assert focused.get("type") == "button"
-
-
-@pytest.mark.django_db
-def test_bulk_deactivate_trigger_in_the_selection_bar_is_a_ghost_button(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    _bulk_learner(organisation=organisation)
-
-    response = staff_client.get(_interface_url(organisation.slug, "learners"))
-
-    document = lxml.html.fromstring(response.content.decode())
-    triggers = [
-        element
-        for element in document.cssselect("[data-variant][formaction]")
-        if (element.get("formaction") or "")
-        .split("?")[0]
-        .endswith("/__actions/deactivate")
-    ]
-    assert triggers
-    assert {trigger.get("data-variant") for trigger in triggers} == {"ghost"}
-
-
-@pytest.mark.django_db
 def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
     staff_client: Client,
 ):
@@ -271,6 +227,10 @@ def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
     wording = response.context["wording"]
     assert wording.sentence == action.sentence(2, {})
     assert wording.skip_lines == [_skip_line(action, action.unchanged_reason, 1)]
+    document = lxml.html.fromstring(response.content.decode())
+    assert not document.cssselect("#bulk-confirm-reason")
+    [button] = document.cssselect("button[type='submit']")
+    assert button.get("disabled") is None
 
 
 @pytest.mark.django_db
@@ -299,31 +259,18 @@ def test_bulk_confirm_with_every_learner_skipped_names_why_it_is_disabled(
 
 
 @pytest.mark.django_db
-def test_bulk_confirm_with_a_learner_to_change_gives_no_disabled_reason(
-    staff_client: Client,
+def test_bulk_deactivate_changes_the_learners_and_records_the_run_and_who_ran_it(
+    mock_site_context: Site, logged_in_client, mocker: MockerFixture
 ):
-    organisation = OrganisationFactory()
-    active = _bulk_learner(organisation=organisation)
-    inactive = _bulk_learner(organisation=organisation, is_active=False)
-
-    response = _bulk_post(staff_client, organisation, "deactivate", [active, inactive])
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert not document.cssselect("#bulk-confirm-reason")
-    [button] = document.cssselect("button[type='submit']")
-    assert button.get("disabled") is None
-
-
-@pytest.mark.django_db
-def test_bulk_deactivate_changes_the_learners_and_summarises_the_run(
-    staff_client: Client,
-):
+    fire = mocker.patch("freedom_ls.learner_management.learner_actions._fire")
     organisation = OrganisationFactory()
     active = [_bulk_learner(organisation=organisation) for _ in range(2)]
     inactive = _bulk_learner(organisation=organisation, is_active=False)
+    selected = [*active, inactive]
+    educator = UserFactory(superuser=True)
 
     response = _bulk_confirm(
-        staff_client, organisation, "deactivate", [*active, inactive]
+        logged_in_client(educator), organisation, "deactivate", selected
     )
 
     assert response.status_code == 200
@@ -337,27 +284,25 @@ def test_bulk_deactivate_changes_the_learners_and_summarises_the_run(
     }
     trigger = json.loads(response["HX-Trigger"])
     assert set(trigger[LEARNER_CHANGED]["ids"]) == {
-        str(learner.pk) for learner in active
-    } | {str(inactive.pk)}
-
-
-@pytest.mark.django_db
-def test_bulk_deactivate_records_the_run_with_its_result(staff_client: Client):
-    organisation = OrganisationFactory()
-    learners = [_bulk_learner(organisation=organisation) for _ in range(2)]
-
-    _bulk_confirm(staff_client, organisation, "deactivate", learners)
-
+        str(learner.pk) for learner in selected
+    }
     run = BulkActionRun.objects.get()
     assert (run.table_key, run.action_name, run.status) == (
         "learners",
         "deactivate",
         RunStatus.DONE,
     )
-    assert sorted(run.keys) == sorted(str(learner.pk) for learner in learners)
+    assert sorted(run.keys) == sorted(str(learner.pk) for learner in selected)
     assert run.result is not None
     assert BulkResult.from_json(run.result).changed == 2
     assert run.finished_at is not None
+    fired = [(call.args[0], call.args[1].pk) for call in fire.call_args_list]
+    assert sorted(fired, key=str) == sorted(
+        [("learner.deactivated", learner.pk) for learner in active], key=str
+    )
+    entries = AuditLogEntry.unscoped.filter(action="learner.deactivated")
+    assert entries.count() == 2
+    assert {entry.actor for entry in entries} == {educator}
 
 
 @pytest.mark.django_db
@@ -522,26 +467,6 @@ def test_a_run_reads_who_is_permitted_once_rather_than_per_learner(
     assert can.call_count == calls_for_three
 
 
-@pytest.mark.django_db
-def test_bulk_deactivate_fires_one_event_per_changed_learner_and_none_for_skipped(
-    staff_client: Client, mocker: MockerFixture
-):
-    fire = mocker.patch("freedom_ls.learner_management.learner_actions._fire")
-    organisation = OrganisationFactory()
-    active = [_bulk_learner(organisation=organisation) for _ in range(2)]
-    inactive = _bulk_learner(organisation=organisation, is_active=False)
-
-    _bulk_confirm(staff_client, organisation, "deactivate", [*active, inactive])
-
-    fired = [(call.args[0], call.args[1].pk) for call in fire.call_args_list]
-    assert sorted(fired, key=str) == sorted(
-        [("learner.deactivated", learner.pk) for learner in active], key=str
-    )
-
-
-# bulk cohort membership actions
-
-
 def _bulk_cohort_post(
     client: Client,
     organisation: Organisation,
@@ -559,22 +484,6 @@ def _picker_options(response) -> set[str]:
         for option in document.cssselect("select[name='cohort'] option")
         if option.get("value")
     }
-
-
-@pytest.mark.django_db
-def test_the_first_add_to_cohort_confirmation_renders_the_picker_unbound(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_cohort_post(staff_client, organisation, "add_to_cohort", [learner])
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert response.status_code == 200
-    assert document.cssselect("select[name='cohort']")
-    assert not document.cssselect(".text-error")
-    assert not document.cssselect("button[disabled]")
 
 
 @pytest.mark.django_db
@@ -621,22 +530,8 @@ def test_refresh_with_a_cohort_shows_what_the_cohort_would_change(
     assert response.context["wording"].skip_lines == [
         _skip_line(action, action.unchanged_reason, 2)
     ]
-
-
-@pytest.mark.django_db
-def test_refresh_without_a_cohort_answers_200_with_no_error(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_cohort_post(
-        staff_client, organisation, "add_to_cohort", [learner], refresh="1"
-    )
-
     document = lxml.html.fromstring(response.content.decode())
-    assert response.status_code == 200
-    assert not document.cssselect(".text-error")
+    assert not document.cssselect("#bulk-confirm-reason")
 
 
 def _assert_the_picker_waits_without_a_prompt(response) -> None:
@@ -664,7 +559,10 @@ def test_a_bulk_picker_with_no_cohort_chosen_shows_no_prompt(
 
     response = _bulk_cohort_post(staff_client, organisation, "add_to_cohort", [learner])
 
+    document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
+    assert document.cssselect("select[name='cohort']")
+    assert not document.cssselect(".text-error")
     _assert_the_picker_waits_without_a_prompt(response)
 
 
@@ -704,41 +602,10 @@ def test_a_bulk_picker_refreshed_without_a_cohort_shows_no_prompt(
         staff_client, organisation, "add_to_cohort", [learner], refresh="1"
     )
 
-    assert response.status_code == 200
-    _assert_the_picker_waits_without_a_prompt(response)
-
-
-@pytest.mark.django_db
-def test_a_bulk_picker_with_no_course_chosen_shows_no_prompt(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_post(staff_client, organisation, "register_for_course", [learner])
-
-    _assert_the_picker_waits_without_a_prompt(response)
-
-
-@pytest.mark.django_db
-def test_a_bulk_picker_with_a_cohort_chosen_gives_no_disabled_reason(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_cohort_post(
-        staff_client,
-        organisation,
-        "add_to_cohort",
-        [learner],
-        refresh="1",
-        cohort=str(cohort.pk),
-    )
-
     document = lxml.html.fromstring(response.content.decode())
-    assert not document.cssselect("#bulk-confirm-reason")
+    assert response.status_code == 200
+    assert not document.cssselect(".text-error")
+    _assert_the_picker_waits_without_a_prompt(response)
 
 
 @pytest.mark.django_db
@@ -771,21 +638,6 @@ def test_without_javascript_a_picked_cohort_can_be_confirmed(
     staff_client.post(url, {**fields, "keys": [str(learner.pk)]})
 
     assert CohortMembership.objects.filter(learner=learner, cohort=cohort).exists()
-
-
-@pytest.mark.django_db
-def test_confirming_without_a_cohort_answers_422_and_adds_nobody(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_confirm_with(
-        staff_client, organisation, "add_to_cohort", [learner]
-    )
-
-    assert response.status_code == 422
-    assert not CohortMembership.objects.filter(learner=learner).exists()
 
 
 @pytest.mark.django_db
@@ -830,27 +682,6 @@ def test_classify_all_skips_every_learner_for_a_cohort_the_user_cannot_change(
 
 @pytest.mark.django_db
 def test_bulk_add_to_cohort_adds_only_the_learners_who_are_not_members(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    member = _bulk_learner(organisation=organisation)
-    fresh = _bulk_learner(organisation=organisation)
-    CohortMembershipFactory(cohort=cohort, learner=member)
-
-    response = _bulk_cohort_confirm(
-        staff_client, organisation, "add_to_cohort", [member, fresh], cohort
-    )
-
-    assert _result_counts(response) == {
-        ("changed", ""): 1,
-        ("skipped", AddToCohortBulkAction.unchanged_reason): 1,
-    }
-    assert CohortMembership.objects.filter(cohort=cohort, learner=fresh).exists()
-
-
-@pytest.mark.django_db
-def test_bulk_add_to_cohort_fires_one_event_per_changed_learner(
     staff_client: Client, mocker: MockerFixture
 ):
     fire = mocker.patch("freedom_ls.learner_management.learner_actions._fire")
@@ -860,10 +691,17 @@ def test_bulk_add_to_cohort_fires_one_event_per_changed_learner(
     fresh = [_bulk_learner(organisation=organisation) for _ in range(2)]
     CohortMembershipFactory(cohort=cohort, learner=member)
 
-    _bulk_cohort_confirm(
+    response = _bulk_cohort_confirm(
         staff_client, organisation, "add_to_cohort", [member, *fresh], cohort
     )
 
+    assert _result_counts(response) == {
+        ("changed", ""): 2,
+        ("skipped", AddToCohortBulkAction.unchanged_reason): 1,
+    }
+    assert (
+        CohortMembership.objects.filter(cohort=cohort, learner__in=fresh).count() == 2
+    )
     fired = [(call.args[0], call.args[1].pk) for call in fire.call_args_list]
     assert sorted(fired, key=str) == sorted(
         [("cohort_membership.added", learner.pk) for learner in fresh], key=str
@@ -988,11 +826,10 @@ def test_bulk_remove_from_cohort_deletes_memberships_and_skips_non_members(
     assert not CohortMembership.objects.filter(cohort=cohort).exists()
 
 
-# bulk course registration and setup email actions
-
-
 @pytest.mark.django_db
-def test_the_register_picker_offers_only_registerable_courses(staff_client: Client):
+def test_the_register_picker_before_a_choice_offers_registerable_courses_only(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     published = CourseFactory(visibility=CourseVisibility.PUBLISHED)
     CourseFactory(visibility=CourseVisibility.COMING_SOON)
@@ -1002,6 +839,8 @@ def test_the_register_picker_offers_only_registerable_courses(staff_client: Clie
 
     assert response.status_code == 200
     assert _course_option_values(response) == {str(published.pk)}
+    assert response.context["title"] == f"{RegisterForCourseBulkAction.label}?"
+    _assert_the_picker_waits_without_a_prompt(response)
 
 
 @pytest.mark.django_db
@@ -1032,7 +871,9 @@ def test_bulk_register_confirmation_counts_changes_and_skips(staff_client: Clien
 
 
 @pytest.mark.django_db
-def test_bulk_register_refreshed_without_a_course_answers_200(staff_client: Client):
+def test_bulk_register_refreshed_without_a_course_shows_no_prompt(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     learner = _bulk_learner(organisation=organisation)
 
@@ -1041,46 +882,12 @@ def test_bulk_register_refreshed_without_a_course_answers_200(staff_client: Clie
     )
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_bulk_register_dialog_before_a_course_is_chosen_is_titled_by_its_label(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _bulk_learner(organisation=organisation)
-
-    response = _bulk_post(staff_client, organisation, "register_for_course", [learner])
-
-    assert response.context["title"] == f"{RegisterForCourseBulkAction.label}?"
+    _assert_the_picker_waits_without_a_prompt(response)
+    assert not LearnerCourseRegistration.objects.filter(learner=learner).exists()
 
 
 @pytest.mark.django_db
 def test_bulk_register_registers_only_learners_without_an_active_registration(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    registered = _bulk_learner(organisation=organisation)
-    fresh = _bulk_learner(organisation=organisation)
-    LearnerCourseRegistrationFactory(learner=registered, course=course)
-
-    response = _bulk_confirm_with(
-        staff_client,
-        organisation,
-        "register_for_course",
-        [registered, fresh],
-        course=str(course.pk),
-    )
-
-    assert response.context["result"].changed == 1
-    assert LearnerCourseRegistration.objects.filter(
-        learner=fresh, course=course, is_active=True
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_bulk_register_records_one_course_registered_event_per_changed_learner(
     staff_client: Client,
     django_capture_on_commit_callbacks,
     mocker: MockerFixture,
@@ -1093,7 +900,7 @@ def test_bulk_register_records_one_course_registered_event_per_changed_learner(
     LearnerCourseRegistrationFactory(learner=registered, course=course)
 
     with django_capture_on_commit_callbacks(execute=True):
-        _bulk_confirm_with(
+        response = _bulk_confirm_with(
             staff_client,
             organisation,
             "register_for_course",
@@ -1101,6 +908,13 @@ def test_bulk_register_records_one_course_registered_event_per_changed_learner(
             course=str(course.pk),
         )
 
+    assert response.context["result"].changed == 2
+    assert (
+        LearnerCourseRegistration.objects.filter(
+            learner__in=fresh, course=course, is_active=True
+        ).count()
+        == 2
+    )
     fired = [call.args[1]["user_id"] for call in fire.call_args_list]
     assert sorted(fired) == sorted(learner.user_id for learner in fresh)
 
@@ -1288,30 +1102,12 @@ def test_bulk_resend_confirmation_counts_set_up_accounts_in_the_plural(
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
-def test_bulk_resend_sends_one_email_per_pending_learner(
+def test_bulk_resend_counts_several_learners_already_set_up(
     staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
-    pending = [_bulk_pending_learner(organisation) for _ in range(2)]
-
-    with django_capture_on_commit_callbacks(execute=True):
-        response = _bulk_confirm(
-            staff_client, organisation, "resend_setup_email", pending
-        )
-
-    assert response.context["result"].changed == 2
-    assert len(mail.outbox) == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_clear_resend_guard")
-@pytest.mark.parametrize("set_up", [1, 2])
-def test_bulk_resend_result_counts_the_learners_already_set_up(
-    staff_client: Client, django_capture_on_commit_callbacks, set_up: int
-):
-    organisation = OrganisationFactory()
     pending = _bulk_pending_learner(organisation)
-    done = [_bulk_learner(organisation=organisation) for _ in range(set_up)]
+    done = [_bulk_learner(organisation=organisation) for _ in range(2)]
 
     with django_capture_on_commit_callbacks(execute=True):
         response = _bulk_confirm(
@@ -1321,9 +1117,9 @@ def test_bulk_resend_result_counts_the_learners_already_set_up(
     action = ResendSetupEmailBulkAction()
     assert _result_counts(response) == {
         ("changed", ""): 1,
-        ("skipped", action.unchanged_reason): set_up,
+        ("skipped", action.unchanged_reason): 2,
     }
-    unchanged = BulkCount("skipped", action.unchanged_reason, set_up)
+    unchanged = BulkCount("skipped", action.unchanged_reason, 2)
     assert action.result_line(unchanged) in response.context["result_lines"]
 
 
@@ -1353,46 +1149,35 @@ def test_bulk_resend_skips_a_learner_emailed_inside_the_resend_window(
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
-def test_bulk_resend_records_one_entry_per_email_sent_naming_the_sender(
+def test_bulk_resend_sends_one_email_per_pending_learner_and_logs_the_sender(
     mock_site_context: Site, logged_in_client, django_capture_on_commit_callbacks
 ):
-    """The bulk resend sent the emails but wrote no audit entry, while the
-    single-learner resend records one; the audit log said nothing happened."""
     organisation = OrganisationFactory()
     pending = [_bulk_pending_learner(organisation) for _ in range(2)]
     done = _bulk_learner(organisation=organisation)
     sender = UserFactory(superuser=True)
 
     with django_capture_on_commit_callbacks(execute=True):
-        _bulk_confirm(
+        response = _bulk_confirm(
             logged_in_client(sender),
             organisation,
             "resend_setup_email",
             [*pending, done],
         )
 
+    action = ResendSetupEmailBulkAction()
+    assert _result_counts(response) == {
+        ("changed", ""): 2,
+        ("skipped", action.unchanged_reason): 1,
+    }
+    unchanged = BulkCount("skipped", action.unchanged_reason, 1)
+    assert action.result_line(unchanged) in response.context["result_lines"]
+    assert len(mail.outbox) == 2
     entries = AuditLogEntry.unscoped.filter(action="learner.setup_email_resent")
     assert {entry.target_object_id for entry in entries} == {
         str(learner.pk) for learner in pending
     }
     assert {entry.actor for entry in entries} == {sender}
-
-
-@pytest.mark.django_db
-def test_bulk_deactivate_entries_name_the_educator_who_ran_it(
-    mock_site_context: Site, logged_in_client
-):
-    """Bulk runs called the services without an actor, so every entry a bulk
-    change wrote was attributed to nobody."""
-    organisation = OrganisationFactory()
-    learners = [_bulk_learner(organisation=organisation) for _ in range(2)]
-    educator = UserFactory(superuser=True)
-
-    _bulk_confirm(logged_in_client(educator), organisation, "deactivate", learners)
-
-    entries = AuditLogEntry.unscoped.filter(action="learner.deactivated")
-    assert entries.count() == 2
-    assert {entry.actor for entry in entries} == {educator}
 
 
 def _plain_post(client: Client, path: str, **extra: str):
@@ -1439,9 +1224,10 @@ def test_a_retired_bulk_action_slug_answers_404_for_a_plain_request(
 
 
 @pytest.mark.django_db
-def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_destructive_one_last_under_more(
+def test_the_learners_bar_promotes_four_ghost_actions_and_lists_the_rest_under_more(
     staff_client: Client,
 ):
+    """The destructive action is listed last in the menu."""
     organisation = OrganisationFactory()
     LearnerFactory(organisation=organisation)
 
@@ -1455,6 +1241,15 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
             for element in document.cssselect(selector)
         ]
 
+    deactivate_triggers = [
+        element
+        for element in document.cssselect("[data-variant][formaction]")
+        if (element.get("formaction") or "")
+        .split("?")[0]
+        .endswith("/__actions/deactivate")
+    ]
+    assert deactivate_triggers
+    assert {trigger.get("data-variant") for trigger in deactivate_triggers} == {"ghost"}
     promoted = ["add_to_cohort", "deactivate", "reactivate", "register_for_course"]
     rest = [
         "deactivate_registration",
@@ -1741,9 +1536,10 @@ def test_a_learner_whose_course_completes_after_the_preview_fails_that_row_and_t
     ).exists()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_a_background_bulk_extend_is_polled_from_the_cohort_learners_tab(
     staff_client: Client,
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
     settings: SettingsWrapper,
     database_task_backend: None,
     mock_site_context: Site,
@@ -1753,22 +1549,24 @@ def test_a_background_bulk_extend_is_polled_from_the_cohort_learners_tab(
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     course = CourseFactory(time_limit_days=30)
     learners = [_bulk_learner(organisation=organisation) for _ in range(2)]
-    for learner in learners:
-        # The registration's commit hook creates the progress record.
-        LearnerCourseRegistrationFactory(learner=learner, course=course)
-        CohortMembershipFactory(cohort=cohort, learner=learner)
+    # The registration's commit hook creates the progress record.
+    with django_capture_on_commit_callbacks(execute=True):
+        for learner in learners:
+            LearnerCourseRegistrationFactory(learner=learner, course=course)
+            CohortMembershipFactory(cohort=cohort, learner=learner)
     tab_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners")
 
-    response = staff_client.post(
-        f"{tab_url}/__actions/extend_deadlines",
-        {
-            "keys": [str(learner.pk) for learner in learners],
-            "confirmed": "on",
-            "expected_count": "2",
-            **_extend_fields(course),
-        },
-        HTTP_HX_REQUEST="true",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = staff_client.post(
+            f"{tab_url}/__actions/extend_deadlines",
+            {
+                "keys": [str(learner.pk) for learner in learners],
+                "confirmed": "on",
+                "expected_count": "2",
+                **_extend_fields(course),
+            },
+            HTTP_HX_REQUEST="true",
+        )
 
     run = BulkActionRun.objects.get()
     status_url = json.loads(response["HX-Trigger"])["bulkRunStarted"]["status_url"]

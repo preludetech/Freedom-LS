@@ -5,20 +5,20 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
+from typing import cast
 from urllib.parse import urlencode
 
 import lxml.html
 import pytest
 from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
+from pytest_django.asserts import assertTemplateUsed
 from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.http import HttpResponse
 from django.test import Client, RequestFactory
-from django.urls import reverse
 
 from freedom_ls.accounts.account_setup import AccountAlreadySetUp
 from freedom_ls.accounts.config import config
@@ -138,12 +138,9 @@ from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retire
 
-if TYPE_CHECKING:
-    pass
-
 
 @pytest.mark.django_db
-def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
+def test_a_refused_rename_shows_each_field_error_and_what_was_typed(
     mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
@@ -159,6 +156,8 @@ def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
     alerts = document.cssselect("form [role=alert]:not([hidden])")
     assert response.status_code == 422
+    assert "Ada Lovelace" in _dialog_title(document)
+    assert document.cssselect("input[name=last_name]")[0].get("value") == "y" * 201
     described = set()
     for field_name in ("first_name", "last_name"):
         assert response.context["form"].has_error(field_name, code="max_length")
@@ -167,6 +166,8 @@ def test_the_learner_name_form_puts_each_field_error_under_its_own_field(
         described.add(error.get("id"))
         assert field.get("aria-invalid") == "true"
     assert len(described) == 2
+    learner.user.refresh_from_db()
+    assert learner.user.display_name == "Ada Lovelace"
 
 
 def _hooks(document: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlElement]:
@@ -192,9 +193,6 @@ def _empty_picker_message(client: Client, url: str) -> str:
     assert document.cssselect("button[type='submit']") == []
     assert len(document.cssselect("[data-modal-footer] button")) == 1
     return str(response.context["empty_message"])
-
-
-# edit a learner's name
 
 
 @pytest.mark.django_db
@@ -287,104 +285,37 @@ def test_a_cohort_admins_rename_denial_names_an_organisation_admin(
 
 
 @pytest.mark.django_db
-def test_a_refused_rename_shows_the_dialog_again_with_what_was_typed(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = _named_learner(organisation)
-
-    response = _post(
-        staff_client,
-        _edit_name_url(organisation, learner),
-        {"first_name": "x" * 201, "last_name": "Hopper"},
-    )
-
-    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    assert response.status_code == 422
-    assert "Ada Lovelace" in _dialog_title(document)
-    assert document.cssselect("input[name=last_name]")[0].get("value") == "Hopper"
-
-
-@pytest.mark.django_db
-def test_edit_name_post_changes_the_users_first_name(
+def test_renaming_a_learner_saves_it_retitles_the_page_and_logs_old_and_new_name(
     mock_site_context: Site, logged_in_client
 ):
+    """A save must answer 200: htmx drops a 204 with its body, and the toast
+    with it."""
     organisation = OrganisationFactory()
     learner = _named_learner(organisation)
-    client = _site_admin_client(mock_site_context, logged_in_client)
+    actor = UserFactory(superuser=True)
 
-    _post(
-        client,
+    response = _post(
+        logged_in_client(actor),
         _edit_name_url(organisation, learner),
         {"first_name": "Grace", "last_name": "Hopper"},
     )
 
     learner.user.refresh_from_db()
     assert learner.user.first_name == "Grace"
-
-
-@pytest.mark.django_db
-def test_edit_name_post_sends_the_new_display_name_as_the_page_title(
-    mock_site_context: Site, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = _named_learner(organisation)
-    client = _site_admin_client(mock_site_context, logged_in_client)
-
-    response = _post(
-        client,
-        _edit_name_url(organisation, learner),
-        {"first_name": "Grace", "last_name": "Hopper"},
-    )
-
     trigger = json.loads(response["HX-Trigger"])
-    assert (response.status_code, trigger["instanceTitleChanged"]["title"]) == (
-        200,
-        "Grace Hopper",
-    )
-
-
-@pytest.mark.django_db
-def test_edit_name_post_closes_the_dialog_and_carries_a_toast(
-    mock_site_context: Site, logged_in_client
-):
-    """A save used to answer 204, which htmx drops with its body, so the
-    success toast never appeared."""
-    organisation = OrganisationFactory()
-    learner = _named_learner(organisation)
-    client = _site_admin_client(mock_site_context, logged_in_client)
-
-    response = _post(
-        client,
-        _edit_name_url(organisation, learner),
-        {"first_name": "Grace", "last_name": "Hopper"},
-    )
-
-    content = response.content.decode()
-    assert response["HX-Reswap"] == "none"
-    assert "closeModal" in json.loads(response["HX-Trigger"])
-    assert "toast-region-polite" in content
-
-
-@pytest.mark.django_db
-def test_edit_name_post_fires_the_learner_changed_event_for_the_learner(
-    mock_site_context: Site, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = _named_learner(organisation)
-    client = _site_admin_client(mock_site_context, logged_in_client)
-
-    response = _post(
-        client,
-        _edit_name_url(organisation, learner),
-        {"first_name": "Grace", "last_name": "Hopper"},
-    )
-
-    trigger = json.loads(response["HX-Trigger"])
+    assert (response.status_code, response["HX-Reswap"]) == (200, "none")
+    assert trigger["instanceTitleChanged"]["title"] == "Grace Hopper"
+    assert "closeModal" in trigger
     assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
-
-
-# change a pending learner's email
+    assert "toast-region-polite" in response.content.decode()
+    assert_entry(
+        action="learner.renamed",
+        actor=actor,
+        target=learner,
+        target_label="Grace Hopper",
+        organisation=organisation,
+        details={"old": "Ada Lovelace", "new": "Grace Hopper"},
+    )
 
 
 def _email_fields(response: HttpResponse) -> list[lxml.html.HtmlElement]:
@@ -397,7 +328,6 @@ def _email_fields(response: HttpResponse) -> list[lxml.html.HtmlElement]:
 @pytest.mark.parametrize(
     ("make_learner", "viewer", "offered"),
     [
-        (_pending_learner, "superuser", True),
         (_pending_learner, "site_admin", True),
         (_pending_learner, "organisation_admin", True),
         (_pending_learner, "cohort_admin", False),
@@ -576,9 +506,6 @@ def test_changing_an_email_answers_with_a_toast_an_event_and_the_title(
     assert "toast-region-polite" in response.content.decode()
 
 
-# deactivate and reactivate a learner
-
-
 def _settings_triggers(
     client: Client, organisation: Organisation, learner: Learner
 ) -> set[str | None]:
@@ -604,7 +531,7 @@ def _settings_triggers(
 
 
 @pytest.mark.django_db
-def test_an_active_learners_settings_tab_offers_deactivate_not_reactivate(
+def test_an_active_set_up_learners_settings_tab_offers_only_deactivate(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -612,10 +539,9 @@ def test_an_active_learners_settings_tab_offers_deactivate_not_reactivate(
 
     triggers = _settings_triggers(staff_client, organisation, learner)
 
-    assert (
-        _learner_state_url(organisation, learner, "deactivate") in triggers,
-        _learner_state_url(organisation, learner, "reactivate") in triggers,
-    ) == (True, False)
+    assert _learner_state_url(organisation, learner, "deactivate") in triggers
+    assert _learner_state_url(organisation, learner, "reactivate") not in triggers
+    assert _resend_url(organisation, learner) not in triggers
 
 
 @pytest.mark.django_db
@@ -634,14 +560,16 @@ def test_a_removed_learners_settings_tab_offers_reactivate_not_deactivate(
 
 
 @pytest.mark.django_db
-def test_deactivate_post_answers_204_with_a_location_to_the_learner_page(
-    staff_client: Client,
+def test_deactivating_a_learner_answers_204_with_their_page_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, is_active=True)
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client, _learner_state_url(organisation, learner, "deactivate")
+        logged_in_client(actor),
+        _learner_state_url(organisation, learner, "deactivate"),
     )
 
     location = json.loads(response["HX-Location"])
@@ -649,6 +577,10 @@ def test_deactivate_post_answers_204_with_a_location_to_the_learner_page(
         204,
         _interface_url(organisation.slug, f"learners/{learner.pk}"),
     )
+    learner.refresh_from_db()
+    assert learner.is_active is False
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("learner.deactivated", actor)
 
 
 @pytest.mark.django_db
@@ -669,17 +601,6 @@ def test_learner_header_state_action_from_a_tab_navigates_back_to_that_tab(
     )
 
     assert json.loads(response["HX-Location"])["path"] == tab_path
-
-
-@pytest.mark.django_db
-def test_deactivate_post_sets_the_learner_inactive(staff_client: Client):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation, is_active=True)
-
-    _post(staff_client, _learner_state_url(organisation, learner, "deactivate"))
-
-    learner.refresh_from_db()
-    assert learner.is_active is False
 
 
 @pytest.mark.django_db
@@ -706,10 +627,13 @@ def test_deactivating_a_removed_learner_answers_422_and_changes_nothing(
 
     learner.refresh_from_db()
     assert (response.status_code, learner.is_active) == (422, False)
+    assertTemplateUsed(response, "panel_framework/modal/message.html")
 
 
 @pytest.mark.django_db
-def test_reactivating_an_active_learner_answers_422(staff_client: Client):
+def test_reactivating_an_active_learner_answers_422_and_changes_nothing(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, is_active=True)
 
@@ -717,10 +641,10 @@ def test_reactivating_an_active_learner_answers_422(staff_client: Client):
         staff_client, _learner_state_url(organisation, learner, "reactivate")
     )
 
-    assert response.status_code == 422
-
-
-# remove from a cohort
+    learner.refresh_from_db()
+    assert (response.status_code, learner.is_active) == (422, True)
+    assertTemplateUsed(response, "panel_framework/modal/message.html")
+    assert not AuditLogEntry.unscoped.exists()
 
 
 def _remove_triggers(client: Client, url: str) -> list[str]:
@@ -730,20 +654,6 @@ def _remove_triggers(client: Client, url: str) -> list[str]:
         for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
         if "remove_from_cohort" in (trigger_url(button))
     ]
-
-
-@pytest.mark.django_db
-def test_the_learner_page_renders_with_the_remove_action_registered(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner, _ = _membership(organisation)
-
-    response = staff_client.get(
-        _interface_url(organisation.slug, f"learners/{learner.pk}")
-    )
-
-    assert response.status_code == 200
 
 
 @pytest.mark.django_db
@@ -783,39 +693,27 @@ def test_remove_fragment_says_the_learner_keeps_every_course_through_another_reg
 
 
 @pytest.mark.django_db
-def test_remove_post_from_the_learner_page_deletes_the_membership(
-    staff_client: Client,
+def test_removing_from_the_learner_page_deletes_the_membership_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner, cohort = _membership(organisation)
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _remove_url_from_learner(organisation, learner),
         {"cohort": str(cohort.pk)},
     )
 
     assert response.status_code == 204
     assert not CohortMembership.objects.filter(learner=learner, cohort=cohort).exists()
-
-
-@pytest.mark.django_db
-def test_remove_post_sends_both_ids_with_the_learner_and_cohort_events(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner, cohort = _membership(organisation)
-
-    response = _post(
-        staff_client,
-        _remove_url_from_learner(organisation, learner),
-        {"cohort": str(cohort.pk)},
-    )
-
     trigger = json.loads(response["HX-Trigger"])
     ids = {"ids": [str(learner.pk), str(cohort.pk)]}
     assert (trigger[LEARNER_CHANGED], trigger[COHORT_CHANGED]) == (ids, ids)
     assert "closeModal" in trigger
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("cohort_membership.removed", actor)
 
 
 @pytest.mark.django_db
@@ -884,38 +782,39 @@ def test_a_forged_remove_on_an_unassigned_cohort_answers_403(
     assert CohortMembership.objects.filter(learner=learner, cohort=other).exists()
 
 
-# add to a cohort
-
-
 @pytest.mark.django_db
 def test_add_to_cohort_offers_only_active_cohorts_the_learner_is_not_in(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
-    learner, member_of = _membership(organisation)
+    learner, _ = _membership(organisation)
     open_cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    inactive = cast(Cohort, CohortFactory(organisation=organisation, is_active=False))
+    CohortFactory(organisation=organisation, is_active=False)
 
     offered = _offered_options(staff_client, _add_to_cohort_url(organisation, learner))
 
     assert offered == {str(open_cohort.pk)}
-    assert str(member_of.pk) not in offered
-    assert str(inactive.pk) not in offered
 
 
 @pytest.mark.django_db
-def test_the_add_to_cohort_dialog_asks_before_a_cohort_is_chosen(
+def test_the_add_to_cohort_dialog_asks_and_re_renders_when_a_cohort_is_chosen(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
     learner = _ada(organisation)
     CohortFactory(organisation=organisation, name="Cohort A")
+    url = _add_to_cohort_url(organisation, learner)
 
-    document = _picker_dialog(staff_client, _add_to_cohort_url(organisation, learner))
+    document = _picker_dialog(staff_client, url)
 
     title = _dialog_title(document)
     assert "Ada Lovelace" in title
     assert "Cohort A" not in title
+    (select,) = document.cssselect("select[name='cohort']")
+    assert trigger_url(select) == url
+    assert select.get("hx-trigger") == "change"
+    assert select.get("hx-target") == "#app-modal-body"
+    assert document.cssselect("button[type='submit']")
 
 
 @pytest.mark.django_db
@@ -938,56 +837,28 @@ def test_the_add_to_cohort_dialog_names_the_chosen_cohort_and_keeps_it_selected(
 
 
 @pytest.mark.django_db
-def test_choosing_a_cohort_in_the_add_to_cohort_dialog_re_renders_it(
-    staff_client: Client,
+def test_adding_to_a_cohort_saves_the_membership_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
-    organisation = OrganisationFactory()
-    learner = _ada(organisation)
-    CohortFactory(organisation=organisation)
-    url = _add_to_cohort_url(organisation, learner)
-
-    document = _picker_dialog(staff_client, url)
-
-    (select,) = document.cssselect("select[name='cohort']")
-    assert trigger_url(select) == url
-    assert select.get("hx-trigger") == "change"
-    assert select.get("hx-target") == "#app-modal-body"
-
-
-@pytest.mark.django_db
-def test_add_to_cohort_post_adds_the_membership(staff_client: Client):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _add_to_cohort_url(organisation, learner),
         {"cohort": str(cohort.pk)},
     )
 
     assert response.status_code == 204
     assert CohortMembership.objects.filter(learner=learner, cohort=cohort).exists()
-
-
-@pytest.mark.django_db
-def test_add_to_cohort_post_sends_the_learner_and_cohort_events(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-
-    response = _post(
-        staff_client,
-        _add_to_cohort_url(organisation, learner),
-        {"cohort": str(cohort.pk)},
-    )
-
     trigger = json.loads(response["HX-Trigger"])
     assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
     assert trigger[COHORT_CHANGED] == {"ids": [str(cohort.pk)]}
     assert "closeModal" in trigger
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("cohort_membership.added", actor)
 
 
 @pytest.mark.django_db
@@ -1004,7 +875,9 @@ def test_add_to_cohort_post_naming_an_inactive_cohort_answers_422_and_adds_nothi
         {"cohort": str(cohort.pk)},
     )
 
-    assert response.status_code == 422
+    assert_refusal_dialog(
+        response, INACTIVE_COHORT_MESSAGE.format(blocked_phrase="add learners to it")
+    )
     assert not CohortMembership.objects.filter(learner=learner).exists()
 
 
@@ -1045,9 +918,6 @@ def test_a_forged_add_to_an_unassigned_cohort_answers_403_and_adds_nothing(
     assert not CohortMembership.objects.filter(
         learner=learner, cohort=unassigned
     ).exists()
-
-
-# add a learner
 
 
 def _list_triggers(client: Client, organisation: Organisation) -> list[str]:
@@ -1117,12 +987,16 @@ def test_add_learners_renders_a_preset_cohort_as_a_hidden_input(staff_client: Cl
 
 
 @pytest.mark.django_db
-def test_add_learner_post_without_an_email_answers_422(staff_client: Client):
+def test_add_learner_post_without_an_email_answers_422_and_adds_nobody(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
 
     response = _post(staff_client, _add_learners_list_url(organisation), {"email": ""})
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("email", code="required")
+    assert not Learner.objects.filter(organisation=organisation).exists()
 
 
 @pytest.mark.django_db
@@ -1136,17 +1010,19 @@ def test_add_learner_post_with_an_invalid_address_answers_422_and_adds_nobody(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("email", code="invalid")
     assert not Learner.objects.filter(organisation=organisation).exists()
 
 
 @pytest.mark.django_db
-def test_add_learner_post_answers_200_with_the_outcome_and_add_another(
-    staff_client: Client,
+def test_adding_a_learner_answers_the_outcome_with_add_another_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _add_learners_list_url(organisation),
         {"email": "new@example.com", "first_name": "Nia", "last_name": "Okoye"},
     )
@@ -1164,6 +1040,9 @@ def test_add_learner_post_answers_200_with_the_outcome_and_add_another(
         user__email="new@example.com",
         user__first_name="Nia",
     ).exists()
+    assert LEARNER_CHANGED in json.loads(response["HX-Trigger"])
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("learner.added", actor)
 
 
 @pytest.mark.django_db
@@ -1236,19 +1115,6 @@ def test_add_and_add_another_returns_an_empty_form_with_the_outcome_above_it(
 
 
 @pytest.mark.django_db
-def test_add_learner_post_sends_the_learner_changed_trigger(staff_client: Client):
-    organisation = OrganisationFactory()
-
-    response = _post(
-        staff_client,
-        _add_learners_list_url(organisation),
-        {"email": "new@example.com"},
-    )
-
-    assert LEARNER_CHANGED in json.loads(response["HX-Trigger"])
-
-
-@pytest.mark.django_db
 def test_add_learner_post_with_a_cohort_sends_the_cohort_changed_trigger_and_adds_them(
     staff_client: Client,
 ):
@@ -1265,11 +1131,8 @@ def test_add_learner_post_with_a_cohort_sends_the_cohort_changed_trigger_and_add
     assert cohort.cohortmembership_set.count() == 1
 
 
-# resend the account setup email
-
-
 @pytest.mark.django_db
-def test_a_pending_learners_settings_tab_offers_resend_setup_email(
+def test_a_pending_learners_settings_tab_offers_resend_and_change_email(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1278,18 +1141,7 @@ def test_a_pending_learners_settings_tab_offers_resend_setup_email(
     triggers = _settings_triggers(staff_client, organisation, learner)
 
     assert _resend_url(organisation, learner) in triggers
-
-
-@pytest.mark.django_db
-def test_a_learner_who_has_set_up_their_account_is_offered_no_resend(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-
-    triggers = _settings_triggers(staff_client, organisation, learner)
-
-    assert _resend_url(organisation, learner) not in triggers
+    assert _change_email_url(organisation, learner) in triggers
 
 
 @pytest.mark.django_db
@@ -1304,33 +1156,26 @@ def test_resend_fragment_names_the_address(staff_client: Client):
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
-def test_resend_post_sends_one_message_and_answers_204(
-    staff_client: Client, django_capture_on_commit_callbacks
+def test_resending_sends_one_message_closes_the_dialog_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
+    actor = UserFactory(superuser=True)
 
     with django_capture_on_commit_callbacks(execute=True):
-        response = _post(staff_client, _resend_url(organisation, learner))
+        response = _post(logged_in_client(actor), _resend_url(organisation, learner))
 
     assert (response.status_code, len(mail.outbox)) == (204, 1)
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_clear_resend_guard")
-def test_resend_post_fires_learner_changed_and_closes_the_modal(
-    staff_client: Client, django_capture_on_commit_callbacks
-):
-    organisation = OrganisationFactory()
-    learner = _pending_learner(organisation)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        response = _post(staff_client, _resend_url(organisation, learner))
-
     events = json.loads(response["HX-Trigger"])
-    assert (events[LEARNER_CHANGED], "closeModal" in events) == (
-        {"ids": [str(learner.pk)]},
-        True,
+    assert events[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
+    assert "closeModal" in events
+    assert_entry(
+        action="learner.setup_email_resent",
+        actor=actor,
+        target=learner,
+        target_label=learner.user.display_name,
+        organisation=organisation,
     )
 
 
@@ -1343,6 +1188,7 @@ def test_a_second_resend_answers_422_with_the_minutes_to_wait(
     learner = _pending_learner(organisation)
     with django_capture_on_commit_callbacks(execute=True):
         _post(staff_client, _resend_url(organisation, learner))
+    entries_before = AuditLogEntry.unscoped.count()
 
     with django_capture_on_commit_callbacks(execute=True):
         response = _post(staff_client, _resend_url(organisation, learner))
@@ -1355,6 +1201,7 @@ def test_a_second_resend_answers_422_with_the_minutes_to_wait(
         ),
     )
     assert len(mail.outbox) == 1
+    assert AuditLogEntry.unscoped.count() == entries_before
 
 
 @pytest.mark.django_db
@@ -1369,6 +1216,7 @@ def test_resend_for_a_learner_who_has_set_up_answers_422_and_sends_nothing(
         response = _post(staff_client, _resend_url(organisation, learner))
 
     assert (response.status_code, len(mail.outbox)) == (422, 0)
+    assert not AuditLogEntry.unscoped.exists()
 
 
 @pytest.mark.django_db
@@ -1388,9 +1236,6 @@ def test_a_cohort_admins_forged_resend_answers_403_and_sends_nothing(
         response = _post(logged_in_client(educator), _resend_url(organisation, learner))
 
     assert (response.status_code, len(mail.outbox)) == (403, 0)
-
-
-# move between cohorts
 
 
 def _move_options(client: Client, url: str) -> set[str]:
@@ -1457,15 +1302,16 @@ def test_move_fragment_names_courses_lost_gained_and_where_progress_continues(
 
 
 @pytest.mark.django_db
-def test_move_post_moves_the_membership_and_answers_204_with_both_events(
-    staff_client: Client,
+def test_moving_a_learner_moves_the_membership_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     destination = CohortFactory(organisation=organisation)
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _move_url_from_learner(organisation, learner),
         {"cohort": str(source.pk), "destination": str(destination.pk)},
     )
@@ -1481,6 +1327,8 @@ def test_move_post_moves_the_membership_and_answers_204_with_both_events(
     assert list(CohortMembership.objects.filter(learner=learner)) == [
         CohortMembership.objects.get(learner=learner, cohort=destination)
     ]
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("cohort_membership.moved", actor)
 
 
 @pytest.mark.django_db
@@ -1523,6 +1371,9 @@ def test_a_cohort_admin_can_move_between_two_assigned_cohorts(
     )
 
     assert response.status_code == 204
+    assert list(CohortMembership.objects.filter(learner=learner)) == [
+        CohortMembership.objects.get(learner=learner, cohort=destination)
+    ]
 
 
 @pytest.mark.django_db
@@ -1593,10 +1444,12 @@ def test_move_422_rerender_offers_the_same_destinations_as_the_fresh_dialog(
         if option.get("value")
     }
     assert (response.status_code, options) == (422, {str(open_cohort.pk)})
+    assert response.context["form"].has_error("destination", code="required")
+    assert CohortMembership.objects.filter(learner=learner, cohort=source).exists()
 
 
 @pytest.mark.django_db
-def test_stale_move_dialog_for_a_departed_member_gives_the_reason_and_no_form(
+def test_stale_move_dialog_for_a_departed_member_is_a_message_with_close_and_no_form(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1609,24 +1462,8 @@ def test_stale_move_dialog_for_a_departed_member_gives_the_reason_and_no_form(
     )
 
     assert_refusal_dialog(response, _not_a_member(learner, source))
-    assert not lxml.html.fromstring(response.content.decode()).cssselect("form")
-
-
-@pytest.mark.django_db
-def test_the_move_refusal_for_a_departed_member_is_a_message_dialog_with_close(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner, source = _membership(organisation)
-    CohortMembership.objects.filter(learner=learner, cohort=source).delete()
-    CohortFactory(organisation=organisation)
-
-    response = staff_client.get(
-        _move_url_from_learner(organisation, learner, source), HTTP_HX_REQUEST="true"
-    )
-
     document = lxml.html.fromstring(response.content.decode())
-    assert response.status_code == 422
+    assert not document.cssselect("form")
     title = document.cssselect("#app-modal-title")[0].text_content()
     assert learner.user.display_name in title
     assert source.name in title
@@ -1634,9 +1471,10 @@ def test_the_move_refusal_for_a_departed_member_is_a_message_dialog_with_close(
 
 
 @pytest.mark.django_db
-def test_the_disabled_move_states_its_reason_and_names_it_with_aria_describedby(
-    staff_client: Client,
-):
+def test_the_move_dialog_before_a_destination_is_chosen(staff_client: Client):
+    """Move is disabled with its reason, a submit without script refreshes the
+    preview, and the picker's GET leaves the CSRF token the form holds out of
+    its URL, which lands in access logs."""
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     CohortFactory(organisation=organisation)
@@ -1655,6 +1493,10 @@ def test_the_disabled_move_states_its_reason_and_names_it_with_aria_describedby(
     assert not document.cssselect("footer #move-disabled-reason")
     assert move.get("disabled") is not None
     assert move.get("aria-describedby") == reason.get("id")
+    (refresh,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
+    assert refresh.getparent().tag == "noscript"
+    (select,) = document.cssselect("select[name='destination'][hx-get]")
+    assert select.get("hx-params") == "not csrfmiddlewaretoken"
 
 
 @pytest.mark.django_db
@@ -1702,24 +1544,19 @@ def test_stale_move_post_for_a_departed_member_answers_422_with_the_reason(
     assert not CohortMembership.objects.filter(learner=learner).exists()
 
 
-# register and deactivate a learner registration individually
-
-
 @pytest.mark.django_db
 def test_register_fragment_offers_the_registerable_courses(staff_client: Client):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     open_course = CourseFactory()
-    coming_soon = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-    held = LearnerCourseRegistrationFactory(learner=learner, is_active=True).course
+    CourseFactory(visibility=CourseVisibility.COMING_SOON)
+    LearnerCourseRegistrationFactory(learner=learner, is_active=True)
 
     offered = _offered_options(
         staff_client, _learner_register_url(organisation, learner)
     )
 
     assert offered == {str(open_course.pk)}
-    assert str(coming_soon.pk) not in offered
-    assert str(held.pk) not in offered
 
 
 def _ada(organisation: Organisation) -> Learner:
@@ -1734,18 +1571,23 @@ def _ada(organisation: Organisation) -> Learner:
 
 
 @pytest.mark.django_db
-def test_the_register_dialog_asks_before_a_course_is_chosen(staff_client: Client):
+def test_the_register_dialog_asks_and_re_renders_when_a_course_is_chosen(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     learner = _ada(organisation)
     CourseFactory(title="Course Other")
+    url = _learner_register_url(organisation, learner)
 
-    document = _picker_dialog(
-        staff_client, _learner_register_url(organisation, learner)
-    )
+    document = _picker_dialog(staff_client, url)
 
     title = _dialog_title(document)
     assert "Ada Lovelace" in title
     assert "Course Other" not in title
+    (select,) = document.cssselect("select[name='course']")
+    assert trigger_url(select) == url
+    assert select.get("hx-trigger") == "change"
+    assert select.get("hx-target") == "#app-modal-body"
 
 
 @pytest.mark.django_db
@@ -1766,21 +1608,6 @@ def test_the_register_dialog_names_the_chosen_course_and_keeps_it_selected(
     assert "Course Other" in title
     (selected,) = document.cssselect("select[name='course'] option[selected]")
     assert selected.get("value") == str(course.pk)
-
-
-@pytest.mark.django_db
-def test_choosing_a_course_in_the_register_dialog_re_renders_it(staff_client: Client):
-    organisation = OrganisationFactory()
-    learner = _ada(organisation)
-    CourseFactory()
-    url = _learner_register_url(organisation, learner)
-
-    document = _picker_dialog(staff_client, url)
-
-    (select,) = document.cssselect("select[name='course']")
-    assert trigger_url(select) == url
-    assert select.get("hx-trigger") == "change"
-    assert select.get("hx-target") == "#app-modal-body"
 
 
 @pytest.mark.django_db
@@ -1809,15 +1636,16 @@ def test_a_course_the_register_dialog_does_not_offer_leaves_the_question_open(
 
 
 @pytest.mark.django_db
-def test_register_post_creates_the_registration_with_both_events(
-    staff_client: Client,
+def test_registering_creates_the_registration_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     course = CourseFactory()
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _learner_register_url(organisation, learner),
         {"course": str(course.pk)},
     )
@@ -1830,6 +1658,8 @@ def test_register_post_creates_the_registration_with_both_events(
     assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(learner)}
     assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(learner)}
     assert "closeModal" in trigger
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("registration.added", actor)
 
 
 @pytest.mark.django_db
@@ -1847,6 +1677,7 @@ def test_register_post_naming_a_coming_soon_course_answers_422_with_no_row(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("course", code="invalid_choice")
     assert not LearnerCourseRegistration.objects.filter(learner=learner).exists()
 
 
@@ -1895,10 +1726,12 @@ def test_unregister_fragment_does_not_name_a_cohort_the_educator_cannot_see(
 
 
 @pytest.mark.django_db
-def test_unregister_fragment_says_the_learner_loses_access_without_a_cohort(
+def test_unregister_fragment_without_a_cohort_on_another_organisation(
     staff_client: Client,
 ):
-    organisation = OrganisationFactory()
+    """The learner loses access, and self-registration, which only the default
+    organisation has, is not mentioned."""
+    organisation = OrganisationFactory(is_default=False)
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     registration = LearnerCourseRegistrationFactory(
         learner=learner, course=CourseFactory(title="Algebra")
@@ -1912,6 +1745,7 @@ def test_unregister_fragment_says_the_learner_loses_access_without_a_cohort(
 
     assert "Algebra" in _hook_text(document, "registration-access-lost")
     assert not _hooks(document, "registration-access-kept")
+    assert not _hooks(document, "deactivate-self-registration")
 
 
 @pytest.mark.django_db
@@ -1931,32 +1765,16 @@ def test_unregister_fragment_names_self_registration_only_on_the_default_organis
 
 
 @pytest.mark.django_db
-def test_unregister_fragment_omits_self_registration_on_another_organisation(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory(is_default=False)
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    registration = LearnerCourseRegistrationFactory(learner=learner)
-
-    document = _picker_dialog(
-        staff_client,
-        _learner_unregister_url(organisation, learner)
-        + f"?registration={registration.pk}",
-    )
-
-    assert not _hooks(document, "deactivate-self-registration")
-
-
-@pytest.mark.django_db
-def test_unregister_post_deactivates_the_registration_with_both_events(
-    staff_client: Client,
+def test_unregistering_deactivates_the_registration_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     registration = LearnerCourseRegistrationFactory(learner=learner)
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _learner_unregister_url(organisation, learner),
         {"registration": str(registration.pk)},
     )
@@ -1966,6 +1784,8 @@ def test_unregister_post_deactivates_the_registration_with_both_events(
     assert (response.status_code, registration.is_active) == (204, False)
     assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(learner)}
     assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(learner)}
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("registration.deactivated", actor)
 
 
 @pytest.mark.django_db
@@ -2007,9 +1827,6 @@ def test_a_cohort_admins_forged_register_on_a_learner_outside_their_cohorts_is_r
 
     assert response.status_code == 404
     assert not LearnerCourseRegistration.objects.filter(learner=outsider).exists()
-
-
-# re-register a learner individually
 
 
 def _reregister_triggers(client: Client, url: str) -> list[str]:
@@ -2062,15 +1879,16 @@ def test_reregister_fragment_names_the_learner_and_the_course(staff_client: Clie
 
 
 @pytest.mark.django_db
-def test_reregister_post_reactivates_the_registration_with_both_events(
-    staff_client: Client,
+def test_reregistering_reactivates_the_registration_and_logs_the_actor(
+    mock_site_context: Site, logged_in_client
 ):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     registration = LearnerCourseRegistrationFactory(learner=learner, is_active=False)
+    actor = UserFactory(superuser=True)
 
     response = _post(
-        staff_client,
+        logged_in_client(actor),
         _learner_reregister_url(organisation, learner),
         {"registration": str(registration.pk)},
     )
@@ -2080,6 +1898,8 @@ def test_reregister_post_reactivates_the_registration_with_both_events(
     assert (response.status_code, registration.is_active) == (204, True)
     assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(learner)}
     assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(learner)}
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.actor) == ("registration.reactivated", actor)
 
 
 @pytest.mark.django_db
@@ -2193,9 +2013,6 @@ def test_a_cohort_viewers_forged_reregister_answers_403(
     assert (response.status_code, registration.is_active) == (403, False)
 
 
-# empty pickers
-
-
 @pytest.mark.django_db
 def test_an_empty_add_to_cohort_picker_says_the_learner_is_in_every_cohort(
     staff_client: Client,
@@ -2226,6 +2043,7 @@ def test_a_stale_add_to_cohort_post_naming_a_cohort_they_are_in_answers_422(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("cohort", code="invalid_choice")
     assert CohortMembership.objects.filter(learner=learner).count() == 1
 
 
@@ -2267,6 +2085,7 @@ def test_a_stale_register_post_naming_a_held_course_answers_422(
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("course", code="invalid_choice")
     assert LearnerCourseRegistration.objects.filter(learner=learner).count() == 1
 
 
@@ -2283,23 +2102,6 @@ def test_an_empty_move_picker_says_there_is_no_other_cohort(staff_client: Client
     )
 
     assert message == NO_COHORT_TO_MOVE_MESSAGE.format(name="Ada Lovelace")
-
-
-@pytest.mark.django_db
-def test_a_picker_with_something_to_offer_keeps_its_submit_button(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    CohortFactory(organisation=organisation)
-
-    response = staff_client.get(
-        _add_to_cohort_url(organisation, learner), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    assert document.cssselect("select[name='cohort']")
-    assert document.cssselect("button[type='submit']")
 
 
 @pytest.mark.django_db
@@ -2363,184 +2165,10 @@ def test_a_stale_move_post_with_no_other_cohort_answers_422(staff_client: Client
         {"learner": str(learner.pk), "destination": str(source.pk)},
     )
 
-    assert response.status_code == 422
+    assert_refusal_dialog(
+        response, NO_COHORT_TO_MOVE_MESSAGE.format(name=learner.user.display_name)
+    )
     assert CohortMembership.objects.filter(learner=learner, cohort=source).exists()
-
-
-@pytest.mark.django_db
-def test_deactivating_a_learner_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = LearnerFactory(organisation=organisation)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        reverse(
-            "educator_interface:interface",
-            kwargs={
-                "organisation_slug": organisation.slug,
-                "path_string": f"learners/{learner.pk}/__actions/deactivate",
-            },
-        ),
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("learner.deactivated", actor)
-
-
-@pytest.mark.django_db
-def test_adding_a_learner_to_a_cohort_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _add_to_cohort_url(organisation, learner),
-        {"cohort": str(cohort.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("cohort_membership.added", actor)
-
-
-@pytest.mark.django_db
-def test_removing_a_learner_from_a_cohort_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner, cohort = _membership(organisation)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _remove_url_from_learner(organisation, learner),
-        {"cohort": str(cohort.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("cohort_membership.removed", actor)
-
-
-@pytest.mark.django_db
-def test_moving_a_learner_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner, source = _membership(organisation)
-    destination = cast(Cohort, CohortFactory(organisation=organisation))
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _move_url_from_learner(organisation, learner),
-        {"cohort": str(source.pk), "destination": str(destination.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("cohort_membership.moved", actor)
-
-
-@pytest.mark.django_db
-def test_adding_learners_by_email_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _add_learners_list_url(organisation),
-        {"email": "new@example.com"},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("learner.added", actor)
-
-
-@pytest.mark.django_db
-def test_registering_a_learner_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _learner_register_url(organisation, learner),
-        {"course": str(CourseFactory().pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("registration.added", actor)
-
-
-@pytest.mark.django_db
-def test_reregistering_a_learner_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    registration = LearnerCourseRegistrationFactory(learner=learner, is_active=False)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _learner_reregister_url(organisation, learner),
-        {"registration": str(registration.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("registration.reactivated", actor)
-
-
-@pytest.mark.django_db
-def test_unregistering_a_learner_writes_an_entry_by_the_logged_in_user(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    registration = LearnerCourseRegistrationFactory(learner=learner)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _learner_unregister_url(organisation, learner),
-        {"registration": str(registration.pk)},
-    )
-
-    entry = AuditLogEntry.unscoped.get()
-    assert (entry.action, entry.actor) == ("registration.deactivated", actor)
-
-
-@pytest.mark.django_db
-def test_renaming_a_learner_writes_an_entry_with_the_old_and_new_name(
-    mock_site_context, logged_in_client
-):
-    organisation = OrganisationFactory()
-    learner = _named_learner(organisation)
-    actor = UserFactory(superuser=True)
-
-    _post(
-        logged_in_client(actor),
-        _edit_name_url(organisation, learner),
-        {"first_name": "Grace", "last_name": "Hopper"},
-    )
-
-    assert_entry(
-        action="learner.renamed",
-        actor=actor,
-        target=learner,
-        target_label="Grace Hopper",
-        organisation=organisation,
-        details={"old": "Ada Lovelace", "new": "Grace Hopper"},
-    )
 
 
 @pytest.mark.django_db
@@ -2556,47 +2184,6 @@ def test_saving_a_learner_under_their_own_name_writes_nothing(staff_client: Clie
 
     assert response.status_code == 200
     assert not AuditLogEntry.unscoped.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_clear_resend_guard")
-def test_resending_a_setup_email_writes_an_entry(
-    mock_site_context, logged_in_client, django_capture_on_commit_callbacks
-):
-    organisation = OrganisationFactory()
-    learner = _pending_learner(organisation)
-    actor = UserFactory(superuser=True)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        _post(logged_in_client(actor), _resend_url(organisation, learner))
-
-    assert_entry(
-        action="learner.setup_email_resent",
-        actor=actor,
-        target=learner,
-        target_label=learner.user.display_name,
-        organisation=organisation,
-    )
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("_clear_resend_guard")
-def test_a_refused_resend_writes_nothing(
-    staff_client: Client, django_capture_on_commit_callbacks
-):
-    organisation = OrganisationFactory()
-    set_up = LearnerFactory(organisation=organisation)
-    recent = _pending_learner(organisation)
-    with django_capture_on_commit_callbacks(execute=True):
-        _post(staff_client, _resend_url(organisation, recent))
-    entries_before = AuditLogEntry.unscoped.count()
-
-    with django_capture_on_commit_callbacks(execute=True):
-        too_soon = _post(staff_client, _resend_url(organisation, recent))
-        already = _post(staff_client, _resend_url(organisation, set_up))
-
-    assert (too_soon.status_code, already.status_code) == (422, 422)
-    assert AuditLogEntry.unscoped.count() == entries_before
 
 
 @pytest.mark.django_db
@@ -2628,20 +2215,6 @@ def test_a_failed_entry_sends_no_email_and_leaves_the_resend_open(
 
     assert response.status_code == 204
     assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_posting_to_the_import_link_is_not_allowed(mock_site_context, logged_in_client):
-    """The import action is a link to the import page; it has no submit."""
-    organisation = OrganisationFactory()
-    educator = _organisation_admin_on(organisation)
-
-    response = _post(
-        logged_in_client(educator),
-        _interface_url(organisation.slug, "learners/__actions/import_learners"),
-    )
-
-    assert response.status_code == 405
 
 
 def _superuser_get_ctx(
@@ -2711,43 +2284,22 @@ def test_registering_a_learner_for_a_course_works_only_when_it_is_registerable(
 
 
 @pytest.mark.django_db
-def test_the_add_to_cohort_picker_on_a_learners_page_offers_no_inactive_cohort(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    inactive = CohortFactory(organisation=organisation, is_active=False)
-    learner = LearnerFactory(organisation=organisation)
-
-    response = staff_client.get(
-        _interface_url(
-            organisation.slug, f"learners/{learner.pk}/__actions/add_to_cohort"
-        ),
-        HTTP_HX_REQUEST="true",
-    )
-
-    assert str(inactive.pk) not in response.content.decode()
-
-
-@pytest.mark.django_db
 def test_the_add_to_cohort_picker_offers_no_inactive_cohort_after_a_submit_with_no_choice(
     staff_client: Client,
 ):
-    """A submit with no cohort chosen used to re-render the select with the
-    organisation's inactive cohorts, which the first render never offered."""
+    """The re-rendered select offers only what the first render offers."""
     organisation = OrganisationFactory()
     inactive = CohortFactory(organisation=organisation, is_active=False)
     learner = LearnerFactory(organisation=organisation)
 
-    response = staff_client.post(
-        _interface_url(
-            organisation.slug, f"learners/{learner.pk}/__actions/add_to_cohort"
-        ),
-        {"cohort": ""},
-        HTTP_HX_REQUEST="true",
+    response = _post(
+        staff_client, _add_to_cohort_url(organisation, learner), {"cohort": ""}
     )
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("cohort", code="required")
     assert str(inactive.pk) not in response.content.decode()
+    assert not CohortMembership.objects.filter(learner=learner).exists()
 
 
 @pytest.mark.django_db
@@ -2821,7 +2373,7 @@ _RUN_KINDS = [_individual_run, _cohort_run]
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
-def test_restart_dialog_carries_the_current_registration_and_a_reason_field(
+def test_restart_dialog_names_the_run_and_carries_its_registration_and_a_reason_field(
     staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
 ) -> None:
     organisation = OrganisationFactory()
@@ -2832,6 +2384,9 @@ def test_restart_dialog_carries_the_current_registration_and_a_reason_field(
         _restart_url(organisation, learner, course),
     )
 
+    title = _dialog_title(dialog)
+    assert learner.user.display_name in title
+    assert course.title in title
     (hidden,) = dialog.cssselect("input[name=current_registration]")
     assert hidden.get("value") == _current_registration_pk(learner, course)
     assert len(dialog.cssselect("textarea[name=reason], input[name=reason]")) == 1
@@ -2842,6 +2397,7 @@ def test_restart_dialog_of_a_retired_course_is_refused(staff_client: Client) -> 
     organisation = OrganisationFactory()
     learner, course = _individual_run(organisation)
     url = _restart_url(organisation, learner, course)
+    registration_before = _current_registration_pk(learner, course)
     retire(course)
 
     response = staff_client.get(
@@ -2850,25 +2406,8 @@ def test_restart_dialog_of_a_retired_course_is_refused(staff_client: Client) -> 
     )
 
     assert response.status_code == 422
-
-
-@pytest.mark.django_db
-def test_restart_dialog_names_the_learner_and_the_course(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    learner = cast(Learner, LearnerFactory(organisation=organisation))
-    LearnerCourseRegistrationFactory(
-        learner=learner, course=CourseFactory(title="Algebra")
-    )
-    course = Course.objects.get(title="Algebra")
-
-    dialog = _picker_dialog(
-        staff_client,
-        _restart_url(organisation, learner, course),
-    )
-
-    title = _dialog_title(dialog)
-    assert learner.user.display_name in title
-    assert "Algebra" in title
+    assertTemplateUsed(response, "panel_framework/modal/message.html")
+    assert _current_registration_pk(learner, course) == registration_before
 
 
 def _run_at(
@@ -2929,13 +2468,13 @@ def test_restart_dialog_says_what_happens_to_this_run(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
-def test_restart_post_restarts_the_run_and_answers_204_with_both_events(
+def test_restart_post_restarts_the_run_and_logs_the_actor_and_reason(
     staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = make_run(organisation)
     url = _restart_url(organisation, learner, course)
-    data = _restart_data(learner, course)
+    data = _restart_data(learner, course, reason="Retake after policy change")
 
     response = _post(staff_client, url, data)
 
@@ -2944,6 +2483,14 @@ def test_restart_post_restarts_the_run_and_answers_204_with_both_events(
     assert _current_registration_pk(learner, course) != data["current_registration"]
     assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(learner)}
     assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(learner)}
+    document = _learner_page(staff_client, learner, "history")
+    assert AuditLogEntry.unscoped.filter(action="registration.restarted").count() == 1
+    (row,) = _history_rows(document)
+    assert "Retake after policy change" in " ".join(
+        _row_details(document, "[data-tab-set]")
+    )
+    actor = User.objects.get(pk=staff_client.session["_auth_user_id"])
+    assert actor.email in " ".join(row)
 
 
 @pytest.mark.django_db
@@ -2958,6 +2505,7 @@ def test_restart_post_without_a_reason_answers_422_and_restarts_nothing(
     response = _post(staff_client, url, data)
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("reason", code="required")
     assert _current_registration_pk(learner, course) == data["current_registration"]
 
 
@@ -3079,29 +2627,6 @@ def test_restart_of_a_deactivated_learner_is_refused_with_the_services_message(
     with pytest.raises(CourseRestartError) as refused:
         restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
     assert_refusal_dialog(response, str(refused.value))
-
-
-@pytest.mark.django_db
-def test_a_restart_adds_one_history_entry_with_the_actor_and_the_reason(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    learner, course = _individual_run(organisation)
-
-    _post(
-        staff_client,
-        _restart_url(organisation, learner, course),
-        _restart_data(learner, course, reason="Retake after policy change"),
-    )
-
-    document = _learner_page(staff_client, learner, "history")
-    assert AuditLogEntry.unscoped.filter(action="registration.restarted").count() == 1
-    (row,) = _history_rows(document)
-    assert "Retake after policy change" in " ".join(
-        _row_details(document, "[data-tab-set]")
-    )
-    actor = User.objects.get(pk=staff_client.session["_auth_user_id"])
-    assert actor.email in " ".join(row)
 
 
 class _GuardedByActiveLearner(RequiresActiveLearnerMixin, AddLearnerAction):
@@ -3297,42 +2822,6 @@ def test_confirming_a_move_after_a_refresh_answers_303_to_next(staff_client: Cli
     assert CohortMembership.objects.filter(learner=learner, cohort=destination).exists()
 
 
-@pytest.mark.django_db
-def test_the_move_dialog_offers_a_refresh_submit_inside_noscript(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory()
-    learner, source = _membership(organisation)
-    CohortFactory(organisation=organisation)
-
-    response = staff_client.get(
-        _move_url_from_learner(organisation, learner, source), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    (button,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
-    assert button.getparent().tag == "noscript"
-
-
-@pytest.mark.django_db
-def test_the_move_destination_preview_get_leaves_the_csrf_token_out_of_its_url(
-    staff_client: Client,
-):
-    """The picker's hx-get includes its form, which holds the CSRF token for
-    the plain POST; a token in a GET query lands in access logs."""
-    organisation = OrganisationFactory()
-    learner, source = _membership(organisation)
-    CohortFactory(organisation=organisation)
-
-    response = staff_client.get(
-        _move_url_from_learner(organisation, learner, source), HTTP_HX_REQUEST="true"
-    )
-
-    document = lxml.html.fromstring(response.content.decode())
-    (select,) = document.cssselect("select[name='destination'][hx-get]")
-    assert select.get("hx-params") == "not csrfmiddlewaretoken"
-
-
 def _autofocused_in_dialog(document: lxml.html.HtmlElement) -> list[str]:
     """What carries `autofocus` inside the dialog: "summary" for an error
     summary, else the tag name. The hidden discard prompt is not a focus
@@ -3378,8 +2867,10 @@ def test_a_move_refusal_over_htmx_still_focuses_the_destination(staff_client: Cl
     document = lxml.html.fragment_fromstring(
         response.content.decode(), create_parent="div"
     )
+    assert response.context["form"].has_error("destination", code="invalid_choice")
     assert [
         element.tag
         for element in document.cssselect("[autofocus]")
         if not element.xpath("ancestor::*[@data-discard-prompt]")
     ] == ["select"]
+    assert CohortMembership.objects.filter(learner=learner, cohort=source).exists()

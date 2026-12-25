@@ -124,24 +124,6 @@ def _post(client: Client, url: str, **data: str) -> HttpResponse:
     return cast(HttpResponse, client.post(url, data, HTTP_HX_REQUEST="true"))
 
 
-def test_the_registration_panel_offers_restart_messaging_and_deactivate(
-    logged_in_client: ClientFor,
-) -> None:
-    record = _individual_record()
-    client = _admin(record, logged_in_client)
-
-    (panel,) = _registration_panel(client, record)
-
-    assert _action_names(panel) == [
-        "restart_course",
-        "registration_messaging_settings",
-        "deactivate_registration",
-    ]
-    assert not any(
-        "?" in str(trigger_url(t)) for t in panel.cssselect("a[aria-haspopup='dialog']")
-    )
-
-
 def test_a_cohort_run_offers_only_restart(logged_in_client: ClientFor) -> None:
     record = _cohort_record()
     client = _admin(record, logged_in_client)
@@ -284,14 +266,23 @@ def test_another_organisations_record_is_refused(logged_in_client: ClientFor) ->
     assert response.status_code == 404
 
 
-def test_the_quick_view_offers_every_page_action_in_order(
+def test_an_individual_run_offers_its_actions_on_the_page_and_in_the_quick_view(
     logged_in_client: ClientFor,
 ) -> None:
     record = _individual_record()
     client = _admin(record, logged_in_client)
 
+    (panel,) = _registration_panel(client, record)
     frame = _quick_view(client, record)
 
+    assert _action_names(panel) == [
+        "restart_course",
+        "registration_messaging_settings",
+        "deactivate_registration",
+    ]
+    assert not any(
+        "?" in str(trigger_url(t)) for t in panel.cssselect("a[aria-haspopup='dialog']")
+    )
     (group,) = frame.cssselect("[data-testid='quick-view-actions']")
     assert _action_names(group) == [
         "extend_deadline",
@@ -309,6 +300,11 @@ def test_the_quick_view_offers_every_page_action_in_order(
         str(trigger_url(t))
         for t in group.cssselect("a[aria-haspopup='dialog'][hx-get]")
     } <= page_urls
+    (root,) = frame.xpath("descendant-or-self::*[@data-refresh-events]")
+    assert set(root.get("data-refresh-events").split()) == {
+        LEARNER_CHANGED,
+        REGISTRATION_CHANGED,
+    }
 
 
 def test_the_quick_view_of_an_earlier_run_has_no_buttons(
@@ -323,21 +319,6 @@ def test_the_quick_view_of_an_earlier_run_has_no_buttons(
     frame = _quick_view(client, record)
 
     assert frame.cssselect("[data-testid='quick-view-actions']") == []
-
-
-def test_the_quick_view_refetches_on_learner_and_registration_changes(
-    logged_in_client: ClientFor,
-) -> None:
-    record = _individual_record()
-    client = _admin(record, logged_in_client)
-
-    frame = _quick_view(client, record)
-
-    (root,) = frame.xpath("descendant-or-self::*[@data-refresh-events]")
-    assert set(root.get("data-refresh-events").split()) == {
-        LEARNER_CHANGED,
-        REGISTRATION_CHANGED,
-    }
 
 
 def _quick_view_actions(client: Client, record: CourseProgress) -> list[str]:
