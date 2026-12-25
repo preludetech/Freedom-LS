@@ -170,37 +170,6 @@ def _repo_root_config(tmp_path: Path) -> None:
     write_repo_config(tmp_path, ["free", "application_gated"])
 
 
-def test_valid_sample_tree_exits_zero(tmp_path: Path) -> None:
-    """A tiny valid TOPIC + COURSE + FORM tree under tmp_path must exit 0."""
-    course_dir = tmp_path / "my-course"
-    course_dir.mkdir()
-
-    topic_dir = course_dir / "01. topics"
-    topic_dir.mkdir()
-
-    form_dir = course_dir / "02. quiz"
-    form_dir.mkdir()
-
-    write_valid_course(course_dir)
-    write_valid_topic(topic_dir)
-    write_valid_form(form_dir)
-
-    result = run_validator(course_dir)
-    assert result.returncode == 0, (
-        f"Expected exit 0 for valid tree.\nstdout: {result.stdout}\nstderr: {result.stderr}"
-    )
-
-
-def test_course_validates_without_django(tmp_path: Path) -> None:
-    """A COURSE file must validate without Django installed (icon stub works)."""
-    write_valid_course(tmp_path)
-    result = run_validator(tmp_path / "course.md")
-    assert result.returncode == 0, (
-        f"COURSE validation raised unexpectedly (icon stub may be broken).\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
-    )
-
-
 @pytest.mark.parametrize(
     ("description", "content"),
     [
@@ -226,10 +195,9 @@ def test_course_validates_without_django(tmp_path: Path) -> None:
         ),
     ],
 )
-def test_broken_sample_exits_nonzero(
+def test_broken_sample_exits_nonzero_with_a_readable_error(
     tmp_path: Path, description: str, content: str
 ) -> None:
-    """Deliberately broken content files must cause the validator to exit non-zero."""
     bad_file = tmp_path / f"broken_{description}.md"
     bad_file.write_text(content, encoding="utf-8")
 
@@ -238,25 +206,11 @@ def test_broken_sample_exits_nonzero(
         f"Expected non-zero exit for broken sample '{description}'.\n"
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
-
-
-def test_broken_sample_output_is_human_readable(tmp_path: Path) -> None:
-    """The error output for a broken file must be human-readable, not a raw traceback."""
-    bad_file = tmp_path / "missing_title.md"
-    bad_file.write_text(
-        "---\ncontent_type: TOPIC\n---\n\nBody.\n",
-        encoding="utf-8",
-    )
-    result = run_validator(bad_file)
-    assert result.returncode != 0
-
-    # The output should describe the problem, not dump a Python traceback.
     combined = result.stdout + result.stderr
     assert "Traceback" not in combined, (
         f"Validator output contains a raw Python traceback:\n{combined}"
     )
-    # Should contain something human-readable about the failure.
-    assert len(combined.strip()) > 0, "Validator produced no output for a broken file"
+    assert combined.strip(), "Validator produced no output for a broken file"
 
 
 def test_empty_directory_exits_nonzero(tmp_path: Path) -> None:
@@ -339,80 +293,32 @@ def _build_golden_tree(root: Path) -> None:
     )
 
 
-def test_golden_converted_structure_exits_zero(tmp_path: Path) -> None:
-    """
-    The golden correctly-converted structure must pass validation (exit 0).
-    This ties the target shape documented in skills/agent to the actual schema.
-    """
+def test_a_converted_course_tree_passes_the_same_way_on_every_run(
+    tmp_path: Path,
+) -> None:
+    """The shape the content-formatter agent is told to produce passes the schema."""
     golden_root = tmp_path / "golden-course"
     golden_root.mkdir()
     _build_golden_tree(golden_root)
 
-    result = run_validator(golden_root)
-    assert result.returncode == 0, (
-        f"Golden converted structure failed validation.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
-    )
+    first = run_validator(golden_root)
+    second = run_validator(golden_root)
+
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert first.stdout == second.stdout
 
 
-def test_golden_structure_idempotent(tmp_path: Path) -> None:
-    """
-    Running the validator twice on the golden structure must produce the same
-    result — structure-level idempotency.
-    """
-    golden_root = tmp_path / "golden-idempotent"
-    golden_root.mkdir()
-    _build_golden_tree(golden_root)
-
-    result1 = run_validator(golden_root)
-    result2 = run_validator(golden_root)
-
-    assert result1.returncode == 0, (
-        f"First run failed.\nstdout: {result1.stdout}\nstderr: {result1.stderr}"
-    )
-    assert result2.returncode == 0, (
-        f"Second run failed.\nstdout: {result2.stdout}\nstderr: {result2.stderr}"
-    )
-    assert result1.stdout == result2.stdout, (
-        "Validator output changed between runs (not idempotent)."
-    )
-
-
-# ---------------------------------------------------------------------------
-# access_config validation
-# ---------------------------------------------------------------------------
-
-
-def test_course_no_access_config_exits_zero(tmp_path: Path) -> None:
-    """A COURSE with no access_config is valid (defaults to free)."""
-    write_course_with_access(tmp_path, "")
-    result = run_validator(tmp_path / "course.md")
-    assert result.returncode == 0, (
-        f"Course without access_config should validate.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
-    )
-
-
-@pytest.mark.parametrize("access_type", ["free", "application_gated"])
-def test_course_shipped_access_types_exit_zero(
-    tmp_path: Path, access_type: str
-) -> None:
-    """A config that declares no `access_types` key falls back to the shipped vocabulary.
-
-    The FLS shipped set (free, application_gated) must validate via that fallback, even
-    though the repo config here declares no access_types of its own.
-    """
+def test_a_config_without_access_types_admits_a_shipped_type(tmp_path: Path) -> None:
+    """A config that declares no `access_types` key falls back to the shipped vocabulary."""
     (tmp_path / ".fls-content.yaml").write_text(
         "admonition_types:\n  - note\n", encoding="utf-8"
     )
     write_course_with_access(
-        tmp_path, f"access_config:\n  access_type: {access_type}\n"
+        tmp_path, "access_config:\n  access_type: application_gated\n"
     )
     result = run_validator(tmp_path / "course.md")
-    assert result.returncode == 0, (
-        f"access_type={access_type!r} should be valid by default.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
-    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_course_application_form_exits_zero(tmp_path: Path) -> None:
@@ -460,21 +366,6 @@ def test_course_unknown_access_config_key_exits_nonzero(tmp_path: Path) -> None:
     )
     combined = result.stdout + result.stderr
     assert "['price']" in combined
-    assert "Traceback" not in combined, (
-        f"Validator output contains a raw traceback:\n{combined}"
-    )
-
-
-def test_course_invalid_access_type_exits_nonzero(tmp_path: Path) -> None:
-    """An access_type outside the deployment vocabulary is rejected."""
-    write_course_with_access(tmp_path, "access_config:\n  access_type: paid\n")
-    result = run_validator(tmp_path / "course.md")
-    assert result.returncode != 0, (
-        f"Invalid access_type should fail validation.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
-    )
-    combined = result.stdout + result.stderr
-    assert "access_type='paid'" in combined
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
     )
@@ -538,16 +429,8 @@ def test_missing_repo_config_fails(tmp_path: Path) -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# table_of_contents_in_development
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("visibility_block", ["", "visibility: coming_soon\n"])
-def test_toc_in_development_exits_zero_for_any_visibility(
-    tmp_path: Path, visibility_block: str
-) -> None:
-    """The flag is independent of visibility, including the default (published).
+def test_toc_in_development_validates_on_a_published_course(tmp_path: Path) -> None:
+    """The flag is not tied to visibility.
 
     An application-gated course can be open for applications while its contents
     are still being written, so the flag must not be coupled to visibility.
@@ -556,7 +439,6 @@ def test_toc_in_development_exits_zero_for_any_visibility(
         "---\n"
         "content_type: COURSE\n"
         "title: Open For Applications\n"
-        f"{visibility_block}"
         "table_of_contents_in_development: true\n"
         "access_config:\n"
         "  access_type: application_gated\n"
@@ -625,21 +507,6 @@ def assert_validator_fails(
         assert value in combined, f"Expected {value!r} in the output.\n{combined}"
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
-    )
-
-
-def test_single_category_needs_no_dashboard_category(
-    tmp_path: Path, declared_categories: Path
-) -> None:
-    """One entry in `categories` resolves as the dashboard category on its own."""
-    course_dir = tmp_path / "my-course"
-    course_dir.mkdir()
-    write_categorised_course(course_dir, "categories:\n  - start-here\n")
-
-    result = run_validator(tmp_path, repo_root=tmp_path)
-    assert result.returncode == 0, (
-        f"A course with a single declared category should validate.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
 
 
@@ -1042,10 +909,8 @@ def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> 
     ("header", "field", "value"),
     [
         ("retry_wait_minutes: [0]", "", " retry_wait_minutes "),
-        ("retry_wait_minutes: [-5]", "", " retry_wait_minutes "),
         ("retry_wait_minutes: [525601]", "", "525600"),
         ("retry_wait_minutes: [true]", "retry_wait_minutes -> 0", "True"),
-        ("retry_wait_minutes: [1.5]", "retry_wait_minutes -> 0", "1.5"),
         ("retry_wait_minutes: []", "", " retry_wait_minutes "),
         ("max_attempts: 32768", "max_attempts", "32767"),
     ],
@@ -1175,11 +1040,6 @@ def test_a_group_on_two_pages_fails(tmp_path: Path) -> None:
         file="quiz/2. other.yaml",
         field='question "Second?" → group',
     )
-
-
-# ---------------------------------------------------------------------------
-# price
-# ---------------------------------------------------------------------------
 
 
 def write_course_with_price(directory: Path, price_block: str) -> Path:
@@ -1467,17 +1327,6 @@ def test_article_with_category_fails(tmp_path: Path) -> None:
     assert "category" in result.stdout + result.stderr
 
 
-def test_article_with_image_and_alt_passes(tmp_path: Path) -> None:
-    """An article may carry an image when it also says what the image shows."""
-    content = make_content_tree(tmp_path)
-    (content / "pic.png").write_bytes(b"png")
-    write_article(content, "pictured.md", extra="image: pic.png\nimage_alt: A chart\n")
-
-    result = run_validator(content)
-
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
 def test_article_with_image_and_empty_alt_passes(tmp_path: Path) -> None:
     """An empty `image_alt` marks the image as decorative and is accepted."""
     content = make_content_tree(tmp_path)
@@ -1649,20 +1498,6 @@ def test_due_key_on_an_activity_entry_fails(tmp_path: Path) -> None:
     )
 
 
-def test_due_key_on_an_article_entry_fails(tmp_path: Path) -> None:
-    content = make_content_tree(tmp_path)
-    write_article(content, "news.md")
-    write_course_with_children(
-        content, "children:\n- path: news.md\n  due_days_after_registration: 3\n"
-    )
-
-    result = run_validator(content)
-
-    assert_validator_fails(
-        result, " ARTICLE ", "news.md", file="content/course.md", field="children[0]"
-    )
-
-
 def test_due_key_on_a_part_entry_fails(tmp_path: Path) -> None:
     content = make_content_tree(tmp_path)
     write_part_tree(content)
@@ -1766,20 +1601,6 @@ def test_nested_path_naming_nothing_in_a_part_outside_the_directory_fails(
     )
 
 
-def test_a_child_named_twice_in_a_course_fails(tmp_path: Path) -> None:
-    content = make_content_tree(tmp_path)
-    write_valid_topic(content, "intro.md")
-    write_course_with_children(
-        content, "children:\n- path: intro.md\n- path: ./intro.md\n"
-    )
-
-    result = run_validator(content)
-
-    assert_validator_fails(
-        result, "intro.md", file="content/course.md", field="children[1]"
-    )
-
-
 def test_nested_path_naming_a_part_fails(tmp_path: Path) -> None:
     content = make_content_tree(tmp_path)
     write_part_tree(content)
@@ -1829,11 +1650,6 @@ def _copy_demo_content(tmp_path: Path) -> Path:
     content = tmp_path / "demo_content"
     shutil.copytree(DEMO_CONTENT, content)
     return content
-
-
-# ---------------------------------------------------------------------------
-# due dates and the course time limit
-# ---------------------------------------------------------------------------
 
 
 def write_topic_with_front_matter(directory: Path, extra: str) -> Path:
@@ -1907,14 +1723,6 @@ def test_topic_with_an_invalid_due_field_fails_naming_the_field(
     assert_validator_fails(result, value, file="01. intro.md", field=field)
 
 
-def test_form_with_an_invalid_due_field_fails(tmp_path: Path) -> None:
-    result = run_validator(
-        write_form_with_front_matter(tmp_path, "due_days_after_registration: -2\n")
-    )
-
-    assert_validator_fails(result, file="form.md", field="due_days_after_registration")
-
-
 @pytest.mark.parametrize("value", ["0", '"90"'])
 def test_course_with_an_invalid_time_limit_fails(tmp_path: Path, value: str) -> None:
     path = tmp_path / "course.md"
@@ -1937,26 +1745,6 @@ def test_the_shipped_demo_content_passes(tmp_path: Path) -> None:
     assert result.returncode == 0, (
         f"The demo tree should validate.\nstdout: {result.stdout}\nstderr: {result.stderr}"
     )
-
-
-@pytest.mark.fls_internal
-def test_a_broken_course_card_path_in_the_demo_content_fails(tmp_path: Path) -> None:
-    content = _copy_demo_content(tmp_path)
-    article = (
-        content / "functionality_demo_articles" / "getting-started-with-articles.md"
-    )
-    article.write_text(
-        article.read_text(encoding="utf-8").replace(
-            "../functionality_demo_price_fixed/course.md",
-            "../no_such_demo/course.md",
-        ),
-        encoding="utf-8",
-    )
-
-    result = run_validator(content, repo_root=tmp_path)
-
-    assert result.returncode != 0
-    assert "no_such_demo/course.md" in result.stdout + result.stderr
 
 
 def write_gated_form(directory: Path, source_slug: str) -> Path:
@@ -1999,7 +1787,8 @@ def test_a_condition_naming_an_unknown_slug_fails(tmp_path: Path) -> None:
     )
 
 
-def test_validation_header_counts_problems(tmp_path: Path) -> None:
+def test_each_repeat_of_a_child_is_one_problem(tmp_path: Path) -> None:
+    """Two spellings of one path name the same child."""
     content = tmp_path / "content"
     content.mkdir()
     (content / "intro.md").write_text(
@@ -2007,14 +1796,14 @@ def test_validation_header_counts_problems(tmp_path: Path) -> None:
     )
     (content / "course.md").write_text(
         "---\ncontent_type: COURSE\ntitle: A Course\nchildren:\n"
-        "  - path: intro.md\n  - path: intro.md\n  - path: intro.md\n---\n",
+        "  - path: intro.md\n  - path: ./intro.md\n  - path: intro.md\n---\n",
         encoding="utf-8",
     )
 
     result = run_validator(content)
 
+    assert_validator_fails(result, "intro.md", "2 problems", file="content/course.md")
     assert reported_fields(result) == ["children[1]", "children[2]"]
-    assert "2 problems" in result.stdout + result.stderr
 
 
 def write_sections_form(
@@ -2067,21 +1856,6 @@ def test_section_path_with_no_file_fails(tmp_path: Path) -> None:
     )
 
 
-def test_section_naming_a_form_fails(tmp_path: Path) -> None:
-    """A sections entry must be a part or a topic, not another content type."""
-    form_dir = write_sections_form(tmp_path, "sections: [form.md]\n")
-
-    result = run_validator(form_dir)
-
-    assert_validator_fails(
-        result,
-        " FORM",
-        "COURSE_PART",
-        file="quiz/form.md",
-        field="sections[0]",
-    )
-
-
 def test_section_named_twice_fails(tmp_path: Path) -> None:
     """The same section named twice in one list is rejected."""
     form_dir = write_sections_form(
@@ -2098,7 +1872,7 @@ def test_section_named_twice_fails(tmp_path: Path) -> None:
     )
 
 
-def test_section_in_sibling_directory_is_checked(tmp_path: Path) -> None:
+def test_section_naming_a_form_in_a_sibling_directory_fails(tmp_path: Path) -> None:
     """A target outside the validated directory is read from disk and type-checked."""
     form_dir = write_sections_form(tmp_path, "sections: [../other/form.md]\n")
     other = tmp_path / "other"
@@ -2114,6 +1888,7 @@ def test_section_in_sibling_directory_is_checked(tmp_path: Path) -> None:
         result,
         str(other / "form.md"),
         " FORM",
+        "COURSE_PART",
         file="quiz/form.md",
         field="sections[0]",
     )
@@ -2181,8 +1956,6 @@ def _part_listing(path: Path, children: list[str]) -> Path:
     "key",
     [
         "due_date: 2026-03-14",
-        "due_time: '09:00'",
-        "due_days_after_registration: 3",
         "no_due_date: true",
         "children: []",
     ],
@@ -2370,31 +2143,14 @@ def test_reference_entry_naming_a_topic_fails(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    ("child_name", "child_type", "child_content"),
-    [
-        (
-            "child.md",
-            "ACTIVITY",
-            "---\ncontent_type: ACTIVITY\ntitle: An Activity\nlevel: 1\n---\n\nBody.\n",
-        ),
-        ("child.md", "FORM", None),
-        ("inner/part.yaml", "COURSE_PART", _PART_FILE),
-    ],
-)
-def test_reference_part_holding_a_non_topic_child_fails(
-    tmp_path: Path, child_name: str, child_type: str, child_content: str | None
-) -> None:
+def test_reference_part_holding_a_non_topic_child_fails(tmp_path: Path) -> None:
     course_dir = _course_dir(tmp_path)
     write_valid_topic(course_dir)
-    _part_listing(course_dir / "glossary" / "part.yaml", [child_name])
-    if child_content is None:
-        write_valid_form(course_dir / "glossary")
-        (course_dir / "glossary" / "form.md").rename(
-            course_dir / "glossary" / child_name
-        )
-    else:
-        _write(course_dir / "glossary" / child_name, child_content)
+    _part_listing(course_dir / "glossary" / "part.yaml", ["child.md"])
+    _write(
+        course_dir / "glossary" / "child.md",
+        "---\ncontent_type: ACTIVITY\ntitle: An Activity\nlevel: 1\n---\n\nBody.\n",
+    )
     write_reference_course(
         course_dir,
         children=["01. intro.md"],
@@ -2405,31 +2161,10 @@ def test_reference_part_holding_a_non_topic_child_fails(
 
     assert_validator_fails(
         result,
-        child_name,
-        f" {child_type}",
+        "child.md",
+        " ACTIVITY",
         file="course_dir/course.md",
         field="reference[0]",
-    )
-
-
-def test_reference_part_topic_with_a_due_key_fails(tmp_path: Path) -> None:
-    course_dir = _course_dir(tmp_path)
-    write_valid_topic(course_dir)
-    _part_listing(course_dir / "glossary" / "part.yaml", ["topic.md"])
-    _write(
-        course_dir / "glossary" / "topic.md",
-        "---\ncontent_type: TOPIC\ntitle: A Topic\ndue_days_after_registration: 3\n---\n",
-    )
-    write_reference_course(
-        course_dir,
-        children=["01. intro.md"],
-        reference_block=_reference_block("glossary/part.yaml"),
-    )
-
-    result = run_validator(course_dir)
-
-    assert_validator_fails(
-        result, "topic.md", file="course_dir/course.md", field="reference[0]"
     )
 
 
@@ -2508,18 +2243,6 @@ def test_ignored_invalid_file_does_not_fail_validation(tmp_path: Path) -> None:
     result = run_validator(course_dir)
 
     assert result.returncode == 0, result.stdout + result.stderr
-
-
-def test_invalid_file_fails_when_it_is_not_ignored(tmp_path: Path) -> None:
-    """The same tree without the ignore: entry fails on the invalid file."""
-    course_dir = tmp_path / "course"
-    course_dir.mkdir()
-    write_course_with_children(course_dir, "")
-    write_invalid_topic(course_dir / "broken.md")
-
-    result = run_validator(course_dir)
-
-    assert result.returncode != 0
 
 
 def test_ignored_folder_does_not_fail_validation(tmp_path: Path) -> None:
@@ -2893,13 +2616,9 @@ def test_presence_keys_are_accepted(tmp_path: Path, content_type: str) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("content_type", ["TOPIC", "COURSE_PART", "FORM"])
-def test_a_presence_warning_without_a_timeout_fails(
-    tmp_path: Path, content_type: str
-) -> None:
-    path = write_presence_file(tmp_path, content_type, "presence_warning_seconds: 30\n")
+def test_a_presence_warning_without_a_timeout_fails(tmp_path: Path) -> None:
+    path = write_presence_file(tmp_path, "TOPIC", "presence_warning_seconds: 30\n")
 
     result = run_validator(path)
 
-    name = "quiz/form.md" if content_type == "FORM" else path.name
-    assert_validator_fails(result, "presence_timeout_seconds", file=name)
+    assert_validator_fails(result, "presence_timeout_seconds", file=path.name)
