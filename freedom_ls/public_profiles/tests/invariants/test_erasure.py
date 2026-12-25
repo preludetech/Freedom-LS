@@ -11,12 +11,14 @@ from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileConsentFactory,
     PublicProfileFactory,
+    WorkExperienceFactory,
 )
 from freedom_ls.public_profiles.handles import is_available
 from freedom_ls.public_profiles.models import (
     ProfileHandle,
     PublicProfile,
     PublicProfileConsent,
+    WorkExperience,
 )
 
 pytestmark = pytest.mark.django_db
@@ -30,6 +32,7 @@ def test_force_delete_removes_the_profile_and_frees_the_handle(mock_site_context
     profile = held.profile
     ProfileHandleFactory(profile=profile, handle="new-name")
     PublicProfileConsentFactory(profile=profile)
+    WorkExperienceFactory(profile=profile)
 
     force_delete_users(
         [profile.user],
@@ -42,4 +45,5 @@ def test_force_delete_removes_the_profile_and_frees_the_handle(mock_site_context
     assert not PublicProfile._base_manager.filter(pk=profile.pk).exists()
     assert not ProfileHandle._base_manager.filter(profile_id=profile.pk).exists()
     assert not PublicProfileConsent._base_manager.filter(profile_id=profile.pk).exists()
+    assert not WorkExperience._base_manager.filter(profile_id=profile.pk).exists()
     assert is_available(PublicProfileFactory(), "old-name")

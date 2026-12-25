@@ -17,6 +17,17 @@ from freedom_ls.site_aware_models.models import get_cached_site
 from .actions import CHANGE_OWN_PUBLIC_PROFILE
 from .instance_view import PublicProfileInstanceView
 
+# What a learner may do with their own profile. The work experience list asks
+# for the model's own permission names, about the profile its rows belong to.
+_OWN_PROFILE_CAPABILITIES = frozenset(
+    {
+        CHANGE_OWN_PUBLIC_PROFILE,
+        "freedom_ls_public_profiles.add_workexperience",
+        "freedom_ls_public_profiles.change_workexperience",
+        "freedom_ls_public_profiles.delete_workexperience",
+    }
+)
+
 
 def menu_label(request: HttpRequest) -> str:
     """The site's name for the feature. Asked only where the section is
@@ -52,7 +63,7 @@ class PublicProfileConfig(ObjectViewConfig):
     def has_capability(
         cls, request: HttpRequest, capability: str, scope: Model
     ) -> bool:
-        return capability == CHANGE_OWN_PUBLIC_PROFILE and _is_own(request, scope)
+        return capability in _OWN_PROFILE_CAPABILITIES and _is_own(request, scope)
 
     @classmethod
     def get_instance_label(cls, instance: Model) -> str:

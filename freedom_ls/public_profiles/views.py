@@ -23,6 +23,7 @@ def _render_profile(
         {
             "profile": profile,
             "display_name": site_config.display_name(profile.site),
+            "work_experience": profile.work_experience.in_order(),
             "links": filled_links(profile),
             **preview_context,
         },

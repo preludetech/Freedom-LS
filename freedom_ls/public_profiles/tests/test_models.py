@@ -1,6 +1,7 @@
 """Which profiles are public, and what the database keeps unique."""
 
 from collections.abc import Mapping
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -12,8 +13,13 @@ from freedom_ls.public_profiles.factories import (
     PublicProfileConsentFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
+    WorkExperienceFactory,
 )
-from freedom_ls.public_profiles.models import PublicProfile, PublicProfileConsent
+from freedom_ls.public_profiles.models import (
+    PublicProfile,
+    PublicProfileConsent,
+    WorkExperience,
+)
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -126,3 +132,51 @@ def test_a_consent_row_cannot_be_changed(mock_site_context, change):
         change(consent)
 
     assert PublicProfileConsent.objects.get(pk=consent.pk).text == "accepted"
+
+
+@pytest.mark.django_db
+def test_work_experience_is_current_first_then_by_latest_end_and_start(
+    mock_site_context, time_machine
+):
+    profile = PublicProfileFactory()
+
+    def entry(title: str, started_on: date, ended_on: date | None) -> None:
+        WorkExperienceFactory(
+            profile=profile,
+            job_title=title,
+            started_on=started_on,
+            ended_on=ended_on,
+        )
+
+    entry("ended early", date(2018, 1, 1), date(2019, 6, 1))
+    entry("current, started first", date(2020, 1, 1), None)
+    entry("ended late, started first", date(2019, 1, 1), date(2024, 3, 1))
+    entry("current, started last", date(2023, 5, 1), None)
+    entry("ended late, started last", date(2022, 1, 1), date(2024, 3, 1))
+    # Two entries with the same dates: the one added last comes first.
+    time_machine.move_to(datetime(2026, 6, 1, tzinfo=UTC), tick=False)
+    entry("twin, added first", date(2015, 1, 1), date(2016, 1, 1))
+    time_machine.move_to(datetime(2026, 6, 2, tzinfo=UTC), tick=False)
+    entry("twin, added last", date(2015, 1, 1), date(2016, 1, 1))
+
+    titles = [e.job_title for e in WorkExperience.objects.in_order()]
+
+    assert titles == [
+        "current, started last",
+        "current, started first",
+        "ended late, started last",
+        "ended late, started first",
+        "ended early",
+        "twin, added last",
+        "twin, added first",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ended_on", "period"),
+    [(None, "Mar 2025 to now"), (date(2026, 2, 1), "Mar 2025 to Feb 2026")],
+)
+def test_a_period_names_months_and_years(ended_on, period):
+    entry = WorkExperience(started_on=date(2025, 3, 1), ended_on=ended_on)
+
+    assert entry.period == period

@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 from django.core.validators import MaxLengthValidator
 from django.db import models
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
+from django.utils.formats import date_format
 
 from freedom_ls.accounts.models import display_name_for
 from freedom_ls.site_aware_models.models import (
@@ -148,3 +149,41 @@ class PublicProfileConsent(SiteAwareModel):
 
     def __str__(self) -> str:
         return f"Consent of profile {self.profile_id} at {self.consented_at}"
+
+
+class WorkExperienceQuerySet(models.QuerySet["WorkExperience"]):
+    def in_order(self) -> WorkExperienceQuerySet:
+        """Current jobs first, latest start first, then ended ones by latest end
+        and latest start."""
+        return self.order_by(
+            F("ended_on").desc(nulls_first=True), "-started_on", "-created_at"
+        )
+
+
+class WorkExperience(SiteAwareModel, TimestampedModel):
+    """A job, internship or volunteer role listed on a public profile."""
+
+    profile = models.ForeignKey(
+        PublicProfile, on_delete=models.CASCADE, related_name="work_experience"
+    )
+    job_title = models.CharField(max_length=200)
+    organisation_name = models.CharField(max_length=200)
+    #: Only the month and year mean anything: both dates are the first of a month.
+    started_on = models.DateField()
+    #: Empty while the person still works there.
+    ended_on = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True, validators=[MaxLengthValidator(1000)])
+
+    objects = SiteAwareManager.from_queryset(WorkExperienceQuerySet)()
+
+    class Meta:
+        verbose_name_plural = "work experience"
+
+    def __str__(self) -> str:
+        return f"{self.job_title}, {self.organisation_name}"
+
+    @property
+    def period(self) -> str:
+        """The months worked, such as "Mar 2025 to now"."""
+        end = date_format(self.ended_on, "M Y") if self.ended_on else "now"
+        return f"{date_format(self.started_on, 'M Y')} to {end}"

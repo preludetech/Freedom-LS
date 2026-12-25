@@ -39,6 +39,7 @@ from freedom_ls.public_profiles.publishing import (
 
 ABOUT_CHANGED = "publicProfileAboutChanged"
 LINKS_CHANGED = "publicProfileLinksChanged"
+WORK_EXPERIENCE_CHANGED = "publicProfileWorkExperienceChanged"
 PUBLICATION_CHANGED = "publicProfilePublicationChanged"
 
 # A name the section config grants on the user's own row. It is not a Django

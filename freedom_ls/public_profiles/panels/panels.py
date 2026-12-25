@@ -3,18 +3,26 @@
 from typing import cast
 
 from panel_framework.actions import PanelAction
-from panel_framework.panels import FormPanel, Panel
+from panel_framework.panels import (
+    EditableListPanel,
+    EditableListSummary,
+    FormPanel,
+    Panel,
+)
 from panel_framework.views import StatusBadge
 
+from django.db.models import Model, QuerySet
 from django.urls import reverse
 
-from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.forms import WorkExperienceForm
+from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
 
 from .actions import (
     ABOUT_CHANGED,
     CHANGE_OWN_PUBLIC_PROFILE,
     LINKS_CHANGED,
     PUBLICATION_CHANGED,
+    WORK_EXPERIENCE_CHANGED,
     ChangeLinkAction,
     EditAboutAction,
     EditLinksAction,
@@ -72,6 +80,27 @@ class AboutPanel(FormPanel):
 
     def get_actions(self) -> list[PanelAction]:
         return [EditAboutAction(cast(PublicProfile, self.instance))]
+
+
+class WorkExperiencePanel(EditableListPanel):
+    title = "Work experience"
+    model = PublicProfile
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+    form_class = WorkExperienceForm
+    parent_field = "profile"
+    noun = "work experience"
+    empty_message = (
+        "No work experience yet. Add your jobs, internships and volunteering."
+    )
+    refresh_events = (WORK_EXPERIENCE_CHANGED,)
+
+    def get_entries(self) -> QuerySet[WorkExperience]:
+        profile = cast(PublicProfile, self.instance)
+        return WorkExperience.objects.filter(profile=profile).in_order()
+
+    def get_summary(self, entry: Model) -> EditableListSummary:
+        period = cast(WorkExperience, entry).period
+        return EditableListSummary(title=str(entry), detail=period)
 
 
 class LinksPanel(FormPanel):

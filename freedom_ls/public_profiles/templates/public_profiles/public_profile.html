@@ -35,6 +35,21 @@ nothing else the person wrote or uploaded.
                 <div class="wrap-break-word"
                      data-testid="public-profile-blurb">{{ profile.blurb|linebreaks }}</div>
             {% endif %}
+            {% if work_experience %}
+                <div data-testid="public-profile-work-experience">
+                    <h2>Work experience</h2>
+                    <ul class="ml-0 list-none space-y-5">
+                        {% for entry in work_experience %}
+                            <li class="wrap-break-word">
+                                <div class="font-semibold">{{ entry.job_title }}</div>
+                                <div>{{ entry.organisation_name }}</div>
+                                <div class="text-muted">{{ entry.period }}</div>
+                                {% if entry.description %}<div class="mt-1">{{ entry.description|linebreaks }}</div>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
             {% if links %}
                 <div data-testid="public-profile-links">
                     <h2>Links</h2>

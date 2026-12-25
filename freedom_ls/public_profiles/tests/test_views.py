@@ -1,5 +1,6 @@
 """The public page at a learner's own address, and the owner's preview of it."""
 
+from datetime import date
 from typing import cast
 
 import pytest
@@ -17,6 +18,7 @@ from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
+    WorkExperienceFactory,
 )
 from freedom_ls.public_profiles.models import ProfileHandle, PublicProfile
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
@@ -165,6 +167,7 @@ def test_an_empty_field_leaves_no_element_behind(mock_site_context, client):
     assert _by_testid(page, "public-profile-blurb") is None
     assert _by_testid(page, "public-profile-open-to-work") is None
     assert _by_testid(page, "public-profile-links") is None
+    assert _by_testid(page, "public-profile-work-experience") is None
 
 
 @pytest.mark.django_db
@@ -184,6 +187,40 @@ def test_the_page_lists_only_the_links_that_are_filled_in(mock_site_context, cli
         "https://example.com",
     ]
     assert {link.get("rel") for link in links} == {"ugc nofollow noopener"}
+
+
+@pytest.mark.django_db
+def test_the_page_shows_each_work_experience_entry_in_order(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle()
+    WorkExperienceFactory(
+        profile=handle.profile,
+        job_title="Farm hand",
+        organisation_name="Family Farm",
+        started_on=date(2022, 1, 1),
+        ended_on=date(2025, 2, 1),
+        description="",
+    )
+    WorkExperienceFactory(
+        profile=handle.profile,
+        job_title="Surveyor",
+        organisation_name="Karoo Mapping",
+        started_on=date(2025, 3, 1),
+        ended_on=None,
+        description="<b>Plan</b>\nProcess",
+    )
+
+    response = client.get(_url(handle.handle))
+
+    section = _by_testid(
+        html.fromstring(response.content), "public-profile-work-experience"
+    )
+    current, ended = section.findall(".//li")
+    for text in ("Surveyor", "Karoo Mapping", "Mar 2025 to now", "<b>Plan</b>"):
+        assert text in current.text_content()
+    assert current.find(".//br") is not None
+    for text in ("Farm hand", "Family Farm", "Jan 2022 to Feb 2025"):
+        assert text in ended.text_content()
 
 
 def _preview(client: Client) -> html.HtmlElement:

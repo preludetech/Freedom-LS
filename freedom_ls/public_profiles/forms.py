@@ -5,9 +5,11 @@ import hashlib
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
-from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
+from freedom_ls.public_profiles.month_year import MonthYearField
 from freedom_ls.public_profiles.social_links import SOCIAL_LINKS, SocialUrlField
 
 
@@ -16,6 +18,88 @@ class AboutForm(forms.ModelForm):
         model = PublicProfile
         fields = ["blurb", "open_to_work"]
         labels = {"blurb": "Blurb", "open_to_work": "Open to work"}
+
+
+class WorkExperienceForm(forms.ModelForm):
+    started_on = MonthYearField(label="Start date")
+    works_here_now = forms.BooleanField(
+        label="I work here now",
+        required=False,
+        # The script disables and clears the end date while this is ticked.
+        widget=forms.CheckboxInput(
+            attrs={
+                "x-data": "currentJobToggle",
+                "x-on:change": "sync",
+                "data-end-date": "ended_on",
+            }
+        ),
+    )
+    ended_on = MonthYearField(label="End date", required=False)
+
+    class Meta:
+        model = WorkExperience
+        fields = [
+            "job_title",
+            "organisation_name",
+            "started_on",
+            "ended_on",
+            "description",
+        ]
+        labels = {
+            "job_title": "Job title",
+            "organisation_name": "Organisation name",
+            "description": "Description",
+        }
+
+    field_order = [
+        "job_title",
+        "organisation_name",
+        "started_on",
+        "works_here_now",
+        "ended_on",
+        "description",
+    ]
+
+    def get_initial_for_field(self, field: forms.Field, field_name: str) -> object:
+        if field_name == "works_here_now":
+            # A stored entry with no end date is a current job.
+            return not self.instance._state.adding and self.instance.ended_on is None
+        return super().get_initial_for_field(field, field_name)
+
+    def clean(self) -> dict[str, object]:
+        cleaned = super().clean() or {}
+        if cleaned.get("works_here_now"):
+            cleaned["ended_on"] = None
+        elif "ended_on" in cleaned and cleaned["ended_on"] is None:
+            self.add_error(
+                "ended_on",
+                ValidationError(
+                    "Enter an end date, or tick “I work here now”.",
+                    code="end_required",
+                ),
+            )
+        # Every date is the first of its month, so comparing them compares months.
+        this_month = timezone.localdate().replace(day=1)
+        for name in ("started_on", "ended_on"):
+            chosen = cleaned.get(name)
+            if chosen and chosen > this_month:
+                self.add_error(
+                    name,
+                    ValidationError(
+                        "Enter a month that is not in the future.",
+                        code="date_in_future",
+                    ),
+                )
+        started_on, ended_on = cleaned.get("started_on"), cleaned.get("ended_on")
+        if started_on and ended_on and ended_on < started_on:
+            self.add_error(
+                "ended_on",
+                ValidationError(
+                    "Enter an end date in or after the start month.",
+                    code="end_before_start",
+                ),
+            )
+        return cleaned
 
 
 _LINKS_BY_FIELD = {link.field_name: link for link in SOCIAL_LINKS}

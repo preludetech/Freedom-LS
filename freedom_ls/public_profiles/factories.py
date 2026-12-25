@@ -1,5 +1,7 @@
 """Factories for public_profiles models."""
 
+from datetime import date
+
 import factory
 
 from freedom_ls.accounts.factories import UserFactory
@@ -8,6 +10,7 @@ from freedom_ls.public_profiles.models import (
     PublicProfile,
     PublicProfileConsent,
     SitePublicProfileConfig,
+    WorkExperience,
 )
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
 
@@ -50,3 +53,19 @@ class PublicProfileConsentFactory(SiteAwareFactory):
         PublicProfileFactory, site=factory.SelfAttribute("..site")
     )
     text = factory.Faker("paragraph")
+
+
+class WorkExperienceFactory(SiteAwareFactory):
+    """A job that has ended."""
+
+    class Meta:
+        model = WorkExperience
+
+    profile = factory.SubFactory(
+        PublicProfileFactory, site=factory.SelfAttribute("..site")
+    )
+    job_title = factory.Faker("job")
+    organisation_name = factory.Faker("company")
+    started_on = date(2022, 1, 1)
+    ended_on = date(2024, 6, 1)
+    description = factory.Faker("paragraph")

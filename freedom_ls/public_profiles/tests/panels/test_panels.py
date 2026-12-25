@@ -1,5 +1,6 @@
 """What the section's panels show."""
 
+from datetime import date
 from typing import cast
 
 import lxml.html
@@ -13,8 +14,9 @@ from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
+    WorkExperienceFactory,
 )
-from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
 
 pytestmark = pytest.mark.django_db
@@ -143,3 +145,133 @@ def _details_url() -> str:
     return reverse(
         "accounts:account_profile", kwargs={"path_string": "personal-details"}
     )
+
+
+def _experience_url(action: str) -> str:
+    return f"{section_url()}/__panels/work_experience/__actions/{action}"
+
+
+def _experience_panel(client: Client) -> lxml.html.HtmlElement:
+    page = lxml.html.fromstring(client.get(section_url()).content)
+    (panel,) = page.xpath("//section[@data-panel='work_experience']")
+    return panel
+
+
+def _listed(panel: lxml.html.HtmlElement) -> list[str]:
+    return cast(list[str], panel.xpath(".//li[@data-entry-pk]/@data-entry-title"))
+
+
+def _posted(**overrides: str) -> dict[str, str]:
+    return {
+        "job_title": "Farm hand",
+        "organisation_name": "Mokoena Family Farm",
+        "started_on_0": "1",
+        "started_on_1": "2022",
+        "ended_on_0": "2",
+        "ended_on_1": "2025",
+        "description": "Fed the goats.",
+        **overrides,
+    }
+
+
+HTMX = {"HX-Request": "true"}
+
+
+def test_an_added_work_experience_entry_is_stored_and_listed(signed_in, client):
+    assert _listed(_experience_panel(client)) == []
+
+    response = client.post(_experience_url("add_entry"), _posted(), headers=HTMX)
+
+    assert response.status_code == 204
+    entry = WorkExperience.objects.get(profile__user=signed_in)
+    assert (entry.started_on, entry.ended_on) == (date(2022, 1, 1), date(2025, 2, 1))
+    assert _listed(_experience_panel(client)) == ["Farm hand, Mokoena Family Farm"]
+
+
+def test_an_add_cannot_name_the_profile_it_goes_to(signed_in, client):
+    _experience_panel(client)
+    other = PublicProfileFactory()
+
+    client.post(
+        _experience_url("add_entry"), _posted(profile=str(other.pk)), headers=HTMX
+    )
+
+    assert WorkExperience.objects.get().profile.user == signed_in
+
+
+def test_an_edit_replaces_the_stored_work_experience_entry(signed_in, client):
+    entry = WorkExperienceFactory(profile=_profile(signed_in, is_on=False))
+
+    response = client.post(
+        f"{_experience_url('edit_entry')}?entry={entry.pk}",
+        _posted(job_title="Surveyor", works_here_now="on"),
+        headers=HTMX,
+    )
+
+    entry.refresh_from_db()
+    assert response.status_code == 204
+    assert (entry.job_title, entry.ended_on) == ("Surveyor", None)
+
+
+def test_the_edit_dialog_of_a_current_job_has_the_box_ticked(signed_in, client):
+    entry = WorkExperienceFactory(
+        profile=_profile(signed_in, is_on=False), ended_on=None
+    )
+
+    response = client.get(f"{_experience_url('edit_entry')}?entry={entry.pk}")
+
+    dialog = lxml.html.fromstring(response.content)
+    assert dialog.xpath(".//input[@name='works_here_now']/@checked")
+
+
+def test_the_add_dialog_names_each_date_select(signed_in, client):
+    response = client.get(_experience_url("add_entry"))
+
+    dialog = lxml.html.fromstring(response.content)
+    names = dialog.xpath(".//select/@aria-label")
+    assert len(names) == len(set(names)) == 4
+    assert not dialog.xpath(".//input[@name='works_here_now']/@checked")
+
+
+def test_a_refused_date_marks_its_selects_and_stores_nothing(signed_in, client):
+    response = client.post(
+        _experience_url("add_entry"), _posted(ended_on_1="2019"), headers=HTMX
+    )
+
+    dialog = lxml.html.fromstring(response.content)
+    assert response.status_code == 422
+    assert dialog.xpath(".//select[@aria-invalid='true']/@name") == [
+        "ended_on_0",
+        "ended_on_1",
+    ]
+    assert not WorkExperience.objects.exists()
+
+
+def test_a_removed_work_experience_entry_is_gone(signed_in, client):
+    entry = WorkExperienceFactory(profile=_profile(signed_in, is_on=False))
+
+    response = client.post(
+        f"{_experience_url('remove_entry')}?entry={entry.pk}", headers=HTMX
+    )
+
+    assert response.status_code == 204
+    assert not WorkExperience.objects.exists()
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+@pytest.mark.parametrize("action", ["edit_entry", "remove_entry"])
+def test_another_learners_work_experience_entry_is_not_found(
+    signed_in, client, action, method
+):
+    theirs = WorkExperienceFactory(job_title="Theirs")
+
+    response = getattr(client, method)(
+        f"{_experience_url(action)}?entry={theirs.pk}",
+        _posted() if method == "post" else None,
+        headers=HTMX,
+    )
+
+    assert response.status_code == 404
+    theirs.refresh_from_db()
+    assert theirs.job_title == "Theirs"
+    assert _listed(_experience_panel(client)) == []
