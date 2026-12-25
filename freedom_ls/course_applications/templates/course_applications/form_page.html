@@ -28,15 +28,19 @@
 
             {% if read_only %}
                 <c-callout tone="info">
-                    <span data-testid="read-only-notice">
                         {% if application.state == "withdrawn" %}
+                            <span data-testid="read-only-notice" data-notice="withdrawn">
                             You withdrew this application, so it can no longer be changed.
+                            </span>
                         {% elif application.state == "rejected" or application.state == "approved" %}
+                            <span data-testid="read-only-notice" data-notice="decided">
                             A decision has been made on this application, so it can no longer be changed.
+                            </span>
                         {% else %}
+                            <span data-testid="read-only-notice" data-notice="submitted">
                             This application has been submitted and can no longer be changed.
+                            </span>
                         {% endif %}
-                    </span>
                 </c-callout>
             {% endif %}
 

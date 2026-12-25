@@ -51,9 +51,9 @@ which outlives the swap.
                                 <a href="{{ status_url }}" class="text-inherit no-underline before:absolute before:inset-0 before:content-[''] focus:outline-none">{{ app.course.title }}</a>
                             </h3>
                             {% if app.state == app.State.DRAFT %}
-                                <p class="text-sm text-muted">Finish your application to have it reviewed.</p>
+                                <p class="text-sm text-muted" data-testid="application-row-note" data-note="draft">Finish your application to have it reviewed.</p>
                             {% elif app.state == app.State.REJECTED %}
-                                <p class="text-sm text-muted">Declined on <c-date :value="app.decided_at" />. Read the reason.</p>
+                                <p class="text-sm text-muted" data-testid="application-row-note" data-note="rejected">Declined on <c-date :value="app.decided_at" />. Read the reason.</p>
                             {% endif %}
                             <c-slot name="footer">
                                 {% comment %}`relative z-10` lifts the link above the title link's overlay.{% endcomment %}

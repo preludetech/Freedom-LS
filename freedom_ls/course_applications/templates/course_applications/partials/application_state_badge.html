@@ -4,11 +4,11 @@ Compares against the model's State members because a template cannot call the
 Choices class.
 {% endcomment %}
 {% if application.state == application.State.DRAFT %}
-    <c-panel-status-badge tone="warning" label="{{ application.get_state_display }}" />
+    <c-panel-status-badge tone="warning" label="{{ application.get_state_display }}" data-testid="application-state" data-state="{{ application.state }}" />
 {% elif application.state == application.State.SUBMITTED %}
-    <c-panel-status-badge tone="info" label="{{ application.get_state_display }}" />
+    <c-panel-status-badge tone="info" label="{{ application.get_state_display }}" data-testid="application-state" data-state="{{ application.state }}" />
 {% elif application.state == application.State.APPROVED %}
-    <c-panel-status-badge tone="success" label="{{ application.get_state_display }}" />
+    <c-panel-status-badge tone="success" label="{{ application.get_state_display }}" data-testid="application-state" data-state="{{ application.state }}" />
 {% else %}
-    <c-panel-status-badge tone="muted" label="{{ application.get_state_display }}" />
+    <c-panel-status-badge tone="muted" label="{{ application.get_state_display }}" data-testid="application-state" data-state="{{ application.state }}" />
 {% endif %}

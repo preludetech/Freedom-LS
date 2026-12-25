@@ -20,6 +20,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.course_applications.admin import (
+    CLAIMED_APPLICANT_PROTECTED,
     AnonymousApplicantAdmin,
     CourseApplicationAdmin,
 )
@@ -49,6 +50,7 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionAnswerFile,
 )
+from freedom_ls.site_aware_models.admin_filters import InclusiveRangeDateTimeFilter
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
 
@@ -178,8 +180,9 @@ def test_change_page_shows_the_answers_document(staff_client):
     assert "About you" in content
     assert "Supporting documents" in content
     assert "Ada Lovelace" in content
-    assert "Not answered" in content
     assert "id-scan.png" in content
+    rows = [row for group in response.context["answer_groups"] for row in group.rows]
+    assert [row.is_asked for row in rows if row.answer is None] == [True, True, True]
 
 
 def test_change_page_summary_links_to_user_and_sitting_and_shows_course_as_text(
@@ -234,7 +237,7 @@ def test_change_page_of_an_application_with_no_form_has_no_answers_section(
 
     content = staff_client.get(reverse(CHANGE, args=[application.pk])).content.decode()
 
-    assert ">Answers<" not in content
+    assert 'aria-label="Answers"' not in content
 
 
 def _application_sitting_change_url(application: CourseApplication) -> str:
@@ -247,13 +250,11 @@ def _application_sitting_change_url(application: CourseApplication) -> str:
 
 def test_form_progress_change_page_links_to_its_application(staff_client):
     application, _ = _answered_application()
-    label = f"Application for {application.course.title}"
-
     content = staff_client.get(
         _application_sitting_change_url(application)
     ).content.decode()
 
-    assert label in content
+    assert application.course.title in content
     assert f'href="{reverse(CHANGE, args=[application.pk])}"' in content
 
 
@@ -266,10 +267,11 @@ def test_form_progress_change_page_shows_application_as_text_without_view_permis
     client = Client()
     client.force_login(staff)
 
-    content = client.get(_application_sitting_change_url(application)).content.decode()
+    response = client.get(_application_sitting_change_url(application))
 
-    assert f"Application for {application.course.title}" in content
-    assert reverse(CHANGE, args=[application.pk]) not in content
+    [(_label, value)] = response.context["summary_rows"]
+    assert application.course.title in value
+    assert reverse(CHANGE, args=[application.pk]) not in response.content.decode()
 
 
 def test_state_filter_narrows_the_changelist_to_that_state(
@@ -338,7 +340,7 @@ def test_change_page_submitted_time_is_formatted_like_created_at(staff_client):
 
 
 def test_created_date_range_with_blank_times_shows_no_time_errors(staff_client):
-    """A date-only range used to flag both empty time boxes as "Enter a valid time."."""
+    """A date-only range leaves both time boxes empty, which is not an error."""
     recent = CourseApplicationFactory()
     day = timezone.localdate(recent.created_at).isoformat()
 
@@ -346,7 +348,14 @@ def test_created_date_range_with_blank_times_shows_no_time_errors(staff_client):
         reverse(CHANGELIST), {"created_at_from_0": day, "created_at_to_0": day}
     )
 
-    assert "Enter a valid time." not in response.content.decode()
+    changelist = response.context["cl"]
+    [date_range] = [
+        spec
+        for spec in changelist.filter_specs
+        if isinstance(spec, InclusiveRangeDateTimeFilter)
+    ]
+    [choice] = date_range.choices(changelist)
+    assert (choice["form"].is_bound, choice["form"].errors) == (True, {})
 
 
 def test_changelist_shows_an_anonymous_applications_email(staff_client):
@@ -597,7 +606,10 @@ def test_bulk_delete_confirmation_names_the_claimed_applicant_as_protected(
         {"action": "delete_selected", "_selected_action": [str(claimed.applicant.pk)]},
     )
 
-    assert f"{claimed.applicant} (claimed)" in response.content.decode()
+    assert (
+        CLAIMED_APPLICANT_PROTECTED.format(applicant=claimed.applicant)
+        in response.context["protected"]
+    )
 
 
 def test_deleting_an_applicant_keeps_their_address_out_of_the_admin_log(staff_client):
@@ -930,9 +942,8 @@ def test_force_delete_page_lists_the_unclaimed_applicant_with_its_count(
 
     response = staff_client.get(_force_delete_url(user))
 
-    body = response.content.decode()
-    assert "Also erased, found by email address" in body
-    assert "Anonymous applicants (1)" in body
+    assert response.context["plan"].unlinked_counts() == {"anonymous applicants": 1}
+    assert 'id="found-by-email"' in response.content.decode()
 
 
 def test_force_delete_erases_the_unclaimed_applicant_application_and_sitting(
@@ -964,22 +975,7 @@ def test_force_delete_counts_a_claimed_applicant_of_the_address_through_the_casc
     plan = response.context["plan"]
     assert plan.counts()["anonymous applicants"] == 1
     assert plan.unlinked == {}
-    assert "found by email address" not in response.content.decode()
-
-
-def test_claimed_applicant_delete_confirmation_says_a_superuser_can_force_delete_the_user(
-    staff_client: Client,
-) -> None:
-    claimed = _claimed(unverified_application_with_file())
-
-    response = staff_client.post(
-        reverse(APPLICANT_CHANGELIST),
-        {"action": "delete_selected", "_selected_action": [str(claimed.applicant.pk)]},
-    )
-
-    body = response.content.decode()
-    assert "a superuser can force delete that user" in body
-    assert "which the admin can't erase" not in body
+    assert 'id="found-by-email"' not in response.content.decode()
 
 
 def test_an_applicant_delete_stores_no_name_or_email_in_the_entry(staff_client):

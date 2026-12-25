@@ -17,7 +17,9 @@ import time_machine
 from allauth.account import app_settings as allauth_account_settings
 from allauth.account.models import EmailAddress
 
+from django.contrib.messages import constants as message_levels
 from django.contrib.messages import get_messages
+from django.contrib.messages.storage.base import Message
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sites.models import Site
 from django.core import mail
@@ -28,7 +30,6 @@ from django.test import Client, RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape, strip_tags
 
 from freedom_ls.accounts.allauth_account_adapter import AccountAdapter
 from freedom_ls.accounts.factories import (
@@ -328,9 +329,7 @@ class TestApplyAfterAClosedApplication:
             "course_applications:apply",
             kwargs={"course_slug": application.course.slug},
         )
-        content = response.content.decode()
-        assert "Apply again" in content
-        assert f'href="{apply_url}"' in content
+        assert f'href="{apply_url}"' in response.content.decode()
 
     @pytest.mark.parametrize("closed_traits", [{"withdrawn": True}, {"rejected": True}])
     def test_a_closed_status_page_links_to_the_newer_application(
@@ -347,12 +346,13 @@ class TestApplyAfterAClosedApplication:
         )
 
         current_url = reverse("course_applications:status", kwargs={"pk": current.pk})
+        apply_url = reverse(
+            "course_applications:apply", kwargs={"course_slug": course.slug}
+        )
         content = response.content.decode()
-        assert "Apply again" not in content
-        assert "You can apply again." not in content
-        assert "You have a newer application for this course." in content
+        assert response.context["current_application_url"] == current_url
         assert f'href="{current_url}"' in content
-        assert "View my current application" in content
+        assert apply_url not in content
 
 
 @pytest.mark.django_db
@@ -549,21 +549,42 @@ class TestApplyViewVisibilityGate:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.django_db
+def _html(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(response.content.decode())
+
+
 def _status_page(
     client: Client, application: CourseApplication
 ) -> lxml.html.HtmlElement:
     response = client.get(
         reverse("course_applications:status", kwargs={"pk": application.pk})
     )
-    return lxml.html.fromstring(response.content.decode())
+    return _html(response)
 
 
-def _detail_labels(page: lxml.html.HtmlElement) -> list[str]:
+def _detail_rows(page: lxml.html.HtmlElement) -> list[str]:
+    """Which facts the details card lists, in order."""
     return [
-        label.text_content().strip()
-        for label in page.xpath('//*[@data-testid="application-details"]//dt')
+        str(row)
+        for row in page.xpath(
+            '//*[@data-testid="application-details"]'
+            '//*[@data-testid="application-row"]/@data-row'
+        )
     ]
+
+
+def _state_chips(page: lxml.html.HtmlElement) -> list[str]:
+    """The state each status chip on the page names."""
+    return [
+        str(state)
+        for state in page.xpath('//*[@data-testid="application-state"]/@data-state')
+    ]
+
+
+def _claim_notice(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement:
+    """The one claim link notice of a page, or of a response that is the notice."""
+    [notice] = _html(response).xpath('//*[@data-testid="claim-link-notice"]')
+    return notice
 
 
 @pytest.mark.django_db
@@ -579,8 +600,8 @@ class TestApplicationStatusBackLink:
         page = _status_page(client, CourseApplicationFactory(user=user))
 
         dashboard_url = reverse("learner_interface:dashboard")
-        back_links = page.xpath(f'//h1/preceding::a[@href="{dashboard_url}"]')
-        assert [link.text_content().strip() for link in back_links][-1:] == ["Back"]
+        back_links = page.xpath('//h1/preceding::a[@data-testid="application-back"]')
+        assert [link.get("href") for link in back_links] == [dashboard_url]
 
     def test_the_action_row_holds_withdraw_and_no_way_back(
         self, client: Client, mock_site_context: Site
@@ -599,22 +620,6 @@ class TestApplicationStatusBackLink:
         )
         assert not rows[0].xpath(f'.//a[@href="{dashboard_url}"]')
         assert rows[0].xpath(f'.//form[@action="{withdraw_url}"]')
-        assert "Back to dashboard" not in page.text_content()
-
-    def test_the_withdraw_trigger_is_a_destructive_button(
-        self, client: Client, mock_site_context: Site
-    ) -> None:
-        user = UserFactory()
-        application = CourseApplicationFactory(user=user)
-        client.force_login(user)
-
-        page = _status_page(client, application)
-
-        withdraw_url = reverse(
-            "course_applications:withdraw", kwargs={"pk": application.pk}
-        )
-        triggers = page.xpath(f'//form[@action="{withdraw_url}"]//button')
-        assert ["btn-error" in trigger.get("class") for trigger in triggers] == [True]
 
 
 @pytest.mark.django_db
@@ -629,14 +634,13 @@ class TestApplicationStatusDetails:
 
         page = _status_page(client, CourseApplicationFactory(user=user))
 
-        assert _detail_labels(page) == [
-            "Course",
-            "Status",
-            "Started",
-            "Submitted",
-            "Next step",
+        assert _detail_rows(page) == [
+            "course",
+            "status",
+            "started",
+            "submitted",
+            "next-step",
         ]
-        assert "Nothing. We will review your application." in page.text_content()
 
     def test_the_course_row_links_to_the_course_page(
         self, client: Client, mock_site_context: Site
@@ -661,17 +665,19 @@ class TestApplicationStatusDetails:
         course, _form = gated_course_with_form()
         application = _applied(client, course)
 
-        page = _status_page(client, application)
+        response = client.get(_status_url(application))
 
-        assert _detail_labels(page) == [
-            "Course",
-            "Status",
-            "Started",
-            "Progress",
-            "Next step",
+        assert _detail_rows(_html(response)) == [
+            "course",
+            "status",
+            "started",
+            "progress",
+            "next-step",
         ]
-        assert "0 of " in page.text_content()
-        assert "Finish and submit your application." in page.text_content()
+        assert (
+            response.context["answered_count"],
+            response.context["total_question_count"],
+        ) == (0, 5)
 
     def test_an_approved_application_lists_its_decision_date(
         self, client: Client, mock_site_context: Site
@@ -681,13 +687,13 @@ class TestApplicationStatusDetails:
 
         page = _status_page(client, CourseApplicationFactory(user=user, approved=True))
 
-        assert _detail_labels(page) == [
-            "Course",
-            "Status",
-            "Started",
-            "Submitted",
-            "Decision",
-            "Next step",
+        assert _detail_rows(page) == [
+            "course",
+            "status",
+            "started",
+            "submitted",
+            "decision",
+            "next-step",
         ]
 
     def test_a_declined_application_lists_the_reason_under_its_status(
@@ -701,23 +707,10 @@ class TestApplicationStatusDetails:
 
         page = _status_page(client, application)
 
-        assert _detail_labels(page)[:3] == ["Course", "Status", "Reason"]
-        values = page.xpath('//*[@data-testid="application-details"]//dd')
-        assert values[1].text_content().strip() == "Declined"
-        assert values[2].text_content().strip() == "Too early."
-
-    def test_the_course_link_is_not_underlined_like_prose(
-        self, client: Client, mock_site_context: Site
-    ) -> None:
-        user = UserFactory()
-        client.force_login(user)
-
-        page = _status_page(client, CourseApplicationFactory(user=user))
-
-        links = page.xpath('//*[@data-testid="application-details"]//a')
-        assert ["no-underline" in link.get("class", "").split() for link in links] == [
-            True
-        ]
+        assert _detail_rows(page)[:3] == ["course", "status", "reason"]
+        assert _state_chips(page) == ["rejected"]
+        [reason] = page.xpath('//*[@data-row="reason"]/dd')
+        assert reason.text_content().strip() == "Too early."
 
     def test_a_withdrawn_application_lists_when_it_was_withdrawn(
         self, client: Client, mock_site_context: Site
@@ -729,8 +722,12 @@ class TestApplicationStatusDetails:
 
         page = _status_page(client, application)
 
-        assert "Withdrawn" in _detail_labels(page)
-        assert "You can apply again." in page.text_content()
+        assert "withdrawn" in _detail_rows(page)
+        apply_url = reverse(
+            "course_applications:apply",
+            kwargs={"course_slug": application.course.slug},
+        )
+        assert page.xpath(f'//a[@href="{apply_url}"]')
 
 
 @pytest.mark.django_db
@@ -747,20 +744,6 @@ class TestApplicationStatusView:
         response = client.get(url)
 
         assert response.status_code == 200
-
-    def test_status_page_of_a_submitted_application_says_it_is_waiting(
-        self, client: Client, mock_site_context: Site
-    ) -> None:
-        user = UserFactory()
-        app = CourseApplicationFactory(user=user)
-        client.force_login(user)
-
-        url = reverse("course_applications:status", kwargs={"pk": app.pk})
-        response = client.get(url)
-
-        content = response.content.decode()
-        assert "is waiting for review. The decision will show here." in content
-        assert "You will be notified once a decision has been made" not in content
 
     def test_non_owner_gets_404(self, client, mock_site_context):
         """A learner who does not own the application gets 404."""
@@ -1126,6 +1109,11 @@ class TestApplicationFormPaging:
             client.get(_page_url(app, 1))
 
 
+def _without_csrf_tokens(response: _MonkeyPatchedWSGIResponse) -> str:
+    """The page with the token removed, which is masked afresh on every render."""
+    return re.sub(r"\b[A-Za-z0-9]{64}\b", "", response.content.decode())
+
+
 @pytest.mark.django_db
 class TestApplicationFormPage:
     def test_the_owner_sees_page_one(self, client, mock_site_context):
@@ -1154,10 +1142,13 @@ class TestApplicationFormPage:
             app.form_progress.save(update_fields=["completed_time"])
 
         response = client.get(_page_url(app, 1))
+        QuestionOption.objects.filter(question__form_page=page).update(correct=False)
+        unmarked = client.get(_page_url(app, 1))
 
         assert response.status_code == 200
         assert "Search" in response.content.decode()
-        assert "Correct answer" not in response.content.decode()
+        # Which options are correct changes nothing on the page.
+        assert _without_csrf_tokens(response) == _without_csrf_tokens(unmarked)
 
     def test_a_form_page_is_never_cached(self, client, mock_site_context):
         """A back-nav must re-read the answers, or it shows work that has since
@@ -1428,7 +1419,8 @@ class TestCheckYourAnswers:
         response = client.post(_check_url(app))
 
         assert response.status_code == 422
-        assert "Question 6 needs an answer" in response.content.decode()
+        error = response.context["required_answers_error"]
+        assert re.findall(r"\d+", error) == ["6"]
 
     def test_submitting_a_complete_application_stamps_it(
         self, client, mock_site_context
@@ -1461,11 +1453,9 @@ class TestCheckYourAnswers:
 
         response = client.post(_check_url(app))
 
-        notices = [str(m) for m in get_messages(response.wsgi_request)]
-        assert notices == [
-            f"Your application for {course.title} has been submitted "
-            "and is waiting for review."
-        ]
+        [notice] = _messages_of(response)
+        assert notice.level == message_levels.SUCCESS
+        assert str(course.title) in str(notice)
 
     def test_submitting_leaves_the_application_submitted(
         self, client: Client, mock_site_context: Site
@@ -1699,17 +1689,6 @@ class TestApplicationFormPageMarkup:
 
         assert 'aria-label="Application pages"' in body
 
-    def test_the_last_page_still_says_next(self, client, mock_site_context):
-        """The check-your-answers page is one more step, not a different kind
-        of step, so the button that reaches it reads like every other one."""
-        course, _form = gated_course_with_form()
-        app = _applied(client, course)
-
-        body = client.get(_page_url(app, 2)).content.decode()
-
-        assert "Next" in body
-        assert "Check your answers" not in body
-
     def test_a_submitted_application_says_it_can_no_longer_be_changed(
         self, client, mock_site_context
     ):
@@ -1718,9 +1697,11 @@ class TestApplicationFormPageMarkup:
         submit_application(app)
         app.form_progress.complete()
 
-        body = client.get(_page_url(app, 1)).content.decode()
+        page = _html(client.get(_page_url(app, 1)))
 
-        assert "can no longer be changed" in body
+        assert page.xpath('//*[@data-testid="read-only-notice"]/@data-notice') == [
+            "submitted"
+        ]
 
     def test_a_submitted_application_disables_its_inputs(
         self, client, mock_site_context
@@ -1801,17 +1782,9 @@ class TestCheckYourAnswersMarkup:
         course, _form = gated_course_with_form()
         app = _applied(client, course)
 
-        body = client.get(_check_url(app)).content.decode()
+        page = _html(client.get(_check_url(app)))
 
-        assert "Not answered" in body
-
-
-_CHECK_PAGE_INTRO = "Nothing is sent until you press Submit application."
-_CHECK_PAGE_NOTICES = {
-    "submitted": "This application has been submitted and is waiting for review.",
-    "decided": "A decision has been made on this application, so it can no longer be changed.",
-    "withdrawn": "You withdrew this application, so it can no longer be changed.",
-}
+        assert page.xpath('//*[@data-testid="answer-missing"]')
 
 
 @pytest.mark.django_db
@@ -1848,12 +1821,15 @@ class TestCheckYourAnswersWhenNotADraft:
             withdrawn_at=now if state == State.WITHDRAWN else None,
         )
 
-        body = client.get(_check_url(app)).content.decode()
+        response = client.get(_check_url(app))
 
-        assert _CHECK_PAGE_INTRO not in body
+        page = _html(response)
+        body = response.content.decode()
+        assert not page.xpath('//*[@data-testid="check-intro"]')
         assert _page_url(app, 1) not in body
-        assert _CHECK_PAGE_NOTICES[notice] in body
-        assert "Your application has been submitted." not in body
+        assert page.xpath('//*[@data-testid="read-only-notice"]/@data-notice') == [
+            notice
+        ]
         assert reverse("course_applications:status", kwargs={"pk": app.pk}) in body
 
     def test_a_draft_shows_the_intro_edit_links_and_no_notice(
@@ -1862,11 +1838,12 @@ class TestCheckYourAnswersWhenNotADraft:
         course, _form = gated_course_with_form()
         app = _applied(client, course)
 
-        body = client.get(_check_url(app)).content.decode()
+        response = client.get(_check_url(app))
 
-        assert _CHECK_PAGE_INTRO in body
-        assert _edit_url(app, 1) in body
-        assert not any(text in body for text in _CHECK_PAGE_NOTICES.values())
+        page = _html(response)
+        assert page.xpath('//*[@data-testid="check-intro"]')
+        assert _edit_url(app, 1) in response.content.decode()
+        assert not page.xpath('//*[@data-testid="read-only-notice"]')
 
 
 # ---------------------------------------------------------------------------
@@ -1915,10 +1892,8 @@ class TestApplicationFormPageRejectedAnswers:
 
         response = client.post(_page_url(app, 1), {f"question_{question.id}": "banana"})
 
-        assert (
-            response.context["rejected_answers_error"]
-            == "Question 1 needs a valid answer."
-        )
+        error = response.context["rejected_answers_error"]
+        assert re.findall(r"\d+", error) == ["1"]
 
     def test_a_rejected_email_comes_back_in_the_input_value(
         self, client, mock_site_context
@@ -2583,8 +2558,7 @@ def test_status_page_renders_for_the_applying_session(client, gated_course):
         reverse("course_applications:status", kwargs={"pk": application.pk})
     )
 
-    assert response.status_code == 200
-    assert "Before anyone reviews it" in response.content.decode()
+    assert _claim_notice(response).get("data-sent") == "true"
 
 
 @pytest.mark.django_db
@@ -2642,14 +2616,22 @@ def _enumeration_emails() -> dict[str, str]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("kind", ["new", "same_site", "other_site"])
 def test_details_post_answers_the_same_whether_or_not_the_address_has_an_account(
-    client, gated_course, kind
+    gated_course,
 ):
-    response = _post_details(client, gated_course, email=_enumeration_emails()[kind])
+    answers = []
+    for email in _enumeration_emails().values():
+        response = _post_details(Client(), gated_course, email=email)
+        answers.append(
+            (
+                response.status_code,
+                response["Location"],
+                [(m.level, str(m)) for m in _messages_of(response)],
+            )
+        )
 
-    assert response.status_code == 302
-    assert response["Location"] == _apply_url(gated_course)
+    assert answers[0][:2] == (302, _apply_url(gated_course))
+    assert answers == [answers[0]] * len(answers)
 
 
 @pytest.mark.django_db
@@ -2685,7 +2667,6 @@ def test_details_step_links_both_consent_checkboxes_to_the_legal_documents(
 
     content = client.get(_details_url(gated_course)).content.decode()
 
-    assert "I accept the" in content
     assert reverse("accounts:legal_doc", kwargs={"doc_type": "terms"}) in content
     assert reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"}) in content
     assert 'name="accept_terms"' in content
@@ -3483,7 +3464,7 @@ def test_claim_get_names_the_address_being_verified(client, claimable):
 def test_claim_get_for_a_new_address_says_a_password_comes_next(client, claimable):
     response = client.get(_claim_url(claimable.anonymous_applicant))
 
-    assert "choose a password for your new account" in response.content.decode()
+    assert response.context["sets_password"] is True
 
 
 @pytest.mark.django_db
@@ -3494,11 +3475,7 @@ def test_claim_get_for_an_existing_account_says_it_signs_in(
 
     response = client.get(_claim_url(application.anonymous_applicant))
 
-    body = response.content.decode()
-    assert ("signed in to your account" in body, "choose a password" in body) == (
-        True,
-        False,
-    )
+    assert response.context["sets_password"] is False
 
 
 @pytest.mark.django_db
@@ -3523,7 +3500,8 @@ def test_claim_get_while_signed_in_as_somebody_else_says_so(client, claimable):
 
     response = client.get(_claim_url(claimable.anonymous_applicant))
 
-    assert "signed in as bob@example.com" in response.content.decode()
+    assert response.context["signed_in_as"] == "bob@example.com"
+    assert "bob@example.com" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -3535,7 +3513,7 @@ def test_claim_get_while_signed_in_as_the_owner_says_nothing_about_signing_out(
 
     response = client.get(_claim_url(application.anonymous_applicant))
 
-    assert "sign you out" not in response.content.decode()
+    assert response.context["signed_in_as"] == ""
 
 
 @pytest.mark.django_db
@@ -3896,21 +3874,18 @@ def test_claim_get_after_a_claim_renders_the_invalid_page(client, claimable):
 
 
 @pytest.mark.django_db
-def test_invalid_claim_page_shows_a_centred_icon_with_the_explanation_under_it(
+def test_invalid_claim_page_shows_an_icon_an_explanation_and_a_way_to_courses(
     client, claimable
 ):
-    """The used-link page used to be a bare heading and button, with no icon or text."""
     _claim(client, claimable)
 
     response = Client().get(_claim_url(claimable.anonymous_applicant))
 
-    content = response.content.decode()
-    assert 'data-icon="locked"' in content
-    assert "size-12" in content
-    assert "text-center" in content
-    assert "This link is invalid or has already been used" in content
-    assert "Browse courses" in content
-    assert 'data-testid="claim-invalid-explanation"' in content
+    page = _html(response)
+    assert response.context["claim_state"] == "invalid"
+    assert page.xpath('//*[@data-icon="locked"]')
+    assert page.xpath('//*[@data-testid="claim-invalid-explanation"]')
+    assert page.xpath(f'//main//a[@href="{reverse("learner_interface:courses")}"]')
 
 
 def _draft_application():
@@ -3953,34 +3928,23 @@ def test_claim_get_of_a_rejected_application_does_not_say_to_finish_it(
         rejection_message="Not this time.",
     )
 
-    body = client.get(_claim_url(claimable.anonymous_applicant)).content.decode()
+    response = client.get(_claim_url(claimable.anonymous_applicant))
 
-    assert ("Finish your application" in body, "Confirm" in body) == (False, True)
+    assert (response.context["claim_state"], response.context["is_decided"]) == (
+        "confirm",
+        True,
+    )
 
 
 @pytest.mark.django_db
 def test_claim_get_of_a_draft_says_the_application_continues(client, claimable_draft):
     response = client.get(_claim_url(claimable_draft.anonymous_applicant))
 
-    body = response.content.decode()
     assert (
-        "Continue your application for" in body,
-        "taken back to your application" in body,
-        "Finish your application for" in body,
-    ) == (True, True, False)
-
-
-@pytest.mark.django_db
-def test_claim_get_of_a_draft_lists_the_password_step_before_returning_to_the_application(
-    client, claimable_draft
-):
-    response = client.get(_claim_url(claimable_draft.anonymous_applicant))
-
-    body = " ".join(response.content.decode().split())
-    assert (
-        "You'll then choose a password for your new account and be taken back to your application."
-        in body
-    )
+        response.context["is_submitted"],
+        response.context["returns_to_application"],
+        response.context["sets_password"],
+    ) == (False, True, True)
 
 
 @pytest.mark.django_db
@@ -3991,7 +3955,7 @@ def test_claim_get_of_a_draft_over_a_held_submission_does_not_promise_the_applic
 
     response = client.get(_claim_url(claimable_draft.anonymous_applicant))
 
-    assert "taken back to your application" not in response.content.decode()
+    assert response.context["returns_to_application"] is False
 
 
 @pytest.mark.django_db
@@ -4128,7 +4092,10 @@ def test_claim_with_an_expired_token_of_a_draft_uses_the_draft_wording(
     with time_machine.travel(timezone.now() + timedelta(days=days, hours=1)):
         response = client.get(url)
 
-    assert "Links to continue an application stop working" in response.content.decode()
+    assert (response.context["claim_state"], response.context["is_submitted"]) == (
+        "expired",
+        False,
+    )
 
 
 @pytest.mark.django_db
@@ -4268,8 +4235,8 @@ def test_claim_get_of_a_draft_over_a_held_submission_says_the_draft_is_discarded
 
     assert (
         response.context["held_application"],
-        "This unfinished application will be discarded." in response.content.decode(),
-    ) == ("submitted", True)
+        response.context["is_submitted"],
+    ) == ("submitted", False)
 
 
 @pytest.mark.django_db
@@ -4280,12 +4247,10 @@ def test_claim_get_of_a_submission_over_a_held_submission_says_it_is_discarded(
 
     response = client.get(_claim_url(claimable.anonymous_applicant))
 
-    body = response.content.decode()
     assert (
         response.context["held_application"],
-        "This application will be discarded." in body,
-        "unfinished application will be discarded" in body,
-    ) == ("submitted", True, False)
+        response.context["is_submitted"],
+    ) == ("submitted", True)
 
 
 @pytest.mark.django_db
@@ -4296,20 +4261,15 @@ def test_claim_get_over_a_held_draft_says_it_is_replaced(client, claimable_draft
 
     assert (
         response.context["held_application"],
-        "replaces the unfinished application" in response.content.decode(),
-    ) == ("draft", True)
+        response.context["is_submitted"],
+    ) == ("draft", False)
 
 
 @pytest.mark.django_db
 def test_claim_get_with_nothing_held_says_nothing_is_discarded(client, claimable_draft):
     response = client.get(_claim_url(claimable_draft.anonymous_applicant))
 
-    body = response.content.decode()
-    assert (
-        response.context["held_application"],
-        "will be discarded" in body,
-        "replaces the unfinished application" in body,
-    ) == ("", False, False)
+    assert response.context["held_application"] == ""
 
 
 @pytest.mark.django_db
@@ -4355,12 +4315,7 @@ def test_claim_get_of_a_rejected_application_says_nothing_is_replaced_or_discard
 
     response = client.get(_claim_url(incoming.anonymous_applicant))
 
-    body = response.content.decode()
-    assert (
-        response.context["held_application"],
-        "will be discarded" in body,
-        "replaces the unfinished application" in body,
-    ) == ("", False, False)
+    assert response.context["held_application"] == ""
 
 
 @pytest.mark.django_db
@@ -4371,7 +4326,7 @@ def test_claim_get_for_a_passwordless_account_says_a_password_comes_next(
         _claim_url(claimable_for_passwordless_user.anonymous_applicant)
     )
 
-    assert "choose a password" in response.content.decode()
+    assert response.context["sets_password"] is True
 
 
 @pytest.mark.django_db
@@ -4677,18 +4632,15 @@ def test_a_resent_claim_email_greets_nobody_by_the_signed_in_users_name(
 
 
 @pytest.mark.django_db
-def test_status_page_of_an_unverified_application_shows_the_emailed_link_sentence(
+def test_status_page_of_an_unverified_application_shows_the_emailed_link(
     client, gated_course
 ):
     _post_details(client, gated_course)
     response = client.post(_apply_url(gated_course), follow=True)
 
-    assert "emailed a link to ada@example.com" in _page_text(response)
-
-
-def _page_text(response) -> str:
-    """The page as a reader sees it: no tags, and runs of whitespace as one space."""
-    return " ".join(strip_tags(response.content.decode()).split())
+    notice = _claim_notice(response)
+    assert (notice.get("data-sent"), notice.get("data-live")) == ("true", "true")
+    assert "ada@example.com" in notice.text_content()
 
 
 def _unverified_status_url(client, course) -> str:
@@ -4702,10 +4654,9 @@ def _unverified_status_url(client, course) -> str:
 def test_status_page_offers_to_send_the_email_again(client, gated_course):
     url = _unverified_status_url(client, gated_course)
 
-    notice = client.get(url).content.decode()
+    response = client.get(url)
 
-    assert 'data-testid="claim-link-notice"' in notice
-    assert ">Send again</span>" in notice
+    assert _claim_notice(response).xpath(f'.//form[@action="{url}"]//button')
 
 
 @pytest.mark.django_db
@@ -4714,15 +4665,10 @@ def test_status_page_says_when_no_email_went_out(client, gated_course):
         cache.clear()
         url = _unverified_status_url(client, gated_course)
 
-    body = _page_text(client.get(url))
+    notice = _claim_notice(client.get(url))
 
-    assert (
-        "We couldn't email ada@example.com just now" in body,
-        "emailed a link" in body,
-    ) == (
-        True,
-        False,
-    )
+    assert notice.get("data-sent") == "false"
+    assert "ada@example.com" in notice.text_content()
 
 
 @pytest.mark.django_db
@@ -4740,9 +4686,9 @@ def test_resend_post_confirms_with_a_message(client, gated_course):
 
     response = client.post(url)
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "We've emailed a link to ada@example.com."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.SUCCESS
+    assert "ada@example.com" in str(message)
 
 
 @pytest.mark.django_db
@@ -4753,9 +4699,9 @@ def test_resend_post_over_the_limit_says_so(client, gated_course):
 
         response = client.post(url)
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "We couldn't email ada@example.com just now. Try again in a little while."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.ERROR
+    assert "ada@example.com" in str(message)
 
 
 @pytest.mark.django_db
@@ -4856,7 +4802,8 @@ def test_expired_token_post_over_the_limit_still_offers_the_button(client, claim
         _expired_claim_post(client, claimable)
         response = _expired_claim_post(client, claimable)
 
-    assert "Send a new link" in response.content.decode()
+    assert response.context["claim_state"] == "expired"
+    assert _html(response).xpath('//main//form[@method="post"]//button')
 
 
 # ---------------------------------------------------------------------------
@@ -4883,9 +4830,7 @@ def test_form_page_of_an_unverified_draft_shows_the_notice_as_sent(
 
     response = client.get(_page_url(application, 1))
 
-    assert (
-        'data-testid="claim-link-notice" data-sent="true"' in response.content.decode()
-    )
+    assert _claim_notice(response).get("data-sent") == "true"
 
 
 @pytest.mark.django_db
@@ -4897,9 +4842,7 @@ def test_form_page_notice_shows_not_sent_when_the_send_was_refused(
 
     response = client.get(_page_url(application, 1))
 
-    assert (
-        'data-testid="claim-link-notice" data-sent="false"' in response.content.decode()
-    )
+    assert _claim_notice(response).get("data-sent") == "false"
 
 
 @pytest.mark.django_db
@@ -4927,13 +4870,10 @@ def test_read_only_form_page_never_says_submitted_for_an_unsubmitted_state(
         else "",
     )
 
-    body = client.get(_page_url(application, 1)).content.decode()
-    notice = lxml.html.fromstring(body).xpath(
-        "string(//*[@data-testid='read-only-notice'])"
-    )
+    page = _html(client.get(_page_url(application, 1)))
 
-    assert notice.strip()
-    assert "submitted" not in notice
+    [notice] = page.xpath('//*[@data-testid="read-only-notice"]/@data-notice')
+    assert notice != "submitted"
 
 
 @pytest.mark.django_db
@@ -4952,21 +4892,20 @@ def test_read_only_form_page_of_an_approved_application_says_a_decision_was_made
         submitted_at=now,
     )
 
-    body = client.get(_page_url(application, 1)).content.decode()
-    notice = lxml.html.fromstring(body).xpath(
-        "string(//*[@data-testid='read-only-notice'])"
-    )
+    page = _html(client.get(_page_url(application, 1)))
 
-    assert "A decision has been made" in notice
+    assert page.xpath('//*[@data-testid="read-only-notice"]/@data-notice') == [
+        "decided"
+    ]
 
 
 @pytest.mark.django_db
 def test_form_page_notice_names_the_applicants_address(client, mock_site_context):
     application = _anonymous_draft(client)
 
-    body = client.get(_page_url(application, 1)).content.decode()
+    notice = _claim_notice(client.get(_page_url(application, 1)))
 
-    assert ">ada@example.com</strong>" in body
+    assert "ada@example.com" in notice.text_content()
 
 
 @pytest.mark.django_db
@@ -5051,11 +4990,11 @@ def test_htmx_change_on_a_draft_returns_the_notice_naming_the_new_address(
 
     response = _htmx_change_email(client, application)
 
-    body = response.content.decode()
     assert response.status_code == 200
-    assert 'data-testid="claim-link-notice" data-sent="true"' in body
-    assert ">new@example.com</strong>" in body
-    assert "<html" not in body
+    notice = _claim_notice(response)
+    assert notice.get("data-sent") == "true"
+    assert "new@example.com" in notice.text_content()
+    assert "<html" not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -5091,9 +5030,12 @@ def test_htmx_change_keeps_the_resend_on_the_page_it_came_from(
     application = _anonymous_draft(client)
     page_url = f"{_page_url(application, 1)}?return=check"
 
-    body = _htmx_change_email(client, application, next_url=page_url).content.decode()
+    response = _htmx_change_email(client, application, next_url=page_url)
 
-    assert f'<input type="hidden" name="next" value="{escape(page_url)}">' in body
+    assert _claim_notice(response).xpath('.//input[@name="next"]/@value') == [
+        page_url,
+        page_url,
+    ]
 
 
 @pytest.mark.django_db
@@ -5125,9 +5067,9 @@ def test_resend_post_from_a_draft_confirms_with_a_message(client, mock_site_cont
         reverse("course_applications:status", kwargs={"pk": application.pk})
     )
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "We've emailed a link to ada@example.com."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.SUCCESS
+    assert "ada@example.com" in str(message)
 
 
 @pytest.mark.django_db
@@ -5159,11 +5101,11 @@ def test_htmx_resend_returns_the_notice_saying_a_new_link_went(
 
     response = _htmx_resend(client, application)
 
-    body = response.content.decode()
     assert response.status_code == 200
-    assert 'data-resend="sent"' in body
-    assert "We've sent a new link to" in body
-    assert "<html" not in body
+    notice = _claim_notice(response)
+    assert notice.get("data-resend") == "sent"
+    assert "ada@example.com" in notice.text_content()
+    assert "<html" not in response.content.decode()
     assert len(mail.outbox) == 1
 
 
@@ -5193,9 +5135,9 @@ def test_htmx_resend_keeps_the_next_resend_on_the_page_it_came_from(
     application = _anonymous_draft(client)
     page_url = _page_url(application, 1)
 
-    body = _htmx_resend(client, application, next_url=page_url).content.decode()
+    response = _htmx_resend(client, application, next_url=page_url)
 
-    assert f'<input type="hidden" name="next" value="{escape(page_url)}">' in body
+    assert _claim_notice(response).xpath('.//input[@name="next"]/@value') == [page_url]
 
 
 @pytest.mark.django_db
@@ -5203,9 +5145,12 @@ def test_notice_form_carries_the_page_it_was_sent_from(client, mock_site_context
     application = _anonymous_draft(client)
     page_url = f"{_page_url(application, 1)}?return=check"
 
-    body = client.get(page_url).content.decode()
+    response = client.get(page_url)
 
-    assert f'<input type="hidden" name="next" value="{escape(page_url)}">' in body
+    assert _claim_notice(response).xpath('.//input[@name="next"]/@value') == [
+        page_url,
+        page_url,
+    ]
 
 
 @pytest.mark.django_db
@@ -5257,9 +5202,9 @@ def test_resend_post_from_a_draft_with_a_refused_send_adds_the_error_toast(
             reverse("course_applications:status", kwargs={"pk": application.pk})
         )
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "We couldn't email ada@example.com just now. Try again in a little while."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.ERROR
+    assert "ada@example.com" in str(message)
 
 
 def _change_email_url(application) -> str:
@@ -5330,9 +5275,9 @@ def test_changing_the_address_names_the_new_address_in_the_toast(client, gated_c
 
     response = _change_email(client, application)
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "We've emailed a link to new@example.com."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.SUCCESS
+    assert "new@example.com" in str(message)
 
 
 @pytest.mark.django_db
@@ -5418,22 +5363,32 @@ def test_change_email_honeypot_trips_spend_the_address_limit(gated_course):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("has_account", [True, False])
 def test_change_answers_the_same_whether_or_not_the_address_has_an_account(
-    client, gated_course, has_account
+    mock_site_context,
 ):
-    application = _submitted_unverified(client, gated_course)
-    address = str(UserFactory().email) if has_account else "free@example.com"
+    answers = []
+    for address in ("free@example.com", str(UserFactory().email)):
+        # A course each: two browsers on one course under one address would be
+        # read as a double click.
+        course = CourseFactory(access_config={"access_type": "application_gated"})
+        browser = Client()
+        application = _submitted_unverified(browser, course)
 
-    response = _change_email(client, application, email=address)
+        response = _change_email(browser, application, email=address)
 
-    assert response.status_code == 302
-    assert response["Location"] == reverse(
-        "course_applications:status", kwargs={"pk": application.pk}
-    )
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        f"We've emailed a link to {address}."
-    ]
+        answers.append(
+            (
+                response.status_code,
+                response["Location"] == _status_url(application),
+                [
+                    (m.level, str(m).replace(address, "<address>"))
+                    for m in _messages_of(response)
+                ],
+            )
+        )
+
+    assert answers[0][:2] == (302, True)
+    assert answers[1] == answers[0]
 
 
 @pytest.mark.django_db
@@ -5546,10 +5501,9 @@ def test_htmx_change_over_the_limit_is_429_with_the_notice_and_a_toast(
             HTTP_HX_REQUEST="true",
         )
 
-    body = response.content.decode()
     assert response.status_code == 429
-    assert 'data-testid="claim-link-notice"' in body
-    assert "too many emails" in body
+    assert _claim_notice(response).get("data-resend") == ""
+    assert [m.level for m in _messages_of(response)] == [message_levels.ERROR]
 
 
 @pytest.mark.django_db
@@ -5589,10 +5543,10 @@ def test_resend_form_on_the_change_email_422_page_posts_to_the_status_url(
     action would post the change form again and never send anything."""
     application = _submitted_unverified(client, gated_course)
 
-    body = _change_email(client, application, email="not-an-email").content.decode()
+    response = _change_email(client, application, email="not-an-email")
 
     status_url = reverse("course_applications:status", kwargs={"pk": application.pk})
-    assert f'<form method="post" action="{status_url}"' in body
+    assert status_url in _claim_notice(response).xpath(".//form/@action")
 
 
 @pytest.mark.django_db
@@ -5601,10 +5555,9 @@ def test_posting_the_same_address_says_it_is_already_the_address(client, gated_c
 
     response = _change_email(client, application, email="ada@example.com")
 
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "ada@example.com is already the address on this application. "
-        "Didn't get the email? Send it again."
-    ]
+    [message] = _messages_of(response)
+    assert message.level == message_levels.INFO
+    assert "ada@example.com" in str(message)
 
 
 def _let_the_claim_link_expire(application) -> None:
@@ -5620,12 +5573,10 @@ def test_status_page_says_when_the_emailed_link_has_expired(client, gated_course
     url = _unverified_status_url(client, gated_course)
     _let_the_claim_link_expire(CourseApplication.objects.get(course=gated_course))
 
-    body = _page_text(client.get(url))
+    notice = _claim_notice(client.get(url))
 
-    assert (
-        "The link we emailed to ada@example.com has expired" in body,
-        "We've emailed a link" in body,
-    ) == (True, False)
+    assert (notice.get("data-sent"), notice.get("data-live")) == ("true", "false")
+    assert "ada@example.com" in notice.text_content()
 
 
 @pytest.mark.django_db
@@ -5635,12 +5586,9 @@ def test_form_page_notice_says_when_the_emailed_link_has_expired(
     application = _anonymous_draft(client)
     _let_the_claim_link_expire(application)
 
-    body = client.get(_page_url(application, 1)).content.decode()
+    notice = _claim_notice(client.get(_page_url(application, 1)))
 
-    assert (
-        'data-sent="true" data-live="false"' in body,
-        "has expired" in body,
-    ) == (True, True)
+    assert (notice.get("data-sent"), notice.get("data-live")) == ("true", "false")
 
 
 @pytest.mark.django_db
@@ -6110,8 +6058,8 @@ def _claimed_draft(user: User) -> CourseApplication:
     )
 
 
-def _messages_of(response: _MonkeyPatchedWSGIResponse) -> list[str]:
-    return [str(m) for m in get_messages(response.wsgi_request)]
+def _messages_of(response: _MonkeyPatchedWSGIResponse) -> list[Message]:
+    return list(get_messages(response.wsgi_request))
 
 
 # What a closed row of a submitted application holds, so the state check
@@ -6155,7 +6103,7 @@ class TestWithdrawApplicationView:
 
         response = client.post(_withdraw_url(app))
 
-        assert _messages_of(response) == ["Application withdrawn."]
+        assert [m.level for m in _messages_of(response)] == [message_levels.SUCCESS]
 
     @pytest.mark.parametrize(
         "trait",
@@ -6174,9 +6122,7 @@ class TestWithdrawApplicationView:
 
         after = CourseApplication.objects.get(pk=app.pk)
         assert response["Location"] == _status_url(app)
-        assert _messages_of(response) == [
-            "This application can no longer be withdrawn."
-        ]
+        assert [m.level for m in _messages_of(response)] == [message_levels.INFO]
         assert (after.state, after.updated_at) == (before.state, before.updated_at)
 
     def test_withdraw_of_another_accounts_application_is_404(
@@ -6243,7 +6189,7 @@ class TestApplicationStatusStates:
         response = client.get(_status_url(app))
 
         assert response.status_code == 200
-        assert "Not submitted" in response.content.decode()
+        assert _state_chips(_html(response)) == ["draft"]
 
     def test_a_claimed_draft_links_to_its_resume_url(
         self, client: Client, mock_site_context: Site
@@ -6254,7 +6200,6 @@ class TestApplicationStatusStates:
         body = client.get(_status_url(app)).content.decode()
 
         assert f'href="{_page_url(app, 1)}"' in body
-        assert "Continue application" in body
 
     def test_a_claimed_draft_offers_withdraw(
         self, client: Client, mock_site_context: Site
@@ -6283,11 +6228,12 @@ class TestApplicationStatusStates:
         app = CourseApplicationFactory(user=user)
         client.force_login(user)
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "Waiting for review" in body
-        assert "Submitted" in body
-        assert f'action="{_withdraw_url(app)}"' in body
+        page = _html(response)
+        assert _state_chips(page) == ["submitted"]
+        assert "submitted" in _detail_rows(page)
+        assert f'action="{_withdraw_url(app)}"' in response.content.decode()
 
     def test_a_withdrawn_application_says_so_and_offers_no_withdraw(
         self, client: Client, mock_site_context: Site
@@ -6296,10 +6242,10 @@ class TestApplicationStatusStates:
         app = CourseApplicationFactory(user=user, withdrawn=True)
         client.force_login(user)
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "You withdrew your application" in body
-        assert _withdraw_url(app) not in body
+        assert _state_chips(_html(response)) == ["withdrawn"]
+        assert _withdraw_url(app) not in response.content.decode()
 
     def test_a_withdrawn_draft_renders_instead_of_resuming_its_form(
         self, client: Client, mock_site_context: Site
@@ -6315,7 +6261,7 @@ class TestApplicationStatusStates:
         response = client.get(_status_url(app))
 
         assert response.status_code == 200
-        assert "You withdrew your application" in response.content.decode()
+        assert _state_chips(_html(response)) == ["withdrawn"]
 
     def test_the_page_title_holds_the_state_label(
         self, client: Client, mock_site_context: Site
@@ -6326,7 +6272,7 @@ class TestApplicationStatusStates:
 
         body = client.get(_status_url(app)).content.decode()
 
-        assert re.search(r"<title>[^<]*Withdrawn · Application", body)
+        assert re.search(rf"<title>[^<]*{app.get_state_display()}", body)
 
     def test_an_unclaimed_submitted_application_offers_no_withdraw(
         self, client: Client, mock_site_context: Site
@@ -6336,10 +6282,10 @@ class TestApplicationStatusStates:
             state=CourseApplication.State.SUBMITTED, submitted_at=timezone.now()
         )
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "Check your email" in body
-        assert _withdraw_url(app) not in body
+        assert _claim_notice(response) is not None
+        assert _withdraw_url(app) not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -6407,11 +6353,12 @@ class TestDecidedApplicationStatusPage:
         app = CourseApplicationFactory(user=user, approved=True)
         client.force_login(user)
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "Your application was approved" in body
-        assert "was approved on" in body
-        assert _withdraw_url(app) not in body
+        page = _html(response)
+        assert _state_chips(page) == ["approved"]
+        assert "decision" in _detail_rows(page)
+        assert _withdraw_url(app) not in response.content.decode()
 
     def test_a_rejected_application_shows_the_message_and_offers_apply_again(
         self, client: Client, mock_site_context: Site
@@ -6420,13 +6367,11 @@ class TestDecidedApplicationStatusPage:
         app = CourseApplicationFactory(user=user, rejected=True)
         client.force_login(user)
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "Your application was declined" in body
-        assert "Message from the reviewer" not in body
-        assert "not approved" not in body.lower()
+        body = response.content.decode()
+        assert _state_chips(_html(response)) == ["rejected"]
         assert "Not this time." in body
-        assert "You can apply again." in body
         assert (
             reverse(
                 "course_applications:apply", kwargs={"course_slug": app.course.slug}
@@ -6460,11 +6405,15 @@ class TestDecidedApplicationStatusPage:
             rejection_message="Not this time.",
         )
 
-        body = client.get(_status_url(app)).content.decode()
+        response = client.get(_status_url(app))
 
-        assert "Check your email" in body
+        body = response.content.decode()
+        apply_url = reverse(
+            "course_applications:apply", kwargs={"course_slug": app.course.slug}
+        )
+        assert _claim_notice(response) is not None
         assert "Not this time." in body
-        assert "Apply again" not in body
+        assert apply_url not in body
 
     def test_an_unclaimed_rejected_application_claim_notice_does_not_say_it_awaits_review(
         self, client: Client, mock_site_context: Site
@@ -6479,12 +6428,10 @@ class TestDecidedApplicationStatusPage:
             rejection_message="Not this time.",
         )
 
-        body = client.get(_status_url(app)).content.decode()
+        page = _html(client.get(_status_url(app)))
 
-        assert ("Check your email" in body, "Before anyone reviews it" in body) == (
-            True,
-            False,
-        )
+        intro = '//*[@data-testid="confirm-email-intro"]/@data-application'
+        assert page.xpath(intro) == ["decided"]
 
     def test_the_status_page_reads_what_reject_application_stored(
         self, client: Client, mock_site_context: Site

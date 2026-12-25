@@ -47,6 +47,13 @@ def _unclaimed_applicants(users: Sequence[User]) -> tuple[type[Model], int]:
 USER_ERASURE_UNLINKED_RECORDS.append(_unclaimed_applicants)
 
 
+# How the applicant delete confirmation lists an applicant it cannot erase.
+CLAIMED_APPLICANT_PROTECTED = (
+    "{applicant} (claimed): the records belong to a user account;"
+    " a superuser can force delete that user to erase them"
+)
+
+
 class EmailVerifiedFilter(admin.SimpleListFilter):
     """Applications whose address somebody has proven they own, or not yet."""
 
@@ -290,8 +297,7 @@ class AnonymousApplicantAdmin(SiteAwareModelAdmin):
         # page lists the application the erasure takes along.
         perms_needed.discard(str(CourseApplication._meta.verbose_name))
         claimed = [
-            f"{applicant} (claimed): the records belong to a user account;"
-            " a superuser can force delete that user to erase them"
+            CLAIMED_APPLICANT_PROTECTED.format(applicant=applicant)
             for applicant in applicants
             if applicant.claimed_at is not None
         ]

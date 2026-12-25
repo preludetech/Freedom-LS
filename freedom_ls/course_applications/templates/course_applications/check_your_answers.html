@@ -14,7 +14,7 @@
                 <p class="text-muted">Application for {{ course.title }}</p>
                 <h1>Check your answers</h1>
                 {% if can_submit %}
-                    <p class="text-muted">
+                    <p class="text-muted" data-testid="check-intro">
                         Nothing is sent until you press Submit application. You can change any section from here.
                     </p>
                 {% endif %}
@@ -69,7 +69,7 @@
                                     {% elif row.answer %}
                                         {% for option in row.selected_options %}{{ option.text }}{% if not forloop.last %} · {% endif %}{% endfor %}
                                     {% else %}
-                                        <span class="text-muted">Not answered</span>
+                                        <span class="text-muted" data-testid="answer-missing">Not answered</span>
                                     {% endif %}
                                 </dd>
                             </div>
@@ -86,11 +86,17 @@
             {% else %}
                 <c-callout tone="info">
                     {% if application.state == application.State.WITHDRAWN %}
+                        <span data-testid="read-only-notice" data-notice="withdrawn">
                         You withdrew this application, so it can no longer be changed.
+                        </span>
                     {% elif application.state == application.State.SUBMITTED %}
+                        <span data-testid="read-only-notice" data-notice="submitted">
                         This application has been submitted and is waiting for review.
+                        </span>
                     {% else %}
+                        <span data-testid="read-only-notice" data-notice="decided">
                         A decision has been made on this application, so it can no longer be changed.
+                        </span>
                     {% endif %}
                 </c-callout>
                 <c-button href="{% url 'course_applications:status' pk=application.pk %}">

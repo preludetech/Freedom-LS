@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import cast
 
 import pytest
@@ -64,7 +65,7 @@ def test_erasing_a_claimed_applicant_is_refused(mock_site_context):
     unverified.applicant.claimed_at = timezone.now()
     unverified.applicant.save()
 
-    with pytest.raises(ValueError, match="claimed"):
+    with pytest.raises(ValueError, match=re.escape(str(unverified.applicant))):
         erase_anonymous_applicant(unverified.applicant)
 
     assert CourseApplication.objects.filter(pk=unverified.application.pk).exists()

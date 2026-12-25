@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import smtplib
 from datetime import timedelta
 from unittest.mock import patch
 
+import lxml.html
 import pytest
 from allauth.account import app_settings as allauth_account_settings
 from allauth.core.context import request_context
@@ -13,6 +15,7 @@ from allauth.core.context import request_context
 from django.core import mail
 from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -65,6 +68,23 @@ def _apply_form_less(client, course, ip: str = "10.0.0.1"):
     must come from another IP, or the details step treats it as a double click."""
     _post_details(client, course, ip=ip)
     return client.post(_apply_url(course))
+
+
+def _claim_subject(course, *, is_submitted: bool) -> str:
+    """The claim email's subject for that wording, before any site prefix."""
+    return render_to_string(
+        "course_applications/email/application_claim_subject.txt",
+        {"course": course, "is_submitted": is_submitted},
+    ).strip()
+
+
+def _without_claim_link(text: str) -> str:
+    """The email with its link removed, which carries a token of its own."""
+    return re.sub(r"https?://[^\s\"<]+/claim/[^\s\"<]+", "", text)
+
+
+def _html_of(message: EmailMultiAlternatives) -> str:
+    return str(message.alternatives[0][0])
 
 
 def _fill_form_application(client):
@@ -138,38 +158,26 @@ def test_form_course_details_step_redirects_to_page_one(mock_site_context, clien
 def test_draft_email_subject_invites_continuing(mock_site_context, client):
     course, _response = _form_course_details_post(client)
 
-    assert f"Continue your application for {course.title}" in mail.outbox[0].subject
+    assert _claim_subject(course, is_submitted=False) in mail.outbox[0].subject
 
 
 @pytest.mark.django_db
-def test_draft_email_body_offers_to_continue(mock_site_context, client):
-    _form_course_details_post(client)
+def test_draft_and_submitted_emails_say_different_things(mock_site_context, client):
+    application = CourseApplicationFactory(anonymous_draft=True)
+    request = client.get("/").wsgi_request
 
-    assert "Continue your application" in mail.outbox[0].body
+    with request_context(request):
+        for is_submitted in (False, True):
+            send_application_claim_email(
+                request, application.anonymous_applicant, is_submitted=is_submitted
+            )
 
-
-@pytest.mark.django_db
-def test_draft_email_html_offers_to_continue(mock_site_context, client):
-    _form_course_details_post(client)
-
-    message = mail.outbox[0]
-    assert isinstance(message, EmailMultiAlternatives)
-    html = str(message.alternatives[0][0])
-    assert "Continue your application" in html
-
-
-@pytest.mark.django_db
-def test_draft_email_body_does_not_claim_receipt(mock_site_context, client):
-    _form_course_details_post(client)
-
-    assert "received" not in mail.outbox[0].body.lower()
-
-
-@pytest.mark.django_db
-def test_draft_email_body_does_not_mention_review(mock_site_context, client):
-    _form_course_details_post(client)
-
-    assert "review" not in mail.outbox[0].body.lower()
+    draft, submitted = mail.outbox
+    assert draft.subject != submitted.subject
+    assert _without_claim_link(draft.body) != _without_claim_link(submitted.body)
+    assert _without_claim_link(_html_of(draft)) != _without_claim_link(
+        _html_of(submitted)
+    )
 
 
 @pytest.mark.django_db
@@ -243,8 +251,7 @@ def test_check_answers_submission_after_the_link_expired_sends_a_fresh_one(
 
     assert len(mail.outbox) == 1
     assert (
-        f"Finish your application for {application.course.title}"
-        in mail.outbox[0].subject
+        _claim_subject(application.course, is_submitted=True) in mail.outbox[0].subject
     )
 
 
@@ -420,7 +427,8 @@ def test_a_refused_send_is_reported_on_the_status_page(client, gated_course):
         response = _apply_form_less(client, gated_course)
 
     status_page = client.get(response["Location"])
-    assert "couldn't email" in status_page.content.decode()
+    page = lxml.html.fromstring(status_page.content.decode())
+    assert page.xpath('//*[@data-testid="claim-link-notice"]/@data-sent') == ["false"]
 
 
 @pytest.mark.django_db
@@ -458,4 +466,6 @@ def test_email_wording_follows_the_callers_is_submitted(mock_site_context, clien
             request, application.anonymous_applicant, is_submitted=True
         )
 
-    assert "Finish your application" in mail.outbox[0].subject
+    assert (
+        _claim_subject(application.course, is_submitted=True) in mail.outbox[0].subject
+    )

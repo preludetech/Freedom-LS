@@ -99,9 +99,7 @@ def test_a_key_without_the_scope_is_403_naming_the_scope(
     )
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "This API key does not have the course_applications API scope."
-    )
+    assert ApiScope.COURSE_APPLICATIONS in response.json()["detail"]
 
 
 @pytest.mark.parametrize("endpoint_url", ENDPOINT_URLS)

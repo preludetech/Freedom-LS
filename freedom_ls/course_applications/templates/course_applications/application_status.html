@@ -64,7 +64,7 @@ not yet proven.
                 <h2 id="application-details-title" class="text-base font-semibold">Details</h2>
             </div>
             <c-panel-definition-list layout="inline" class="px-4 py-4 sm:px-6">
-                <c-panel-definition-row label="Course">
+                <c-panel-definition-row label="Course" data-testid="application-row" data-row="course">
                     {% comment %}A record's name outside a sentence is a control: no prose underline.{% endcomment %}
                     {% page_link 'course_detail' course_slug=application.course.slug as page_url %}
                     {% if page_url %}
@@ -74,39 +74,39 @@ not yet proven.
                         {{ application.course.title }}
                     {% endif %}
                 </c-panel-definition-row>
-                <c-panel-definition-row label="Status">
+                <c-panel-definition-row label="Status" data-testid="application-row" data-row="status">
                     {% include "course_applications/partials/application_state_badge.html" %}
                 </c-panel-definition-row>
                 {% if application.state == application.State.REJECTED %}
-                    <c-panel-definition-row label="Reason">
+                    <c-panel-definition-row label="Reason" data-testid="application-row" data-row="reason">
                         {{ application.rejection_message|linebreaksbr }}
                     </c-panel-definition-row>
                 {% endif %}
-                <c-panel-definition-row label="Started">
+                <c-panel-definition-row label="Started" data-testid="application-row" data-row="started">
                     <c-date :value="application.created_at" />
                 </c-panel-definition-row>
                 {% if total_question_count %}
-                    <c-panel-definition-row label="Progress">
+                    <c-panel-definition-row label="Progress" data-testid="application-row" data-row="progress">
                         {{ answered_count }} of {{ total_question_count }} question{{ total_question_count|pluralize }} answered
                     </c-panel-definition-row>
                 {% endif %}
                 {% if application.submitted_at %}
-                    <c-panel-definition-row label="Submitted">
+                    <c-panel-definition-row label="Submitted" data-testid="application-row" data-row="submitted">
                         <c-date :value="application.submitted_at" />
                     </c-panel-definition-row>
                 {% endif %}
                 {% if application.decided_at %}
-                    <c-panel-definition-row label="Decision">
+                    <c-panel-definition-row label="Decision" data-testid="application-row" data-row="decision">
                         <c-date :value="application.decided_at" />
                     </c-panel-definition-row>
                 {% endif %}
                 {% if application.withdrawn_at %}
-                    <c-panel-definition-row label="Withdrawn">
+                    <c-panel-definition-row label="Withdrawn" data-testid="application-row" data-row="withdrawn">
                         <c-date :value="application.withdrawn_at" />
                     </c-panel-definition-row>
                 {% endif %}
                 {% if application.is_email_verified %}
-                    <c-panel-definition-row label="Next step">
+                    <c-panel-definition-row label="Next step" data-testid="application-row" data-row="next-step">
                         {% if application.state == application.State.DRAFT %}Finish and submit your application.{% elif application.state == application.State.SUBMITTED %}Nothing. We will review your application.{% elif application.state == application.State.APPROVED %}Nothing. Your application was approved.{% elif current_application_url %}You have a newer application for this course.{% else %}You can apply again.{% endif %}
                     </c-panel-definition-row>
                 {% endif %}
@@ -172,6 +172,7 @@ not yet proven.
         {% page_link 'dashboard' as page_url %}
         {% if page_url %}
             <c-back-link href="{{ page_url }}"
+                         data-testid="application-back"
                          x-data="historyBackLink"
                          x-on:click="goBack">Back</c-back-link>
         {% endif %}
@@ -185,11 +186,15 @@ not yet proven.
                 <h1>Check your email</h1>
                 <p>
                     {% if application.is_open %}
+                        <span data-testid="confirm-email-intro" data-application="open">
                         Your application for <strong>{{ application.course.title }}</strong> is in.
                         Before anyone reviews it, confirm your email address.
+                        </span>
                     {% else %}
+                        <span data-testid="confirm-email-intro" data-application="decided">
                         Your application for <strong>{{ application.course.title }}</strong> has been decided.
                         Confirm your email address to keep it on your account.
+                        </span>
                     {% endif %}
                 </p>
                 {% include "course_applications/partials/claim_link_notice.html" with notice_next_url=status_url %}

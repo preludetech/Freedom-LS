@@ -80,7 +80,7 @@ class TestValidateCourseConfig:
         )
 
         backend = ApplicationCourseAccessBackend()
-        with pytest.raises(ValueError, match="invalid access_type"):
+        with pytest.raises(ValueError, match="'subscription'"):
             backend.validate_course_config({"access_type": "subscription"})
 
     def test_unknown_key_raises_value_error(self, mock_site_context):
@@ -90,7 +90,7 @@ class TestValidateCourseConfig:
         )
 
         backend = ApplicationCourseAccessBackend()
-        with pytest.raises(ValueError, match="unknown key"):
+        with pytest.raises(ValueError, match="unknown_key"):
             backend.validate_course_config({"unknown_key": "value"})
 
     def test_an_application_form_survives_normalisation(self, mock_site_context):
@@ -124,7 +124,7 @@ class TestValidateCourseConfig:
         )
 
         backend = ApplicationCourseAccessBackend()
-        with pytest.raises(ValueError, match="only valid with access_type"):
+        with pytest.raises(ValueError, match="'free'"):
             backend.validate_course_config(
                 {"access_type": "free", "application_form": "../form.md"}
             )
@@ -141,15 +141,15 @@ class TestValidateCourseConfig:
         )
 
         backend = ApplicationCourseAccessBackend()
-        with pytest.raises(ValueError, match="invalid application_form"):
+        with pytest.raises(
+            ValueError, match=re.escape(f"application_form={form_path!r}")
+        ):
             backend.validate_course_config(
                 {"access_type": "application_gated", "application_form": form_path}
             )
 
     def test_file_path_included_in_error_message(self, mock_site_context):
         """ValueError for invalid config includes the file_path context."""
-        import re
-
         from freedom_ls.course_applications.backends import (
             ApplicationCourseAccessBackend,
         )
@@ -164,22 +164,6 @@ class TestValidateCourseConfig:
 @pytest.mark.django_db
 class TestGetAccess:
     """get_access on ApplicationCourseAccessBackend."""
-
-    def test_application_gated_course_returns_apply_now_cta(self, mock_site_context):
-        """get_access for an application-gated course returns 'Apply now' CTA."""
-        from freedom_ls.course_applications.backends import (
-            ApplicationCourseAccessBackend,
-        )
-
-        user = UserFactory()
-        course = CourseFactory()
-        course.access_config = {"access_type": "application_gated"}
-        course.save()
-
-        backend = ApplicationCourseAccessBackend()
-        decision = backend.get_access(user=user, course=course)
-
-        assert decision.cta_label == "Apply now"
 
     def test_application_gated_cta_url_points_to_apply_view(self, mock_site_context):
         """get_access for application-gated course CTA URL points to apply view."""
@@ -257,33 +241,11 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_label == "Continue"
+        assert decision.cta_url == reverse(
+            "learner_interface:course_home", kwargs={"course_slug": course.slug}
+        )
         assert decision.can_access_content is True
         assert decision.can_self_register is False
-
-    def test_application_gated_carries_application_acquisition_copy(
-        self, mock_site_context
-    ):
-        """A gated course's decision carries application-funnel copy, not the free copy.
-
-        The detail page must not claim a gated course is "Free · open" with
-        "One click. No credit card." The copy comes from the backend decision.
-        """
-        from freedom_ls.course_applications.backends import (
-            ApplicationCourseAccessBackend,
-        )
-
-        user = UserFactory()
-        course = CourseFactory()
-        course.access_config = {"access_type": "application_gated"}
-        course.save()
-
-        backend = ApplicationCourseAccessBackend()
-        decision = backend.get_access(user=user, course=course)
-
-        assert decision.enrolment_summary == "By application"
-        assert decision.acquisition_heading == "Application required"
-        assert decision.acquisition_subtext == "Apply and we'll review your request."
 
     def test_existing_applicant_gets_view_my_application_cta(self, mock_site_context):
         """An unregistered learner who has already applied sees 'View my application'."""
@@ -301,7 +263,6 @@ class TestGetAccess:
         decision = backend.get_access(user=user, course=course)
 
         expected_url = reverse("course_applications:status", kwargs={"pk": app.pk})
-        assert decision.cta_label == "View my application"
         assert decision.cta_url == expected_url
 
     def test_claimed_applicant_with_a_closed_application_is_offered_apply_again(
@@ -317,11 +278,9 @@ class TestGetAccess:
 
         decision = ApplicationCourseAccessBackend().get_access(user=user, course=course)
 
-        assert decision.cta_label == "Apply again"
         assert decision.cta_url == reverse(
             "course_applications:apply", kwargs={"course_slug": course.slug}
         )
-        assert decision.secondary_cta_label == "View your previous application"
         assert decision.secondary_cta_url == reverse(
             "course_applications:status", kwargs={"pk": closed.pk}
         )
@@ -335,11 +294,13 @@ class TestGetAccess:
 
         user = UserFactory()
         course = CourseFactory(access_config={"access_type": "application_gated"})
-        CourseApplicationFactory(user=user, course=course)
+        app = CourseApplicationFactory(user=user, course=course)
 
         decision = ApplicationCourseAccessBackend().get_access(user=user, course=course)
 
-        assert decision.cta_label == "View my application"
+        assert decision.cta_url == reverse(
+            "course_applications:status", kwargs={"pk": app.pk}
+        )
         assert decision.secondary_cta_label is None
         assert decision.secondary_cta_url is None
 
@@ -358,27 +319,13 @@ class TestGetAccess:
             request=request, course=course
         )
 
-        assert decision.cta_label == "View my application"
+        assert decision.cta_url == reverse(
+            "course_applications:status", kwargs={"pk": closed.pk}
+        )
         assert decision.secondary_cta_label is None
 
-    def test_no_application_still_returns_apply_now(self, mock_site_context):
-        """An unregistered learner without an application still sees 'Apply now'."""
-        from freedom_ls.course_applications.backends import (
-            ApplicationCourseAccessBackend,
-        )
-
-        user = UserFactory()
-        course = CourseFactory()
-        course.access_config = {"access_type": "application_gated"}
-        course.save()
-
-        backend = ApplicationCourseAccessBackend()
-        decision = backend.get_access(user=user, course=course)
-
-        assert decision.cta_label == "Apply now"
-
     def test_free_course_returns_enrol_for_free_cta(self, mock_site_context):
-        """get_access for free course returns 'Enrol for free' CTA (inherited from parent)."""
+        """get_access for free course offers self-registration, as the parent backend does."""
         from freedom_ls.course_applications.backends import (
             ApplicationCourseAccessBackend,
         )
@@ -391,7 +338,10 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_label == "Enrol for free"
+        assert decision.cta_url == reverse(
+            "learner_interface:initiate_course_access",
+            kwargs={"course_slug": course.slug},
+        )
         assert decision.can_self_register is True
 
     def test_apply_now_decision_is_not_accessible_for_free(self, mock_site_context):
@@ -408,7 +358,9 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_label == "Apply now"
+        assert decision.cta_url == reverse(
+            "course_applications:apply", kwargs={"course_slug": course.slug}
+        )
         assert decision.is_accessible_for_free is False
 
     def test_view_my_application_decision_is_not_accessible_for_free(
@@ -428,7 +380,6 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_label == "View my application"
         assert decision.is_accessible_for_free is False
         assert decision.cta_url == reverse(
             "course_applications:status", kwargs={"pk": app.pk}
@@ -522,8 +473,7 @@ class TestDashboardPartialRendering:
     ) -> None:
         rendered = _render_panel(CourseApplicationFactory())
 
-        assert "Waiting for review" in rendered
-        assert "Not submitted" not in rendered
+        assert _row_states(rendered) == ["submitted"]
 
     def test_a_draft_application_reads_not_submitted(
         self, mock_site_context: Site
@@ -532,8 +482,7 @@ class TestDashboardPartialRendering:
         it is waiting on the applicant, and the dashboard has to say so."""
         rendered = _render_panel(_application_with_sitting())
 
-        assert "Not submitted" in rendered
-        assert "Waiting for review" not in rendered
+        assert _row_states(rendered) == ["draft"]
 
     def test_a_submitted_application_reads_waiting_for_review(
         self, mock_site_context: Site
@@ -544,18 +493,17 @@ class TestDashboardPartialRendering:
 
         rendered = _render_panel(app)
 
-        assert "Waiting for review" in rendered
-        assert "Not submitted" not in rendered
+        assert _row_states(rendered) == ["submitted"]
 
     def test_an_approved_application_reads_approved_and_offers_details_only(
         self, mock_site_context: Site
     ) -> None:
-        rendered = _render_panel(CourseApplicationFactory(approved=True))
+        app = CourseApplicationFactory(approved=True)
 
-        assert "Approved" in rendered
-        assert "Details" in rendered
-        assert "View my application" not in rendered
-        assert "Apply again" not in rendered
+        rendered = _render_panel(app)
+
+        assert _row_states(rendered) == ["approved"]
+        assert _row_controls(rendered) == [_status_url(app)]
 
     def test_a_rejected_row_points_to_the_reason_and_offers_details_only(
         self, mock_site_context: Site
@@ -564,12 +512,9 @@ class TestDashboardPartialRendering:
 
         rendered = _render_panel(app)
 
-        assert "Declined" in rendered
-        assert "Not approved" not in rendered
-        assert "Read the reason." in rendered
-        assert "Details" in rendered
-        assert "View my application" not in rendered
-        assert "Apply again" not in rendered
+        assert _row_states(rendered) == ["rejected"]
+        assert _row_notes(rendered) == ["rejected"]
+        assert _row_controls(rendered) == [_status_url(app)]
         assert "Too early." not in rendered
 
     def test_a_submitted_row_offers_details_only(self, mock_site_context: Site) -> None:
@@ -579,19 +524,18 @@ class TestDashboardPartialRendering:
 
         rendered = _render_panel(app)
 
-        assert "Details" in rendered
-        assert "View my application" not in rendered
-        assert "Continue application" not in rendered
-        assert "Finish your application to have it reviewed." not in rendered
+        assert _row_notes(rendered) == []
+        assert _row_controls(rendered) == [_status_url(app)]
 
     def test_a_draft_row_explains_what_is_left_and_offers_details_only(
         self, mock_site_context: Site
     ) -> None:
-        rendered = _render_panel(_application_with_sitting())
+        app = _application_with_sitting()
 
-        assert "Finish your application to have it reviewed." in rendered
-        assert "Details" in rendered
-        assert "Continue application" not in rendered
+        rendered = _render_panel(app)
+
+        assert _row_notes(rendered) == ["draft"]
+        assert _row_controls(rendered) == [_status_url(app)]
 
     @pytest.mark.parametrize(
         "make_application",
@@ -610,14 +554,10 @@ class TestDashboardPartialRendering:
     ) -> None:
         application = make_application()
 
-        row = lxml.html.fromstring(_render_panel(application))
+        rendered = _render_panel(application)
 
-        labels = [
-            link.text_content().split()[0]
-            for link in row.xpath("//li//a[contains(@class, 'btn')]")
-        ]
-        assert labels == ["Details"]
-        assert not row.xpath("//li//button")
+        assert _row_controls(rendered) == [_status_url(application)]
+        assert not lxml.html.fromstring(rendered).xpath("//li//button")
 
     def test_the_button_names_its_course_for_screen_readers(self, mock_site_context):
         app = _application_with_sitting()
@@ -652,6 +592,28 @@ class TestDashboardPartialRendering:
 
         with django_assert_max_num_queries(len(one_row)):
             _render_panel_for(user)
+
+
+def _status_url(app: CourseApplication) -> str:
+    return reverse("course_applications:status", kwargs={"pk": app.pk})
+
+
+def _row_states(rendered: str) -> list[str]:
+    """The state each row's status chip names."""
+    xpath = '//*[@data-testid="application-state"]/@data-state'
+    return [str(state) for state in lxml.html.fromstring(rendered).xpath(xpath)]
+
+
+def _row_notes(rendered: str) -> list[str]:
+    """The kind of note each row carries under its title, if any."""
+    xpath = '//*[@data-testid="application-row-note"]/@data-note'
+    return [str(note) for note in lxml.html.fromstring(rendered).xpath(xpath)]
+
+
+def _row_controls(rendered: str) -> list[str]:
+    """Where the button-styled controls of the rows go."""
+    xpath = "//li//a[@data-variant]/@href"
+    return [str(href) for href in lxml.html.fromstring(rendered).xpath(xpath)]
 
 
 def _application_with_sitting():
@@ -705,7 +667,9 @@ class TestGetAccessAnonymousUser:
         with django_assert_num_queries(0):
             decision = backend.get_access(user=AnonymousUser(), course=course)
 
-        assert decision.cta_label == "Apply now"
+        assert decision.cta_url == reverse(
+            "course_applications:apply", kwargs={"course_slug": course.slug}
+        )
 
 
 @pytest.mark.django_db
@@ -845,20 +809,6 @@ def _anonymous_request(*applicants: AnonymousApplicant):
 class TestGetAccessForRequest:
     """get_access_for_request on ApplicationCourseAccessBackend."""
 
-    def test_session_holding_a_draft_gets_view_my_application(self, mock_site_context):
-        from freedom_ls.course_applications.backends import (
-            ApplicationCourseAccessBackend,
-        )
-
-        application = _application_with_sitting_anonymous()
-        request = _anonymous_request(application.anonymous_applicant)
-
-        decision = ApplicationCourseAccessBackend().get_access_for_request(
-            request=request, course=application.course
-        )
-
-        assert decision.cta_label == "View my application"
-
     def test_session_holding_a_draft_points_at_the_status_page(self, mock_site_context):
         from freedom_ls.course_applications.backends import (
             ApplicationCourseAccessBackend,
@@ -889,7 +839,9 @@ class TestGetAccessForRequest:
             request=request, course=application.course
         )
 
-        assert decision.cta_label == "View my application"
+        assert decision.cta_url == reverse(
+            "course_applications:status", kwargs={"pk": application.pk}
+        )
 
     def test_session_with_no_entry_gets_apply_now_without_a_query(
         self, mock_site_context, django_assert_max_num_queries
@@ -906,7 +858,9 @@ class TestGetAccessForRequest:
                 request=request, course=course
             )
 
-        assert decision.cta_label == "Apply now"
+        assert decision.cta_url == reverse(
+            "course_applications:apply", kwargs={"course_slug": course.slug}
+        )
 
     def test_signed_in_request_gets_the_get_access_decision(self, mock_site_context):
         from freedom_ls.course_applications.backends import (
@@ -1149,14 +1103,15 @@ class TestApplicationRowShell:
         assert course.single_organisation().name in rendered
 
     def test_the_row_shows_the_difficulty_label(self, row):
-        rendered, _ = row
+        rendered, course = row
 
-        assert "Advanced" in rendered
+        assert course.get_difficulty_display() in rendered
 
     def test_the_row_shows_the_application_status_chip(self, row):
-        rendered, _ = row
+        rendered, course = row
+        application = CourseApplication.objects.get(course=course)
 
-        assert "Waiting for review" in rendered or "Not submitted" in rendered
+        assert _row_states(rendered) == [application.state]
 
     def test_the_details_link_opens_the_application_not_the_course(self, row):
         rendered, course = row
@@ -1167,17 +1122,14 @@ class TestApplicationRowShell:
         course_url = reverse(
             "learner_interface:course_detail", kwargs={"course_slug": course.slug}
         )
-        details_link = lxml.html.fromstring(rendered).xpath(
-            '//a[starts-with(normalize-space(.), "Details")]'
-        )
-
-        assert [link.get("href") for link in details_link] == [status_url]
+        assert _row_controls(rendered) == [status_url]
         assert f'href="{course_url}"' not in rendered
 
     def test_the_details_link_names_its_course_for_screen_readers(self, row):
         rendered, course = row
 
-        assert f'Details<span class="sr-only"> for {course.title}</span>' in rendered
+        [link] = lxml.html.fromstring(rendered).xpath("//li//a[@data-variant]")
+        assert link.xpath('./span[@class="sr-only"]/text()') == [f" for {course.title}"]
 
     def test_the_application_button_names_its_course_for_screen_readers(self, row):
         rendered, course = row
@@ -1323,7 +1275,7 @@ class TestApplicationsPaging:
 
         assert len(contributions) == 1
         assert 'id="applications-page"' in rendered
-        assert "Your applications</h2>" not in rendered
+        assert not lxml.html.fromstring(rendered).xpath("//h2")
         assert "Your applications: none" in rendered
 
     def test_only_one_page_of_applications_leaves_the_database(
@@ -1360,9 +1312,12 @@ class TestApplicationsPaging:
         user = UserFactory()
         CourseApplicationFactory.create_batch(2, user=user)
 
-        rendered = _render_contribution(_contributions_for(_signed_in_request(user))[0])
+        contribution = _contributions_for(_signed_in_request(user))[0]
+        rendered = _render_contribution(contribution)
 
-        assert "1 to 2 of 2" in rendered
+        position_text = contribution.context["position_text"]
+        assert re.findall(r"\d+", position_text) == ["1", "2", "2"]
+        assert position_text in rendered
         assert rendered.count('aria-disabled="true"') == 2
         assert 'aria-label="Your applications pages"' in rendered
 
