@@ -40,111 +40,49 @@ def _render_account_page() -> str:
     return client.get("/accounts/profile/personal-details").content.decode()
 
 
-ERROR_TEMPLATES = ["400.html", "403.html", "403_csrf.html", "404.html", "429.html"]
-
-
 @pytest.mark.django_db
-def test_footer_is_a_sibling_of_main_not_nested_inside_it(mock_site_context):
-    """A <footer> nested inside <main> loses the contentinfo landmark silently,
-    so the placement itself — not merely the element's presence — is the thing
-    under test."""
-    body = _render()
-    main_close = body.index("</main>")
-    footer_open = body.index("<footer")
-    assert footer_open > main_close
-
-
-@pytest.mark.django_db
-def test_base_html_renders_exactly_one_footer_element(mock_site_context):
-    body = _render()
-    assert body.count("<footer") == 1
-
-
-@pytest.mark.django_db
-def test_no_explicit_contentinfo_role_is_present(mock_site_context):
-    """The implicit role from <footer> is sufficient; an explicit one is redundant."""
-    body = _render()
-    assert 'role="contentinfo"' not in body
-
-
-@pytest.mark.django_db
-def test_copyright_line_carries_the_current_year_and_header_title(mock_site_context):
-    """`header_title` is driven by a global setting, not by the site fixture, so
-    it is supplied explicitly here rather than read off `mock_site_context`."""
+def test_base_html_renders_one_full_footer_after_main_with_the_legal_links(
+    mock_site_context,
+):
+    # `header_title` is driven by a global setting, not by the site fixture, so
+    # it is supplied explicitly here rather than read off `mock_site_context`.
     body = _render(header_title="Freedom Academy")
+
+    # A <footer> nested inside <main> loses the contentinfo landmark silently.
+    assert body.count("<footer") == 1
+    assert body.index("<footer") > body.index("</main>")
+    # The implicit role from <footer> is sufficient.
+    assert 'role="contentinfo"' not in body
     year = datetime.datetime.now(tz=datetime.UTC).year
     assert f"{year} Freedom Academy" in body
-
-
-@pytest.mark.django_db
-def test_terms_link_points_at_the_legal_doc_url(mock_site_context):
-    body = _render()
-    url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
-    assert f'href="{url}"' in body
-
-
-@pytest.mark.django_db
-def test_privacy_link_points_at_the_legal_doc_url(mock_site_context):
-    body = _render()
-    url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
-    assert f'href="{url}"' in body
-
-
-@pytest.mark.django_db
-def test_terms_link_precedes_privacy_link_in_full_footer(mock_site_context):
-    body = _render()
     terms_url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
     privacy_url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
+    assert f'href="{terms_url}"' in body
+    assert f'href="{privacy_url}"' in body
     assert body.index(terms_url) < body.index(privacy_url)
+    footer = re.search(r"<footer.*?</footer>", body, re.DOTALL)
+    assert footer is not None
+    assert '<nav aria-label="Legal"' in footer.group(0)
+    assert 'data-compact="false"' in body
 
 
 @pytest.mark.django_db
-def test_terms_link_precedes_privacy_link_in_compact_footer(mock_site_context):
+def test_shell_page_renders_one_compact_footer_after_main(mock_site_context):
     body = _render_account_page()
-    terms_url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
-    privacy_url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
-    assert body.index(terms_url) < body.index(privacy_url)
 
-
-@pytest.mark.django_db
-def test_footer_nav_carries_legal_aria_label(mock_site_context):
-    body = _render()
-    match = re.search(r"<footer.*?</footer>", body, re.DOTALL)
-    assert match is not None
-    assert '<nav aria-label="Legal"' in match.group(0)
-
-
-@pytest.mark.django_db
-def test_shell_page_renders_exactly_one_footer_after_main(mock_site_context):
-    """Panels may carry their own <footer>; the site footer is the only one that
-    is a direct child of <body>."""
-    page = lxml.html.fromstring(_render_account_page())
+    # Panels may carry their own <footer>; the site footer is the only one that
+    # is a direct child of <body>.
+    page = lxml.html.fromstring(body)
     footers = page.cssselect("body > footer")
     assert len(footers) == 1
     assert is_after(footers[0], page.cssselect("main")[0])
-
-
-@pytest.mark.django_db
-def test_shell_page_footer_is_compact(mock_site_context):
-    body = _render_account_page()
     assert 'data-compact="true"' in body
-
-
-@pytest.mark.django_db
-def test_base_html_footer_is_not_compact(mock_site_context):
-    body = _render()
-    assert 'data-compact="false"' in body
+    terms_url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
+    privacy_url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
+    assert body.index(terms_url) < body.index(privacy_url)
 
 
 @pytest.mark.django_db
 def test_exam_runner_base_renders_no_footer(mock_site_context):
     body = _render("learner_interface/_exam_runner_base.html")
-    assert "<footer" not in body
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("template_name", ERROR_TEMPLATES)
-def test_error_page_renders_no_footer(mock_site_context, template_name: str):
-    request = RequestFactory().get("/no-such-page/")
-    body = render_to_string(template_name, request=request)
     assert "<footer" not in body

@@ -26,12 +26,17 @@ def _element_with_attribute(html: str, attribute: str) -> str:
 class TestDropdownMenuComponent:
     """Rendering behaviour of <c-dropdown-menu />."""
 
-    def test_panel_exposes_a_menu_role(self) -> None:
-        """The menu items need an owning container with role="menu"."""
+    def test_the_default_menu_is_named_menu_and_shown_by_x_show(self) -> None:
         result = _render(
             "<c-dropdown-menu><c-button dropdown='true'>Item</c-button></c-dropdown-menu>"
         )
+
+        # The menu items need an owning container with role="menu".
         assert 'role="menu"' in result
+        assert 'aria-label="Menu"' in result
+        panel = _element_with_attribute(result, 'x-ref="menuPanel"')
+        assert "popover" not in panel
+        assert 'x-show="open"' in panel
 
     def test_menu_takes_its_accessible_name_from_the_trigger_label(self) -> None:
         result = _render(
@@ -41,12 +46,6 @@ class TestDropdownMenuComponent:
         )
         menu = _element_with_attribute(result, 'role="menu"')
         assert 'aria-label="Switch organisation"' in menu
-
-    def test_trigger_label_defaults_to_menu(self) -> None:
-        result = _render(
-            "<c-dropdown-menu><c-button dropdown='true'>Item</c-button></c-dropdown-menu>"
-        )
-        assert 'aria-label="Menu"' in result
 
     def test_trigger_has_no_aria_label_when_aria_label_is_empty(self) -> None:
         result = _render(
@@ -71,29 +70,21 @@ class TestDropdownMenuComponent:
 class TestDropdownMenuTopLayer:
     """top_layer="true" swaps the panel's x-show for a manual popover."""
 
-    MARKUP = (
-        "<c-dropdown-menu{attrs}><c-button dropdown='true'>Item</c-button>"
-        "</c-dropdown-menu>"
-    )
-
     def test_top_layer_panel_is_a_manual_popover_driven_by_script(self) -> None:
-        result = _render(self.MARKUP.format(attrs=' top_layer="true"'))
+        result = _render(
+            '<c-dropdown-menu top_layer="true">'
+            "<c-button dropdown='true'>Item</c-button>"
+            "</c-dropdown-menu>"
+        )
 
         panel = _element_with_attribute(result, 'x-ref="menuPanel"')
         assert 'popover="manual"' in panel
         for absent in ("x-show", "x-cloak", "x-transition:", 'style="display: none"'):
             assert absent not in panel
 
-    def test_default_panel_is_not_a_popover_and_keeps_x_show(self) -> None:
-        result = _render(self.MARKUP.format(attrs=""))
-
-        panel = _element_with_attribute(result, 'x-ref="menuPanel"')
-        assert "popover" not in panel
-        assert 'x-show="open"' in panel
-
 
 class TestDropdownButtonRole:
-    """<c-button dropdown="true" /> is a menu item; a plain button is not."""
+    """<c-button dropdown="true" /> is a menu item."""
 
     @pytest.mark.parametrize(
         "markup",
@@ -105,7 +96,3 @@ class TestDropdownButtonRole:
     )
     def test_dropdown_button_carries_the_menuitem_role(self, markup: str) -> None:
         assert 'role="menuitem"' in _render(markup)
-
-    def test_plain_button_carries_no_menuitem_role(self) -> None:
-        result = _render("<c-button>Save</c-button>")
-        assert "menuitem" not in result

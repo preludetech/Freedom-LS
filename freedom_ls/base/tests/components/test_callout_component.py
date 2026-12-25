@@ -9,8 +9,6 @@ from django.template import Context, Template
 
 _cotton_compiler = CottonCompiler()
 
-TONES = ["info", "success", "warning", "error"]
-
 
 def _render(template_string: str) -> str:
     return Template(_cotton_compiler.process(template_string)).render(Context())
@@ -27,21 +25,24 @@ def _svg_markup(box: HtmlElement) -> str:
     return markup
 
 
-@pytest.mark.parametrize("tone", TONES)
-def test_callout_names_its_tone_on_the_box(tone: str) -> None:
-    box = _box(f'<c-callout tone="{tone}">Body</c-callout>')
-
-    assert box.get("data-tone") == tone
-
-
-@pytest.mark.parametrize("tone", TONES)
-def test_callout_renders_the_icon_of_its_tone(tone: str) -> None:
+@pytest.mark.parametrize(
+    ("tone", "role"),
+    [("error", "alert"), ("success", "status"), ("info", None), ("warning", None)],
+)
+def test_callout_takes_its_name_icon_and_role_from_its_tone(
+    tone: str, role: str | None
+) -> None:
     box = _box(f'<c-callout tone="{tone}">Body</c-callout>')
     expected = _box(f'<div><c-icon name="{tone}" /></div>')
 
+    assert box.get("data-tone") == tone
+    assert box.get("role") == role
     [expected_path] = expected.xpath(".//svg//path")
-    [path] = box.xpath(".//svg//path")
+    [svg] = box.xpath(".//svg")
+    assert svg.get("aria-hidden") == "true"
+    [path] = svg.xpath(".//path")
     assert path.get("d") == expected_path.get("d")
+    assert not box.xpath(".//strong")
 
 
 @pytest.mark.parametrize("attrs", ['tone="purple"', ""])
@@ -52,16 +53,6 @@ def test_callout_renders_as_info_for_an_unknown_or_missing_tone(attrs: str) -> N
     assert box.get("data-tone") == "info"
     assert _svg_markup(box) == _svg_markup(info)
     assert box.get("role") is None
-
-
-@pytest.mark.parametrize(
-    ("tone", "role"),
-    [("error", "alert"), ("success", "status"), ("info", None), ("warning", None)],
-)
-def test_callout_role_follows_its_tone(tone: str, role: str | None) -> None:
-    box = _box(f'<c-callout tone="{tone}">Body</c-callout>')
-
-    assert box.get("role") == role
 
 
 @pytest.mark.parametrize("component", ["c-callout", "c-panel-callout"])
@@ -79,12 +70,6 @@ def test_callout_title_is_a_strong_and_not_a_heading() -> None:
     assert not box.xpath(".//h1|.//h2|.//h3|.//h4|.//h5|.//h6")
 
 
-def test_callout_without_a_title_renders_no_strong() -> None:
-    box = _box('<c-callout tone="info">Body</c-callout>')
-
-    assert not box.xpath(".//strong")
-
-
 def test_callout_puts_a_passed_class_in_the_boxs_one_class_attribute() -> None:
     box = _box(
         '<c-callout tone="warning" class="mx-auto max-w-reading">Body</c-callout>'
@@ -100,11 +85,3 @@ def test_callout_puts_id_and_data_testid_on_the_box() -> None:
 
     assert box.get("id") == "note"
     assert box.get("data-testid") == "note-box"
-
-
-@pytest.mark.parametrize("tone", TONES)
-def test_callout_icon_is_aria_hidden(tone: str) -> None:
-    box = _box(f'<c-callout tone="{tone}">Body</c-callout>')
-
-    [svg] = box.xpath(".//svg")
-    assert svg.get("aria-hidden") == "true"

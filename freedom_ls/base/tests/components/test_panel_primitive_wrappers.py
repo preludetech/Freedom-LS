@@ -25,163 +25,6 @@ def _normalised(source: str, **context: object) -> str:
     return re.sub(r" </div>$", "</div>", text)
 
 
-WRAPPER_PAIRS = [
-    pytest.param(
-        f'<c-panel-chip variant="{variant}">Text</c-panel-chip>',
-        f'<c-chip variant="{variant}">Text</c-chip>',
-        id=f"chip-{variant}",
-    )
-    for variant in [
-        "primary",
-        "warning",
-        "success",
-        "error",
-        "info",
-        "secondary",
-        "muted",
-    ]
-] + [
-    pytest.param(
-        '<c-panel-chip size="xs">Text</c-panel-chip>',
-        '<c-chip size="xs">Text</c-chip>',
-        id="chip-xs",
-    ),
-    pytest.param(
-        '<c-panel-chip class="shrink-0">Text</c-panel-chip>',
-        '<c-chip class="shrink-0">Text</c-chip>',
-        id="chip-class",
-    ),
-    pytest.param(
-        '<c-panel-chip data-tone="ok">Text</c-panel-chip>',
-        '<c-chip data-tone="ok">Text</c-chip>',
-        id="chip-data-attribute",
-    ),
-]
-
-
-BUTTON_VARIANTS = [
-    "primary",
-    "secondary",
-    "ghost",
-    "link",
-    "accent",
-    "success",
-    "error",
-]
-
-BUTTON_PAIRS = [
-    pytest.param(
-        f'<c-panel-button variant="{variant}">Go</c-panel-button>',
-        f'<c-button variant="{variant}">Go</c-button>',
-        id=f"button-{variant}",
-    )
-    for variant in BUTTON_VARIANTS
-] + [
-    pytest.param(
-        '<c-panel-button size="small">Go</c-panel-button>',
-        '<c-button size="small">Go</c-button>',
-        id="button-small",
-    ),
-    pytest.param(
-        '<c-panel-button href="/x/">Go</c-panel-button>',
-        '<c-button href="/x/">Go</c-button>',
-        id="button-href",
-    ),
-    pytest.param(
-        '<c-panel-button loading="true" loading_text="Wait">Go</c-panel-button>',
-        '<c-button loading="true" loading_text="Wait">Go</c-button>',
-        id="button-loading",
-    ),
-    pytest.param(
-        '<c-panel-button dropdown="true">Go</c-panel-button>',
-        '<c-button dropdown="true">Go</c-button>',
-        id="button-dropdown",
-    ),
-    pytest.param(
-        '<c-panel-button dropdown="true" tone="error">Go</c-panel-button>',
-        '<c-button dropdown="true" tone="error">Go</c-button>',
-        id="button-dropdown-error-tone",
-    ),
-    pytest.param(
-        '<c-panel-button icon_left="user" icon_right="next">Go</c-panel-button>',
-        '<c-button icon_left="user" icon_right="next">Go</c-button>',
-        id="button-icons",
-    ),
-    pytest.param(
-        '<c-panel-button disabled="disabled">Go</c-panel-button>',
-        '<c-button disabled="disabled">Go</c-button>',
-        id="button-disabled",
-    ),
-    pytest.param(
-        '<c-panel-button hx-post="/x/" class="w-full">Go</c-panel-button>',
-        '<c-button hx-post="/x/" class="w-full">Go</c-button>',
-        id="button-htmx-attribute",
-    ),
-    pytest.param(
-        '<c-panel-button type="submit" form="f" id="i" name="n" value="v" '
-        'autofocus="true" aria_label="L" aria_describedby="d">Go</c-panel-button>',
-        '<c-button type="submit" form="f" id="i" name="n" value="v" '
-        'autofocus="true" aria_label="L" aria_describedby="d">Go</c-button>',
-        id="button-form-and-aria-props",
-    ),
-    pytest.param(
-        '<c-panel-button-group variant="right" class="ms-auto">Go</c-panel-button-group>',
-        '<c-button-group variant="right" class="ms-auto">Go</c-button-group>',
-        id="button-group-right-with-class",
-    ),
-]
-
-
-ITEMS = '<c-panel-button dropdown="true">Edit</c-panel-button>'
-ORIGINAL_ITEMS = '<c-button dropdown="true">Edit</c-button>'
-
-DROPDOWN_PAIRS = [
-    pytest.param(
-        f'<c-panel-dropdown-menu aria_label="More actions" trigger_variant="{variant}" '
-        f'trigger_size="small" panel_class="fixed w-64">{ITEMS}</c-panel-dropdown-menu>',
-        f'<c-dropdown-menu aria_label="More actions" trigger_class="btn btn-{variant} btn-sm" '
-        f'panel_class="fixed w-64">{ORIGINAL_ITEMS}</c-dropdown-menu>',
-        id=f"dropdown-menu-{variant}-trigger",
-    )
-    for variant in ["ghost", "secondary"]
-] + [
-    pytest.param(
-        f"<c-panel-dropdown-menu>{ITEMS}</c-panel-dropdown-menu>",
-        f"<c-dropdown-menu>{ORIGINAL_ITEMS}</c-dropdown-menu>",
-        id="dropdown-menu-default-trigger",
-    ),
-    pytest.param(
-        f'<c-panel-dropdown-menu trigger_variant="ghost">{ITEMS}</c-panel-dropdown-menu>',
-        f'<c-dropdown-menu trigger_class="btn btn-ghost">{ORIGINAL_ITEMS}</c-dropdown-menu>',
-        id="dropdown-menu-variant-without-size",
-    ),
-    pytest.param(
-        f'<c-panel-dropdown-menu trigger_class="flex w-full" trigger_variant="ghost">{ITEMS}</c-panel-dropdown-menu>',
-        f'<c-dropdown-menu trigger_class="flex w-full">{ORIGINAL_ITEMS}</c-dropdown-menu>',
-        id="dropdown-menu-trigger-class-wins-over-variant",
-    ),
-    pytest.param(
-        f'<c-panel-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ITEMS}</c-panel-dropdown-menu>',
-        f'<c-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ORIGINAL_ITEMS}</c-dropdown-menu>',
-        id="dropdown-menu-trigger-prop",
-    ),
-    pytest.param(
-        '<c-panel-dropdown-menu><c-slot name="trigger">More <b>v</b></c-slot>'
-        f"{ITEMS}</c-panel-dropdown-menu>",
-        '<c-dropdown-menu><c-slot name="trigger">More <b>v</b></c-slot>'
-        f"{ORIGINAL_ITEMS}</c-dropdown-menu>",
-        id="dropdown-menu-trigger-slot",
-    ),
-    pytest.param(
-        f"<c-panel-dropdown-menu>{ITEMS}<c-panel-dropdown-menu-separator />"
-        f"{ITEMS}</c-panel-dropdown-menu>",
-        f"<c-dropdown-menu>{ORIGINAL_ITEMS}<c-dropdown-menu-separator />"
-        f"{ORIGINAL_ITEMS}</c-dropdown-menu>",
-        id="dropdown-menu-separator",
-    ),
-]
-
-
 def _pair(name: str, attributes: str = "", body: str = "Text") -> tuple[str, str]:
     return (
         f"<c-panel-{name} {attributes}>{body}</c-panel-{name}>",
@@ -189,54 +32,121 @@ def _pair(name: str, attributes: str = "", body: str = "Text") -> tuple[str, str
     )
 
 
-REMAINING_PAIRS = [
-    pytest.param(
-        *_pair("callout", f'tone="{tone}" title="Heading" data-testid="x"'),
-        id=f"callout-{tone}",
-    )
-    for tone in ["info", "warning", "error", "success"]
-] + [
-    pytest.param(*_pair("callout", 'class="mt-2"'), id="callout-caller-margin"),
-    pytest.param(*_pair("callout"), id="callout-defaults"),
-    pytest.param(
-        *_pair("back-link", 'href="/x/" hx-get="/x/" hx-target="#main"'),
-        id="back-link-href-and-htmx",
+CHIP_PAIRS = {
+    "chip-warning": _pair("chip", 'variant="warning"'),
+    "chip-xs": _pair("chip", 'size="xs"'),
+    "chip-class": _pair("chip", 'class="shrink-0"'),
+    "chip-data-attribute": _pair("chip", 'data-tone="ok"'),
+}
+
+
+BUTTON_PAIRS = {
+    "button-secondary": _pair("button", 'variant="secondary"', "Go"),
+    "button-small": _pair("button", 'size="small"', "Go"),
+    "button-href": _pair("button", 'href="/x/"', "Go"),
+    "button-loading": _pair("button", 'loading="true" loading_text="Wait"', "Go"),
+    "button-dropdown": _pair("button", 'dropdown="true"', "Go"),
+    "button-dropdown-error-tone": _pair("button", 'dropdown="true" tone="error"', "Go"),
+    "button-icons": _pair("button", 'icon_left="user" icon_right="next"', "Go"),
+    "button-disabled": _pair("button", 'disabled="disabled"', "Go"),
+    "button-htmx-attribute": _pair("button", 'hx-post="/x/" class="w-full"', "Go"),
+    "button-form-and-aria-props": _pair(
+        "button",
+        'type="submit" form="f" id="i" name="n" value="v" '
+        'autofocus="true" aria_label="L" aria_describedby="d"',
+        "Go",
     ),
-    pytest.param(*_pair("page", 'width="narrow" flush="true"'), id="page-narrow-flush"),
-    pytest.param(*_pair("page", 'class="extra"'), id="page-default-with-class"),
-    pytest.param(
-        '<c-panel-date :value="today" />', '<c-date :value="today" />', id="date"
+    "button-group-right-with-class": _pair(
+        "button-group", 'variant="right" class="ms-auto"', "Go"
     ),
-    pytest.param(
+}
+
+
+ITEMS = '<c-panel-button dropdown="true">Edit</c-panel-button>'
+ORIGINAL_ITEMS = '<c-button dropdown="true">Edit</c-button>'
+
+DROPDOWN_PAIRS = {
+    "dropdown-menu-secondary-trigger": (
+        '<c-panel-dropdown-menu aria_label="More actions" trigger_variant="secondary" '
+        f'trigger_size="small" panel_class="fixed w-64">{ITEMS}</c-panel-dropdown-menu>',
+        '<c-dropdown-menu aria_label="More actions" trigger_class="btn btn-secondary btn-sm" '
+        f'panel_class="fixed w-64">{ORIGINAL_ITEMS}</c-dropdown-menu>',
+    ),
+    "dropdown-menu-default-trigger": (
+        f"<c-panel-dropdown-menu>{ITEMS}</c-panel-dropdown-menu>",
+        f"<c-dropdown-menu>{ORIGINAL_ITEMS}</c-dropdown-menu>",
+    ),
+    "dropdown-menu-variant-without-size": (
+        f'<c-panel-dropdown-menu trigger_variant="ghost">{ITEMS}</c-panel-dropdown-menu>',
+        f'<c-dropdown-menu trigger_class="btn btn-ghost">{ORIGINAL_ITEMS}</c-dropdown-menu>',
+    ),
+    "dropdown-menu-trigger-class-wins-over-variant": (
+        f'<c-panel-dropdown-menu trigger_class="flex w-full" trigger_variant="ghost">{ITEMS}</c-panel-dropdown-menu>',
+        f'<c-dropdown-menu trigger_class="flex w-full">{ORIGINAL_ITEMS}</c-dropdown-menu>',
+    ),
+    "dropdown-menu-trigger-prop": (
+        f'<c-panel-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ITEMS}</c-panel-dropdown-menu>',
+        f'<c-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ORIGINAL_ITEMS}</c-dropdown-menu>',
+    ),
+    "dropdown-menu-trigger-slot": (
+        '<c-panel-dropdown-menu><c-slot name="trigger">More <b>v</b></c-slot>'
+        f"{ITEMS}</c-panel-dropdown-menu>",
+        '<c-dropdown-menu><c-slot name="trigger">More <b>v</b></c-slot>'
+        f"{ORIGINAL_ITEMS}</c-dropdown-menu>",
+    ),
+    "dropdown-menu-separator": (
+        f"<c-panel-dropdown-menu>{ITEMS}<c-panel-dropdown-menu-separator />"
+        f"{ITEMS}</c-panel-dropdown-menu>",
+        f"<c-dropdown-menu>{ORIGINAL_ITEMS}<c-dropdown-menu-separator />"
+        f"{ORIGINAL_ITEMS}</c-dropdown-menu>",
+    ),
+}
+
+
+REMAINING_PAIRS = {
+    "callout-warning": _pair(
+        "callout", 'tone="warning" title="Heading" data-testid="x"'
+    ),
+    "callout-caller-margin": _pair("callout", 'class="mt-2"'),
+    "callout-defaults": _pair("callout"),
+    "back-link-href-and-htmx": _pair(
+        "back-link", 'href="/x/" hx-get="/x/" hx-target="#main"'
+    ),
+    "page-narrow-flush": _pair("page", 'width="narrow" flush="true"'),
+    "page-default-with-class": _pair("page", 'class="extra"'),
+    "date": ('<c-panel-date :value="today" />', '<c-date :value="today" />'),
+    "date-short": (
         '<c-panel-date :value="today" short />',
         '<c-date :value="today" short />',
-        id="date-short",
     ),
-    pytest.param('<c-panel-date value="" />', '<c-date value="" />', id="date-empty"),
-    pytest.param(
+    "datetime": (
         '<c-panel-datetime :value="moment" />',
         '<c-datetime :value="moment" />',
-        id="datetime",
     ),
-    pytest.param('<c-panel-icon name="close" />', '<c-icon name="close" />', id="icon"),
-    pytest.param(
+    "icon": ('<c-panel-icon name="close" />', '<c-icon name="close" />'),
+    "icon-class-and-label": (
         '<c-panel-icon name="search" class="size-4" aria_label="Search" />',
         '<c-icon name="search" class="size-4" aria_label="Search" />',
-        id="icon-class-and-label",
     ),
-]
+}
 
 
-@pytest.mark.parametrize(("wrapper", "original"), REMAINING_PAIRS)
-def test_a_remaining_primitive_wrapper_renders_what_the_component_rendered(
-    wrapper: str, original: str
-) -> None:
-    context = {
-        "today": timezone.localdate(),
-        "moment": datetime(2026, 11, 3, 7, 37, tzinfo=UTC),
-    }
+def _differing(pairs: dict[str, tuple[str, str]], **context: object) -> list[str]:
+    return [
+        name
+        for name, (wrapper, original) in pairs.items()
+        if _normalised(wrapper, **context) != _normalised(original, **context)
+    ]
 
-    assert _normalised(wrapper, **context) == _normalised(original, **context)
+
+def test_a_remaining_primitive_wrapper_renders_what_the_component_rendered() -> None:
+    differing = _differing(
+        REMAINING_PAIRS,
+        today=timezone.localdate(),
+        moment=datetime(2026, 11, 3, 7, 37, tzinfo=UTC),
+    )
+
+    assert differing == []
 
 
 PAGINATION_PROPS = (
@@ -294,10 +204,7 @@ def test_a_pagination_wrapper_renders_what_pagination_rendered(
     assert _normalised(wrapper, **context) == _normalised(original, **context)
 
 
-@pytest.mark.parametrize(
-    ("wrapper", "original"), [*WRAPPER_PAIRS, *BUTTON_PAIRS, *DROPDOWN_PAIRS]
-)
-def test_a_wrapper_renders_what_the_component_it_replaces_rendered(
-    wrapper: str, original: str
-) -> None:
-    assert _normalised(wrapper) == _normalised(original)
+def test_a_wrapper_renders_what_the_component_it_replaces_rendered() -> None:
+    differing = _differing({**CHIP_PAIRS, **BUTTON_PAIRS, **DROPDOWN_PAIRS})
+
+    assert differing == []

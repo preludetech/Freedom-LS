@@ -20,11 +20,8 @@ from __future__ import annotations
 from django.conf import settings
 
 
-def test_browser_reload_app_not_installed_during_testing() -> None:
+def test_browser_reload_is_off_during_testing() -> None:
     assert "django_browser_reload" not in settings.INSTALLED_APPS
-
-
-def test_browser_reload_middleware_not_active_during_testing() -> None:
     assert "django_browser_reload.middleware.BrowserReloadMiddleware" not in (
         settings.MIDDLEWARE
     )

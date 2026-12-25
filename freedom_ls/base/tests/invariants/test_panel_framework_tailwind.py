@@ -31,6 +31,7 @@ DEFAULT_THEME_SLUG = "default"
 # Used by a framework template and by no FLS template, so it is emitted only if
 # the build reads the framework's templates.
 FRAMEWORK_ONLY_CLASS = r".shadow-\[inset_0_-1px_0_var\(--color-border\)\]"
+FRAMEWORK_RULES = (".panel-surface", FRAMEWORK_ONLY_CLASS)
 
 
 @pytest.fixture(scope="module")
@@ -52,11 +53,12 @@ def reference_only_build(tmp_path_factory: pytest.TempPathFactory) -> str:
     return run_tailwind(build_dir, input_css)
 
 
-@pytest.mark.parametrize("rule", [".panel-surface", FRAMEWORK_ONLY_CLASS])
-def test_a_build_from_the_default_theme_alone_produces_the_framework_rule(
-    reference_only_build: str, rule: str
+def test_a_build_from_the_default_theme_alone_produces_the_framework_rules(
+    reference_only_build: str,
 ) -> None:
-    assert rule in reference_only_build
+    missing = [rule for rule in FRAMEWORK_RULES if rule not in reference_only_build]
+
+    assert missing == []
 
 
 @pytest.fixture(scope="module")
@@ -79,20 +81,14 @@ def temporary_copy_build(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
     return build_dir, css
 
 
-def test_the_generated_file_for_a_copy_outside_the_project_names_the_copy_absolutely(
+def test_a_build_with_a_framework_copy_outside_the_project_produces_its_rules(
     temporary_copy_build: tuple[Path, str],
 ) -> None:
-    build_dir, _ = temporary_copy_build
+    build_dir, css = temporary_copy_build
     generated = (build_dir / GENERATED_FILE_NAME).read_text()
 
+    # The generated file names the copy by its absolute path.
     assert '@import "/' in generated
     assert "/framework_copy" in generated
-
-
-@pytest.mark.parametrize("rule", [".panel-surface", FRAMEWORK_ONLY_CLASS])
-def test_a_build_with_a_framework_copy_outside_the_project_produces_the_framework_rule(
-    temporary_copy_build: tuple[Path, str], rule: str
-) -> None:
-    _, css = temporary_copy_build
-
-    assert rule in css
+    missing = [rule for rule in FRAMEWORK_RULES if rule not in css]
+    assert missing == []

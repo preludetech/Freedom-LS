@@ -58,13 +58,16 @@ class TestEducatorInterfaceLink:
     """Shown to everyone the educator interface would let in — which is no
     longer the same set as is_staff."""
 
-    def test_shown_to_an_educator_with_a_role_on_an_organisation(
+    def test_a_non_staff_educator_with_an_organisation_role_gets_no_admin_link(
         self, mock_site_context
     ):
         user = UserFactory()
         assign_object_role(user, OrganisationFactory(), "organisation_admin")
 
-        assert _link_to("educator_interface:root") in _render_menu(user)
+        rendered = _render_menu(user)
+
+        assert _link_to("educator_interface:root") in rendered
+        assert _link_to("admin:index") not in rendered
 
     def test_shown_to_an_educator_with_only_a_cohort_grant(self, mock_site_context):
         user = UserFactory()
@@ -89,12 +92,6 @@ class TestEducatorInterfaceLink:
 class TestAdminPanelLink:
     """Still staff-only. Handing /admin/ to an educator who merely holds an
     organisation role would be a privilege escalation."""
-
-    def test_hidden_from_a_non_staff_educator(self, mock_site_context):
-        user = UserFactory()
-        assign_object_role(user, OrganisationFactory(), "organisation_admin")
-
-        assert _link_to("admin:index") not in _render_menu(user)
 
     def test_shown_to_a_staff_user(self, mock_site_context):
         user = UserFactory(staff=True)
@@ -140,28 +137,22 @@ class TestProfilePicture:
         assert image["height"] == "40"
         assert "MJ" in rendered
 
-    def test_a_user_without_a_picture_gets_no_image(self, mock_site_context):
-        rendered = _render_menu(UserFactory())
-
-        assert "<img" not in rendered
-        assert 'src="None"' not in rendered
-
 
 @pytest.mark.django_db
-class TestAccountMenuItem:
-    def test_the_account_item_links_to_the_account_area(self, mock_site_context):
-        assert _link_to("accounts:account_profile") in _render_menu(UserFactory())
-
-    def test_the_trigger_is_named_by_hidden_text_not_an_aria_label(
+class TestPlainUserMenu:
+    def test_it_links_the_account_area_and_is_named_by_hidden_text(
         self, mock_site_context
     ):
         user = UserFactory(first_name="Ada", last_name="Lovelace")
 
         rendered = _render_menu(user)
 
+        assert _link_to("accounts:account_profile") in rendered
         trigger = rendered.split("<button", 1)[1].split(">", 1)[0]
         assert "aria-label" not in trigger
         assert "Open user menu for Ada Lovelace" in rendered
+        assert "<img" not in rendered
+        assert 'src="None"' not in rendered
 
 
 @pytest.mark.django_db

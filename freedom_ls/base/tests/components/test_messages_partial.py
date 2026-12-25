@@ -35,199 +35,103 @@ def _make_messages() -> list[Message]:
 
 
 @pytest.mark.django_db
-class TestMessagesPartialFullPage:
-    def test_renders_container_with_both_live_regions(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages()},
-        )
+def test_full_page_toasts_sit_in_live_regions_routed_by_severity(
+    mock_site_context: object,
+) -> None:
+    html = render_to_string("partials/messages.html", {"messages": _make_messages()})
 
-        assert 'id="toast-container"' in html
-        assert 'id="toast-region-polite"' in html
-        assert 'id="toast-region-assertive"' in html
-        assert 'role="status"' in html
-        assert 'role="alert"' in html
-        assert 'aria-live="polite"' in html
-        assert 'aria-live="assertive"' in html
+    assert 'id="toast-container"' in html
+    assert 'role="status"' in html
+    assert 'role="alert"' in html
+    assert 'aria-live="polite"' in html
+    assert 'aria-live="assertive"' in html
 
-    def test_live_regions_have_no_aria_atomic_attribute(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages()},
-        )
+    # The live region containers must not carry aria-atomic, only the toasts do
+    # (Bootstrap pitfall).
+    polite_region = re.search(r'<div id="toast-region-polite"[^>]*>', html)
+    assertive_region = re.search(r'<div id="toast-region-assertive"[^>]*>', html)
+    assert polite_region is not None
+    assert assertive_region is not None
+    assert "aria-atomic" not in polite_region.group(0)
+    assert "aria-atomic" not in assertive_region.group(0)
 
-        # The live region containers must not carry any aria-atomic attribute,
-        # only the individual toast elements do (Bootstrap pitfall).
-        polite_region = re.search(r'<div id="toast-region-polite"[^>]*>', html)
-        assertive_region = re.search(r'<div id="toast-region-assertive"[^>]*>', html)
-        assert polite_region is not None
-        assert assertive_region is not None
-        assert "aria-atomic" not in polite_region.group(0)
-        assert "aria-atomic" not in assertive_region.group(0)
+    toasts = _without_templates(html)
+    assert len(re.findall(r'id="toast-[0-9a-f]+"', toasts)) == 5
+    assert toasts.count('aria-atomic="true"') == 5
+    # The dismiss control is icon-only, so its label is its only name.
+    buttons = re.findall(r"<button\b[^>]*>", toasts)
+    assert len(buttons) == 5
+    for button in buttons:
+        assert re.search(r'aria-label="[^"]+"', button) is not None
+    assert "data-toast-text" not in toasts
+    assert "hx-swap-oob" not in html
 
-    def test_each_toast_carries_aria_atomic_true(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages()},
-        )
+    polite_match = re.search(
+        r'id="toast-region-polite"[^>]*>(.*?)</div>\s*<div id="toast-region-assertive"',
+        html,
+        re.DOTALL,
+    )
+    assertive_match = re.search(
+        r'id="toast-region-assertive"[^>]*>(.*?)</div>\s*</div>',
+        html,
+        re.DOTALL,
+    )
+    assert polite_match is not None
+    assert assertive_match is not None
+    polite = polite_match.group(1)
+    assertive = assertive_match.group(1)
 
-        # Count toast elements and aria-atomic="true" occurrences.
-        html = _without_templates(html)
-        toast_count = len(re.findall(r'id="toast-[0-9a-f]+"', html))
-        atomic_count = html.count('aria-atomic="true"')
-        assert toast_count == 5
-        assert atomic_count == toast_count
+    assert "Saved" in polite
+    assert "Heads up" in polite
+    assert "Careful" in polite
+    assert "Debug detail" in polite
+    assert "Boom" not in polite
 
-    def test_severity_routing_polite_vs_assertive(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages()},
-        )
-
-        # Split the document into the two regions and check membership.
-        polite_match = re.search(
-            r'id="toast-region-polite"[^>]*>(.*?)</div>\s*<div id="toast-region-assertive"',
-            html,
-            re.DOTALL,
-        )
-        assertive_match = re.search(
-            r'id="toast-region-assertive"[^>]*>(.*?)</div>\s*</div>',
-            html,
-            re.DOTALL,
-        )
-        assert polite_match is not None
-        assert assertive_match is not None
-        polite = polite_match.group(1)
-        assertive = assertive_match.group(1)
-
-        assert "Saved" in polite
-        assert "Heads up" in polite
-        assert "Careful" in polite
-        assert "Debug detail" in polite
-        assert "Boom" not in polite
-
-        assert "Boom" in assertive
-        assert "Saved" not in assertive
-        assert "Heads up" not in assertive
-
-    def test_close_button_carries_an_accessible_name(
-        self, mock_site_context: object
-    ) -> None:
-        """The dismiss control is icon-only, so its label is its only name.
-
-        The wording is the deployment's to change or translate; having one at
-        all is not.
-        """
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": [Message(level=message_constants.SUCCESS, message="Hi")]},
-        )
-
-        buttons = re.findall(r"<button\b[^>]*>", _without_templates(html))
-        assert len(buttons) == 1
-        assert re.search(r'aria-label="[^"]+"', buttons[0]) is not None
-
-    def test_no_oob_attribute_in_full_page_mode(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages()},
-        )
-
-        assert "hx-swap-oob" not in html
+    assert "Boom" in assertive
+    assert "Saved" not in assertive
+    assert "Heads up" not in assertive
 
 
 @pytest.mark.django_db
-class TestMessagesPartialOob:
-    def test_no_container_in_oob_mode(self, mock_site_context: object) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages(), "oob": True},
+def test_oob_toasts_are_each_wrapped_in_a_carrier_appending_to_their_region(
+    mock_site_context: object,
+) -> None:
+    html = render_to_string(
+        "partials/messages.html", {"messages": _make_messages(), "oob": True}
+    )
+
+    assert 'id="toast-container"' not in html
+    assert 'id="toast-region-polite"' not in html
+    assert 'id="toast-region-assertive"' not in html
+    assert "data-toast-template" not in html
+    # Four polite (success, info, warning, debug) and one assertive (error).
+    assert html.count('hx-swap-oob="beforeend:#toast-region-polite"') == 4
+    assert html.count('hx-swap-oob="beforeend:#toast-region-assertive"') == 1
+
+    ids = re.findall(r'id="(toast-[0-9a-f]+)"', html)
+    assert len(ids) == 5
+    assert len(set(ids)) == 5
+
+    # With `beforeend:`, HTMX appends the carrier's children and drops the
+    # carrier, so `hx-swap-oob` on the toast itself would lose the toast's own
+    # element and every attribute on it.
+    toast_elements = re.findall(r'<div\b[^>]*\bid="toast-[0-9a-f]+"[^>]*>', html)
+    assert len(toast_elements) == 5
+    for tag in toast_elements:
+        assert "hx-swap-oob" not in tag
+
+    carriers = re.findall(
+        r'<div[^>]*\bhx-swap-oob="[^"]+"[^>]*>\s*(<div\b[^>]*>)',
+        html,
+    )
+    assert len(carriers) == 5
+    for first_child in carriers:
+        assert re.search(r'\bid="toast-[0-9a-f]+"', first_child), (
+            f"Carrier's first child is not a toast: {first_child}"
         )
-
-        assert 'id="toast-container"' not in html
-        assert 'id="toast-region-polite"' not in html
-        assert 'id="toast-region-assertive"' not in html
-
-    def test_oob_attributes_per_severity(self, mock_site_context: object) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages(), "oob": True},
-        )
-
-        polite_count = html.count('hx-swap-oob="beforeend:#toast-region-polite"')
-        assertive_count = html.count('hx-swap-oob="beforeend:#toast-region-assertive"')
-
-        # Four polite (success, info, warning, debug) and one assertive (error).
-        assert polite_count == 4
-        assert assertive_count == 1
-
-    def test_each_oob_toast_has_unique_id(self, mock_site_context: object) -> None:
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages(), "oob": True},
-        )
-
-        ids = re.findall(r'id="(toast-[0-9a-f]+)"', html)
-        assert len(ids) == 5
-        assert len(set(ids)) == 5
-
-    def test_oob_attribute_is_not_on_the_toast_element(
-        self, mock_site_context: object
-    ) -> None:
-        """When HTMX swaps with `beforeend:`, the carrier element's
-        children are appended into the target — the carrier itself is
-        dropped. So `hx-swap-oob` must be on a wrapper, NOT on the toast
-        element, otherwise the toast wrapper (which carries
-        `id="toast-..."`, `x-data="toast"`, `data-severity=...`,
-        `aria-atomic="true"` and the entire visual chrome) is discarded.
-        """
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages(), "oob": True},
-        )
-
-        # No element that carries id="toast-..." may also carry hx-swap-oob.
-        toast_elements = re.findall(r'<div\b[^>]*\bid="toast-[0-9a-f]+"[^>]*>', html)
-        assert len(toast_elements) == 5
-        for tag in toast_elements:
-            assert "hx-swap-oob" not in tag, (
-                f"Toast element carries hx-swap-oob — HTMX will strip the "
-                f"wrapper and only inject its children: {tag}"
-            )
-
-    def test_oob_carrier_wraps_each_toast(self, mock_site_context: object) -> None:
-        """Each OOB toast must sit inside a carrier <div hx-swap-oob=...>
-        whose direct child is the toast element. HTMX will then append
-        the toast div (with all its attributes) into the live region.
-        """
-        html = render_to_string(
-            "partials/messages.html",
-            {"messages": _make_messages(), "oob": True},
-        )
-
-        # Find each carrier element and check its first child is a toast div.
-        carriers = re.findall(
-            r'<div[^>]*\bhx-swap-oob="[^"]+"[^>]*>\s*(<div\b[^>]*>)',
-            html,
-        )
-        assert len(carriers) == 5
-        for first_child in carriers:
-            assert re.search(r'\bid="toast-[0-9a-f]+"', first_child), (
-                f"Carrier's first child is not a toast: {first_child}"
-            )
-            assert 'x-data="toast"' in first_child
-            assert "data-severity=" in first_child
-            assert 'aria-atomic="true"' in first_child
+        assert 'x-data="toast"' in first_child
+        assert "data-severity=" in first_child
+        assert 'aria-atomic="true"' in first_child
 
 
 def _warning(text: str = "Careful", extra_tags: str = "") -> Message:
@@ -294,7 +198,7 @@ class TestBrowserRaisedToastTemplates:
         "error": "assertive",
     }
 
-    def test_one_template_per_severity_sits_in_the_container_outside_both_regions(
+    def test_each_severity_has_an_empty_card_template_outside_both_regions(
         self, mock_site_context: object
     ) -> None:
         html = render_to_string("partials/messages.html", {"messages": []})
@@ -312,11 +216,6 @@ class TestBrowserRaisedToastTemplates:
         assert "toastHost" in html
         assert "show-toast.window" in html
 
-    def test_each_template_holds_an_empty_card_with_a_text_slot(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string("partials/messages.html", {"messages": []})
-
         templates = re.findall(
             r"<template data-toast-template.*?</template>", html, re.S
         )
@@ -324,21 +223,3 @@ class TestBrowserRaisedToastTemplates:
         for template in templates:
             assert 'x-data="toast"' in template
             assert re.search(r"<p[^>]*data-toast-text[^>]*>\s*</p>", template)
-
-    def test_the_templates_are_absent_in_oob_mode(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html", {"messages": _make_messages(), "oob": True}
-        )
-
-        assert "data-toast-template" not in html
-
-    def test_server_toasts_carry_no_text_slot_marker(
-        self, mock_site_context: object
-    ) -> None:
-        html = render_to_string(
-            "partials/messages.html", {"messages": _make_messages()}
-        )
-
-        assert "data-toast-text" not in _without_templates(html)

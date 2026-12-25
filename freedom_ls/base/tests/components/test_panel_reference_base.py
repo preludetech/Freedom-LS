@@ -28,7 +28,7 @@ def _render() -> str:
     )
 
 
-def test_the_reference_page_fills_the_title_and_content_blocks(
+def test_the_reference_page_fills_its_blocks_and_loads_the_alpine_components(
     mock_site_context: object,
 ) -> None:
     html = _render()
@@ -37,12 +37,7 @@ def test_the_reference_page_fills_the_title_and_content_blocks(
     assert title is not None
     assert title.group(1).strip()
     assert 'id="table-default"' in html
-
-
-def test_the_reference_page_loads_the_panel_framework_alpine_components(
-    mock_site_context: object,
-) -> None:
-    assert "panel_framework/js/alpine-components.js" in _render()
+    assert "panel_framework/js/alpine-components.js" in html
 
 
 def _make_staff_user() -> object:
@@ -158,26 +153,17 @@ def test_dev_server_urls_fixture_keeps_modules_first_imported_inside_it(
 # load the project's URLconf instead of FLS's.
 @pytest.mark.fls_internal
 @pytest.mark.usefixtures("debug_dev_server_urls")
-def test_dev_server_route_returns_200_for_staff(
-    client: Client, mock_site_context: object
-) -> None:
-    client.force_login(_make_staff_user())
-    response = client.get("/panel-framework/components/")
-    assert response.status_code == 200
-
-
-# In a concrete project `config` is the project's own package, so this would
-# load the project's URLconf instead of FLS's.
-@pytest.mark.fls_internal
-@pytest.mark.usefixtures("debug_dev_server_urls")
-def test_dev_server_route_loads_the_panel_framework_alpine_components(
+def test_dev_server_route_serves_staff_the_page_with_its_alpine_components(
     client: Client, mock_site_context: object
 ) -> None:
     """The page loads the panel framework's script. It used to omit it, so the
     inline form's `refocusAfterRequest` component was undefined and Alpine
     logged an error on every load."""
     client.force_login(_make_staff_user())
+
     response = client.get("/panel-framework/components/")
+
+    assert response.status_code == 200
     assert "panel_framework/js/alpine-components.js" in response.content.decode()
 
 

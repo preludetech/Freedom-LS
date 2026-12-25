@@ -15,108 +15,54 @@ def _report_only_directives(client: Client) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_csp_report_only_header_is_present(
+def test_csp_report_only_header_allows_what_the_pages_load(
     client: Client, mock_site_context: None
 ) -> None:
-    """CSP report-only header is set on responses."""
-    response = client.get("/")
-    header = response.get("Content-Security-Policy-Report-Only", "")
-    assert header, "Content-Security-Policy-Report-Only header is missing"
-    assert "default-src 'self'" in header
-
-
-@pytest.mark.django_db
-def test_csp_report_only_header_names_ga4_and_posthog_hosts(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy allows the GA4 and PostHog hosts each snippet needs."""
     directives = _report_only_directives(client)
 
+    assert "'self'" in directives["default-src"]
+    # Audio is served from the site itself.
+    assert "'self'" in directives["media-src"]
+    # htmx, Alpine and Chart.js
+    assert "https://cdn.jsdelivr.net" in directives["script-src"]
+
+    # GA4 and PostHog
     assert "https://www.googletagmanager.com" in directives["script-src"]
     assert "https://*.i.posthog.com" in directives["script-src"]
-
     assert "https://*.google-analytics.com" in directives["img-src"]
     assert "https://www.googletagmanager.com" in directives["img-src"]
-
     assert "https://*.google-analytics.com" in directives["connect-src"]
     assert "https://*.analytics.google.com" in directives["connect-src"]
     assert "https://www.googletagmanager.com" in directives["connect-src"]
     assert "https://*.i.posthog.com" in directives["connect-src"]
 
-
-@pytest.mark.django_db
-def test_csp_report_only_header_names_google_ads_hosts(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy allows the hosts Google Ads conversion tracking talks to."""
-    directives = _report_only_directives(client)
-
+    # Google Ads conversion tracking
     assert "https://www.googleadservices.com" in directives["script-src"]
     assert "https://www.google.com" in directives["script-src"]
     assert "https://googleads.g.doubleclick.net" in directives["script-src"]
     assert "https://pagead2.googlesyndication.com" in directives["script-src"]
     assert "https://www.google.co.za" in directives["script-src"]
-
     assert "https://www.googleadservices.com" in directives["img-src"]
     assert "https://googleads.g.doubleclick.net" in directives["img-src"]
     assert "https://pagead2.googlesyndication.com" in directives["img-src"]
     assert "https://www.google.com" in directives["img-src"]
     assert "https://www.google.co.za" in directives["img-src"]
-
     assert "https://www.googleadservices.com" in directives["connect-src"]
     assert "https://googleads.g.doubleclick.net" in directives["connect-src"]
     assert "https://pagead2.googlesyndication.com" in directives["connect-src"]
     assert "https://www.google.com" in directives["connect-src"]
     assert "https://www.google.co.za" in directives["connect-src"]
     assert "https://ad.doubleclick.net" in directives["connect-src"]
-
     assert "https://www.googletagmanager.com" in directives["frame-src"]
     assert "https://googleads.g.doubleclick.net" in directives["frame-src"]
 
-
-@pytest.mark.django_db
-def test_csp_report_only_header_names_meta_hosts(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy allows the hosts the Meta pixel talks to."""
-    directives = _report_only_directives(client)
-
+    # Meta pixel
     assert "https://connect.facebook.net" in directives["script-src"]
-
     assert "https://www.facebook.com" in directives["img-src"]
-
     assert "https://www.facebook.com" in directives["connect-src"]
     assert "https://connect.facebook.net" in directives["connect-src"]
 
-
-@pytest.mark.django_db
-def test_csp_report_only_header_names_tiktok_hosts(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy allows the hosts the TikTok pixel talks to."""
-    directives = _report_only_directives(client)
-
+    # TikTok pixel
     assert "https://analytics.tiktok.com" in directives["script-src"]
-
     assert "https://analytics.tiktok.com" in directives["connect-src"]
     assert "https://analytics-ipv6.tiktokw.us" in directives["connect-src"]
-
-
-@pytest.mark.django_db
-def test_csp_report_only_header_names_the_cdn_the_base_template_loads(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy allows the CDN htmx, Alpine and Chart.js load from."""
-    directives = _report_only_directives(client)
-
-    assert "https://cdn.jsdelivr.net" in directives["script-src"]
-
-
-@pytest.mark.django_db
-def test_csp_report_only_header_has_media_src_allowing_self(
-    client: Client, mock_site_context: None
-) -> None:
-    """The report-only policy has a media-src directive that allows audio from 'self'."""
-    directives = _report_only_directives(client)
-
-    assert "'self'" in directives["media-src"]

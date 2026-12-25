@@ -49,30 +49,26 @@ def _meta_name(body: str, name: str) -> str:
 
 
 @pytest.mark.django_db
-def test_canonical_link_strips_the_query_string(mock_site_context):
+def test_the_canonical_link_and_og_url_strip_the_query_string(mock_site_context):
     """The same page behind different utm_* strings canonicalises to one URL."""
     body = _render("/courses/", {"utm_source": "newsletter", "utm_medium": "email"})
+
     assert _canonical(body) == "http://testserver/courses/"
-
-
-@pytest.mark.django_db
-def test_og_url_matches_the_canonical_link(mock_site_context):
-    body = _render("/courses/", {"utm_campaign": "spring"})
     assert _meta_property(body, "og:url") == _canonical(body)
 
 
 @pytest.mark.django_db
-def test_robots_defaults_to_index_follow(mock_site_context):
-    assert _meta_name(_render(), "robots") == "index, follow"
-
-
-@pytest.mark.django_db
-def test_social_meta_defaults(mock_site_context):
+def test_a_page_with_no_overrides_gets_the_default_meta_tags(mock_site_context):
     body = _render()
+
+    assert _meta_name(body, "robots") == "index, follow"
     assert _meta_property(body, "og:type") == "website"
     assert _meta_property(body, "og:site_name") == mock_site_context.name
     assert _meta_property(body, "og:title") == mock_site_context.name
     assert _meta_name(body, "twitter:card") == "summary"
+    default_description = _meta_name(body, "description")
+    assert default_description
+    assert _meta_property(body, "og:description") == default_description
 
 
 @pytest.mark.django_db
@@ -86,15 +82,6 @@ def test_descriptions_use_the_view_supplied_meta_description(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_both_descriptions_fall_back_to_the_same_default(mock_site_context):
-    body = _render()
-
-    default = _meta_name(body, "description")
-    assert default
-    assert _meta_property(body, "og:description") == default
-
-
-@pytest.mark.django_db
 def test_no_canonical_link_is_emitted_without_a_request(mock_site_context):
     """Rendering with no request must not emit an empty canonical URL."""
     body = render_to_string("_base.html")
@@ -103,31 +90,23 @@ def test_no_canonical_link_is_emitted_without_a_request(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_error_page_emits_exactly_one_noindex_robots_tag(mock_site_context):
-    """The 404 replaces head_seo rather than adding a second tag via head_extra."""
-    request = RequestFactory().get("/no-such-page/")
-    body = render_to_string("404.html", request=request)
-    assert body.count('name="robots"') == 1
-    assert _meta_name(body, "robots") == "noindex"
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "template_name", ["400.html", "403.html", "403_csrf.html", "404.html", "429.html"]
 )
-def test_error_pages_emit_no_canonical_or_social_tags(
+def test_an_error_page_is_noindex_with_no_footer_canonical_or_social_tags(
     mock_site_context, template_name: str
 ):
-    """Canonical and og:url both echo the request path.
-
-    `test_no_page_echoes_its_own_trigger_path` in test_error_pages.py holds the
-    rule; this pins the head_seo override that keeps it true.
-    """
+    """Canonical and og:url both echo the request path, which an error page
+    must not do. It replaces head_seo rather than adding a second robots tag."""
     request = RequestFactory().get("/no-such-page/")
     body = render_to_string(template_name, request=request)
+
+    assert body.count('name="robots"') == 1
+    assert _meta_name(body, "robots") == "noindex"
     assert _canonical(body) is None
     assert "og:" not in body
     assert "twitter:" not in body
+    assert "<footer" not in body
 
 
 @pytest.mark.django_db

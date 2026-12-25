@@ -1,6 +1,6 @@
 """Contract tests for the FLS error pages.
 
-The five shell pages (404, 403, 400, 403 CSRF and 429) are driven through the
+The shell pages are driven through the
 real machinery — the test client against a live URL, an actual
 `PermissionDenied`/`BadRequest`, a real CSRF check, or allauth's own rate
 limiter — rather than `render_to_string`, so a template that fails to load or
@@ -17,8 +17,9 @@ children.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import lxml.html
 import pytest
@@ -81,37 +82,6 @@ def _hrefs(body: str, selector: str = "a[href]") -> set[str | None]:
 
 
 @pytest.mark.django_db
-def test_404_renders_the_error_page(mock_site_context) -> None:
-    response = Client().get("/no-such-page/")
-
-    assert response.status_code == 404
-    assert "404.html" in [template.name for template in response.templates]
-    body = response.content.decode()
-    assert "/no-such-page/" not in body
-    # The site header and the CSRF header are what the standalone pages go without.
-    assert lxml.html.document_fromstring(body).cssselect("header")
-    assert "hx-headers" in body
-
-
-@pytest.mark.django_db
-@override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF)
-def test_403_renders_the_error_page(mock_site_context) -> None:
-    response = Client().get(reverse("test_403"))
-
-    assert response.status_code == 403
-    assert "403.html" in [template.name for template in response.templates]
-
-
-@pytest.mark.django_db
-@override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF)
-def test_400_renders_the_error_page(mock_site_context) -> None:
-    response = Client().get(reverse("test_400"))
-
-    assert response.status_code == 400
-    assert "400.html" in [template.name for template in response.templates]
-
-
-@pytest.mark.django_db
 @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"], FORCE_SITE_NAME=None)
 def test_400_from_a_rejected_host_stays_a_400() -> None:
     """A `Host` Django has already rejected must not become a 500.
@@ -132,35 +102,6 @@ def test_400_from_a_rejected_host_stays_a_400() -> None:
 
     assert response.status_code == 400
     assert "400.html" in [template.name for template in response.templates]
-
-
-@pytest.mark.django_db
-def test_csrf_failure_renders_the_error_page(mock_site_context) -> None:
-    client = Client(enforce_csrf_checks=True)
-
-    response = client.post(
-        reverse("account_login"),
-        {
-            "login": "nobody@example.com",
-            "password": "wrong-password",  # pragma: allowlist secret
-        },
-    )
-
-    assert response.status_code == 403
-    assert "403_csrf.html" in [template.name for template in response.templates]
-
-
-@pytest.mark.django_db
-def test_429_signed_out_renders_the_error_page(mock_site_context) -> None:
-    cache.clear()
-    client = Client()
-
-    with override_settings(ACCOUNT_RATE_LIMITS={"signup": "1/m/ip"}):
-        _post_signup(client, "throttle-r0@example.com")
-        throttled = _post_signup(client, "throttle-r1@example.com")
-
-    assert throttled.status_code == 429
-    assert "429.html" in [template.name for template in throttled.templates]
 
 
 @pytest.mark.django_db
@@ -268,7 +209,7 @@ def test_500_renders_from_a_bare_context_with_no_site_setup() -> None:
     assert "noindex" in body
 
 
-def test_503_renders_from_a_bare_context_with_no_site_setup() -> None:
+def test_503_renders_from_a_bare_context_with_no_navigation() -> None:
     body = get_template("503.html").render()
 
     assert "vendor/tailwind.output.css" in body
@@ -276,42 +217,28 @@ def test_503_renders_from_a_bare_context_with_no_site_setup() -> None:
     assert "hx-headers" not in body
     assert body.count("<h1") == 1
     assert "noindex" in body
-
-
-def test_503_has_no_dashboard_link_or_navigation() -> None:
-    """A maintenance page must not carry anything that implies the service
-    is up.
-    """
-    body = get_template("503.html").render()
-
+    # A maintenance page must not imply that the service is up.
     assert reverse("learner_interface:dashboard") not in _hrefs(body)
     assert "<nav" not in body
 
 
-@pytest.mark.django_db
-@override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF, DEBUG=False)
-def test_500_end_to_end_renders_the_standalone_page(mock_site_context) -> None:
-    """Drives an actual raised exception through Django's real `handler500`
-    machinery, the way `django.views.defaults.server_error` is reached in
-    production, rather than calling the template directly. `DEBUG` has to be
-    off, or Django's own debug page intercepts the exception before
-    `server_error` ever runs.
-    """
-    client = Client(raise_request_exception=False)
-
-    response = client.get(reverse("test_500"))
-
-    assert response.status_code == 500
-    assert "500.html" in [template.name for template in response.templates]
+class _Rendered(NamedTuple):
+    status: int
+    templates: list[str]
+    body: str
 
 
-# --- Cross-cutting behaviours, pinned once across all eight error surfaces ---
-#
-# Each renderer below reaches its page the same way the per-page tests above
-# do (a real 404, a real CSRF failure, allauth's own rate limiter, axes'
-# own lockout, `get_template().render()` for the two standalone pages) and
-# returns (status_code, template_name, body) so the tests that follow can
-# check one behaviour across every page without re-deriving how to reach it.
+def _rendered(response: _MonkeyPatchedWSGIResponse) -> _Rendered:
+    return _Rendered(
+        response.status_code,
+        [template.name for template in response.templates],
+        response.content.decode(),
+    )
+
+
+# Each renderer below reaches its page through the real machinery: a real 404,
+# a real CSRF failure, allauth's own rate limiter, axes' own lockout, and
+# `get_template().render()` for the maintenance page.
 
 
 def _lock_out_account(client: Client, email: str) -> _MonkeyPatchedWSGIResponse:
@@ -327,24 +254,21 @@ def _lock_out_account(client: Client, email: str) -> _MonkeyPatchedWSGIResponse:
     return responses[-1]
 
 
-def _render_404_page() -> tuple[int, str, str]:
-    response = Client().get("/no-such-page/")
-    return response.status_code, "404.html", response.content.decode()
+def _render_404_page() -> _Rendered:
+    return _rendered(Client().get("/no-such-page/"))
 
 
-def _render_403_page() -> tuple[int, str, str]:
+def _render_403_page() -> _Rendered:
     with override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF):
-        response = Client().get(reverse("test_403"))
-    return response.status_code, "403.html", response.content.decode()
+        return _rendered(Client().get(reverse("test_403")))
 
 
-def _render_400_page() -> tuple[int, str, str]:
+def _render_400_page() -> _Rendered:
     with override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF):
-        response = Client().get(reverse("test_400"))
-    return response.status_code, "400.html", response.content.decode()
+        return _rendered(Client().get(reverse("test_400")))
 
 
-def _render_403_csrf_page() -> tuple[int, str, str]:
+def _render_403_csrf_page() -> _Rendered:
     client = Client(enforce_csrf_checks=True)
     response = client.post(
         reverse("account_login"),
@@ -353,36 +277,35 @@ def _render_403_csrf_page() -> tuple[int, str, str]:
             "password": "wrong-password",  # pragma: allowlist secret
         },
     )
-    return response.status_code, "403_csrf.html", response.content.decode()
+    return _rendered(response)
 
 
-def _render_429_page() -> tuple[int, str, str]:
+def _render_429_page() -> _Rendered:
     cache.clear()
     client = Client()
     with override_settings(ACCOUNT_RATE_LIMITS={"signup": "1/m/ip"}):
         _post_signup(client, "cross-cutting-429-a@example.com")
-        response = _post_signup(client, "cross-cutting-429-b@example.com")
-    return response.status_code, "429.html", response.content.decode()
+        return _rendered(_post_signup(client, "cross-cutting-429-b@example.com"))
 
 
-def _render_500_page() -> tuple[int, str, str]:
+def _render_500_page() -> _Rendered:
+    # `DEBUG` has to be off, or Django's debug page intercepts the exception
+    # before `server_error` runs.
     with override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF, DEBUG=False):
-        response = Client(raise_request_exception=False).get(reverse("test_500"))
-    return response.status_code, "500.html", response.content.decode()
+        client = Client(raise_request_exception=False)
+        return _rendered(client.get(reverse("test_500")))
 
 
-def _render_503_page() -> tuple[int, str, str]:
-    body = get_template("503.html").render()
-    return 503, "503.html", body
+def _render_503_page() -> _Rendered:
+    return _Rendered(503, ["503.html"], get_template("503.html").render())
 
 
-def _render_lockout_page() -> tuple[int, str, str]:
+def _render_lockout_page() -> _Rendered:
     user = UserFactory()
-    response = _lock_out_account(Client(), user.email)
-    return response.status_code, "accounts/lockout.html", response.content.decode()
+    return _rendered(_lock_out_account(Client(), user.email))
 
 
-def _render_403_client_ip_page() -> tuple[int, str, str]:
+def _render_403_client_ip_page() -> _Rendered:
     with override_settings(TRUSTED_PROXY_IP_HEADER="X-Real-IP"):
         response = Client().post(
             reverse("account_login"),
@@ -391,20 +314,15 @@ def _render_403_client_ip_page() -> tuple[int, str, str]:
                 "password": "wrong-password",  # pragma: allowlist secret
             },
         )
-    return response.status_code, "403_client_ip.html", response.content.decode()
+    return _rendered(response)
 
 
-def _render_403_role_without_staff_member_page() -> tuple[int, str, str]:
+def _render_403_role_without_staff_member_page() -> _Rendered:
     with override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF):
-        response = Client().get(reverse("test_403_role_without_staff_member"))
-    return (
-        response.status_code,
-        "403_role_without_staff_member.html",
-        response.content.decode(),
-    )
+        return _rendered(Client().get(reverse("test_403_role_without_staff_member")))
 
 
-PAGE_RENDERERS: dict[str, Callable[[], tuple[int, str, str]]] = {
+PAGE_RENDERERS: dict[str, Callable[[], _Rendered]] = {
     "404": _render_404_page,
     "403": _render_403_page,
     "400": _render_400_page,
@@ -418,109 +336,98 @@ PAGE_RENDERERS: dict[str, Callable[[], tuple[int, str, str]]] = {
 }
 
 
-def _routes_forward(page_name: str) -> set[str]:
-    """Where each page's own actions lead. An empty href reloads the page."""
+class _Contract(NamedTuple):
+    status: int
+    template: str
+    # Where the page's own actions lead. An empty href reloads the page.
+    routes: set[str]
+    # A path that appears nowhere else, so finding it in the page is a leak.
+    # None where the site header or the page itself links to the path on purpose.
+    unechoed_path: str | None = None
+
+
+def _contracts() -> dict[str, _Contract]:
     dashboard = reverse("learner_interface:dashboard")
     courses = reverse("learner_interface:courses")
     sign_in = reverse("account_login")
     sign_in_afresh = f"{reverse('account_logout')}?next={sign_in}"
     return {
-        "404": {dashboard, courses},
-        "403": {courses, sign_in_afresh},
-        "400": {dashboard},
-        "403_csrf": {sign_in, sign_in_afresh},
-        "403_client_ip": {""},
-        "403_role_without_staff_member": {dashboard},
-        "429": {""},
-        "500": {dashboard},
-        "503": {""},
-        "lockout": {sign_in, reverse("account_reset_password")},
-    }[page_name]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("page_name", sorted(PAGE_RENDERERS))
-def test_every_page_offers_a_route_forward(mock_site_context, page_name: str) -> None:
-    _, _, body = PAGE_RENDERERS[page_name]()
-
-    # Only links in the page's content: the site header has links of its own.
-    assert _routes_forward(page_name) <= _hrefs(body, "main a[href]")
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("page_name", sorted(PAGE_RENDERERS))
-def test_every_page_carries_noindex(mock_site_context, page_name: str) -> None:
-    _, _, body = PAGE_RENDERERS[page_name]()
-
-    assert 'content="noindex"' in body
-
-
-@pytest.mark.django_db
-def test_every_page_has_a_distinct_title(mock_site_context) -> None:
-    """Several pages reuse the same wording for `<title>` and `<h1>`, so a
-    body-text assertion alone would not notice a deleted or duplicated
-    title block.
-    """
-    titles = []
-    for page_name, render in PAGE_RENDERERS.items():
-        _, _, body = render()
-        match = re.search(r"<title>(.*?)</title>", body, re.DOTALL)
-        assert match is not None, f"{page_name} has no <title>"
-        titles.append(match.group(1).strip())
-
-    assert len(titles) == len(set(titles))
-
-
-@pytest.mark.django_db
-def test_no_page_echoes_its_own_trigger_path(mock_site_context) -> None:
-    """404 already pins this on its own. 403 and 400 use synthetic paths
-    that appear nowhere else, so they are safe to check the same way; 429's
-    trigger path is `account_signup`, a real route the site header already
-    links to on every page, so checking for its absence would fail on the
-    header, not on a leak. 403_csrf and lockout are excluded for the same
-    reason as 429, plus both deliberately link back to the path that triggered
-    them: lockout to `account_login`, and 403_csrf to the very path whose POST
-    failed, so that reloading it hands the visitor a fresh token. 503 has no
-    triggering path at all.
-    """
-    trigger_paths = {
-        "403": "/test-403/",
-        "403_role_without_staff_member": "/test-403-role-without-staff-member/",
-        "400": "/test-400/",
-        "500": "/test-500/",
+        "404": _Contract(404, "404.html", {dashboard, courses}, "/no-such-page/"),
+        "403": _Contract(403, "403.html", {courses, sign_in_afresh}, "/test-403/"),
+        "400": _Contract(400, "400.html", {dashboard}, "/test-400/"),
+        "403_csrf": _Contract(403, "403_csrf.html", {sign_in, sign_in_afresh}),
+        "403_client_ip": _Contract(403, "403_client_ip.html", {""}),
+        "403_role_without_staff_member": _Contract(
+            403,
+            "403_role_without_staff_member.html",
+            {dashboard},
+            "/test-403-role-without-staff-member/",
+        ),
+        "429": _Contract(429, "429.html", {""}),
+        "500": _Contract(500, "500.html", {dashboard}, "/test-500/"),
+        "503": _Contract(503, "503.html", {""}),
+        "lockout": _Contract(
+            429,
+            "accounts/lockout.html",
+            {sign_in, reverse("account_reset_password")},
+        ),
     }
 
-    for page_name, path in trigger_paths.items():
-        _, _, body = PAGE_RENDERERS[page_name]()
-        assert path not in body
+
+def _title(body: str) -> str:
+    match = re.search(r"<title>(.*?)</title>", body, re.DOTALL)
+    return match.group(1).strip() if match else ""
+
+
+def _faults(page_name: str, page: _Rendered) -> list[str]:
+    contract = _contracts()[page_name]
+    body = page.body
+    leaks = [
+        "Traceback",
+        "deliberate failure",
+        "RuntimeError",
+        django.get_version(),
+        "Reference:",
+        "Error ID",
+    ]
+    if contract.unechoed_path:
+        leaks.append(contract.unechoed_path)
+    faults = [f"shows {leak!r}" for leak in leaks if leak in body]
+    if page.status != contract.status:
+        faults.append(f"status {page.status}")
+    if contract.template not in page.templates:
+        faults.append(f"rendered {page.templates}")
+    # Only links in the page's content: the site header has links of its own.
+    if not contract.routes <= _hrefs(body, "main a[href]"):
+        faults.append("offers no route forward")
+    if 'content="noindex"' not in body:
+        faults.append("has no noindex")
+    if not _title(body):
+        faults.append("has no title")
+    # The lockout page names the length of its pause.
+    if page_name != "lockout" and re.search(
+        r"\d+\s*(second|minute|hour|attempt|request)", body, re.IGNORECASE
+    ):
+        faults.append("shows a countdown or rate figure")
+    # The site header and the CSRF header are what the standalone pages go without.
+    if page_name == "404" and not (
+        lxml.html.document_fromstring(body).cssselect("header") and "hx-headers" in body
+    ):
+        faults.append("is not in the site shell")
+    return [f"{page_name}: {fault}" for fault in faults]
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("page_name", sorted(PAGE_RENDERERS))
-def test_no_page_leaks_internal_detail(mock_site_context, page_name: str) -> None:
-    _, _, body = PAGE_RENDERERS[page_name]()
+def test_every_error_page_keeps_its_contract(mock_site_context) -> None:
+    pages = {name: render() for name, render in PAGE_RENDERERS.items()}
 
-    assert "Traceback" not in body
-    assert "deliberate failure" not in body
-    assert "RuntimeError" not in body
-    assert django.get_version() not in body
-    assert "Reference:" not in body
-    assert "Error ID" not in body
+    faults = [fault for name, page in pages.items() for fault in _faults(name, page)]
+    titles = Counter(_title(page.body) for page in pages.values())
 
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "page_name", sorted(page for page in PAGE_RENDERERS if page != "lockout")
-)
-def test_no_page_shows_a_countdown_or_rate_figure(
-    mock_site_context, page_name: str
-) -> None:
-    _, _, body = PAGE_RENDERERS[page_name]()
-
-    assert (
-        re.search(r"\d+\s*(second|minute|hour|attempt|request)", body, re.IGNORECASE)
-        is None
-    )
+    assert faults == []
+    # Several pages word `<title>` and `<h1>` alike, so only this notices a
+    # deleted or duplicated title block.
+    assert [title for title, count in titles.items() if count > 1] == []
 
 
 @pytest.mark.django_db
@@ -534,6 +441,6 @@ def test_lockout_names_the_length_of_its_pause(mock_site_context, settings) -> N
     """
     settings.AXES_COOLOFF_TIME = 2
 
-    _, _, body = PAGE_RENDERERS["lockout"]()
+    body = PAGE_RENDERERS["lockout"]().body
 
     assert "2\xa0hours" in body

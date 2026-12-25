@@ -20,11 +20,12 @@ class TestButtonLoadingProp:
     def _loading_labels(self, root: HtmlElement) -> list[str]:
         return [str(label) for label in root.xpath(".//@data-loading-label")]
 
-    def test_loading_false_renders_normal_button(self) -> None:
+    def test_a_plain_button_has_no_busy_state_and_is_no_menu_item(self) -> None:
         result = self._render("<c-button>Save</c-button>")
 
         assert self._loading_labels(result) == []
         assert "Save" in result.text_content()
+        assert not result.xpath(".//*[@role='menuitem']")
 
     def test_loading_true_adds_a_labelled_busy_state_and_keeps_the_content(
         self,

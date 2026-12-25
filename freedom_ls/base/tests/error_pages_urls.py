@@ -9,7 +9,7 @@ collection in a downstream install that has no `config` module.
 Every route the error pages and the header bar `_base.html` renders reverse has
 to be reachable from here. `{% url ... as var %}` fails silently, so a missing
 one shows up as a button that never renders --
-`test_every_page_offers_a_route_forward` is what catches that.
+`test_every_error_page_keeps_its_contract` is what catches that.
 """
 
 from __future__ import annotations

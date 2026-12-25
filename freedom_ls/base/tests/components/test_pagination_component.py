@@ -37,47 +37,31 @@ class TestPaginationComponent:
         result = _render(_BASE.format(extras=""), page_obj=_page(1, 1))
         assert result.strip() == ""
 
-    def test_renders_numbered_links_for_multiple_pages(self) -> None:
+    def test_numbered_links_target_the_table_without_pushing_the_url(self) -> None:
         result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
+
         assert "?page=1" in result
         assert "?page=3" in result
         assert 'hx-target="#my-table"' in result
+        assert 'hx-push-url="true"' not in result
+        pager = _phone_pager(result)
+        assert _phone_control(pager, "previous").get("href") == "?page=1"
+        assert _phone_control(pager, "next").get("href") == "?page=3"
 
-    def test_preserves_sort_search_params_in_links(self) -> None:
-        template = (
-            '<c-pagination :page_obj="page_obj" base_url="/items/" table_id="my-table" '
-            'sort_by="name" sort_order="asc" search_query="alice" />'
-        )
-        result = _render(template, page_obj=_page(2, 3))
-        assert "sort=name" in result
-        assert "order=asc" in result
-        assert "search=alice" in result
-
-    def test_preserves_extra_params_in_links(self) -> None:
-        template = (
-            '<c-pagination :page_obj="page_obj" base_url="/items/" table_id="my-table" '
-            'extra_params="registration=abc&col_page=2" />'
-        )
-        result = _render(template, page_obj=_page(2, 3))
-        assert "registration=abc" in result
-        assert "col_page=2" in result
-
-    def test_uses_table_id_as_hx_target(self) -> None:
-        result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
-        assert 'hx-target="#my-table"' in result
-
-    def test_combines_sort_search_and_extra_params(self) -> None:
-        """All three optional input groups must coexist in a single link."""
+    def test_links_keep_the_sort_search_and_extra_params(self) -> None:
         template = (
             '<c-pagination :page_obj="page_obj" base_url="/items/" table_id="my-table" '
             'sort_by="name" sort_order="asc" search_query="alice" '
-            'extra_params="registration=abc" />'
+            'extra_params="registration=abc&col_page=2" />'
         )
+
         result = _render(template, page_obj=_page(2, 3))
+
         assert "sort=name" in result
         assert "order=asc" in result
         assert "search=alice" in result
         assert "registration=abc" in result
+        assert "col_page=2" in result
 
     def test_url_encodes_special_characters_in_search(self) -> None:
         """Search terms with ``&`` must be encoded so they don't break the URL."""
@@ -96,10 +80,6 @@ class TestPaginationComponent:
         root = lxml.html.fromstring(f"<div>{result}</div>")
         assert root.xpath(".//a[@data-direction='first']/@href") == ["?page=1"]
         assert root.xpath(".//a[@data-direction='last']/@href") == ["?page=10"]
-
-    def test_links_do_not_push_the_url_by_default(self) -> None:
-        result = _render(_BASE.format(extras=""), page_obj=_page(2, 3))
-        assert 'hx-push-url="true"' not in result
 
     def test_every_link_pushes_the_url_when_push_url_is_set(self) -> None:
         result = _render(_BASE.format(extras='push_url="true"'), page_obj=_page(2, 3))
@@ -138,13 +118,6 @@ def _phone_pager(result: str) -> HtmlElement:
 def _phone_control(pager: HtmlElement, direction: str) -> HtmlElement:
     [control] = pager.xpath(f"./*[.//*[@data-icon='{direction}']]")
     return control
-
-
-def test_the_phone_pager_links_previous_and_next() -> None:
-    pager = _phone_pager(_render(_BASE.format(extras=""), page_obj=_page(2, 3)))
-
-    assert _phone_control(pager, "previous").get("href") == "?page=1"
-    assert _phone_control(pager, "next").get("href") == "?page=3"
 
 
 def test_phone_pager_on_the_last_page_shows_next_disabled_not_missing() -> None:

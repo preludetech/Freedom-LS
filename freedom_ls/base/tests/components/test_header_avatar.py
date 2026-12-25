@@ -18,11 +18,14 @@ def _render(user: AbstractBaseUser, *, oob: bool = False) -> str:
     )
 
 
-def test_initials_show_when_there_is_no_picture(mock_site_context):
+def test_initials_and_a_hidden_name_show_when_there_is_no_picture(mock_site_context):
     rendered = _render(UserFactory(first_name="Mary", last_name="Jane"))
 
     assert "MJ" in rendered
     assert "<img" not in rendered
+    assert "Open user menu for Mary Jane" in rendered
+    assert 'id="header-avatar"' in rendered
+    assert "hx-swap-oob" not in rendered
 
 
 def test_the_picture_shows_over_the_initials_when_there_is_one(mock_site_context):
@@ -35,15 +38,7 @@ def test_the_picture_shows_over_the_initials_when_there_is_one(mock_site_context
     assert "MJ" in rendered
 
 
-def test_the_accessible_name_comes_from_hidden_text(mock_site_context):
-    rendered = _render(UserFactory(first_name="Mary", last_name="Jane"))
+def test_an_out_of_band_avatar_asks_to_be_swapped(mock_site_context):
+    rendered = _render(UserFactory(), oob=True)
 
-    assert "Open user menu for Mary Jane" in rendered
-
-
-def test_the_oob_attribute_is_present_only_when_oob(mock_site_context):
-    user = UserFactory()
-
-    assert 'hx-swap-oob="true"' in _render(user, oob=True)
-    assert "hx-swap-oob" not in _render(user, oob=False)
-    assert 'id="header-avatar"' in _render(user)
+    assert 'hx-swap-oob="true"' in rendered

@@ -33,25 +33,15 @@ def _control(html: str, direction: str) -> str:
     return match.group(0)
 
 
-def test_both_controls_render():
+def test_the_first_page_links_next_and_aria_disables_previous():
     html = _render()
 
-    assert 'data-direction="previous"' in html
-    assert 'data-direction="next"' in html
-
-
-def test_the_boundary_control_is_aria_disabled_not_disabled():
-    previous = _control(_render(), "previous")
-
+    previous = _control(html, "previous")
     assert 'aria-disabled="true"' in previous
     assert 'tabindex="-1"' in previous
     assert "disabled" not in previous.replace('aria-disabled="true"', "")
     assert "href=" not in previous
-
-
-def test_the_next_control_carries_matching_href_and_hx_get():
-    next_control = _control(_render(), "next")
-
+    next_control = _control(html, "next")
     assert 'href="/dashboard/?page_x=2"' in next_control
     assert 'hx-get="/dashboard/?page_x=2"' in next_control
     assert 'hx-target="#swap-x"' in next_control
