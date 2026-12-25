@@ -65,7 +65,9 @@ nothing else the person wrote or uploaded.
                     <ul class="ml-0 flex list-none flex-wrap gap-x-6 space-y-0">
                         {% for label, url in links %}
                             <li>
-                                <a href="{{ url }}" rel="ugc nofollow noopener">{{ label }}</a>
+                                <a href="{{ url }}"
+                                   rel="ugc nofollow noopener"
+                                   class="font-semibold text-primary no-underline hover:text-primary-hover">{{ label }}</a>
                             </li>
                         {% endfor %}
                     </ul>

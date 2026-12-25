@@ -14,19 +14,17 @@ TEMPLATES_DIR = APP_ROOT / "templates"
 PYTHON_FILES = sorted((APP_ROOT / "panels").glob("*.py"))
 DIALOGS = tuple(sorted((TEMPLATES_DIR / "public_profiles" / "modal").glob("*.html")))
 FRAMEWORK_TEMPLATES_DIR = Path(panel_framework.__file__).resolve().parent / "templates"
-# The public page is not a panel page: the links a person lists on it are
-# content, styled as any link in running text.
-PROSE_TEMPLATES = ("public_profiles/public_profile.html",)
+# The public page is not a panel page, so its links take the brand's record-link
+# classes, which the panel rule for control links rejects.
+NON_PANEL_TEMPLATES = ("public_profiles/public_profile.html",)
 
 RULES: dict[str, Callable[[], list[str]]] = {
     "safe-filter": lambda: template_rules.files_using_safe(TEMPLATES_DIR),
     "control-links": lambda: template_rules.hand_styled_control_links(
-        TEMPLATES_DIR, PROSE_TEMPLATES
+        TEMPLATES_DIR, NON_PANEL_TEMPLATES
     ),
     "tables": lambda: template_rules.hand_written_tables(TEMPLATES_DIR, ()),
-    "anchors": lambda: template_rules.anchors_without_classes(
-        TEMPLATES_DIR, PROSE_TEMPLATES
-    ),
+    "anchors": lambda: template_rules.anchors_without_classes(TEMPLATES_DIR, ()),
     "touch-heights": lambda: template_rules.hand_written_touch_heights(
         TEMPLATES_DIR, "button", "btn", "dropdown-menu"
     ),
