@@ -37,8 +37,11 @@ jobs:
         uses: astral-sh/setup-uv@v7
       - name: Install dependencies
         run: uv sync --locked
+      # CVE-2026-137940 (pillow 13.0.0, no fixed version yet): ImageMath's integer divide and
+      # modulo crash the process on INT32_MIN / -1. Nothing here calls ImageMath, so an uploaded
+      # image cannot reach it. Remove the skip once a fixed pillow is out.
       - name: Run pip-audit
-        run: uv run pip-audit
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
 
   semgrep:
     name: Semgrep SAST
