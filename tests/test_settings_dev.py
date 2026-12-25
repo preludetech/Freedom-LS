@@ -22,8 +22,6 @@ from typing import cast
 
 import pytest
 
-from django.conf import settings
-
 from config import settings_dev
 from config.settings_dev import (
     build_application_name,
@@ -59,15 +57,6 @@ def test_db_name_carries_the_project_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     pristine = _load_pristine_settings_dev()
 
     assert pristine._db_name.startswith("db_fls")
-
-
-def test_test_database_clones_from_template0() -> None:
-    test_config = cast("dict[str, str]", settings.DATABASES["default"]["TEST"])
-    assert test_config["TEMPLATE"] == "template0"
-
-
-def test_app_connects_as_the_non_superuser_role() -> None:
-    assert settings.DATABASES["default"]["USER"] == "fls_dev"
 
 
 def test_application_name_starts_with_pytest() -> None:

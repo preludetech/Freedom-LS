@@ -12,6 +12,8 @@ import pytest
 
 from tests.plugin_directories import REPO_ROOT, configured_path
 
+pytestmark = pytest.mark.dev_tooling
+
 SDD_CONFIG = REPO_ROOT / ".claude/sdd/config.md"
 
 

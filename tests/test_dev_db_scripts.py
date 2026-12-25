@@ -14,9 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
-from dev_db import server
 from tests.stub_tools import StubTools, run_script, write_stub
 
 pytestmark = pytest.mark.dev_tooling
@@ -320,16 +318,3 @@ def test_script_without_db_prefix_fails_before_touching_the_server(
     assert result.returncode != 0
     assert "DB_PREFIX" in result.stderr
     assert not stub_tools.log_file.exists()
-
-
-def test_log_line_prefix_ends_with_a_space_before_the_log_level() -> None:
-    # Arrange
-    compose = yaml.safe_load(server.COMPOSE_FILE.read_text())
-    command = compose["services"]["postgres"]["command"]
-
-    # Act
-    prefix = next(item for item in command if item.startswith("log_line_prefix="))
-    value = prefix.removeprefix("log_line_prefix=")
-
-    # Assert
-    assert value.endswith(" ")

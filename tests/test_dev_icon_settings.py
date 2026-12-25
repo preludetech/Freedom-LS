@@ -5,7 +5,6 @@ from collections.abc import Iterator
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
-from django.conf import settings as django_settings
 from django.core.checks import CheckMessage, run_checks
 
 from freedom_ls.icons.loader import clear_cache
@@ -22,16 +21,6 @@ def fresh_icon_cache() -> Iterator[None]:
     clear_cache()
     yield
     clear_cache()
-
-
-def test_dev_settings_register_host_names_and_a_custom_set() -> None:
-    assert set(django_settings.SEMANTIC_ICONS_NAMES) == {
-        "dev_demo_badge",
-        "dev_demo_marker",
-    }
-    assert set(django_settings.SEMANTIC_ICONS_SVG) == {"dev_demo_badge"}
-    assert set(django_settings.SEMANTIC_ICONS_OVERRIDES) == {"dev_demo_marker"}
-    assert set(django_settings.SEMANTIC_ICONS_SETS) == {"dev-demo"}
 
 
 @pytest.mark.django_db

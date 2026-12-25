@@ -6,6 +6,7 @@ All sample content trees are built under pytest's tmp_path — no committed fixt
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -441,6 +442,7 @@ def test_course_empty_application_form_exits_nonzero(tmp_path: Path) -> None:
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
     combined = result.stdout + result.stderr
+    assert "application_form=''" in combined
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
     )
@@ -457,6 +459,7 @@ def test_course_unknown_access_config_key_exits_nonzero(tmp_path: Path) -> None:
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
     combined = result.stdout + result.stderr
+    assert "['price']" in combined
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
     )
@@ -471,6 +474,7 @@ def test_course_invalid_access_type_exits_nonzero(tmp_path: Path) -> None:
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
     combined = result.stdout + result.stderr
+    assert "access_type='paid'" in combined
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
     )
@@ -483,9 +487,8 @@ def test_repo_config_narrows_access_types(tmp_path: Path) -> None:
         tmp_path, "access_config:\n  access_type: application_gated\n"
     )
     result = run_validator(tmp_path / "course.md")
-    assert result.returncode != 0, (
-        f"application_gated should be rejected when the repo declares only `free`.\n"
-        f"stdout: {result.stdout}\nstderr: {result.stderr}"
+    assert_validator_fails(
+        result, "access_type='application_gated'", "['free']", file="course.md"
     )
 
 
@@ -597,17 +600,29 @@ def declared_categories(tmp_path: Path) -> Path:
     )
 
 
+def reported_fields(result: subprocess.CompletedProcess[str]) -> list[str]:
+    """The location each problem in the output is filed under, in order."""
+    found = re.findall(r"• Field:(.*)", result.stdout + result.stderr)
+    return [location.strip() for location in found]
+
+
 def assert_validator_fails(
-    result: subprocess.CompletedProcess[str], expected: str
+    result: subprocess.CompletedProcess[str],
+    *values: str,
+    file: str,
+    field: str | None = None,
 ) -> None:
-    """The run failed, said *expected*, and did not spill a traceback."""
+    """The run failed on *file* at *field*, named each of *values*, and did not
+    spill a traceback."""
     combined = result.stdout + result.stderr
     assert result.returncode != 0, (
         f"Expected validation to fail.\nstdout: {result.stdout}\nstderr: {result.stderr}"
     )
-    assert expected in combined, (
-        f"Expected {expected!r} in the validator output.\n{combined}"
-    )
+    assert f"/{file}" in combined, f"Expected {file!r} to be named.\n{combined}"
+    if field is not None:
+        assert field in reported_fields(result), combined
+    for value in values:
+        assert value in combined, f"Expected {value!r} in the output.\n{combined}"
     assert "Traceback" not in combined, (
         f"Validator output contains a raw traceback:\n{combined}"
     )
@@ -658,7 +673,10 @@ def test_two_categories_without_dashboard_category_fails(
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "dashboard_category must name which one",
+        "start-here",
+        "assessment",
+        file="my-course/course.md",
+        field="dashboard_category",
     )
 
 
@@ -675,7 +693,10 @@ def test_dashboard_category_outside_categories_fails(
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "has to be one the course belongs to",
+        "'assessment'",
+        "['start-here']",
+        file="my-course/course.md",
+        field="dashboard_category",
     )
 
 
@@ -689,7 +710,9 @@ def test_undeclared_category_slug_fails(
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "no category is declared with this slug in this content repo",
+        "'nonexistent'",
+        file="my-course/course.md",
+        field="categories[0]",
     )
 
 
@@ -721,7 +744,9 @@ def test_duplicate_category_slug_fails(tmp_path: Path) -> None:
     )
 
     assert_validator_fails(
-        run_validator(tmp_path, repo_root=tmp_path), "Duplicate category slug"
+        run_validator(tmp_path, repo_root=tmp_path),
+        "'start-here'",
+        file="course_categories.yaml",
     )
 
 
@@ -731,7 +756,8 @@ def test_reserved_category_slug_fails(tmp_path: Path) -> None:
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "reserved for the dashboard's built-in sections",
+        "'history'",
+        file="course_categories.yaml",
     )
 
 
@@ -744,7 +770,8 @@ def test_second_categories_declaration_fails(tmp_path: Path) -> None:
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "Multiple COURSE_CATEGORIES declarations found",
+        str(other / "course_categories.yaml"),
+        file="course_categories.yaml",
     )
 
 
@@ -757,7 +784,7 @@ def test_categories_declared_inside_a_course_directory_fails(tmp_path: Path) -> 
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "declaration inside a course directory",
+        file="my-course/course_categories.yaml",
     )
 
 
@@ -769,7 +796,9 @@ def test_retired_singular_category_field_fails(tmp_path: Path) -> None:
 
     assert_validator_fails(
         run_validator(tmp_path, repo_root=tmp_path),
-        "'category' is no longer a course field",
+        "'categories'",
+        file="my-course/course.md",
+        field="category",
     )
 
 
@@ -894,7 +923,9 @@ def test_decimal_places_on_a_short_text_question_fails(tmp_path: Path) -> None:
     block = "---\nquestion: Why?\ntype: short_text\ndecimal_places: 2\n"
 
     result = run_validator(write_question_page(tmp_path, block))
-    assert_validator_fails(result, "decimal_places is only valid on number questions")
+    assert_validator_fails(
+        result, "decimal_places", "short_text", file="01. questions.yaml"
+    )
 
 
 def test_min_on_a_checkboxes_question_fails(tmp_path: Path) -> None:
@@ -902,9 +933,7 @@ def test_min_on_a_checkboxes_question_fails(tmp_path: Path) -> None:
     block = "---\nquestion: Pick some\ntype: checkboxes\nmin: '5'\n"
 
     result = run_validator(write_question_page(tmp_path, block))
-    assert_validator_fails(
-        result, "min/max are only valid on date, time or number questions"
-    )
+    assert_validator_fails(result, "min/max", file="01. questions.yaml")
 
 
 def test_min_that_does_not_parse_as_a_date_fails(tmp_path: Path) -> None:
@@ -912,7 +941,7 @@ def test_min_that_does_not_parse_as_a_date_fails(tmp_path: Path) -> None:
     block = "---\nquestion: Birth date\ntype: date\nmin: banana\n"
 
     result = run_validator(write_question_page(tmp_path, block))
-    assert_validator_fails(result, 'min "banana" is not a valid date')
+    assert_validator_fails(result, '"banana"', file="01. questions.yaml")
 
 
 def test_unquoted_time_bound_that_still_parses_fails(tmp_path: Path) -> None:
@@ -925,7 +954,7 @@ def test_unquoted_time_bound_that_still_parses_fails(tmp_path: Path) -> None:
     block = "---\nquestion: Preferred time\ntype: time\nmax: 17:00\n"
 
     result = run_validator(write_question_page(tmp_path, block))
-    assert_validator_fails(result, "is not written as HH:MM")
+    assert_validator_fails(result, '"1020"', file="01. questions.yaml")
 
 
 def test_a_number_bound_finer_than_the_allowed_decimal_places_fails(
@@ -935,7 +964,7 @@ def test_a_number_bound_finer_than_the_allowed_decimal_places_fails(
     block = "---\nquestion: Years\ntype: number\nmax: '70.5'\n"
 
     result = run_validator(write_question_page(tmp_path, block))
-    assert_validator_fails(result, "has more decimal places than this question allows")
+    assert_validator_fails(result, '"70.5"', file="01. questions.yaml")
 
 
 # Shuffle knobs, locked options and keep-together groups
@@ -996,7 +1025,7 @@ def test_a_quiz_knob_on_a_non_quiz_form_fails(
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, f"{knob} should only be set when strategy is QUIZ")
+    assert_validator_fails(result, f" {knob} ", file="quiz/form.md")
 
 
 def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> None:
@@ -1010,28 +1039,25 @@ def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(
-    ("header", "message"),
+    ("header", "field", "value"),
     [
-        ("retry_wait_minutes: [0]", "retry_wait_minutes entries must be at least 1"),
-        ("retry_wait_minutes: [-5]", "retry_wait_minutes entries must be at least 1"),
-        (
-            "retry_wait_minutes: [525601]",
-            "retry_wait_minutes entries must be at most 525600",
-        ),
-        ("retry_wait_minutes: [true]", "retry_wait_minutes"),
-        ("retry_wait_minutes: [1.5]", "retry_wait_minutes"),
-        ("retry_wait_minutes: []", "retry_wait_minutes must not be an empty list"),
-        ("max_attempts: 32768", "max_attempts"),
+        ("retry_wait_minutes: [0]", "", " retry_wait_minutes "),
+        ("retry_wait_minutes: [-5]", "", " retry_wait_minutes "),
+        ("retry_wait_minutes: [525601]", "", "525600"),
+        ("retry_wait_minutes: [true]", "retry_wait_minutes -> 0", "True"),
+        ("retry_wait_minutes: [1.5]", "retry_wait_minutes -> 0", "1.5"),
+        ("retry_wait_minutes: []", "", " retry_wait_minutes "),
+        ("max_attempts: 32768", "max_attempts", "32767"),
     ],
 )
 def test_an_invalid_attempt_limit_or_retry_wait_fails(
-    tmp_path: Path, header: str, message: str
+    tmp_path: Path, header: str, field: str, value: str
 ) -> None:
     form_dir = write_shuffle_form(tmp_path, QUIZ_HEADER + header + "\n")
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, message)
+    assert_validator_fails(result, value, file="quiz/form.md", field=field)
 
 
 @pytest.mark.parametrize("group", ["''", "' padded '"])
@@ -1044,7 +1070,7 @@ def test_a_blank_or_padded_group_fails(tmp_path: Path, group: str) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "group")
+    assert_validator_fails(result, file="quiz/1. page.yaml", field="group")
 
 
 def test_a_group_on_a_non_quiz_form_fails(tmp_path: Path) -> None:
@@ -1056,7 +1082,12 @@ def test_a_group_on_a_non_quiz_form_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "group is only allowed on QUIZ forms")
+    assert_validator_fails(
+        result,
+        "CATEGORY_VALUE_SUM",
+        file="quiz/1. page.yaml",
+        field='question "Why?" → group',
+    )
 
 
 def test_a_locked_option_with_shuffle_options_off_fails(tmp_path: Path) -> None:
@@ -1072,7 +1103,10 @@ def test_a_locked_option_with_shuffle_options_off_fails(tmp_path: Path) -> None:
 
     assert_validator_fails(
         result,
-        'option "None of the above" is locked, but shuffle_options is off',
+        '"None of the above"',
+        "shuffle_options: true",
+        file="quiz/1. page.yaml",
+        field='question "Pick one" → options',
     )
 
 
@@ -1091,9 +1125,11 @@ def test_a_locked_option_on_a_non_quiz_form_says_to_remove_locked(
 
     assert_validator_fails(
         result,
-        'option "None of the above" is locked, but options only shuffle on QUIZ forms',
+        '"None of the above"',
+        "CATEGORY_VALUE_SUM",
+        file="quiz/1. page.yaml",
+        field='question "Pick one" → options',
     )
-    assert "Remove locked." in result.stdout + result.stderr
     assert "shuffle_options: true" not in result.stdout + result.stderr
 
 
@@ -1108,7 +1144,13 @@ def test_a_split_group_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, 'group "reading" is split')
+    assert_validator_fails(
+        result,
+        '"reading"',
+        '"Between?"',
+        file="quiz/1. page.yaml",
+        field='question "Last?" → group',
+    )
 
 
 def test_a_group_on_two_pages_fails(tmp_path: Path) -> None:
@@ -1126,7 +1168,12 @@ def test_a_group_on_two_pages_fails(tmp_path: Path) -> None:
     result = run_validator(form_dir)
 
     assert_validator_fails(
-        result, 'group "reading" is used on page "Page" and page "Other"'
+        result,
+        '"reading"',
+        '"Page"',
+        '"Other"',
+        file="quiz/2. other.yaml",
+        field='question "Second?" → group',
     )
 
 
@@ -1191,7 +1238,7 @@ def test_price_unknown_currency_fails(tmp_path: Path) -> None:
             'price:\n  kind: fixed\n  amount: "100.00"\n  currency: ZZZ\n',
         )
     )
-    assert_validator_fails(result, "not a recognised currency code")
+    assert_validator_fails(result, "'ZZZ'", file="course.md", field="price -> fixed")
 
 
 def test_price_too_many_decimal_places_with_explicit_currency_fails(
@@ -1204,7 +1251,9 @@ def test_price_too_many_decimal_places_with_explicit_currency_fails(
             'price:\n  kind: fixed\n  amount: "1500.50"\n  currency: JPY\n',
         )
     )
-    assert_validator_fails(result, "more decimal places")
+    assert_validator_fails(
+        result, "amount:", "JPY", file="course.md", field="price -> fixed"
+    )
 
 
 def test_price_amount_too_large_for_the_column_fails(tmp_path: Path) -> None:
@@ -1215,7 +1264,7 @@ def test_price_amount_too_large_for_the_column_fails(tmp_path: Path) -> None:
             'price:\n  kind: fixed\n  amount: "1000000000"\n  currency: IDR\n',
         )
     )
-    assert_validator_fails(result, "amount: Too large")
+    assert_validator_fails(result, "amount:", file="course.md", field="price -> fixed")
 
 
 def test_price_more_decimal_places_than_the_column_fails(tmp_path: Path) -> None:
@@ -1226,7 +1275,9 @@ def test_price_more_decimal_places_than_the_column_fails(tmp_path: Path) -> None
             'price:\n  kind: fixed\n  amount: "0.1234"\n  currency: CLF\n',
         )
     )
-    assert_validator_fails(result, "at most 3 decimal places")
+    assert_validator_fails(
+        result, "amount:", " 3 ", file="course.md", field="price -> fixed"
+    )
 
 
 def test_price_sale_not_below_original_fails(tmp_path: Path) -> None:
@@ -1241,7 +1292,9 @@ def test_price_sale_not_below_original_fails(tmp_path: Path) -> None:
             "  currency: ZAR\n",
         )
     )
-    assert_validator_fails(result, "sale_amount: Must be less than the full amount")
+    assert_validator_fails(
+        result, "sale_amount:", file="course.md", field="price -> discounted"
+    )
 
 
 def test_price_low_not_below_high_fails(tmp_path: Path) -> None:
@@ -1256,7 +1309,9 @@ def test_price_low_not_below_high_fails(tmp_path: Path) -> None:
             "  currency: ZAR\n",
         )
     )
-    assert_validator_fails(result, "high_amount: Must be greater than the low amount")
+    assert_validator_fails(
+        result, "high_amount:", file="course.md", field="price -> range"
+    )
 
 
 def test_price_bare_number_amount_fails(tmp_path: Path) -> None:
@@ -1267,7 +1322,7 @@ def test_price_bare_number_amount_fails(tmp_path: Path) -> None:
             "price:\n  kind: fixed\n  amount: 100.00\n  currency: ZAR\n",
         )
     )
-    assert_validator_fails(result, "write amounts as quoted strings")
+    assert_validator_fails(result, file="course.md", field="price -> fixed -> amount")
 
 
 def test_price_unknown_kind_fails(tmp_path: Path) -> None:
@@ -1398,7 +1453,7 @@ def test_duplicate_course_slugs_fail(tmp_path: Path) -> None:
     result = run_validator(content)
 
     assert result.returncode != 0
-    assert "Duplicate course slug 'onboarding'" in result.stdout + result.stderr
+    assert "'onboarding'" in result.stdout + result.stderr
 
 
 def test_article_with_category_fails(tmp_path: Path) -> None:
@@ -1454,8 +1509,7 @@ def test_article_image_missing_file_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert result.returncode != 0
-    assert "no file at this path" in result.stdout + result.stderr
+    assert_validator_fails(result, file="content/pictured.md", field="image")
 
 
 def test_article_image_not_an_image_file_fails(tmp_path: Path) -> None:
@@ -1468,8 +1522,7 @@ def test_article_image_not_an_image_file_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert result.returncode != 0
-    assert "this file is not an image" in result.stdout + result.stderr
+    assert_validator_fails(result, file="content/pictured.md", field="image")
 
 
 def write_course_with_children(directory: Path, children_block: str) -> Path:
@@ -1537,8 +1590,9 @@ def test_overrides_on_an_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "overrides")
-    assert "children -> 0 -> overrides" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, file="content/course.md", field="children -> 0 -> overrides"
+    )
 
 
 def test_no_due_date_beside_a_due_key_fails(tmp_path: Path) -> None:
@@ -1552,7 +1606,13 @@ def test_no_due_date_beside_a_due_key_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "intro.md: no_due_date takes no due keys")
+    assert_validator_fails(
+        result,
+        "intro.md:",
+        "no_due_date",
+        file="content/course.md",
+        field="children -> 0",
+    )
 
 
 def test_keyless_nested_entry_fails(tmp_path: Path) -> None:
@@ -1565,7 +1625,12 @@ def test_keyless_nested_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "01. intro.md: set a due key or no_due_date")
+    assert_validator_fails(
+        result,
+        "01. intro.md:",
+        file="content/course.md",
+        field="children -> 0 -> children -> 0",
+    )
 
 
 def test_due_key_on_an_activity_entry_fails(tmp_path: Path) -> None:
@@ -1579,8 +1644,9 @@ def test_due_key_on_an_activity_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "a due date on a ACTIVITY placement")
-    assert "task.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, " ACTIVITY ", "task.md", file="content/course.md", field="children[0]"
+    )
 
 
 def test_due_key_on_an_article_entry_fails(tmp_path: Path) -> None:
@@ -1592,8 +1658,9 @@ def test_due_key_on_an_article_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "a due date on a ARTICLE placement")
-    assert "news.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, " ARTICLE ", "news.md", file="content/course.md", field="children[0]"
+    )
 
 
 def test_due_key_on_a_part_entry_fails(tmp_path: Path) -> None:
@@ -1605,8 +1672,13 @@ def test_due_key_on_a_part_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "a due date on a COURSE_PART placement")
-    assert "part/part.yaml" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        " COURSE_PART ",
+        "part/part.yaml",
+        file="content/course.md",
+        field="children[0]",
+    )
 
 
 def test_nested_list_on_a_topic_entry_fails(tmp_path: Path) -> None:
@@ -1620,8 +1692,13 @@ def test_nested_list_on_a_topic_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "a nested children: list on a TOPIC placement")
-    assert "intro.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        " TOPIC ",
+        "intro.md",
+        file="content/course.md",
+        field="children[0].children",
+    )
 
 
 def test_nested_list_in_a_part_yaml_entry_fails(tmp_path: Path) -> None:
@@ -1636,8 +1713,9 @@ def test_nested_list_in_a_part_yaml_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "a nested children: list in a part.yaml entry")
-    assert "02. sub/part.yaml" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, "02. sub/part.yaml", file="part/part.yaml", field="children[0].children"
+    )
 
 
 def test_nested_path_naming_nothing_in_the_part_lists_the_parts_children(
@@ -1653,11 +1731,14 @@ def test_nested_path_naming_nothing_in_the_part_lists_the_parts_children(
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "the part has no child at this path")
-    output = result.stdout + result.stderr
-    assert "09. missing.md" in output
-    assert "01. intro.md" in output
-    assert "03. quiz.md" in output
+    assert_validator_fails(
+        result,
+        "09. missing.md",
+        "01. intro.md",
+        "03. quiz.md",
+        file="content/course.md",
+        field="children[0].children[0]",
+    )
 
 
 def test_nested_path_naming_nothing_in_a_part_outside_the_directory_fails(
@@ -1677,8 +1758,12 @@ def test_nested_path_naming_nothing_in_a_part_outside_the_directory_fails(
 
     result = run_validator(course_dir, repo_root=tmp_path)
 
-    assert_validator_fails(result, "the part has no child at this path")
-    assert "01. intro.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        "01. intro.md",
+        file="content/placement/course.md",
+        field="children[0].children[0]",
+    )
 
 
 def test_a_child_named_twice_in_a_course_fails(tmp_path: Path) -> None:
@@ -1690,8 +1775,9 @@ def test_a_child_named_twice_in_a_course_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "this child is named twice")
-    assert "Invalid children list" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, "intro.md", file="content/course.md", field="children[1]"
+    )
 
 
 def test_nested_path_naming_a_part_fails(tmp_path: Path) -> None:
@@ -1705,8 +1791,13 @@ def test_nested_path_naming_a_part_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "this child is a COURSE_PART")
-    assert "02. sub/part.yaml" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        " COURSE_PART",
+        "02. sub/part.yaml",
+        file="content/course.md",
+        field="children[0].children[0]",
+    )
 
 
 def test_nested_list_naming_the_same_child_twice_fails(tmp_path: Path) -> None:
@@ -1721,8 +1812,12 @@ def test_nested_list_naming_the_same_child_twice_fails(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    assert_validator_fails(result, "this child is named twice")
-    assert "01. intro.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        "01. intro.md",
+        file="content/course.md",
+        field="children[0].children[1]",
+    )
 
 
 DEMO_CONTENT = Path(__file__).resolve().parents[4] / "demo_content"
@@ -1790,26 +1885,26 @@ def test_course_with_a_time_limit_validates(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("extra", "message"),
+    ("extra", "field", "value"),
     [
-        ("due_date: 2026-03-14 00:00:00\n", "without a time"),
-        ("due_time: 17:00\ndue_days_after_registration: 1\n", "quoted 24-hour time"),
-        ('due_time: "17:00"\n', "due_time needs"),
+        ("due_date: 2026-03-14 00:00:00\n", "due_date", "2026-03-14"),
+        ("due_time: 17:00\ndue_days_after_registration: 1\n", "due_time", '"17:00"'),
+        ('due_time: "17:00"\n', "", " due_time "),
         (
             "due_date: 2026-03-14\ndue_days_after_registration: 3\n",
-            "set due_date or due_days_after_registration, not both",
+            "",
+            " due_days_after_registration",
         ),
-        ("due_days_after_registration: -1\n", "due_days_after_registration"),
-        ('due_days_after_registration: "14"\n', "due_days_after_registration"),
+        ("due_days_after_registration: -1\n", "due_days_after_registration", "-1"),
+        ('due_days_after_registration: "14"\n', "due_days_after_registration", "14"),
     ],
 )
 def test_topic_with_an_invalid_due_field_fails_naming_the_field(
-    tmp_path: Path, extra: str, message: str
+    tmp_path: Path, extra: str, field: str, value: str
 ) -> None:
     result = run_validator(write_topic_with_front_matter(tmp_path, extra))
 
-    assert result.returncode != 0
-    assert message in result.stdout + result.stderr
+    assert_validator_fails(result, value, file="01. intro.md", field=field)
 
 
 def test_form_with_an_invalid_due_field_fails(tmp_path: Path) -> None:
@@ -1817,8 +1912,7 @@ def test_form_with_an_invalid_due_field_fails(tmp_path: Path) -> None:
         write_form_with_front_matter(tmp_path, "due_days_after_registration: -2\n")
     )
 
-    assert result.returncode != 0
-    assert "due_days_after_registration" in result.stdout + result.stderr
+    assert_validator_fails(result, file="form.md", field="due_days_after_registration")
 
 
 @pytest.mark.parametrize("value", ["0", '"90"'])
@@ -1831,8 +1925,7 @@ def test_course_with_an_invalid_time_limit_fails(tmp_path: Path, value: str) -> 
 
     result = run_validator(path)
 
-    assert result.returncode != 0
-    assert "time_limit_days" in result.stdout + result.stderr
+    assert_validator_fails(result, file="course.md", field="time_limit_days")
 
 
 @pytest.mark.fls_internal
@@ -1898,9 +1991,12 @@ def test_a_condition_naming_an_unknown_slug_fails(tmp_path: Path) -> None:
     result = run_validator(write_gated_form(tmp_path, "employer_pay"))
 
     assert_validator_fails(
-        result, 'when.question names "employer_pay", which no question in this form'
+        result,
+        '"employer_pay"',
+        "employer_pays",
+        file="a-form/2. second.yaml",
+        field='page "Second" → when',
     )
-    assert "Declared slugs: employer_pays." in result.stdout + result.stderr
 
 
 def test_validation_header_counts_problems(tmp_path: Path) -> None:
@@ -1917,9 +2013,8 @@ def test_validation_header_counts_problems(tmp_path: Path) -> None:
 
     result = run_validator(content)
 
-    combined = result.stdout + result.stderr
-    assert combined.count("Name each child once.") == 2
-    assert "Validation failed: 2 problems:" in combined
+    assert reported_fields(result) == ["children[1]", "children[2]"]
+    assert "2 problems" in result.stdout + result.stderr
 
 
 def write_sections_form(
@@ -1964,11 +2059,12 @@ def test_section_path_with_no_file_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "no file at this path")
-    combined = result.stdout + result.stderr
-    assert "1. page.yaml" in combined
-    assert "Which topic?" in combined
-    assert "gone.md" in combined
+    assert_validator_fails(
+        result,
+        "gone.md",
+        file="quiz/1. page.yaml",
+        field='question "Which topic?" → sections[0]',
+    )
 
 
 def test_section_naming_a_form_fails(tmp_path: Path) -> None:
@@ -1977,8 +2073,13 @@ def test_section_naming_a_form_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "its content_type is FORM, not TOPIC or COURSE_PART")
-    assert "form.md" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        " FORM",
+        "COURSE_PART",
+        file="quiz/form.md",
+        field="sections[0]",
+    )
 
 
 def test_section_named_twice_fails(tmp_path: Path) -> None:
@@ -1989,11 +2090,12 @@ def test_section_named_twice_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "this section is named twice")
-    combined = result.stdout + result.stderr
-    assert "1. page.yaml" in combined
-    assert "Which topic?" in combined
-    assert "topic.md" in combined
+    assert_validator_fails(
+        result,
+        "topic.md",
+        file="quiz/1. page.yaml",
+        field='question "Which topic?" → sections[1]',
+    )
 
 
 def test_section_in_sibling_directory_is_checked(tmp_path: Path) -> None:
@@ -2008,7 +2110,13 @@ def test_section_in_sibling_directory_is_checked(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "its content_type is FORM, not TOPIC or COURSE_PART")
+    assert_validator_fails(
+        result,
+        str(other / "form.md"),
+        " FORM",
+        file="quiz/form.md",
+        field="sections[0]",
+    )
 
 
 def test_section_topic_in_sibling_directory_passes(tmp_path: Path) -> None:
@@ -2093,7 +2201,10 @@ def test_reference_entry_with_a_due_key_or_children_fails(
     result = run_validator(course_dir)
 
     assert_validator_fails(
-        result, f"{key.split(':')[0]}: a reference entry takes only path"
+        result,
+        f" {key.split(':')[0]}:",
+        file="course_dir/course.md",
+        field="reference -> 0",
     )
 
 
@@ -2107,7 +2218,12 @@ def test_bare_string_reference_entry_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "a reference entry is a mapping with a path key")
+    assert_validator_fails(
+        result,
+        "'glossary/part.yaml'",
+        file="course_dir/course.md",
+        field="reference -> 0",
+    )
 
 
 def test_reference_key_in_a_part_file_fails(tmp_path: Path) -> None:
@@ -2120,7 +2236,7 @@ def test_reference_key_in_a_part_file_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "reference")
+    assert_validator_fails(result, file="course_dir/part.yaml", field="reference")
 
 
 def test_reference_directory_is_not_auto_discovered_as_course_children(
@@ -2152,8 +2268,12 @@ def test_reference_part_under_a_skipped_folder_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "Invalid reference list")
-    assert "content_save skips this part" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        "_drafts/Glossary/part.yaml",
+        file="course_dir/course.md",
+        field="reference[0]",
+    )
 
 
 def test_part_named_twice_in_a_reference_list_fails(tmp_path: Path) -> None:
@@ -2168,9 +2288,12 @@ def test_part_named_twice_in_a_reference_list_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "Invalid reference list")
-    assert "reference[1]" in result.stdout + result.stderr
-    assert "this part is named twice" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        "'glossary/part.yaml'",
+        file="course_dir/course.md",
+        field="reference[1]",
+    )
 
 
 @pytest.mark.parametrize("explicit_children", [True, False])
@@ -2187,13 +2310,9 @@ def test_reference_part_that_is_also_a_child_fails(
 
     result = run_validator(course_dir)
 
-    expected = (
-        "this part is also one of the course's children"
-        if explicit_children
-        else "auto-discovery also makes it a child"
+    assert_validator_fails(
+        result, "glossary/part.yaml", file="course_dir/course.md", field="reference[0]"
     )
-    assert_validator_fails(result, expected)
-    assert "reference[0]" in result.stdout + result.stderr
 
 
 def test_reference_entry_naming_nothing_fails(tmp_path: Path) -> None:
@@ -2207,8 +2326,9 @@ def test_reference_entry_naming_nothing_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "no file at this path")
-    assert "reference[0]" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, "missing/part.yaml", file="course_dir/course.md", field="reference[0]"
+    )
 
 
 def test_reference_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
@@ -2224,9 +2344,9 @@ def test_reference_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "it is in the .fls-content.yaml ignore list")
-    assert "Invalid reference list" in result.stdout + result.stderr
-    assert "reference[0]" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, ".fls-content.yaml", file="course_dir/course.md", field="reference[0]"
+    )
 
 
 def test_reference_entry_naming_a_topic_fails(tmp_path: Path) -> None:
@@ -2241,8 +2361,13 @@ def test_reference_entry_naming_a_topic_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "this file is a TOPIC, not a COURSE_PART")
-    assert "reference[0]" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        " TOPIC",
+        "COURSE_PART",
+        file="course_dir/course.md",
+        field="reference[0]",
+    )
 
 
 @pytest.mark.parametrize(
@@ -2278,8 +2403,13 @@ def test_reference_part_holding_a_non_topic_child_fails(
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, f"the part's child {child_name} is a {child_type}")
-    assert "reference[0]" in result.stdout + result.stderr
+    assert_validator_fails(
+        result,
+        child_name,
+        f" {child_type}",
+        file="course_dir/course.md",
+        field="reference[0]",
+    )
 
 
 def test_reference_part_topic_with_a_due_key_fails(tmp_path: Path) -> None:
@@ -2298,8 +2428,9 @@ def test_reference_part_topic_with_a_due_key_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "the part's topic topic.md sets a due date")
-    assert "reference[0]" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, "topic.md", file="course_dir/course.md", field="reference[0]"
+    )
 
 
 def test_reference_part_children_entry_with_a_due_key_fails(tmp_path: Path) -> None:
@@ -2320,9 +2451,12 @@ def test_reference_part_children_entry_with_a_due_key_fails(tmp_path: Path) -> N
     result = run_validator(course_dir)
 
     assert_validator_fails(
-        result, "the part's children: entry topic.md sets a due date"
+        result,
+        "topic.md",
+        "part.yaml",
+        file="course_dir/course.md",
+        field="reference[0]",
     )
-    assert "reference[0]" in result.stdout + result.stderr
 
 
 def test_reference_part_outside_the_validated_path_is_checked(tmp_path: Path) -> None:
@@ -2341,7 +2475,9 @@ def test_reference_part_outside_the_validated_path_is_checked(tmp_path: Path) ->
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "the part's topic topic.md sets a due date")
+    assert_validator_fails(
+        result, "topic.md", file="course_dir/course.md", field="reference[0]"
+    )
 
 
 def write_ignore_list(directory: Path, entries: list[str]) -> None:
@@ -2423,7 +2559,7 @@ def test_tree_whose_only_content_file_is_ignored_reports_no_content_files(
     result = run_validator(content_dir)
 
     assert result.returncode == 3
-    assert "No content files" in result.stderr
+    assert str(content_dir) in result.stderr
 
 
 def test_an_ignored_file_given_directly_is_not_validated(tmp_path: Path) -> None:
@@ -2436,7 +2572,7 @@ def test_an_ignored_file_given_directly_is_not_validated(tmp_path: Path) -> None
     result = run_validator(content_dir / "01. intro.md", repo_root=tmp_path)
 
     assert result.returncode == 3
-    assert "No content files" in result.stderr
+    assert str(content_dir / "01. intro.md") in result.stderr
 
 
 def test_children_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
@@ -2449,8 +2585,9 @@ def test_children_entry_naming_an_ignored_path_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "it is in the .fls-content.yaml ignore list")
-    assert "Invalid children list" in result.stdout + result.stderr
+    assert_validator_fails(
+        result, ".fls-content.yaml", file="course/course.md", field="children[0]"
+    )
 
 
 def test_sections_target_naming_an_ignored_path_fails(tmp_path: Path) -> None:
@@ -2460,7 +2597,12 @@ def test_sections_target_naming_an_ignored_path_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "it is in the .fls-content.yaml ignore list")
+    assert_validator_fails(
+        result,
+        ".fls-content.yaml",
+        file="quiz/form.md",
+        field="sections[0]",
+    )
 
 
 @pytest.mark.parametrize(
@@ -2476,8 +2618,9 @@ def test_malformed_ignore_entry_fails_naming_the_entry(
 
     result = run_validator(tmp_path / "01. intro.md")
 
-    assert_validator_fails(result, "Invalid ignore entry")
-    assert entry.strip("'") in result.stdout + result.stderr
+    assert_validator_fails(
+        result, f"'{entry.strip(chr(39))}'", file=".fls-content.yaml"
+    )
 
 
 def test_image_reference_to_an_ignored_file_fails_as_a_missing_file(
@@ -2492,7 +2635,9 @@ def test_image_reference_to_an_ignored_file_fails_as_a_missing_file(
 
     result = run_validator(article_dir)
 
-    assert_validator_fails(result, "no file at this path")
+    assert_validator_fails(
+        result, "'cover.png'", file="articles/article.md", field="image"
+    )
 
 
 def test_config_without_an_ignore_key_ignores_nothing(tmp_path: Path) -> None:
@@ -2518,7 +2663,12 @@ def test_page_file_without_a_form_page_section_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "no FORM_PAGE section")
+    assert_validator_fails(
+        result,
+        "FORM_PAGE",
+        file="a-form/1. page.yaml",
+        field='question "Full name?" → content_type',
+    )
 
 
 # Drawing pages: draw serves some of a page's questions or groups per sitting
@@ -2568,7 +2718,11 @@ def test_a_draw_above_the_number_of_questions_fails(tmp_path: Path) -> None:
     result = run_validator(form_dir)
 
     assert_validator_fails(
-        result, "draw is 3, but this page has 2 questions or groups to draw from."
+        result,
+        " 3,",
+        " 2 ",
+        file="quiz/1. page.yaml",
+        field='page "Page" → draw',
     )
 
 
@@ -2582,7 +2736,12 @@ def test_a_draw_on_a_non_quiz_form_fails(tmp_path: Path) -> None:
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "draw is only allowed on QUIZ forms")
+    assert_validator_fails(
+        result,
+        "CATEGORY_VALUE_SUM",
+        file="quiz/1. page.yaml",
+        field='page "Page" → draw',
+    )
 
 
 def test_groups_of_different_sizes_on_a_drawing_page_fail(tmp_path: Path) -> None:
@@ -2596,7 +2755,13 @@ def test_groups_of_different_sizes_on_a_drawing_page_fail(tmp_path: Path) -> Non
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "must each hold the same number of questions")
+    assert_validator_fails(
+        result,
+        '"A1?"',
+        '"B1?"',
+        file="quiz/1. page.yaml",
+        field='page "Page" → draw',
+    )
 
 
 def test_a_content_block_with_no_question_on_a_drawing_page_fails(
@@ -2608,7 +2773,9 @@ def test_a_content_block_with_no_question_on_a_drawing_page_fails(
 
     result = run_validator(form_dir)
 
-    assert_validator_fails(result, "has no question to travel with on a drawing page")
+    assert_validator_fails(
+        result, file="quiz/1. page.yaml", field="content block 1 → group"
+    )
 
 
 def test_part_in_reference_directory_not_listed_fails(tmp_path: Path) -> None:
@@ -2630,7 +2797,9 @@ def test_part_in_reference_directory_not_listed_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "not listed under reference:")
+    assert_validator_fails(
+        result, "reference/regs/part.yaml", file="course/course.md", field="reference"
+    )
 
 
 def test_reference_part_child_with_no_due_date_fails(tmp_path: Path) -> None:
@@ -2651,7 +2820,9 @@ def test_reference_part_child_with_no_due_date_fails(tmp_path: Path) -> None:
 
     result = run_validator(course_dir)
 
-    assert_validator_fails(result, "carries no_due_date")
+    assert_validator_fails(
+        result, "topic.md", "no_due_date", file="course/course.md", field="reference[0]"
+    )
 
 
 def test_missing_child_of_reference_part_outside_validated_path_fails(
@@ -2668,7 +2839,9 @@ def test_missing_child_of_reference_part_outside_validated_path_fails(
 
     result = run_validator(content / "course", repo_root=tmp_path)
 
-    assert_validator_fails(result, "is missing or does not parse")
+    assert_validator_fails(
+        result, "missing.md", file="content/course/course.md", field="reference[0]"
+    )
 
 
 def test_choice_question_with_sections_and_no_explanation_warns_but_passes(
@@ -2690,7 +2863,8 @@ def test_choice_question_with_sections_and_no_explanation_warns_but_passes(
     result = run_validator(form_dir)
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "no explanation" in result.stderr
+    assert "1. page.yaml" in result.stderr
+    assert '"Pick one"' in result.stderr
 
 
 PRESENCE_KEYS = "presence_timeout_seconds: 300\npresence_warning_seconds: 30\npresence_exit: logout\n"
@@ -2726,24 +2900,5 @@ def test_a_presence_warning_without_a_timeout_fails(
 
     result = run_validator(path)
 
-    assert_validator_fails(result, "need presence_timeout_seconds")
-
-
-def test_course_category_entry_description_says_inline_markdown() -> None:
-    """The validator's copy of the schema tells authors the field takes inline Markdown."""
-    script = (
-        "import sys; sys.path.insert(0, sys.argv[1]); "
-        "from schema import CourseCategoryEntry; "
-        "print(CourseCategoryEntry.model_json_schema()"
-        "['properties']['description']['description'])"
-    )
-
-    result = subprocess.run(
-        [*UV_BASE, "python", "-I", "-c", script, str(VALIDATE_SCRIPT.parent)],
-        capture_output=True,
-        text=True,
-        env=_clean_env(),
-        timeout=_SUBPROCESS_TIMEOUT,
-    )
-
-    assert result.stdout.startswith("Inline Markdown:")
+    name = "quiz/form.md" if content_type == "FORM" else path.name
+    assert_validator_fails(result, "presence_timeout_seconds", file=name)

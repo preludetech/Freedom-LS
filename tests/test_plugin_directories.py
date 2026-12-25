@@ -8,6 +8,8 @@ import pytest
 
 from tests.plugin_directories import REPO_ROOT, configured_path, plugin_directory
 
+pytestmark = pytest.mark.dev_tooling
+
 
 def write_config(tmp_path: Path, body: str) -> Path:
     config = tmp_path / "config.md"

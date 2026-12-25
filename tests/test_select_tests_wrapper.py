@@ -8,6 +8,8 @@ import pytest
 
 from tests.plugin_directories import plugin_directory
 
+pytestmark = pytest.mark.dev_tooling
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WRAPPER_DIR = REPO_ROOT / ".claude" / "ds" / "scripts"
 DS_DIRECTORY = plugin_directory("ds directory")

@@ -4,13 +4,6 @@ from __future__ import annotations
 
 import re
 
-# "uv run", any options, then "pytest" as a whole word on one line of code: an invocation.
-# Prose that mentions both words separately is not one, and neither is "pytest-cov" as an
-# option value.
-PYTEST_INVOCATION = re.compile(
-    r"\buv run(?:\s+-{1,2}[\w-]+(?:[ =][^\s`]+)?)*\s+pytest(?![\w-])"
-)
-
 _FENCES = ("```", "~~~")
 _INLINE_SPAN = re.compile(r"`([^`\n]+(?:\n[^`\n]+)*)`")
 
