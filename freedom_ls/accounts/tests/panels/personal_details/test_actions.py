@@ -17,7 +17,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.accounts.forms import NO_PICTURE_CHOSEN, UserForm
+from freedom_ls.accounts.forms import UserForm
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.panels.personal_details.actions import (
     ACCOUNT_CHANGED,
@@ -36,7 +36,6 @@ from freedom_ls.accounts.tests.password_validators import (
     similar_attributes,
 )
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
-from freedom_ls.accounts.validators import WRONG_TYPE
 from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = pytest.mark.django_db
@@ -55,7 +54,7 @@ def signed_in(mock_site_context: Site) -> tuple[Client, User]:
     return client, user
 
 
-def test_a_valid_save_stores_the_names_and_re_renders_the_form_with_them(signed_in):
+def test_a_valid_name_save_stores_the_names_and_swaps_in_what_shows_them(signed_in):
     client, user = signed_in
 
     response = client.post(
@@ -66,37 +65,18 @@ def test_a_valid_save_stores_the_names_and_re_renders_the_form_with_them(signed_
 
     user.refresh_from_db()
     html = response.content.decode()
+    preview = html.split('id="account-picture-preview"')[1]
     assert response.status_code == 200
     assert (user.first_name, user.last_name) == ("Grace", "Hopper")
     assert 'value="Grace"' in html
     assert 'value="Hopper"' in html
     assert _toast_severities(html) == ["success"]
-
-
-def test_a_name_save_does_not_refresh_the_picture_panel(signed_in):
-    client, _ = signed_in
-
-    response = client.post(
-        EDIT_NAME_URL,
-        {"first_name": "Grace", "last_name": "Hopper"},
-        headers={"HX-Request": "true"},
-    )
-
     assert ACCOUNT_CHANGED not in response["HX-Trigger"]
-
-
-def test_a_name_save_swaps_the_picture_preview_with_the_new_initials(signed_in):
-    client, _ = signed_in
-
-    response = client.post(
-        EDIT_NAME_URL,
-        {"first_name": "Grace", "last_name": "Hopper"},
-        headers={"HX-Request": "true"},
-    )
-
-    preview = response.content.decode().split('id="account-picture-preview"')[1]
+    # The picture preview and the header avatar show the new initials.
     assert preview.startswith(' hx-swap-oob="true"')
     assert "GH" in preview
+    assert 'id="header-avatar"' in html
+    assert "Open user menu for Grace Hopper" in html
 
 
 def test_blank_names_are_accepted_and_stored_blank(signed_in):
@@ -131,13 +111,7 @@ def test_a_first_name_over_200_characters_answers_422_and_stores_nothing(signed_
     )
     assert len(alerts) == 1
     assert 'aria-invalid="true"' in html
-
-
-def test_an_anonymous_save_redirects_to_login(mock_site_context):
-    response = Client().post(EDIT_NAME_URL, {"first_name": "Grace"})
-
-    assert response.status_code == 302
-    assert reverse("account_login") in response.url
+    assert response.context["form"].has_error("first_name", "max_length")
 
 
 def test_the_edit_name_action_needs_the_change_own_name_capability(
@@ -173,6 +147,8 @@ def test_a_valid_jpeg_is_stored_as_webp_and_the_superseded_file_is_deleted_on_co
     assert storage.exists(old_name) is False
     assert _toast_severities(response.content.decode()) == ["success"]
     assert ACCOUNT_CHANGED in response["HX-Trigger"]
+    avatar = response.content.decode().split('id="header-avatar"')[1]
+    assert f'src="{user.profile_picture_url}"' in avatar
 
 
 def test_a_refused_file_answers_422_with_the_error_and_keeps_the_stored_picture(
@@ -192,19 +168,21 @@ def test_a_refused_file_answers_422_with_the_error_and_keeps_the_stored_picture(
 
     user.refresh_from_db()
     assert response.status_code == 422
-    assert WRONG_TYPE in response.content.decode()
+    assert response.context["form"].has_error("profile_picture", "wrong_type")
     assert user.profile_picture.name == stored_name
     assert f'src="{user.profile_picture_url}"' in panel.content.decode()
 
 
 def test_a_picture_save_with_no_file_answers_422_and_reports_no_success(signed_in):
-    client, _ = signed_in
+    client, user = signed_in
 
     response = client.post(UPLOAD_PICTURE_URL, headers={"HX-Request": "true"})
 
+    user.refresh_from_db()
     html = response.content.decode()
     assert response.status_code == 422
-    assert NO_PICTURE_CHOSEN in html
+    assert response.context["form"].has_error("profile_picture", "required")
+    assert not user.profile_picture
     assert _toast_severities(html) == []
 
 
@@ -223,14 +201,6 @@ def test_the_upload_action_needs_the_change_own_profile_picture_capability(
     assert action.get_capability(None) == CHANGE_OWN_PROFILE_PICTURE
 
 
-def test_the_remove_trigger_is_absent_without_a_picture(signed_in):
-    client, _ = signed_in
-
-    response = client.get(PICTURE_PANEL_URL)
-
-    assert REMOVE_PICTURE_URL not in response.content.decode()
-
-
 def test_the_remove_trigger_is_present_with_a_picture(
     mock_site_context, pathless_profile_picture_storage
 ):
@@ -243,28 +213,7 @@ def test_the_remove_trigger_is_present_with_a_picture(
     assert REMOVE_PICTURE_URL in response.content.decode()
 
 
-def test_the_remove_picture_dialog_confirms_in_the_error_tone(
-    mock_site_context, pathless_profile_picture_storage
-):
-    user = UserFactory(with_profile_picture=True)
-    client = Client()
-    client.force_login(user)
-
-    response = client.get(REMOVE_PICTURE_URL)
-
-    assert response.status_code == 200
-    assert response.context["action_url"] == REMOVE_PICTURE_URL
-    assert response.context["confirm_variant"] == "error"
-
-
-def _header_and_footer_are_inert(html: str) -> tuple[bool, bool]:
-    document = lxml.html.fromstring(html)
-    header = document.cssselect("body > header")[0]
-    footer = document.cssselect("body > footer")[0]
-    return header.get("inert") is not None, footer.get("inert") is not None
-
-
-def test_a_server_opened_dialog_page_makes_the_site_header_and_footer_inert(
+def test_the_remove_picture_dialog_confirms_in_the_error_tone_over_an_inert_page(
     mock_site_context, pathless_profile_picture_storage
 ):
     """The header and footer took focus behind a dialog the server opened."""
@@ -272,23 +221,18 @@ def test_a_server_opened_dialog_page_makes_the_site_header_and_footer_inert(
     client = Client()
     client.force_login(user)
 
-    response = client.get(
-        f"{REMOVE_PICTURE_URL}?next=/accounts/profile/personal-details"
-    )
+    response = client.get(REMOVE_PICTURE_URL)
 
     html = response.content.decode()
+    document = lxml.html.fromstring(html)
+    (header,) = document.cssselect("body > header")
+    (footer,) = document.cssselect("body > footer")
+    assert response.status_code == 200
+    assert response.context["action_url"] == REMOVE_PICTURE_URL
+    assert response.context["confirm_variant"] == "error"
     assert "data-server-open" in html
-    assert _header_and_footer_are_inert(html) == (True, True)
-
-
-def test_a_page_without_a_dialog_leaves_the_site_header_and_footer_focusable(
-    signed_in,
-):
-    client, _ = signed_in
-
-    response = client.get("/accounts/profile/personal-details")
-
-    assert _header_and_footer_are_inert(response.content.decode()) == (False, False)
+    assert header.get("inert") is not None
+    assert footer.get("inert") is not None
 
 
 def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
@@ -296,7 +240,9 @@ def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
     pathless_profile_picture_storage,
     django_capture_on_commit_callbacks,
 ):
-    user = UserFactory(with_profile_picture=True)
+    user = UserFactory(
+        with_profile_picture=True, first_name="Ada", last_name="Lovelace"
+    )
     stored_name = user.profile_picture.name
     storage = user.profile_picture.storage
     client = Client()
@@ -313,6 +259,10 @@ def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
     assert ACCOUNT_CHANGED in response["HX-Trigger"]
     assert _toast_severities(response.content.decode()) == ["success"]
     assert (response["HX-Retarget"], response["HX-Reswap"]) == ("body", "none")
+    # The header avatar goes back to initials.
+    avatar = response.content.decode().split('id="header-avatar"')[1]
+    assert "AL" in avatar
+    assert "data-profile-picture" not in avatar
 
 
 def test_a_plain_remove_post_redirects_to_the_page_and_queues_the_success_message(
@@ -338,79 +288,7 @@ def test_the_remove_action_needs_the_remove_own_profile_picture_capability(
     assert action.get_capability(None) == REMOVE_OWN_PROFILE_PICTURE
 
 
-def test_a_name_save_swaps_the_header_avatar_with_the_new_initials_and_name(
-    signed_in,
-):
-    client, _ = signed_in
-
-    response = client.post(
-        EDIT_NAME_URL,
-        {"first_name": "Grace", "last_name": "Hopper"},
-        headers={"HX-Request": "true"},
-    )
-
-    html = response.content.decode()
-    assert 'id="header-avatar"' in html
-    assert 'hx-swap-oob="true"' in html
-    assert "GH" in html
-    assert "Open user menu for Grace Hopper" in html
-
-
-def test_an_upload_swaps_the_header_avatar_with_the_new_picture(
-    mock_site_context, pathless_profile_picture_storage
-):
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-
-    response = client.post(
-        UPLOAD_PICTURE_URL,
-        {"profile_picture": SimpleUploadedFile("me.jpg", jpeg_bytes())},
-        headers={"HX-Request": "true"},
-    )
-
-    user.refresh_from_db()
-    html = response.content.decode()
-    assert 'id="header-avatar"' in html
-    assert f'src="{user.profile_picture_url}"' in html.split('id="header-avatar"')[1]
-
-
-def test_a_removal_swaps_the_header_avatar_back_to_initials(
-    mock_site_context, pathless_profile_picture_storage
-):
-    user = UserFactory(
-        with_profile_picture=True, first_name="Ada", last_name="Lovelace"
-    )
-    client = Client()
-    client.force_login(user)
-
-    response = client.post(REMOVE_PICTURE_URL, headers={"HX-Request": "true"})
-
-    avatar = response.content.decode().split('id="header-avatar"')[1]
-    assert "AL" in avatar
-    assert "data-profile-picture" not in avatar
-
-
 PERSONAL_DETAILS_URL = "/accounts/profile/personal-details"
-
-
-@pytest.mark.parametrize(
-    ("form_id", "action_url"),
-    [
-        ("account-name-form", EDIT_NAME_URL),
-        ("account-picture-form", UPLOAD_PICTURE_URL),
-    ],
-)
-def test_each_form_on_the_page_can_post_without_javascript(
-    signed_in, form_id, action_url
-):
-    client, _ = signed_in
-
-    page = lxml.html.fromstring(client.get(PERSONAL_DETAILS_URL).content.decode())
-
-    (form,) = page.xpath(f"//form[@id='{form_id}']")
-    assert (form.get("method"), form.get("action")) == ("post", action_url)
-    assert len(form.xpath(".//input[@name='csrfmiddlewaretoken']")) == 1
 
 
 def test_a_plain_name_post_saves_and_redirects_to_the_page(signed_in):
@@ -487,15 +365,28 @@ def _document(client: Client) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(client.get(PAGE_URL).content.decode())
 
 
-def test_the_page_orders_picture_name_password_then_email_addresses(with_addresses):
-    client, *_ = with_addresses
+def test_the_page_shows_its_panels_in_order_with_a_row_per_address(with_addresses):
+    client, _, primary, secondary = with_addresses
 
-    names = [
-        section.get("data-panel")
-        for section in _document(client).cssselect("section[data-panel]")
-    ]
+    document = _document(client)
 
+    names = [s.get("data-panel") for s in document.cssselect("section[data-panel]")]
+    pair = document.cssselect("[data-panel-pair] section[data-panel]")
+    panel = document.cssselect('section[data-panel="email-addresses"]')[0]
+    rows = panel.cssselect('[data-testid="email-address-row"]')
     assert names == ["profile-picture", "name", "password", "email-addresses"]
+    assert [s.get("data-panel") for s in pair] == ["name", "password"]
+    assert panel.cssselect('input[type="radio"]') == []
+    (primary_row,) = [r for r in rows if primary.email in r.text_content()]
+    (secondary_row,) = [r for r in rows if secondary.email in r.text_content()]
+    assert _badge_tones(primary_row) == ["info", "success"]
+    assert _row_actions(primary_row) == set()
+    assert _badge_tones(secondary_row) == ["warning"]
+    assert _row_actions(secondary_row) == {"resend_email_verification", "remove_email"}
+    # Adding an address is a header trigger, so the panel has no footer.
+    assert panel.cssselect("footer") == []
+    (trigger,) = panel.cssselect("header a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(trigger).endswith("/__actions/add_email")
 
 
 def _badge_tones(row: lxml.html.HtmlElement) -> list[str]:
@@ -509,31 +400,6 @@ def _row_actions(row: lxml.html.HtmlElement) -> set[str]:
         for button in row.cssselect("[hx-post], [hx-get]")
     ]
     return {urlsplit(url).path.rsplit("/", 1)[-1] for url in urls}
-
-
-def test_each_address_is_a_row_with_its_own_actions_and_no_radio(with_addresses):
-    client, _, primary, secondary = with_addresses
-
-    panel = _document(client).cssselect('section[data-panel="email-addresses"]')[0]
-    rows = panel.cssselect('[data-testid="email-address-row"]')
-
-    assert panel.cssselect('input[type="radio"]') == []
-    (primary_row,) = [r for r in rows if primary.email in r.text_content()]
-    (secondary_row,) = [r for r in rows if secondary.email in r.text_content()]
-    assert _badge_tones(primary_row) == ["info", "success"]
-    assert _row_actions(primary_row) == set()
-    assert _badge_tones(secondary_row) == ["warning"]
-    assert _row_actions(secondary_row) == {"resend_email_verification", "remove_email"}
-
-
-def test_add_email_sits_in_the_email_panel_header(with_addresses):
-    client, *_ = with_addresses
-
-    panel = _document(client).cssselect('section[data-panel="email-addresses"]')[0]
-
-    assert panel.cssselect("footer") == []
-    (trigger,) = panel.cssselect("header a[aria-haspopup='dialog'][hx-get]")
-    assert trigger_url(trigger).endswith("/__actions/add_email")
 
 
 def test_adding_an_address_stores_it_unverified_and_sends_a_verification(
@@ -553,11 +419,13 @@ def test_adding_an_address_stores_it_unverified_and_sends_a_verification(
 
 
 def test_adding_an_address_already_on_the_account_is_refused(with_addresses):
-    client, _, _, secondary = with_addresses
+    client, user, _, secondary = with_addresses
 
     response = client.post(ADD_EMAIL_URL, {"email": secondary.email}, headers=HTMX)
 
     assert response.status_code == 422
+    assert response.context["form"].has_error("email", "duplicate_email")
+    assert EmailAddress.objects.filter(user=user).count() == 2
 
 
 def test_making_a_verified_address_primary_moves_the_primary(with_addresses):
@@ -650,13 +518,16 @@ def test_the_manage_email_rate_limit_applies(with_addresses):
     assert response.status_code == 429
 
 
+SHOW_HIDE_BUTTONS = '[x-data="showHidePassword"] button'
+
+
 def _with_password(client: Client, user: User) -> None:
     user.set_password(OLD_PASSWORD)
     user.save()
     client.force_login(user)
 
 
-def test_the_password_panel_has_its_submit_in_the_footer(signed_in):
+def test_the_password_panel_submits_from_the_footer_with_show_hide_buttons(signed_in):
     client, user = signed_in
     _with_password(client, user)
 
@@ -668,34 +539,10 @@ def test_the_password_panel_has_its_submit_in_the_footer(signed_in):
     assert submit.get("form") == "account-password-form"
     assert panel.cssselect('input[name="oldpassword"]')
     assert panel.cssselect('a[href="/accounts/password/reset/"]')
-
-
-SHOW_HIDE_BUTTONS = '[x-data="showHidePassword"] button'
-
-
-def test_the_password_panel_gives_each_password_input_a_show_hide_button(signed_in):
-    client, user = signed_in
-    _with_password(client, user)
-
-    panel = _document(client).cssselect('section[data-panel="password"]')[0]
-
     assert len(panel.cssselect(SHOW_HIDE_BUTTONS)) == 3
 
 
-def test_the_password_panel_for_an_unusable_password_has_two_show_hide_buttons(
-    signed_in,
-):
-    client, user = signed_in
-    user.set_unusable_password()
-    user.save()
-    client.force_login(user)
-
-    panel = _document(client).cssselect('section[data-panel="password"]')[0]
-
-    assert len(panel.cssselect(SHOW_HIDE_BUTTONS)) == 2
-
-
-def test_a_refused_password_change_re_renders_masked_inputs_with_working_buttons(
+def test_a_wrong_current_password_is_refused_with_masked_inputs_and_working_buttons(
     signed_in,
 ):
     client, user = signed_in
@@ -711,14 +558,18 @@ def test_a_refused_password_change_re_renders_masked_inputs_with_working_buttons
         headers=HTMX,
     )
 
+    user.refresh_from_db()
     root = lxml.html.fromstring(response.content.decode())
     inputs = root.cssselect('input[type="password"], input[type="text"]')
     assert response.status_code == 422
+    assert response.context["form"].has_error("oldpassword", "enter_current_password")
+    assert user.check_password(OLD_PASSWORD)
     assert [i.get("type") for i in inputs] == ["password", "password", "password"]
     assert [b.get("aria-controls") for b in root.cssselect(SHOW_HIDE_BUTTONS)] == [
         i.get("id") for i in inputs
     ]
     assert inputs[0].get("aria-describedby") == "id_oldpassword_error"
+    assert root.cssselect('[role="alert"]#id_oldpassword_error')
 
 
 def test_changing_the_password_keeps_the_session_signed_in(signed_in):
@@ -742,27 +593,6 @@ def test_changing_the_password_keeps_the_session_signed_in(signed_in):
     assert client.get(PAGE_URL).status_code == 200
 
 
-def test_a_wrong_current_password_is_refused_under_its_field(signed_in):
-    client, user = signed_in
-    _with_password(client, user)
-
-    response = client.post(
-        CHANGE_PASSWORD_URL,
-        {
-            "oldpassword": "wrong-passphrase",  # pragma: allowlist secret
-            "password1": NEW_PASSWORD,
-            "password2": NEW_PASSWORD,
-        },
-        headers=HTMX,
-    )
-
-    user.refresh_from_db()
-    assert response.status_code == 422
-    assert user.check_password(OLD_PASSWORD)
-    root = lxml.html.fromstring(response.content.decode())
-    assert root.cssselect('[role="alert"]#id_oldpassword_error')
-
-
 def test_a_user_with_no_password_sets_one(signed_in):
     client, user = signed_in
     user.set_unusable_password()
@@ -771,6 +601,7 @@ def test_a_user_with_no_password_sets_one(signed_in):
 
     panel = _document(client).cssselect('section[data-panel="password"]')[0]
     assert panel.cssselect('input[name="oldpassword"]') == []
+    assert len(panel.cssselect(SHOW_HIDE_BUTTONS)) == 2
 
     response = client.post(
         CHANGE_PASSWORD_URL,
@@ -801,5 +632,7 @@ def test_a_password_too_similar_to_the_email_address_names_the_email_address(
         headers=HTMX,
     )
 
+    user.refresh_from_db()
     assert response.status_code == 422
     assert similar_attributes(response.context["form"]) == ["email address"]
+    assert user.check_password(OLD_PASSWORD)

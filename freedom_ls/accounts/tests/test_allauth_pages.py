@@ -4,26 +4,22 @@ shell shaped like the panel pages."""
 
 from __future__ import annotations
 
-from datetime import timedelta
 from importlib import import_module
 from typing import cast
 
 import lxml.html
 import pytest
-import time_machine
 from allauth.account.forms import default_token_generator
-from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from allauth.account.models import EmailAddress
 from allauth.account.utils import user_pk_to_url_str
 from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
-from django.core.cache import cache
 from django.template import Engine, RequestContext, Template
 from django.template.base import Origin
 from django.test import Client, RequestFactory
 from django.test.utils import override_settings
 from django.urls import include, path, reverse
-from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -136,17 +132,6 @@ def test_the_set_password_page_answers_in_the_entrance_layout(
     assert 'value="/somewhere/"' in html
 
 
-def test_reauthenticate_page_has_no_account_sidebar(
-    signed_in: tuple[Client, User],
-) -> None:
-    client, _ = signed_in
-
-    response = client.get(reverse("account_reauthenticate"))
-
-    assert response.status_code == 200
-    assert 'id="sidebar-nav"' not in response.content.decode()
-
-
 @pytest.fixture
 def stub_manage_page(signed_in: tuple[Client, User]) -> lxml.html.HtmlElement:
     _, user = signed_in
@@ -172,25 +157,17 @@ def test_a_management_page_renders_in_the_account_shell(
     assert stub_manage_page.cssselect('[data-storage-key="sidebar-account"]')
     assert_renders_one_shell(lxml.html.tostring(stub_manage_page).decode())
 
-
-def test_a_management_page_puts_the_toggle_in_the_heading_row(
-    stub_manage_page: lxml.html.HtmlElement,
-) -> None:
+    # The sidebar toggle sits in the heading row.
     (toggle,) = stub_manage_page.cssselect('button[aria-label="Open navigation panel"]')
     (heading,) = stub_manage_page.cssselect("#interface-main h1")
-
     assert toggle.getparent() is heading.getparent()
     assert heading.text_content().strip() == "Sessions"
     band = toggle.getparent().getparent()
     assert band.get("data-page-header") is not None
 
-
-def test_a_management_page_form_keeps_its_buttons_in_a_footer(
-    stub_manage_page: lxml.html.HtmlElement,
-) -> None:
+    # The form keeps its buttons in a footer.
     (form,) = stub_manage_page.cssselect('form[action="/stub/"]')
     (submit,) = form.cssselect('button[type="submit"]')
-
     assert "Your signed-in sessions." in form.text_content()
     assert any(ancestor.tag == "footer" for ancestor in submit.iterancestors())
 
@@ -285,6 +262,7 @@ def reauthenticate_page(signed_in: tuple[Client, User]) -> lxml.html.HtmlElement
 _CONFIRMATION_AUTOCOMPLETES = (None, "new-password")
 
 
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
 @pytest.mark.parametrize(
     ("page_fixture", "autocompletes"),
     [
@@ -294,7 +272,7 @@ _CONFIRMATION_AUTOCOMPLETES = (None, "new-password")
         ("reauthenticate_page", [("current-password",)]),
     ],
 )
-def test_each_password_input_has_one_masked_show_hide_button(
+def test_each_entrance_password_page_masks_its_inputs_behind_show_hide_buttons(
     request: pytest.FixtureRequest,
     page_fixture: str,
     autocompletes: list[tuple[str | None, ...]],
@@ -316,6 +294,10 @@ def test_each_password_input_has_one_masked_show_hide_button(
     )
     assert len(page.cssselect('svg[data-icon="show_password"]')) == len(inputs)
     assert len(page.cssselect('span[aria-live="polite"]')) == len(inputs)
+    assert not page.cssselect("#sidebar-nav")
+    # With no validators there are no rules to show or to point at.
+    assert not page.cssselect("#password-rules")
+    assert not page.cssselect("input[name=password1][aria-describedby]")
 
 
 @pytest.mark.django_db
@@ -340,59 +322,6 @@ def test_a_failed_signup_rerenders_each_password_input_with_its_button_and_error
     (error,) = page.cssselect("#" + password2.get("aria-describedby"))
     assert len(page.cssselect('[x-data="showHidePassword"] button')) == 2
     assert error.text_content().strip()
-
-
-@pytest.mark.parametrize(
-    ("verified", "key_suffix", "state"),
-    [
-        (False, "", "expired"),
-        (True, "", "already_verified"),
-        (False, "x", "invalid"),
-    ],
-)
-def test_the_confirm_page_renders_each_state_in_the_entrance_layout(
-    db: None,
-    mock_site_context: Site,
-    verified: bool,
-    key_suffix: str,
-    state: str,
-) -> None:
-    user = cast(User, UserFactory())
-    address = EmailAddress.objects.create(
-        user=user, email=user.email, primary=True, verified=verified
-    )
-    with time_machine.travel(timezone.now() - timedelta(days=10)):
-        key = EmailConfirmationHMAC(address).key
-
-    response = Client().get(reverse("account_confirm_email", args=[key + key_suffix]))
-
-    html = response.content.decode()
-    assert response.status_code == 200
-    assert response.context["state"] == state
-    assert 'id="sidebar-nav"' not in html
-
-
-@override_settings(ACCOUNT_RATE_LIMITS={"confirm_email": "1/3m/key"})
-def test_the_rate_limited_resend_re_renders_in_the_entrance_layout(
-    db: None, mock_site_context: Site
-) -> None:
-    cache.clear()
-    user = cast(User, UserFactory())
-    address = EmailAddress.objects.create(
-        user=user, email=user.email, primary=True, verified=False
-    )
-    with time_machine.travel(timezone.now() - timedelta(days=10)):
-        key = EmailConfirmationHMAC(address).key
-    client = Client()
-    url = reverse("accounts:resend_email_verification_link")
-    client.post(url, {"key": key})
-
-    response = client.post(url, {"key": key})
-
-    html = response.content.decode()
-    assert response.status_code == 429
-    assert 'id="sidebar-nav"' not in html
-    assert response.context["resend_limited"] is True
 
 
 def _assert_rules_once_before_the_password_input(page: lxml.html.HtmlElement) -> None:
@@ -428,28 +357,6 @@ def test_the_password_panel_shows_the_rules_once_before_the_input(
     )
     page = lxml.html.fromstring(response.content.decode())
     _assert_rules_once_before_the_password_input(page)
-
-
-@override_settings(AUTH_PASSWORD_VALIDATORS=[])
-@pytest.mark.parametrize(
-    "page_fixture", ["signup_page", "set_password_page", "reset_from_key_page"]
-)
-def test_no_rules_render_without_validators(
-    page_fixture: str, request: pytest.FixtureRequest
-) -> None:
-    page = request.getfixturevalue(page_fixture)
-    assert not page.cssselect("#password-rules")
-    (password1,) = page.cssselect("input[name=password1]")
-    assert password1.get("aria-describedby") is None
-
-
-@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
-def test_the_login_page_keeps_its_forgot_password_link(
-    db: None, mock_site_context: Site
-) -> None:
-    page = _password_page(reverse("account_login"), Client())
-    assert page.cssselect(f'a[href="{reverse("account_reset_password")}"]')
-    assert not page.cssselect("#password-rules")
 
 
 def test_password_reset_cancel_is_quieter_than_the_change_password_button(

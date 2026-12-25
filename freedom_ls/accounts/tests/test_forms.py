@@ -23,7 +23,6 @@ from django.utils.module_loading import import_string
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.forms import (
-    NO_PICTURE_CHOSEN,
     AccountChangePasswordForm,
     AccountLoginForm,
     AccountResetPasswordKeyForm,
@@ -49,11 +48,40 @@ from freedom_ls.accounts.tests.profile_picture_samples import (
     jpeg_bytes,
     truncated_jpeg_bytes,
 )
-from freedom_ls.accounts.validators import UNREADABLE, WRONG_TYPE
 from freedom_ls.accounts.widgets import ShowHidePasswordInput
 from freedom_ls.base.exceptions import ClientIPUnavailable
 
 User = get_user_model()
+
+
+# Substrings of field names that browsers and password managers autofill. A
+# honeypot whose name contains one of these gets filled for real people.
+AUTOFILL_NAME_FRAGMENTS = [
+    "name",
+    "email",
+    "mail",
+    "website",
+    "url",
+    "homepage",
+    "company",
+    "organization",
+    "organisation",
+    "phone",
+    "tel",
+    "mobile",
+    "address",
+    "street",
+    "city",
+    "zip",
+    "postal",
+    "country",
+    "user",
+    "login",
+    "password",
+]
+
+HONEYPOT_FIELD = "fax_number"
+BOT_VALUE = "i-am-a-bot"
 
 
 @pytest.fixture
@@ -66,10 +94,20 @@ def allauth_request_ctx(mock_site_context, rf):
 
 
 @pytest.mark.django_db
-def test_first_name_required_by_default(allauth_request_ctx, mock_site_context):
-    """Default policy (or no policy row) → first_name required."""
+def test_the_default_form_requires_a_first_name_and_hides_only_the_honeypot(
+    allauth_request_ctx, mock_site_context, settings
+):
+    """Regression: `_hp` sat next to `last_name` and got filled with the surname,
+    so the honeypot takes no name that browsers autofill."""
+    settings.REQUIRE_NAME = True
+
     form = SiteAwareSignupForm()
+    hidden_names = [field.name for field in form.hidden_fields()]
+
     assert form.fields["first_name"].required is True
+    assert hidden_names == [HONEYPOT_FIELD]
+    assert not HONEYPOT_FIELD.startswith("_")
+    assert [f for f in AUTOFILL_NAME_FRAGMENTS if f in HONEYPOT_FIELD] == []
 
 
 @pytest.mark.django_db
@@ -91,17 +129,6 @@ def test_first_name_optional_from_settings_default_when_no_policy(
 
     form = SiteAwareSignupForm()
     assert form.fields["first_name"].required is False
-
-
-@pytest.mark.django_db
-def test_first_name_required_from_settings_default_when_no_policy(
-    allauth_request_ctx, mock_site_context, settings
-):
-    """settings.REQUIRE_NAME=True with no policy → first_name required."""
-    settings.REQUIRE_NAME = True
-
-    form = SiteAwareSignupForm()
-    assert form.fields["first_name"].required is True
 
 
 @pytest.mark.django_db
@@ -231,7 +258,7 @@ def test_custom_signup_records_consents_without_an_ip_when_the_header_is_missing
 
 
 @pytest.mark.django_db
-def test_custom_signup_without_consent_succeeds_when_the_header_is_missing(
+def test_custom_signup_without_consent_fields_records_nothing_and_needs_no_ip(
     allauth_request_ctx, mock_site_context, site, legal_repo_mock, settings
 ):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
@@ -243,23 +270,6 @@ def test_custom_signup_without_consent_succeeds_when_the_header_is_missing(
     form.custom_signup(allauth_request_ctx, user)
 
     assert not LegalConsent.objects.filter(user=user).exists()
-
-
-@pytest.mark.django_db
-def test_custom_signup_records_nothing_when_no_consent_fields(
-    allauth_request_ctx, mock_site_context, site, legal_repo_mock
-):
-    """If no consent fields are present (policy not requiring them), no rows."""
-    SiteSignupPolicyFactory(site=site, require_terms_acceptance=False)
-
-    form = SiteAwareSignupForm()
-    form.cleaned_data = {}
-
-    user = UserFactory()
-
-    form.custom_signup(allauth_request_ctx, user)
-
-    assert LegalConsent.objects.filter(user=user).count() == 0
 
 
 @pytest.mark.django_db
@@ -288,36 +298,6 @@ def test_signup_view_renders_each_consent_checkbox_once(
     assert f'href="{privacy_url}"' in body
 
 
-# Substrings of field names that browsers and password managers autofill. A
-# honeypot whose name contains one of these gets filled for real people.
-AUTOFILL_NAME_FRAGMENTS = [
-    "name",
-    "email",
-    "mail",
-    "website",
-    "url",
-    "homepage",
-    "company",
-    "organization",
-    "organisation",
-    "phone",
-    "tel",
-    "mobile",
-    "address",
-    "street",
-    "city",
-    "zip",
-    "postal",
-    "country",
-    "user",
-    "login",
-    "password",
-]
-
-HONEYPOT_FIELD = "fax_number"
-BOT_VALUE = "i-am-a-bot"
-
-
 def _signup_data(**overrides: str) -> dict[str, str]:
     data = {
         "email": "honeypot@example.com",
@@ -330,26 +310,6 @@ def _signup_data(**overrides: str) -> dict[str, str]:
     }
     data.update(overrides)
     return data
-
-
-@pytest.mark.django_db
-def test_honeypot_is_the_only_hidden_field(allauth_request_ctx, mock_site_context):
-    form = SiteAwareSignupForm()
-
-    assert [field.name for field in form.hidden_fields()] == [HONEYPOT_FIELD]
-
-
-@pytest.mark.django_db
-def test_honeypot_name_is_not_one_browsers_autofill(
-    allauth_request_ctx, mock_site_context
-):
-    """Regression: `_hp` sat next to `last_name` and got filled with the surname."""
-    form = SiteAwareSignupForm()
-
-    for field in form.hidden_fields():
-        assert not field.name.startswith("_")
-        for fragment in AUTOFILL_NAME_FRAGMENTS:
-            assert fragment not in field.name.lower()
 
 
 @pytest.mark.django_db
@@ -579,7 +539,8 @@ def test_profile_picture_form_without_a_file_is_refused_with_a_picture_stored(
 ):
     form = ProfilePictureForm({}, {}, instance=UserFactory(with_profile_picture=True))
 
-    assert form.errors == {"profile_picture": [NO_PICTURE_CHOSEN]}
+    assert set(form.errors) == {"profile_picture"}
+    assert form.has_error("profile_picture", "required")
 
 
 @pytest.mark.django_db
@@ -588,7 +549,8 @@ def test_profile_picture_form_without_a_file_is_refused_with_no_picture_stored(
 ):
     form = ProfilePictureForm({}, {}, instance=UserFactory())
 
-    assert form.errors == {"profile_picture": [NO_PICTURE_CHOSEN]}
+    assert set(form.errors) == {"profile_picture"}
+    assert form.has_error("profile_picture", "required")
 
 
 @pytest.mark.django_db
@@ -637,21 +599,21 @@ def test_user_form_has_no_picture_fields(mock_site_context):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("data", "message"),
+    ("data", "code"),
     [
-        (b"not an image at all", WRONG_TYPE),
-        (gif_bytes(), WRONG_TYPE),
-        (truncated_jpeg_bytes(), UNREADABLE),
+        (b"not an image at all", "wrong_type"),
+        (gif_bytes(), "wrong_type"),
+        (truncated_jpeg_bytes(), "unreadable"),
     ],
     ids=["not-an-image", "gif", "truncated-jpeg"],
 )
 def test_profile_picture_form_puts_a_rejected_picture_on_the_field(
-    mock_site_context, data: bytes, message: str
+    mock_site_context, data: bytes, code: str
 ):
     form = _picture_form(UserFactory(), data)
 
     assert not form.is_valid()
-    assert form.errors["profile_picture"] == [message]
+    assert form.has_error("profile_picture", code)
 
 
 @pytest.mark.django_db
@@ -823,7 +785,7 @@ def test_remove_profile_picture_with_no_picture_deletes_nothing(
 
 
 @override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_signup_names_the_email_address_when_the_password_is_too_similar(
     mock_site_context,
 ) -> None:

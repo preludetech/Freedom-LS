@@ -128,7 +128,7 @@ class ProfilePictureForm(forms.ModelForm):
         if not isinstance(upload, UploadedFile):
             # With a picture stored, the field passes an empty submit and
             # hands that picture back, so "required" alone does not refuse it.
-            raise forms.ValidationError(NO_PICTURE_CHOSEN)
+            raise forms.ValidationError(NO_PICTURE_CHOSEN, code="required")
         with validate_profile_picture(upload) as img:
             encoded = encode_profile_picture(img)
         # Storage only ever receives the re-encoded WebP. The name is a

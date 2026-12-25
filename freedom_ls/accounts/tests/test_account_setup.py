@@ -137,36 +137,37 @@ def test_lookup_user_raises_for_another_sites_user_carrying_only_the_address(
 
 
 @pytest.mark.django_db
-def test_match_or_create_user_returns_a_new_user_flagged_created(
+def test_match_or_create_user_makes_a_pending_user_with_a_verified_address(
     mock_site_context: Site,
 ) -> None:
-    user, created = match_or_create_user(mock_site_context, "new@example.com")
+    user, created = match_or_create_user(mock_site_context, "Ada.Lovelace@Example.com")
 
-    assert (user.email, created) == ("new@example.com", True)
+    address = EmailAddress.objects.get(user=user)
+    assert (user.email, created) == ("ada.lovelace@example.com", True)
+    assert is_pending(user)
+    assert (address.email, address.verified, address.primary) == (
+        "ada.lovelace@example.com",
+        True,
+        True,
+    )
+    # Sign-in and password reset both look accounts up this way.
+    assert filter_users_by_email("Ada.Lovelace@Example.com", prefer_verified=True) == [
+        user
+    ]
 
 
 @pytest.mark.django_db
-def test_match_or_create_user_matches_case_insensitively_with_whitespace(
+def test_match_or_create_user_finds_an_existing_user_and_leaves_their_names(
     mock_site_context: Site,
 ) -> None:
-    existing = UserFactory(email="Learner@Example.com")
+    existing = UserFactory(email="Learner@Example.com", first_name="Ada", last_name="L")
 
-    user, created = match_or_create_user(mock_site_context, "  learner@example.COM ")
-
-    assert (user.pk, created) == (existing.pk, False)
-
-
-@pytest.mark.django_db
-def test_match_or_create_user_leaves_existing_names_alone(
-    mock_site_context: Site,
-) -> None:
-    existing = UserFactory(email="named@example.com", first_name="Ada", last_name="L")
-
-    user, _ = match_or_create_user(
-        mock_site_context, "named@example.com", "Other", "Person"
+    user, created = match_or_create_user(
+        mock_site_context, "  learner@example.COM ", "Other", "Person"
     )
 
-    assert (user.first_name, user.last_name) == (existing.first_name, "L")
+    assert (user.pk, created) == (existing.pk, False)
+    assert (user.first_name, user.last_name) == ("Ada", "L")
 
 
 @pytest.mark.django_db
@@ -193,29 +194,6 @@ def test_match_or_create_user_creates_on_the_passed_site_under_another_sites_req
     assert (created, user.site_id, user.first_name) == (True, other_site.pk, "Fay")
 
 
-@pytest.mark.django_db
-def test_match_or_create_user_gives_a_new_user_an_unusable_password(
-    mock_site_context: Site,
-) -> None:
-    user, _ = match_or_create_user(mock_site_context, "new@example.com")
-
-    assert is_pending(user)
-
-
-@pytest.mark.django_db
-def test_match_or_create_user_gives_a_new_user_a_verified_primary_address(
-    mock_site_context: Site,
-) -> None:
-    user, _ = match_or_create_user(mock_site_context, "new@example.com")
-
-    address = EmailAddress.objects.get(user=user)
-    assert (address.email, address.verified, address.primary) == (
-        "new@example.com",
-        True,
-        True,
-    )
-
-
 def _setup_link() -> str:
     match = re.search(r"https?://\S+/reset/key/\S+", mail.outbox[0].body)
     assert match is not None
@@ -228,54 +206,21 @@ def _pending(site: Site, email: str = "setup@example.com") -> User:
 
 
 @pytest.mark.django_db
-def test_send_account_setup_email_sends_one_message_after_commit(
-    mock_site_context: Site, django_capture_on_commit_callbacks
-) -> None:
-    user = _pending(mock_site_context)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        send_account_setup_email(user, "Acme Academy")
-
-    assert len(mail.outbox) == 1
-
-
-@pytest.mark.django_db
-def test_send_account_setup_email_uses_the_site_subject_prefix(
+def test_send_account_setup_email_sends_one_branded_message_after_commit(
     mock_site_context: Site, django_capture_on_commit_callbacks, settings
 ) -> None:
     settings.HEADER_TITLE = ""
-    user = _pending(mock_site_context)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        send_account_setup_email(user, "Acme Academy")
-
-    assert mail.outbox[0].subject.startswith(f"[{mock_site_context.name}] ")
-
-
-@pytest.mark.django_db
-def test_send_account_setup_email_links_on_the_users_site_domain(
-    mock_site_context: Site, django_capture_on_commit_callbacks
-) -> None:
-    user = _pending(mock_site_context)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        send_account_setup_email(user, "Acme Academy")
-
-    assert urlparse(_setup_link()).netloc == mock_site_context.domain
-
-
-@pytest.mark.django_db
-def test_send_account_setup_email_names_the_organisation_and_expiry(
-    mock_site_context: Site, django_capture_on_commit_callbacks, settings
-) -> None:
     settings.PASSWORD_RESET_TIMEOUT = 3 * 86400
     user = _pending(mock_site_context)
 
     with django_capture_on_commit_callbacks(execute=True):
         send_account_setup_email(user, "Acme Academy")
 
-    body = mail.outbox[0].body
-    assert ("Acme Academy" in body, "3 days" in body) == (True, True)
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.subject.startswith(f"[{mock_site_context.name}] ")
+    assert urlparse(_setup_link()).netloc == mock_site_context.domain
+    assert ("Acme Academy" in message.body, "3 days" in message.body) == (True, True)
 
 
 class _RollBack(Exception):  # noqa: N818
@@ -288,24 +233,30 @@ def _send_then_roll_back(user: User) -> None:
         raise _RollBack
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_send_account_setup_email_sends_nothing_when_the_transaction_rolls_back(
-    mock_site_context: Site,
+    mock_site_context: Site, django_capture_on_commit_callbacks
 ) -> None:
     user = _pending(mock_site_context)
 
-    with pytest.raises(_RollBack):
+    with (
+        django_capture_on_commit_callbacks(execute=True),
+        pytest.raises(_RollBack),
+    ):
         _send_then_roll_back(user)
 
     assert mail.outbox == []
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_a_rolled_back_send_leaves_resending_open(
     mock_site_context: Site, django_capture_on_commit_callbacks
 ) -> None:
     user = _pending(mock_site_context)
-    with pytest.raises(_RollBack):
+    with (
+        django_capture_on_commit_callbacks(execute=True),
+        pytest.raises(_RollBack),
+    ):
         _send_then_roll_back(user)
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -368,31 +319,7 @@ def test_resend_raises_for_a_user_who_is_not_pending(mock_site_context: Site) ->
 
 
 @pytest.mark.django_db
-def test_following_the_setup_link_sets_a_password_and_logs_the_user_in(
-    mock_site_context: Site, django_capture_on_commit_callbacks
-) -> None:
-    user = _pending(mock_site_context)
-    with django_capture_on_commit_callbacks(execute=True):
-        send_account_setup_email(user, "Acme Academy")
-    link = _setup_link()
-    client = Client()
-
-    page = client.get(urlparse(link).path, follow=True)
-    new_password = "a-long-fresh-passphrase-9"  # pragma: allowlist secret  # noqa: S105
-    client.post(
-        page.request["PATH_INFO"],
-        {"password1": new_password, "password2": new_password},
-    )
-
-    user.refresh_from_db()
-    assert (
-        client.session.get("_auth_user_id") == str(user.pk),
-        is_pending(user),
-    ) == (True, False)
-
-
-@pytest.mark.django_db
-def test_setting_a_first_password_sends_a_branded_confirmation_email(
+def test_the_setup_link_sets_a_password_logs_in_and_sends_a_branded_confirmation(
     mock_site_context: Site, django_capture_on_commit_callbacks, settings
 ) -> None:
     settings.HEADER_TITLE = ""
@@ -415,6 +342,11 @@ def test_setting_a_first_password_sends_a_branded_confirmation_email(
             {"password1": new_password, "password2": new_password},
         )
 
+    user.refresh_from_db()
+    assert (
+        client.session.get("_auth_user_id") == str(user.pk),
+        is_pending(user),
+    ) == (True, False)
     assert render_mail.call_args.args[1] == "account/email/password_reset"
     assert len(mail.outbox) == 2
     message = mail.outbox[1]
@@ -440,7 +372,7 @@ def test_forgot_password_form_sends_a_reset_link_to_a_pending_user(
 
 
 @pytest.mark.django_db
-def test_change_pending_email_leaves_one_verified_primary_address(
+def test_change_pending_email_leaves_only_the_new_verified_primary_address(
     mock_site_context: Site,
 ) -> None:
     user = _pending(mock_site_context, "typo@example.com")
@@ -459,18 +391,11 @@ def test_change_pending_email_leaves_one_verified_primary_address(
         "right@example.com",
         [("right@example.com", True, True)],
     )
-
-
-@pytest.mark.django_db
-def test_an_address_typed_with_capitals_finds_its_new_account(
-    mock_site_context: Site,
-) -> None:
-    """Sign-in and password reset both look accounts up this way."""
-    user, _ = match_or_create_user(mock_site_context, "Ada.Lovelace@Example.com")
-
-    assert filter_users_by_email("Ada.Lovelace@Example.com", prefer_verified=True) == [
-        user
-    ]
+    # Sign-in and password reset both look accounts up this way.
+    assert (
+        filter_users_by_email("typo@example.com", prefer_verified=True),
+        filter_users_by_email("right@example.com", prefer_verified=True),
+    ) == ([], [user])
 
 
 @pytest.mark.django_db
@@ -492,21 +417,6 @@ def test_a_password_sent_from_the_old_setup_link_is_refused_after_a_change(
 
     stored = User.objects.get(pk=user.pk)
     assert (stored.email, is_pending(stored)) == ("right@example.com", True)
-
-
-@pytest.mark.django_db
-def test_the_old_address_finds_no_account_after_a_change(
-    mock_site_context: Site,
-) -> None:
-    """Sign-in and password reset both look accounts up this way."""
-    user = _pending(mock_site_context, "typo@example.com")
-
-    change_pending_email(user, "right@example.com")
-
-    assert (
-        filter_users_by_email("typo@example.com", prefer_verified=True),
-        filter_users_by_email("right@example.com", prefer_verified=True),
-    ) == ([], [user])
 
 
 @pytest.mark.django_db

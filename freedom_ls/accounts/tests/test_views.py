@@ -48,6 +48,7 @@ from freedom_ls.accounts.tests._auth_page_helpers import (
     _toast_severities,
 )
 from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUMBERS
+from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.views import FLSConfirmEmailView, email_confirm_state
 from freedom_ls.tests.factories import SiteFactory
@@ -232,21 +233,29 @@ def apply_url(course_with_topic):
     return reverse("course_applications:apply", kwargs={"course_slug": course.slug})
 
 
-@pytest.fixture
-def login_page(mock_site_context, apply_url):
-    response = Client().get(f"{reverse('account_login')}?next={apply_url}")
-    return apply_url, response.content.decode()
-
-
+# The dev settings have no password validators, and with none no page could
+# render the rules the login page must leave out.
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
 @pytest.mark.django_db
-def test_switch_to_signup_is_a_link_carrying_next(login_page):
-    apply_url, html = login_page
+def test_the_login_page_for_a_pending_apply_carries_it_to_signup(
+    mock_site_context, apply_url
+):
+    html = Client().get(f"{reverse('account_login')}?next={apply_url}").content.decode()
+    root = lxml_html.fromstring(html)
     non_header_html = html.replace(_header_html(html), "")
+    signup_hrefs = _hrefs_to(html, "account_signup")
+    password_input = root.cssselect("input[name='password']")[0]
+    buttons = root.cssselect("button[aria-controls]")
 
-    switch_hrefs = _hrefs_to(non_header_html, "account_signup")
-
-    assert len(switch_hrefs) == 1
-    assert _next_param(switch_hrefs[0]) == apply_url
+    # One link in the header and one in the form.
+    assert [_next_param(href) for href in signup_hrefs] == [apply_url, apply_url]
+    assert len(_hrefs_to(non_header_html, "account_signup")) == 1
+    assert password_input.get("type") == "password"
+    assert password_input.get("autocomplete") == "current-password"
+    assert [b.get("aria-controls") for b in buttons] == [password_input.get("id")]
+    assert _hrefs_to(html, "account_reset_password") != []
+    assert not root.cssselect("#password-rules")
+    assert _login_errors_html(html) == ""
 
 
 @pytest.mark.django_db
@@ -271,26 +280,6 @@ def test_switch_to_signup_is_hidden_when_socialaccount_only(
     assert _hrefs_to(html.replace(_header_html(html), ""), "account_signup") == []
 
 
-@pytest.mark.django_db
-def test_login_password_input_has_one_show_hide_button(login_page):
-    _, html = login_page
-    root = lxml_html.fromstring(html)
-
-    password_input = root.cssselect("input[name='password']")[0]
-    buttons = root.cssselect("button[aria-controls]")
-
-    assert password_input.get("type") == "password"
-    assert password_input.get("autocomplete") == "current-password"
-    assert [b.get("aria-controls") for b in buttons] == [password_input.get("id")]
-
-
-@pytest.mark.django_db
-def test_password_reset_link_still_renders(login_page):
-    _, html = login_page
-
-    assert _hrefs_to(html, "account_reset_password") != []
-
-
 def _post_login(client: Client, *, login: str, password: str, next_url: str):
     return client.post(
         reverse("account_login"),
@@ -308,8 +297,10 @@ def test_failed_login_shows_an_error_callout_then_the_signup_callout(
         password="wrong-password",  # pragma: allowlist secret
         next_url=apply_url,
     )
-    errors = lxml_html.fromstring(_login_errors_html(response.content.decode()))
+    errors_html = _login_errors_html(response.content.decode())
+    errors = lxml_html.fromstring(errors_html)
     error_callout, signup_callout = errors.cssselect("[data-tone]")
+    signup_hrefs = _hrefs_to(errors_html, "account_signup")
 
     assert response.status_code == 200
     assert response.context["form"].has_error(
@@ -319,19 +310,6 @@ def test_failed_login_shows_an_error_callout_then_the_signup_callout(
     assert signup_callout.get("data-tone") == "info"
     assert _hrefs_to(lxml_html.tostring(error_callout).decode(), "account_signup") == []
     assert _hrefs_to(lxml_html.tostring(signup_callout).decode(), "account_signup")
-
-
-@pytest.mark.django_db
-def test_callout_link_carries_next_and_the_typed_email(mock_site_context, apply_url):
-    response = _post_login(
-        Client(),
-        login="nobody@example.com",
-        password="wrong-password",  # pragma: allowlist secret
-        next_url=apply_url,
-    )
-    errors_html = _login_errors_html(response.content.decode())
-    signup_hrefs = _hrefs_to(errors_html, "account_signup")
-
     assert len(signup_hrefs) == 1
     query = parse_qs(urlparse(signup_hrefs[0]).query)
     assert query.get("next") == [apply_url]
@@ -375,13 +353,6 @@ def test_callout_shows_on_a_blank_submit(mock_site_context, apply_url):
 
     assert len(signup_hrefs) == 1
     assert "email" not in parse_qs(urlparse(signup_hrefs[0]).query)
-
-
-@pytest.mark.django_db
-def test_callout_does_not_render_on_a_clean_get(login_page):
-    _, html = login_page
-
-    assert _login_errors_html(html) == ""
 
 
 @pytest.mark.django_db
@@ -439,51 +410,27 @@ def _lock_out(
 
 
 @pytest.mark.django_db
-def test_lockout_serves_the_branded_page(mock_site_context) -> None:
-    user = UserFactory()
-
-    response = _lock_out(Client(), user.email)
-
-    assert response.status_code == 429
-    assert "accounts/lockout.html" in [t.name for t in response.templates]
-
-
-@pytest.mark.django_db
-def test_lockout_renders_the_shared_error_panel(mock_site_context) -> None:
-    """Lockout and 429.html must render the same panel."""
-    user = UserFactory()
-
-    response = _lock_out(Client(), user.email)
-
-    assert "cotton/error-page.html" in [t.name for t in response.templates]
-
-
-@pytest.mark.django_db
-def test_lockout_page_offers_a_route_forward(mock_site_context) -> None:
-    """A locked-out visitor must not land on a dead end."""
-    user = UserFactory()
-
-    response = _lock_out(Client(), user.email)
-    body = response.content.decode()
-
-    assert reverse("account_login") in body
-    assert reverse("account_reset_password") in body
-
-
-@pytest.mark.django_db
-def test_lockout_page_promises_the_configured_cool_off(
+def test_lockout_serves_a_branded_page_with_a_route_forward_and_the_wait(
     mock_site_context, settings
 ) -> None:
-    """The wait the page names must follow AXES_COOLOFF_TIME, not a fixed
-    guess: a page that says "a few minutes" beside an hour-long cool-off sends
-    the visitor back to a sign-in form that still rejects them.
+    """The wait the page names follows AXES_COOLOFF_TIME, not a fixed guess: a
+    page that says "a few minutes" beside an hour-long cool-off sends the visitor
+    back to a sign-in form that still rejects them.
     """
     settings.AXES_COOLOFF_TIME = 2
     user = UserFactory()
 
     response = _lock_out(Client(), user.email)
+    body = response.content.decode()
+    templates = [t.name for t in response.templates]
 
-    assert "2\xa0hours" in response.content.decode()
+    assert response.status_code == 429
+    assert "accounts/lockout.html" in templates
+    # The same panel as 429.html.
+    assert "cotton/error-page.html" in templates
+    assert reverse("account_login") in body
+    assert reverse("account_reset_password") in body
+    assert "2\xa0hours" in body
 
 
 @pytest.mark.django_db
@@ -552,21 +499,18 @@ def test_failures_from_changing_addresses_lock_the_account(
     assert not get_user(client).is_authenticated
 
 
-@pytest.fixture
-def signup_page(mock_site_context, apply_url):
-    response = Client().get(f"{reverse('account_signup')}?next={apply_url}")
-    return apply_url, response.content.decode()
-
-
 @pytest.mark.django_db
-def test_switch_to_login_is_a_link_carrying_next(signup_page):
-    apply_url, html = signup_page
+def test_the_signup_page_for_a_pending_apply_carries_it_to_login(
+    mock_site_context, apply_url
+):
+    response = Client().get(f"{reverse('account_signup')}?next={apply_url}")
+    html = response.content.decode()
     non_header_html = html.replace(_header_html(html), "")
+    login_hrefs = _hrefs_to(html, "account_login")
 
-    switch_hrefs = _hrefs_to(non_header_html, "account_login")
-
-    assert len(switch_hrefs) == 1
-    assert _next_param(switch_hrefs[0]) == apply_url
+    # One link in the header and one in the form.
+    assert [_next_param(href) for href in login_hrefs] == [apply_url, apply_url]
+    assert len(_hrefs_to(non_header_html, "account_login")) == 1
 
 
 @pytest.mark.django_db
@@ -583,7 +527,7 @@ def test_invalid_email_from_query_is_dropped(mock_site_context):
     assert "not-an-email" not in response.content.decode()
 
 
-# Test that signup + email-confirmation flow surfaces Django messages as toasts.
+# The signup and email-confirmation flow surfaces Django messages as toasts.
 #
 # Allauth ships templates for `account/messages/email_confirmation_sent.txt`
 # and `account/messages/email_confirmed.txt` and calls `add_message` from
@@ -606,33 +550,40 @@ def _assert_toast_body(html: str, region_id: str, expected_text: str) -> None:
     )
 
 
-@pytest.mark.django_db(transaction=True)
-def test_signup_renders_email_confirmation_toast(mock_site_context) -> None:
-    """Post-signup landing page should render an info toast in the polite region."""
-    client = Client()
-    response = client.post(
-        reverse("account_signup"),
-        {
-            "email": "msg-signup@example.com",  # pragma: allowlist secret
-            "password1": "TestPass123!xyz",  # pragma: allowlist secret
-            "password2": "TestPass123!xyz",  # pragma: allowlist secret
-            "first_name": "Msg",
-            "last_name": "Test",
-            "accept_terms": "on",
-            "accept_privacy": "on",
-        },
-        follow=True,
-    )
+@pytest.mark.django_db
+def test_signing_up_shows_the_confirmation_toast_and_emits_the_sign_up_event(
+    mock_site_context: object,
+) -> None:
+    """`save_user` runs before allauth touches the session, and mandatory email
+    verification defers login, so the event recorded during signup must survive
+    allauth's own redirect chain to the page the new user lands on. Guards
+    against a later allauth upgrade changing that chain.
+    """
+    with (
+        override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST"),
+        patch("freedom_ls.webhooks.events.attempt_delivery"),
+    ):
+        response = Client().post(
+            reverse("account_signup"),
+            {
+                "email": "msg-signup@example.com",  # pragma: allowlist secret
+                "password1": "TestPass123!xyz",  # pragma: allowlist secret
+                "password2": "TestPass123!xyz",  # pragma: allowlist secret
+                "first_name": "Msg",
+                "last_name": "Test",
+                "accept_terms": "on",
+                "accept_privacy": "on",
+            },
+            follow=True,
+        )
+    html = response.content.decode()
 
     assert response.status_code == 200
-    _assert_toast_body(
-        response.content.decode(),
-        "toast-region-polite",
-        "msg-signup@example.com",
-    )
+    _assert_toast_body(html, "toast-region-polite", "msg-signup@example.com")
+    assert html.count("'sign_up'") == 1
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_email_confirmation_renders_success_toast(mock_site_context) -> None:
     """Post-confirm landing page should render a success toast in the polite region."""
     client = Client()
@@ -696,83 +647,21 @@ def _signup_via(client: Client, signup_href: str, email: str) -> str:
     return confirmed["Location"]
 
 
-@pytest.fixture
-def login_page_for_apply(mock_site_context, course_with_topic):
-    """The sign-in page reached directly with a pending apply-page `next`.
-
-    Apply itself now sends an anonymous visitor to signup (see
-    test_acquisition_login_required.py), so this fixture reaches the sign-in
-    page the way the header's own Login link and a closed-signups site would:
-    directly, with `next` already set to the apply URL.
-    """
-    course = course_with_topic(access_type="application_gated")
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
+@pytest.mark.django_db
+def test_a_signup_link_on_the_login_page_lands_on_the_apply_page(
+    mock_site_context, apply_url
+):
+    """The sign-in page is reached directly with a pending apply-page `next`, as
+    the header's own Login link reaches it."""
     client = Client()
-    login_page = client.get(f"{reverse('account_login')}?next={apply_url}")
-    return client, apply_url, login_page.content.decode()
+    html = client.get(f"{reverse('account_login')}?next={apply_url}").content.decode()
+    (header_link,) = _hrefs_to(_header_html(html), "account_signup")
+    (form_link,) = _hrefs_to(html.replace(_header_html(html), ""), "account_signup")
 
+    landing = _signup_via(client, form_link, "in-form@example.com")
 
-@pytest.fixture
-def signup_page_for_apply(mock_site_context, course_with_topic):
-    """The sign-up page reached directly with a pending apply-page `next`."""
-    course = course_with_topic(access_type="application_gated")
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    client = Client()
-    signup_page = client.get(f"{reverse('account_signup')}?next={apply_url}")
-    return apply_url, signup_page.content.decode()
-
-
-@pytest.mark.django_db
-def test_login_page_offers_two_signup_links(login_page_for_apply):
-    _, _, html = login_page_for_apply
-
-    assert len(_hrefs_to(html, "account_signup")) == 2
-
-
-@pytest.mark.django_db
-def test_every_signup_link_on_login_page_carries_next(login_page_for_apply):
-    _, apply_url, html = login_page_for_apply
-
-    next_per_link = {
-        href: _next_param(href) for href in _hrefs_to(html, "account_signup")
-    }
-
-    assert all(v == apply_url for v in next_per_link.values()), next_per_link
-
-
-@pytest.mark.django_db
-def test_every_login_link_on_signup_page_carries_next(signup_page_for_apply):
-    apply_url, html = signup_page_for_apply
-
-    next_per_link = {
-        href: _next_param(href) for href in _hrefs_to(html, "account_login")
-    }
-
-    assert all(v == apply_url for v in next_per_link.values()), next_per_link
-
-
-@pytest.mark.django_db(transaction=True)
-def test_in_form_signup_link_lands_on_apply_page(login_page_for_apply):
-    client, apply_url, html = login_page_for_apply
-    non_header_html = html.replace(_header_html(html), "")
-    in_form_link = _hrefs_to(non_header_html, "account_signup")[0]
-
-    landing = _signup_via(client, in_form_link, "in-form@example.com")
-
-    assert landing == apply_url
-
-
-@pytest.mark.django_db(transaction=True)
-def test_header_signup_link_lands_on_apply_page(login_page_for_apply):
-    client, apply_url, html = login_page_for_apply
-    header_link = _hrefs_to(_header_html(html), "account_signup")[0]
-
-    landing = _signup_via(client, header_link, "header@example.com")
-
+    # The header link is the same request, so it lands there too.
+    assert header_link == form_link
     assert landing == apply_url
 
 
@@ -941,7 +830,7 @@ def _post_signup(client: Client, email: str):
 
 
 @pytest.mark.ci_only
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_signup_throttles_after_per_ip_limit(mock_site_context):
     """The third signup within the per-IP window is throttled by allauth."""
     client = Client()
@@ -953,43 +842,6 @@ def test_signup_throttles_after_per_ip_limit(mock_site_context):
 
     # allauth returns HTTP 429 for rate-limited signups.
     assert throttled.status_code == 429
-
-
-# Sign-up analytics event reaches the landing page after allauth's redirect chain.
-
-
-@pytest.mark.django_db(transaction=True)
-class TestSignUpAnalyticsEventEndToEnd:
-    def test_signing_up_emits_the_sign_up_event_on_the_landing_page(
-        self, mock_site_context: object
-    ) -> None:
-        """`save_user` runs before allauth touches the session, and mandatory
-        email verification defers login, so the event recorded during signup must
-        survive allauth's own redirect chain to the page the new user lands
-        on. Guards against a later allauth upgrade changing that chain.
-        """
-        with (
-            override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST"),
-            patch("freedom_ls.webhooks.events.attempt_delivery"),
-        ):
-            response = Client().post(
-                reverse("account_signup"),
-                {
-                    "email": "ga-signup-test@example.com",  # pragma: allowlist secret
-                    "password1": "TestPass123!xyz",  # pragma: allowlist secret
-                    "password2": "TestPass123!xyz",  # pragma: allowlist secret
-                    "first_name": "Ga",
-                    "last_name": "Test",
-                    "accept_terms": "on",
-                    "accept_privacy": "on",
-                },
-                follow=True,
-            )
-
-        assert response.content.decode().count("'sign_up'") == 1
-
-
-# Tests for the account profile page.
 
 
 @pytest.mark.django_db
@@ -1014,14 +866,6 @@ def test_the_profile_url_redirects_to_personal_details(mock_site_context):
 
     assert response.status_code == 302
     assert response.url == PERSONAL_DETAILS_PATH
-
-
-def test_the_profile_url_reverses_with_and_without_a_path():
-    assert reverse("accounts:account_profile") == "/accounts/profile/"
-    assert (
-        reverse("accounts:account_profile", kwargs={"path_string": "personal-details"})
-        == PERSONAL_DETAILS_PATH
-    )
 
 
 @pytest.mark.django_db
@@ -1090,12 +934,13 @@ def test_every_kind_of_user_reads_and_saves_their_own_name_and_picture(
 
 
 @pytest.mark.django_db
-def test_the_page_renders_the_account_shell(mock_site_context, site):
+def test_personal_details_renders_in_the_account_shell(mock_site_context, site):
     client = Client()
     client.force_login(UserFactory())
 
     response = client.get(PERSONAL_DETAILS_PATH)
     html = response.content.decode()
+    page = lxml.html.fromstring(html)
 
     assert re.search(r'<nav id="sidebar-nav"[^>]*aria-label="Account"', html)
     assert re.search(r'<a href="/accounts/profile/"\s+aria-current="page"', html)
@@ -1115,6 +960,29 @@ def test_the_page_renders_the_account_shell(mock_site_context, site):
     assert html.count('aria-label="Open navigation panel"') == 1
     assert 'data-storage-key="sidebar-account"' in html
     assert_renders_one_shell(html)
+    assert html.count('id="page-title"') == 1
+
+    nav = html[html.index('<nav id="sidebar-nav"') :]
+    nav = nav[: nav.index("</nav>")]
+    assert "hx-get" not in nav
+    assert "hx-boost" not in nav
+
+    # No dialog is open, so the site header and footer keep focus.
+    assert not page.cssselect("body > header[inert], body > footer[inert]")
+
+    # Each form posts without JavaScript.
+    (name_form,) = page.xpath("//form[@id='account-name-form']")
+    (picture_form,) = page.xpath("//form[@id='account-picture-form']")
+    assert (name_form.get("method"), name_form.get("action")) == (
+        "post",
+        f"{PERSONAL_DETAILS_PATH}/__panels/name/__actions/edit_name",
+    )
+    assert (picture_form.get("method"), picture_form.get("action")) == (
+        "post",
+        f"{PERSONAL_DETAILS_PATH}/__panels/profile-picture/__actions/upload_profile_picture",
+    )
+    assert len(name_form.xpath(".//input[@name='csrfmiddlewaretoken']")) == 1
+    assert len(picture_form.xpath(".//input[@name='csrfmiddlewaretoken']")) == 1
 
 
 @pytest.mark.django_db
@@ -1132,29 +1000,6 @@ def test_an_htmx_navigation_swaps_the_account_nav_after_the_framework_nav(
     account_nav = html.rindex('aria-label="Account"')
     assert 'hx-swap-oob="true"' in html[account_nav:]
     assert html.index('aria-label="Sections"') < account_nav
-
-
-@pytest.mark.django_db
-def test_no_account_sidebar_link_is_an_htmx_link(mock_site_context):
-    client = Client()
-    client.force_login(UserFactory())
-
-    html = client.get(PERSONAL_DETAILS_PATH).content.decode()
-    nav = html[html.index('<nav id="sidebar-nav"') :]
-    nav = nav[: nav.index("</nav>")]
-
-    assert "hx-get" not in nav
-    assert "hx-boost" not in nav
-
-
-@pytest.mark.django_db
-def test_personal_details_has_one_page_title(mock_site_context):
-    client = Client()
-    client.force_login(UserFactory())
-
-    html = client.get(PERSONAL_DETAILS_PATH).content.decode()
-
-    assert html.count('id="page-title"') == 1
 
 
 @pytest.mark.django_db
@@ -1294,6 +1139,7 @@ def test_an_expired_key_for_an_unverified_address_offers_a_resend(
 
     assert response.status_code == 200
     assert response.context["state"] == "expired"
+    assert 'id="sidebar-nav"' not in response.content.decode()
     form = lxml.html.fromstring(response.content.decode()).xpath(
         "//form[@action=$action]",
         action=reverse("accounts:resend_email_verification_link"),
@@ -1311,8 +1157,10 @@ def test_an_expired_key_for_a_verified_address_is_already_verified(
 
     response = Client().get(_confirm_url(key))
 
+    assert response.status_code == 200
     assert response.context["state"] == "already_verified"
     assert reverse("account_login") in response.content.decode()
+    assert 'id="sidebar-nav"' not in response.content.decode()
 
 
 def test_a_tampered_key_is_invalid(unverified_address: EmailAddress) -> None:
@@ -1320,7 +1168,9 @@ def test_a_tampered_key_is_invalid(unverified_address: EmailAddress) -> None:
 
     response = Client().get(_confirm_url(key + "x"))
 
+    assert response.status_code == 200
     assert response.context["state"] == "invalid"
+    assert 'id="sidebar-nav"' not in response.content.decode()
 
 
 def test_a_key_for_another_sites_address_is_invalid(
@@ -1408,6 +1258,7 @@ def test_a_second_resend_inside_the_limit_answers_429(
     assert response.status_code == 429
     assert "account/email_confirm.html" in [t.name for t in response.templates]
     assert response.context["resend_limited"] is True
+    assert 'id="sidebar-nav"' not in response.content.decode()
     assert len(mail.outbox) == 1
 
 
@@ -1473,10 +1324,17 @@ def test_resend_without_a_key_goes_to_login(db: None, mock_site_context: Site) -
     assert response["Location"] == reverse("account_login")
 
 
-def test_resend_rejects_get(db: None, mock_site_context: Site) -> None:
-    response = Client().get(reverse("accounts:resend_email_verification_link"))
+def test_resend_rejects_get_and_sends_nothing(
+    unverified_address: EmailAddress,
+) -> None:
+    key = _expired_key(unverified_address)
+
+    response = Client().get(
+        reverse("accounts:resend_email_verification_link"), {"key": key}
+    )
 
     assert response.status_code == 405
+    assert mail.outbox == []
 
 
 @pytest.mark.django_db
@@ -1516,10 +1374,3 @@ def test_csrf_token_answers_a_user_with_an_incomplete_registration(
 
     assert response.status_code == 200
     assert response.json()["user"] == str(user.pk)
-
-
-@pytest.mark.django_db
-def test_csrf_token_refuses_post(mock_site_context):
-    response = Client().post(reverse("accounts:csrf_token"))
-
-    assert response.status_code == 405

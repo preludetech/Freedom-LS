@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from allauth.core.context import request_context
+from pytest_mock import MockerFixture
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.contrib.sites.models import Site
@@ -73,27 +74,6 @@ def _body_parts(mime_msg: object) -> list:
     ]
 
 
-@pytest.fixture
-def long_url_email(mock_site_context):
-    """Send an allauth password-reset email containing a long URL.
-
-    Returns ``(long_url, body_parts)`` so individual tests can assert on
-    one property of the rendered MIME parts at a time.
-    """
-    user = UserFactory()
-    adapter = AccountAdapter()
-
-    long_url = "http://testsite/account/password/reset/key/" + "a" * 80 + "/"
-    context = {"password_reset_url": long_url, "user": user}
-
-    request = RequestFactory().get("/")
-    with request_context(request):
-        adapter.send_mail("account/email/password_reset_key", user.email, context)
-
-    assert len(mail.outbox) == 1
-    return long_url, _body_parts(mail.outbox[0].message())
-
-
 @pytest.mark.django_db
 def test_send_mail_without_a_request_takes_the_users_site_for_branding(
     mock_site_context: Site, settings
@@ -106,6 +86,10 @@ def test_send_mail_without_a_request_takes_the_users_site_for_branding(
     )
 
     assert mail.outbox[0].subject.startswith(f"[{mock_site_context.name}] ")
+    parts = _body_parts(mail.outbox[0].message())
+    assert parts
+    for part in parts:
+        assert f"| {mock_site_context.domain}" in part.get_content()
 
 
 @pytest.mark.django_db
@@ -119,34 +103,28 @@ def test_send_mail_without_a_request_or_a_user_still_refuses(settings) -> None:
 
 
 @pytest.mark.django_db
-def test_send_mail_emits_at_least_one_body_part(long_url_email) -> None:
-    _, parts = long_url_email
-    assert parts, "expected at least one text/plain or text/html body part"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("soft_break", ["=\n", "=\r\n"])
-def test_send_mail_avoids_quoted_printable_line_wrapping(
-    long_url_email, soft_break: str
+def test_send_mail_keeps_a_long_url_whole_in_8bit_body_parts(
+    mock_site_context,
 ) -> None:
     """Quoted-printable wraps lines >76 chars with =\\n, which corrupts URLs."""
-    _, parts = long_url_email
-    payloads = [part.get_payload() for part in parts]
-    assert all(soft_break not in payload for payload in payloads)
+    user = UserFactory()
+    long_url = "http://testsite/account/password/reset/key/" + "a" * 80 + "/"
 
+    with request_context(RequestFactory().get("/")):
+        AccountAdapter().send_mail(
+            "account/email/password_reset_key",
+            user.email,
+            {"password_reset_url": long_url, "user": user},
+        )
 
-@pytest.mark.django_db
-def test_send_mail_preserves_long_url_in_body(long_url_email) -> None:
-    long_url, parts = long_url_email
+    assert len(mail.outbox) == 1
+    parts = _body_parts(mail.outbox[0].message())
     payloads = [part.get_payload() for part in parts]
+    assert parts, "expected at least one text/plain or text/html body part"
+    assert all("=\n" not in payload for payload in payloads)
+    assert all("=\r\n" not in payload for payload in payloads)
     assert all(long_url in payload for payload in payloads)
-
-
-@pytest.mark.django_db
-def test_send_mail_uses_8bit_transfer_encoding(long_url_email) -> None:
-    _, parts = long_url_email
-    encodings = [part["Content-Transfer-Encoding"] for part in parts]
-    assert all(encoding == "8bit" for encoding in encodings)
+    assert all(part["Content-Transfer-Encoding"] == "8bit" for part in parts)
 
 
 @pytest.mark.django_db
@@ -215,22 +193,6 @@ def test_send_mail_footer_names_the_request_host(
     assert "| 127.0.0.1:8001</p>" in html.get_content()
     assert "| 127.0.0.1:8001" in text.get_content()
     assert "http://127.0.0.1:8001/static/" in html.get_content()
-
-
-@pytest.mark.django_db
-def test_send_mail_footer_names_the_site_domain_without_a_request(
-    mock_site_context: Site, settings
-) -> None:
-    settings.HEADER_TITLE = ""
-    user = UserFactory()
-
-    AccountAdapter().send_mail(
-        "account/email/password_reset_key", user.email, {"user": user}
-    )
-
-    parts = _body_parts(mail.outbox[0].message())
-    for part in parts:
-        assert f"| {mock_site_context.domain}" in part.get_content()
 
 
 @pytest.mark.django_db
@@ -361,13 +323,6 @@ class TestFormatEmailSubject:
             mock_ctx.request = None
             return adapter.format_email_subject(subject)
 
-    def test_prefix_uses_header_title_when_set(
-        self, mock_site_context: Site, settings
-    ) -> None:
-        settings.HEADER_TITLE = "MyProduct"
-
-        assert self._format(self.SUBJECT) == f"[MyProduct] {self.SUBJECT}"
-
     def test_header_title_answers_without_resolving_a_site(
         self, settings, django_assert_num_queries
     ) -> None:
@@ -381,19 +336,6 @@ class TestFormatEmailSubject:
 
         with django_assert_num_queries(0):
             assert self._format(self.SUBJECT) == f"[MyProduct] {self.SUBJECT}"
-
-    def test_prefix_falls_back_to_site_name_without_header_title(
-        self, mock_site_context: Site, settings
-    ) -> None:
-        """With no HEADER_TITLE the name comes from the Site row itself.
-
-        Pinned, because the subject is formatted off-request and FORCE_SITE_NAME
-        is the only thing that names a tenant without one.
-        """
-        settings.HEADER_TITLE = ""
-        settings.FORCE_SITE_NAME = mock_site_context.name
-
-        assert self._format(self.SUBJECT) == f"[TestSite] {self.SUBJECT}"
 
     def test_prefix_honours_forced_site_name(
         self, mock_site_context: Site, settings
@@ -538,92 +480,51 @@ def _request_with_session() -> HttpRequest:
     return request
 
 
-# transaction=True so that on_commit hooks for webhook event delivery fire under test
-@pytest.mark.django_db(transaction=True)
-class TestUserRegisteredWebhookEvent:
-    def test_save_user_fires_webhook_event_on_commit(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        """When save_user is called with commit=True, fire_webhook_event is called."""
-        mock_fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
-        adapter = AccountAdapter()
-        user = UserFactory.build()
+@pytest.mark.django_db
+def test_save_user_with_commit_fires_the_webhook_and_records_the_sign_up_event(
+    mock_site_context: object, mocker: MockerFixture
+) -> None:
+    mock_fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
+    adapter = AccountAdapter()
+    user = UserFactory.build()
+    request = _request_with_session()
 
-        mock_form = mocker.Mock()
+    with patch(
+        "allauth.account.adapter.DefaultAccountAdapter.save_user",
+        return_value=user,
+    ) as mock_super_save:
+        result = adapter.save_user(request, user, mocker.Mock(), commit=True)
 
-        with patch(
-            "allauth.account.adapter.DefaultAccountAdapter.save_user",
-            return_value=user,
-        ) as mock_super_save:
-            result = adapter.save_user(
-                _request_with_session(), user, mock_form, commit=True
-            )
-
-        mock_super_save.assert_called_once()
-        mock_fire.assert_called_once_with(
-            "user.signed_up",
-            {
-                "user_id": user.pk,
-                "user_email": user.email,
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-            },
-        )
-        assert result is user
-
-    def test_save_user_does_not_fire_webhook_without_commit(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        """When save_user is called with commit=False, no webhook event is fired."""
-        mock_fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
-        adapter = AccountAdapter()
-        user = UserFactory.build()
-
-        mock_form = mocker.Mock()
-
-        with patch(
-            "allauth.account.adapter.DefaultAccountAdapter.save_user",
-            return_value=user,
-        ):
-            adapter.save_user(_request_with_session(), user, mock_form, commit=False)
-
-        mock_fire.assert_not_called()
+    mock_super_save.assert_called_once()
+    mock_fire.assert_called_once_with(
+        "user.signed_up",
+        {
+            "user_id": user.pk,
+            "user_email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+        },
+    )
+    assert request.session["google_analytics_events"] == [
+        {"name": "sign_up", "params": {"method": "email"}}
+    ]
+    assert result is user
 
 
-@pytest.mark.django_db(transaction=True)
-class TestSignUpAnalyticsEvent:
-    def test_save_user_records_the_sign_up_event_on_commit(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
-        adapter = AccountAdapter()
-        user = UserFactory.build()
-        mock_form = mocker.Mock()
-        request = _request_with_session()
+@pytest.mark.django_db
+def test_save_user_without_commit_announces_nothing(
+    mock_site_context: object, mocker: MockerFixture
+) -> None:
+    mock_fire = mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
+    adapter = AccountAdapter()
+    user = UserFactory.build()
+    request = _request_with_session()
 
-        with patch(
-            "allauth.account.adapter.DefaultAccountAdapter.save_user",
-            return_value=user,
-        ):
-            adapter.save_user(request, user, mock_form, commit=True)
+    with patch(
+        "allauth.account.adapter.DefaultAccountAdapter.save_user",
+        return_value=user,
+    ):
+        adapter.save_user(request, user, mocker.Mock(), commit=False)
 
-        assert request.session["google_analytics_events"] == [
-            {"name": "sign_up", "params": {"method": "email"}}
-        ]
-
-    def test_save_user_does_not_record_the_event_without_commit(
-        self, mock_site_context: object, mocker: object
-    ) -> None:
-        mocker.patch("freedom_ls.webhooks.events.fire_webhook_event")
-        adapter = AccountAdapter()
-        user = UserFactory.build()
-        mock_form = mocker.Mock()
-        request = _request_with_session()
-
-        with patch(
-            "allauth.account.adapter.DefaultAccountAdapter.save_user",
-            return_value=user,
-        ):
-            adapter.save_user(request, user, mock_form, commit=False)
-
-        assert "google_analytics_events" not in request.session
+    mock_fire.assert_not_called()
+    assert "google_analytics_events" not in request.session

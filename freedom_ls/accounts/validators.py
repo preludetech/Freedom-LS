@@ -61,7 +61,7 @@ def validate_profile_picture(file: UploadedFile) -> Image.Image:
             img = Image.open(io.BytesIO(raw))
             # The decoder's verdict, never the extension or Content-Type.
             if img.format not in ALLOWED_FORMATS:
-                raise ValidationError(WRONG_TYPE)
+                raise ValidationError(WRONG_TYPE, code="wrong_type")
             width, height = img.size
             if width * height > MAX_PIXELS:
                 raise ValidationError(TOO_MANY_PIXELS)
@@ -79,7 +79,7 @@ def validate_profile_picture(file: UploadedFile) -> Image.Image:
             raise ValidationError(TOO_MANY_PIXELS) from err
         except Image.UnidentifiedImageError as err:
             # Pillow has no decoder for it: HEIC and SVG land here.
-            raise ValidationError(WRONG_TYPE) from err
+            raise ValidationError(WRONG_TYPE, code="wrong_type") from err
         except DECODE_FAILURES as err:
-            raise ValidationError(UNREADABLE) from err
+            raise ValidationError(UNREADABLE, code="unreadable") from err
     return img
