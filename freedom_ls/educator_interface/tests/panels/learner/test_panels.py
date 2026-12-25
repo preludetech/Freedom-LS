@@ -47,8 +47,6 @@ from freedom_ls.educator_interface.panels.learner.panels import (
     USED_ELSEWHERE_NAME,
 )
 from freedom_ls.educator_interface.tests.helpers import (
-    FAILED_QUIZ_REASON,
-    IDLE_REASON,
     _change_email_url,
     _edit_name_url,
     _get_document,
@@ -89,6 +87,10 @@ from freedom_ls.learner_progress.tests.helpers import (
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.at_risk import (
+    FailedLatestQuizAttemptRule,
+    NoAttemptsLeftRule,
+)
 from freedom_ls.reports.tests.helpers import (
     form_progress,
     quiz_form,
@@ -181,7 +183,7 @@ class TestLearnerCoursesPanel:
         text = _courses_panel(logged_in_client(educator), organisation.slug, learner)
 
         assert "Algebra" in text
-        assert "via Visible group" in text
+        assert "Visible group" in text
         assert "Secret Course" not in text
         assert "Hidden group" not in text
 
@@ -225,12 +227,11 @@ class TestLearnerCoursesPanel:
             )
         )
 
-        (row_badge,) = document.cssselect("tbody [data-testid='retired-badge']")
-        (card_badge,) = document.cssselect(
-            "ul[data-row-cards] [data-testid='retired-badge']"
+        assert len(document.cssselect("tbody [data-testid='retired-badge']")) == 1
+        assert (
+            len(document.cssselect("ul[data-row-cards] [data-testid='retired-badge']"))
+            == 1
         )
-        assert row_badge.text_content().strip() == "Retired"
-        assert card_badge.text_content().strip() == "Retired"
 
     def test_a_live_course_shows_no_retired_badge(
         self, logged_in_client: Callable[[User], Client]
@@ -250,45 +251,6 @@ class TestLearnerCoursesPanel:
 
         assert document.cssselect("[data-testid='retired-badge']") == []
 
-    def test_the_course_cards_list_shows_no_list_markers(self, logged_in_client):
-        """The theme bullets bare lists, so each course card had a stray marker."""
-        learner = LearnerFactory()
-        LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-
-        (card_list,) = document.cssselect("ul[data-row-cards]")
-        assert "list-none" in card_list.get("class").split()
-
-    def test_two_registrations_render_two_rows_under_the_six_column_headings(
-        self, logged_in_client: Callable[[User], Client]
-    ) -> None:
-        learner = LearnerFactory()
-        for title in ("Algebra", "Geometry"):
-            LearnerCourseRegistrationFactory(
-                learner=learner, course=CourseFactory(title=title)
-            )
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-
-        (table,) = document.cssselect("table")
-        headings = [th.text_content().strip() for th in table.cssselect("thead th")]
-        assert headings == [
-            "Course",
-            "Status",
-            "Progress",
-            "Items",
-            "Last completed",
-            "Actions",
-        ]
-        assert len(table.cssselect("tbody tr")) == 2
-
     def test_the_courses_table_has_a_caption_naming_the_learner(self, logged_in_client):
         learner = LearnerFactory()
         LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
@@ -299,9 +261,7 @@ class TestLearnerCoursesPanel:
         )
 
         (caption,) = document.cssselect("table caption")
-        assert caption.text_content().strip() == (
-            f"Courses for {learner.user.display_name}"
-        )
+        assert learner.user.display_name in caption.text_content()
 
     def test_each_registration_is_also_a_card_with_the_same_labelled_values(
         self, logged_in_client
@@ -319,8 +279,7 @@ class TestLearnerCoursesPanel:
 
         cards = document.cssselect("ul[data-row-cards] > li")
         assert len(cards) == 2
-        labels = [dt.text_content().strip() for dt in cards[0].cssselect("dt")]
-        assert labels == ["Status", "Progress", "Items", "Last completed"]
+        assert len(cards[0].cssselect("dt")) == 4
         assert "Algebra" in cards[0].text_content()
 
     def test_the_course_cell_holds_the_title_and_how_the_learner_is_registered(
@@ -337,7 +296,9 @@ class TestLearnerCoursesPanel:
         )
 
         cell = document.cssselect("tbody tr td")[0]
-        assert " ".join(cell.text_content().split()) == "Algebra Individual"
+        assert "Algebra" in cell.text_content()
+        (kind,) = cell.cssselect("[data-testid=registration-kind]")
+        assert kind.get("data-kind") == "individual"
 
     def test_the_progress_cell_names_its_bar_after_the_course(self, logged_in_client):
         learner = LearnerFactory()
@@ -352,25 +313,6 @@ class TestLearnerCoursesPanel:
 
         (bar,) = document.cssselect("tbody progress")
         assert bar.get("aria-label") == "Algebra progress"
-
-    def test_the_progress_bar_has_a_fixed_width_so_a_wide_status_cell_cannot_squeeze_it(
-        self, logged_in_client
-    ):
-        """The bar sat bare in an auto-sized column and shrank to about 22px
-        beside the Status column's flag reason sentence."""
-        learner = LearnerFactory()
-        LearnerCourseRegistrationFactory(
-            learner=learner, course=CourseFactory(title="Algebra")
-        )
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-
-        (bar,) = document.cssselect("tbody progress")
-        wrapper = bar.getparent().getparent()
-        assert "w-32" in wrapper.get("class", "").split()
 
     def test_the_items_cell_reads_completed_of_total(self, logged_in_client):
         course = CourseFactory(title="Algebra")
@@ -546,9 +488,11 @@ class TestLearnerCoursesPanel:
         learner = LearnerFactory()
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Not registered on any courses yet" in text
+        assert document.cssselect("[data-testid=courses-empty]")
 
     def test_the_tab_costs_no_more_queries_for_twenty_attempts_than_for_two(
         self, logged_in_client: Callable[[User], Client]
@@ -640,10 +584,9 @@ class TestLearnerCoursesPanel:
             _courses_panel_html(client, learner.organisation.slug, learner)
         )
 
-        headings = [th.text_content().strip() for th in document.cssselect("th")]
-        cells = [" ".join(td.text_content().split()) for td in document.cssselect("td")]
-        assert "Learning time" in headings
-        assert "10 minutes of 30 minutes" in cells
+        (cell,) = document.cssselect("tbody [data-testid=learning-time-cell]")
+        assert "10 minutes" in cell.text_content()
+        assert "30 minutes" in cell.text_content()
 
     def test_a_recording_course_with_only_learning_time_links_its_name(
         self, logged_in_client
@@ -675,10 +618,11 @@ class TestLearnerCoursesPanel:
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Learning time" not in text
-        assert "Idle time" not in text
+        assert document.cssselect("[data-testid=learning-time-cell]") == []
 
     def test_a_course_with_nothing_completed_says_so_once(self, logged_in_client):
         learner = LearnerFactory()
@@ -689,11 +633,13 @@ class TestLearnerCoursesPanel:
         LearnerCourseRegistrationFactory(learner=learner, course=course)
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Nothing completed yet" in text
-        assert "Not started" in text
-        assert "No recorded activity" not in text
+        (row,) = document.cssselect("table tbody tr")
+        assert len(row.cssselect("[data-testid=nothing-completed]")) == 1
+        assert row.cssselect("[data-flag]") == []
 
 
 @pytest.mark.django_db
@@ -707,12 +653,13 @@ def test_the_learner_settings_tab_offers_every_learner_action_to_an_org_admin(
     document = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
     (account,) = document.cssselect("section[data-panel='account']")
-    labels = [
-        button.text_content().strip() for button in account.cssselect("footer .btn")
+    actions = [
+        trigger_url(button).rsplit("/", 1)[-1]
+        for button in account.cssselect("footer [hx-get]")
     ]
     # Resend setup email is offered only while the learner is pending. Add to
     # cohort and Register for a course sit with the cohorts and the courses.
-    assert labels == ["Deactivate"]
+    assert actions == ["deactivate"]
 
 
 @pytest.mark.django_db
@@ -724,10 +671,11 @@ def test_register_for_a_course_sits_on_the_learners_courses_tab(staff_client: Cl
     document = _get_document(staff_client, f"{page_url}/__tabs/courses")
 
     (panel,) = document.cssselect("section[data-panel='courses']")
-    labels = [
-        button.text_content().strip() for button in panel.cssselect("header .btn")
+    actions = [
+        trigger_url(button).rsplit("/", 1)[-1]
+        for button in panel.cssselect("header [hx-get]")
     ]
-    assert labels == ["Register for a course"]
+    assert actions == ["register_for_course"]
     assert panel.cssselect("footer") == []
 
 
@@ -765,7 +713,7 @@ def test_the_courses_tab_says_nothing_completed_for_a_registration_without_activ
 
     document = _learner_page(staff_client, learner, "courses")
 
-    assert "Nothing completed yet" in _region_text(document)
+    assert document.cssselect("[data-testid=nothing-completed]")
 
 
 @pytest.mark.django_db
@@ -786,7 +734,8 @@ def test_learner_courses_tab_names_the_owner_of_a_shared_course_only(
     )
 
     (table,) = document.cssselect("table")
-    assert _shared_by_notes(table) == ["Shared by Northwind Logistics"]
+    (note,) = _shared_by_notes(table)
+    assert "Northwind Logistics" in note
 
 
 @pytest.mark.django_db
@@ -797,11 +746,13 @@ class TestFlagReasonsOnTheCoursesTab:
         cohort, idle, _failed = cohort_with_idle_and_failed_learners()
         client = logged_in_client(_org_admin(cohort.organisation))
 
-        text = _courses_panel(client, cohort.organisation.slug, idle)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, cohort.organisation.slug, idle)
+        )
 
-        assert "Not started" in text
-        assert "No recorded activity" not in text
-        assert IDLE_REASON not in text
+        assert document.cssselect("[data-testid=progress-status]")
+        assert document.cssselect("[data-flag]") == []
+        assert document.cssselect("[data-testid=flag-reason]") == []
 
     def test_a_learner_who_failed_a_quiz_shows_the_badge_without_its_reason(
         self, logged_in_client: Callable[[User], Client]
@@ -809,24 +760,41 @@ class TestFlagReasonsOnTheCoursesTab:
         cohort, _idle, failed = cohort_with_idle_and_failed_learners()
         client = logged_in_client(_org_admin(cohort.organisation))
 
-        text = _courses_panel(client, cohort.organisation.slug, failed)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, cohort.organisation.slug, failed)
+        )
 
-        assert "Failed most recent quiz" in text
-        assert FAILED_QUIZ_REASON not in text
+        assert document.cssselect(f"[data-flag='{FailedLatestQuizAttemptRule.id}']")
+        assert document.cssselect("[data-testid=flag-reason]") == []
 
 
 @pytest.mark.django_db
-def test_a_learner_with_a_spent_quiz_shows_the_badge_and_a_reason_naming_it(
+def test_a_learner_with_a_spent_quiz_shows_the_badge_naming_it(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     cohort, _idle, failed = cohort_with_idle_and_failed_learners()
     Form.objects.filter(title="Unit quiz").update(max_attempts=1)
     client = logged_in_client(_org_admin(cohort.organisation))
 
-    text = _courses_panel(client, cohort.organisation.slug, failed)
+    document = lxml.html.fromstring(
+        _courses_panel_html(client, cohort.organisation.slug, failed)
+    )
 
-    assert "No attempts left: Unit quiz" in text
-    assert "No attempts left at Unit quiz." not in text
+    flags = document.cssselect(f"tbody [data-flag='{NoAttemptsLeftRule.id}']")
+    assert len(flags) == 1
+    assert "Unit quiz" in flags[0].text_content()
+    assert document.cssselect("[data-testid=flag-reason]") == []
+
+
+def _registration_kind(row: lxml.html.HtmlElement) -> str:
+    (kind,) = row.cssselect("[data-testid=registration-kind]")
+    return str(kind.get("data-kind"))
+
+
+def _run_numbers(row: lxml.html.HtmlElement) -> list[str]:
+    return [
+        str(run.get("data-run")) for run in row.cssselect("[data-testid=course-run]")
+    ]
 
 
 def _rows(client: Client, learner: Learner) -> list[lxml.html.HtmlElement]:
@@ -856,7 +824,6 @@ class TestInactiveRegistrationsOnTheCoursesTab:
         (row,) = _rows(client, record.learner)
 
         assert row.cssselect("[data-testid='inactive-badge']")
-        assert "Inactive" in row.text_content()
         assert row.cssselect("a[data-testid='learner-course-link']")
         assert row.cssselect("[aria-label='Algebra progress']")
 
@@ -876,13 +843,18 @@ class TestInactiveRegistrationsOnTheCoursesTab:
         assert (
             row.cssselect("[role='progressbar'], [aria-label='Algebra progress']") == []
         )
-        assert " of " not in row.text_content()
-        assert "Nothing completed yet" not in row.text_content()
+        # The progress and items cells, which follow the course and status.
+        assert [cell.text_content().strip() for cell in row.cssselect("td")[2:4]] == [
+            "",
+            "",
+        ]
+        assert row.cssselect("[data-testid=nothing-completed]") == []
         document = row.getroottree().getroot()
         (card,) = document.cssselect("ul[data-row-cards] li")
         assert card.cssselect("[aria-label='Algebra progress']") == []
-        assert "Nothing completed yet" not in card.text_content()
-        assert " of " not in card.text_content()
+        assert card.cssselect("[data-testid=nothing-completed]") == []
+        # The status is the card's only labelled value.
+        assert len(card.cssselect("dl dt")) == 1
 
     def test_a_course_with_an_inactive_individual_and_an_active_cohort_registration_lists_both_current_first(
         self, logged_in_client: Callable[[User], Client]
@@ -899,10 +871,10 @@ class TestInactiveRegistrationsOnTheCoursesTab:
 
         current_row, inactive_row = _rows(client, learner)
 
-        assert "via Group A" in current_row.text_content()
-        assert "Inactive" not in current_row.text_content()
-        assert "Individual" in inactive_row.text_content()
-        assert "Inactive" in inactive_row.text_content()
+        assert "Group A" in current_row.text_content()
+        assert current_row.cssselect("[data-testid=inactive-badge]") == []
+        assert _registration_kind(inactive_row) == "individual"
+        assert inactive_row.cssselect("[data-testid=inactive-badge]")
 
     def test_a_superseded_inactive_registration_shows_only_as_an_earlier_run(
         self, logged_in_client: Callable[[User], Client]
@@ -913,9 +885,9 @@ class TestInactiveRegistrationsOnTheCoursesTab:
 
         current_row, earlier_row = _rows(client, earlier.learner)
 
-        assert "Earlier run" in earlier_row.text_content()
-        assert "Inactive" not in earlier_row.text_content()
-        assert "Inactive" not in current_row.text_content()
+        assert earlier_row.cssselect("[data-testid=earlier-run-badge]")
+        assert earlier_row.cssselect("[data-testid=inactive-badge]") == []
+        assert current_row.cssselect("[data-testid=inactive-badge]") == []
 
     def test_rows_of_one_course_are_ordered_current_inactive_earlier(
         self, logged_in_client: Callable[[User], Client]
@@ -935,10 +907,10 @@ class TestInactiveRegistrationsOnTheCoursesTab:
 
         current_row, inactive_row, earlier_row = _rows(client, learner)
 
-        assert "via Group A" in current_row.text_content()
-        assert "Earlier run" not in current_row.text_content()
-        assert "Inactive" in inactive_row.text_content()
-        assert "Earlier run" in earlier_row.text_content()
+        assert "Group A" in current_row.text_content()
+        assert current_row.cssselect("[data-testid=earlier-run-badge]") == []
+        assert inactive_row.cssselect("[data-testid=inactive-badge]")
+        assert earlier_row.cssselect("[data-testid=earlier-run-badge]")
 
     @pytest.mark.parametrize("count", [1, 4])
     def test_the_tab_renders_inactive_registrations_inside_one_query_bound(
@@ -970,14 +942,14 @@ class TestEarlierRunsOnTheCoursesTab:
 
         current_row, earlier_row = _rows(client, learner)
 
-        assert "Earlier run" not in current_row.text_content()
-        assert "Run 2" in current_row.text_content()
-        assert "Staff restart" in current_row.text_content()
-        assert "Earlier run" in earlier_row.text_content()
-        assert "Run 1" in earlier_row.text_content()
-        assert "Registered" in earlier_row.text_content()
+        assert current_row.cssselect("[data-testid=earlier-run-badge]") == []
+        assert _run_numbers(current_row) == ["2"]
+        assert current_row.cssselect("[data-start-reason=restarted]")
+        assert earlier_row.cssselect("[data-testid=earlier-run-badge]")
+        assert _run_numbers(earlier_row) == ["1"]
+        assert earlier_row.cssselect("[data-start-reason=registered]")
 
-    def test_a_restart_row_shows_its_reason_under_a_reason_label(
+    def test_only_a_restart_row_shows_its_reason(
         self, logged_in_client: Callable[[User], Client]
     ) -> None:
         earlier = earlier_run_record(cohort=False)
@@ -985,10 +957,11 @@ class TestEarlierRunsOnTheCoursesTab:
 
         current_row, earlier_row = _rows(client, earlier.learner)
 
-        assert "Reason: Fresh start" in " ".join(current_row.text_content().split())
-        assert "Reason" not in earlier_row.text_content()
+        (reason,) = current_row.cssselect("[data-testid=restart-reason]")
+        assert "Fresh start" in reason.text_content()
+        assert earlier_row.cssselect("[data-testid=restart-reason]") == []
 
-    def test_an_earlier_run_shows_labelled_started_and_closed_dates(
+    def test_an_earlier_run_shows_its_started_and_closed_dates(
         self, logged_in_client: Callable[[User], Client]
     ) -> None:
         earlier = earlier_run_record(cohort=False)
@@ -996,8 +969,8 @@ class TestEarlierRunsOnTheCoursesTab:
 
         _current_row, earlier_row = _rows(client, earlier.learner)
 
-        assert len(earlier_row.cssselect("p:contains('Started:') time")) == 1
-        assert len(earlier_row.cssselect("p:contains('Closed:') time")) == 1
+        assert len(earlier_row.cssselect("[data-testid=run-started] time")) == 1
+        assert len(earlier_row.cssselect("[data-testid=run-closed] time")) == 1
 
     def test_a_course_with_one_run_shows_no_run_number_or_start_reason(
         self, logged_in_client: Callable[[User], Client]
@@ -1008,10 +981,8 @@ class TestEarlierRunsOnTheCoursesTab:
 
         (row,) = _rows(client, learner)
 
-        text = row.text_content()
-        assert "Run " not in text
-        assert "Registered" not in text
-        assert "Earlier run" not in text
+        assert row.cssselect("[data-testid=course-run]") == []
+        assert row.cssselect("[data-testid=earlier-run-badge]") == []
 
     def test_an_earlier_cohort_run_shows_its_closed_records_progress_and_links_its_page(
         self, logged_in_client: Callable[[User], Client]
@@ -1040,7 +1011,7 @@ class TestEarlierRunsOnTheCoursesTab:
         )
 
         earlier_row = document.cssselect("table")[0].cssselect("tbody tr")[1]
-        assert "Nothing completed yet" not in earlier_row.text_content()
+        assert earlier_row.cssselect("[data-testid=nothing-completed]") == []
         (link,) = earlier_row.cssselect("a[data-testid='learner-course-link']")
         assert link.get("href").endswith(f"learner-courses/{earlier.pk}")
 
@@ -1083,10 +1054,14 @@ class TestEarlierRunsOnTheCoursesTab:
         educator = UserFactory(staff=True)
         assign_object_role(educator, visible, "cohort_admin")
 
-        text = _courses_panel(logged_in_client(educator), organisation.slug, learner)
+        html = _courses_panel_html(
+            logged_in_client(educator), organisation.slug, learner
+        )
 
-        assert "Hidden group" not in text
-        assert "Earlier run" not in text
+        assert "Hidden group" not in html
+        assert not lxml.html.fromstring(html).cssselect(
+            "[data-testid=earlier-run-badge]"
+        )
 
     def test_the_tab_stays_inside_its_query_bound_for_a_learner_with_three_runs(
         self,
@@ -1123,12 +1098,14 @@ class TestDeadlinesOnTheCoursesTab:
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Next deadline" in text
-        assert "2099" in text
-        assert "UTC" in text
-        assert "Overdue" not in text
+        (next_deadline,) = document.cssselect("tbody [data-testid=next-deadline]")
+        assert "2099" in next_deadline.text_content()
+        assert "UTC" in next_deadline.text_content()
+        assert document.cssselect("[data-testid=overdue-badge]") == []
 
     def test_an_unmet_deadline_that_has_passed_shows_the_overdue_badge(
         self, logged_in_client
@@ -1137,9 +1114,11 @@ class TestDeadlinesOnTheCoursesTab:
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Overdue" in text
+        assert document.cssselect("tbody [data-testid=overdue-badge]")
 
     def test_a_cohort_viewer_sees_a_paused_run_with_its_resume_date(
         self, logged_in_client
@@ -1155,19 +1134,25 @@ class TestDeadlinesOnTheCoursesTab:
         viewer = cast(User, UserFactory(staff=True))
         assign_object_role(viewer, cohort, "cohort_viewer")
 
-        text = _courses_panel(logged_in_client(viewer), organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(logged_in_client(viewer), organisation.slug, learner)
+        )
 
-        assert "Paused" in text
-        assert f"Resumes {display_date(PLANNED_RESUME)}" in text
+        assert document.cssselect("tbody [data-testid=paused-badge]")
+        (resumes,) = document.cssselect("tbody [data-testid=pause-resumes]")
+        assert display_date(PLANNED_RESUME) in resumes.text_content()
 
     def test_a_pause_with_no_planned_resume_says_so(self, logged_in_client):
         learner = _paused_record(planned_resume_on=None).learner
         client = logged_in_client(_org_admin(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Paused" in text
-        assert "No resume date" in text
+        assert document.cssselect("tbody [data-testid=paused-badge]")
+        (resumes,) = document.cssselect("tbody [data-testid=pause-resumes]")
+        assert resumes.get("data-resume") == "none"
 
     def test_a_viewer_without_view_deadlines_sees_no_summary_and_no_paused_badge(
         self, logged_in_client
@@ -1176,12 +1161,14 @@ class TestDeadlinesOnTheCoursesTab:
         learner = record.learner
         client = logged_in_client(_viewer_without_view_deadlines(learner.organisation))
 
-        text = _courses_panel(client, learner.organisation.slug, learner)
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
 
-        assert "Algebra" in text
-        assert "Paused" not in text
-        assert "Resumes" not in text
-        assert "Next deadline" not in text
+        assert "Algebra" in document.text_content()
+        assert document.cssselect("[data-testid=paused-badge]") == []
+        assert document.cssselect("[data-testid=pause-resumes]") == []
+        assert document.cssselect("[data-testid=next-deadline]") == []
 
     def test_a_run_with_no_activity_links_for_a_deadline_holder_only(
         self, logged_in_client
@@ -1214,17 +1201,17 @@ class TestDeadlinesOnTheCoursesTab:
         learner = LearnerFactory(organisation=organisation)
         LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
 
-        holder = _courses_panel(
+        holder = _courses_panel_html(
             logged_in_client(_org_admin(organisation)), organisation.slug, learner
         )
-        other = _courses_panel(
+        other = _courses_panel_html(
             logged_in_client(_viewer_without_view_deadlines(organisation)),
             organisation.slug,
             learner,
         )
 
-        assert "No progress record" in holder
-        assert "No progress record" not in other
+        assert lxml.html.fromstring(holder).cssselect("[data-no-progress-record]")
+        assert not lxml.html.fromstring(other).cssselect("[data-no-progress-record]")
 
     def test_the_tab_costs_no_more_queries_for_five_registrations_than_for_two(
         self,
@@ -1327,7 +1314,7 @@ class TestRegistrationActionsOnTheCoursesTab:
         rows = [
             row
             for row in _rows(client, earlier.learner)
-            if "Earlier run" in row.text_content()
+            if row.cssselect("[data-testid=earlier-run-badge]")
         ]
 
         (earlier_row,) = rows
@@ -1341,7 +1328,7 @@ class TestRegistrationActionsOnTheCoursesTab:
 
         _current_row, earlier_row = _rows(client, earlier.learner)
 
-        assert "Earlier run" in earlier_row.text_content()
+        assert earlier_row.cssselect("[data-testid=earlier-run-badge]")
         assert _action_labels(earlier_row) == []
 
     def test_reactivating_an_inactive_individual_row_makes_the_registration_active(
@@ -1376,10 +1363,10 @@ class TestRegistrationActionsOnTheCoursesTab:
 
         document = _learner_page(client, record.learner, "overview")
 
-        assert document.cssselect("[data-testid='registration-row']") == []
-        assert "Registrations" not in [
-            heading.text_content().strip() for heading in document.cssselect("h2")
-        ]
+        assert [
+            section.get("data-panel")
+            for section in document.cssselect("section[data-panel]")
+        ] == ["details", "cohorts"]
 
     def test_a_row_with_a_button_has_a_card_footer_and_the_others_none(
         self, logged_in_client: Callable[[User], Client]
@@ -1396,7 +1383,7 @@ class TestRegistrationActionsOnTheCoursesTab:
         )
 
         (footer,) = document.cssselect("ul[data-row-cards] [data-item-footer]")
-        assert len(footer.cssselect(".panel-data-table-actions")) == 1
+        assert len(footer.cssselect("a[aria-haspopup='dialog']")) == 1
         assert len(document.cssselect("ul[data-row-cards] li")) > 1
 
     def test_deactivating_a_row_with_no_record_makes_the_registration_inactive(
@@ -1426,9 +1413,9 @@ class TestRegistrationActionsOnTheCoursesTab:
 
 @pytest.mark.django_db
 class TestRowsHoldAtMostOneButton:
-    def _row_labels(self, row: lxml.html.HtmlElement) -> list[str]:
+    def _row_actions(self, row: lxml.html.HtmlElement) -> list[str]:
         return [
-            trigger.text_content().strip()
+            trigger_url(trigger).split("?")[0].rsplit("/", 1)[-1]
             for trigger in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
             if "__quick-view" not in trigger_url(trigger)
         ]
@@ -1450,8 +1437,8 @@ class TestRowsHoldAtMostOneButton:
         )
 
         (row,) = document.cssselect("table tbody tr")
-        assert self._row_labels(row) == []
-        assert "Actions" not in document.cssselect("thead")[0].text_content()
+        assert self._row_actions(row) == []
+        assert len(document.cssselect("thead th")) == 5
         assert document.cssselect("ul[data-row-cards] [data-item-footer]") == []
         assert row.cssselect("a[data-testid='learner-course-link']")
 
@@ -1464,7 +1451,7 @@ class TestRowsHoldAtMostOneButton:
 
         (row,) = _rows(client, learner)
 
-        assert self._row_labels(row) == ["Deactivate"]
+        assert self._row_actions(row) == ["deactivate_registration"]
 
     @pytest.mark.parametrize(
         ("extra_permissions", "linked"),

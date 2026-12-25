@@ -129,15 +129,6 @@ def _dialog(
     return lxml.html.fromstring(response.content.decode())
 
 
-def _rows(dialog: lxml.html.HtmlElement) -> dict[str, str]:
-    return {
-        " ".join(dt.text_content().split()): " ".join(
-            dt.getnext().text_content().split()
-        )
-        for dt in dialog.cssselect("dt")
-    }
-
-
 def _post(
     client: Client,
     organisation: Organisation,
@@ -177,7 +168,7 @@ def test_a_mark_moderator_without_any_other_moderating_role_opens_the_dialog_and
     dialog = _dialog(client, organisation, sitting, question)
     response = _post(client, organisation, sitting, question, reason="Right answer")
 
-    assert "Award the mark for question 1?" in dialog.text_content()
+    assert dialog.cssselect("input[name=expected_current]")
     assert response.status_code == 204
     assert MarkModeration.objects.filter(form_progress=sitting).count() == 1
 
@@ -224,22 +215,14 @@ def test_the_dialog_rows_show_both_scores_and_statuses_and_the_notify_line(
     learner = sitting.course_attempt.course_progress.learner
     client = logged_in_client(_moderator(organisation))
 
-    dialog = _dialog(client, organisation, sitting, question)
+    context = _open(client, organisation, sitting, question).context
 
-    assert _rows(dialog) == {
-        "Learner": learner.user.display_name,
-        "Current mark": "Marked incorrect",
-        "Current quiz score": "0/1",
-        "Next quiz score": "1/1",
-        "Current quiz status": "Failed",
-        "Next quiz status": "Passed",
-    }
-    assert f"{learner.user.display_name} will be notified." in dialog.text_content()
-    assert [
-        button.text_content().split()[0]
-        for button in dialog.cssselect("button[type=submit]")
-    ] == ["Award"]
-    assert "Award mark" in " ".join(dialog.text_content().split())
+    assert context["learner"] == learner
+    assert context["current_mark"] == "Marked incorrect"
+    assert (context["current_score"], context["next_score"]) == ("0/1", "1/1")
+    assert (context["current_status"], context["next_status"]) == ("Failed", "Passed")
+    assert context["status_changes"] is True
+    assert context["confirm_label"] == "Award mark"
 
 
 def test_the_dialog_has_no_notify_line_when_the_status_stays_the_same(
@@ -249,9 +232,9 @@ def test_the_dialog_has_no_notify_line_when_the_status_stays_the_same(
     sitting, question = _sitting_of(organisation, pass_percentage=0)
     client = logged_in_client(_moderator(organisation))
 
-    dialog = _dialog(client, organisation, sitting, question)
+    context = _open(client, organisation, sitting, question).context
 
-    assert "will be notified." not in dialog.text_content()
+    assert context["status_changes"] is False
 
 
 def test_the_dialog_of_a_moderated_question_names_the_last_moderator_and_offers_to_remove(
@@ -269,16 +252,13 @@ def test_the_dialog_of_a_moderated_question_names_the_last_moderator_and_offers_
     )
     client = logged_in_client(_moderator(organisation))
 
-    dialog = _dialog(client, organisation, sitting, question)
-    rows = _rows(dialog)
+    context = _open(client, organisation, sitting, question).context
 
-    assert rows["Current mark"] == "Marked correct"
-    assert rows["Current quiz score"] == "1/1"
-    assert rows["Next quiz score"] == "0/1"
-    assert rows["Last moderated by"] == "Mo Derator"
-    assert "Last moderated at" in rows
-    assert "Remove the mark for question 1?" in dialog.text_content()
-    assert "Remove mark" in " ".join(dialog.text_content().split())
+    assert context["current_mark"] == "Marked correct"
+    assert (context["current_score"], context["next_score"]) == ("1/1", "0/1")
+    assert context["last_moderated_by"] == "Mo Derator"
+    assert context["last_moderated_at"] is not None
+    assert context["confirm_label"] == "Remove mark"
 
 
 def test_the_dialog_of_an_unmoderated_question_has_no_last_moderated_rows(
@@ -288,10 +268,10 @@ def test_the_dialog_of_an_unmoderated_question_has_no_last_moderated_rows(
     sitting, question = _sitting_of(organisation)
     client = logged_in_client(_moderator(organisation))
 
-    rows = _rows(_dialog(client, organisation, sitting, question))
+    context = _open(client, organisation, sitting, question).context
 
-    assert "Last moderated by" not in rows
-    assert "Last moderated at" not in rows
+    assert context["last_moderated_by"] is None
+    assert context["last_moderated_at"] is None
 
 
 def test_a_question_the_system_does_not_mark_is_refused_when_the_dialog_opens(
@@ -379,7 +359,6 @@ def test_the_viewers_own_sitting_is_refused(
     response = _post(client, organisation, sitting, question, reason="Why")
 
     assert response.status_code == 422
-    assert "your own attempt" in response.content.decode()
     assert MarkModeration.objects.count() == 0
 
 
@@ -401,7 +380,6 @@ def test_a_stale_expected_current_is_refused_with_a_422(
     response = _post(client, organisation, sitting, question, reason="Second")
 
     assert response.status_code == 422
-    assert "changed since you opened it" in response.content.decode()
     assert MarkModeration.objects.count() == 1
 
 

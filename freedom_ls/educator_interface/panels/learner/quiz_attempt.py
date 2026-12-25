@@ -346,37 +346,65 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         sitting = cast(FormProgress, self.instance)
         pass_percentage = sitting.form.quiz_pass_percentage
         rows = [
-            self._time_row("Started", sitting.start_time),
-            self._time_row("Completed", sitting.completed_time),
-            self.detail_row(
-                "Completion reason", sitting.get_completion_reason_display()
-            ),
+            {"name": "started", **self._time_row("Started", sitting.start_time)},
+            {
+                "name": "completed",
+                **self._time_row("Completed", sitting.completed_time),
+            },
+            {
+                "name": "completion_reason",
+                **self.detail_row(
+                    "Completion reason", sitting.get_completion_reason_display()
+                ),
+            },
         ]
         if sitting.disturbance_kind:
             rows.append(
-                self.detail_row("Triggered by", sitting.get_disturbance_kind_display())
+                {
+                    "name": "triggered_by",
+                    **self.detail_row(
+                        "Triggered by", sitting.get_disturbance_kind_display()
+                    ),
+                }
             )
-            rows.append(self._time_row("Disturbed at", sitting.disturbed_at))
+            rows.append(
+                {
+                    "name": "disturbed_at",
+                    **self._time_row("Disturbed at", sitting.disturbed_at),
+                }
+            )
         # The limit recorded on the sitting, not the quiz's current one.
         if sitting.time_limit_minutes is not None:
             rows.append(
-                self.detail_row(
-                    "Time limit", format_quiz_time_limit(sitting.time_limit_minutes)
-                )
+                {
+                    "name": "time_limit",
+                    **self.detail_row(
+                        "Time limit",
+                        format_quiz_time_limit(sitting.time_limit_minutes),
+                    ),
+                }
             )
         rows.append(
-            self.detail_row(
-                "Pass mark (current setting)",
-                "No pass mark" if pass_percentage is None else f"{pass_percentage}%",
-            )
+            {
+                "name": "pass_mark",
+                **self.detail_row(
+                    "Pass mark (current setting)",
+                    "No pass mark"
+                    if pass_percentage is None
+                    else f"{pass_percentage}%",
+                ),
+            }
         )
         result = quiz_attempt_result(sitting)
         if result.moderated:
             rows.append(
-                self.detail_row(
-                    "System result",
-                    verdict_text(result.system_passed, pass_percentage),
-                )
+                {
+                    "name": "system_result",
+                    **self.detail_row(
+                        "System result",
+                        verdict_text(result.system_passed, pass_percentage),
+                    ),
+                }
             )
         rows.extend(self._attempt_status_rows(sitting))
         return rows
@@ -388,11 +416,21 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         if decision is None:
             return []
         lines = attempt_status_lines(decision, decision.used)
-        rows = [
-            self.detail_row("Attempts (current standing)", attempt_status_text(lines))
+        rows: list[dict[str, object]] = [
+            {
+                "name": "attempts_standing",
+                **self.detail_row(
+                    "Attempts (current standing)", attempt_status_text(lines)
+                ),
+            }
         ]
         if lines.opens_at is not None:
-            rows.append(self._time_row("Next attempt opens", lines.opens_at))
+            rows.append(
+                {
+                    "name": "next_attempt_opens",
+                    **self._time_row("Next attempt opens", lines.opens_at),
+                }
+            )
         return rows
 
 
@@ -535,6 +573,8 @@ class QuestionVersionLine:
     badge: StatusBadge
     saved_at: datetime | None
     source_commit: str
+    number: int | None
+    retired: bool
 
 
 def _question_version_line(
@@ -543,8 +583,14 @@ def _question_version_line(
     badge = question_version_badge(question, latest_number)
     version = question.pinned_version
     if version is None:
-        return QuestionVersionLine(badge, None, "")
-    return QuestionVersionLine(badge, version.saved_at, version.source_commit)
+        return QuestionVersionLine(badge, None, "", None, question.is_retired)
+    return QuestionVersionLine(
+        badge,
+        version.saved_at,
+        version.source_commit,
+        version.number,
+        question.is_retired,
+    )
 
 
 def quiz_attempt_paper_context(
@@ -738,6 +784,7 @@ def _history_rows(history: Sequence[MarkModeration]) -> list[dict[str, object]]:
         {
             "status": "Current" if index == 0 else "Superseded",
             "outcome": "Marked correct" if moderation.awarded else "Marked incorrect",
+            "awarded": moderation.awarded,
             "set_back": moderation.awarded == moderation.system_mark,
             "moderator_label": moderation.moderator_label,
             "reason": moderation.reason,

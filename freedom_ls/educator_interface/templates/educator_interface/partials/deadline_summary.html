@@ -10,13 +10,13 @@ overdue badge and the next deadline with its zone.
 {% if deadline_summary.pause or deadline_summary.is_overdue or deadline_summary.next_due_at %}
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted" data-testid="deadline-summary">
         {% if deadline_summary.pause %}
-            {% if show_paused_badge %}{% paused_badge as paused_status %}<c-panel-status-badge :badge="paused_status" />{% endif %}
-            <span>{% if deadline_summary.pause.planned_resume_on %}Resumes {{ deadline_summary.pause.planned_resume_on|display_date }}{% else %}No resume date{% endif %}</span>
+            {% if show_paused_badge %}{% paused_badge as paused_status %}<c-panel-status-badge :badge="paused_status" data-testid="paused-badge" />{% endif %}
+            <span data-testid="pause-resumes" data-resume="{% if deadline_summary.pause.planned_resume_on %}dated{% else %}none{% endif %}">{% if deadline_summary.pause.planned_resume_on %}Resumes {{ deadline_summary.pause.planned_resume_on|display_date }}{% else %}No resume date{% endif %}</span>
         {% else %}
-            {% if deadline_summary.is_overdue %}<c-panel-status-badge label="Overdue" tone="error" />{% endif %}
-            {% if deadline_summary.next_due_at %}<span>Next deadline {{ deadline_summary.next_due_at|zoned_text }}</span>{% endif %}
+            {% if deadline_summary.is_overdue %}<c-panel-status-badge label="Overdue" tone="error" data-testid="overdue-badge" />{% endif %}
+            {% if deadline_summary.next_due_at %}<span data-testid="next-deadline">Next deadline {{ deadline_summary.next_due_at|zoned_text }}</span>{% endif %}
         {% endif %}
     </div>
 {% elif not deadline_summary and can_view_deadlines and not detail.course_progress_id %}
-    <p class="text-sm text-muted" data-testid="deadline-summary">No progress record</p>
+    <p class="text-sm text-muted" data-testid="deadline-summary" data-no-progress-record>No progress record</p>
 {% endif %}

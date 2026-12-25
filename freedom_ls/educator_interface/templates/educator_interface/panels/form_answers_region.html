@@ -23,7 +23,7 @@ reached reads "Not asked".
                             {% if row.answer %}
                                 {% include "form_engine/answers/question.html" with question=row.question download_url=download_urls|get_dict_item:row.question.id %}
                             {% else %}
-                                <div class="flex flex-col gap-3" data-testid="unanswered-question">
+                                <div class="flex flex-col gap-3" data-testid="unanswered-question" data-asked="{% if row.is_asked %}true{% else %}false{% endif %}">
                                     <div class="flex gap-1 font-semibold text-on-surface">
                                         <span class="flex-none">{{ question_positions|get_dict_item:row.question.id }}.</span>
                                         <div class="min-w-0 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0"

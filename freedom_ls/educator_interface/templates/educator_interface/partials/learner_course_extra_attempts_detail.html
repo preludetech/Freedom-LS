@@ -8,6 +8,6 @@ Required context: object (ExtraAttemptsRow).
     <div class="space-y-0.5">
         <p>{{ object.count }} by {{ object.actor_label }} <span class="text-muted"><c-datetime :value="object.created_at" /></span></p>
         <p class="break-words">{{ object.reason }}</p>
-        {% if object.start_now %}<p class="text-muted">Let them start now</p>{% endif %}
+        {% if object.start_now %}<p class="text-muted" data-testid="waived-wait">Let them start now</p>{% endif %}
     </div>
 {% endif %}

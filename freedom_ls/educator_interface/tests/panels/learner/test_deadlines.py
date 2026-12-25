@@ -37,7 +37,14 @@ from freedom_ls.deadlines.resolver import (
     DeadlineSource,
     ResolvedDeadline,
 )
-from freedom_ls.educator_interface.panels.learner.deadlines import deadline_rows
+from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    NO_DEADLINE_TEXT,
+    SOURCE_LABELS,
+)
+from freedom_ls.educator_interface.panels.learner.deadlines import (
+    LearnerCourseDeadlinesTable,
+    deadline_rows,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
@@ -157,7 +164,7 @@ def test_a_content_default_shows_the_course_default_source(
 
     (row,) = _panel_rows(document)
     assert row[0] == "Lift"
-    assert row[2] == "Course default"
+    assert row[2] == SOURCE_LABELS[DeadlineSource.CONTENT]
     assert row[1] == "20 Mar 2026, 23:59 UTC"
 
 
@@ -190,7 +197,7 @@ def test_a_cohort_override_shows_the_cohort_source(
     document = _get_document(client, _url(organisation, record))
 
     (row,) = _panel_rows(document)
-    assert row[2] == "Cohort"
+    assert row[2] == SOURCE_LABELS[DeadlineSource.COHORT_REGISTRATION]
 
 
 def test_a_learner_override_shows_the_this_learner_source(
@@ -212,7 +219,7 @@ def test_a_learner_override_shows_the_this_learner_source(
     document = _get_document(client, _url(organisation, record))
 
     (row,) = _panel_rows(document)
-    assert row[2] == "This learner"
+    assert row[2] == SOURCE_LABELS[DeadlineSource.LEARNER]
 
 
 def test_an_override_to_no_deadline_still_gets_a_row(
@@ -233,7 +240,11 @@ def test_an_override_to_no_deadline_still_gets_a_row(
     document = _get_document(client, _url(organisation, record))
 
     (row,) = _panel_rows(document)
-    assert row[:3] == ["Thrust", "No deadline", "This learner"]
+    assert row[:3] == [
+        "Thrust",
+        NO_DEADLINE_TEXT,
+        SOURCE_LABELS[DeadlineSource.LEARNER],
+    ]
 
 
 def test_an_item_with_no_deadline_gets_no_row(
@@ -247,7 +258,7 @@ def test_an_item_with_no_deadline_gets_no_row(
 
     document = _get_document(client, _url(organisation, record))
 
-    assert _panel_rows(document) == [["No deadlines."]]
+    assert _panel_rows(document) == [[LearnerCourseDeadlinesTable.empty_message]]
 
 
 def test_the_time_limit_follows_the_items(
@@ -295,8 +306,9 @@ def test_a_past_incomplete_item_is_overdue_and_a_completed_one_is_not(
     with time_machine.travel(NOW, tick=False):
         document = _get_document(client, _url(organisation, record))
 
-    statuses = {row[0]: row[4] for row in _panel_rows(document)}
-    assert statuses == {"Late": "Overdue", "Done": "", "Future": ""}
+    # The status cell is empty unless the item is overdue.
+    flagged = {row[0]: bool(row[4]) for row in _panel_rows(document)}
+    assert flagged == {"Late": True, "Done": False, "Future": False}
 
 
 def test_a_shifted_deadline_names_the_shift_in_days() -> None:
@@ -316,7 +328,7 @@ def test_a_shifted_deadline_names_the_shift_in_days() -> None:
         deadlines, {item_id: "Lift"}, set(), NOW, course_complete=False
     )
 
-    assert row.shift_text == "moved by 3 days"
+    assert "3 days" in row.shift_text
 
 
 def test_a_passed_time_limit_is_not_overdue_once_the_course_is_complete() -> None:
@@ -395,13 +407,22 @@ def _pause_line(document: lxml.html.HtmlElement) -> str:
     return " ".join(line.text_content().split())
 
 
-def _policy(document: lxml.html.HtmlElement) -> dict[str, str]:
-    return {
-        " ".join(dt.text_content().split()): " ".join(
-            dt.getnext().text_content().split()
-        )
-        for dt in document.cssselect("[data-testid=pause-policy] dt")
-    }
+def _is_paused(document: lxml.html.HtmlElement) -> bool:
+    (line,) = document.cssselect("[data-testid=pause-line]")
+    return bool(line.get("data-paused") == "true")
+
+
+def _policy_values(
+    logged_in_client: Callable[[User], Client],
+    organisation: Organisation,
+    record: CourseProgress,
+) -> list[str]:
+    """The pause policy panel's values: may pause, pauses allowed, longest
+    pause and pauses used."""
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+    response = client.get(_url(organisation, record))
+    assert response.status_code == 200
+    return [row.value for row in response.context["policy_rows"]]
 
 
 def _pause_notes(document: lxml.html.HtmlElement) -> list[str | None]:
@@ -431,7 +452,7 @@ def test_a_paused_course_shows_since_the_start_with_the_zone(
 
     document = _paused_page(logged_in_client, started_at=started, reason="")
 
-    assert "Paused since 9 Mar 2026, 08:30 UTC" in _pause_line(document)
+    assert "9 Mar 2026, 08:30 UTC" in _pause_line(document)
 
 
 def test_the_pause_start_shows_in_the_site_zone_not_utc(
@@ -444,7 +465,7 @@ def test_the_pause_start_shows_in_the_site_zone_not_utc(
 
     document = _paused_page(logged_in_client, started_at=started, reason="")
 
-    assert "Paused since 9 Mar 2026, 10:30 SAST" in _pause_line(document)
+    assert "9 Mar 2026, 10:30 SAST" in _pause_line(document)
 
 
 def test_a_planned_resume_shows_its_date_with_no_time(
@@ -455,8 +476,8 @@ def test_a_planned_resume_shows_its_date_with_no_time(
     )
 
     line = _pause_line(document)
-    assert "Resumes 20 Mar 2099" in line
-    assert "Resumes 20 Mar 2099," not in line
+    assert "20 Mar 2099" in line
+    assert "20 Mar 2099," not in line
 
 
 def test_a_pause_with_no_recorded_actor_reads_system(
@@ -464,7 +485,7 @@ def test_a_pause_with_no_recorded_actor_reads_system(
 ) -> None:
     document = _paused_page(logged_in_client, started_by=None)
 
-    assert "Paused by System" in _pause_line(document)
+    assert "System" in _pause_line(document)
 
 
 def test_a_pause_names_the_educator_who_made_it(
@@ -474,7 +495,7 @@ def test_a_pause_names_the_educator_who_made_it(
 
     document = _paused_page(logged_in_client, started_by=educator)
 
-    assert "Paused by Grace Hopper" in _pause_line(document)
+    assert "Grace Hopper" in _pause_line(document)
 
 
 def test_the_pause_reason_shows_to_a_holder_of_change_deadlines(
@@ -482,7 +503,7 @@ def test_the_pause_reason_shows_to_a_holder_of_change_deadlines(
 ) -> None:
     document = _paused_page(logged_in_client, reason="Surgery")
 
-    assert "Reason: Surgery" in _pause_line(document)
+    assert "Surgery" in _pause_line(document)
 
 
 def test_the_pause_reason_is_hidden_from_a_viewer_without_change_deadlines(
@@ -497,7 +518,7 @@ def test_the_pause_reason_is_hidden_from_a_viewer_without_change_deadlines(
     document = _get_document(client, _url(organisation, record))
 
     assert "Surgery" not in document.text_content()
-    assert "Paused since" in _pause_line(document)
+    assert _is_paused(document)
     assert _pause_notes(document) == ["pause-note-staff"]
 
 
@@ -527,7 +548,7 @@ def test_a_course_that_is_not_paused_says_so(
 
     document = _get_document(client, _url(organisation, record))
 
-    assert _pause_line(document) == "This course is not paused."
+    assert not _is_paused(document)
 
 
 def test_the_policy_shows_the_limits_and_the_pauses_used(
@@ -543,14 +564,15 @@ def test_the_policy_shows_the_limits_and_the_pauses_used(
     )
     client = _client_with_role(logged_in_client, "organisation_admin", organisation)
 
-    document = _get_document(client, _url(organisation, record))
+    response = client.get(_url(organisation, record))
 
-    assert _policy(document) == {
-        "Learners may pause": "Yes",
-        "Pauses allowed": "3",
-        "Longest pause": "14 days",
-        "Pauses used": "1",
-    }
+    assert [row.value for row in response.context["policy_rows"]] == [
+        "Yes",
+        "3",
+        "14 days",
+        "1",
+    ]
+    document = lxml.html.fromstring(response.content.decode())
     assert _pause_notes(document) == ["pause-note-you"]
 
 
@@ -560,11 +582,9 @@ def test_learners_may_not_pause_when_the_pause_count_has_no_limit(
     SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=0)
     organisation = OrganisationFactory()
     record = _record(_learner(organisation), CourseFactory())
-    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+    may_pause, *_ = _policy_values(logged_in_client, organisation, record)
 
-    document = _get_document(client, _url(organisation, record))
-
-    assert _policy(document)["Learners may pause"] == "No"
+    assert may_pause == "No"
 
 
 def test_pauses_used_counts_staff_pauses_when_learners_may_not_pause(
@@ -580,11 +600,9 @@ def test_pauses_used_counts_staff_pauses_when_learners_may_not_pause(
         started_at=NOW - timedelta(days=10),
         ended_at=NOW - timedelta(days=9),
     )
-    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+    *_, pauses_used = _policy_values(logged_in_client, organisation, record)
 
-    document = _get_document(client, _url(organisation, record))
-
-    assert _policy(document)["Pauses used"] == "1"
+    assert pauses_used == "1"
 
 
 def test_a_policy_with_no_limits_says_no_limit(
@@ -592,12 +610,6 @@ def test_a_policy_with_no_limits_says_no_limit(
 ) -> None:
     organisation = OrganisationFactory()
     record = _record(_learner(organisation), CourseFactory())
-    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+    _, allowed, longest, _ = _policy_values(logged_in_client, organisation, record)
 
-    document = _get_document(client, _url(organisation, record))
-
-    policy = _policy(document)
-    assert (policy["Pauses allowed"], policy["Longest pause"]) == (
-        "No limit",
-        "No limit",
-    )
+    assert (allowed, longest) == ("No limit", "No limit")

@@ -150,7 +150,10 @@ def test_a_skipped_question_reads_not_answered_under_its_heading(
     )
 
     (skipped,) = region.cssselect("[data-testid=unanswered-question]")
-    assert _text(skipped) == "2. Anything else? Not answered"
+    assert skipped.get("data-asked") == "true"
+    assert (
+        _text(skipped.cssselect("[data-testid=question-text]")[0]) == "Anything else?"
+    )
 
 
 def test_a_choice_answer_lists_the_options(
@@ -217,7 +220,8 @@ def test_the_first_render_holds_the_skeleton_and_no_answers(
     )
 
     content = response.content.decode()
-    assert "Load the answers" in content
+    deferred = lxml.html.fromstring(content).xpath("//*[@hx-get]")
+    assert [el for el in deferred if "/__panels/answers?loaded=1" in el.get("hx-get")]
     assert "What is your name?" not in content
     assert _views() == []
 

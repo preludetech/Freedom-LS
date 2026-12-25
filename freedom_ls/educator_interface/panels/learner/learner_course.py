@@ -101,6 +101,8 @@ from freedom_ls.reports.report_data import (
     TopicLearningTime,
 )
 
+REMOVED_PAGE_LABEL = "Removed page"
+
 __all__ = [
     "ExtraAttemptsRow",
     "LearnerCourseCompletedItemsPanel",
@@ -906,11 +908,11 @@ def run_auto_exits(record: CourseProgress) -> list[AutoExit]:
 
 
 def _auto_exit_page(auto_exit: AutoExit) -> str:
-    """The page's item after the course or part it sits in, or "Removed page"
-    once the placement is gone."""
+    """The page's item after the course or part it sits in, or
+    REMOVED_PAGE_LABEL once the placement is gone."""
     item = auto_exit.collection_item
     if item is None or item.collection is None:
-        return "Removed page"
+        return REMOVED_PAGE_LABEL
     return f"{item.collection.title} - {item.child}"
 
 

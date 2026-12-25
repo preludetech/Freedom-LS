@@ -29,6 +29,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.deadlines.actions import DeadlineActionCode
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
     DeadlineExtensionFactory,
@@ -55,6 +56,7 @@ from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     INHERITED_PLACES,
     NO_DEADLINE_TEXT,
     NOT_OFFERED_MESSAGE,
+    SOURCE_LABELS,
     STALE_MESSAGE,
     ResumeCourse,
     default_line,
@@ -66,6 +68,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _grant,
     _interface_url,
+    assert_refusal_dialog,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -227,7 +230,10 @@ def test_a_planned_resume_of_today_answers_422_with_the_service_message(
         )
 
     assert response.status_code == 422
-    assert "Pick a resume date after today." in response.content.decode()
+    assert (
+        response.context["refusal_code"]
+        == DeadlineActionCode.RESUME_DATE_NOT_AFTER_TODAY
+    )
     assert not CoursePause.objects.exists()
 
 
@@ -247,8 +253,11 @@ def test_a_refused_pause_keeps_the_form_and_the_date_entered(
     dialog = lxml.html.fromstring(response.content.decode())
     (field,) = dialog.cssselect("form input[name=planned_resume_on]")
     assert field.get("value") == "2026-03-10"
-    (summary,) = dialog.cssselect("form [data-error-summary]")
-    assert "Pick a resume date after today." in summary.text_content()
+    assert dialog.cssselect("form [data-error-summary]")
+    assert (
+        response.context["refusal_code"]
+        == DeadlineActionCode.RESUME_DATE_NOT_AFTER_TODAY
+    )
 
 
 def test_the_pause_dialog_labels_the_date_with_the_site_zone(
@@ -453,8 +462,7 @@ def test_a_pause_submitted_after_another_tab_paused_answers_422_stale(
 
     response = page.post(client, "pause_course", state=state, reason="x")
 
-    assert response.status_code == 422
-    assert STALE_MESSAGE in response.content.decode()
+    assert_refusal_dialog(response, STALE_MESSAGE)
     assert CoursePause.objects.count() == 1
 
 
@@ -674,7 +682,9 @@ def test_a_date_on_or_before_the_current_deadline_answers_422_with_the_service_m
     )
 
     assert response.status_code == 422
-    assert "Pick a date after the current deadline." in response.content.decode()
+    assert (
+        response.context["refusal_code"] == DeadlineActionCode.DATE_NOT_AFTER_DEADLINE
+    )
     assert not DeadlineExtension.objects.exists()
 
 
@@ -708,7 +718,7 @@ def test_two_submits_of_the_same_dialog_add_one_extension(
     second = extend.post(client, state=state, target="time_limit", days="2")
 
     assert (first.status_code, second.status_code) == (204, 422)
-    assert STALE_MESSAGE in second.content.decode()
+    assert_refusal_dialog(second, STALE_MESSAGE)
     assert DeadlineExtension.objects.count() == 1
 
 
@@ -809,9 +819,8 @@ def test_a_cohort_viewer_gets_no_extend_trigger(
     extend = _extend_page(cohort)
     client = _client(logged_in_client, "cohort_viewer", cohort)
 
-    document = _get_document(client, extend.page.page_url)
-
-    assert "Extend deadline" not in document.text_content()
+    assert "extend_deadline" not in _deadline_triggers(client, extend.page)
+    assert "extend_deadline_row" not in _deadline_triggers(client, extend.page)
 
 
 def test_a_cohort_admin_extends_for_a_learner_of_their_cohort(
@@ -912,15 +921,12 @@ def test_a_revoked_row_shows_a_badge_who_and_when_and_no_trigger(
 
     document = _get_document(client, revoke.extend.page.page_url)
 
-    (table,) = document.cssselect("#learner_course_extensions-table")
-    text = table.text_content()
-    assert "Revoked" in text
-    assert "Revoked by" in text
-    assert not [
-        element
-        for element in table.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "Revoke" in (element.get("aria-label") or "")
-    ]
+    extension.refresh_from_db()
+    assert extension.revoked_by is not None
+    (row,) = document.cssselect("#learner_course_extensions-table table tbody tr")
+    assert row.cssselect("[data-tone]")
+    assert extension.revoked_by.display_name in row.text_content()
+    assert not row.cssselect("a[aria-haspopup='dialog'][hx-get]")
 
 
 def test_only_an_unrevoked_row_has_a_trigger_named_for_its_days_and_target(
@@ -992,7 +998,9 @@ def test_the_dialog_previews_the_restored_deadline_with_its_zone(
         "20 Mar 2026, 23:59 SAST",
     ]
     assert dialog.text_content().count("20 Mar 2026") == 1
-    assert "Revoke the 3 days extension on Lift?" in dialog.text_content()
+    (title,) = dialog.cssselect("#app-modal-title")
+    assert "3 days" in title.text_content()
+    assert "Lift" in title.text_content()
 
 
 def test_the_dialog_says_when_the_item_becomes_overdue(
@@ -1109,16 +1117,13 @@ def test_a_cohort_viewer_gets_no_revoke_trigger_and_a_post_is_403(
     revoke, extension = _revoke_page(cohort)
     client = _client(logged_in_client, "cohort_viewer", cohort)
 
-    document = _get_document(client, revoke.extend.page.page_url)
     response = client.post(
         revoke.url(),
         {"extension": str(extension.pk), "deadline_state": ":"},
         HTTP_HX_REQUEST="true",
     )
 
-    assert "Revoke" not in document.cssselect("#learner_course_extensions-table")[
-        0
-    ].text_content().replace("Revoked", "")
+    assert "revoke_extension" not in _deadline_triggers(client, revoke.extend.page)
     assert response.status_code == 403
     extension.refresh_from_db()
     assert not extension.is_revoked
@@ -1183,13 +1188,11 @@ def test_the_set_deadline_dialog_opens_on_inherit_with_each_time_after_its_date(
     response = _open_set(client, extend, str(extend.item.pk))
 
     dialog = lxml.html.fromstring(response.content.decode())
-    assert "Deadline override" in dialog.text_content()
     (default,) = dialog.cssselect("[data-testid=deadline-default]")
     assert INHERITED_PLACES[DeadlineSource.CONTENT] in default.text_content()
     assert "20 Mar 2026" in default.text_content()
     radios = dialog.cssselect("input[type=radio][name=choice]")
     assert radios[0].get("value") == "default"
-    assert "Current setting" in dialog.text_content()
     # The optional time used to sit above the required number of days.
     assert [field.get("name") for field in dialog.cssselect("input[name^=due_]")] == [
         "due_date",
@@ -1288,7 +1291,7 @@ def test_saving_a_fixed_date_sets_the_override_and_the_row_reads_this_learner(
         if "Lift" in row.text_content()
     ]
     assert "2 Apr 2026" in row.text_content()
-    assert "This learner" in row.text_content()
+    assert SOURCE_LABELS[DeadlineSource.LEARNER] in row.text_content()
 
 
 def test_the_dialog_opens_on_the_current_override_and_shows_its_reason(
@@ -1485,17 +1488,11 @@ def test_a_cohort_viewer_sees_the_rows_and_the_pause_line_but_no_trigger_or_reas
 
     text = document.text_content()
     assert "Lift" in text
-    assert "Paused since" in text
-    for hidden in (
-        "Pause course",
-        "Resume course",
-        "Extend deadline",
-        "Revoke",
-        "Set deadline",
-        "Surgery",
-        "Illness",
-    ):
-        assert not re.search(rf"\b{hidden}\b", text)
+    (pause_line,) = document.cssselect("[data-testid=pause-line]")
+    assert pause_line.get("data-paused") == "true"
+    assert _deadline_triggers(client, extend.page) == set()
+    assert "Surgery" not in text
+    assert "Illness" not in text
     assert response.status_code == 403
 
 
@@ -1609,8 +1606,7 @@ def test_the_course_page_refuses_a_new_change_on_a_retired_course(
         HTTP_HX_REQUEST="true",
     )
 
-    assert response.status_code == 422
-    assert NOT_OFFERED_MESSAGE in response.content.decode()
+    assert_refusal_dialog(response, NOT_OFFERED_MESSAGE)
     assert not CoursePause.objects.exists()
     assert not DeadlineExtension.objects.exists()
     assert not LearnerDeadlineOverride.objects.exists()
@@ -1648,5 +1644,5 @@ def test_the_course_page_refuses_a_pause_for_an_inactive_learner(
         HTTP_HX_REQUEST="true",
     )
 
-    assert NOT_OFFERED_MESSAGE in response.content.decode()
+    assert_refusal_dialog(response, NOT_OFFERED_MESSAGE)
     assert not CoursePause.objects.exists()

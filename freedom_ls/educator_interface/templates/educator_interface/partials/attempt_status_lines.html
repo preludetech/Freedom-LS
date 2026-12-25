@@ -5,7 +5,7 @@ are, and when the next attempt opens while a wait runs.
 Required context: lines (AttemptStatusLines).
 {% endcomment %}
 <div class="space-y-1">
-    <div>{{ lines.first_line }}</div>
+    <div data-testid="attempts-count">{{ lines.first_line }}</div>
     {% if lines.badge %}<div><c-panel-status-badge :badge="lines.badge" /></div>{% endif %}
-    {% if lines.opens_at %}<div class="text-sm text-muted">Next attempt opens {% local_time lines.opens_at %}</div>{% endif %}
+    {% if lines.opens_at %}<div class="text-sm text-muted" data-testid="next-attempt-opens">Next attempt opens {% local_time lines.opens_at %}</div>{% endif %}
 </div>

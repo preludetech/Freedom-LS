@@ -57,6 +57,9 @@ from freedom_ls.learner_progress.extra_attempts import (
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import is_earlier_run
 
+REVOKE_COUNT_MESSAGE = "Revoke between 1 and {bound} extra attempts."
+NO_UNUSED_MESSAGE = "{name} has no unused extra attempts at {title}."
+
 __all__ = [
     "GiveExtraAttempts",
     "GiveExtraAttemptsFromReview",
@@ -402,7 +405,7 @@ class RevokeExtraAttempts(CourseRowExtraAttemptsMixin):
             required=True,
             max_count=bound,
             initial_count=unused,
-            bound_message=f"Revoke between 1 and {bound} extra attempts.",
+            bound_message=REVOKE_COUNT_MESSAGE.format(bound=bound),
         )
 
     def shown_unused(self, ctx: PanelContext) -> int:
@@ -427,7 +430,7 @@ class RevokeExtraAttempts(CourseRowExtraAttemptsMixin):
         refusal = super().refusal_on_open(ctx)
         if refusal is None and self.standing(ctx).unused == 0:
             name = self.learner(ctx).user.display_name
-            return f"{name} has no unused extra attempts at {self.quiz_title(ctx)}."
+            return NO_UNUSED_MESSAGE.format(name=name, title=self.quiz_title(ctx))
         return refusal
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:

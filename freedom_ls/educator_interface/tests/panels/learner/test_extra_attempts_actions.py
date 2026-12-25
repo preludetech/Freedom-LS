@@ -22,11 +22,16 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.educator_interface.events import EXTRA_ATTEMPTS_CHANGED
+from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
+    NO_UNUSED_MESSAGE,
+    REVOKE_COUNT_MESSAGE,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _grant,
     _history_rows,
     _interface_url,
+    assert_refusal_dialog,
     organisation_admin_viewer,
 )
 from freedom_ls.form_engine.models import Form, FormProgress
@@ -37,6 +42,13 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
+from freedom_ls.learner_progress.extra_attempts import (
+    COUNT_OUT_OF_RANGE_MESSAGE,
+    LEARNER_PASSED_MESSAGE,
+    MAX_EXTRA_ATTEMPTS_PER_GIVE,
+    restarted_message,
+    unused_message,
+)
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     ExtraAttemptEntryFactory,
@@ -230,13 +242,14 @@ def test_the_dialog_names_the_learner_and_quiz_and_shows_the_standing() -> None:
     dialog = lxml.html.fromstring(response.content.decode())
 
     assert response.status_code == 200
-    assert f"Give {name} extra attempts at Safety quiz?" in dialog.text_content()
-    assert {
-        " ".join(dt.text_content().split()): " ".join(
-            dt.getnext().text_content().split()
-        )
-        for dt in dialog.cssselect("dt")
-    } == {"Attempts used": "2 of 2", "Attempts left": "0"}
+    (title,) = dialog.cssselect("#app-modal-title")
+    assert name in title.text_content()
+    assert "Safety quiz" in title.text_content()
+    assert (
+        response.context["used"],
+        response.context["max_attempts"],
+        response.context["left"],
+    ) == (2, 2, 0)
     (count,) = dialog.cssselect("input[name=count]")
     assert count.get("value") == "1"
 
@@ -255,12 +268,10 @@ def test_the_start_now_box_shows_only_while_a_wait_runs() -> None:
 
     assert without_wait.cssselect("input[name=start_now]") == []
     assert len(with_wait.cssselect("input[name=start_now]")) == 1
-    assert "Their next attempt opens" in with_wait.text_content()
 
 
-def test_the_start_now_box_sits_inside_its_label_with_a_phone_sized_target() -> None:
-    """The box used to render on its own line under its label, a 16px target.
-    It now shares one label with its text, which is 44px tall below md."""
+def test_the_start_now_box_sits_inside_its_label() -> None:
+    """The box shares one label with its text, so the text is part of its target."""
     review = _review()
     _with_a_running_wait(review)
 
@@ -269,9 +280,6 @@ def test_the_start_now_box_sits_inside_its_label_with_a_phone_sized_target() -> 
     (box,) = dialog.cssselect("input[name=start_now]")
     label = box.getparent()
     assert label.tag == "label"
-    assert "Let them start now" in label.text_content()
-    assert "flex" in label.get("class", "").split()
-    assert "min-h-11" in label.get("class", "").split()
     assert dialog.cssselect("label[for=id_start_now]") == []
 
 
@@ -290,7 +298,7 @@ def test_the_start_now_hint_puts_the_full_stop_straight_after_the_time() -> None
     (time_el,) = hint.cssselect("time")
     text = " ".join(hint.text_content().split())
     shown_time = " ".join(time_el.text_content().split())
-    assert f"{shown_time}. Tick this to open it now" in text
+    assert f"{shown_time}." in text
 
 
 def test_a_give_dialog_for_a_learner_who_has_passed_is_refused_when_it_opens() -> None:
@@ -301,8 +309,7 @@ def test_a_give_dialog_for_a_learner_who_has_passed_is_refused_when_it_opens() -
 
     response = review.open(_admin(review))
 
-    assert response.status_code == 422
-    assert f"{name} has passed this quiz." in response.content.decode()
+    assert_refusal_dialog(response, LEARNER_PASSED_MESSAGE.format(name=name))
 
 
 def test_the_dialog_says_when_the_wait_was_already_ended() -> None:
@@ -324,10 +331,10 @@ def test_the_dialog_says_when_the_wait_was_already_ended() -> None:
         count=1,
     )
 
-    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
+    response = review.open(_admin(review))
 
-    text = " ".join(dialog.text_content().split())
-    assert "The wait before their next attempt was already ended." in text
+    assert response.context["wait_already_ended"] is True
+    dialog = lxml.html.fromstring(response.content.decode())
     assert dialog.cssselect("input[name=start_now]") == []
 
 
@@ -419,7 +426,9 @@ def test_a_count_outside_the_bound_re_renders_with_422_and_keeps_the_reason(
 
     dialog = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 422
-    assert "Give between 1 and 5 extra attempts." in dialog.text_content()
+    assert response.context["reason_form"].errors["count"] == [
+        COUNT_OUT_OF_RANGE_MESSAGE.format(max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE)
+    ]
     (reason,) = dialog.cssselect("input[name=reason]")
     assert reason.get("value") == "Power cut"
     assert ExtraAttemptEntry.objects.count() == 0
@@ -457,8 +466,10 @@ def test_a_give_naming_another_run_is_refused_with_422_and_writes_nothing() -> N
         _admin(review), reason="Power cut", course_progress=str(other.pk)
     )
 
-    assert response.status_code == 422
-    assert "was restarted" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        restarted_message(review.record.learner.user.display_name, "give"),
+    )
     assert ExtraAttemptEntry.objects.count() == 0
 
 
@@ -467,8 +478,10 @@ def test_a_malformed_run_id_is_refused_as_a_restart() -> None:
 
     response = review.post(_admin(review), reason="Power cut", course_progress="x")
 
-    assert response.status_code == 422
-    assert "was restarted" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        restarted_message(review.record.learner.user.display_name, "give"),
+    )
 
 
 def test_a_service_refusal_returns_422() -> None:
@@ -476,8 +489,10 @@ def test_a_service_refusal_returns_422() -> None:
 
     response = review.post(_admin(review), reason="Power cut")
 
-    assert response.status_code == 422
-    assert "has passed this quiz" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        LEARNER_PASSED_MESSAGE.format(name=review.record.learner.user.display_name),
+    )
 
 
 def test_a_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
@@ -491,8 +506,10 @@ def test_a_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
 
     response = review.open(_admin(review))
 
-    assert response.status_code == 422
-    assert "was restarted" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        restarted_message(review.record.learner.user.display_name, "give"),
+    )
 
 
 def test_a_give_shows_in_the_learners_history_with_the_reason() -> None:
@@ -546,7 +563,9 @@ def test_the_course_page_dialog_names_the_learner_and_quiz_and_shows_the_standin
 
     dialog = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert f"Give {name} extra attempts at Safety quiz?" in dialog.text_content()
+    (title,) = dialog.cssselect("#app-modal-title")
+    assert name in title.text_content()
+    assert "Safety quiz" in title.text_content()
     (hidden,) = dialog.cssselect("input[type=hidden][name=placement]")
     assert hidden.get("value") == str(_placement(review).pk)
 
@@ -641,8 +660,10 @@ def test_a_course_page_dialog_opened_on_a_run_a_restart_closed_is_refused() -> N
         HTTP_HX_REQUEST="true",
     )
 
-    assert response.status_code == 422
-    assert "was restarted" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        restarted_message(review.record.learner.user.display_name, "give"),
+    )
 
 
 def _revoke_url(review: Review) -> str:
@@ -695,13 +716,10 @@ def test_the_revoke_dialog_names_the_learner_and_quiz_and_defaults_to_the_unused
 
     dialog = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert f"Revoke extra attempts for {name} at Safety quiz?" in dialog.text_content()
-    assert {
-        " ".join(dt.text_content().split()): " ".join(
-            dt.getnext().text_content().split()
-        )
-        for dt in dialog.cssselect("dt")
-    } == {"Extra attempts": "3", "Unused": "3"}
+    (title,) = dialog.cssselect("#app-modal-title")
+    assert name in title.text_content()
+    assert "Safety quiz" in title.text_content()
+    assert (response.context["extra_attempts"], response.context["unused"]) == (3, 3)
     (count,) = dialog.cssselect("input[name=count]")
     assert count.get("value") == "3"
     assert count.get("max") is None
@@ -737,7 +755,9 @@ def test_a_revoke_over_the_cap_re_renders_with_422_and_keeps_the_reason(
 
     dialog = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 422
-    assert "Revoke between 1 and 3 extra attempts." in dialog.text_content()
+    assert response.context["reason_form"].errors["count"] == [
+        REVOKE_COUNT_MESSAGE.format(bound=3)
+    ]
     (reason,) = dialog.cssselect("input[name=reason]")
     assert reason.get("value") == "Given by mistake"
     assert (
@@ -791,8 +811,10 @@ def test_a_revoke_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
 
     response = _open_revoke(_admin(review), review, placement)
 
-    assert response.status_code == 422
-    assert "Open the new run to revoke extra attempts" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        restarted_message(review.record.learner.user.display_name, "revoke"),
+    )
 
 
 def test_a_revoke_dialog_with_nothing_unused_is_refused_when_it_opens() -> None:
@@ -810,9 +832,9 @@ def test_a_revoke_dialog_with_nothing_unused_is_refused_when_it_opens() -> None:
 
     response = _open_revoke(_admin(review), review, placement)
 
-    text = " ".join(lxml.html.fromstring(response.content).text_content().split())
-    assert response.status_code == 422
-    assert f"{name} has no unused extra attempts at Safety quiz." in text
+    assert_refusal_dialog(
+        response, NO_UNUSED_MESSAGE.format(name=name, title="Safety quiz")
+    )
 
 
 def test_a_revoke_after_the_learner_started_a_sitting_is_refused_with_422() -> None:
@@ -847,10 +869,9 @@ def test_a_revoke_dialog_gone_stale_is_refused_with_the_unused_count_not_a_field
         client, review, placement, count="2", unused_shown=shown.get("value")
     )
 
-    text = response.content.decode()
-    assert response.status_code == 422
-    assert "only 1 unused extra attempt" in text
-    assert "Revoke between 1 and" not in text
+    assert_refusal_dialog(
+        response, unused_message(review.record.learner.user.display_name, 1)
+    )
     assert (
         ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
         == 0

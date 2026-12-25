@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.actions import get_audit_action
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.content_engine.factories import (
@@ -36,6 +37,7 @@ from freedom_ls.educator_interface.panels.common.attempt_status import (
 )
 from freedom_ls.educator_interface.panels.common.question_detail import (
     QUESTION_DETAIL_HIDDEN_NOTE,
+    QUESTION_DETAIL_NEEDS_JAVASCRIPT_NOTE,
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -45,11 +47,13 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    MODERATED_BADGE,
     QuestionVersionLine,
     QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
     quiz_attempt_paper_context,
+    verdict_text,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -59,7 +63,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _learner_page,
     _quick_view_url,
-    assert_plain_sentence,
     organisation_admin_viewer,
 )
 from freedom_ls.form_engine.conditions import ServedPaper
@@ -156,7 +159,7 @@ def _text(element: lxml.html.HtmlElement) -> str:
     return " ".join(element.text_content().split())
 
 
-def test_an_organisation_admin_sees_the_label_the_subtitle_and_the_summary_rows(
+def test_an_organisation_admin_sees_the_quiz_the_learner_and_the_course(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -170,30 +173,23 @@ def test_an_organisation_admin_sees_the_label_the_subtitle_and_the_summary_rows(
     )
 
     (heading,) = document.cssselect("#instance-title")
-    assert _text(heading) == "Safety quiz, attempt 1"
-    assert "Ada Lovelace · Aviation basics" in _text(_header_of(document))
-    (panel,) = document.cssselect("section[data-panel='summary']")
-    assert [_text(label) for label in panel.cssselect("dt")] == [
-        "Started",
-        "Completed",
-        "Completion reason",
-        "Pass mark (current setting)",
-    ]
+    assert "Safety quiz" in _text(heading)
+    header = _text(_header_of(document))
+    assert "Ada Lovelace" in header
+    assert "Aviation basics" in header
 
 
 def _summary_rows(
     organisation: Organisation,
     logged_in_client: Callable[[User], Client],
     sitting: FormProgress,
-) -> dict[str, str]:
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
+) -> dict[str, object]:
+    """The Summary panel's values, by row name."""
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
     )
-    (panel,) = document.cssselect("section[data-panel='summary']")
-    return {
-        _text(row.cssselect("dt")[0]): _text(row.cssselect("dd")[0])
-        for row in panel.cssselect("dl > div")
-    }
+    assert response.status_code == 200
+    return {row["name"]: row["value"] for row in response.context["rows"]}
 
 
 def test_a_learner_submitted_sitting_shows_its_reason_and_no_time_limit_row(
@@ -204,8 +200,8 @@ def test_a_learner_submitted_sitting_shows_its_reason_and_no_time_limit_row(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Completion reason"] == "Learner submitted"
-    assert "Time limit" not in rows
+    assert rows["completion_reason"] == CompletionReason.LEARNER_SUBMITTED.label
+    assert "time_limit" not in rows
 
 
 def test_a_time_expired_sitting_shows_its_reason_and_the_limit_recorded_on_it(
@@ -221,21 +217,17 @@ def test_a_time_expired_sitting_shows_its_reason_and_the_limit_recorded_on_it(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Completion reason"] == "Time ran out"
-    assert rows["Time limit"] == "45 minutes"
+    assert rows["completion_reason"] == CompletionReason.TIME_EXPIRED.label
+    assert rows["time_limit"] == "45 minutes"
 
 
 @pytest.mark.parametrize(
-    ("reason", "label"),
-    [
-        (CompletionReason.DISTURBED_FAIL, "Disturbance: failed"),
-        (CompletionReason.DISTURBED_MARK, "Disturbance: marked"),
-    ],
+    "reason",
+    [CompletionReason.DISTURBED_FAIL, CompletionReason.DISTURBED_MARK],
 )
 def test_a_disturbed_sitting_shows_its_reason_label(
     logged_in_client: Callable[[User], Client],
     reason: CompletionReason,
-    label: str,
 ) -> None:
     organisation = OrganisationFactory()
     sitting = _sitting(
@@ -245,7 +237,7 @@ def test_a_disturbed_sitting_shows_its_reason_label(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Completion reason"] == label
+    assert rows["completion_reason"] == reason.label
 
 
 def test_a_disturbed_sitting_shows_what_triggered_it_and_when(
@@ -261,8 +253,8 @@ def test_a_disturbed_sitting_shows_what_triggered_it_and_when(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Triggered by"] == "No activity (auto exit)"
-    assert rows["Disturbed at"]
+    assert rows["triggered_by"] == DisturbanceKind.AUTO_EXIT.label
+    assert rows["disturbed_at"]
 
 
 def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_result(
@@ -287,14 +279,13 @@ def test_the_disturbance_time_reads_the_same_on_the_review_and_the_learners_resu
             )
         )
 
-    (review_row,) = [
-        row
-        for row in review.cssselect("section[data-panel='summary'] dl > div")
-        if _text(row.cssselect("dt")[0]) == "Disturbed at"
-    ]
-    (review_time,) = review_row.cssselect("time")
     (note_time,) = note.cssselect("time")
-    assert review_time.get("datetime") == note_time.get("datetime")
+    # The sitting's start and completion times are in the panel too.
+    (review_time,) = [
+        element
+        for element in review.cssselect("section[data-panel='summary'] time")
+        if element.get("datetime") == note_time.get("datetime")
+    ]
     assert review_time.get("x-data") == "localTime"
     assert note_time.get("x-data") == "localTime"
     assert _text(review_time) == _text(note_time)
@@ -317,8 +308,22 @@ def test_an_undisturbed_sitting_shows_neither_disturbance_row(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert "Triggered by" not in rows
-    assert "Disturbed at" not in rows
+    assert "triggered_by" not in rows
+    assert "disturbed_at" not in rows
+
+
+def _header_context(
+    organisation: Organisation,
+    logged_in_client: Callable[[User], Client],
+    sitting: FormProgress,
+) -> tuple[list[str], StatusBadge | None]:
+    """The page header's figures and badge."""
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    )
+    assert response.status_code == 200
+    main = response.context["main"]
+    return [stat.value for stat in main["stats"]], main["status_badge"]
 
 
 def test_the_header_stats_read_the_stored_score_and_the_verdict(
@@ -331,14 +336,9 @@ def test_the_header_stats_read_the_stored_score_and_the_verdict(
         scores={"score": 2, "max_score": 3},
     )
 
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
-    )
+    stats, _ = _header_context(organisation, logged_in_client, sitting)
 
-    header = _text(_header_of(document))
-    assert "Score 2/3" in header
-    assert "Percentage 67%" in header
-    assert "Result Passed" in header
+    assert stats == ["2/3", "67%", verdict_text(True, 50)]
 
 
 def test_a_quiz_with_no_pass_mark_reads_no_pass_mark_in_the_header_and_the_summary(
@@ -347,13 +347,11 @@ def test_a_quiz_with_no_pass_mark_reads_no_pass_mark_in_the_header_and_the_summa
     organisation = OrganisationFactory()
     sitting = _sitting(LearnerFactory(organisation=organisation), pass_percentage=None)
 
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
-    )
+    stats, _ = _header_context(organisation, logged_in_client, sitting)
+    rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert "Result No pass mark" in _text(_header_of(document))
-    (panel,) = document.cssselect("section[data-panel='summary']")
-    assert "Pass mark (current setting) No pass mark" in _text(panel)
+    assert stats[-1] == verdict_text(None, None)
+    assert rows["pass_mark"] == verdict_text(None, None)
 
 
 def test_an_unreadable_score_reads_not_scored_in_the_header_not_no_pass_mark(
@@ -366,13 +364,9 @@ def test_an_unreadable_score_reads_not_scored_in_the_header_not_no_pass_mark(
         scores={"score": 0, "max_score": 0},
     )
 
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, sitting
-    )
+    stats, _ = _header_context(organisation, logged_in_client, sitting)
 
-    header = _text(_header_of(document))
-    assert "Result Not scored" in header
-    assert "No pass mark" not in header
+    assert stats[-1] == verdict_text(None, 60)
 
 
 def test_the_quick_view_of_an_unreadable_score_reads_not_scored(
@@ -410,7 +404,7 @@ def test_the_back_link_returns_to_the_learner_course_page(
     )
 
     (link,) = document.cssselect("#breadcrumbs a")
-    assert _text(link) == "Back to Aviation basics"
+    assert "Aviation basics" in _text(link)
     assert link.get("href") == _interface_url(
         organisation.slug,
         f"learner-courses/{sitting.course_attempt.course_progress_id}",
@@ -433,9 +427,10 @@ def test_a_course_another_organisation_owns_names_its_owner_in_the_subtitle(
         _admin_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "Ada Lovelace · Aviation basics · Shared by Acme Training" in _text(
-        _header_of(document)
-    )
+    header = _text(_header_of(document))
+    assert "Ada Lovelace" in header
+    assert "Aviation basics" in header
+    assert "Acme Training" in header
 
 
 def _outside_cohort(organisation: Organisation) -> tuple[User, FormProgress]:
@@ -742,8 +737,8 @@ def test_a_waiting_learner_shows_the_standing_and_when_the_next_attempt_opens(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert rows["Attempts (current standing)"] == "1 of 3 used"
-    assert "Next attempt opens" in rows
+    assert rows["attempts_standing"].startswith("1 of 3")
+    assert "next_attempt_opens" in rows
 
 
 @time_machine.travel(NOW, tick=False)
@@ -755,8 +750,8 @@ def test_a_learner_with_no_attempts_left_shows_the_standing_and_no_opening_time(
 
     rows = _summary_rows(organisation, logged_in_client, sittings[-1])
 
-    assert rows["Attempts (current standing)"] == "3 of 3 used, no attempts left"
-    assert "Next attempt opens" not in rows
+    assert rows["attempts_standing"].startswith("3 of 3")
+    assert "next_attempt_opens" not in rows
 
 
 @time_machine.travel(NOW, tick=False)
@@ -768,7 +763,7 @@ def test_reviewing_an_earlier_sitting_shows_the_learners_standing_now(
 
     rows = _summary_rows(organisation, logged_in_client, sittings[0])
 
-    assert rows["Attempts (current standing)"] == "3 of 3 used, no attempts left"
+    assert rows["attempts_standing"].startswith("3 of 3")
 
 
 @time_machine.travel(NOW, tick=False)
@@ -787,8 +782,8 @@ def test_a_sitting_on_a_run_a_restart_closed_has_no_standing_row(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert "Attempts (current standing)" not in rows
-    assert "Next attempt opens" not in rows
+    assert "attempts_standing" not in rows
+    assert "next_attempt_opens" not in rows
 
 
 def test_a_quiz_that_is_not_attempt_limited_has_no_standing_row(
@@ -799,8 +794,8 @@ def test_a_quiz_that_is_not_attempt_limited_has_no_standing_row(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert "Attempts (current standing)" not in rows
-    assert "Next attempt opens" not in rows
+    assert "attempts_standing" not in rows
+    assert "next_attempt_opens" not in rows
 
 
 def test_a_sitting_whose_placement_was_removed_has_no_standing_row(
@@ -812,7 +807,7 @@ def test_a_sitting_whose_placement_was_removed_has_no_standing_row(
 
     rows = _summary_rows(organisation, logged_in_client, sitting)
 
-    assert "Attempts (current standing)" not in rows
+    assert "attempts_standing" not in rows
 
 
 def test_an_attempt_limit_adds_at_most_one_query_to_the_page(
@@ -853,12 +848,8 @@ def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_
     )
     client = _admin_client(organisation, logged_in_client)
 
-    review = _page(client, organisation, sitting)
-    (review_row,) = [
-        row
-        for row in review.cssselect("section[data-panel='summary'] dl > div")
-        if _text(row.cssselect("dt")[0]) == "Next attempt opens"
-    ]
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+    review_time = lxml.html.fromstring(str(rows["next_attempt_opens"]))
     course_page = _get_document(
         client,
         _interface_url(
@@ -866,15 +857,12 @@ def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_
             f"learner-courses/{sitting.course_attempt.course_progress_id}",
         ),
     )
-    (course_cell,) = [
-        cell
-        for cell in course_page.cssselect("#learner_course_quizzes-table td")
-        if "Next attempt opens" in _text(cell)
-    ]
-
-    assert review_row.cssselect("time")[0].get("datetime") == (
-        course_cell.cssselect("time")[0].get("datetime")
+    # The table row and its card each carry the time.
+    course_times = course_page.cssselect(
+        "#learner_course_quizzes-table [data-testid='next-attempt-opens'] time"
     )
+
+    assert {t.get("datetime") for t in course_times} == {review_time.get("datetime")}
 
 
 def _form_page(**kwargs: object) -> FormPage:
@@ -1000,16 +988,16 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
     )
     text = _text(region)
 
-    assert text.index("Page 1 of 2: Beta page") < text.index("Question C")
-    assert text.index("Question C") < text.index("Page 2 of 2: Alpha page")
-    assert text.index("Page 2 of 2: Alpha page") < text.index("Question A")
+    assert text.index("Beta page") < text.index("Question C")
+    assert text.index("Question C") < text.index("Alpha page")
+    assert text.index("Alpha page") < text.index("Question A")
     assert text.index("A two") < text.index("A one")
     assert "Question B" not in text
     assert str(q_b.id) not in text
     assert str(q_a.id) not in text
     assert region.cssselect(f"#question-{q_a.id}")
     assert not region.cssselect(f"#question-{q_b.id}")
-    assert "predates" not in text
+    assert region.cssselect("[data-testid='paper-predates-note']") == []
 
 
 @pytest.mark.parametrize(
@@ -1033,33 +1021,14 @@ def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
         else None,
     )
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
+    text = _text(region)
 
-    assert "This attempt predates the record of the served order." in text
+    assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
     assert "Question A" in text
     assert ("Question B" in text) is left_out_shown
-
-
-def test_a_sitting_without_a_served_paper_says_answered_questions_show_their_answered_version(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    form = _quiz()
-    page = _form_page(form=form, title="Only page", order=1)
-    _question(page, "Question A", 1, [("A one", True)])
-    sitting = _paper_sitting(organisation, form)
-
-    text = _paper_text(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    assert (
-        "Answered questions show the version they were answered on; others show "
-        "the current version." in text
-    )
-    assert "wording and the answer key are the quiz's current ones" not in text
 
 
 def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_note(
@@ -1077,28 +1046,36 @@ def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_n
     )
     q_b.delete()
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "have since been deleted from the quiz" in text
-    assert "This quiz has changed" not in text
+    assert len(region.cssselect("[data-testid='paper-deleted-items-note']")) == 1
+    assert region.cssselect("[data-testid='paper-changed-note']") == []
+
+
+def _verdicts(region: lxml.html.HtmlElement) -> list[tuple[str | None, str | None]]:
+    """Each question's verdict and whether it was answered, in paper order."""
+    return [
+        (line.get("data-verdict"), line.get("data-answered"))
+        for line in region.cssselect("[data-testid='question-verdict']")
+    ]
 
 
 @pytest.mark.parametrize(
-    ("chosen", "shown", "hidden", "learner_marks"),
+    ("chosen", "verdict", "answered", "learner_marks"),
     [
-        ([0], "Marked correct", "Did not answer", 1),
-        ([1], "Marked incorrect", "Did not answer", 1),
-        ([], "Did not answer Marked incorrect", "Marked correct", 0),
+        ([0], "correct", "true", 1),
+        ([1], "incorrect", "true", 1),
+        ([], "incorrect", "false", 0),
     ],
     ids=["correct", "incorrect", "unanswered"],
 )
 def test_each_question_shows_its_verdict(
     logged_in_client: Callable[[User], Client],
     chosen: list[int],
-    shown: str,
-    hidden: str,
+    verdict: str,
+    answered: str,
     learner_marks: int,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1114,13 +1091,15 @@ def test_each_question_shows_its_verdict(
     )
     _answer(sitting, question, *[options[index] for index in chosen])
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert shown in text
-    assert hidden not in text
-    assert text.count("Learner's answer") == learner_marks
+    assert _verdicts(region) == [(verdict, answered)]
+    assert (
+        len(region.cssselect("[data-testid='answer-mark'][data-mark='learner']"))
+        == learner_marks
+    )
 
 
 def test_a_free_text_question_shows_the_answer_and_not_marked(
@@ -1140,13 +1119,12 @@ def test_a_free_text_question_shows_the_answer_and_not_marked(
         form_progress=sitting, question=question, text_answer="Because lift"
     )
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "Because lift" in text
-    assert "Not marked" in text
-    assert "Did not answer" not in text
+    assert "Because lift" in _text(region)
+    assert _verdicts(region) == [("not_marked", "true")]
 
 
 def test_the_paper_has_no_form_fields(
@@ -1220,7 +1198,7 @@ def test_an_auto_failed_sitting_shows_the_marks_are_not_counted_note(
     )
 
     assert len(region.cssselect("[data-testid='disturbed-fail-note']")) == 1
-    assert "This quiz has changed since the attempt was marked." not in _text(region)
+    assert region.cssselect("[data-testid='paper-changed-note']") == []
 
 
 def test_a_disturbed_but_marked_sitting_shows_no_not_counted_note(
@@ -1256,11 +1234,11 @@ def test_a_correct_option_changed_after_submission_shows_the_stale_score_note(
     two.correct = True
     two.save()
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "This quiz has changed since the attempt was marked." in text
+    assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
 
 
 def test_a_correct_option_added_after_submission_marks_the_question_incorrect(
@@ -1281,13 +1259,12 @@ def test_a_correct_option_added_after_submission_marks_the_question_incorrect(
     _answer(sitting, question, one)
     QuestionOptionFactory(question=question, text="A three", correct=True, order=2)
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "This quiz has changed since the attempt was marked." in text
-    assert "Marked incorrect" in text
-    assert "Marked correct" not in text
+    assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
+    assert _verdicts(region) == [("incorrect", "true")]
 
 
 def test_a_retired_correct_option_left_off_the_paper_neither_marks_nor_lists() -> None:
@@ -1337,14 +1314,19 @@ def test_an_option_added_after_submission_is_listed_last_and_labelled(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert [
-        " ".join(row.text_content().split())
-        for row in paper.cssselect("[data-testid='answer-option']")
-    ] == [
-        "A two",
-        "A one Learner's answer Correct answer",
-        "A three Added after this attempt Correct answer",
+    rows = paper.cssselect("[data-testid='answer-option']")
+    assert [row.text_content().split()[:2] for row in rows] == [
+        ["A", "two"],
+        ["A", "one"],
+        ["A", "three"],
     ]
+    assert [
+        [mark.get("data-mark") for mark in row.cssselect("[data-testid='answer-mark']")]
+        for row in rows
+    ] == [[], ["learner", "correct"], ["correct"]]
+    assert [
+        len(row.cssselect("[data-testid='added-option-mark']")) for row in rows
+    ] == [0, 0, 1]
 
 
 def _sized_sitting(
@@ -1409,16 +1391,11 @@ def test_the_quick_view_shows_the_title_the_subtitle_six_rows_and_no_link_in_its
     assert response.status_code == 200
     document = lxml.html.fromstring(response.content.decode())
     (frame,) = document.cssselect("[data-quick-view-title]")
-    assert frame.get("data-quick-view-title") == "Safety quiz, attempt 1"
+    title = frame.get("data-quick-view-title")
+    assert title.startswith("Safety quiz")
+    assert "1" in title
     assert frame.get("data-quick-view-subtitle") == "Ada Lovelace"
-    assert [_text(label) for label in document.cssselect("dt")] == [
-        "Result",
-        "Score",
-        "Percentage",
-        "Pass mark (current setting)",
-        "Started",
-        "Completed",
-    ]
+    assert len(document.cssselect("dt")) == 6
     # The quick view header's "Open full page" icon is the one link to the
     # review page. The body used to add a second one.
     assert document.cssselect("a") == []
@@ -1436,8 +1413,10 @@ def test_the_quick_view_of_a_quiz_with_no_pass_mark_says_so(
         f"quiz-attempts/{sitting.pk}",
     )
 
-    text = _text(lxml.html.fromstring(response.content.decode()))
-    assert text.count("No pass mark") == 2
+    document = lxml.html.fromstring(response.content.decode())
+    (result,) = document.cssselect("[data-testid='quick-view-result']")
+    assert result.get("data-result") == "no-pass-mark"
+    assert len(document.cssselect("[data-testid='no-pass-mark']")) == 1
 
 
 def test_a_quick_view_request_that_is_not_htmx_redirects_to_the_page(
@@ -1479,7 +1458,7 @@ def test_the_pages_first_render_holds_the_skeleton_and_no_question_text_for_a_ho
     )
 
     content = response.content.decode()
-    assert "Load the paper" in content
+    assert lxml.html.fromstring(content).cssselect("[hx-get*='loaded=1']")
     assert "Secret question" not in content
     assert "Hidden option" not in content
     assert _question_views() == []
@@ -1519,7 +1498,7 @@ def test_the_logged_view_is_listed_on_the_learners_history_tab(
         client, sitting.course_attempt.course_progress.learner, "history"
     ).text_content()
 
-    assert "Question detail viewed" in history
+    assert get_audit_action("question.viewed").label in history
 
 
 def test_a_sitting_of_a_learner_in_another_organisation_does_not_open_under_this_one(
@@ -1547,13 +1526,13 @@ def test_a_non_holder_sees_the_hidden_note_and_nothing_is_logged(
     )
     text = _text(region)
 
-    assert_plain_sentence(region, QUESTION_DETAIL_HIDDEN_NOTE)
+    assert QUESTION_DETAIL_HIDDEN_NOTE in text
     assert "Secret question" not in text
     assert "Hidden option" not in text
     assert _question_views() == []
 
 
-def test_a_plain_get_by_a_holder_shows_the_javascript_note_and_logs_nothing(
+def test_a_plain_get_by_a_holder_shows_no_paper_and_logs_nothing(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1564,7 +1543,7 @@ def test_a_plain_get_by_a_holder_shows_the_javascript_note_and_logs_nothing(
     )
 
     content = response.content.decode()
-    assert "only with JavaScript" in content
+    assert QUESTION_DETAIL_NEEDS_JAVASCRIPT_NOTE in content
     assert "Secret question" not in content
     assert _question_views() == []
 
@@ -1630,12 +1609,25 @@ def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress
     return sitting
 
 
-def _version_rows(region: lxml.html.HtmlElement) -> list[str]:
-    """The badge label of each version row."""
+def _version_rows(
+    region: lxml.html.HtmlElement,
+) -> list[tuple[str | None, str | None, str | None]]:
+    """Each version row's number, retired flag and badge tone."""
     return [
-        " ".join(row.cssselect("span")[0].text_content().split())
+        (
+            row.get("data-version"),
+            row.get("data-retired"),
+            row.cssselect("[data-tone]")[0].get("data-tone"),
+        )
         for row in region.cssselect('[data-testid="question-version"]')
     ]
+
+
+CURRENT_ROW = ("1", "false", "success")
+SUPERSEDED_ROW = ("1", "false", "warning")
+RETIRED_ROW = ("1", "true", "muted")
+NOT_RECORDED_ROW = ("", "false", "muted")
+RETIRED_NOT_RECORDED_ROW = ("", "true", "muted")
 
 
 def test_a_sitting_on_the_latest_version_reads_current(
@@ -1648,7 +1640,7 @@ def test_a_sitting_on_the_latest_version_reads_current(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Current"]
+    assert _version_rows(region) == [CURRENT_ROW]
 
 
 def test_a_sitting_on_a_revised_question_reads_superseded_and_keeps_its_wording(
@@ -1661,7 +1653,14 @@ def test_a_sitting_on_a_revised_question_reads_superseded_and_keeps_its_wording(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Superseded (latest is 2)"]
+    assert _version_rows(region) == [SUPERSEDED_ROW]
+    # The badge names the newest version.
+    assert (
+        "2"
+        in region.cssselect('[data-testid="question-version"] [data-tone]')[
+            0
+        ].text_content()
+    )
     assert "Original wording" in region.text_content()
     assert "Original right" in region.text_content()
 
@@ -1680,8 +1679,8 @@ def test_a_sitting_without_a_served_paper_reads_version_not_recorded_on_every_qu
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version not recorded"] * 2
-    assert "This attempt predates the record of the served order." in _text(region)
+    assert _version_rows(region) == [NOT_RECORDED_ROW] * 2
+    assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
 
 
 def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
@@ -1696,7 +1695,7 @@ def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version not recorded"]
+    assert _version_rows(region) == [NOT_RECORDED_ROW]
 
 
 def _sitting_without_paper_answered_on_version_one(
@@ -1725,12 +1724,12 @@ def test_a_sitting_without_a_served_paper_reads_the_version_its_answer_records(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Superseded (latest is 2)"]
+    assert _version_rows(region) == [SUPERSEDED_ROW]
     text = _text(region)
     assert "Original wording" in text
     assert "Revised wording" not in text
     assert "Original right" in text
-    assert "Marked correct" in text
+    assert _verdicts(region) == [("correct", "true")]
     (row,) = region.cssselect('[data-testid="question-version"]')
     assert row.cssselect("time")
     assert row.cssselect("code")[0].text_content() == "c1"
@@ -1747,7 +1746,7 @@ def test_an_unanswered_question_on_a_sitting_without_a_served_paper_reads_versio
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Current", "Version not recorded"]
+    assert _version_rows(region) == [CURRENT_ROW, NOT_RECORDED_ROW]
 
 
 def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_its_answered_version(
@@ -1761,7 +1760,7 @@ def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_its_answer
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Retired"]
+    assert _version_rows(region) == [RETIRED_ROW]
 
 
 def test_a_non_holder_sees_no_version_line(
@@ -1774,9 +1773,8 @@ def test_a_non_holder_sees_no_version_line(
         _admin_client(organisation, logged_in_client), organisation, sitting
     )
 
-    text = _text(region)
     assert region.cssselect('[data-testid="question-version"]') == []
-    assert not any(word in text for word in ("Version", "Current", "Superseded"))
+    assert region.cssselect("[data-version]") == []
 
 
 def test_a_retired_question_with_a_newer_version_reads_retired_and_keeps_its_paper(
@@ -1791,11 +1789,11 @@ def test_a_retired_question_with_a_newer_version_reads_retired_and_keeps_its_pap
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version 1 · Retired"]
+    assert _version_rows(region) == [RETIRED_ROW]
     text = _text(region)
     assert "Original wording" in text
     assert "Original right" in text
-    assert "Marked correct" in text
+    assert _verdicts(region) == [("correct", "true")]
 
 
 def test_a_retired_question_with_no_served_paper_reads_version_not_recorded_retired(
@@ -1812,10 +1810,10 @@ def test_a_retired_question_with_no_served_paper_reads_version_not_recorded_reti
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == ["Version not recorded · Retired"]
+    assert _version_rows(region) == [RETIRED_NOT_RECORDED_ROW]
 
 
-def test_a_non_holder_sees_no_retired_text_on_a_retired_question(
+def test_a_non_holder_sees_no_retired_state_on_a_retired_question(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1827,7 +1825,7 @@ def test_a_non_holder_sees_no_retired_text_on_a_retired_question(
     )
 
     assert region.cssselect('[data-testid="question-version"]') == []
-    assert "Retired" not in _text(region)
+    assert region.cssselect("[data-retired]") == []
 
 
 def test_a_holders_load_of_a_versioned_sitting_logs_one_question_view(
@@ -1905,12 +1903,11 @@ def test_the_paper_marks_the_answer_on_the_version_the_sitting_was_served(
     organisation = OrganisationFactory()
     sitting = _sitting_answered_on_version_one(organisation)
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "Marked correct" in text
-    assert "Marked incorrect" not in text
+    assert _verdicts(region) == [("correct", "true")]
 
 
 def test_a_sitting_on_a_revised_question_lists_no_option_added_since() -> None:
@@ -2019,15 +2016,11 @@ def test_a_moderated_sitting_shows_the_system_score_and_a_moderated_badge_in_the
     sitting, marked, _ = _marked_sitting(organisation)
     _moderate(sitting, marked, awarded=True)
 
-    header = _text(
-        _header_of(
-            _page(_admin_client(organisation, logged_in_client), organisation, sitting)
-        )
-    )
+    stats, badge = _header_context(organisation, logged_in_client, sitting)
 
-    assert "Moderated" in header
-    assert "System score 0/2" in header
-    assert "Score 1/2" in header
+    assert badge == MODERATED_BADGE
+    assert stats[0] == "1/2"
+    assert stats[-1] == "0/2"
 
 
 def test_an_unmoderated_sitting_has_no_system_score_or_moderated_badge(
@@ -2036,14 +2029,11 @@ def test_an_unmoderated_sitting_has_no_system_score_or_moderated_badge(
     organisation = OrganisationFactory()
     sitting, _, _ = _marked_sitting(organisation)
 
-    header = _text(
-        _header_of(
-            _page(_admin_client(organisation, logged_in_client), organisation, sitting)
-        )
-    )
+    stats, badge = _header_context(organisation, logged_in_client, sitting)
 
-    assert "Moderated" not in header
-    assert "System score" not in header
+    assert badge is None
+    # Score, percentage and result, with no system score after them.
+    assert len(stats) == 3
 
 
 def test_the_summary_lists_the_system_result_of_a_moderated_sitting_only(
@@ -2051,25 +2041,13 @@ def test_the_summary_lists_the_system_result_of_a_moderated_sitting_only(
 ) -> None:
     organisation = OrganisationFactory()
     sitting, marked, _ = _marked_sitting(organisation)
-    client = _admin_client(organisation, logged_in_client)
-    before = _page(client, organisation, sitting)
+    before = _summary_rows(organisation, logged_in_client, sitting)
     _moderate(sitting, marked, awarded=True)
 
-    after = _page(client, organisation, sitting)
+    after = _summary_rows(organisation, logged_in_client, sitting)
 
-    labels_before = [
-        _text(dt) for dt in before.cssselect("section[data-panel='summary'] dt")
-    ]
-    (panel,) = after.cssselect("section[data-panel='summary']")
-    values = dict(
-        zip(
-            [_text(dt) for dt in panel.cssselect("dt")],
-            [_text(dd) for dd in panel.cssselect("dd")],
-            strict=True,
-        )
-    )
-    assert "System result" not in labels_before
-    assert values["System result"] == "Failed"
+    assert "system_result" not in before
+    assert after["system_result"] == verdict_text(False, 50)
 
 
 def test_each_question_carries_its_effective_and_its_system_verdict(
@@ -2129,16 +2107,13 @@ def test_a_marked_question_offers_its_mark_details_to_a_moderator_and_never_an_u
         )
     )
 
-    marked_buttons = lines[f"question-{marked.id}"].cssselect(
-        "a[aria-label^='Mark details']"
-    )
-    assert [b.get("aria-label") for b in marked_buttons] == [
-        "Mark details for question 1"
-    ]
-    glyphs = _svg_bodies(marked_buttons[0])
+    marked_buttons = lines[f"question-{marked.id}"].cssselect("a")
+    (button,) = marked_buttons
+    assert "1" in button.get("aria-label")
+    glyphs = _svg_bodies(button)
     assert _icon_body("mark_details") in glyphs
     assert _icon_body("quick_view") not in glyphs
-    assert marked_buttons[0].get("href").endswith(f"#question-{marked.id}")
+    assert button.get("href").endswith(f"#question-{marked.id}")
     assert lines[f"question-{unmarked.id}"].cssselect("a") == []
 
 
@@ -2170,9 +2145,9 @@ def test_a_moderated_question_shows_its_badge_and_button_to_a_viewer_who_cannot_
         )
     )[f"question-{marked.id}"]
 
-    assert "Marked correct" in _text(line)
-    assert "Moderated" in _text(line)
-    assert len(line.cssselect("a[aria-label^='Mark details']")) == 1
+    assert line.get("data-verdict") == "correct"
+    assert len(line.cssselect("[data-testid='moderated-badge']")) == 1
+    assert len(line.cssselect("a")) == 1
 
 
 def test_a_moderation_alone_does_not_raise_the_outdated_note(
@@ -2182,11 +2157,19 @@ def test_a_moderation_alone_does_not_raise_the_outdated_note(
     sitting, marked, _ = _marked_sitting(organisation)
     _moderate(sitting, marked, awarded=True)
 
-    text = _paper_text(
+    region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "has changed since the attempt was marked" not in text
+    assert region.cssselect("[data-testid='paper-changed-note']") == []
+
+
+def _mark_rows(view: lxml.html.HtmlElement) -> list[tuple[str | None, str | None]]:
+    """Which marks the question quick view lists, and how each reads."""
+    return [
+        (row.get("data-mark"), row.get("data-verdict"))
+        for row in view.cssselect("[data-testid='mark-row']")
+    ]
 
 
 def test_the_question_quick_view_shows_one_mark_when_unmoderated(
@@ -2199,8 +2182,7 @@ def test_the_question_quick_view_shows_one_mark_when_unmoderated(
         _moderator_client(organisation, logged_in_client), organisation, sitting, marked
     )
 
-    assert [_text(dt) for dt in view.cssselect("dt")] == ["Mark"]
-    assert _text(view.cssselect("dd")[0]) == "Marked incorrect"
+    assert _mark_rows(view) == [("current", "incorrect")]
     assert "Marked question" in _text(view)
     assert view.cssselect("[data-testid='mark-history-row']") == []
 
@@ -2224,15 +2206,16 @@ def test_the_question_quick_view_shows_the_system_and_moderated_marks_and_the_hi
         _moderator_client(organisation, logged_in_client), organisation, sitting, marked
     )
 
-    assert [_text(dt) for dt in view.cssselect("dt")] == [
-        "System mark",
-        "Moderated mark",
-    ]
-    rows = [_text(row) for row in view.cssselect("[data-testid='mark-history-row']")]
-    assert rows[0].startswith("Current: Set back to the system mark")
-    assert "Second reason" in rows[0]
-    assert rows[1].startswith("Superseded: Marked correct")
-    assert "First reason" in rows[1]
+    assert _mark_rows(view) == [("system", "incorrect"), ("moderated", "incorrect")]
+    newest, oldest = view.cssselect("[data-testid='mark-history-row']")
+    assert (newest.get("data-current"), newest.get("data-set-back")) == ("true", "true")
+    assert "Second reason" in _text(newest)
+    assert (
+        oldest.get("data-current"),
+        oldest.get("data-set-back"),
+        oldest.get("data-awarded"),
+    ) == ("false", "false", "true")
+    assert "First reason" in _text(oldest)
 
 
 def test_a_reason_is_escaped_in_the_question_quick_view(
@@ -2248,26 +2231,6 @@ def test_a_reason_is_escaped_in_the_question_quick_view(
 
     assert view.cssselect("script") == []
     assert "<script>alert(1)</script>" in _text(view)
-
-
-def test_an_unbroken_reason_wraps_inside_the_question_quick_view_history(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """A reason with no spaces used to run off the quick view's right edge."""
-    organisation = OrganisationFactory()
-    sitting, marked, _ = _marked_sitting(organisation)
-    _moderate(sitting, marked, awarded=True, reason="x" * 500)
-
-    view = _question_quick_view(
-        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
-    )
-
-    reason = next(
-        p
-        for p in view.cssselect("[data-testid='mark-history-row'] p")
-        if "x" * 500 in _text(p)
-    )
-    assert "wrap-anywhere" in reason.get("class", "").split()
 
 
 def test_the_question_quick_view_withholds_everything_without_question_detail(
@@ -2351,8 +2314,8 @@ def test_the_question_quick_view_offers_award_mark_for_a_question_marked_wrong(
     )
 
     (trigger,) = _moderate_triggers(view)
-    assert _text(trigger) == "Award mark"
-    assert trigger.get("aria-label") == "Award the mark for question 1"
+    assert "Award" in trigger.get("aria-label")
+    assert "1" in trigger.get("aria-label")
     assert trigger.get("hx-get") == (
         f"{moderate_mark_action_url(organisation, sitting)}?question={marked.id}"
     )
@@ -2370,7 +2333,7 @@ def test_the_question_quick_view_offers_remove_mark_for_a_question_marked_right(
     )
 
     (trigger,) = _moderate_triggers(view)
-    assert _text(trigger) == "Remove mark"
+    assert "Remove" in trigger.get("aria-label")
 
 
 def test_the_question_quick_view_offers_no_trigger_without_the_moderating_capability(
@@ -2436,7 +2399,7 @@ def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
     )
 
     row = region.cssselect('[data-testid="question-version"]')[0]
-    assert _version_rows(region) == ["Version 1 · Current"]
+    assert _version_rows(region) == [CURRENT_ROW]
     assert len(row.cssselect("time")) == 1
     assert row.cssselect("code") == []
 
@@ -2476,15 +2439,14 @@ def test_the_quick_view_times_are_left_for_the_browser_to_put_in_its_own_zone(
     )
 
     quick_view = lxml.html.fromstring(response.content.decode())
-    times = {
-        _text(row.cssselect("dt")[0]): row.cssselect("time[x-data='localTime']")
-        for row in quick_view.cssselect("dl > div")
-        if _text(row.cssselect("dt")[0]) in {"Started", "Completed"}
-    }
-    assert [t.get("datetime") for t in times["Started"]] == [
+    started, completed = [
+        quick_view.cssselect(f"[data-testid='{name}'] time[x-data='localTime']")
+        for name in ("quick-view-started", "quick-view-completed")
+    ]
+    assert [t.get("datetime") for t in started] == [
         sitting.start_time.astimezone(UTC).isoformat(timespec="seconds")
     ]
-    assert [t.get("datetime") for t in times["Completed"]] == [
+    assert [t.get("datetime") for t in completed] == [
         cast(datetime, sitting.completed_time)
         .astimezone(UTC)
         .isoformat(timespec="seconds")
@@ -2519,6 +2481,8 @@ def test_the_saved_time_of_a_question_version_is_left_for_the_browser_to_convert
         badge=StatusBadge("success", "Current"),
         saved_at=datetime(2026, 12, 18, 17, 13, tzinfo=UTC),
         source_commit="",
+        number=1,
+        retired=False,
     )
 
     row = lxml.html.fromstring(

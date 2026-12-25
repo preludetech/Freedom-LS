@@ -20,13 +20,13 @@ with one run shows neither its run number nor how it started.
                     <p class="font-medium">{{ detail.course_title }}</p>
                 {% endif %}
                 {% course_retired_badge course as retired %}{% if retired %}<c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
-                <p class="text-sm text-muted">{% if detail.cohort_name %}via {{ detail.cohort_name }}{% else %}Individual{% endif %}</p>
+                <p class="text-sm text-muted" data-testid="registration-kind" data-kind="{% if detail.cohort_name %}cohort{% else %}individual{% endif %}">{% if detail.cohort_name %}via {{ detail.cohort_name }}{% else %}Individual{% endif %}</p>
                 {% include "educator_interface/partials/course_shared_by.html" %}
                 {% if detail.run.course_has_several_runs %}
-                    <p class="flex flex-wrap gap-x-2 text-sm text-muted"><span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span></p>
+                    <p class="flex flex-wrap gap-x-2 text-sm text-muted" data-testid="course-run" data-run="{{ detail.run.number }}" data-start-reason="{{ detail.run.start_reason }}"><span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span></p>
                 {% endif %}
                 {% if detail.run.restart_reason %}
-                    <p class="text-sm text-muted">Reason: {{ detail.run.restart_reason }}</p>
+                    <p class="text-sm text-muted" data-testid="restart-reason">Reason: {{ detail.run.restart_reason }}</p>
                 {% endif %}
             {% endpartialdef %}
             {% partialdef status-cell %}
@@ -40,15 +40,15 @@ with one run shows neither its run number nor how it started.
                     </div>
                 {% else %}
                     <div class="flex flex-col gap-1">
-                        <div><c-panel-status-badge label="Earlier run" tone="muted" /></div>
+                        <div><c-panel-status-badge label="Earlier run" tone="muted" data-testid="earlier-run-badge" /></div>
                         {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags="" %}
-                        <p class="text-sm text-muted">Started: <c-date :value="detail.run.started_at" /></p>
-                        <p class="text-sm text-muted">Closed: <c-date :value="detail.run.closed_at" /></p>
+                        <p class="text-sm text-muted" data-testid="run-started">Started: <c-date :value="detail.run.started_at" /></p>
+                        <p class="text-sm text-muted" data-testid="run-closed">Closed: <c-date :value="detail.run.closed_at" /></p>
                     </div>
                 {% endif %}
             {% endpartialdef %}
             {% partialdef last-completed %}
-                {% if not row.shows_progress %}{% elif detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
+                {% if not row.shows_progress %}{% elif detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}<span data-testid="nothing-completed">Nothing completed yet</span>{% endif %}
             {% endpartialdef %}
             {% partialdef row-actions %}
                 <c-data-table-actions>
@@ -74,7 +74,7 @@ with one run shows neither its run number nor how it started.
                         <td>{% partial status-cell %}</td>
                         <td>{% if row.shows_progress %}<div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div>{% endif %}</td>
                         <td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{{ detail.completed_item_count }} of {{ detail.total_item_count }}{% endif %}</td>
-                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% if row.shows_progress %}{% include "educator_interface/partials/learning_time_against_minimum.html" %}{% endif %}</td>{% endif %}
+                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums" data-testid="learning-time-cell">{% if row.shows_progress %}{% include "educator_interface/partials/learning_time_against_minimum.html" %}{% endif %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
                         {% if show_actions %}<td>{% if has_actions %}{% partial row-actions %}{% endif %}</td>{% endif %}
                     </tr>
@@ -97,6 +97,6 @@ with one run shows neither its run number nor how it started.
             </c-panel-table>
         </div>
     {% else %}
-        <c-panel-empty-state message="Not registered on any courses yet." />
+        <c-panel-empty-state message="Not registered on any courses yet." data-testid="courses-empty" />
     {% endif %}
 {% endblock panel_body %}

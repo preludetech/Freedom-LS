@@ -16,13 +16,13 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
                 <c-panel-callout tone="info" data-testid="disturbed-fail-note">Failed because of a disturbance. These marks are not counted.</c-panel-callout>
             {% endif %}
             {% if score_outdated %}
-                <c-panel-callout tone="warning">This quiz has changed since the attempt was marked. The score is the one recorded at submission; the marks below use the current answers.</c-panel-callout>
+                <c-panel-callout tone="warning" data-testid="paper-changed-note">This quiz has changed since the attempt was marked. The score is the one recorded at submission; the marks below use the current answers.</c-panel-callout>
             {% endif %}
             {% if has_missing_served_items %}
-                <c-panel-callout tone="warning">Some items served in this attempt have since been deleted from the quiz and are not shown.</c-panel-callout>
+                <c-panel-callout tone="warning" data-testid="paper-deleted-items-note">Some items served in this attempt have since been deleted from the quiz and are not shown.</c-panel-callout>
             {% endif %}
             {% if predates_served_order %}
-                <c-panel-callout tone="info">This attempt predates the record of the served order. Pages, questions and options are shown in the quiz's current order, limited to the questions recorded as asked where that was recorded. Answered questions show the version they were answered on; others show the current version.</c-panel-callout>
+                <c-panel-callout tone="info" data-testid="paper-predates-note">This attempt predates the record of the served order. Pages, questions and options are shown in the quiz's current order, limited to the questions recorded as asked where that was recorded. Answered questions show the version they were answered on; others show the current version.</c-panel-callout>
             {% endif %}
             {% for entry in paper_pages %}
                 <section class="flex flex-col gap-4">

@@ -14,8 +14,8 @@ badge in place of it. Required context: detail (LearnerCourseDetail), inactive_s
     <div class="space-y-4">
         {% if detail.run.course_has_several_runs %}
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-                {% if not detail.run.is_current and detail.is_active %}<c-panel-status-badge label="Earlier run" tone="muted" />{% endif %}
-                <span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
+                {% if not detail.run.is_current and detail.is_active %}<c-panel-status-badge label="Earlier run" tone="muted" data-testid="earlier-run-badge" />{% endif %}
+                <span data-testid="course-run" data-run="{{ detail.run.number }}">Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
             </div>
         {% endif %}
         <div class="flex flex-col gap-1">
@@ -27,7 +27,7 @@ badge in place of it. Required context: detail (LearnerCourseDetail), inactive_s
             <c-panel-definition-row label="Items completed">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
             <c-panel-definition-row label="Quizzes passed">{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}</c-panel-definition-row>
             {% if detail.learning_seconds is not None %}
-                <c-panel-definition-row label="Learning time">
+                <c-panel-definition-row label="Learning time" data-testid="figures-learning-time">
                     {{ detail.learning_seconds|learning_duration_text }}
                     {% if detail.quiz_minimum_seconds is not None %}<span class="block text-muted">Quiz minimum {{ detail.quiz_minimum_seconds|learning_duration_text }}</span>{% endif %}
                 </c-panel-definition-row>

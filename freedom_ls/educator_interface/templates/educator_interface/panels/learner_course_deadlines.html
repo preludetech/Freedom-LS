@@ -8,14 +8,14 @@ viewer_can_pause (whether the reader may pause this course past the learner's li
 {% block panel_body %}
     <div class="space-y-4">
         {% if pause %}
-            <div data-testid="pause-line" class="space-y-1">
+            <div data-testid="pause-line" data-paused="true" class="space-y-1">
                 <p class="font-medium">{{ pause.since_text }}</p>
                 {% if pause.resumes_text %}<p>{{ pause.resumes_text }}</p>{% endif %}
                 <p class="text-muted">Paused by {{ pause.paused_by }}</p>
                 {% if pause.reason %}<p>Reason: {{ pause.reason }}</p>{% endif %}
             </div>
         {% else %}
-            <p data-testid="pause-line">This course is not paused.</p>
+            <p data-testid="pause-line" data-paused="false">This course is not paused.</p>
         {% endif %}
         <c-panel-definition-list columns="2" data-testid="pause-policy">
             {% for row in policy_rows %}

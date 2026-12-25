@@ -284,7 +284,7 @@ class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
         try:
             self.apply_change(ctx, form.cleaned_data)
         except DeadlineActionError as error:
-            return self.refused_form_response(ctx, str(error))
+            return self.refused_form_response(ctx, str(error), refusal_code=error.code)
         return registration_changed_response(self.course_progress(ctx).learner)
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
@@ -785,7 +785,9 @@ class SetDeadline(DeadlineActionMixin):
                     record, item, value, actor=actor, reason=ctx.reason
                 )
         except DeadlineActionError as error:
-            return self.refused_form_response(ctx, str(error), value_form=value_form)
+            return self.refused_form_response(
+                ctx, str(error), value_form=value_form, refusal_code=error.code
+            )
         if not changed:
             return changed_response({})
         return registration_changed_response(record.learner)

@@ -13,15 +13,15 @@ moderate_aria_label.
         <div class="[&>p:first-child]:mt-0 [&>p:last-child]:mb-0" data-testid="question-text">{{ question.rendered_question }}</div>
         <c-panel-definition-list columns="2">
             {% if mark.mark_moderation %}
-                <c-panel-definition-row label="System mark" class="col-span-2">
+                <c-panel-definition-row label="System mark" class="col-span-2" data-testid="mark-row" data-mark="system" data-verdict="{{ mark.system_verdict }}">
                     {% if mark.system_verdict == "correct" %}Marked correct{% else %}Marked incorrect{% endif %}
                 </c-panel-definition-row>
-                <c-panel-definition-row label="Moderated mark" class="col-span-2">
+                <c-panel-definition-row label="Moderated mark" class="col-span-2" data-testid="mark-row" data-mark="moderated" data-verdict="{{ mark.verdict }}">
                     {% if mark.verdict == "correct" %}Marked correct{% else %}Marked incorrect{% endif %}
                     <c-panel-status-badge :badge="moderated_badge" />
                 </c-panel-definition-row>
             {% else %}
-                <c-panel-definition-row label="Mark" class="col-span-2">
+                <c-panel-definition-row label="Mark" class="col-span-2" data-testid="mark-row" data-mark="current" data-verdict="{{ mark.verdict }}">
                     {% if mark.verdict == "correct" %}Marked correct{% elif mark.verdict == "incorrect" %}Marked incorrect{% else %}Not marked{% endif %}
                 </c-panel-definition-row>
             {% endif %}
@@ -36,7 +36,7 @@ moderate_aria_label.
                 <c-panel-heading>History</c-panel-heading>
                 <c-panel-list>
                     {% for row in history %}
-                        <li class="flex flex-col gap-1 py-3" data-testid="mark-history-row">
+                        <li class="flex flex-col gap-1 py-3" data-testid="mark-history-row" data-current="{{ forloop.first|yesno:'true,false' }}" data-set-back="{{ row.set_back|yesno:'true,false' }}" data-awarded="{{ row.awarded|yesno:'true,false' }}">
                             <p class="font-medium">{{ row.status }}: {% if row.set_back %}Set back to the system mark{% else %}{{ row.outcome }}{% endif %}</p>
                             <p class="text-sm text-muted">{{ row.moderator_label }}, <c-datetime :value="row.when" /></p>
                             <p class="text-sm wrap-anywhere">{{ row.reason }}</p>

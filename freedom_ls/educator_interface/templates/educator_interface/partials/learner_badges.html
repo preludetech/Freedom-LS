@@ -14,7 +14,7 @@ learner appears.
     <c-panel-status-badge :badge="status_badge" data-testid="progress-status" />
     {% if paused %}
         {% paused_badge as paused_status %}
-        <c-panel-status-badge :badge="paused_status" />
+        <c-panel-status-badge :badge="paused_status" data-testid="paused-badge" />
     {% endif %}
     {% for flag in shown_flags %}
         {% flag_badge flag as badge %}

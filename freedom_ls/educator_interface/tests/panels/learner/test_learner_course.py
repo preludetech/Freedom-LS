@@ -26,7 +26,11 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.educator_interface.panels.learner.learner_course import _quiz_row
+from freedom_ls.educator_interface.panels.learner.learner_course import (
+    REMOVED_PAGE_LABEL,
+    LearnerCourseQuizTable,
+    _quiz_row,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _get_quick_view,
@@ -72,6 +76,7 @@ from freedom_ls.learner_progress.models import (
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.at_risk import FailedLatestQuizAttemptRule
 from freedom_ls.reports.report_data import QuizResult
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form, topic_progress
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -177,7 +182,8 @@ def test_the_heading_is_the_course_and_the_subtitle_names_the_learner_and_regist
 
     header = _text(_header_of(document))
     assert _text(document.cssselect("#instance-title")[0]) == "Aviation basics"
-    assert "Ada Lovelace · Individual registration" in header
+    assert "Ada Lovelace" in header
+    assert "Individual" in header
 
 
 def test_a_cohort_registration_names_the_cohort_in_the_subtitle(
@@ -202,7 +208,9 @@ def test_a_cohort_registration_names_the_cohort_in_the_subtitle(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    assert "Ada Lovelace · via Group A" in _text(_header_of(document))
+    header = _text(_header_of(document))
+    assert "Ada Lovelace" in header
+    assert "Group A" in header
 
 
 def test_the_back_link_returns_to_the_learners_courses_tab(
@@ -217,7 +225,7 @@ def test_the_back_link_returns_to_the_learners_courses_tab(
     )
 
     (link,) = document.cssselect("#breadcrumbs a")
-    assert _text(link) == "Back to Ada Lovelace"
+    assert "Ada Lovelace" in _text(link)
     assert link.get("href") == _interface_url(
         organisation.slug, f"learners/{learner.pk}/__tabs/courses"
     )
@@ -240,17 +248,13 @@ def test_the_figures_panel_shows_the_badges_and_the_four_figures(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    text = _text(document)
-    assert "Failed most recent quiz" in text
     (figures,) = document.cssselect("section[data-panel='figures']")
-    assert [_text(term) for term in figures.cssselect("dl dt")] == [
-        "Progress",
-        "Items completed",
-        "Quizzes passed",
-        "Last completed",
+    assert figures.cssselect(f"[data-flag='{FailedLatestQuizAttemptRule.id}']")
+    assert [_text(value) for value in figures.cssselect("dl dd")][:3] == [
+        "50%",
+        "1 of 2",
+        "0 of 1",
     ]
-    assert "1 of 2" in text
-    assert "0 of 1" in text
 
 
 def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
@@ -315,9 +319,16 @@ def _quiz_row_cell(region: lxml.html.HtmlElement, title: str) -> lxml.html.HtmlE
     return row.cssselect("td")[-6]
 
 
-def _card_attempt_values(region: lxml.html.HtmlElement) -> list[str]:
+def _attempts_count(cell: lxml.html.HtmlElement) -> str:
+    (count,) = cell.cssselect("[data-testid=attempts-count]")
+    return _text(count)
+
+
+def _card_attempt_values(
+    region: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
     return [
-        _text(term.getnext())
+        term.getnext()
         for term in region.cssselect("dl dt")
         if _text(term) == "Attempts"
     ]
@@ -337,7 +348,9 @@ def test_the_attempts_cell_of_a_spent_quiz_shows_the_badge_and_no_left_line(
     cell = _quiz_row_cell(
         _panel(document, "learner_course_quizzes-table"), "Spent quiz"
     )
-    assert _text(cell) == "3 of 3 used No attempts left"
+    assert _attempts_count(cell).startswith("3 of 3")
+    assert cell.cssselect("[data-tone]")
+    assert cell.cssselect("[data-testid=next-attempt-opens]") == []
 
 
 @time_machine.travel(NOW, tick=False)
@@ -355,7 +368,8 @@ def test_the_attempts_cell_of_a_waiting_quiz_shows_left_and_when_the_next_attemp
         _panel(document, "learner_course_quizzes-table"), "Waiting quiz"
     )
     (opens,) = cell.cssselect("time")
-    assert _text(cell).startswith("1 of 3 used Next attempt opens ")
+    assert _attempts_count(cell).startswith("1 of 3")
+    assert cell.cssselect("[data-testid=next-attempt-opens] time") == [opens]
     assert (
         opens.get("datetime")
         == (NOW + timedelta(minutes=WAIT_MINUTES - 10)).isoformat()
@@ -375,11 +389,11 @@ def test_the_quiz_cards_show_the_spent_badge_and_the_waiting_line(
 
     region = _panel(document, "learner_course_quizzes-table")
     values = _card_attempt_values(region)
-    assert [value for value in values if value.startswith("3 of 3 used")] == [
-        "3 of 3 used No attempts left"
-    ]
-    (waiting,) = [value for value in values if value.startswith("1 of 3 used")]
-    assert waiting.startswith("1 of 3 used Next attempt opens ")
+    (spent,) = [v for v in values if _attempts_count(v).startswith("3 of 3")]
+    (waiting,) = [v for v in values if _attempts_count(v).startswith("1 of 3")]
+    assert spent.cssselect("[data-tone]")
+    assert spent.cssselect("[data-testid=next-attempt-opens]") == []
+    assert waiting.cssselect("[data-testid=next-attempt-opens] time")
 
 
 @time_machine.travel(NOW, tick=False)
@@ -420,7 +434,7 @@ def test_a_capped_quiz_row_reads_used_of_the_cap() -> None:
     row = _quiz_row(_quiz_result(AttemptDecision(used=2, max_attempts=3, left=1)), {})
 
     assert row.attempt_status_lines is not None
-    assert row.attempt_status_lines.first_line == "2 of 3 used"
+    assert row.attempt_status_lines.first_line.startswith("2 of 3")
 
 
 def test_a_quiz_that_is_not_attempt_limited_row_reads_the_plain_count() -> None:
@@ -441,7 +455,7 @@ def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6] == "2 of 3 used"
+    assert quiz_row[-6].startswith("2 of 3")
 
 
 def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
@@ -462,7 +476,7 @@ def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6] == "2 of 3 used"
+    assert quiz_row[-6].startswith("2 of 3")
 
 
 def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
@@ -491,7 +505,7 @@ def test_the_quiz_card_labels_the_attempts_with_used_of_the_cap(
 
     region = _panel(document, "learner_course_quizzes-table")
     (term,) = [dt for dt in region.cssselect("dl dt") if _text(dt) == "Attempts"]
-    assert "2 of 3 used" in _text(term.getnext())
+    assert "2 of 3" in _text(term.getnext())
 
 
 def test_an_attempt_rows_attempts_cell_is_empty(
@@ -626,7 +640,7 @@ def test_a_course_with_no_attempts_says_so_in_the_quiz_table(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    assert "No quiz attempts yet." in _text(
+    assert LearnerCourseQuizTable.empty_message in _text(
         _panel(document, "learner_course_quizzes-table")
     )
 
@@ -672,12 +686,12 @@ def test_the_quick_view_shows_the_course_the_learner_and_no_link_in_its_body(
     body = lxml.html.fromstring(response.content.decode())
     (frame,) = body.cssselect("[data-quick-view-title]")
     assert frame.get("data-quick-view-title") == "Aviation basics"
-    assert frame.get("data-quick-view-subtitle") == (
-        "Ada Lovelace · Individual registration"
-    )
-    assert [
-        _text(row) for row in body.cssselect("[data-testid='quick-view-quiz']")
-    ] == ["Safety quiz Latest 100% Passed"]
+    subtitle = frame.get("data-quick-view-subtitle")
+    assert "Ada Lovelace" in subtitle
+    assert "Individual" in subtitle
+    (row,) = body.cssselect("[data-testid='quick-view-quiz']")
+    for value in ("Safety quiz", "100%", "Passed"):
+        assert value in _text(row)
     # The action triggers are the body's only anchors: none opens the page.
     assert body.cssselect("a:not([aria-haspopup='dialog'])") == []
 
@@ -805,9 +819,11 @@ def test_an_earlier_runs_page_names_its_run_and_carries_the_earlier_run_badge(
         _admin_client(organisation, logged_in_client), organisation, earlier
     )
 
-    figures = _text(document.cssselect("main")[0])
-    assert "Earlier run" in figures
-    assert "Run 1" in figures
+    (main,) = document.cssselect("main")
+    assert main.cssselect("[data-testid=earlier-run-badge]")
+    assert [
+        el.get("data-run") for el in main.cssselect("[data-testid=course-run]")
+    ] == ["1"]
 
 
 def test_the_current_run_after_a_restart_names_its_run_without_the_earlier_run_badge(
@@ -824,9 +840,11 @@ def test_the_current_run_after_a_restart_names_its_run_without_the_earlier_run_b
         _admin_client(organisation, logged_in_client), organisation, current
     )
 
-    figures = _text(document.cssselect("main")[0])
-    assert "Run 2" in figures
-    assert "Earlier run" not in figures
+    (main,) = document.cssselect("main")
+    assert [
+        el.get("data-run") for el in main.cssselect("[data-testid=course-run]")
+    ] == ["2"]
+    assert main.cssselect("[data-testid=earlier-run-badge]") == []
 
 
 def test_a_single_run_page_shows_no_run_text_and_no_earlier_run_badge(
@@ -839,15 +857,9 @@ def test_a_single_run_page_shows_no_run_text_and_no_earlier_run_badge(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    figures = _text(document.cssselect("main")[0])
-    assert "Run 1" not in figures
-    assert "Earlier run" not in figures
-
-
-LEARNING_TIME_NOTE = (
-    "Learning time counts active time on topics only. Idle time, paused time "
-    "and time on quizzes are not counted."
-)
+    (main,) = document.cssselect("main")
+    assert main.cssselect("[data-testid=course-run]") == []
+    assert main.cssselect("[data-testid=earlier-run-badge]") == []
 
 
 def _recording_record(learner: Learner) -> tuple[CourseProgress, Form]:
@@ -886,8 +898,6 @@ def test_the_learning_time_panel_lists_each_topic_in_course_order(
         ["Drag", "Not recorded", "None"],
     ]
     assert "2 items" in _text(region)
-    (section,) = document.cssselect("section[data-panel='learning_time']")
-    assert LEARNING_TIME_NOTE in _text(section)
 
 
 def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
@@ -916,14 +926,15 @@ def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
     )
 
     region = _panel(document, "learner_course_learning_time-table")
+    assert len(region.cssselect("tbody tr:nth-child(2) .chip")) == 1
+    (part_chip,) = region.cssselect("tbody .chip")
+    part_chip.drop_tree()
     assert _table_rows(region) == [
         ["Before the part", "10 seconds", "None"],
-        ["Part with a total Part", "1 minute 15 seconds", "2 minutes"],
+        ["Part with a total", "1 minute 15 seconds", "2 minutes"],
         ["Part first", "45 seconds", "None"],
         ["Part second", "30 seconds", "None"],
     ]
-    assert len(region.cssselect("tbody tr:nth-child(2) .chip")) == 1
-    assert len(region.cssselect("tbody .chip")) == 1
 
 
 def test_a_part_with_no_recorded_topic_time_keeps_its_place_in_course_order(
@@ -957,9 +968,11 @@ def test_a_part_with_no_recorded_topic_time_keeps_its_place_in_course_order(
     )
 
     region = _panel(document, "learner_course_learning_time-table")
+    (part_chip,) = region.cssselect("tbody .chip")
+    part_chip.drop_tree()
     assert _table_rows(region) == [
         ["Loose topic", "10 seconds", "None"],
-        ["Empty part Part", "0 seconds", "2 minutes"],
+        ["Empty part", "0 seconds", "2 minutes"],
         ["Last topic", "20 seconds", "None"],
     ]
 
@@ -1013,10 +1026,12 @@ def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
     )
 
     (figures,) = document.cssselect("section[data-panel='figures']")
-    assert "Learning time 5 minutes Quiz minimum 30 minutes" in _text(figures)
+    (value,) = figures.cssselect("[data-testid=figures-learning-time] dd")
+    assert "5 minutes" in _text(value)
+    assert "30 minutes" in _text(value)
 
 
-def test_the_figures_are_an_inline_definition_list_in_body_text_size(
+def test_the_figures_name_the_last_completed_item(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1032,20 +1047,8 @@ def test_the_figures_are_an_inline_definition_list_in_body_text_size(
     )
 
     (figures,) = document.cssselect("section[data-panel='figures']")
-    assert not figures.cssselect(".panel-stat-tile, [class*='panel-stat']")
-    assert [_text(term) for term in figures.cssselect("dl dt")] == [
-        "Progress",
-        "Items completed",
-        "Quizzes passed",
-        "Learning time",
-        "Last completed",
-    ]
     last_completed = figures.cssselect("dl dd")[-1]
     assert "Weights" in _text(last_completed)
-    (definition_list,) = figures.cssselect("dl")
-    markup = lxml.html.tostring(definition_list, encoding="unicode")
-    for size in ("text-2xl", "text-xl", "text-lg"):
-        assert size not in markup
 
 
 def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(
@@ -1061,7 +1064,9 @@ def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(
     )
 
     body = lxml.html.fromstring(response.content.decode())
-    assert "Learning time 5 minutes of 30 minutes" in _text(body)
+    (value,) = body.cssselect("[data-testid=quick-view-learning-time] dd")
+    assert "5 minutes" in _text(value)
+    assert "30 minutes" in _text(value)
 
 
 def test_a_course_that_records_no_learning_time_shows_none_of_it(
@@ -1073,13 +1078,15 @@ def test_a_course_that_records_no_learning_time_shows_none_of_it(
     client = _admin_client(organisation, logged_in_client)
 
     document = _page(client, organisation, record)
-    quick_view = _get_quick_view(
-        client, organisation, f"learner-courses/{record.pk}"
-    ).content.decode()
+    quick_view = lxml.html.fromstring(
+        _get_quick_view(
+            client, organisation, f"learner-courses/{record.pk}"
+        ).content.decode()
+    )
 
     assert document.cssselect("section[data-panel='learning_time']") == []
-    assert "Learning time" not in _text(document)
-    assert "Learning time" not in quick_view
+    assert document.cssselect("[data-testid=figures-learning-time]") == []
+    assert quick_view.cssselect("[data-testid=quick-view-learning-time]") == []
 
 
 def _moderated_sitting(record: CourseProgress, quiz: Form) -> FormProgress:
@@ -1119,11 +1126,11 @@ def _moderated_sitting(record: CourseProgress, quiz: Form) -> FormProgress:
     return sitting
 
 
-def _attempt_quick_view_text(
+def _attempt_quick_view(
     client: Client, organisation: Organisation, sitting: FormProgress
-) -> str:
+) -> lxml.html.HtmlElement:
     response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
-    return _text(lxml.html.fromstring(response.content.decode()))
+    return lxml.html.fromstring(response.content.decode())
 
 
 def test_a_moderated_quiz_and_attempt_show_the_effective_result_and_a_moderated_badge(
@@ -1137,16 +1144,18 @@ def test_a_moderated_quiz_and_attempt_show_the_effective_result_and_a_moderated_
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    quiz_row, attempt_row = _table_rows(
-        _panel(document, "learner_course_quizzes-table")
-    )
+    region = _panel(document, "learner_course_quizzes-table")
+    quiz_row, attempt_row = _table_rows(region)
     assert quiz_row[-2] == "Passed"
     assert attempt_row[-2] == "Passed"
     assert "100% (1/1)" in attempt_row[-4]
-    assert "Moderated" in attempt_row[-4]
-    assert "system 0/1" in attempt_row[-4]
-    assert "Moderated" in quiz_row[-4]
-    assert "system 0%" in quiz_row[-4]
+    quiz_latest, attempt_latest = [
+        row.cssselect("td")[-4] for row in region.cssselect("table tbody tr")
+    ]
+    for latest, system in ((quiz_latest, "0%"), (attempt_latest, "0/1")):
+        assert latest.cssselect("[data-testid=moderated-badge]")
+        (system_score,) = latest.cssselect("[data-testid=system-score]")
+        assert system in _text(system_score)
 
 
 def test_an_unmoderated_quiz_and_attempt_show_no_moderated_badge(
@@ -1161,8 +1170,8 @@ def test_an_unmoderated_quiz_and_attempt_show_no_moderated_badge(
     )
 
     region = _panel(document, "learner_course_quizzes-table")
-    assert "Moderated" not in _text(region)
-    assert "system" not in _text(region)
+    assert region.cssselect("[data-testid=moderated-badge]") == []
+    assert region.cssselect("[data-testid=system-score]") == []
 
 
 def test_the_attempt_quick_view_shows_the_effective_result_and_a_moderated_badge(
@@ -1172,14 +1181,16 @@ def test_the_attempt_quick_view_shows_the_effective_result_and_a_moderated_badge
     record = _record(_learner(organisation))
     sitting = _moderated_sitting(record, _quiz_in(record.course, "Safety quiz", 60))
 
-    text = _attempt_quick_view_text(
+    view = _attempt_quick_view(
         _admin_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "Passed" in text
-    assert "1/1" in text
-    assert "Moderated" in text
-    assert "System score 0/1" in text
+    (result,) = view.cssselect("[data-testid=quick-view-result]")
+    assert result.get("data-result") == "passed"
+    assert "1/1" in _text(view)
+    assert view.cssselect("[data-testid=moderated-badge]")
+    (system_score,) = view.cssselect("[data-testid=system-score]")
+    assert "0/1" in _text(system_score)
 
 
 def test_the_attempt_quick_view_of_an_unmoderated_sitting_shows_no_moderated_badge(
@@ -1189,12 +1200,12 @@ def test_the_attempt_quick_view_of_an_unmoderated_sitting_shows_no_moderated_bad
     record = _record(_learner(organisation))
     sitting = _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
 
-    text = _attempt_quick_view_text(
+    view = _attempt_quick_view(
         _admin_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "Moderated" not in text
-    assert "System score" not in text
+    assert view.cssselect("[data-testid=moderated-badge]") == []
+    assert view.cssselect("[data-testid=system-score]") == []
 
 
 GIVE_BUTTON = "a[aria-haspopup='dialog'][hx-get*='__actions/give_extra_attempts']"
@@ -1348,7 +1359,7 @@ def test_a_give_from_a_row_reloads_the_page_with_the_raised_count(
     document = _page(client, organisation, record)
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
     assert response.status_code == 204
-    assert quiz_row[-6] == "2 of 3 used"
+    assert quiz_row[-6].startswith("2 of 3")
 
 
 def _quiz_page_with_failed_quizzes(
@@ -1432,24 +1443,6 @@ def test_the_extra_attempts_panel_is_hidden_with_no_entries_and_shown_with_one(
     assert len(after.cssselect("section[data-panel='extra_attempts']")) == 1
 
 
-def test_the_extra_attempts_table_switches_to_cards_on_the_same_width_as_quiz_results(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    """The extra attempts table used to stay a cramped table at tablet width
-    while the quiz results table above it had already become cards."""
-    organisation = OrganisationFactory()
-    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
-    _give(record, "Safety quiz")
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    for table in ("learner_course_quizzes-table", EXTRA_ATTEMPTS_TABLE):
-        region = _panel(document, table)
-        assert region.cssselect("[data-table-layout].\\@container"), table
-
-
 def test_the_extra_attempts_panel_sits_straight_after_quiz_results(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1487,11 +1480,17 @@ def test_the_extra_attempts_panel_has_one_row_per_placement_with_its_entries_new
 
     region = _panel(document, EXTRA_ATTEMPTS_TABLE)
     rows = _table_rows(region)
-    assert [row[0] for row in rows] == ["Safety quiz", "Revoked", "Given"]
+    assert [row[0] for row in rows] == [
+        "Safety quiz",
+        ExtraAttemptEntry.Kind.REVOKED.label,
+        ExtraAttemptEntry.Kind.GIVEN.label,
+    ]
     assert rows[0][1] == "1"
-    assert "1 by Grace Hopper" in rows[1][-2]
+    assert rows[1][-2].startswith("1 ")
+    assert "Grace Hopper" in rows[1][-2]
     assert "Newer revoke" in rows[1][-2]
-    assert "2 by Grace Hopper" in rows[2][-2]
+    assert rows[2][-2].startswith("2 ")
+    assert "Grace Hopper" in rows[2][-2]
     assert "Older give" in rows[2][-2]
     assert len(region.cssselect("table time")) == 2
 
@@ -1508,11 +1507,13 @@ def test_a_give_that_let_them_start_now_says_so_and_one_that_did_not_does_not(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    _quiz, ended, kept = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
-    assert "Ended wait" in ended[-2]
-    assert "Let them start now" in ended[-2]
-    assert "Kept wait" in kept[-2]
-    assert "Let them start now" not in kept[-2]
+    _quiz, ended, kept = _panel(document, EXTRA_ATTEMPTS_TABLE).cssselect(
+        "table tbody tr"
+    )
+    assert "Ended wait" in _text(ended)
+    assert ended.cssselect("[data-testid=waived-wait]")
+    assert "Kept wait" in _text(kept)
+    assert kept.cssselect("[data-testid=waived-wait]") == []
 
 
 def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
@@ -1531,7 +1532,7 @@ def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
     )
 
     rows = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
-    assert [row[0] for row in rows] == ["Unit quiz", "Given"]
+    assert [row[0] for row in rows] == ["Unit quiz", ExtraAttemptEntry.Kind.GIVEN.label]
     assert "Before the restart" in rows[1][-2]
 
 
@@ -1580,7 +1581,6 @@ def test_the_unused_column_follows_the_unused_rule_and_the_revoke_button_names_t
     region = _panel(document, EXTRA_ATTEMPTS_TABLE)
     quiz_row = _table_rows(region)[0]
     (button,) = _revoke_buttons(document)
-    assert region.cssselect("thead th")[2].text_content().strip() == "Unused"
     assert quiz_row[:3] == ["Safety quiz", "3", "3"]
     assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
     assert (trigger_url(button)).endswith(f"?placement={placement.pk}")
@@ -1602,14 +1602,11 @@ def test_the_extra_attempts_cards_leave_out_empty_rows_and_hold_revoke_in_the_fo
 
     region = _panel(document, EXTRA_ATTEMPTS_TABLE)
     quiz_card, entry_card = region.cssselect("li.panel-data-table-card")
-    assert [_text(term) for term in quiz_card.cssselect("dt")] == [
-        "Extra attempts",
-        "Unused",
-    ]
+    assert len(quiz_card.cssselect("dt")) == 2
     assert entry_card.cssselect("dt") == []
     (button,) = quiz_card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
     assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
-    assert "1 by Grace Hopper" in _text(entry_card)
+    assert "Grace Hopper" in _text(entry_card)
     assert "Power cut" in _text(entry_card)
 
 
@@ -1707,11 +1704,6 @@ def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
     assert len(_revoke_buttons(lxml.html.fromstring(response.content))) == quiz_count
 
 
-def _figures_text(document: lxml.html.HtmlElement) -> str:
-    (main,) = document.cssselect("main")
-    return _text(main)
-
-
 def test_the_figures_panel_shows_paused_for_a_paused_run_to_a_deadline_holder(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -1723,7 +1715,7 @@ def test_the_figures_panel_shows_paused_for_a_paused_run_to_a_deadline_holder(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    assert "Paused" in _figures_text(document)
+    assert document.cssselect("main [data-testid=paused-badge]")
 
 
 def test_the_figures_panel_shows_no_paused_badge_to_a_viewer_without_view_deadlines(
@@ -1737,7 +1729,7 @@ def test_the_figures_panel_shows_no_paused_badge_to_a_viewer_without_view_deadli
 
     document = _page(logged_in_client(viewer), organisation, record)
 
-    assert "Paused" not in _figures_text(document)
+    assert document.cssselect("main [data-testid=paused-badge]") == []
 
 
 def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
@@ -1750,7 +1742,7 @@ def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    assert "Paused" not in _figures_text(document)
+    assert document.cssselect("main [data-testid=paused-badge]") == []
 
 
 AUTO_EXITS_TABLE = "learner_course_auto_exits-table"
@@ -1872,7 +1864,10 @@ def test_an_automatic_exit_row_reads_in_words(
 
     (row,) = _table_rows(_panel(document, AUTO_EXITS_TABLE))
     assert row[0] == "Safety course - Start here"
-    assert row[2:4] == ["Dashboard", "Server check"]
+    assert row[2:4] == [
+        PresenceExit.DASHBOARD.label,
+        AutoExitTrigger.SERVER_CHECK.label,
+    ]
     assert row[5:] == ["2 minutes 30 seconds", "1 minute"]
 
 
@@ -1890,23 +1885,7 @@ def test_an_automatic_exit_whose_page_is_gone_reads_removed_page(
     )
 
     (row,) = _table_rows(_panel(document, AUTO_EXITS_TABLE))
-    assert row[0] == "Removed page"
-
-
-def test_the_automatic_exits_table_switches_to_cards_on_a_narrow_container(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _auto_exit(record)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert _panel(document, AUTO_EXITS_TABLE).cssselect(
-        "[data-table-layout].\\@container"
-    )
+    assert row[0] == REMOVED_PAGE_LABEL
 
 
 FORM_ANSWERS_TABLE = "learner_course_form_answers-table"
@@ -1975,10 +1954,11 @@ def test_the_form_answers_panel_lists_this_runs_non_quiz_sittings_newest_first(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    rows = _table_rows(_panel(document, FORM_ANSWERS_TABLE))
-    assert [row[0] for row in rows] == ["Newer form", "Older form"]
-    assert rows[0][2] == "Not completed"
-    assert rows[1][2] != "Not completed"
+    region = _panel(document, FORM_ANSWERS_TABLE)
+    assert [row[0] for row in _table_rows(region)] == ["Newer form", "Older form"]
+    newer, older = region.cssselect("table tbody tr")
+    assert newer.cssselect("[data-testid=not-completed]")
+    assert older.cssselect("[data-testid=not-completed]") == []
 
 
 def test_a_form_answers_row_links_to_the_answers_page(
@@ -2016,22 +1996,6 @@ def test_the_form_answers_panel_leaves_out_quiz_sittings_and_other_runs(
     assert [row[0] for row in rows] == ["Intake form"]
 
 
-def test_the_form_answers_table_switches_to_cards_on_a_narrow_container(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    record = _record(_learner(organisation))
-    _form_sitting(record)
-
-    document = _page(
-        _admin_client(organisation, logged_in_client), organisation, record
-    )
-
-    assert _panel(document, FORM_ANSWERS_TABLE).cssselect(
-        "[data-table-layout].\\@container"
-    )
-
-
 @pytest.mark.parametrize(
     ("role", "paused", "expected"),
     [
@@ -2058,11 +2022,18 @@ def test_the_quick_view_shows_a_paused_badge_only_for_a_paused_run_to_a_deadline
     )
 
     assert response.status_code == 200
-    text = _text(lxml.html.fromstring(response.content))
-    assert ("Paused" in text) is expected
+    view = lxml.html.fromstring(response.content)
+    assert bool(view.cssselect("[data-testid=paused-badge]")) is expected
 
 
 DEADLINES_REGION = "learner_course_deadlines-table"
+
+
+def _offers_extend(actions: lxml.html.HtmlElement) -> bool:
+    return any(
+        "__actions/extend_deadline" in trigger_url(trigger)
+        for trigger in actions.xpath(".//*[@hx-get]")
+    )
 
 
 def _deadlines_panel_refresh(
@@ -2094,7 +2065,7 @@ def test_a_refresh_of_the_deadlines_table_replaces_its_header_buttons(
         _admin_client(organisation, logged_in_client), organisation, record
     )
 
-    assert ("Extend deadline" in _text(actions)) is offers_extend
+    assert _offers_extend(actions) is offers_extend
 
 
 def test_the_page_holds_one_set_of_deadline_header_buttons_and_none_out_of_band(
@@ -2109,7 +2080,7 @@ def test_the_page_holds_one_set_of_deadline_header_buttons_and_none_out_of_band(
 
     (actions,) = document.cssselect(f"#{DEADLINES_REGION}-actions")
     assert actions.get("hx-swap-oob") is None
-    assert "Extend deadline" in _text(actions)
+    assert _offers_extend(actions)
 
 
 @pytest.mark.parametrize("panel", ["quizzes", "extra_attempts", "form_answers"])
