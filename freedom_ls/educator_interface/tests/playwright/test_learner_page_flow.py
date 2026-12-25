@@ -9,13 +9,16 @@ from typing import cast
 
 import pytest
 from playwright.sync_api import Page, expect
+from pytest_django.fixtures import SettingsWrapper
 from pytest_django.live_server_helper import LiveServer
 
 from django.core.files.base import ContentFile
 from django.utils import timezone
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests.profile_picture_samples import png_bytes
+from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -728,3 +731,74 @@ def test_an_admin_moves_deactivates_and_reactivates_a_learner(
         _check_renaming_from_the_courses_tab(
             page, learner_url(f"{learner.pk}/__tabs/courses")
         )
+
+
+def _check_the_dialog_holds_the_whole_conversation(page: Page) -> None:
+    """The header, the thread and the footer all lie inside the open dialog, the
+    dialog lies on the screen, and the messages are what scrolls."""
+    dialog = page.locator("#app-modal")
+    expect(dialog.get_by_role("log")).to_be_visible()
+    # Below the sm breakpoint the dialog slides up into place.
+    expect(dialog).to_have_css("transform", "none")
+    screen = page.viewport_size
+    assert screen is not None
+    frame = dialog.bounding_box()
+    title = dialog.locator("#app-modal-title").bounding_box()
+    log = dialog.get_by_role("log")
+    thread = log.bounding_box()
+    footer = dialog.locator("#app-modal-body [data-modal-footer]").bounding_box()
+    assert frame is not None
+    assert title is not None
+    assert thread is not None
+    assert footer is not None
+    bottom = frame["y"] + frame["height"]
+    assert frame["y"] >= 0, "the dialog starts above the screen"
+    assert bottom <= screen["height"] + 1, "the dialog ends below the screen"
+    assert title["y"] >= frame["y"], "the title is cut off"
+    assert footer["y"] + footer["height"] <= bottom + 0.5, "the footer is cut off"
+    assert thread["y"] + thread["height"] <= footer["y"], (
+        "the thread is under the footer"
+    )
+    assert frame["height"] >= screen["height"] * 0.8, "the dialog is short"
+    assert log.evaluate("el => el.scrollHeight > el.clientHeight"), (
+        "the messages do not scroll"
+    )
+
+
+def test_a_colleagues_conversation_dialog_fits_the_screen(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: User,
+    settings: SettingsWrapper,
+) -> None:
+    """A long name wraps the dialog title on a phone, which used to push the
+    footer's Close button out of the dialog and off a short screen."""
+    settings.MESSAGING_ENABLED = True
+    page = educator_logged_in_page
+    organisation = OrganisationFactory()
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    learner = LearnerFactory(organisation=organisation)
+    colleague = UserFactory(
+        staff=True, first_name="Maximiliana", last_name="Featherstonehaugh-Ahmed"
+    )
+    assign_role(grantor, colleague, "organisation_admin", organisation)
+    conversation = ConversationFactory(between=(colleague, learner.user))
+    MessageFactory.create_batch(30, conversation=conversation, sender=colleague)
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, f"learners/{learner.pk}/__tabs/messages"
+        )
+    )
+    page.locator("#main-content [hx-get*='view_conversation']").click()
+    for viewport in (
+        {"width": 375, "height": 812},
+        {"width": 375, "height": 667},
+        *QA_VIEWPORTS[1:],
+        {"width": 1280, "height": 700},
+    ):
+        page.set_viewport_size(viewport)
+        with named_failures(f"{viewport['width']}x{viewport['height']}"):
+            _check_the_dialog_holds_the_whole_conversation(page)
