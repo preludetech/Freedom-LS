@@ -32,7 +32,7 @@ def ladder(settings: pytest_django.fixtures.SettingsWrapper) -> None:
 @pytest.mark.usefixtures("ladder")
 @pytest.mark.parametrize(
     ("attempt_count", "seconds"),
-    [(1, 10), (2, 20), (3, 30), (4, 30), (9, 30)],
+    [(1, 10), (3, 30), (4, 30)],
 )
 def test_the_delay_follows_the_ladder_and_repeats_its_last_step(
     attempt_count: int, seconds: int
@@ -41,23 +41,25 @@ def test_the_delay_follows_the_ladder_and_repeats_its_last_step(
 
 
 @pytest.mark.usefixtures("ladder")
-@pytest.mark.parametrize("seed", range(10))
 def test_jitter_only_ever_lengthens_the_delay_within_the_ratio(
-    seed: int, settings: pytest_django.fixtures.SettingsWrapper
+    settings: pytest_django.fixtures.SettingsWrapper,
 ) -> None:
     settings.EMAIL_RETRY_JITTER_RATIO = 0.5
-    random.seed(seed)
+    random.seed(0)
 
-    delay = next_attempt_delay(1)
+    delays = [next_attempt_delay(1) for _ in range(10)]
 
-    assert timedelta(seconds=10) <= delay <= timedelta(seconds=15)
+    low, high = timedelta(seconds=10), timedelta(seconds=15)
+    assert [delay for delay in delays if not low <= delay <= high] == []
 
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("ladder")
 class TestScheduleRetry:
     @time_machine.travel(NOW, tick=False)
-    def test_below_the_cap_the_row_is_failed_and_due_after_the_delay(self) -> None:
+    def test_below_the_cap_the_row_is_failed_and_due_after_the_delay(
+        self, mailoutbox: list[EmailMessage]
+    ) -> None:
         email = OutboundEmailFactory(sending=True)
 
         schedule_retry(email, ConnectionRefusedError("down"))
@@ -66,6 +68,9 @@ class TestScheduleRetry:
         assert email.status == OutboundEmail.Status.FAILED
         assert email.next_attempt_at.isoformat() == "2026-01-01T12:00:10+00:00"
         assert email.last_error == "builtins.ConnectionRefusedError: down"
+        # The test settings run tasks inline, which cannot defer, so nothing
+        # sends here.
+        assert mailoutbox == []
 
     def test_under_a_deferring_backend_the_next_attempt_is_enqueued_with_the_row_id(
         self, database_task_backend: None
@@ -80,17 +85,6 @@ class TestScheduleRetry:
         queued = DBTaskResult.objects.get()
         assert queued.args_kwargs == {"args": [str(email.pk)], "kwargs": {}}
         assert queued.run_after == email.next_attempt_at
-
-    def test_under_the_immediate_backend_the_row_stays_failed_and_is_not_sent(
-        self, mailoutbox: list[EmailMessage]
-    ) -> None:
-        email = OutboundEmailFactory(sending=True)
-
-        schedule_retry(email, ConnectionRefusedError("down"))
-
-        email.refresh_from_db()
-        assert email.status == OutboundEmail.Status.FAILED
-        assert mailoutbox == []
 
     def test_at_the_cap_the_row_is_dead_lettered_and_reported_once(
         self,

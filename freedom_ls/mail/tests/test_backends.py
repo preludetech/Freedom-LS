@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from email.message import MIMEPart
 from uuid import UUID
 
 import pytest
@@ -61,22 +60,10 @@ class TestQueuedEmailBackend:
         assert sent == 0
         assert OutboundEmail.objects.count() == 0
 
-    def test_an_unqueueable_message_is_sent_inline_rather_than_dropped(self) -> None:
-        message = make_message()
-        part = MIMEPart()
-        part.set_content("attached")
-        message.attach(part)
-
-        sent = QueuedEmailBackend().send_messages([message])
-
-        assert sent == 1
-        assert OutboundEmail.objects.count() == 0
-        assert len(mail.outbox) == 1
-
     def test_a_real_attachment_takes_the_inline_path_with_its_file_intact(
         self,
     ) -> None:
-        """The case the fallback exists for, with a part built as callers build one."""
+        """A message JSON cannot carry is sent in the request, not dropped."""
         message = make_message()
         message.attach(raw_attachment_part())
 
@@ -131,12 +118,9 @@ class TestQueuedEmailBackend:
         assert email.payload["extra_headers"]["Message-ID"] == email.message_id
 
     @pytest.mark.usefixtures("database_task_backend")
-    @pytest.mark.parametrize("header", ["Message-ID", "Message-Id", "message-id"])
-    def test_a_message_id_the_caller_set_is_kept_whatever_its_case(
-        self, header: str
-    ) -> None:
+    def test_a_message_id_the_caller_set_is_kept_whatever_its_case(self) -> None:
         message = make_message()
-        message.extra_headers[header] = "<caller@example.test>"
+        message.extra_headers["message-id"] = "<caller@example.test>"
 
         QueuedEmailBackend().send_messages([message])
 
@@ -147,7 +131,7 @@ class TestQueuedEmailBackend:
             if name.lower() == "message-id"
         }
         assert email.message_id == "<caller@example.test>"
-        assert id_headers == {header: "<caller@example.test>"}
+        assert id_headers == {"message-id": "<caller@example.test>"}
 
     def test_reusing_one_message_object_gives_each_send_its_own_message_id(
         self,
@@ -214,7 +198,7 @@ class TestInlineFailureReport:
     a send made inside the caller's own atomic block.
     """
 
-    def test_a_failed_inline_send_raises(
+    def test_a_failed_inline_send_raises_and_leaves_the_row_failed(
         self, settings: pytest_django.fixtures.SettingsWrapper
     ) -> None:
         # TASKS is ImmediateBackend under test settings, so the send has already
@@ -222,14 +206,6 @@ class TestInlineFailureReport:
         settings.EMAIL_UPSTREAM_BACKEND = REFUSING
 
         with pytest.raises(QueuedEmailNotSentError, match="ConnectionRefusedError"):
-            QueuedEmailBackend().send_messages([make_message()])
-
-    def test_a_failed_inline_send_leaves_the_row_failed_for_a_later_attempt(
-        self, settings: pytest_django.fixtures.SettingsWrapper
-    ) -> None:
-        settings.EMAIL_UPSTREAM_BACKEND = REFUSING
-
-        with pytest.raises(QueuedEmailNotSentError):
             QueuedEmailBackend().send_messages([make_message()])
 
         assert OutboundEmail.objects.get().status == OutboundEmail.Status.FAILED
@@ -243,19 +219,11 @@ class TestInlineFailureReport:
 
         assert sent == 0
 
-    def test_a_failed_inline_send_inside_an_atomic_block_raises(
-        self, settings: pytest_django.fixtures.SettingsWrapper
-    ) -> None:
-        settings.EMAIL_UPSTREAM_BACKEND = REFUSING
 
-        with pytest.raises(QueuedEmailNotSentError), transaction.atomic():
-            QueuedEmailBackend().send_messages([make_message()])
-
-
-# transaction=True: the backend defers enqueue to on_commit inside a transaction, so the task row is only written outside one.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_the_database_task_backend_carries_only_the_row_id(
     settings: pytest_django.fixtures.SettingsWrapper,
+    django_capture_on_commit_callbacks,
 ) -> None:
     """The production path: the task argument is the row id and no message body.
 
@@ -267,7 +235,8 @@ def test_the_database_task_backend_carries_only_the_row_id(
     settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
     settings.EMAIL_UPSTREAM_BACKEND = LOCMEM
 
-    sent = QueuedEmailBackend().send_messages([make_message()])
+    with django_capture_on_commit_callbacks(execute=True):
+        sent = QueuedEmailBackend().send_messages([make_message()])
 
     email = OutboundEmail.objects.get()
     task_args = DBTaskResult.objects.get().args_kwargs

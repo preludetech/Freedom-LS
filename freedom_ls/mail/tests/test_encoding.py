@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import email.policy
 
-import pytest
-
 from django.core.mail import EmailMultiAlternatives
 
 from freedom_ls.mail.encoding import set_8bit_encoding
@@ -37,31 +35,19 @@ def _body_parts(mime_msg: object) -> list:
     ]
 
 
-def test_forces_8bit_on_every_text_part() -> None:
-    message = _message_with_long_url()
-    set_8bit_encoding(message)
-
-    parts = _body_parts(message.message())
-    assert parts
-    assert all(part["Content-Transfer-Encoding"] == "8bit" for part in parts)
-
-
-def test_leaves_the_long_url_intact() -> None:
-    message = _message_with_long_url()
-    set_8bit_encoding(message)
-
-    for part in _body_parts(message.message()):
-        assert LONG_URL in part.get_payload()
-
-
-@pytest.mark.parametrize("soft_break", ["=\n", "=\r\n"])
-def test_emits_no_quoted_printable_soft_breaks(soft_break: str) -> None:
+def test_keeps_the_long_url_intact_in_8bit_text_parts() -> None:
     """Quoted-printable wraps past 76 chars with =\\n, which corrupts URLs."""
     message = _message_with_long_url()
     set_8bit_encoding(message)
 
-    for part in _body_parts(message.message()):
-        assert soft_break not in part.get_payload()
+    parts = _body_parts(message.message())
+
+    assert parts
+    for part in parts:
+        assert part["Content-Transfer-Encoding"] == "8bit"
+        assert LONG_URL in part.get_payload()
+        assert "=\n" not in part.get_payload()
+        assert "=\r\n" not in part.get_payload()
 
 
 def test_forwards_the_policy_keyword() -> None:

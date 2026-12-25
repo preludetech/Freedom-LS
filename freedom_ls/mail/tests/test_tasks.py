@@ -40,24 +40,19 @@ from freedom_ls.mail.tests.conftest import (
 class TestWorkerSend:
     """What fls_run_worker does with a queued payload."""
 
-    def test_delivers_through_the_upstream_backend(self, upstream_locmem: None) -> None:
+    def test_delivers_through_the_upstream_backend_as_8bit(
+        self, upstream_locmem: None
+    ) -> None:
+        """Serialising drops the patch set_8bit_encoding puts on a message.
+
+        Without the worker reapplying it, quoted-printable wraps the reset URL
+        at 76 characters and the link stops working -- with mandatory email
+        verification, that blocks registration outright.
+        """
         send_serialised_email(serialise_message(make_message()))
 
         assert len(mail.outbox) == 1
         assert mail.outbox[0].subject == "Reset your password"
-
-    def test_reapplies_8bit_encoding_after_the_round_trip(
-        self, upstream_locmem: None
-    ) -> None:
-        """The regression this whole design has to not introduce.
-
-        set_8bit_encoding patches the message instance, so serialising to
-        primitives drops it. Without the worker reapplying it, quoted-printable
-        wraps the reset URL at 76 characters and the link stops working -- with
-        mandatory email verification, that blocks registration outright.
-        """
-        send_serialised_email(serialise_message(make_message()))
-
         parts = body_parts(mail.outbox[0].message(policy=email.policy.SMTP))
         assert parts
         for part in parts:
@@ -127,8 +122,10 @@ class TestSendOutboundEmail:
 
 @pytest.mark.django_db
 class TestPermanentFailure:
-    def test_a_permanent_error_ends_the_row_at_one_attempt(
-        self, settings: pytest_django.fixtures.SettingsWrapper
+    def test_a_permanent_error_ends_the_row_and_reports_it_without_private_text(
+        self,
+        settings: pytest_django.fixtures.SettingsWrapper,
+        sentry_events: list[dict],
     ) -> None:
         settings.EMAIL_UPSTREAM_BACKEND = REJECTING
         email = OutboundEmailFactory()
@@ -139,6 +136,11 @@ class TestPermanentFailure:
         assert email.status == OutboundEmail.Status.PERMANENT_FAILURE
         assert email.attempt_count == 1
         assert email.last_error.startswith("smtplib.SMTPDataError")
+        assert len(sentry_events) == 1
+        assert sentry_events[0]["message"] == PERMANENT_FAILURE_MESSAGE
+        serialised = json.dumps(sentry_events[0])
+        assert "learner@example.test" not in serialised
+        assert "mailbox unavailable" not in serialised
 
     def test_a_permanent_error_does_not_fail_the_task(
         self, settings: pytest_django.fixtures.SettingsWrapper
@@ -149,22 +151,6 @@ class TestPermanentFailure:
         result = enqueue_send(email.pk)
 
         assert result.status == TaskResultStatus.SUCCESSFUL
-
-    def test_a_permanent_error_is_reported_without_recipient_or_error_text(
-        self,
-        settings: pytest_django.fixtures.SettingsWrapper,
-        sentry_events: list[dict],
-    ) -> None:
-        settings.EMAIL_UPSTREAM_BACKEND = REJECTING
-        email = OutboundEmailFactory()
-
-        send_outbound_email(str(email.pk))
-
-        assert len(sentry_events) == 1
-        assert sentry_events[0]["message"] == PERMANENT_FAILURE_MESSAGE
-        serialised = json.dumps(sentry_events[0])
-        assert "learner@example.test" not in serialised
-        assert "mailbox unavailable" not in serialised
 
     def test_an_unclassified_error_names_its_cause_on_the_row(
         self, settings: pytest_django.fixtures.SettingsWrapper

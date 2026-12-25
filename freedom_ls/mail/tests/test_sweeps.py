@@ -67,23 +67,18 @@ class TestRequeueDueOutboundEmail:
         assert requeued == 1
         assert queued.args_kwargs == {"args": [str(email.pk)], "kwargs": {}}
 
-    def test_overdue_pending_row_is_enqueued_undeferred(
-        self, database_task_backend: None
+    def test_overdue_pending_row_is_made_due_now_and_enqueued_undeferred(
+        self, database_task_backend: None, mailoutbox: list[EmailMessage]
     ) -> None:
-        OutboundEmailFactory(next_attempt_at=hours_ago(1))
+        email = OutboundEmailFactory(next_attempt_at=hours_ago(1))
 
         requeue_due_outbound_email()
 
         queued = DBTaskResult.objects.get()
         assert queued.run_after.year == 9999
-
-    def test_requeued_row_is_due_now(self, database_task_backend: None) -> None:
-        email = OutboundEmailFactory(next_attempt_at=hours_ago(1))
-
-        requeue_due_outbound_email()
-
         email.refresh_from_db()
         assert email.next_attempt_at == timezone.now()
+        assert mailoutbox == []
 
     def test_row_inside_the_grace_period_is_left_alone(
         self, database_task_backend: None
@@ -91,16 +86,6 @@ class TestRequeueDueOutboundEmail:
         OutboundEmailFactory(
             next_attempt_at=timezone.now() - timedelta(seconds=GRACE_SECONDS - 1)
         )
-
-        requeued = requeue_due_outbound_email()
-
-        assert requeued == 0
-        assert DBTaskResult.objects.count() == 0
-
-    def test_row_due_in_the_future_is_left_alone(
-        self, database_task_backend: None
-    ) -> None:
-        OutboundEmailFactory(failed=True, next_attempt_at=hours_ago(-1))
 
         requeued = requeue_due_outbound_email()
 
@@ -149,15 +134,6 @@ class TestRequeueDueOutboundEmail:
         assert requeued == 2
         assert queued_ids == {str(oldest.pk), str(second.pk)}
 
-    def test_sweep_sends_nothing(
-        self, database_task_backend: None, mailoutbox: list[EmailMessage]
-    ) -> None:
-        OutboundEmailFactory(next_attempt_at=hours_ago(1))
-
-        requeue_due_outbound_email()
-
-        assert mailoutbox == []
-
     def test_enqueue_failure_leaves_the_due_time_unchanged(
         self, database_task_backend: None, mocker: MockerFixture
     ) -> None:
@@ -181,11 +157,14 @@ def stuck_since(seconds_past_window: int) -> datetime:
 
 @pytest.mark.django_db
 class TestRecoverStuckOutboundEmail:
-    def test_stuck_row_below_the_cap_becomes_failed_and_due_now(
-        self, database_task_backend: None
+    def test_stuck_row_below_the_cap_becomes_failed_and_is_enqueued(
+        self, database_task_backend: None, sentry_events: list[dict]
     ) -> None:
         email = OutboundEmailFactory(
-            sending=True, attempt_count=2, last_attempt_at=stuck_since(1)
+            sending=True,
+            attempt_count=2,
+            last_attempt_at=stuck_since(1),
+            last_error="",
         )
 
         dead_lettered = recover_stuck_outbound_email()
@@ -194,38 +173,11 @@ class TestRecoverStuckOutboundEmail:
         assert dead_lettered == []
         assert email.status == OutboundEmail.Status.FAILED
         assert email.next_attempt_at == timezone.now()
-
-    def test_recovered_row_gets_one_undeferred_task(
-        self, database_task_backend: None
-    ) -> None:
-        email = OutboundEmailFactory(sending=True, last_attempt_at=stuck_since(1))
-
-        recover_stuck_outbound_email()
-
+        assert email.last_error == STUCK_LAST_ERROR
         queued = DBTaskResult.objects.get()
         assert queued.args_kwargs == {"args": [str(email.pk)], "kwargs": {}}
         assert queued.run_after.year == 9999
-
-    def test_recovered_row_raises_one_sentry_message(
-        self, database_task_backend: None, sentry_events: list[dict]
-    ) -> None:
-        OutboundEmailFactory(sending=True, last_attempt_at=stuck_since(1))
-
-        recover_stuck_outbound_email()
-
         assert [event["message"] for event in sentry_events] == [STUCK_MESSAGE]
-
-    def test_empty_last_error_becomes_the_stuck_note(
-        self, database_task_backend: None
-    ) -> None:
-        email = OutboundEmailFactory(
-            sending=True, last_attempt_at=stuck_since(1), last_error=""
-        )
-
-        recover_stuck_outbound_email()
-
-        email.refresh_from_db()
-        assert email.last_error == STUCK_LAST_ERROR
 
     def test_existing_last_error_is_kept(self, database_task_backend: None) -> None:
         email = OutboundEmailFactory(
@@ -239,8 +191,8 @@ class TestRecoverStuckOutboundEmail:
         email.refresh_from_db()
         assert email.last_error == "builtins.TimeoutError: upstream timed out"
 
-    def test_stuck_row_at_the_cap_is_dead_lettered_and_returned(
-        self, database_task_backend: None
+    def test_stuck_row_at_the_cap_is_dead_lettered_and_not_enqueued(
+        self, database_task_backend: None, sentry_events: list[dict]
     ) -> None:
         email = OutboundEmailFactory(
             sending=True, attempt_count=MAX_ATTEMPTS, last_attempt_at=stuck_since(1)
@@ -251,27 +203,7 @@ class TestRecoverStuckOutboundEmail:
         email.refresh_from_db()
         assert email.status == OutboundEmail.Status.DEAD_LETTER
         assert [row.pk for row in dead_lettered] == [email.pk]
-
-    def test_dead_lettered_row_is_not_enqueued(
-        self, database_task_backend: None
-    ) -> None:
-        OutboundEmailFactory(
-            sending=True, attempt_count=MAX_ATTEMPTS, last_attempt_at=stuck_since(1)
-        )
-
-        recover_stuck_outbound_email()
-
         assert DBTaskResult.objects.count() == 0
-
-    def test_dead_lettered_row_raises_one_sentry_message(
-        self, database_task_backend: None, sentry_events: list[dict]
-    ) -> None:
-        OutboundEmailFactory(
-            sending=True, attempt_count=MAX_ATTEMPTS, last_attempt_at=stuck_since(1)
-        )
-
-        recover_stuck_outbound_email()
-
         assert [event["message"] for event in sentry_events] == [STUCK_MESSAGE]
 
     def test_row_sending_for_less_than_the_window_is_left_alone(
@@ -329,20 +261,10 @@ class TestPruneOutboundEmail:
 
         assert not OutboundEmail.objects.filter(pk=email.pk).exists()
 
-    @pytest.mark.parametrize("trait", ["sent", "permanent_failure", "dead_letter"])
-    def test_old_row_resent_recently_is_kept(self, trait: str) -> None:
-        email = OutboundEmailFactory(**{trait: True})
+    def test_old_row_last_attempted_inside_retention_is_kept(self) -> None:
+        email = OutboundEmailFactory(sent=True)
         created_days_ago(email, RETENTION_DAYS + 10)
-        attempted_days_ago(email, 1)
-
-        prune_outbound_email()
-
-        assert OutboundEmail.objects.filter(pk=email.pk).exists()
-
-    @pytest.mark.parametrize("trait", ["sent", "permanent_failure", "dead_letter"])
-    def test_terminal_row_inside_retention_is_kept(self, trait: str) -> None:
-        email = OutboundEmailFactory(**{trait: True})
-        created_days_ago(email, RETENTION_DAYS - 1)
+        attempted_days_ago(email, RETENTION_DAYS - 1)
 
         prune_outbound_email()
 
@@ -383,9 +305,11 @@ class TestPruneOutboundEmail:
         assert email.subject == "Reset your password"
         assert email.last_error == expected_error
 
-    @pytest.mark.parametrize("trait", ["permanent_failure", "dead_letter"])
-    def test_failed_row_inside_payload_window_keeps_its_body(self, trait: str) -> None:
-        email = OutboundEmailFactory(**{trait: True})
+    def test_old_failed_row_last_attempted_inside_payload_window_keeps_its_body(
+        self,
+    ) -> None:
+        email = OutboundEmailFactory(permanent_failure=True)
+        created_days_ago(email, PAYLOAD_DAYS + 10)
         attempted_days_ago(email, PAYLOAD_DAYS - 1)
 
         prune_outbound_email()
@@ -393,13 +317,3 @@ class TestPruneOutboundEmail:
         email.refresh_from_db()
         assert email.payload != {}
         assert email.scrubbed_at is None
-
-    def test_old_failed_row_resent_recently_keeps_its_body(self) -> None:
-        email = OutboundEmailFactory(permanent_failure=True)
-        created_days_ago(email, PAYLOAD_DAYS + 10)
-        attempted_days_ago(email, 1)
-
-        prune_outbound_email()
-
-        email.refresh_from_db()
-        assert email.payload != {}

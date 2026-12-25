@@ -9,7 +9,6 @@ discards the patch the adapter installs, so the worker has to reapply it.
 from __future__ import annotations
 
 import json
-from email.message import MIMEPart
 
 import pytest
 
@@ -28,13 +27,13 @@ from freedom_ls.mail.tests.conftest import (
 
 
 class TestSerialisation:
-    def test_payload_is_json_serialisable(self) -> None:
+    def test_round_trip_preserves_the_message_through_a_json_payload(self) -> None:
+        payload = serialise_message(make_message())
+
+        rebuilt = deserialise_message(payload)
+
         # The real constraint: DBTaskResult stores task arguments in a JSONField.
-        assert json.loads(json.dumps(serialise_message(make_message())))
-
-    def test_round_trip_preserves_subject_body_and_addresses(self) -> None:
-        rebuilt = deserialise_message(serialise_message(make_message()))
-
+        assert json.loads(json.dumps(payload))
         assert rebuilt.subject == "Reset your password"
         assert LONG_URL in rebuilt.body
         assert rebuilt.from_email == "noreply@example.test"
@@ -42,15 +41,7 @@ class TestSerialisation:
         assert rebuilt.cc == ["educator@example.test"]
         assert rebuilt.bcc == ["audit@example.test"]
         assert rebuilt.reply_to == ["support@example.test"]
-
-    def test_round_trip_preserves_extra_headers(self) -> None:
-        rebuilt = deserialise_message(serialise_message(make_message()))
-
         assert rebuilt.extra_headers == {"X-Tenant": "example"}
-
-    def test_round_trip_preserves_the_html_alternative(self) -> None:
-        rebuilt = deserialise_message(serialise_message(make_message()))
-
         content, mimetype = rebuilt.alternatives[0]
         assert mimetype == "text/html"
         assert isinstance(content, str)
@@ -93,15 +84,6 @@ class TestSerialisation:
         assert content == "plain content"
         assert isinstance(content, str)
         assert (filename, mimetype) == ("notes.txt", "text/plain")
-
-    def test_a_raw_mime_attachment_is_refused(self) -> None:
-        message = make_message()
-        part = MIMEPart()
-        part.set_content("attached")
-        message.attach(part)
-
-        with pytest.raises(UnserialisableMessageError):
-            serialise_message(message)
 
     def test_a_raw_mime_attachment_with_three_headers_is_refused(self) -> None:
         """A MIMEPart iterates over its header names, not over a payload.

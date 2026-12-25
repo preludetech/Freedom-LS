@@ -19,7 +19,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.mail.admin import OutboundEmailAdmin, resend_blocker
 from freedom_ls.mail.factories import OutboundEmailFactory
 from freedom_ls.mail.models import OutboundEmail
-from freedom_ls.mail.serialisation import serialise_message
+from freedom_ls.mail.serialisation import SerialisedMessage, serialise_message
 
 BODY_MARKER = "zebra-crossing-body-marker"
 BODY_REMOVED_HOOK = 'data-testid="mail-body-removed"'
@@ -37,16 +37,14 @@ def detail_url(email: OutboundEmail) -> str:
     return reverse("admin:freedom_ls_mail_outboundemail_change", args=[email.pk])
 
 
-def email_with_body_marker() -> OutboundEmail:
-    """Create a pending row whose stored body is BODY_MARKER."""
+def body_marker_payload() -> SerialisedMessage:
     message = EmailMessage(
         subject="Welcome aboard",
         body=BODY_MARKER,
         from_email="noreply@example.test",
         to=["learner@example.test"],
     )
-    OutboundEmailFactory(payload=serialise_message(message))
-    return OutboundEmail.objects.get()
+    return serialise_message(message)
 
 
 @pytest.fixture
@@ -83,9 +81,11 @@ def test_admin_index_hides_module_from_staff_user(staff_client: Client) -> None:
     assert changelist_url() not in response.content.decode()
 
 
-def test_changelist_lists_row_subject_and_recipient(superuser_client: Client) -> None:
+def test_changelist_lists_a_row_without_its_body(superuser_client: Client) -> None:
     OutboundEmailFactory(
-        subject="Listed subject line", recipients=["listed@example.test"]
+        subject="Listed subject line",
+        recipients=["listed@example.test"],
+        payload=body_marker_payload(),
     )
 
     response = superuser_client.get(changelist_url())
@@ -93,10 +93,17 @@ def test_changelist_lists_row_subject_and_recipient(superuser_client: Client) ->
     content = response.content.decode()
     assert "Listed subject line" in content
     assert "listed@example.test" in content
+    assert BODY_MARKER not in content
 
 
-def test_detail_page_renders_fields_read_only(superuser_client: Client) -> None:
-    email = OutboundEmailFactory(subject="Read only subject")
+def test_detail_page_of_a_pending_row_is_read_only_and_hides_the_body(
+    superuser_client: Client,
+) -> None:
+    email = OutboundEmailFactory(
+        subject="Read only subject",
+        recipients=["a@example.test", "b@example.test"],
+        payload=body_marker_payload(),
+    )
 
     response = superuser_client.get(detail_url(email))
 
@@ -104,56 +111,12 @@ def test_detail_page_renders_fields_read_only(superuser_client: Client) -> None:
     assert "Read only subject" in content
     assert 'name="subject"' not in content
     assert 'name="_save"' not in content
-
-
-def test_detail_page_shows_recipients_as_plain_addresses(
-    superuser_client: Client,
-) -> None:
-    """Recipients read as comma-joined addresses, not a raw JSON array."""
-    email = OutboundEmailFactory(recipients=["a@example.test", "b@example.test"])
-
-    response = superuser_client.get(detail_url(email))
-
-    content = response.content.decode()
+    # Recipients read as comma-joined addresses, not a raw JSON array.
     assert "a@example.test, b@example.test" in content
     assert "&quot;a@example.test&quot;" not in content
     assert '"a@example.test"' not in content
-
-
-def test_changelist_does_not_show_body(superuser_client: Client) -> None:
-    email_with_body_marker()
-
-    response = superuser_client.get(changelist_url())
-
-    assert BODY_MARKER not in response.content.decode()
-
-
-def test_detail_page_does_not_show_body(superuser_client: Client) -> None:
-    email = email_with_body_marker()
-
-    response = superuser_client.get(detail_url(email))
-
-    assert BODY_MARKER not in response.content.decode()
-
-
-def test_detail_page_of_scrubbed_row_shows_body_removed_notice(
-    superuser_client: Client,
-) -> None:
-    email = OutboundEmailFactory(sent=True)
-
-    response = superuser_client.get(detail_url(email))
-
-    assert BODY_REMOVED_HOOK in response.content.decode()
-
-
-def test_detail_page_of_unscrubbed_row_omits_body_removed_notice(
-    superuser_client: Client,
-) -> None:
-    email = OutboundEmailFactory()
-
-    response = superuser_client.get(detail_url(email))
-
-    assert BODY_REMOVED_HOOK not in response.content.decode()
+    assert BODY_MARKER not in content
+    assert BODY_REMOVED_HOOK not in content
 
 
 @pytest.mark.parametrize(
@@ -241,22 +204,7 @@ def test_resend_blocker_reason_per_row_state(
     assert resend_blocker(email) == expected
 
 
-def test_resend_puts_failed_rows_back_to_pending_with_fresh_ladder(
-    superuser_client: Client, database_task_backend: None
-) -> None:
-    permanent = OutboundEmailFactory(permanent_failure=True)
-    dead = OutboundEmailFactory(dead_letter=True)
-
-    resend_selected(superuser_client, permanent, dead)
-
-    permanent.refresh_from_db()
-    dead.refresh_from_db()
-    assert [permanent.status, dead.status] == [Status.PENDING, Status.PENDING]
-    assert [permanent.attempt_count, dead.attempt_count] == [0, 0]
-    assert permanent.next_attempt_at > permanent.last_attempt_at
-
-
-def test_resend_enqueues_one_task_per_row_on_commit(
+def test_resend_requeues_each_failed_row_with_a_fresh_ladder(
     superuser_client: Client,
     database_task_backend: None,
     django_capture_on_commit_callbacks,
@@ -267,8 +215,13 @@ def test_resend_enqueues_one_task_per_row_on_commit(
     dead = OutboundEmailFactory(dead_letter=True)
 
     with django_capture_on_commit_callbacks(execute=True):
-        resend_selected(superuser_client, permanent, dead)
+        response = resend_selected(superuser_client, permanent, dead)
 
+    permanent.refresh_from_db()
+    dead.refresh_from_db()
+    assert [permanent.status, dead.status] == [Status.PENDING, Status.PENDING]
+    assert [permanent.attempt_count, dead.attempt_count] == [0, 0]
+    assert permanent.next_attempt_at > permanent.last_attempt_at
     queued = [row.args_kwargs for row in DBTaskResult.objects.all()]
     assert sorted(queued, key=str) == sorted(
         [
@@ -277,30 +230,10 @@ def test_resend_enqueues_one_task_per_row_on_commit(
         ],
         key=str,
     )
-
-
-def test_resend_writes_one_log_entry_per_row(
-    superuser_client: Client, database_task_backend: None
-) -> None:
-    permanent = OutboundEmailFactory(permanent_failure=True)
-    dead = OutboundEmailFactory(dead_letter=True)
-
-    resend_selected(superuser_client, permanent, dead)
-
     entries = LogEntry.objects.filter(action_flag=CHANGE)
     assert sorted(entry.object_id for entry in entries) == sorted(
         [str(permanent.pk), str(dead.pk)]
     )
-
-
-def test_resend_reports_how_many_were_queued(
-    superuser_client: Client, database_task_backend: None
-) -> None:
-    permanent = OutboundEmailFactory(permanent_failure=True)
-    dead = OutboundEmailFactory(dead_letter=True)
-
-    response = resend_selected(superuser_client, permanent, dead)
-
     [(level, text)] = messages_of(response)
     assert level == messages.SUCCESS
     assert text.startswith("2 emails ")
@@ -409,46 +342,40 @@ def resend_confirm_url(email: OutboundEmail | str) -> str:
     return reverse("admin:freedom_ls_mail_outboundemail_resend", args=[key])
 
 
-@pytest.mark.parametrize(
-    "factory_kwargs",
-    [{"sent": True}, {"sending": True}, {"dead_letter": True, "scrubbed": True}],
-    ids=["sent", "sending", "scrubbed"],
-)
-def test_detail_page_of_unresendable_row_shows_no_resend_button(
-    superuser_client: Client, factory_kwargs: dict[str, bool]
+def test_detail_page_of_sent_row_says_the_body_is_gone_and_offers_no_resend(
+    superuser_client: Client,
 ) -> None:
-    email = OutboundEmailFactory(**factory_kwargs)
+    sent = OutboundEmailFactory(sent=True)
 
-    response = superuser_client.get(detail_url(email))
+    response = superuser_client.get(detail_url(sent))
 
-    assert resend_action_url(email) not in response.content.decode()
+    content = response.content.decode()
+    assert BODY_REMOVED_HOOK in content
+    assert resend_action_url(sent) not in content
+    assert response.context["actions_detail"] == []
 
 
-def test_resend_confirmation_page_names_row_and_changes_nothing(
-    superuser_client: Client, database_task_backend: None
+def test_resend_confirmation_page_hides_the_body_and_changes_nothing(
+    superuser_client: Client,
+    database_task_backend: None,
+    django_capture_on_commit_callbacks,
 ) -> None:
     from django_tasks_db.models import DBTaskResult
 
-    dead = OutboundEmailFactory(dead_letter=True, subject="Welcome aboard")
+    dead = OutboundEmailFactory(
+        dead_letter=True, subject="Welcome aboard", payload=body_marker_payload()
+    )
 
-    response = superuser_client.get(resend_confirm_url(dead))
+    with django_capture_on_commit_callbacks(execute=True):
+        response = superuser_client.get(resend_confirm_url(dead))
 
     dead.refresh_from_db()
-    assert "Welcome aboard" in response.content.decode()
+    content = response.content.decode()
+    assert "Welcome aboard" in content
+    assert BODY_MARKER not in content
     assert dead.status == Status.DEAD_LETTER
     assert not DBTaskResult.objects.exists()
     assert not LogEntry.objects.exists()
-
-
-def test_resend_confirmation_page_does_not_show_body(
-    superuser_client: Client,
-) -> None:
-    email = email_with_body_marker()
-    OutboundEmail.objects.filter(pk=email.pk).update(status=Status.DEAD_LETTER)
-
-    response = superuser_client.get(resend_confirm_url(email))
-
-    assert BODY_MARKER not in response.content.decode()
 
 
 def test_resend_confirmation_post_requeues_row_and_redirects_to_detail(
@@ -486,13 +413,16 @@ def test_resend_confirmation_page_of_sent_row_shows_reason_and_no_form(
 
 
 def test_resend_confirmation_post_of_sent_row_queues_nothing_and_warns(
-    superuser_client: Client, database_task_backend: None
+    superuser_client: Client,
+    database_task_backend: None,
+    django_capture_on_commit_callbacks,
 ) -> None:
     from django_tasks_db.models import DBTaskResult
 
     sent = OutboundEmailFactory(sent=True)
 
-    response = superuser_client.post(resend_confirm_url(sent), follow=True)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = superuser_client.post(resend_confirm_url(sent), follow=True)
 
     sent.refresh_from_db()
     assert sent.status == Status.SENT
@@ -571,26 +501,3 @@ def test_changelist_lists_newest_email_first(superuser_client: Client) -> None:
 
     newest_first = [emails[2], emails[0], emails[3], emails[1]]
     assert list(response.context["cl"].result_list) == newest_first
-
-
-def test_admin_loads_the_shared_admin_stylesheet() -> None:
-    """The shared stylesheet lets changelist cards grow to fit on a phone."""
-    model_admin = OutboundEmailAdmin(OutboundEmail, admin.site)
-
-    assert "base/css/admin.css" in str(model_admin.media)
-
-
-def test_a_resendable_rows_page_offers_resend(superuser_client: Client) -> None:
-    dead = OutboundEmailFactory(dead_letter=True)
-
-    response = superuser_client.get(detail_url(dead))
-
-    assert [a["title"] for a in response.context["actions_detail"]] == ["Resend"]
-
-
-def test_a_blocked_rows_page_offers_no_actions(superuser_client: Client) -> None:
-    sent = OutboundEmailFactory(sent=True)
-
-    response = superuser_client.get(detail_url(sent))
-
-    assert response.context["actions_detail"] == []

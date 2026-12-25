@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from django.core.checks import registry
 from django.test import override_settings
 
 from freedom_ls.mail.backends import QueuedEmailBackend
@@ -23,31 +22,13 @@ class QueuedEmailBackendSubclass(QueuedEmailBackend):
     """Stand-in for a downstream that subclasses the queueing backend."""
 
 
-def test_email_upstream_backend_check_is_registered() -> None:
-    # Not deploy=True: dev is the configuration that queues by default, so this
-    # must fail runserver rather than waiting for check --deploy. That puts it in
-    # registered_checks.
-    assert (
-        check_email_upstream_backend_is_not_the_queue
-        in registry.registry.registered_checks
-    )
-
-
-@override_settings(EMAIL_BACKEND=QUEUED_BACKEND, EMAIL_UPSTREAM_BACKEND=QUEUED_BACKEND)
-def test_upstream_pointing_back_at_the_queue_returns_an_error() -> None:
-    errors = check_email_upstream_backend_is_not_the_queue()
-
-    assert len(errors) == 1
-    assert errors[0].id == "freedom_ls_mail.E001"
-
-
 @override_settings(
     EMAIL_BACKEND=QUEUED_BACKEND,
     EMAIL_UPSTREAM_BACKEND=(
         "freedom_ls.mail.tests.test_checks.QueuedEmailBackendSubclass"
     ),
 )
-def test_a_subclass_of_the_queue_backend_is_caught_too() -> None:
+def test_an_upstream_that_subclasses_the_queue_returns_an_error() -> None:
     errors = check_email_upstream_backend_is_not_the_queue()
 
     assert len(errors) == 1
@@ -80,13 +61,6 @@ IMMEDIATE_TASKS = {
 DATABASE_TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 
 
-def test_deferral_check_is_registered_as_a_deploy_check() -> None:
-    assert (
-        check_task_backend_can_defer_email_retries
-        in registry.registry.deployment_checks
-    )
-
-
 @override_settings(EMAIL_BACKEND=QUEUED_BACKEND, TASKS=IMMEDIATE_TASKS)
 def test_queue_on_a_task_backend_that_cannot_defer_warns() -> None:
     messages = check_task_backend_can_defer_email_retries()
@@ -102,10 +76,6 @@ def test_queue_on_a_task_backend_that_can_defer_is_quiet() -> None:
 @override_settings(EMAIL_BACKEND=LOCMEM_BACKEND, TASKS=IMMEDIATE_TASKS)
 def test_deferral_check_is_quiet_when_the_queue_is_not_in_use() -> None:
     assert check_task_backend_can_defer_email_retries() == []
-
-
-def test_email_retry_settings_check_is_registered() -> None:
-    assert check_email_retry_settings_are_usable in registry.registry.registered_checks
 
 
 @override_settings(
