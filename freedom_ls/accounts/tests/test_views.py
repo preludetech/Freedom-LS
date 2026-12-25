@@ -226,12 +226,6 @@ def test_get_with_next_renders_hidden_field(authed_client, site):
     assert 'value="/courses/"' in body
 
 
-# The login page carries a switch to signup.
-#
-# An anonymous visitor who lands on `/accounts/login/` can sign up instead if
-# they don't already have an account.
-
-
 @pytest.fixture
 def apply_url(course_with_topic):
     course = course_with_topic(access_type="application_gated")
@@ -556,12 +550,6 @@ def test_failures_from_changing_addresses_lock_the_account(
 
     assert response.status_code == 429
     assert not get_user(client).is_authenticated
-
-
-# The signup page carries a switch to login.
-#
-# An anonymous visitor who lands on `/accounts/signup/` can log in instead if
-# they already have an account.
 
 
 @pytest.fixture
