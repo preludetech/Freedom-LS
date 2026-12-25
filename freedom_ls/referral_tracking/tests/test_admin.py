@@ -622,6 +622,9 @@ def test_conversion_changelist_issues_no_target_query(
 ):
     ConversionFactory.create_batch(5)
     url = reverse(f"admin:{APP_LABEL}_conversion_changelist")
+    # Django caches content types per process, so the first request of a run
+    # can make one more query than the rest.
+    staff_client.get(url)
 
     with django_assert_max_num_queries(15):
         response = staff_client.get(url)
