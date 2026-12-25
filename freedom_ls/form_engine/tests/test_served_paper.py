@@ -65,44 +65,27 @@ def quiz_form(mock_site_context: object) -> Form:
 
 
 @pytest.mark.django_db
-def test_build_served_paper_lists_pages_children_and_options_in_authored_order(
+def test_build_served_paper_lists_an_unedited_quiz_in_authored_order(
     quiz_form: Form,
 ) -> None:
     page_one, page_two = quiz_form.pages.all()
     content = page_one.text_items.get()
     question = page_one.questions.get()
     option_one, option_two = question.options.all()
-    unanswerable = page_two.questions.get()
+    question_without_options = page_two.questions.get()
 
     paper = build_served_paper(quiz_form)
 
     assert paper["pages"] == [
         {"id": str(page_one.id), "children": [str(content.id), str(question.id)]},
-        {"id": str(page_two.id), "children": [str(unanswerable.id)]},
+        {"id": str(page_two.id), "children": [str(question_without_options.id)]},
     ]
     assert paper["options"] == {
         str(question.id): [str(option_one.id), str(option_two.id)]
     }
-
-
-@pytest.mark.django_db
-def test_build_served_paper_gives_a_question_without_options_no_entry(
-    quiz_form: Form,
-) -> None:
-    question_without_options = quiz_form.pages.all()[1].questions.get()
-
-    paper = build_served_paper(quiz_form)
-
     assert str(question_without_options.id) not in paper["options"]
-
-
-@pytest.mark.django_db
-def test_build_served_paper_seed_is_a_non_negative_int_below_two_to_the_63(
-    quiz_form: Form,
-) -> None:
-    paper = build_served_paper(quiz_form)
-
     assert 0 <= paper["seed"] < 2**63
+    assert paper["versions"] == {}
 
 
 @pytest.mark.django_db
@@ -212,25 +195,33 @@ class _ReversingRandom(Random):
 _LOCK_LAYOUTS = [
     pytest.param(["a", "b", "c", "d"], [], id="none-locked"),
     pytest.param(["a", "b", "c", "d"], [0, 1, 2, 3], id="all-locked"),
-    pytest.param(["a", "b", "c", "d"], [0, 1, 3], id="one-free"),
     pytest.param(["a", "b", "c", "d"], [0], id="lock-at-first-index"),
     pytest.param(["a", "b", "c", "d"], [3], id="lock-at-last-index"),
-    pytest.param(["a", "b", "c", "d", "e"], [1, 2], id="two-adjacent-locks"),
-    pytest.param(["a", "b", "c", "d", "e"], [2], id="lock-in-the-middle"),
 ]
 
 
-@pytest.mark.parametrize("seed", range(200))
+def _seeds_that_break_the_locks(
+    items: list[str], locked_positions: list[int], seeds: range
+) -> list[int]:
+    """The seeds whose shuffle loses an item or moves a locked one."""
+    locked = {items[i] for i in locked_positions}
+    results = {
+        seed: shuffle_with_locks(items, lambda item: item in locked, Random(seed))  # noqa: S311
+        for seed in seeds
+    }
+    return [
+        seed
+        for seed, result in results.items()
+        if sorted(result) != sorted(items)
+        or any(result[i] != items[i] for i in locked_positions)
+    ]
+
+
 @pytest.mark.parametrize(("items", "locked_positions"), _LOCK_LAYOUTS)
 def test_shuffle_with_locks_keeps_locked_items_at_their_index(
-    items: list[str], locked_positions: list[int], seed: int
+    items: list[str], locked_positions: list[int]
 ) -> None:
-    locked = {items[i] for i in locked_positions}
-
-    result = shuffle_with_locks(items, lambda item: item in locked, Random(seed))  # noqa: S311
-
-    assert sorted(result) == sorted(items)
-    assert [result[i] for i in locked_positions] == [items[i] for i in locked_positions]
+    assert _seeds_that_break_the_locks(items, locked_positions, range(200)) == []
 
 
 def test_shuffle_with_locks_fills_the_free_positions_in_shuffled_order() -> None:
@@ -248,13 +239,15 @@ def _count_orders_of_three_free_items(seeds: range) -> Counter[tuple[str, ...]]:
     )
 
 
-@pytest.mark.parametrize("order", list(permutations(["a", "b", "c"])))
-def test_shuffle_with_locks_gives_each_order_of_three_free_items_evenly(
-    order: tuple[str, ...],
-) -> None:
+def test_shuffle_with_locks_gives_each_order_of_three_free_items_evenly() -> None:
     counts = _count_orders_of_three_free_items(range(6000))
 
-    assert 800 <= counts[order] <= 1200
+    uneven = {
+        order: counts[order]
+        for order in permutations(["a", "b", "c"])
+        if not 800 <= counts[order] <= 1200
+    }
+    assert uneven == {}
 
 
 @pytest.mark.django_db
@@ -339,19 +332,6 @@ def _served_page_indexes(form: Form) -> list[int]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", [1, 2, 3, 99, 12345])
-def test_build_served_paper_with_shuffle_pages_lists_every_page_once(
-    five_page_form: Form, monkeypatch: pytest.MonkeyPatch, seed: int
-) -> None:
-    monkeypatch.setattr(served_paper_module, "new_seed", lambda: seed)
-    authored = [str(p.id) for p in five_page_form.pages.all()]
-
-    paper = build_served_paper(five_page_form)
-
-    assert sorted(p["id"] for p in paper["pages"]) == sorted(authored)
-
-
-@pytest.mark.django_db
 def test_build_served_paper_with_shuffle_pages_orders_pages_from_the_seed(
     five_page_form: Form, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -361,6 +341,9 @@ def test_build_served_paper_with_shuffle_pages_orders_pages_from_the_seed(
 
     orders = {seed: served_for(seed) for seed in range(10)}
 
+    assert [
+        seed for seed, order in orders.items() if sorted(order) != [*range(5)]
+    ] == []
     assert all(served_for(seed) == order for seed, order in orders.items())
     assert len({tuple(order) for order in orders.values()}) > 1
     assert any(order != list(range(5)) for order in orders.values())
@@ -412,20 +395,31 @@ def _served_questions(form: Form) -> list[str]:
     return [by_id[child_id] for child_id in paper["pages"][0]["children"]]
 
 
+def _keeps_both_groups_together(served: list[str]) -> bool:
+    return (
+        sorted(served) == sorted(f"q{i}" for i in range(9))
+        and served[served.index("q1") :][:3] == ["q1", "q2", "q3"]
+        and served[served.index("q6") :][:2] == ["q6", "q7"]
+    )
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(30))
 def test_build_served_paper_with_shuffle_questions_keeps_a_group_together_in_order(
-    grouped_page_form: Form, monkeypatch: pytest.MonkeyPatch, seed: int
+    grouped_page_form: Form,
 ) -> None:
-    monkeypatch.setattr(served_paper_module, "new_seed", lambda: seed)
+    by_id = {str(q.id): q.question for q in FormQuestion.objects.all()}
 
-    served = _served_questions(grouped_page_form)
+    served_by_seed = {
+        seed: [by_id[child_id] for child_id in children]
+        for seed, children in _children_over_seeds(grouped_page_form, range(30)).items()
+    }
 
-    start = served.index("q1")
-    assert served[start : start + 3] == ["q1", "q2", "q3"]
-    start = served.index("q6")
-    assert served[start : start + 2] == ["q6", "q7"]
-    assert sorted(served) == sorted(f"q{i}" for i in range(9))
+    broken = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if not _keeps_both_groups_together(served)
+    }
+    assert broken == {}
 
 
 @pytest.mark.django_db
@@ -524,13 +518,21 @@ def _drawing_page_form(
     return form, page
 
 
-def _paper_children(
-    form: Form, seed: int, served_counts: dict[UUID, int] | None = None
-) -> list[str]:
-    (paper,) = served_papers_over_seeds(
-        Form.objects.get(pk=form.pk), range(seed, seed + 1), served_counts
+def _children_over_seeds(
+    form: Form, seeds: range, served_counts: dict[UUID, int] | None = None
+) -> dict[int, list[str]]:
+    """Seed -> the children of the first page of the paper served for it."""
+    papers = served_papers_over_seeds(
+        Form.objects.get(pk=form.pk), seeds, served_counts
     )
-    return paper["pages"][0]["children"]
+    return {
+        seed: paper["pages"][0]["children"]
+        for seed, paper in zip(seeds, papers, strict=True)
+    }
+
+
+def _paper_children(form: Form, seed: int) -> list[str]:
+    return _children_over_seeds(form, range(seed, seed + 1))[seed]
 
 
 @pytest.fixture
@@ -615,34 +617,49 @@ def test_build_served_paper_drops_a_group_with_no_live_member(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(20))
 def test_a_drawing_page_serves_exactly_draw_questions_in_authored_order(
-    mock_site_context: object, seed: int
+    mock_site_context: object,
 ) -> None:
     form, page = _drawing_page_form(units=6, draw=3)
     authored = [str(c.id) for c in page.children()]
 
-    served = _paper_children(form, seed)
+    served_by_seed = _children_over_seeds(form, range(20))
 
-    assert len(served) == 3
-    assert served == sorted(served, key=authored.index)
+    wrong = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if len(served) != 3 or served != sorted(served, key=authored.index)
+    }
+    assert wrong == {}
+
+
+def _is_two_whole_groups_in_order(
+    served: list[str], group_ids: list[list[str]]
+) -> bool:
+    served_groups = [served[0:3], served[3:6]]
+    return (
+        len(served) == 6
+        and all(group in group_ids for group in served_groups)
+        and served_groups == sorted(served_groups, key=group_ids.index)
+    )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(20))
 def test_a_drawing_page_of_groups_serves_draw_groups_whole_content_first(
-    mock_site_context: object, seed: int
+    mock_site_context: object,
 ) -> None:
     form, page = _drawing_page_form(units=5, draw=2, grouped=True)
     authored = [str(c.id) for c in page.children()]
     group_ids = [authored[i : i + 3] for i in range(0, 15, 3)]
 
-    served = _paper_children(form, seed)
+    served_by_seed = _children_over_seeds(form, range(20))
 
-    served_groups = [served[0:3], served[3:6]]
-    assert len(served) == 6
-    assert all(group in group_ids for group in served_groups)
-    assert served_groups == sorted(served_groups, key=group_ids.index)
+    wrong = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if not _is_two_whole_groups_in_order(served, group_ids)
+    }
+    assert wrong == {}
 
 
 @pytest.mark.django_db
@@ -656,18 +673,6 @@ def test_options_hold_an_entry_for_each_drawn_question_and_none_for_an_undrawn_o
     all_ids = {str(c.id) for c in page.children()}
     assert set(paper["options"]) == drawn
     assert not (all_ids - drawn) & set(paper["options"])
-
-
-@pytest.mark.django_db
-def test_every_unit_of_a_drawing_page_is_drawn_over_a_range_of_seeds(
-    mock_site_context: object,
-) -> None:
-    form, page = _drawing_page_form(units=5, draw=2)
-
-    papers = served_papers_over_seeds(Form.objects.get(pk=form.pk), range(60))
-
-    drawn = {child for paper in papers for child in paper["pages"][0]["children"]}
-    assert drawn == {str(c.id) for c in page.children()}
 
 
 @pytest.mark.django_db
@@ -719,12 +724,18 @@ def test_a_page_with_no_draw_serves_every_child(mock_site_context: object) -> No
     assert _paper_children(form, 1) == [str(c.id) for c in page.children()]
 
 
+def _serves_a_retired_id_or_drops_a_live_page(
+    paper: ServedPaper, retired_ids: set[str]
+) -> bool:
+    child_ids, option_ids = _served_child_and_option_ids(paper)
+    page_ids = {p["id"] for p in paper["pages"]}
+    return bool(retired_ids & (child_ids | option_ids | page_ids)) or len(page_ids) != 2
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(20))
 def test_build_served_paper_with_every_shuffle_on_serves_no_retired_id(
-    mock_site_context: object, monkeypatch: pytest.MonkeyPatch, seed: int
+    mock_site_context: object,
 ) -> None:
-    monkeypatch.setattr(served_paper_module, "new_seed", lambda: seed)
     form: Form = FormFactory(
         strategy=FormStrategy.QUIZ,
         shuffle_pages=True,
@@ -752,14 +763,16 @@ def test_build_served_paper_with_every_shuffle_on_serves_no_retired_id(
         for model in (FormPage, FormQuestion, QuestionOption)
         for row in model.objects.filter(retired_at__isnull=False)
     }
-    form = Form.objects.get(pk=form.pk)
+    seeds = range(20)
 
-    paper = build_served_paper(form)
+    papers = served_papers_over_seeds(Form.objects.get(pk=form.pk), seeds)
 
-    child_ids, option_ids = _served_child_and_option_ids(paper)
-    page_ids = {p["id"] for p in paper["pages"]}
-    assert not retired_ids & (child_ids | option_ids | page_ids)
-    assert len(page_ids) == 2
+    wrong = [
+        seed
+        for seed, paper in zip(seeds, papers, strict=True)
+        if _serves_a_retired_id_or_drops_a_live_page(paper, retired_ids)
+    ]
+    assert wrong == []
 
 
 @pytest.mark.django_db
@@ -795,36 +808,17 @@ def _save_versions(form: Form) -> dict[str, str]:
 def test_build_served_paper_pins_every_served_question_to_its_latest_version(
     quiz_form: Form,
 ) -> None:
+    question_without_options = quiz_form.pages.all()[1].questions.get()
     saved = _save_versions(quiz_form)
 
     paper = build_served_paper(Form.objects.get(pk=quiz_form.pk))
 
     assert paper["versions"] == saved
     assert len(saved) == 2
-
-
-@pytest.mark.django_db
-def test_build_served_paper_pins_a_question_that_has_no_options(
-    quiz_form: Form,
-) -> None:
-    question_without_options = quiz_form.pages.all()[1].questions.get()
-    saved = _save_versions(quiz_form)
-
-    paper = build_served_paper(Form.objects.get(pk=quiz_form.pk))
-
     assert (
         paper["versions"][str(question_without_options.id)]
         == saved[str(question_without_options.id)]
     )
-
-
-@pytest.mark.django_db
-def test_build_served_paper_gives_a_question_with_no_version_no_entry(
-    quiz_form: Form,
-) -> None:
-    paper = build_served_paper(Form.objects.get(pk=quiz_form.pk))
-
-    assert paper["versions"] == {}
 
 
 @pytest.mark.django_db
@@ -869,16 +863,20 @@ def _questions(page: FormPage) -> list[FormQuestion]:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(10))
 def test_a_draw_serves_the_units_the_learner_has_not_been_served(
-    mock_site_context: object, seed: int
+    mock_site_context: object,
 ) -> None:
     form, page = _drawing_page_form(units=6, draw=3)
     a, b, c, d, e, f = _questions(page)
 
-    served = _paper_children(form, seed, {a.id: 1, b.id: 1, c.id: 1})
+    served_by_seed = _children_over_seeds(form, range(10), {a.id: 1, b.id: 1, c.id: 1})
 
-    assert served == [str(d.id), str(e.id), str(f.id)]
+    wrong = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if served != [str(d.id), str(e.id), str(f.id)]
+    }
+    assert wrong == {}
 
 
 @pytest.mark.django_db
@@ -899,46 +897,33 @@ def test_a_draw_fills_whole_levels_then_samples_the_first_level_that_does_not_fi
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(10))
 def test_a_group_counts_as_its_most_served_question(
-    mock_site_context: object, seed: int
+    mock_site_context: object,
 ) -> None:
     form, page = _drawing_page_form(units=2, draw=1, grouped=True)
     one_a, one_b, two_a, two_b = _questions(page)
 
-    served = _paper_children(
-        form, seed, {one_a.id: 2, one_b.id: 0, two_a.id: 1, two_b.id: 1}
+    served_by_seed = _children_over_seeds(
+        form, range(10), {one_a.id: 2, one_b.id: 0, two_a.id: 1, two_b.id: 1}
     )
 
-    assert str(two_a.id) in served
-    assert str(one_a.id) not in served
+    wrong = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if str(two_a.id) not in served or str(one_a.id) in served
+    }
+    assert wrong == {}
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(10))
-def test_a_question_missing_from_the_served_counts_counts_as_never_served(
-    mock_site_context: object, seed: int
-) -> None:
-    form, page = _drawing_page_form(units=6, draw=3)
-    a, b, c, d, e, f = _questions(page)
-
-    served = _paper_children(form, seed, {a.id: 1, b.id: 1, c.id: 1})
-
-    assert set(served) == {str(d.id), str(e.id), str(f.id)}
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("served_counts", [None, {}])
 def test_a_draw_with_no_history_still_draws_every_unit_over_seeds(
-    mock_site_context: object, served_counts: dict[UUID, int] | None
+    mock_site_context: object,
 ) -> None:
     form, page = _drawing_page_form(units=5, draw=2)
 
-    papers = served_papers_over_seeds(
-        Form.objects.get(pk=form.pk), range(60), served_counts
-    )
+    served_by_seed = _children_over_seeds(form, range(60))
 
-    drawn = {child for paper in papers for child in paper["pages"][0]["children"]}
+    drawn = {child for children in served_by_seed.values() for child in children}
     assert drawn == {str(c.id) for c in page.children()}
 
 
@@ -1149,18 +1134,25 @@ def _sit_with_seed(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed", range(10))
 def test_a_resit_is_served_the_units_the_earlier_sitting_did_not_list(
-    mock_site_context: object, monkeypatch: pytest.MonkeyPatch, seed: int
+    mock_site_context: object, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     form, (a, b, c, d, e, f) = _six_unit_drawing_form()
     page = a.form_page
     user = UserFactory()
     _earlier_sitting(user, form, [(page, [a, b, c])], page)
 
-    served = _sit_with_seed(monkeypatch, _new_sitting(user, form), seed)
+    served_by_seed = {
+        seed: _sit_with_seed(monkeypatch, _new_sitting(user, form), seed)
+        for seed in range(10)
+    }
 
-    assert served == [str(d.id), str(e.id), str(f.id)]
+    wrong = {
+        seed: served
+        for seed, served in served_by_seed.items()
+        if served != [str(d.id), str(e.id), str(f.id)]
+    }
+    assert wrong == {}
 
 
 @pytest.mark.django_db

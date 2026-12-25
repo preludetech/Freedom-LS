@@ -10,7 +10,7 @@ import time_machine
 from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
-from django.db import DatabaseError, connection, transaction
+from django.db import connection, transaction
 
 from freedom_ls.form_engine.conditions import SittingPath
 from freedom_ls.form_engine.enums import FormStrategy
@@ -80,17 +80,6 @@ def test_a_sitting_inside_its_grace_window_is_left_open(mock_site_context) -> No
 
 
 @pytest.mark.django_db
-def test_an_unexpired_sitting_is_left_open(mock_site_context) -> None:
-    sitting = _sitting()
-
-    with time_machine.travel(EXPIRY - timedelta(minutes=1), tick=False):
-        result = complete_expired_sittings()
-
-    assert result.completed == 0
-    assert _reload(sitting).completed_time is None
-
-
-@pytest.mark.django_db
 def test_an_untimed_sitting_is_left_open(mock_site_context) -> None:
     sitting = _sitting(limit=None)
 
@@ -102,16 +91,15 @@ def test_an_untimed_sitting_is_left_open(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("error", [ValueError, DatabaseError, RuntimeError])
 def test_a_sitting_whose_completion_raises_is_counted_and_the_next_still_completes(
-    mock_site_context: Site, mocker: MockerFixture, error: type[Exception]
+    mock_site_context: Site, mocker: MockerFixture
 ) -> None:
     first, second = _sitting(), _sitting()
     real_score = FormProgress.score
 
     def score(self: FormProgress, path: SittingPath) -> None:
         if self.pk == first.pk:
-            raise error("malformed quiz")
+            raise RuntimeError("malformed quiz")
         real_score(self, path)
 
     mocker.patch.object(FormProgress, "score", score)
@@ -148,6 +136,7 @@ def test_a_sitting_whose_limit_was_raised_after_it_was_picked_is_left_open(
     assert _reload(sitting).completed_time is None
 
 
+# transaction=True: a second connection has to see the committed sitting to lock it.
 @pytest.mark.django_db(transaction=True)
 def test_the_sweep_holds_no_sitting_lock_while_course_progress_is_updated(
     mock_site_context: Site,

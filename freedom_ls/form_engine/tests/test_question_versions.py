@@ -136,11 +136,10 @@ def test_delete_question_versions_empties_the_given_questions_only(saved):
     assert list(remaining) == [other_version.pk]
 
 
-# transaction=True: the trigger's error aborts the transaction it is raised in.
-@pytest.mark.django_db(transaction=True)
 def test_raw_update_of_a_version_is_refused_by_the_database(saved):
     with (
         pytest.raises(ProgrammingError, match="immutable"),
+        transaction.atomic(),
         connection.cursor() as cursor,
     ):
         cursor.execute(
@@ -148,11 +147,10 @@ def test_raw_update_of_a_version_is_refused_by_the_database(saved):
         )
 
 
-# transaction=True: the trigger's error aborts the transaction it is raised in.
-@pytest.mark.django_db(transaction=True)
 def test_raw_delete_of_a_version_is_refused_by_the_database(saved):
     with (
         pytest.raises(ProgrammingError, match="immutable"),
+        transaction.atomic(),
         connection.cursor() as cursor,
     ):
         cursor.execute("DELETE FROM freedom_ls_form_engine_formquestionversion")
@@ -165,8 +163,6 @@ def test_delete_question_versions_empties_the_table(saved):
     assert FormQuestionVersion.unfiltered.count() == 0
 
 
-# transaction=True: the trigger's error aborts the transaction it is raised in.
-@pytest.mark.django_db(transaction=True)
 def test_trigger_is_enabled_again_after_delete_question_versions(question):
     first = save_question_version(question, _options(question), "").version
     assert first is not None
@@ -175,6 +171,7 @@ def test_trigger_is_enabled_again_after_delete_question_versions(question):
 
     with (
         pytest.raises(ProgrammingError, match="immutable"),
+        transaction.atomic(),
         connection.cursor() as cursor,
     ):
         cursor.execute("DELETE FROM freedom_ls_form_engine_formquestionversion")

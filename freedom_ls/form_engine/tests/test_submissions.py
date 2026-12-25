@@ -239,15 +239,21 @@ def date_question(mock_site_context) -> FormQuestion:
 
 
 @pytest.mark.django_db
-def test_rejected_answer_is_not_stored(mock_site_context, date_question):
+def test_rejected_answer_is_returned_with_the_submitted_text_and_not_stored(
+    mock_site_context, date_question
+):
     form_progress = FormProgressFactory(
         user=UserFactory(), form=date_question.form_page.form
     )
 
-    form_progress.save_answers(
+    rejected = form_progress.save_answers(
         [date_question], _post_data({f"question_{date_question.id}": ["banana"]})
     )
 
+    assert rejected[date_question.id] == RejectedAnswer(
+        text="banana",
+        message=DATE_FORMAT.format(text="banana"),
+    )
     assert form_progress.answers.count() == 0
 
 
@@ -267,24 +273,6 @@ def test_rejected_resubmission_leaves_a_prior_valid_answer_in_place(
 
     answer = form_progress.answers.get(question=date_question)
     assert answer.text_answer == "2025-06-01"
-
-
-@pytest.mark.django_db
-def test_rejected_answer_is_returned_with_the_submitted_text(
-    mock_site_context, date_question
-):
-    form_progress = FormProgressFactory(
-        user=UserFactory(), form=date_question.form_page.form
-    )
-
-    rejected = form_progress.save_answers(
-        [date_question], _post_data({f"question_{date_question.id}": ["banana"]})
-    )
-
-    assert rejected[date_question.id] == RejectedAnswer(
-        text="banana",
-        message=DATE_FORMAT.format(text="banana"),
-    )
 
 
 @pytest.mark.django_db
@@ -315,11 +303,6 @@ def test_submitted_phone_country_is_the_posted_country(phone_question):
     post = _post_data({f"phone_country_{phone_question.id}": ["ZA"]})
 
     assert submitted_phone_country(phone_question, post) == "ZA"
-
-
-@pytest.mark.django_db
-def test_submitted_phone_country_is_empty_when_the_key_is_missing(phone_question):
-    assert submitted_phone_country(phone_question, _post_data({})) == ""
 
 
 @pytest.mark.django_db

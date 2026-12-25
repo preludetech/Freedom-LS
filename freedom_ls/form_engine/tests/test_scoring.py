@@ -931,7 +931,7 @@ def _gated_scored_form() -> tuple[Form, FormQuestion, QuestionOption, QuestionOp
 
 
 @pytest.mark.django_db
-def test_score_category_value_sum_max_score_differs_between_sittings_by_path(
+def test_score_category_value_sum_counts_only_the_categories_on_each_sittings_path(
     mock_site_context,
 ):
     form, gate, yes, no = _gated_scored_form()
@@ -950,22 +950,8 @@ def test_score_category_value_sum_max_score_differs_between_sittings_by_path(
     assert said_yes.scores["Gated"]["max_score"] == 4
     assert said_no.scores["Intro"]["max_score"] == 1
     assert said_no.scores["Intro"]["score"] == 0
-
-
-@pytest.mark.django_db
-def test_score_category_value_sum_omits_a_category_whose_questions_are_all_off_path(
-    mock_site_context,
-):
-    form, gate, _yes, no = _gated_scored_form()
-    progress: FormProgress = FormProgressFactory(user=UserFactory(), form=form)
-    _answer(progress, gate, no)
-
-    progress.complete()
-
-    progress.refresh_from_db()
-    assert progress.scores is not None
-    assert "Gated" not in progress.scores
-    assert set(progress.scores) == {"Intro"}
+    assert "Gated" not in said_no.scores
+    assert set(said_no.scores) == {"Intro"}
 
 
 @pytest.mark.django_db

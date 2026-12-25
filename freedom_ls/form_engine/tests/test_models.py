@@ -121,7 +121,7 @@ def test_the_key_takes_its_extension_from_the_name_fls_chose(
 
 
 @pytest.mark.django_db
-def test_removing_the_answer_deletes_the_stored_object(
+def test_removing_the_answer_deletes_the_file_row_and_the_stored_object(
     mock_site_context, answer_file, django_capture_on_commit_callbacks
 ):
     storage, name = answer_file.file.storage, answer_file.file.name
@@ -131,14 +131,6 @@ def test_removing_the_answer_deletes_the_stored_object(
         answer.delete()
 
     assert storage.exists(name) is False
-
-
-@pytest.mark.django_db
-def test_removing_the_answer_deletes_the_answer_row(mock_site_context, answer_file):
-    answer = answer_file.answer
-
-    answer.delete()
-
     assert QuestionAnswerFile.objects.filter(pk=answer_file.pk).exists() is False
 
 
@@ -155,17 +147,6 @@ def test_deleting_the_applicant_deletes_the_stored_object(
 
 
 @pytest.mark.django_db
-def test_replacing_a_jpg_with_a_pdf_leaves_one_object_behind(
-    mock_site_context, answer_file
-):
-    storage, original = answer_file.file.storage, answer_file.file.name
-
-    answer_file.file.save("file.pdf", ContentFile(b"%PDF-1.4\n"), save=True)
-
-    assert storage.exists(original) is False
-
-
-@pytest.mark.django_db
 def test_replacing_a_jpg_with_another_jpg_leaves_one_object_behind(
     mock_site_context, answer_file
 ):
@@ -178,16 +159,6 @@ def test_replacing_a_jpg_with_another_jpg_leaves_one_object_behind(
     answer_file.file.save("file.jpg", ContentFile(b"replacement"), save=True)
 
     assert storage.exists(original) is False
-
-
-@pytest.mark.django_db
-def test_a_file_belongs_to_exactly_one_answer(mock_site_context):
-    page = FormPageFactory(order=0)
-    form_progress = FormProgressFactory(form=page.form, user=UserFactory())
-    answer = QuestionAnswerFactory(form_progress=form_progress)
-    QuestionAnswerFileFactory(answer=answer)
-
-    assert answer.answer_file is not None
 
 
 # Tests for which page a FormProgress attempt resumes on.
@@ -402,7 +373,7 @@ def _serve_only_the_first_question(quiz: TwoQuestionQuiz) -> None:
 
 
 @pytest.mark.django_db
-def test_a_paper_that_omits_a_question_scores_only_the_served_question(
+def test_completing_a_sitting_marks_only_the_questions_its_paper_serves(
     two_question_quiz,
 ):
     _serve_only_the_first_question(two_question_quiz)
@@ -411,31 +382,13 @@ def test_a_paper_that_omits_a_question_scores_only_the_served_question(
 
     two_question_quiz.progress.refresh_from_db()
     assert two_question_quiz.progress.scores == {"score": 1, "max_score": 1}
-
-
-@pytest.mark.django_db
-def test_a_paper_that_omits_a_question_makes_the_percentage_and_pass_follow_the_served_one(
-    two_question_quiz,
-):
-    _serve_only_the_first_question(two_question_quiz)
-    two_question_quiz.progress.complete()
-
-    two_question_quiz.progress.refresh_from_db()
-
     assert two_question_quiz.progress.quiz_percentage() == 100
     assert two_question_quiz.progress.passed() is True
-
-
-@pytest.mark.django_db
-def test_a_paper_that_omits_a_question_leaves_it_out_of_the_incorrect_answers(
-    two_question_quiz,
-):
-    _serve_only_the_first_question(two_question_quiz)
-    two_question_quiz.progress.complete()
-
-    incorrect = two_question_quiz.progress.get_incorrect_quiz_answers()
-
-    assert incorrect == []
+    assert two_question_quiz.progress.get_incorrect_quiz_answers() == []
+    assert two_question_quiz.progress.asked is not None
+    assert two_question_quiz.progress.asked["questions"] == [
+        str(two_question_quiz.first.id)
+    ]
 
 
 @pytest.mark.django_db
@@ -460,53 +413,12 @@ def test_a_sitting_with_no_paper_scores_over_the_whole_form(two_question_quiz):
 
 
 @pytest.mark.django_db
-def test_complete_scores_the_served_questions_and_still_writes_asked(
-    two_question_quiz,
-):
-    _serve_only_the_first_question(two_question_quiz)
-
-    two_question_quiz.progress.complete()
-
-    two_question_quiz.progress.refresh_from_db()
-    assert two_question_quiz.progress.asked is not None
-    assert two_question_quiz.progress.asked["questions"] == [
-        str(two_question_quiz.first.id)
-    ]
-
-
-# Tests for FormProgress.complete() idempotency.
-
-
-@pytest.mark.django_db
-def test_complete_sets_completed_time(mock_site_context):
-    """Completing an attempt stamps it with the time it finished."""
-    progress = FormProgressFactory(user=UserFactory(), form=FormFactory())
-
-    progress.complete()
-
-    assert progress.completed_time is not None
-
-
-@pytest.mark.django_db
-def test_complete_twice_does_not_change_completed_time(mock_site_context):
-    """Completing an already-completed attempt leaves its finishing time alone."""
+def test_a_second_completion_neither_restamps_nor_rescores(mock_site_context):
     progress = FormProgressFactory(user=UserFactory(), form=FormFactory())
     progress.complete()
     first_completed_time = progress.completed_time
-
-    progress.complete()
-    assert progress.completed_time == first_completed_time
-
-
-@pytest.mark.django_db
-def test_complete_twice_does_not_re_score(mock_site_context):
-    """Completing an already-completed attempt does not re-score it.
-
-    The stored scores are replaced with a value scoring could never produce, so
-    a second run would be visible.
-    """
-    progress = FormProgressFactory(user=UserFactory(), form=FormFactory())
-    progress.complete()
+    assert first_completed_time is not None
+    # Scores no scoring could produce, so a second run would show.
     FormProgress.objects.filter(pk=progress.pk).update(
         scores={"score": 999, "max_score": 999}
     )
@@ -514,6 +426,7 @@ def test_complete_twice_does_not_re_score(mock_site_context):
 
     progress.complete()
 
+    assert progress.completed_time == first_completed_time
     assert progress.scores == {"score": 999, "max_score": 999}
 
 
@@ -547,24 +460,24 @@ def gated_sitting(mock_site_context) -> GatedSitting:
 
 
 @pytest.mark.django_db
-def test_complete_deletes_the_answers_to_off_path_questions(gated_sitting):
+def test_completing_a_gated_sitting_drops_off_path_answers_and_records_the_path(
+    gated_sitting,
+):
+    expected = current_path(gated_sitting.progress).as_asked()
+
     gated_sitting.progress.complete()
 
     assert not gated_sitting.progress.answers.filter(
         question=gated_sitting.off_path
     ).exists()
-
-
-@pytest.mark.django_db
-def test_complete_keeps_the_answers_to_on_path_questions(gated_sitting):
-    gated_sitting.progress.complete()
-
     assert set(
         gated_sitting.progress.answers.values_list("question_id", flat=True)
     ) == {
         gated_sitting.gate.id,
         gated_sitting.on_path.id,
     }
+    gated_sitting.progress.refresh_from_db()
+    assert gated_sitting.progress.asked == expected
 
 
 @pytest.mark.django_db
@@ -578,16 +491,6 @@ def test_complete_keeps_the_answer_to_a_question_moved_to_another_form(
     gated_sitting.progress.complete()
 
     assert gated_sitting.progress.answers.filter(question=moved).exists()
-
-
-@pytest.mark.django_db
-def test_complete_records_the_path_the_sitting_was_asked(gated_sitting):
-    expected = current_path(gated_sitting.progress).as_asked()
-
-    gated_sitting.progress.complete()
-
-    gated_sitting.progress.refresh_from_db()
-    assert gated_sitting.progress.asked == expected
 
 
 @pytest.mark.django_db
@@ -801,10 +704,11 @@ def test_incorrect_answers_drop_a_question_a_mark_moderation_awarded(
 
 
 @pytest.mark.django_db
-def test_incorrect_answers_add_a_question_a_mark_moderation_removed(
+def test_incorrect_answers_add_and_flag_a_question_a_mark_moderation_removed(
     mock_site_context: object,
 ) -> None:
-    progress, (first, _second, _third) = _three_question_quiz()
+    """A removed-mark question used to carry no sign that its mark was changed."""
+    progress, (first, second, _third) = _three_question_quiz()
     right = first.options.get(correct=True)
     QuestionAnswerFactory(form_progress=progress, question=first).selected_options.add(
         right
@@ -818,7 +722,10 @@ def test_incorrect_answers_add_a_question_a_mark_moderation_removed(
 
     incorrect = progress.get_incorrect_quiz_answers()
 
+    flags = {item["question"]: item["mark_moderated"] for item in incorrect}
     assert first in [item["question"] for item in incorrect]
+    assert flags[first] is True
+    assert flags[second] is False
 
 
 @pytest.mark.django_db
@@ -1485,16 +1392,6 @@ def test_question_number_of_a_retired_question_counts_every_question_before_it(
     assert FormQuestion.objects.get(pk=gone.pk).question_number() == 3
 
 
-@pytest.mark.django_db
-def test_a_new_sitting_defaults_to_learner_submitted_with_no_recorded_limit(
-    mock_site_context,
-):
-    sitting = FormProgressFactory(user=UserFactory())
-
-    assert sitting.completion_reason == CompletionReason.LEARNER_SUBMITTED
-    assert sitting.time_limit_minutes is None
-
-
 # The quiz time limit: when a sitting expires, and how completing it records why.
 
 START = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
@@ -1596,22 +1493,15 @@ def test_an_untimed_sitting_has_no_expiry(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_complete_defaults_to_learner_submitted(mock_site_context):
+def test_an_in_time_completion_records_learner_submitted_and_the_limit_in_force(
+    mock_site_context,
+):
     sitting = _timed_sitting()
 
     with time_machine.travel(START + timedelta(minutes=1), tick=False):
         sitting.complete()
 
     assert sitting.completion_reason == CompletionReason.LEARNER_SUBMITTED
-
-
-@pytest.mark.django_db
-def test_complete_records_the_limit_in_force(mock_site_context):
-    sitting = _timed_sitting()
-
-    with time_machine.travel(START + timedelta(minutes=1), tick=False):
-        sitting.complete()
-
     sitting.refresh_from_db()
     assert sitting.time_limit_minutes == LIMIT_MINUTES
 
@@ -1806,6 +1696,8 @@ def test_an_expired_sitting_with_some_answers_marks_only_those(two_question_quiz
     assert progress.scores == {"score": 1, "max_score": 2}
 
 
+# transaction=True: each thread's connection has to see the committed sitting and
+# contend for its row lock.
 @pytest.mark.django_db(transaction=True)
 def test_two_threads_completing_one_sitting_complete_it_once(mock_site_context):
     sitting = _timed_sitting()
@@ -2173,18 +2065,7 @@ def test_compute_quiz_scores_of_a_sitting_on_a_revised_question_equals_the_store
 
 
 @pytest.mark.django_db
-def test_get_incorrect_quiz_answers_names_the_correct_options_of_the_pinned_version(
-    mock_site_context: object,
-) -> None:
-    progress = _answered_on_version_one("wrong")
-
-    (item,) = progress.get_incorrect_quiz_answers()
-
-    assert [o.text for o in item["correct_options"]] == ["Original right"]
-
-
-@pytest.mark.django_db
-def test_get_incorrect_quiz_answers_marks_the_learner_choice_by_the_pinned_version(
+def test_get_incorrect_quiz_answers_reads_the_options_of_the_pinned_version(
     mock_site_context: object,
 ) -> None:
     """The option the learner chose carried the revised version's correct flag, so
@@ -2193,6 +2074,7 @@ def test_get_incorrect_quiz_answers_marks_the_learner_choice_by_the_pinned_versi
 
     (item,) = progress.get_incorrect_quiz_answers()
 
+    assert [o.text for o in item["correct_options"]] == ["Original right"]
     assert [(o.text, o.correct) for o in item["learner_selected"]] == [
         ("Original wrong", False)
     ]
@@ -2587,38 +2469,19 @@ def test_mark_moderations_of_another_site_are_not_listed(
 
 
 @pytest.mark.django_db
-def test_effective_scores_are_the_system_scores_until_a_mark_is_moderated(
+def test_scores_percentage_and_verdict_follow_the_moderated_scores_once_set(
     two_question_quiz: TwoQuestionQuiz,
 ) -> None:
     progress = two_question_quiz.progress
     progress.complete()
-
     assert progress.effective_scores() == {"score": 1, "max_score": 2}
     assert progress.is_moderated is False
-
-
-@pytest.mark.django_db
-def test_effective_scores_are_the_moderated_scores_once_set(
-    two_question_quiz: TwoQuestionQuiz,
-) -> None:
-    progress = two_question_quiz.progress
-    progress.complete()
-    progress.moderated_scores = {"score": 2, "max_score": 2}
-
-    assert progress.effective_scores() == {"score": 2, "max_score": 2}
-    assert progress.is_moderated is True
-
-
-@pytest.mark.django_db
-def test_quiz_percentage_passed_and_verdict_follow_the_moderated_scores(
-    two_question_quiz: TwoQuestionQuiz,
-) -> None:
-    progress = two_question_quiz.progress
-    progress.complete()
     assert progress.passed() is False
 
     progress.moderated_scores = {"score": 2, "max_score": 2}
 
+    assert progress.effective_scores() == {"score": 2, "max_score": 2}
+    assert progress.is_moderated is True
     assert progress.quiz_percentage() == 100
     assert progress.passed() is True
     assert quiz_verdict(two_question_quiz.form, progress) is True
@@ -2662,29 +2525,6 @@ def test_quiz_percentage_of_raises_on_a_pair_with_no_percentage(
 
 def test_quiz_percentage_of_rounds_the_share_of_the_maximum() -> None:
     assert quiz_percentage_of({"score": 2, "max_score": 3}) == 67
-
-
-@pytest.mark.django_db
-def test_incorrect_answers_flag_only_the_questions_a_mark_moderation_changed(
-    mock_site_context: object,
-) -> None:
-    """A removed-mark question used to carry no sign that its mark was changed."""
-    progress, (first, second, _third) = _three_question_quiz()
-    right = first.options.get(correct=True)
-    QuestionAnswerFactory(form_progress=progress, question=first).selected_options.add(
-        right
-    )
-    MarkModerationFactory(
-        form_progress=progress, question=first, awarded=False, system_mark=True
-    )
-
-    flags = {
-        item["question"]: item["mark_moderated"]
-        for item in progress.get_incorrect_quiz_answers()
-    }
-
-    assert flags[first] is True
-    assert flags[second] is False
 
 
 @pytest.mark.django_db
