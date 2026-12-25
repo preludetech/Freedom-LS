@@ -61,32 +61,22 @@ def _first_touch_in(client: Client) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_tracked_get_sets_a_httponly_cookie(mock_site_context) -> None:
+def test_a_minting_get_sets_a_host_only_cookie_on_a_private_response(
+    mock_site_context,
+) -> None:
     response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
 
-    assert response.cookies[COOKIE_NAME]["httponly"] is True
-
-
-@pytest.mark.django_db
-def test_tracked_get_sets_a_samesite_lax_cookie(mock_site_context) -> None:
-    response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert response.cookies[COOKIE_NAME]["samesite"] == "Lax"
-
-
-@pytest.mark.django_db
-def test_tracked_get_sets_a_cookie_with_a_ninety_day_max_age(mock_site_context) -> None:
-    response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
-
-    max_age = int(response.cookies[COOKIE_NAME]["max-age"])
-    assert max_age == config.REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS * 86400
-
-
-@pytest.mark.django_db
-def test_tracked_get_sets_a_host_only_cookie(mock_site_context) -> None:
-    response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert response.cookies[COOKIE_NAME]["domain"] == ""
+    cookie = response.cookies[COOKIE_NAME]
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "Lax"
+    assert cookie["domain"] == ""
+    assert (
+        int(cookie["max-age"]) == config.REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS * 86400
+    )
+    assert response.headers["Vary"] == "Cookie"
+    cache_control = response.headers["Cache-Control"]
+    assert "private" in cache_control
+    assert "no-store" in cache_control
 
 
 @pytest.mark.django_db
@@ -97,28 +87,19 @@ def test_untracked_get_sets_no_cookie(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_second_tracked_get_with_the_same_key_leaves_the_cookie_byte_identical(
-    mock_site_context,
+def test_a_second_tracked_get_with_the_same_key_changes_nothing(
+    mock_site_context, site
 ) -> None:
     client = Client()
     first_response = client.get(ROBOTS_TXT, {"utm_source": "x"})
     minted_value = first_response.cookies[COOKIE_NAME].value
 
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
+    response = client.get(ROBOTS_TXT, {"utm_source": "x"})
 
+    assert COOKIE_NAME not in response.cookies
     assert client.cookies[COOKIE_NAME].value == minted_value
-
-
-@pytest.mark.django_db
-def test_second_tracked_get_with_a_different_key_appends_one_entry(
-    mock_site_context,
-) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    client.get(ROBOTS_TXT, {"utm_source": "y"})
-
-    assert [touch.utm_source for touch in _touches_in(client)] == ["y"]
+    assert response.headers["Vary"] == "Cookie"
+    assert FirstTouchCount.objects.filter(site=site, utm_source="x").get().count == 1
 
 
 @pytest.mark.django_db
@@ -135,17 +116,7 @@ def test_a_click_id_only_landing_leaves_the_cookie_byte_identical(
 
 
 @pytest.mark.django_db
-def test_an_append_keeps_the_first_touch(mock_site_context) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    client.get(ROBOTS_TXT, {"utm_source": "y"})
-
-    assert _first_touch_in(client)["utm_source"] == "x"
-
-
-@pytest.mark.django_db
-def test_an_append_does_not_reset_the_expiry_to_the_full_window(
+def test_a_landing_with_a_new_key_appends_to_the_cookie_without_extending_it(
     mock_site_context,
 ) -> None:
     client = Client()
@@ -158,20 +129,15 @@ def test_an_append_does_not_reset_the_expiry_to_the_full_window(
     with time_machine.travel(ten_days_later, tick=False):
         response = client.get(ROBOTS_TXT, {"utm_source": "y"})
 
+        # Inside the travel: the cookie reads as absent once it has expired.
+        assert [touch.utm_source for touch in _touches_in(client)] == ["y"]
+        assert _first_touch_in(client)["utm_source"] == "x"
+
     max_age = int(response.cookies[COOKIE_NAME]["max-age"])
     assert max_age == config.REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS * 86400 - 10 * 86400
-
-
-@pytest.mark.django_db
-def test_second_tracked_get_in_the_same_client_leaves_the_tally_at_one(
-    mock_site_context, site
-) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert FirstTouchCount.objects.filter(site=site, utm_source="x").get().count == 1
+    cache_control = response.headers["Cache-Control"]
+    assert "private" in cache_control
+    assert "no-store" in cache_control
 
 
 @pytest.mark.django_db
@@ -185,46 +151,24 @@ def test_a_forged_cookie_is_replaced_as_if_absent(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_the_minting_response_carries_vary_cookie(mock_site_context) -> None:
-    response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert response.headers["Vary"] == "Cookie"
-
-
-@pytest.mark.django_db
-def test_the_minting_response_carries_private_no_store_cache_control(
-    mock_site_context,
-) -> None:
-    response = Client().get(ROBOTS_TXT, {"utm_source": "x"})
-
-    cache_control = response.headers["Cache-Control"]
-    assert "private" in cache_control
-    assert "no-store" in cache_control
-
-
-@pytest.mark.django_db
-def test_a_post_carrying_tracked_params_in_its_query_string_mints_no_cookie(
-    mock_site_context,
+def test_a_post_carrying_tracked_params_mints_no_cookie_and_no_tally(
+    mock_site_context, site
 ) -> None:
     response = Client().post(f"{ROBOTS_TXT}?utm_source=x")
 
     assert COOKIE_NAME not in response.cookies
-
-
-@pytest.mark.django_db
-def test_a_post_carrying_tracked_params_in_its_query_string_mints_no_tally(
-    mock_site_context, site
-) -> None:
-    Client().post(f"{ROBOTS_TXT}?utm_source=x")
-
     assert not FirstTouchCount.objects.filter(site=site, utm_source="x").exists()
 
 
-def test_an_untracked_get_costs_no_query(db, django_assert_num_queries) -> None:
+def test_an_untracked_get_costs_no_query_and_is_not_varied_on_cookie(
+    db, django_assert_num_queries
+) -> None:
     request = rf.get("/")
 
     with django_assert_num_queries(0):
-        AttributionCaptureMiddleware(lambda request: HttpResponse())(request)
+        response = AttributionCaptureMiddleware(lambda request: HttpResponse())(request)
+
+    assert "Vary" not in response.headers
 
 
 def test_a_tracked_get_with_an_existing_valid_cookie_costs_no_query(
@@ -244,42 +188,6 @@ def test_a_tracked_get_with_an_existing_valid_cookie_costs_no_query(
 
 
 @pytest.mark.django_db
-def test_a_tracked_get_with_an_existing_valid_cookie_carries_vary_cookie(
-    mock_site_context,
-) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    response = client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert response.headers["Vary"] == "Cookie"
-
-
-@pytest.mark.django_db
-def test_an_append_response_is_private_no_store(mock_site_context) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    response = client.get(ROBOTS_TXT, {"utm_source": "y"})
-
-    cache_control = response.headers["Cache-Control"]
-    assert "private" in cache_control
-    assert "no-store" in cache_control
-
-
-@pytest.mark.django_db
-def test_a_tracked_get_with_an_existing_valid_cookie_sets_no_cookie(
-    mock_site_context,
-) -> None:
-    client = Client()
-    client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    response = client.get(ROBOTS_TXT, {"utm_source": "x"})
-
-    assert COOKIE_NAME not in response.cookies
-
-
-@pytest.mark.django_db
 def test_an_append_response_that_cannot_fit_leaves_the_previous_cookie_in_place(
     mock_site_context, monkeypatch
 ) -> None:
@@ -294,14 +202,6 @@ def test_an_append_response_that_cannot_fit_leaves_the_previous_cookie_in_place(
     assert client.cookies[COOKIE_NAME].value == minted_value
 
 
-def test_an_untracked_get_is_not_varied_on_cookie(db) -> None:
-    request = rf.get("/")
-
-    response = AttributionCaptureMiddleware(lambda request: HttpResponse())(request)
-
-    assert "Vary" not in response.headers
-
-
 @pytest.mark.django_db
 def test_a_landing_whose_cookie_cannot_fit_mints_no_tally(
     mock_site_context, site, monkeypatch
@@ -314,42 +214,27 @@ def test_a_landing_whose_cookie_cannot_fit_mints_no_tally(
 
 
 @pytest.mark.django_db
-def test_a_referral_redirect_sets_no_cookie(mock_site_context) -> None:
+def test_a_referral_redirect_sets_no_cookie_and_tallies_nothing(
+    mock_site_context, site
+) -> None:
     referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
     url = reverse("referral_tracking:follow_go", kwargs={"code": referral_code.code})
 
     response = Client().get(url, {"utm_source": "x"})
 
     assert COOKIE_NAME not in response.cookies
-
-
-@pytest.mark.django_db
-def test_a_referral_redirect_tallies_nothing(mock_site_context, site) -> None:
-    referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
-    url = reverse("referral_tracking:follow_go", kwargs={"code": referral_code.code})
-
-    Client().get(url, {"utm_source": "x"})
-
     assert not FirstTouchCount.objects.filter(site=site, utm_source="x").exists()
 
 
 @pytest.mark.django_db
-def test_a_landing_carrying_ref_and_advert_code_mints_one_cookie(
-    mock_site_context,
+def test_a_landing_with_ref_and_advert_code_mints_a_cookie_and_one_tally_row(
+    mock_site_context, site
 ) -> None:
     response = Client().get(
         ROBOTS_TXT, {"ref": "mrbeast", "advert_code": "a1", "utm_source": "x"}
     )
 
     assert COOKIE_NAME in response.cookies
-
-
-@pytest.mark.django_db
-def test_a_landing_carrying_ref_and_advert_code_mints_one_tally_row_with_all_three(
-    mock_site_context, site
-) -> None:
-    Client().get(ROBOTS_TXT, {"ref": "mrbeast", "advert_code": "a1", "utm_source": "x"})
-
     tally = FirstTouchCount.objects.get(site=site, utm_source="x")
     assert tally.referral_code == "mrbeast"
     assert tally.advert_code == "a1"
@@ -404,33 +289,15 @@ def signed_in_client(mock_site_context) -> Client:
 
 
 @pytest.mark.django_db
-def test_a_signed_in_tracked_get_writes_one_touch(signed_in_client) -> None:
-    signed_in_client.get(ROBOTS_TXT, {"ref": "A"})
-
-    assert AttributionTouch._base_manager.get().referral_code == "A"
-
-
-@pytest.mark.django_db
-def test_a_signed_in_tracked_get_sets_no_cookie(signed_in_client) -> None:
-    response = signed_in_client.get(ROBOTS_TXT, {"ref": "A"})
-
-    assert COOKIE_NAME not in response.cookies
-
-
-@pytest.mark.django_db
-def test_a_signed_in_tracked_get_mints_no_cookie_and_tallies_nothing(
+def test_a_signed_in_tracked_get_writes_a_touch_and_neither_cookie_nor_tally(
     signed_in_client,
 ) -> None:
-    signed_in_client.get(ROBOTS_TXT, {"ref": "A"})
-
-    assert COOKIE_NAME not in signed_in_client.cookies
-    assert not FirstTouchCount.objects.exists()
-
-
-@pytest.mark.django_db
-def test_a_signed_in_tracked_get_carries_vary_cookie(signed_in_client) -> None:
     response = signed_in_client.get(ROBOTS_TXT, {"ref": "A"})
 
+    assert AttributionTouch._base_manager.get().referral_code == "A"
+    assert COOKIE_NAME not in response.cookies
+    assert COOKIE_NAME not in signed_in_client.cookies
+    assert not FirstTouchCount.objects.exists()
     assert response.headers["Vary"] == "Cookie"
 
 
@@ -538,26 +405,18 @@ def _anonymous_request(path: str) -> HttpRequest:
 
 
 @pytest.mark.django_db
-def test_a_tracked_get_whose_view_logs_in_writes_the_landing_as_a_touch(
+def test_a_tracked_get_whose_view_logs_in_writes_a_touch_and_neither_cookie_nor_tally(
     mock_site_context,
 ) -> None:
     user = UserFactory()
 
-    _run_through_process_view(_anonymous_request("/?ref=A"), _logging_in_view(user))
+    response = _run_through_process_view(
+        _anonymous_request("/?ref=A"), _logging_in_view(user)
+    )
 
     assert list(
         AttributionTouch._base_manager.values_list("user_id", "referral_code")
     ) == [(user.pk, "A")]
-
-
-@pytest.mark.django_db
-def test_a_tracked_get_whose_view_logs_in_mints_no_cookie_and_tallies_nothing(
-    mock_site_context,
-) -> None:
-    response = _run_through_process_view(
-        _anonymous_request("/?ref=A"), _logging_in_view(UserFactory())
-    )
-
     assert COOKIE_NAME not in response.cookies
     assert not FirstTouchCount.objects.exists()
 

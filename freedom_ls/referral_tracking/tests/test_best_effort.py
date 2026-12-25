@@ -16,16 +16,13 @@ def sentry(mocker):
     return mocker.patch("freedom_ls.referral_tracking.best_effort.sentry_sdk")
 
 
-def test_a_database_error_inside_is_reported_to_sentry(db, sentry) -> None:
+def test_a_database_error_inside_is_reported_to_sentry_and_not_raised(
+    db, sentry
+) -> None:
     with best_effort_write():
         raise DatabaseError("boom")
 
     sentry.capture_exception.assert_called_once()
-
-
-def test_a_database_error_inside_is_not_raised(db, sentry) -> None:
-    with best_effort_write():
-        raise DatabaseError("boom")
 
 
 @pytest.mark.django_db

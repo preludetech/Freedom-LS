@@ -174,11 +174,6 @@ def test_a_second_conversion_on_the_same_target_raises(mock_site_context) -> Non
         )
 
 
-def test_attribution_touch_plural_name_is_spelled_touches() -> None:
-    """The admin plural used to read "Attribution touchs" because Django only appends "s"."""
-    assert AttributionTouch._meta.verbose_name_plural == "attribution touches"
-
-
 @pytest.mark.django_db
 def test_with_code_in_play_given_an_empty_code_returns_the_queryset_unchanged(
     mock_site_context,

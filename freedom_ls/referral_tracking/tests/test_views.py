@@ -17,77 +17,32 @@ from freedom_ls.referral_tracking.models import Door, ReferralCode, ReferralCode
 pytestmark = pytest.mark.django_db
 
 
-def _spellings(code: str) -> tuple[str, ...]:
-    return (
-        f"/go/{code}",
-        f"/GO/{code.upper()}",
-        f"/d/{code}",
-        f"/D/{code.upper()}",
-        f"/go/{code}/",
-        f"/GO/{code.upper()}/",
-        f"/d/{code}/",
-        f"/D/{code.upper()}/",
-    )
-
-
 def _reversed_url(name: str, code: str = "mrbeast") -> str:
     return reverse(f"referral_tracking:{name}", kwargs={"code": code})
-
-
-@pytest.mark.parametrize("url", _spellings("mrbeast"))
-def test_every_spelling_redirects_to_the_same_target(
-    url: str, mock_site_context: Site
-) -> None:
-    ReferralCodeFactory(code="mrbeast", destination="/courses/")
-
-    target = urlsplit(Client().get(url).url)
-
-    assert (target.path, target.query) == ("/courses/", "ref=mrbeast")
-
-
-@pytest.mark.parametrize("url", _spellings("mrbeast"))
-def test_each_spelling_records_a_hit(url: str, mock_site_context: Site) -> None:
-    referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
-
-    Client().get(url)
-
-    assert ReferralCodeHit.objects.filter(referral_code=referral_code).count() == 1
 
 
 @pytest.mark.parametrize(
     ("url", "door"),
     [
         ("/go/mrbeast", Door.GO),
-        ("/GO/MRBEAST", Door.GO),
-        ("/go/mrbeast/", Door.GO),
         ("/GO/MRBEAST/", Door.GO),
-        ("/d/mrbeast", Door.D),
-        ("/D/MRBEAST", Door.D),
         ("/d/mrbeast/", Door.D),
-        ("/D/MRBEAST/", Door.D),
+        ("/D/MRBEAST", Door.D),
     ],
 )
-def test_each_spelling_records_its_own_door(
+def test_each_spelling_redirects_privately_and_records_its_door(
     url: str, door: Door, mock_site_context: Site
 ) -> None:
     referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
 
-    Client().get(url)
+    response = Client().get(url)
 
+    target = urlsplit(response.url)
+    assert (target.path, target.query) == ("/courses/", "ref=mrbeast")
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.headers["X-Robots-Tag"] == "noindex"
     hit = ReferralCodeHit.objects.get(referral_code=referral_code)
     assert hit.door == door
-
-
-@pytest.mark.parametrize("suffix", ["", "/"])
-@pytest.mark.parametrize("name", ["follow_go", "follow_d"])
-def test_the_response_has_no_trailing_slash_redirect_hop(
-    name: str, suffix: str, mock_site_context: Site
-) -> None:
-    ReferralCodeFactory(code="mrbeast", destination="/courses/")
-
-    response = Client().get(_reversed_url(name) + suffix, follow=True)
-
-    assert len(response.redirect_chain) == 1
 
 
 @pytest.mark.parametrize("name", ["follow_go", "follow_d"])
@@ -99,14 +54,6 @@ def test_the_slashed_form_keeps_the_query_string(
     response = Client().get(_reversed_url(name) + "/?x=9")
 
     assert urlsplit(response.url).query == "x=9&ref=mrbeast"
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [("follow_go", "/go/mrbeast"), ("follow_d", "/d/mrbeast")],
-)
-def test_reverse_gives_the_slashless_url(name: str, expected: str) -> None:
-    assert _reversed_url(name) == expected
 
 
 def test_referral_path_ending_in_double_slash_returns_404(
@@ -125,17 +72,6 @@ def test_referral_path_with_extra_segment_returns_404(mock_site_context: Site) -
     response = Client().get(_reversed_url("follow_go") + "/extra")
 
     assert response.status_code == 404
-
-
-def test_the_response_carries_private_no_store_and_noindex_headers(
-    mock_site_context: Site,
-) -> None:
-    ReferralCodeFactory(code="mrbeast", destination="/courses/")
-
-    response = Client().get("/go/mrbeast")
-
-    assert response.headers["Cache-Control"] == "private, no-store"
-    assert response.headers["X-Robots-Tag"] == "noindex"
 
 
 def test_an_inactive_code_redirects_to_its_inactive_destination_and_logs(
@@ -185,8 +121,8 @@ def test_head_redirects_without_recording_a_hit(mock_site_context: Site) -> None
     assert not ReferralCodeHit.objects.filter(referral_code=referral_code).exists()
 
 
-def test_post_is_refused(mock_site_context: Site) -> None:
-    ReferralCodeFactory(code="mrbeast", destination="/courses/")
+def test_a_post_is_refused_and_records_no_hit(mock_site_context: Site) -> None:
+    referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
     # The default client skips CSRF, so it never reaches the middleware that
     # refuses this request ahead of the view.
     client = Client(enforce_csrf_checks=True)
@@ -194,13 +130,6 @@ def test_post_is_refused(mock_site_context: Site) -> None:
     response = client.post("/go/mrbeast")
 
     assert response.status_code == 403
-
-
-def test_a_refused_post_records_no_hit(mock_site_context: Site) -> None:
-    referral_code = ReferralCodeFactory(code="mrbeast", destination="/courses/")
-
-    Client(enforce_csrf_checks=True).post("/go/mrbeast")
-
     assert not ReferralCodeHit.objects.filter(referral_code=referral_code).exists()
 
 

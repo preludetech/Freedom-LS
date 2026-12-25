@@ -77,21 +77,15 @@ def test_touches_a_conversion_references_are_kept(mock_site_context, site) -> No
     assert unreferenced.pk not in remaining
 
 
-def test_touches_on_every_site_are_pruned(mock_site_context, site) -> None:
+def test_touches_on_every_site_are_pruned_and_counted(mock_site_context, site) -> None:
     other_site = Site.objects.create(name="Other", domain="other.example.com")
     _touch(site, OLD_ENOUGH)
     _touch(other_site, OLD_ENOUGH)
 
-    prune_attribution_touches()
+    deleted = prune_attribution_touches()
 
+    assert deleted == 2
     assert not AttributionTouch._base_manager.exists()
-
-
-def test_the_sweep_returns_how_many_it_deleted(mock_site_context, site) -> None:
-    for _ in range(3):
-        _touch(site, OLD_ENOUGH)
-
-    assert prune_attribution_touches() == 3
 
 
 @override_settings(REFERRAL_TRACKING_TOUCH_RETENTION_DAYS=120)
@@ -129,14 +123,6 @@ def test_hits_past_retention_are_deleted_on_every_site(mock_site_context, site) 
     code_there.refresh_from_db()
     assert code_here.hit_count == 3
     assert code_there.hit_count == 5
-
-
-def test_the_hit_sweep_returns_how_many_it_deleted(mock_site_context, site) -> None:
-    code = ReferralCodeFactory(site=site)
-    for _ in range(3):
-        _aged_hit(code, site, OLD_ENOUGH)
-
-    assert prune_referral_code_hits() == 3
 
 
 @override_settings(REFERRAL_TRACKING_HIT_RETENTION_DAYS=30)

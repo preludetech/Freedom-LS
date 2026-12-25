@@ -53,7 +53,7 @@ def test_a_mint_creates_the_row_with_count_one(mock_site_context, site) -> None:
 
 
 @pytest.mark.django_db
-def test_a_second_call_for_the_same_key_increments_it_to_two(
+def test_a_second_call_for_the_same_key_increments_its_one_row(
     mock_site_context, site
 ) -> None:
     key_fields = _key_fields()
@@ -62,42 +62,10 @@ def test_a_second_call_for_the_same_key_increments_it_to_two(
 
     increment_first_touch(site=site, day="2026-01-01", key_hash=key_hash, **key_fields)
 
-    row = FirstTouchCount.objects.get(site=site, day="2026-01-01", key_hash=key_hash)
-    assert row.count == 2
-
-
-@pytest.mark.django_db
-def test_a_second_call_for_the_same_key_creates_no_second_row(
-    mock_site_context, site
-) -> None:
-    key_fields = _key_fields()
-    key_hash = _key_hash()
-    increment_first_touch(site=site, day="2026-01-01", key_hash=key_hash, **key_fields)
-
-    increment_first_touch(site=site, day="2026-01-01", key_hash=key_hash, **key_fields)
-
-    assert (
-        FirstTouchCount.objects.filter(
-            site=site, day="2026-01-01", key_hash=key_hash
-        ).count()
-        == 1
+    rows = FirstTouchCount.objects.filter(
+        site=site, day="2026-01-01", key_hash=key_hash
     )
-
-
-@pytest.mark.django_db
-def test_a_distinct_key_creates_a_distinct_row(mock_site_context, site) -> None:
-    increment_first_touch(
-        site=site, day="2026-01-01", key_hash=_key_hash(), **_key_fields()
-    )
-
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="autumn"),
-        **_key_fields(utm_source="autumn"),
-    )
-
-    assert FirstTouchCount.objects.filter(site=site, day="2026-01-01").count() == 2
+    assert [row.count for row in rows] == [2]
 
 
 @pytest.mark.django_db
@@ -122,7 +90,7 @@ def test_keys_differing_only_in_utm_content_are_distinct_rows(
 
 
 @pytest.mark.django_db
-def test_third_novel_key_past_the_cap_increments_the_overflow_row(
+def test_a_third_novel_key_past_the_cap_goes_to_the_overflow_row(
     mock_site_context, site, settings
 ) -> None:
     settings.REFERRAL_TRACKING_FIRST_TOUCH_KEY_CAP = 2
@@ -154,33 +122,6 @@ def test_third_novel_key_past_the_cap_increments_the_overflow_row(
     assert overflow_row.count == 1
     assert overflow_row.advert_code == ""
     assert overflow_row.utm_source == ""
-
-
-@pytest.mark.django_db
-def test_third_novel_key_past_the_cap_creates_no_key_row_for_it(
-    mock_site_context, site, settings
-) -> None:
-    settings.REFERRAL_TRACKING_FIRST_TOUCH_KEY_CAP = 2
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="one"),
-        **_key_fields(utm_source="one"),
-    )
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="two"),
-        **_key_fields(utm_source="two"),
-    )
-
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="three"),
-        **_key_fields(utm_source="three"),
-    )
-
     assert not FirstTouchCount.objects.filter(
         site=site, day="2026-01-01", key_hash=_key_hash(utm_source="three")
     ).exists()
@@ -199,41 +140,6 @@ def test_an_existing_key_past_the_cap_still_increments_its_own_row(
 
     row = FirstTouchCount.objects.get(site=site, day="2026-01-01", key_hash=key_hash)
     assert row.count == 2
-
-
-@pytest.mark.django_db
-def test_the_overflow_row_is_not_counted_against_the_cap(
-    mock_site_context, site, settings
-) -> None:
-    settings.REFERRAL_TRACKING_FIRST_TOUCH_KEY_CAP = 1
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="one"),
-        **_key_fields(utm_source="one"),
-    )
-    # The cap is already met, so this mints the overflow row rather than its own.
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="two"),
-        **_key_fields(utm_source="two"),
-    )
-
-    # A third novel key still finds the overflow row rather than being blocked
-    # by a cap that would otherwise count the overflow row itself.
-    increment_first_touch(
-        site=site,
-        day="2026-01-01",
-        key_hash=_key_hash(utm_source="three"),
-        **_key_fields(utm_source="three"),
-    )
-
-    overflow_hash = attribution_key_hash("\x00overflow")
-    overflow_row = FirstTouchCount.objects.get(
-        site=site, day="2026-01-01", key_hash=overflow_hash
-    )
-    assert overflow_row.count == 2
 
 
 @pytest.mark.django_db
@@ -272,6 +178,7 @@ def test_a_novel_key_on_a_capped_out_day_costs_two_queries_and_no_count(
         key_hash=_key_hash(utm_source="one"),
         **_key_fields(utm_source="one"),
     )
+    # The cap is already met, so this mints the overflow row rather than its own.
     increment_first_touch(
         site=site,
         day="2026-01-01",
@@ -286,6 +193,11 @@ def test_a_novel_key_on_a_capped_out_day_costs_two_queries_and_no_count(
             key_hash=_key_hash(utm_source="three"),
             **_key_fields(utm_source="three"),
         )
+
+    overflow_row = FirstTouchCount.objects.get(
+        site=site, day="2026-01-01", key_hash=attribution_key_hash("\x00overflow")
+    )
+    assert overflow_row.count == 2
 
 
 def test_attribution_key_values_returns_the_seven_values_in_field_order() -> None:

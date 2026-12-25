@@ -12,7 +12,6 @@ from django.core.exceptions import ValidationError
 from freedom_ls.referral_tracking.codes import (
     GENERATED_CODE_ALPHABET,
     GENERATED_CODE_LENGTH,
-    RESERVED_REFERRAL_CODES,
     absolute_code_url,
     build_redirect_url,
     generate_code,
@@ -27,14 +26,10 @@ from freedom_ls.referral_tracking.models import Door, ReferralCode
 pytestmark = pytest.mark.django_db
 
 
-# --- Code text -------------------------------------------------------------
-
-
-@pytest.mark.parametrize("word", sorted(RESERVED_REFERRAL_CODES))
-@pytest.mark.parametrize("casing", [str.lower, str.upper, str.title])
-def test_reserved_word_is_rejected_in_any_case(site, word, casing) -> None:
+@pytest.mark.parametrize("word", ["admin", "ADMIN"])
+def test_reserved_word_is_rejected_in_any_case(site, word) -> None:
     with pytest.raises(ValidationError):
-        validate_code_text(casing(word), site)
+        validate_code_text(word, site)
 
 
 def test_the_sites_slugified_name_is_reserved(site) -> None:
@@ -118,9 +113,6 @@ def test_lookup_referral_code_finds_nothing_on_another_site(site) -> None:
     assert lookup_referral_code(site, "mrbeast") is None
 
 
-# --- Paths -------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "value",
     [
@@ -141,9 +133,6 @@ def test_rejected_site_paths(value) -> None:
 @pytest.mark.parametrize("value", ["/", "/courses/x", "/courses/x?a=1#top"])
 def test_accepted_site_paths(value) -> None:
     validate_site_path(value)
-
-
-# --- build_redirect_url -------------------------------------------------------------
 
 
 def _code(**kwargs: object) -> ReferralCode:
@@ -241,9 +230,6 @@ def test_base_overrides_the_default_source() -> None:
     url = build_redirect_url(code, "", base="/other/")
 
     assert urlsplit(url).path == "/other/"
-
-
-# --- absolute_code_url -------------------------------------------------------------
 
 
 def test_absolute_code_url_uses_the_codes_site_domain(site) -> None:

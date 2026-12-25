@@ -56,7 +56,8 @@ def test_signup_after_a_tracked_landing_records_the_landing(mock_site_context):
     client = Client()
     with time_machine.travel("2026-01-01T00:00:00+00:00", tick=False):
         client.get(
-            "/robots.txt", {"utm_source": "newsletter", "utm_campaign": "spring"}
+            "/robots.txt",
+            {"utm_source": "newsletter", "utm_campaign": "spring", "ref": "mrbeast"},
         )
     with time_machine.travel("2026-01-01T00:05:00+00:00", tick=False):
         client.post(reverse("account_signup"), _signup_payload("landed@example.com"))
@@ -65,17 +66,8 @@ def test_signup_after_a_tracked_landing_records_the_landing(mock_site_context):
 
     assert attribution.utm_source == "newsletter"
     assert attribution.utm_campaign == "spring"
-    assert attribution.signed_up_at > attribution.first_seen
-
-
-def test_signup_after_a_referral_landing_records_the_code(mock_site_context):
-    client = Client()
-    client.get("/robots.txt", {"ref": "mrbeast", "utm_source": "newsletter"})
-    client.post(reverse("account_signup"), _signup_payload("referred@example.com"))
-
-    attribution = SignupAttribution.objects.get()
-
     assert attribution.referral_code == "mrbeast"
+    assert attribution.signed_up_at > attribution.first_seen
 
 
 def test_signup_without_a_client_ip_records_no_attribution(mock_site_context, settings):
@@ -94,30 +86,18 @@ def test_signup_with_no_landing_is_recorded_as_direct(mock_site_context):
 
     assert attribution.utm_source == "direct"
     assert attribution.utm_medium == "none"
-
-
-@pytest.mark.parametrize(
-    "field", ["advert_code", "utm_campaign", "utm_content", "utm_term", "gclid"]
-)
-def test_signup_with_no_landing_leaves_other_frozen_fields_blank(
-    mock_site_context, field
-):
-    Client().post(reverse("account_signup"), _signup_payload(f"{field}@example.com"))
-
-    attribution = SignupAttribution.objects.get(user__email=f"{field}@example.com")
-
-    assert getattr(attribution, field) == ""
-
-
-def test_signup_with_no_landing_has_first_seen_equal_to_signed_up_at(
-    mock_site_context,
-):
-    with time_machine.travel("2026-01-01T00:00:00+00:00", tick=False):
-        Client().post(reverse("account_signup"), _signup_payload("frozen@example.com"))
-
-    attribution = SignupAttribution.objects.get()
-
     assert attribution.first_seen == attribution.signed_up_at
+    blank_fields = (
+        "advert_code",
+        "utm_campaign",
+        "utm_content",
+        "utm_term",
+        "gclid",
+        "ga_cookie",
+        "fbp_cookie",
+        "fbc_cookie",
+    )
+    assert [name for name in blank_fields if getattr(attribution, name) != ""] == []
 
 
 def test_ad_platform_cookies_on_the_client_are_recorded(mock_site_context):
@@ -133,33 +113,6 @@ def test_ad_platform_cookies_on_the_client_are_recorded(mock_site_context):
     assert attribution.ga_cookie == "GA1.2.111.222"
     assert attribution.fbp_cookie == "fb.1.111.222"
     assert attribution.fbc_cookie == "fb.1.111.333"
-
-
-def test_absent_ad_platform_cookies_are_recorded_as_blank(mock_site_context):
-    Client().post(reverse("account_signup"), _signup_payload("noadcookies@example.com"))
-
-    attribution = SignupAttribution.objects.get()
-
-    assert attribution.ga_cookie == ""
-    assert attribution.fbp_cookie == ""
-    assert attribution.fbc_cookie == ""
-
-
-def test_confirming_email_from_a_client_with_no_cookie_jar_leaves_the_row_unchanged(
-    mock_site_context,
-):
-    signup_client = Client()
-    signup_client.get("/robots.txt", {"utm_source": "newsletter"})
-    signup_client.post(
-        reverse("account_signup"), _signup_payload("confirm1@example.com")
-    )
-    before = SignupAttribution.objects.get()
-
-    Client().post(_confirm_url_for("confirm1@example.com"), follow=True)
-
-    after = SignupAttribution.objects.get()
-    assert after.utm_source == before.utm_source
-    assert after.signed_up_at == before.signed_up_at
 
 
 def test_confirming_email_from_a_client_with_a_different_attribution_cookie_leaves_the_row_unchanged(
@@ -178,6 +131,7 @@ def test_confirming_email_from_a_client_with_a_different_attribution_cookie_leav
 
     after = SignupAttribution.objects.get()
     assert after.utm_source == before.utm_source
+    assert after.signed_up_at == before.signed_up_at
 
 
 def test_signup_and_confirmation_together_leave_exactly_one_row(mock_site_context):
@@ -199,7 +153,7 @@ def failing_attribution_write(mocker):
     return mocker.patch("freedom_ls.referral_tracking.best_effort.sentry_sdk")
 
 
-def test_a_failed_attribution_write_does_not_fail_the_signup(
+def test_a_failed_attribution_write_is_reported_and_does_not_fail_the_signup(
     mock_site_context, failing_attribution_write
 ):
     response = Client().post(
@@ -207,29 +161,8 @@ def test_a_failed_attribution_write_does_not_fail_the_signup(
     )
 
     assert response.status_code == 302
-
-
-def test_a_failed_attribution_write_still_sends_the_verification_mail(
-    mock_site_context, failing_attribution_write
-):
-    Client().post(reverse("account_signup"), _signup_payload("mailed@example.com"))
-
     assert len(mail.outbox) == 1
-
-
-def test_a_failed_attribution_write_leaves_no_row(
-    mock_site_context, failing_attribution_write
-):
-    Client().post(reverse("account_signup"), _signup_payload("norow@example.com"))
-
     assert not SignupAttribution.objects.exists()
-
-
-def test_a_failed_attribution_write_is_reported_to_sentry(
-    mock_site_context, failing_attribution_write
-):
-    Client().post(reverse("account_signup"), _signup_payload("sentry@example.com"))
-
     failing_attribution_write.capture_exception.assert_called_once()
 
 
@@ -258,63 +191,38 @@ def _sign_up(client: Client, email: str, when: datetime.datetime = SIGNUP_TIME):
         return client.post(reverse("account_signup"), _signup_payload(email))
 
 
-def test_a_signup_after_three_landings_writes_three_signup_flush_touches(
+def test_a_signup_after_three_landings_writes_its_touches_and_conversion(
     mock_site_context,
 ) -> None:
     client = _client_with_three_landings()
-
-    _sign_up(client, "three@example.com")
-
-    touches = AttributionTouch._base_manager.order_by("occurred_at")
-    assert [(t.occurred_at, t.recorded_via) for t in touches] == [
-        (DAY_ONE, TouchSource.SIGNUP_FLUSH),
-        (DAY_THREE, TouchSource.SIGNUP_FLUSH),
-        (DAY_FIVE, TouchSource.SIGNUP_FLUSH),
-    ]
-
-
-def test_a_signup_writes_one_account_signup_conversion_freezing_the_coded_touches(
-    mock_site_context,
-) -> None:
-    client = _client_with_three_landings()
-
-    _sign_up(client, "convert@example.com")
-
-    conversion = Conversion._base_manager.get(kind=ConversionKind.ACCOUNT_SIGNUP)
-    assert (conversion.first_referral_code, conversion.last_referral_code) == (
-        "A",
-        "B",
-    )
-
-
-def test_the_signup_response_deletes_the_attribution_cookie(mock_site_context) -> None:
-    client = _client_with_three_landings()
-
-    response = _sign_up(client, "cleared@example.com")
-
-    assert response.cookies[COOKIE_NAME]["max-age"] == 0
-
-
-def test_a_signup_whose_touches_are_already_written_writes_no_duplicate(
-    mock_site_context,
-) -> None:
-    client = _client_with_three_landings()
-    user = UserFactory()
+    # Another account already holds the same three touches.
+    other_user = UserFactory()
     for code, source, when in (
         ("A", "", DAY_ONE),
         ("B", "", DAY_THREE),
         ("", "newsletter", DAY_FIVE),
     ):
         AttributionTouchFactory(
-            user=user, referral_code=code, utm_source=source, occurred_at=when
+            user=other_user, referral_code=code, utm_source=source, occurred_at=when
         )
 
-    _sign_up(client, "seeded@example.com")
+    response = _sign_up(client, "three@example.com")
 
-    # The seeded rows belong to a different user, so the new account gets its
-    # own three and nothing is written twice for it.
-    new_user = get_user_model().objects.get(email="seeded@example.com")
-    assert AttributionTouch._base_manager.filter(user=new_user).count() == 3
+    new_user = get_user_model().objects.get(email="three@example.com")
+    touches = AttributionTouch._base_manager.filter(user=new_user).order_by(
+        "occurred_at"
+    )
+    assert [(t.occurred_at, t.recorded_via) for t in touches] == [
+        (DAY_ONE, TouchSource.SIGNUP_FLUSH),
+        (DAY_THREE, TouchSource.SIGNUP_FLUSH),
+        (DAY_FIVE, TouchSource.SIGNUP_FLUSH),
+    ]
+    conversion = Conversion._base_manager.get(kind=ConversionKind.ACCOUNT_SIGNUP)
+    assert (conversion.first_referral_code, conversion.last_referral_code) == (
+        "A",
+        "B",
+    )
+    assert response.cookies[COOKIE_NAME]["max-age"] == 0
 
 
 def test_a_login_with_the_cookie_after_signup_flush_writes_no_duplicate(

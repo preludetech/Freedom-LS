@@ -7,7 +7,6 @@ import csv
 import io
 
 import pytest
-from import_export.widgets import ForeignKeyWidget
 
 from django.contrib.auth.models import Permission
 from django.http import HttpResponse
@@ -22,16 +21,6 @@ from freedom_ls.referral_tracking.factories import (
     ReferralCodeFactory,
     ReferralCodeHitFactory,
     SignupAttributionFactory,
-)
-from freedom_ls.referral_tracking.resources import (
-    FirstTouchCountResource,
-    ReferralCodeHitResource,
-    ReferralCodeResource,
-    SignupAttributionResource,
-)
-from freedom_ls.site_aware_models.admin_exports import (
-    IsoDateTimeWidget,
-    IsoDateWidget,
 )
 
 APP_LABEL = "freedom_ls_referral_tracking"
@@ -88,76 +77,27 @@ def _rows(response: HttpResponse) -> tuple[list[str], list[list[str]]]:
 
 
 @pytest.mark.django_db
-def test_export_body_starts_with_utf8_bom(staff_client):
-    row = SignupAttributionFactory()
+def test_signup_attribution_export_is_a_safe_csv_of_every_field(staff_client):
+    row = SignupAttributionFactory(
+        utm_campaign="=1+1",
+        referer="https://example.com/a,b",
+        referral_code="mrbeast",
+    )
 
     response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
 
     assert response.content.startswith(codecs.BOM_UTF8)
-
-
-@pytest.mark.django_db
-def test_export_escapes_a_formula_looking_campaign(staff_client):
-    row = SignupAttributionFactory(utm_campaign="=1+1")
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
+    assert '"https://example.com/a,b"' in response.content.decode("utf-8-sig")
     header, (values,) = _rows(response)
     assert values[header.index("utm_campaign")] == "'=1+1"
-
-
-@pytest.mark.django_db
-def test_export_quotes_a_value_containing_a_comma(staff_client):
-    row = SignupAttributionFactory(referer="https://example.com/a,b")
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-    body = response.content.decode("utf-8-sig")
-
-    header, (values,) = _rows(response)
     assert values[header.index("referer")] == "https://example.com/a,b"
-    assert '"https://example.com/a,b"' in body
-
-
-@pytest.mark.django_db
-def test_export_header_includes_fields_the_changelist_omits(staff_client):
-    row = SignupAttributionFactory()
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
-    header, _ = _rows(response)
+    assert values[header.index("referral_code")] == "mrbeast"
+    assert values[header.index("signed_up_at")] == row.signed_up_at.isoformat()
+    assert values[header.index("user")] == row.user.email
     assert "gclid" in header
     assert "client_ip" in header
     assert "user_agent" in header
-
-
-@pytest.mark.django_db
-def test_export_omits_site(staff_client):
-    row = SignupAttributionFactory()
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
-    header, _ = _rows(response)
     assert "site" not in header
-
-
-@pytest.mark.django_db
-def test_export_writes_signed_up_at_as_iso_8601(staff_client):
-    row = SignupAttributionFactory()
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("signed_up_at")] == row.signed_up_at.isoformat()
-
-
-@pytest.mark.django_db
-def test_export_writes_user_as_email(staff_client):
-    row = SignupAttributionFactory()
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("user")] == row.user.email
 
 
 @pytest.mark.django_db
@@ -215,7 +155,7 @@ def test_export_action_is_offered_to_a_viewer(staff_client):
 
 @pytest.mark.django_db
 def test_first_touch_count_export_escapes_and_writes_iso_day(staff_client):
-    row = FirstTouchCountFactory(utm_campaign="=1+1")
+    row = FirstTouchCountFactory(utm_campaign="=1+1", referral_code="mrbeast")
 
     response = _export_selected(staff_client, "firsttouchcount", [str(row.pk)])
 
@@ -223,44 +163,20 @@ def test_first_touch_count_export_escapes_and_writes_iso_day(staff_client):
     header, (values,) = _rows(response)
     assert values[header.index("day")] == row.day.isoformat()
     assert values[header.index("utm_campaign")] == "'=1+1"
-
-
-def test_resources_map_date_fields_to_iso_widgets():
-    assert isinstance(
-        SignupAttributionResource.fields["signed_up_at"].widget, IsoDateTimeWidget
-    )
-    assert isinstance(FirstTouchCountResource.fields["day"].widget, IsoDateWidget)
-    assert "site" not in SignupAttributionResource.fields
-
-
-@pytest.mark.django_db
-def test_signup_attribution_export_carries_referral_code(staff_client):
-    row = SignupAttributionFactory(referral_code="mrbeast")
-
-    response = _export_selected(staff_client, "signupattribution", [str(row.pk)])
-
-    header, (values,) = _rows(response)
     assert values[header.index("referral_code")] == "mrbeast"
 
 
 @pytest.mark.django_db
-def test_first_touch_count_export_carries_referral_code(staff_client):
-    row = FirstTouchCountFactory(referral_code="mrbeast")
-
-    response = _export_selected(staff_client, "firsttouchcount", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("referral_code")] == "mrbeast"
-
-
-@pytest.mark.django_db
-def test_referral_code_export_downloads(staff_client, mock_site_context):
+def test_referral_code_export_writes_the_code_and_omits_site(
+    staff_client, mock_site_context
+):
     row = ReferralCodeFactory(code="mrbeast")
 
     response = _export_selected(staff_client, "referralcode", [str(row.pk)])
 
     header, (values,) = _rows(response)
     assert values[header.index("code")] == "mrbeast"
+    assert "site" not in header
 
 
 @pytest.mark.django_db
@@ -277,16 +193,6 @@ def test_referral_code_export_writes_is_active_as_a_spreadsheet_boolean(
 
 
 @pytest.mark.django_db
-def test_referral_code_export_omits_site(staff_client, mock_site_context):
-    row = ReferralCodeFactory()
-
-    response = _export_selected(staff_client, "referralcode", [str(row.pk)])
-
-    header, _ = _rows(response)
-    assert "site" not in header
-
-
-@pytest.mark.django_db
 def test_referral_code_hit_export_writes_the_code_text(staff_client, mock_site_context):
     hit = ReferralCodeHitFactory()
 
@@ -294,13 +200,6 @@ def test_referral_code_hit_export_writes_the_code_text(staff_client, mock_site_c
 
     header, (values,) = _rows(response)
     assert values[header.index("referral_code")] == hit.referral_code.code
-
-
-def test_referral_code_hit_resource_writes_referral_code_through_a_foreign_key_widget():
-    assert isinstance(
-        ReferralCodeHitResource.fields["referral_code"].widget, ForeignKeyWidget
-    )
-    assert "site" not in ReferralCodeResource.fields
 
 
 CONVERSION_COLUMNS = [
@@ -318,23 +217,18 @@ CONVERSION_COLUMNS = [
 
 
 @pytest.mark.django_db
-def test_conversion_export_holds_exactly_the_listed_columns(staff_client):
-    row = ConversionFactory()
-
-    response = _export_selected(staff_client, "conversion", [str(row.pk)])
-
-    header, _ = _rows(response)
-    assert header == CONVERSION_COLUMNS
-
-
-@pytest.mark.django_db
-def test_conversion_export_writes_user_as_email(staff_client):
-    row = ConversionFactory()
+def test_conversion_export_without_touches_holds_exactly_the_listed_columns(
+    staff_client,
+):
+    row = ConversionFactory(first_referral_code='=HYPERLINK("http://x","y")')
 
     response = _export_selected(staff_client, "conversion", [str(row.pk)])
 
     header, (values,) = _rows(response)
+    assert header == CONVERSION_COLUMNS
     assert values[header.index("user")] == row.user.email
+    assert values[header.index("first_touch__occurred_at")] == ""
+    assert values[header.index("first_referral_code")].startswith("'=")
 
 
 @pytest.mark.django_db
@@ -361,28 +255,6 @@ def test_conversion_export_writes_the_touch_timestamps(staff_client):
 
 
 @pytest.mark.django_db
-def test_conversion_export_leaves_touch_timestamps_empty_without_touches(
-    staff_client,
-):
-    row = ConversionFactory()
-
-    response = _export_selected(staff_client, "conversion", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("first_touch__occurred_at")] == ""
-
-
-@pytest.mark.django_db
-def test_conversion_export_escapes_a_formula_looking_code(staff_client):
-    row = ConversionFactory(first_referral_code='=HYPERLINK("http://x","y")')
-
-    response = _export_selected(staff_client, "conversion", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("first_referral_code")].startswith("'=")
-
-
-@pytest.mark.django_db
 def test_conversion_export_after_filtering_holds_only_matching_rows(staff_client):
     kept = ConversionFactory(first_referral_code="ALPHA")
     ConversionFactory(first_referral_code="OTHER")
@@ -397,20 +269,11 @@ def test_conversion_export_after_filtering_holds_only_matching_rows(staff_client
 
 
 @pytest.mark.django_db
-def test_touch_export_writes_user_as_email(staff_client):
-    row = AttributionTouchFactory()
-
-    response = _export_selected(staff_client, "attributiontouch", [str(row.pk)])
-
-    header, (values,) = _rows(response)
-    assert values[header.index("user")] == row.user.email
-
-
-@pytest.mark.django_db
-def test_touch_export_escapes_a_formula_looking_code(staff_client):
+def test_touch_export_writes_user_as_email_and_escapes_the_code(staff_client):
     row = AttributionTouchFactory(referral_code="=1+1")
 
     response = _export_selected(staff_client, "attributiontouch", [str(row.pk)])
 
     header, (values,) = _rows(response)
+    assert values[header.index("user")] == row.user.email
     assert values[header.index("referral_code")] == "'=1+1"

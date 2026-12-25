@@ -29,7 +29,6 @@ from freedom_ls.referral_tracking.conversions import (
 )
 from freedom_ls.referral_tracking.factories import (
     AttributionTouchFactory,
-    ConversionFactory,
 )
 from freedom_ls.referral_tracking.models import (
     AttributionTouch,
@@ -186,18 +185,6 @@ def test_record_conversion_with_no_touches_records_blank_codes(
 
 
 @pytest.mark.django_db
-def test_record_conversion_on_an_already_converted_target_writes_no_second_row(
-    mock_site_context,
-) -> None:
-    user = UserFactory()
-    ConversionFactory(user=user, kind=ConversionKind.COURSE_INTEREST, target=user)
-
-    _convert(user, user)
-
-    assert Conversion._base_manager.count() == 1
-
-
-@pytest.mark.django_db
 def test_a_failed_conversion_write_returns_none_and_is_reported(
     mock_site_context, mocker
 ) -> None:
@@ -255,41 +242,22 @@ def _flush(request, user, source=TouchSource.SIGNUP_FLUSH):
 
 @pytest.mark.django_db
 @time_machine.travel(FLUSH_TIME, tick=False)
-def test_a_flush_writes_one_touch_per_landing_at_its_time(mock_site_context) -> None:
-    user = UserFactory()
-
-    _flush(_three_landings_request(), user)
-
-    touches = AttributionTouch._base_manager.filter(user=user).order_by("occurred_at")
-    assert [(t.referral_code, t.occurred_at) for t in touches] == [
-        ("A", FIRST_LANDING),
-        ("B", SECOND_LANDING),
-        ("C", THIRD_LANDING),
-    ]
-
-
-@pytest.mark.django_db
-@time_machine.travel(FLUSH_TIME, tick=False)
-def test_a_flush_marks_the_touches_with_the_given_source(mock_site_context) -> None:
-    user = UserFactory()
-
-    _flush(_three_landings_request(), user, TouchSource.LOGIN_FLUSH)
-
-    sources = AttributionTouch._base_manager.values_list("recorded_via", flat=True)
-    assert set(sources) == {TouchSource.LOGIN_FLUSH}
-
-
-@pytest.mark.django_db
-@time_machine.travel(FLUSH_TIME, tick=False)
-def test_the_first_touch_keeps_its_landing_path_and_list_entries_have_none(
+def test_a_flush_writes_one_touch_per_landing_and_sets_the_clear_flag(
     mock_site_context,
 ) -> None:
     user = UserFactory()
+    request = _three_landings_request()
 
-    _flush(_three_landings_request(), user)
+    _flush(request, user, TouchSource.LOGIN_FLUSH)
 
     touches = AttributionTouch._base_manager.filter(user=user).order_by("occurred_at")
-    assert [t.landing_path for t in touches] == ["/landing/", "", ""]
+    assert [(t.referral_code, t.occurred_at, t.landing_path) for t in touches] == [
+        ("A", FIRST_LANDING, "/landing/"),
+        ("B", SECOND_LANDING, ""),
+        ("C", THIRD_LANDING, ""),
+    ]
+    assert {t.recorded_via for t in touches} == {TouchSource.LOGIN_FLUSH}
+    assert is_cookie_clear_requested(request)
 
 
 @pytest.mark.django_db
@@ -344,17 +312,6 @@ def test_a_flush_without_a_request_returns_an_empty_list(mock_site_context) -> N
 
 
 @pytest.mark.django_db
-def test_a_flush_for_a_request_without_a_cookie_writes_nothing(
-    mock_site_context,
-) -> None:
-    user = UserFactory()
-
-    _flush(rf.get("/"), user)
-
-    assert not AttributionTouch._base_manager.exists()
-
-
-@pytest.mark.django_db
 @time_machine.travel(FLUSH_TIME, tick=False)
 def test_a_flush_writes_on_the_users_site_without_an_ambient_request(
     mock_site_context,
@@ -367,27 +324,6 @@ def test_a_flush_writes_on_the_users_site_without_an_ambient_request(
 
     sites = AttributionTouch._base_manager.values_list("site", flat=True)
     assert set(sites) == {user.site_id}
-
-
-@pytest.mark.django_db
-@time_machine.travel(FLUSH_TIME, tick=False)
-def test_a_flush_sets_the_clear_flag(mock_site_context) -> None:
-    request = _three_landings_request()
-
-    _flush(request, UserFactory())
-
-    assert is_cookie_clear_requested(request)
-
-
-@pytest.mark.django_db
-def test_a_flush_without_a_cookie_does_not_set_the_clear_flag(
-    mock_site_context,
-) -> None:
-    request = rf.get("/")
-
-    _flush(request, UserFactory())
-
-    assert not is_cookie_clear_requested(request)
 
 
 @pytest.mark.django_db
@@ -404,32 +340,22 @@ def test_a_flush_of_an_unreadable_cookie_still_sets_the_clear_flag(
 
 @pytest.mark.django_db
 @time_machine.travel(FLUSH_TIME, tick=False)
-def test_a_failed_flush_returns_nothing(mock_site_context, mocker) -> None:
-    mocker.patch.object(
-        AttributionTouch._base_manager, "get_or_create", side_effect=DatabaseError("x")
-    )
-    mocker.patch("freedom_ls.referral_tracking.best_effort.sentry_sdk")
-
-    flushed = _flush(_three_landings_request(), UserFactory())
-
-    assert flushed == []
-
-
-@pytest.mark.django_db
-@time_machine.travel(FLUSH_TIME, tick=False)
-def test_a_failed_flush_still_sets_the_clear_flag(mock_site_context, mocker) -> None:
+def test_a_failed_flush_returns_nothing_and_still_sets_the_clear_flag(
+    mock_site_context, mocker
+) -> None:
     mocker.patch.object(
         AttributionTouch._base_manager, "get_or_create", side_effect=DatabaseError("x")
     )
     mocker.patch("freedom_ls.referral_tracking.best_effort.sentry_sdk")
     request = _three_landings_request()
 
-    _flush(request, UserFactory())
+    flushed = _flush(request, UserFactory())
 
+    assert flushed == []
     assert is_cookie_clear_requested(request)
 
 
-def test_a_second_conversion_for_a_target_reads_no_touches(
+def test_a_second_conversion_for_a_target_reads_no_touches_and_writes_no_row(
     db, mock_site_context, django_assert_num_queries
 ) -> None:
     user = UserFactory()
@@ -441,6 +367,7 @@ def test_a_second_conversion_for_a_target_reads_no_touches(
         conversion = _convert(user, user)
 
     assert conversion is not None
+    assert Conversion._base_manager.count() == 1
 
 
 @time_machine.travel(FLUSH_TIME, tick=False)
@@ -457,10 +384,14 @@ def test_a_second_flush_in_the_same_request_costs_no_query(
     assert flushed == []
 
 
-def test_a_flush_without_a_cookie_costs_no_query(
+def test_a_flush_without_a_cookie_costs_no_query_and_sets_no_clear_flag(
     db, mock_site_context, django_assert_num_queries
 ) -> None:
     user = UserFactory()
+    request = rf.get("/")
 
     with django_assert_num_queries(0):
-        _flush(rf.get("/"), user)
+        _flush(request, user)
+
+    assert not AttributionTouch._base_manager.exists()
+    assert not is_cookie_clear_requested(request)

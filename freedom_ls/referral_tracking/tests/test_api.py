@@ -325,13 +325,16 @@ class TestSharedResourceBehaviour:
         assert response.json()["code"] == "permission_denied"
         assert ApiScope.REFERRAL_DATA.value in response.json()["detail"]
 
-    def test_post_on_the_list_is_405_json(
+    def test_post_on_the_list_is_405_json_and_adds_no_row(
         self, client, auth, list_name, detail_name, factory, model_name, expected_fields
     ):
+        row = factory()
+
         response = client.post(reverse(list_name), headers=auth)
 
         assert response.status_code == 405
         assert response.json()["code"] == "method_not_allowed"
+        assert type(row)._base_manager.count() == 1
 
     def test_head_on_the_list_is_200_json_private_and_empty(
         self, client, auth, list_name, detail_name, factory, model_name, expected_fields
@@ -380,7 +383,7 @@ def test_referral_codes_come_back_in_created_at_order_across_pages(
     ]
 
 
-def test_the_counter_is_returned_as_stored(client, auth):
+def test_a_code_row_returns_the_stored_counter_and_a_null_last_hit_at(client, auth):
     code = ReferralCodeFactory()
     ReferralCode._base_manager.filter(pk=code.pk).update(hit_count=5)
 
@@ -389,15 +392,6 @@ def test_the_counter_is_returned_as_stored(client, auth):
     ]
 
     assert row["hit_count"] == 5
-
-
-def test_a_code_never_hit_has_a_null_last_hit_at(client, auth):
-    ReferralCodeFactory()
-
-    row = client.get(reverse("api:referral_code_list"), headers=auth).json()["results"][
-        0
-    ]
-
     assert row["last_hit_at"] is None
 
 
@@ -405,29 +399,15 @@ HITS_URL_NAME = "api:referral_code_hit_list"
 HIT_INSTANT = datetime(2030, 1, 1, tzinfo=UTC)
 
 
-def test_a_hit_row_carries_its_codes_id_and_text(client, auth):
+def test_a_hit_row_carries_its_code_door_and_machine_fetch_flag(client, auth):
     code = ReferralCodeFactory()
-    ReferralCodeHitFactory(referral_code=code)
+    ReferralCodeHitFactory(referral_code=code, is_machine_fetch=False)
 
     row = client.get(reverse(HITS_URL_NAME), headers=auth).json()["results"][0]
 
     assert row["referral_code"] == str(code.pk)
     assert row["referral_code_text"] == code.code
-
-
-def test_a_hit_row_renders_the_door_as_stored(client, auth):
-    ReferralCodeHitFactory()
-
-    row = client.get(reverse(HITS_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["door"] == "go"
-
-
-def test_a_hit_row_renders_is_machine_fetch_as_a_json_boolean(client, auth):
-    ReferralCodeHitFactory(is_machine_fetch=False)
-
-    row = client.get(reverse(HITS_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["is_machine_fetch"] is False
 
 
@@ -520,8 +500,12 @@ ATTRIBUTIONS_URL_NAME = "api:signup_attribution_list"
 WITHHELD_FIELDS = {"client_ip", "user_agent", "ga_cookie", "fbp_cookie", "fbc_cookie"}
 
 
-def test_an_attribution_row_never_carries_a_withheld_field_on_the_list(client, auth):
-    SignupAttributionFactory(
+def test_an_attribution_list_row_carries_the_captured_values_and_no_withheld_field(
+    client, auth
+):
+    attribution = SignupAttributionFactory(
+        utm_source="",
+        referral_code="PARTNER",
         client_ip="203.0.113.7",
         user_agent="Mozilla",
         ga_cookie="GA1.2",
@@ -532,6 +516,10 @@ def test_an_attribution_row_never_carries_a_withheld_field_on_the_list(client, a
     row = client.get(reverse(ATTRIBUTIONS_URL_NAME), headers=auth).json()["results"][0]
 
     assert WITHHELD_FIELDS.isdisjoint(row)
+    assert row["user"] == attribution.user.pk
+    assert row["user_email"] == attribution.user.email
+    assert row["utm_source"] == ""
+    assert row["referral_code"] == "PARTNER"
 
 
 def test_an_attribution_row_never_carries_a_withheld_field_on_the_detail(client, auth):
@@ -548,33 +536,6 @@ def test_an_attribution_row_never_carries_a_withheld_field_on_the_detail(client,
     ).json()
 
     assert WITHHELD_FIELDS.isdisjoint(row)
-
-
-def test_an_attribution_row_carries_the_users_id_and_email(client, auth):
-    attribution = SignupAttributionFactory()
-
-    row = client.get(reverse(ATTRIBUTIONS_URL_NAME), headers=auth).json()["results"][0]
-
-    assert row["user"] == attribution.user.pk
-    assert row["user_email"] == attribution.user.email
-
-
-def test_an_attribution_row_returns_a_blank_field_as_an_empty_string(client, auth):
-    SignupAttributionFactory(utm_source="")
-
-    row = client.get(reverse(ATTRIBUTIONS_URL_NAME), headers=auth).json()["results"][0]
-
-    assert row["utm_source"] == ""
-
-
-def test_an_attribution_row_returns_the_captured_referral_code_text_without_a_code(
-    client, auth
-):
-    SignupAttributionFactory(referral_code="PARTNER")
-
-    row = client.get(reverse(ATTRIBUTIONS_URL_NAME), headers=auth).json()["results"][0]
-
-    assert row["referral_code"] == "PARTNER"
 
 
 def test_a_page_of_attributions_does_not_query_per_row(
@@ -665,35 +626,14 @@ def _cursor(payload: object) -> str:
     return urlsafe_b64encode(json.dumps(payload).encode()).decode()
 
 
-def test_a_count_row_renders_its_day_as_an_iso_date(client, auth):
-    FirstTouchCountFactory(day=COUNT_DAY)
+def test_a_count_row_renders_each_value_with_its_json_type(client, auth):
+    FirstTouchCountFactory(day=COUNT_DAY, is_overflow=False, count=7, utm_source="")
 
     row = client.get(reverse(COUNTS_URL_NAME), headers=auth).json()["results"][0]
 
     assert row["day"] == "2030-01-01"
-
-
-def test_a_count_row_renders_is_overflow_as_a_json_boolean(client, auth):
-    FirstTouchCountFactory(is_overflow=False)
-
-    row = client.get(reverse(COUNTS_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["is_overflow"] is False
-
-
-def test_a_count_row_renders_count_as_an_integer(client, auth):
-    FirstTouchCountFactory(count=7)
-
-    row = client.get(reverse(COUNTS_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["count"] == 7
-
-
-def test_a_count_row_returns_a_blank_field_as_an_empty_string(client, auth):
-    FirstTouchCountFactory(utm_source="")
-
-    row = client.get(reverse(COUNTS_URL_NAME), headers=auth).json()["results"][0]
-
     assert row["utm_source"] == ""
 
 

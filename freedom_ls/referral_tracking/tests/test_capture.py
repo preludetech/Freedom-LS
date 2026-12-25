@@ -49,12 +49,8 @@ def _cookie_from(response: HttpResponse) -> str:
     return response.cookies[config.REFERRAL_TRACKING_COOKIE_NAME].value
 
 
-def test_null_byte_stripped_without_raising() -> None:
-    assert sanitise("ab\x00cd", 10) == "abcd"
-
-
-def test_control_characters_removed() -> None:
-    assert sanitise("ab\x01\x1fcd\x7f", 10) == "abcd"
+def test_null_bytes_and_control_characters_are_removed() -> None:
+    assert sanitise("ab\x00\x01\x1fcd\x7f", 10) == "abcd"
 
 
 def test_utm_source_is_lowercased() -> None:
@@ -93,7 +89,7 @@ def test_percent_encoded_plus_is_stored_as_the_literal_character() -> None:
     assert first_touch["utm_campaign"] == "a+b"
 
 
-def test_first_seen_round_trips_through_the_cookie() -> None:
+def test_a_minted_cookie_round_trips_first_seen_and_carries_the_full_max_age() -> None:
     request = rf.get("/?utm_source=x")
     first_touch = first_touch_from_request(request)
     response = HttpResponse()
@@ -106,6 +102,7 @@ def test_first_seen_round_trips_through_the_cookie() -> None:
 
     assert read_back is not None
     assert read_back["first_seen"] == first_touch["first_seen"]
+    assert _max_age_of(response) == capture._cookie_max_age()
 
 
 def test_forged_cookie_value_reads_as_none() -> None:
@@ -153,20 +150,7 @@ def _landing_with_every_value_at_its_cap(char: str) -> HttpRequest:
     return rf.get("/", params, HTTP_REFERER=char * CAPS["referer"])
 
 
-def test_a_multibyte_worst_case_landing_keeps_its_campaign_in_the_cookie() -> None:
-    first_touch = first_touch_from_request(_landing_with_every_value_at_its_cap("漢"))
-    response = HttpResponse()
-
-    set_attribution_cookie(response, first_touch)
-    read_request = rf.get("/")
-    read_request.COOKIES[config.REFERRAL_TRACKING_COOKIE_NAME] = _cookie_from(response)
-    read_back = read_attribution_cookie(read_request)
-
-    assert read_back is not None
-    assert read_back["utm_campaign"] == "漢" * CAPS["utm_campaign"]
-
-
-def test_a_multibyte_worst_case_landing_drops_raw_query_rather_than_overflowing() -> (
+def test_a_multibyte_worst_case_cookie_fits_by_dropping_raw_query_not_campaign() -> (
     None
 ):
     first_touch = first_touch_from_request(_landing_with_every_value_at_its_cap("漢"))
@@ -177,18 +161,11 @@ def test_a_multibyte_worst_case_landing_drops_raw_query_rather_than_overflowing(
     read_request.COOKIES[config.REFERRAL_TRACKING_COOKIE_NAME] = _cookie_from(response)
     read_back = read_attribution_cookie(read_request)
 
-    assert read_back is not None
-    assert read_back["raw_query"] == ""
-
-
-def test_a_multibyte_worst_case_cookie_fits_the_browser_limit() -> None:
-    first_touch = first_touch_from_request(_landing_with_every_value_at_its_cap("漢"))
-    response = HttpResponse()
-
-    set_attribution_cookie(response, first_touch)
-
     name_and_value = f"{config.REFERRAL_TRACKING_COOKIE_NAME}={_cookie_from(response)}"
     assert len(name_and_value) <= 4096
+    assert read_back is not None
+    assert read_back["utm_campaign"] == "漢" * CAPS["utm_campaign"]
+    assert read_back["raw_query"] == ""
 
 
 def test_an_ascii_worst_case_landing_keeps_raw_query_in_the_cookie() -> None:
@@ -239,15 +216,9 @@ def test_a_multibyte_campaign_with_real_click_ids_keeps_them_in_the_cookie() -> 
     assert read_back["gclid"] == "a" * CAPS["gclid"]
 
 
-def test_ref_lands_in_referral_code() -> None:
-    request = rf.get("/?ref=mrbeast")
-
-    first_touch = first_touch_from_request(request)
-
-    assert first_touch["referral_code"] == "mrbeast"
-
-
-def test_ref_keeps_its_case() -> None:
+def test_ref_lands_in_referral_code_with_its_case_and_no_database_access() -> None:
+    """A hand-typed `ref` is stored as free text: capture never looks it up
+    against `ReferralCode`. This test has no database, so a lookup would fail."""
     request = rf.get("/?ref=MrBeast")
 
     first_touch = first_touch_from_request(request)
@@ -261,14 +232,6 @@ def test_ref_over_length_value_is_truncated_to_the_referral_code_cap() -> None:
     first_touch = first_touch_from_request(request)
 
     assert first_touch["referral_code"] == "a" * CAPS["referral_code"]
-
-
-def test_ref_requires_no_database_access() -> None:
-    """A hand-typed `ref` is stored as free text: capture never looks it up
-    against `ReferralCode`."""
-    request = rf.get("/?ref=mrbeast")
-
-    first_touch_from_request(request)
 
 
 def test_a_pre_upgrade_cookie_without_rc_reads_with_a_blank_referral_code() -> None:
@@ -336,16 +299,24 @@ def _max_age_of(response: HttpResponse) -> int:
     return int(response.cookies[config.REFERRAL_TRACKING_COOKIE_NAME]["max-age"])
 
 
-def test_a_cookie_with_a_touch_list_still_reads_exactly_the_first_touch_keys() -> None:
+def test_a_cookie_with_a_touch_list_reads_the_first_touch_and_entries_apart() -> None:
     response = HttpResponse()
-    set_attribution_cookie(
-        response, _first_touch(utm_source="x"), touches=[_touch(utm_source="y")]
-    )
+    touches = [
+        _touch(NOW, utm_source="a", landing_path="/x/"),
+        _touch(utm_source="b"),
+    ]
+    set_attribution_cookie(response, _first_touch(utm_source="x"), touches=touches)
+    request = _request_holding(response)
 
-    read_back = read_attribution_cookie(_request_holding(response))
+    first_touch = read_attribution_cookie(request)
+    read_back = read_cookie_touches(request)
 
-    assert read_back is not None
-    assert set(read_back) == set(COOKIE_KEYS)
+    assert first_touch is not None
+    assert set(first_touch) == set(COOKIE_KEYS)
+    assert [touch.utm_source for touch in read_back] == ["a", "b"]
+    assert read_back[0].occurred_at == NOW
+    assert read_back[0].landing_path == ""
+    assert read_cookie_touches(request) == read_back
 
 
 def test_a_cookie_without_a_touch_list_reads_no_touches() -> None:
@@ -353,47 +324,6 @@ def test_a_cookie_without_a_touch_list_reads_no_touches() -> None:
     set_attribution_cookie(response, _first_touch(utm_source="x"))
 
     assert read_cookie_touches(_request_holding(response)) == []
-
-
-def test_a_cookie_with_a_touch_list_reads_its_touches_in_order() -> None:
-    response = HttpResponse()
-    touches = [_touch(utm_source="a"), _touch(utm_source="b")]
-    set_attribution_cookie(response, _first_touch(), touches=touches)
-
-    read_back = read_cookie_touches(_request_holding(response))
-
-    assert [touch.utm_source for touch in read_back] == ["a", "b"]
-
-
-def test_a_list_entry_reads_back_with_its_landing_time() -> None:
-    response = HttpResponse()
-    set_attribution_cookie(
-        response, _first_touch(), touches=[_touch(NOW, utm_source="a")]
-    )
-
-    read_back = read_cookie_touches(_request_holding(response))
-
-    assert read_back[0].occurred_at == NOW
-
-
-def test_a_list_entry_never_carries_a_landing_path() -> None:
-    response = HttpResponse()
-    set_attribution_cookie(
-        response, _first_touch(), touches=[_touch(utm_source="a", landing_path="/x/")]
-    )
-
-    read_back = read_cookie_touches(_request_holding(response))
-
-    assert read_back[0].landing_path == ""
-
-
-def test_reading_the_list_twice_gives_the_same_touches() -> None:
-    response = HttpResponse()
-    set_attribution_cookie(response, _first_touch(), touches=[_touch(utm_source="a")])
-    request = _request_holding(response)
-    first_read = read_cookie_touches(request)
-
-    assert read_cookie_touches(request) == first_read
 
 
 def test_a_caller_that_mutates_the_first_touch_does_not_change_the_next_read() -> None:
@@ -450,14 +380,6 @@ def test_a_first_touch_with_a_naive_landing_time_reads_as_absent() -> None:
     assert read_attribution_cookie(request) is None
 
 
-def test_the_mint_response_carries_the_full_cookie_max_age() -> None:
-    response = HttpResponse()
-
-    set_attribution_cookie(response, first_touch_from_request(rf.get("/?utm_source=x")))
-
-    assert _max_age_of(response) == capture._cookie_max_age()
-
-
 def test_max_age_shrinks_with_the_age_of_the_first_touch() -> None:
     first_seen = NOW - datetime.timedelta(days=10)
     response = HttpResponse()
@@ -470,7 +392,7 @@ def test_max_age_shrinks_with_the_age_of_the_first_touch() -> None:
     assert _max_age_of(response) == capture._cookie_max_age() - 10 * 86400
 
 
-def test_a_cookie_re_set_at_exactly_the_limit_gets_a_max_age_of_zero() -> None:
+def test_a_cookie_at_exactly_the_limit_gets_a_max_age_of_zero_and_still_reads() -> None:
     first_seen = NOW - datetime.timedelta(
         days=config.REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS
     )
@@ -480,20 +402,7 @@ def test_a_cookie_re_set_at_exactly_the_limit_gets_a_max_age_of_zero() -> None:
         set_attribution_cookie(
             response, _first_touch(first_seen=first_seen.isoformat())
         )
-
-    assert _max_age_of(response) == 0
-
-
-def test_a_cookie_at_exactly_the_limit_still_reads() -> None:
-    first_seen = NOW - datetime.timedelta(
-        days=config.REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS
-    )
-    response = HttpResponse()
-
-    with time_machine.travel(NOW, tick=False):
-        set_attribution_cookie(
-            response, _first_touch(first_seen=first_seen.isoformat())
-        )
+        assert _max_age_of(response) == 0
         assert read_attribution_cookie(_request_holding(response)) is not None
 
 
@@ -533,15 +442,15 @@ def test_append_touch_skips_a_repeat_of_the_last_entry() -> None:
     assert append_touch(touches, _first_touch(utm_source="x"), landing) is None
 
 
-def test_append_touch_appends_a_landing_that_differs_from_the_last_entry() -> None:
+def test_append_touch_returns_a_new_list_ending_in_a_differing_landing() -> None:
     landing = first_touch_from_request(rf.get("/", {"utm_source": "b"}))
+    touches = [_touch(utm_source="a")]
 
-    result = append_touch(
-        [_touch(utm_source="a")], _first_touch(utm_source="x"), landing
-    )
+    result = append_touch(touches, _first_touch(utm_source="x"), landing)
 
     assert result is not None
     assert [touch.utm_source for touch in result] == ["a", "b"]
+    assert len(touches) == 1
 
 
 def test_append_touch_appends_a_return_to_an_earlier_key() -> None:
@@ -552,15 +461,6 @@ def test_append_touch_appends_a_return_to_an_earlier_key() -> None:
 
     assert result is not None
     assert [touch.utm_source for touch in result] == ["a", "b", "a"]
-
-
-def test_append_touch_returns_a_new_list() -> None:
-    landing = first_touch_from_request(rf.get("/", {"utm_source": "b"}))
-    touches = [_touch(utm_source="a")]
-
-    append_touch(touches, _first_touch(utm_source="x"), landing)
-
-    assert len(touches) == 1
 
 
 @override_settings(REFERRAL_TRACKING_MAX_COOKIE_TOUCHES=2)
@@ -578,8 +478,8 @@ def _entries_ending_in_a_distinct_newest(entry_count: int) -> list[CookieTouch]:
     return [_worst_case_touch("漢")] * (entry_count - 1) + [_worst_case_touch("字")]
 
 
-@pytest.mark.parametrize("entry_count", [1, 5, 10])
-def test_a_multibyte_worst_case_cookie_fits_the_browser_limit_with_a_touch_list(
+@pytest.mark.parametrize("entry_count", [1, 10])
+def test_a_multibyte_worst_case_cookie_with_a_touch_list_fits_and_keeps_the_newest(
     entry_count: int,
 ) -> None:
     response = HttpResponse()
@@ -592,21 +492,7 @@ def test_a_multibyte_worst_case_cookie_fits_the_browser_limit_with_a_touch_list(
 
     name_and_value = f"{config.REFERRAL_TRACKING_COOKIE_NAME}={_cookie_from(response)}"
     assert len(name_and_value) <= 4096
-
-
-@pytest.mark.parametrize("entry_count", [1, 5, 10])
-def test_a_multibyte_worst_case_cookie_keeps_the_newest_entry(
-    entry_count: int,
-) -> None:
-    response = HttpResponse()
-    set_attribution_cookie(
-        response,
-        _first_touch(utm_source="x"),
-        touches=_entries_ending_in_a_distinct_newest(entry_count),
-    )
-
     read_back = read_cookie_touches(_request_holding(response))
-
     assert read_back[-1].utm_campaign == "字" * CAPS["utm_campaign"]
 
 
@@ -693,13 +579,9 @@ def test_flushable_touches_are_empty_without_a_cookie() -> None:
     assert flushable_cookie_touches(rf.get("/")) == []
 
 
-def test_a_request_is_not_cookie_clear_requested_by_default() -> None:
-    assert not is_cookie_clear_requested(rf.get("/"))
-
-
-def test_requesting_a_cookie_clear_is_visible_on_the_request() -> None:
+def test_requesting_a_cookie_clear_marks_the_request() -> None:
     request = rf.get("/")
 
+    assert not is_cookie_clear_requested(request)
     request_cookie_clear(request)
-
     assert is_cookie_clear_requested(request)

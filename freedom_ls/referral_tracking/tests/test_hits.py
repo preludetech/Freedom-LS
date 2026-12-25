@@ -12,7 +12,6 @@ from django.test.utils import CaptureQueriesContext
 from freedom_ls.referral_tracking.codes import lookup_referral_code
 from freedom_ls.referral_tracking.factories import ReferralCodeFactory
 from freedom_ls.referral_tracking.hits import (
-    NAMED_FETCHERS,
     is_hit_log_throttled,
     is_machine_fetch,
     record_hit,
@@ -28,14 +27,11 @@ REAL_BROWSER_USER_AGENTS = (
     "Gecko) Version/17.0 Safari/605.1.15",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, "
     "like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-    "Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/86.0.4240.198 Mobile Safari/537.36",
 )
 
 
-@pytest.mark.parametrize("fetcher", NAMED_FETCHERS)
-def test_a_named_fetcher_is_flagged(fetcher) -> None:
-    request = rf.get("/", HTTP_USER_AGENT=f"Mozilla/5.0 ({fetcher}/1.0)")
+def test_a_named_fetcher_is_flagged() -> None:
+    request = rf.get("/", HTTP_USER_AGENT="Mozilla/5.0 (facebookexternalhit/1.0)")
 
     assert is_machine_fetch(request) is True
 

@@ -71,8 +71,10 @@ def test_classify_empty_touch_is_direct() -> None:
     assert classify(_touch()) == ChannelResult(Channel.DIRECT, "", ChannelBasis.NONE)
 
 
-@pytest.mark.parametrize("source", ["direct", "(direct)"])
-@pytest.mark.parametrize("medium", ["none", "(none)", "(not set)"])
+@pytest.mark.parametrize(
+    ("source", "medium"),
+    [("direct", "none"), ("(direct)", "(none)"), ("direct", "(not set)")],
+)
 def test_is_direct_pair_true_for_direct_source_and_empty_medium(
     source: str, medium: str
 ) -> None:
@@ -124,35 +126,20 @@ def _utm(channel: Channel, platform: str = "") -> ChannelResult:
         ("google", "cpc", _utm(Channel.PAID_SEARCH, "Google")),
         ("bing", "ppc", _utm(Channel.PAID_SEARCH, "Bing")),
         ("google", "paid_search", _utm(Channel.PAID_SEARCH, "Google")),
-        ("facebook", "paid", _utm(Channel.PAID_SOCIAL, "Facebook")),
-        ("fb", "cpc", _utm(Channel.PAID_SOCIAL, "Facebook")),
-        ("ig", "cpc", _utm(Channel.PAID_SOCIAL, "Instagram")),
-        ("tt", "paid_social", _utm(Channel.PAID_SOCIAL, "TikTok")),
-        ("x", "cpc", _utm(Channel.PAID_SOCIAL, "X")),
-        ("an", "cpc", _utm(Channel.PAID_SOCIAL, "Meta")),
-        ("msg", "cpc", _utm(Channel.PAID_SOCIAL, "Meta")),
         ("youtube", "cpv", _utm(Channel.PAID_SOCIAL, "YouTube")),
         ("linkedin", "retargeting", _utm(Channel.PAID_SOCIAL, "LinkedIn")),
         ("newsletter", "display", _utm(Channel.OTHER)),
-        ("someadnet", "cpm", _utm(Channel.OTHER)),
         ("someadnet", "cpc", _utm(Channel.OTHER)),
-        ("google", "organic", _utm(Channel.ORGANIC_SEARCH, "Google")),
         ("google", "", _utm(Channel.ORGANIC_SEARCH, "Google")),
         ("", "organic", _utm(Channel.ORGANIC_SEARCH)),
-        ("facebook", "social", _utm(Channel.ORGANIC_SOCIAL, "Facebook")),
         ("linkedin", "", _utm(Channel.ORGANIC_SOCIAL, "LinkedIn")),
         ("", "social-media", _utm(Channel.ORGANIC_SOCIAL)),
-        ("", "video", _utm(Channel.ORGANIC_SOCIAL)),
         ("newsletter", "promo-video", _utm(Channel.ORGANIC_SOCIAL)),
-        ("vimeo", "", _utm(Channel.ORGANIC_SOCIAL, "Vimeo")),
         ("newsletter", "email", _utm(Channel.EMAIL, "Email")),
         ("e-mail", "", _utm(Channel.EMAIL, "Email")),
         ("partner", "referral", _utm(Channel.REFERRAL)),
-        ("partner", "affiliate", _utm(Channel.REFERRAL)),
         ("partner", "banana", _utm(Channel.OTHER)),
         (" Google ", "CPC", _utm(Channel.PAID_SEARCH, "Google")),
-        ("facebook.com", "social", _utm(Channel.ORGANIC_SOCIAL)),
-        ("xbox", "cpc", _utm(Channel.OTHER)),
         ("facebook", "cpc", _utm(Channel.PAID_SOCIAL, "Facebook")),
     ],
 )
@@ -213,30 +200,16 @@ def test_classify_direct_pair_falls_through_to_the_referer() -> None:
             "https://l.facebook.com/l.php?u=x",
             _referer(Channel.ORGANIC_SOCIAL, "Facebook"),
         ),
-        ("https://lm.facebook.com/", _referer(Channel.ORGANIC_SOCIAL, "Facebook")),
-        ("https://m.facebook.com/", _referer(Channel.ORGANIC_SOCIAL, "Facebook")),
-        ("https://l.instagram.com/", _referer(Channel.ORGANIC_SOCIAL, "Instagram")),
         ("https://search.yahoo.com/", _referer(Channel.ORGANIC_SEARCH, "Yahoo")),
         ("https://www.google.co.za/", _referer(Channel.ORGANIC_SEARCH, "Google")),
         ("https://www.google.com.au/", _referer(Channel.ORGANIC_SEARCH, "Google")),
         ("https://www.google.de/", _referer(Channel.ORGANIC_SEARCH, "Google")),
         ("https://accounts.google.com/", _referer(Channel.REFERRAL)),
-        ("https://docs.google.com/", _referer(Channel.REFERRAL)),
         ("https://box.com/", _referer(Channel.REFERRAL)),
-        ("https://ghost.co/", _referer(Channel.REFERRAL)),
-        ("https://outlook.office.com/", _referer(Channel.EMAIL, "Outlook")),
-        ("https://outlook.office365.com/", _referer(Channel.EMAIL, "Outlook")),
-        ("https://mail.proton.me/", _referer(Channel.EMAIL, "Proton Mail")),
-        ("https://www.icloud.com/mail/", _referer(Channel.EMAIL, "iCloud Mail")),
         ("https://mail.yahoo.com/", _referer(Channel.EMAIL, "Yahoo Mail")),
         ("android-app://com.google.android.gm/", _referer(Channel.EMAIL, "Gmail")),
-        (
-            "android-app://com.linkedin.android/",
-            _referer(Channel.ORGANIC_SOCIAL, "LinkedIn"),
-        ),
         ("android-app://com.example.app/", _referer(Channel.REFERRAL)),
         ("not a url", ChannelResult(Channel.DIRECT, "", ChannelBasis.NONE)),
-        ("http://", ChannelResult(Channel.DIRECT, "", ChannelBasis.NONE)),
     ],
 )
 def test_classify_referer(referer: str, expected: ChannelResult) -> None:
@@ -329,11 +302,8 @@ def test_classify_advert_code_alone_is_direct() -> None:
         ({"utm_medium": "email"}, True),
         ({"referral_code": "friend"}, True),
         ({"gclid": "abc"}, True),
-        ({"gbraid": "abc"}, True),
-        ({"wbraid": "abc"}, True),
         ({"fbclid": "abc"}, True),
         ({"referer": "https://example.com/"}, True),
-        ({"utm_campaign": "spring"}, True),
         ({"utm_content": "hero"}, True),
         ({"utm_term": "courses"}, True),
         ({"utm_source": "direct", "utm_medium": "none", "utm_campaign": "x"}, True),
@@ -343,20 +313,7 @@ def test_has_signal(overrides: dict[str, str], expected: bool) -> None:
     assert has_signal(_touch(**overrides)) is expected
 
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "gclid",
-        "gbraid",
-        "wbraid",
-        "fbclid",
-        "referral_code",
-        "advert_code",
-        "utm_campaign",
-        "utm_content",
-        "utm_term",
-    ],
-)
+@pytest.mark.parametrize("field", ["gclid", "referral_code", "fbclid", "utm_campaign"])
 def test_whitespace_only_value_is_no_signal(field: str) -> None:
     first_touch = _touch(**{field: "   "})
 

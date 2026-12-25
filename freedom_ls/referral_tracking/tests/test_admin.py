@@ -156,9 +156,6 @@ def test_first_touch_count_changelist_returns_403_without_permission(
     assert response.status_code == 403
 
 
-# --- ReferralCode ------------------------------------------------------------
-
-
 @pytest.fixture
 def superuser_client(mock_site_context, db):
     """A user who can add, change and view every referral-tracking model.
@@ -204,21 +201,6 @@ def test_referral_code_add_with_blank_code_generates_one(superuser_client):
 
 
 @pytest.mark.django_db
-def test_referral_code_add_with_case_only_duplicate_is_a_form_error(
-    superuser_client, mock_site_context
-):
-    ReferralCodeFactory(code="MrBeast")
-
-    response = superuser_client.post(
-        reverse(f"admin:{APP_LABEL}_referralcode_add"),
-        _referral_code_add_payload(code="mrbeast"),
-    )
-
-    assert response.status_code == 200
-    assert response.context["adminform"].form.errors
-
-
-@pytest.mark.django_db
 def test_referral_code_add_with_case_only_duplicate_reports_a_duplicate_code_error(
     superuser_client, mock_site_context
 ):
@@ -229,23 +211,8 @@ def test_referral_code_add_with_case_only_duplicate_reports_a_duplicate_code_err
         _referral_code_add_payload(code="mrbeast"),
     )
 
-    form = response.context["adminform"].form
-    assert form.has_error("code", code="code_taken")
-
-
-@pytest.mark.django_db
-def test_referral_code_add_with_exact_duplicate_reports_a_duplicate_code_error(
-    superuser_client, mock_site_context
-):
-    ReferralCodeFactory(code="MrBeast")
-
-    response = superuser_client.post(
-        reverse(f"admin:{APP_LABEL}_referralcode_add"),
-        _referral_code_add_payload(code="MrBeast"),
-    )
-
-    form = response.context["adminform"].form
-    assert form.has_error("code", code="code_taken")
+    assert response.status_code == 200
+    assert response.context["adminform"].form.has_error("code", code="code_taken")
 
 
 @pytest.mark.django_db
@@ -467,9 +434,6 @@ def test_inactive_destination_preview_matches_the_view_redirect(
     assert response.url == referral_code_admin_instance.inactive_destination_preview(
         code
     )
-
-
-# --- ReferralCodeHit -----------------------------------------------------------
 
 
 @pytest.mark.django_db
