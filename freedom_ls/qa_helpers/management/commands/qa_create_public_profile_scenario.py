@@ -92,6 +92,7 @@ PUBLISHED_FIELDS: dict[str, object] = {
     "blurb": "I map water points for rural councils.\nLooking for survey work.",
     "open_to_work": True,
     "country": "ZA",
+    "region": "Western Cape",
     "willing_to_move": True,
     "linkedin_url": "https://linkedin.com/in/pp-published",
     "github_url": "https://github.com/pp-published",

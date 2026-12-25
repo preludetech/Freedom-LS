@@ -99,9 +99,11 @@ class PlacePanel(InstanceDetailsPanel):
     def get_rows(self) -> list[dict[str, object]]:
         profile = cast(PublicProfile, self.instance)
         country = country_name(profile.country) or self.empty_value_display
-        city = profile.city.label if profile.city else self.empty_value_display
+        region = profile.region or self.empty_value_display
+        city = profile.city.name if profile.city else self.empty_value_display
         return [
             self.detail_row("Country", country),
+            self.detail_row("Province", region),
             self.detail_row("City", city),
             self.detail_row("Willing to move", profile.willing_to_move, "boolean"),
         ]

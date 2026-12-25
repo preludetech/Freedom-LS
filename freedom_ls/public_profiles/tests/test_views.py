@@ -249,8 +249,9 @@ def test_the_place_line_names_the_city_its_region_and_the_country(
     mock_site_context, client, region, expected
 ):
     SitePublicProfileConfigFactory(enabled=True)
-    city = CityFactory(name="Graaff-Reinet", region=region, country_code="ZA")
-    handle = _public_handle(country="ZA", city=city)
+    # The line reads the profile's province, never the city's.
+    city = CityFactory(name="Graaff-Reinet", region="Eastern Cape", country_code="ZA")
+    handle = _public_handle(country="ZA", region=region, city=city)
 
     page = html.fromstring(client.get(_url(handle.handle)).content)
 

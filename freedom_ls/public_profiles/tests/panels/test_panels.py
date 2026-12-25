@@ -283,12 +283,15 @@ def test_another_learners_work_experience_entry_is_not_found(
     assert _listed(_experience_panel(client)) == []
 
 
-def test_the_place_panel_names_the_city(signed_in, client):
+def test_the_place_panel_shows_the_province_and_the_city_apart(signed_in, client):
     city = CityFactory(name="Graaff-Reinet", region="Eastern Cape")
     profile = _profile(signed_in, is_on=False)
-    PublicProfile.objects.filter(pk=profile.pk).update(country="ZA", city=city)
+    PublicProfile.objects.filter(pk=profile.pk).update(
+        country="ZA", region="Eastern Cape", city=city
+    )
 
     page = lxml.html.fromstring(client.get(section_url()).content)
 
     (panel,) = page.xpath("//section[@data-panel='place']")
-    assert city.label in panel.text_content()
+    values = [value.text_content().strip() for value in panel.xpath(".//dd")]
+    assert values[1:3] == ["Eastern Cape", "Graaff-Reinet"]

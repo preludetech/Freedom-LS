@@ -66,9 +66,9 @@ def _fill_place(page: Page) -> None:
     dialog.get_by_label("Willing to move").check()
     dialog.get_by_role("button", name="Save").click()
     expect(dialog, "the place dialog stayed open").to_be_hidden()
-    expect(
-        page.get_by_role("definition").filter(has_text="Stellenbosch, Western Cape")
-    ).to_be_visible()
+    # The province was never chosen: saving filled it in from the city.
+    for value in ("Western Cape", "Stellenbosch"):
+        expect(page.get_by_role("definition").filter(has_text=value)).to_be_visible()
 
 
 def _add_current_job(page: Page) -> None:

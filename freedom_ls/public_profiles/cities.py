@@ -56,13 +56,29 @@ def load_cities(path: Path) -> int:
     return loaded
 
 
+def region_names(country: str) -> list[str]:
+    """The names of the provinces or states `country` has cities in, in order. No
+    country, no names."""
+    if not country:
+        return []
+    return list(
+        City.objects.filter(country_code=country)
+        .exclude(region="")
+        .order_by("region")
+        .values_list("region", flat=True)
+        .distinct()
+    )
+
+
 def search_cities(
-    queryset: QuerySet[City], term: str, country: str = ""
+    queryset: QuerySet[City], term: str, country: str = "", region: str = ""
 ) -> QuerySet[City]:
-    """The cities of `country` whose name holds `term`, biggest first. No country,
-    no cities."""
+    """The cities of `country` whose name holds `term`, biggest first, only those
+    of `region` when one is given. No country, no cities."""
     if not country:
         return queryset.none()
+    if region:
+        queryset = queryset.filter(region=region)
     return queryset.filter(
         Q(name__icontains=term) | Q(ascii_name__icontains=term),
         country_code=country,

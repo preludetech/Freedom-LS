@@ -479,21 +479,49 @@ def test_a_city_search_with_no_country_chosen_finds_nothing(signed_in):
     assert "Choose a country first." in options.text_content()
 
 
-def test_changing_the_country_clears_the_city_and_keeps_the_other_values(signed_in):
+def test_changing_the_country_clears_the_province_and_city_and_keeps_the_rest(
+    signed_in,
+):
     client, user = signed_in
-    city = CityFactory(country_code="ZA")
-    PublicProfile.objects.filter(user=user).update(country="ZA", city=city)
+    city = CityFactory(region="Western Cape", country_code="ZA")
+    PublicProfile.objects.filter(user=user).update(
+        country="ZA", region="Western Cape", city=city
+    )
 
     response = client.get(
         _edit_place_url(),
-        {"country": "NA", "city": str(city.pk), "willing_to_move": "on"},
+        {
+            "country": "NA",
+            "region": "Western Cape",
+            "city": str(city.pk),
+            "willing_to_move": "on",
+        },
         headers={**HTMX, "HX-Trigger-Name": "country"},
     )
 
     dialog = _dialog(response.content)
     assert dialog.xpath(".//select[@name='country']/option[@selected]/@value") == ["NA"]
+    assert dialog.xpath(".//select[@name='region']/option[@selected]/@value") == [""]
     assert _value(dialog, "city") == ""
     assert dialog.xpath(".//input[@name='willing_to_move']/@checked")
+
+
+def test_changing_the_province_clears_a_city_outside_it(signed_in):
+    client, _ = signed_in
+    CityFactory(region="Free State")
+    city = CityFactory(region="Western Cape")
+
+    response = client.get(
+        _edit_place_url(),
+        {"country": "ZA", "region": "Free State", "city": str(city.pk)},
+        headers={**HTMX, "HX-Trigger-Name": "region"},
+    )
+
+    dialog = _dialog(response.content)
+    assert dialog.xpath(".//select[@name='region']/option[@selected]/@value") == [
+        "Free State"
+    ]
+    assert _value(dialog, "city") == ""
 
 
 def test_the_refresh_button_clears_a_city_of_another_country(signed_in):

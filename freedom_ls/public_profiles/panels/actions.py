@@ -24,6 +24,7 @@ from django.urls import reverse
 from freedom_ls.base.analytics_events import visitor_country
 from freedom_ls.base.browser_country import browser_country
 from freedom_ls.public_profiles import site_config
+from freedom_ls.public_profiles.cities import region_names
 from freedom_ls.public_profiles.countries import country_codes
 from freedom_ls.public_profiles.forms import (
     AboutForm,
@@ -105,17 +106,28 @@ def _guessed_country(request: HttpRequest) -> str:
     return browser_country(accept_language, countries) or ""
 
 
-def _without_foreign_city[Query: QueryDict](query: Query) -> Query:
-    """The query without its city, when that city is not in its country."""
+def _without_stale_place[Query: QueryDict](query: Query) -> Query:
+    """The query without a province its country does not have, and without a city
+    that is outside the country or the province kept."""
+    country = query.get("country", "")
+    region = query.get("region", "")
+    stale = []
+    if region and region not in region_names(country):
+        stale.append("region")
+        region = ""
     city = query.get("city", "")
-    if not city or (
-        city.isdecimal()
-        and City.objects.filter(pk=city, country_code=query.get("country", "")).exists()
-    ):
+    if city:
+        cities = City.objects.filter(country_code=country)
+        if region:
+            cities = cities.filter(region=region)
+        if not (city.isdecimal() and cities.filter(pk=city).exists()):
+            stale.append("city")
+    if not stale:
         return query
     # A mutable copy, typed as what it stands in for.
     kept = copy.copy(query)
-    del kept["city"]
+    for name in stale:
+        del kept[name]
     return kept
 
 
@@ -125,7 +137,9 @@ class EditPlaceAction(EditAction):
 
     action_name = "edit_place"
     capability = CHANGE_OWN_PUBLIC_PROFILE
-    refresh_on_change = ("country",)
+    refresh_on_change = ("country", "region")
+    # Choosing a city needs JavaScript, so the province needs no button.
+    refresh_labels = {"country": "Show this country's provinces", "region": ""}
     after_fields_template = "public_profiles/partials/city_credit.html"
 
     def __init__(self, profile: PublicProfile) -> None:
@@ -144,13 +158,13 @@ class EditPlaceAction(EditAction):
 
     def get_form(self, ctx: PanelContext) -> forms.BaseForm:
         # A refresh binds the dialog to what was typed only while all of it is
-        # valid, so a city left over from another country would throw away every
-        # value. A save keeps the city, and the form refuses it.
+        # valid, so a province or city left over from an earlier choice would
+        # throw away every value. A save keeps both, and the form refuses them.
         request = ctx.request
         if request.method != "POST":
-            request.GET = _without_foreign_city(request.GET)
+            request.GET = _without_stale_place(request.GET)
         elif REFRESH_SUBMIT_NAME in request.POST:
-            request.POST = _without_foreign_city(request.POST)
+            request.POST = _without_stale_place(request.POST)
         return super().get_form(ctx)
 
 

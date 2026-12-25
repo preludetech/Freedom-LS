@@ -4,6 +4,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from django import forms
+
 from freedom_ls.public_profiles.factories import CityFactory, PublicProfileFactory
 from freedom_ls.public_profiles.forms import PlaceForm, WorkExperienceForm
 
@@ -30,7 +32,7 @@ def _form(**overrides: str) -> WorkExperienceForm:
     )
 
 
-def _codes(form: WorkExperienceForm) -> dict[str, list[str]]:
+def _codes(form: forms.BaseForm) -> dict[str, list[str]]:
     return {
         field: [error.code for error in errors]
         for field, errors in form.errors.as_data().items()
@@ -124,8 +126,34 @@ def test_a_city_outside_the_chosen_country_is_refused(mock_site_context, country
 
 
 @pytest.mark.django_db
-def test_a_city_of_the_chosen_country_is_accepted(mock_site_context):
-    city = CityFactory(country_code="ZA")
+def test_a_city_outside_the_chosen_province_is_refused(mock_site_context):
+    CityFactory(region="Free State")
+    city = CityFactory(region="Western Cape")
+
+    form = PlaceForm(
+        {"country": "ZA", "region": "Free State", "city": str(city.pk)},
+        instance=PublicProfileFactory(),
+    )
+
+    assert _codes(form) == {"city": ["city_not_in_region"]}
+
+
+@pytest.mark.django_db
+def test_a_province_of_another_country_is_refused(mock_site_context):
+    CityFactory(region="Texas", country_code="US")
+    city = CityFactory(region="Western Cape")
+
+    form = PlaceForm(
+        {"country": "ZA", "region": "Texas", "city": str(city.pk)},
+        instance=PublicProfileFactory(),
+    )
+
+    assert _codes(form) == {"region": ["invalid_choice"]}
+
+
+@pytest.mark.django_db
+def test_a_city_of_the_chosen_country_fills_in_its_province(mock_site_context):
+    city = CityFactory(region="Western Cape", country_code="ZA")
 
     form = PlaceForm(
         {"country": "ZA", "city": str(city.pk)}, instance=PublicProfileFactory()
@@ -133,3 +161,4 @@ def test_a_city_of_the_chosen_country_is_accepted(mock_site_context):
 
     assert form.is_valid(), form.errors
     assert form.cleaned_data["city"] == city
+    assert form.cleaned_data["region"] == "Western Cape"

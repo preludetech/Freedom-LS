@@ -98,7 +98,9 @@ class PublicProfile(SiteAwareModel, TimestampedModel):
     open_to_work = models.BooleanField(default=False)
     #: A two-letter code from the bundled country list.
     country = models.CharField(max_length=2, blank=True)
-    #: A city of `country`.
+    #: The province or state, by the name `City.region` gives it.
+    region = models.CharField(max_length=200, blank=True)
+    #: A city of `country`, and of `region` when both are set.
     city = models.ForeignKey(
         City,
         on_delete=models.PROTECT,

@@ -78,3 +78,25 @@ def test_a_search_matches_either_name_in_one_country_biggest_first():
 
     assert list(found) == [big, small]
     assert list(cities.search_cities(City.objects.all(), "zurich")) == []
+
+
+def test_a_search_narrowed_to_a_province_leaves_out_the_others():
+    inside = CityFactory(name="Springs", region="Gauteng")
+    CityFactory(name="Springfontein", region="Free State")
+
+    found = cities.search_cities(
+        City.objects.all(), "spring", country="ZA", region="Gauteng"
+    )
+
+    assert list(found) == [inside]
+
+
+def test_a_countrys_provinces_are_listed_once_each_by_name():
+    CityFactory(region="Western Cape")
+    CityFactory(region="Western Cape")
+    CityFactory(region="Free State")
+    CityFactory(region="")
+    CityFactory(region="Texas", country_code="US")
+
+    assert cities.region_names("ZA") == ["Free State", "Western Cape"]
+    assert cities.region_names("") == []

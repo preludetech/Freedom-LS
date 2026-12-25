@@ -14,7 +14,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
-from freedom_ls.public_profiles.cities import search_cities
+from freedom_ls.public_profiles.cities import region_names, search_cities
 from freedom_ls.public_profiles.countries import country_choices
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
 from freedom_ls.public_profiles.models import City, PublicProfile, WorkExperience
@@ -39,18 +39,23 @@ class PlaceForm(forms.ModelForm):
     country = forms.ChoiceField(
         label="Country", choices=_country_options, required=False
     )
+    region = forms.ChoiceField(
+        label="Province",
+        required=False,
+        error_messages={"invalid_choice": "Choose a province in the selected country."},
+    )
     city = SearchChoiceField(
         City.objects.all(),
         label="City",
         search=search_cities,
-        search_with=("country",),
+        search_with=("country", "region"),
         required=False,
         help_text="If your town is not listed, choose the nearest one.",
     )
 
     class Meta:
         model = PublicProfile
-        fields = ["country", "city", "willing_to_move"]
+        fields = ["country", "region", "city", "willing_to_move"]
         labels = {"willing_to_move": "Willing to move"}
 
     def __init__(
@@ -65,16 +70,28 @@ class PlaceForm(forms.ModelForm):
         city = cast(SearchChoiceField, self.fields["city"])
         # None when the query a search sends does not name the field.
         country = self["country"].value() or ""
+        province = cast(forms.ChoiceField, self.fields["region"])
+        if country:
+            province.choices = [
+                ("", "---------"),
+                *((name, name) for name in region_names(country)),
+            ]
+        else:
+            province.choices = [("", "Choose a country first.")]
         # Only the search is narrowed. The field keeps every city, so a city from
-        # another country is shown back by name beside its error.
-        city.search = functools.partial(search_cities, country=country)
+        # outside the country or province is shown back by name beside its error.
+        city.search = functools.partial(
+            search_cities, country=country, region=self["region"].value() or ""
+        )
         if not country:
             city.no_results_message = "Choose a country first."
 
     def clean(self) -> dict[str, object]:
         cleaned = super().clean() or {}
         city = cleaned.get("city")
-        if city and "country" in cleaned and city.country_code != cleaned["country"]:
+        if not city or "country" not in cleaned:
+            return cleaned
+        if city.country_code != cleaned["country"]:
             self.add_error(
                 "city",
                 ValidationError(
@@ -82,6 +99,18 @@ class PlaceForm(forms.ModelForm):
                     code="city_not_in_country",
                 ),
             )
+        # A refused province is not in `cleaned`, and already has its own error.
+        elif "region" in cleaned:
+            if not cleaned["region"]:
+                cleaned["region"] = city.region
+            elif city.region != cleaned["region"]:
+                self.add_error(
+                    "city",
+                    ValidationError(
+                        "Choose a town in the selected province.",
+                        code="city_not_in_region",
+                    ),
+                )
         return cleaned
 
 

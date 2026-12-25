@@ -16,9 +16,10 @@ from freedom_ls.public_profiles.social_links import filled_links
 
 
 def _place_line(profile: PublicProfile) -> str:
-    """City, region and country, leaving out what is not there."""
-    city = profile.city.label if profile.city else ""
-    return ", ".join(part for part in (city, country_name(profile.country)) if part)
+    """City, province and country, leaving out what is not there."""
+    city = profile.city.name if profile.city else ""
+    parts = (city, profile.region, country_name(profile.country))
+    return ", ".join(part for part in parts if part)
 
 
 def _render_profile(
