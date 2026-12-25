@@ -164,6 +164,42 @@ def test_a_learner_in_two_disagreeing_cohorts_gets_a_context_per_cohort(
 
 
 @pytest.mark.django_db
+def test_a_learners_cohorts_are_listed_by_name(mock_site_context: Site) -> None:
+    learner = LearnerFactory()
+    for name in ("Cohort C", "Cohort A", "Cohort B"):
+        CohortMembershipFactory(
+            cohort=CohortFactory(organisation=learner.organisation, name=name),
+            learner=learner,
+        )
+
+    values = inherited_values(learner, "learner_to_cohort_peer")
+
+    assert [value.context for value in values] == ["Cohort A", "Cohort B", "Cohort C"]
+
+
+@pytest.mark.django_db
+def test_a_learners_courses_are_listed_by_title_with_their_own_first(
+    mock_site_context: Site,
+) -> None:
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation, name="Cohort A")
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    for title in ("Course D", "Course C"):
+        LearnerCourseRegistrationFactory(learner=learner, course__title=title)
+    for title in ("Course B", "Course A"):
+        CohortCourseRegistrationFactory(cohort=cohort, course__title=title)
+
+    values = inherited_values(learner, "learner_to_course_peer")
+
+    assert [value.context for value in values] == [
+        "Course C",
+        "Course D",
+        "Course A via Cohort A",
+        "Course B via Cohort A",
+    ]
+
+
+@pytest.mark.django_db
 def test_a_cohort_that_inherits_reports_the_organisation_layer(
     mock_site_context: Site,
 ) -> None:

@@ -104,7 +104,9 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
     found: list[InheritedValue] = []
     if flag == "learner_to_course_peer":
         own, through_cohorts = registrations_of(learner)
-        for registration in own.select_related("course", "messaging_config"):
+        for registration in own.select_related("course", "messaging_config").order_by(
+            "course__title", "pk"
+        ):
             found.append(
                 inherited(
                     owner_layer_values("registration", registration, flag),
@@ -113,7 +115,7 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
             )
         for cohort_registration in through_cohorts.select_related(
             "course", "cohort", "cohort__messaging_config", "messaging_config"
-        ):
+        ).order_by("course__title", "cohort__name", "pk"):
             cohort_name = cohort_registration.cohort.name
             found.append(
                 inherited(
@@ -124,9 +126,11 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
                 )
             )
     else:
-        cohorts = Cohort.objects.filter(
-            site=learner.site, cohortmembership__learner=learner
-        ).select_related("messaging_config")
+        cohorts = (
+            Cohort.objects.filter(site=learner.site, cohortmembership__learner=learner)
+            .select_related("messaging_config")
+            .order_by("name", "pk")
+        )
         for cohort in cohorts:
             found.append(
                 inherited(owner_layer_values("cohort", cohort, flag), cohort.name)
