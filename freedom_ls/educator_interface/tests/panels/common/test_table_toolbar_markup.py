@@ -368,7 +368,8 @@ NO_FILTER_APPLIED: list[str] = [
 def _normalised_toolbar(html: str) -> list[str]:
     """One entry per element of the toolbar, and per run of text after one: tag,
     sorted attributes and the element's own text, with the organisation slug
-    made constant."""
+    made constant. `data-testid` is left out: only the framework's own tests
+    read it."""
     document = lxml.html.fromstring(html)
     (search_form,) = document.cssselect("form#cohorts-search")
     toolbar = search_form.getparent()
@@ -379,6 +380,7 @@ def _normalised_toolbar(html: str) -> list[str]:
         attributes = " ".join(
             f'{name}="{" ".join(value.split())}"'
             for name, value in sorted(element.attrib.items())
+            if name != "data-testid"
         )
         text = re.sub(r"\s+", " ", element.text or "").strip()
         entries.append(f"{element.tag} [{attributes}] {text}".strip())
