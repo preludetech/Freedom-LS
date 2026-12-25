@@ -118,6 +118,11 @@ def test_course_detail_shows_an_anonymous_visitor_a_free_course(
     assert page.cssselect("[hx-boost]") == []
 
 
+needs_course_applications = pytest.mark.skipif(
+    app_not_installed("freedom_ls.course_applications"),
+    reason="course_applications not installed",
+)
+
 _DETAILS = {"email": "ada@example.com", "first_name": "Ada", "last_name": "Lovelace"}
 
 
@@ -137,6 +142,7 @@ def _details_post_url(course: Course) -> str:
     )
 
 
+@needs_course_applications
 @pytest.mark.django_db
 def test_course_detail_offers_an_anonymous_visitor_the_application_for_a_gated_course(
     mock_site_context, course_with_topic
@@ -155,12 +161,6 @@ def test_course_detail_offers_an_anonymous_visitor_the_application_for_a_gated_c
     assert response.context["cta_label"]
     assert children, "Expected at least one ToC item"
     assert all(child["status"] == BLOCKED for child in children)
-
-
-needs_course_applications = pytest.mark.skipif(
-    app_not_installed("freedom_ls.course_applications"),
-    reason="course_applications not installed",
-)
 
 
 @needs_course_applications
@@ -434,6 +434,7 @@ def test_coming_soon_registered_user_gets_generic_cta_not_express_interest(
     assert EXPRESS_INTEREST_CTA not in body
 
 
+@needs_course_applications
 @pytest.mark.django_db
 def test_course_detail_offers_an_unregistered_learner_the_action_for_each_access_type(
     mock_site_context, course_with_topic, logged_in_client
