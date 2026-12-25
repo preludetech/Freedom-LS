@@ -130,3 +130,32 @@ def test_a_signed_in_visitor_who_has_not_completed_signup_gets_the_page(
     response = client.get(_url(handle.handle))
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_page_shows_open_to_work_and_the_blurb_with_its_markup_escaped(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(open_to_work=True, blurb="<script>x()</script>\nSecond")
+
+    response = client.get(_url(handle.handle))
+
+    page = html.fromstring(response.content)
+    blurb = _by_testid(page, "public-profile-blurb")
+    assert not blurb.findall(".//script")
+    assert "<script>x()</script>" in blurb.text_content()
+    assert blurb.findall(".//br")
+    assert _by_testid(page, "public-profile-open-to-work") is not None
+
+
+@pytest.mark.django_db
+def test_an_empty_field_leaves_no_element_behind(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle()
+
+    response = client.get(_url(handle.handle))
+
+    page = html.fromstring(response.content)
+    assert _by_testid(page, "public-profile-blurb") is None
+    assert _by_testid(page, "public-profile-open-to-work") is None

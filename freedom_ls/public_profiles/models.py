@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from django.conf import settings
+from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
@@ -10,6 +13,9 @@ from freedom_ls.site_aware_models.models import (
     SiteAwareModel,
     TimestampedModel,
 )
+
+if TYPE_CHECKING:
+    from freedom_ls.accounts.models import User
 
 
 class SitePublicProfileConfig(SiteAwareModel, TimestampedModel):
@@ -42,6 +48,11 @@ class PublicProfileQuerySet(models.QuerySet["PublicProfile"]):
         has_name = Q(user__first_name__regex=r"\S") | Q(user__last_name__regex=r"\S")
         return self.filter(has_name, Exists(enabled), is_on=True, user__is_active=True)
 
+    def for_user(self, user: User) -> PublicProfile:
+        """The user's profile, made switched off when they have none."""
+        profile, _ = self.get_or_create(user=user)
+        return profile
+
 
 class PublicProfile(SiteAwareModel, TimestampedModel):
     """What one user publishes about themselves on one site."""
@@ -52,6 +63,8 @@ class PublicProfile(SiteAwareModel, TimestampedModel):
         related_name="public_profile",
     )
     is_on = models.BooleanField(default=False)
+    blurb = models.TextField(blank=True, validators=[MaxLengthValidator(1000)])
+    open_to_work = models.BooleanField(default=False)
 
     objects = SiteAwareManager.from_queryset(PublicProfileQuerySet)()
 

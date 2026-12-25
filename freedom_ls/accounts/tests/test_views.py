@@ -943,7 +943,7 @@ def test_personal_details_renders_in_the_account_shell(mock_site_context, site):
     page = lxml.html.fromstring(html)
 
     assert re.search(r'<nav id="sidebar-nav"[^>]*aria-label="Account"', html)
-    assert re.search(r'<a href="/accounts/profile/"\s+aria-current="page"', html)
+    assert re.search(rf'<a href="{PERSONAL_DETAILS_PATH}"\s+aria-current="page"', html)
     for element_id in (
         "interface-main",
         "main-content",
