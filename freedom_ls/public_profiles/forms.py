@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from freedom_ls.public_profiles.countries import country_choices
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
 from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
 from freedom_ls.public_profiles.month_year import MonthYearField
@@ -18,6 +19,23 @@ class AboutForm(forms.ModelForm):
         model = PublicProfile
         fields = ["blurb", "open_to_work"]
         labels = {"blurb": "Blurb", "open_to_work": "Open to work"}
+
+
+def _country_options() -> list[tuple[str, str]]:
+    return [("", "---------"), *country_choices()]
+
+
+class PlaceForm(forms.ModelForm):
+    # The choices live on the form, not the model, so a change to the bundled
+    # list needs no migration.
+    country = forms.ChoiceField(
+        label="Country", choices=_country_options, required=False
+    )
+
+    class Meta:
+        model = PublicProfile
+        fields = ["country", "willing_to_move"]
+        labels = {"willing_to_move": "Willing to move"}
 
 
 class WorkExperienceForm(forms.ModelForm):

@@ -9,6 +9,7 @@ from django.views.defaults import page_not_found
 from freedom_ls.accounts.utils import get_own_user
 from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.access import may_use_section
+from freedom_ls.public_profiles.countries import country_name
 from freedom_ls.public_profiles.models import PublicProfile
 from freedom_ls.public_profiles.panels.config import PublicProfileConfig
 from freedom_ls.public_profiles.social_links import filled_links
@@ -23,6 +24,7 @@ def _render_profile(
         {
             "profile": profile,
             "display_name": site_config.display_name(profile.site),
+            "place": country_name(profile.country),
             "work_experience": profile.work_experience.in_order(),
             "links": filled_links(profile),
             **preview_context,

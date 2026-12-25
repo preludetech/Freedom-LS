@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 from django import template
 from django.template import Context
 
+from freedom_ls.base.browser_country import browser_country
 from freedom_ls.form_engine.phone_numbers import (
-    browser_country,
+    SUPPORTED_REGIONS,
     country_choices,
     phone_after_calling_code,
     phone_example,
@@ -64,7 +65,8 @@ def _country_for_an_empty_question(
         # blank. Whatever the picker held, a cleared one included, is the
         # person's choice and outranks a guess.
         return submitted_phone_country(question, request.POST)
-    return browser_country(request.headers.get("Accept-Language", "")) or ""
+    accept_language = request.headers.get("Accept-Language", "")
+    return browser_country(accept_language, SUPPORTED_REGIONS) or ""
 
 
 @register.simple_tag(takes_context=True)

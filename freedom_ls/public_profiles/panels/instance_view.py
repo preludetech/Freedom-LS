@@ -8,6 +8,7 @@ from .panels import (
     AboutPanel,
     LinkAndVisibilityPanel,
     LinksPanel,
+    PlacePanel,
     WorkExperiencePanel,
 )
 
@@ -16,6 +17,7 @@ class PublicProfileStack(PanelStack):
     children = {
         "link_and_visibility": LinkAndVisibilityPanel,
         "about": AboutPanel,
+        "place": PlacePanel,
         "work_experience": WorkExperiencePanel,
         "links": LinksPanel,
     }

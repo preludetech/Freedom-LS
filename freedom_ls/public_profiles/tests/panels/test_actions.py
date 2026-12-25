@@ -20,6 +20,7 @@ from freedom_ls.public_profiles.models import (
 from freedom_ls.public_profiles.panels.actions import (
     ABOUT_CHANGED,
     LINKS_CHANGED,
+    PLACE_CHANGED,
     PUBLICATION_CHANGED,
 )
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
@@ -376,3 +377,71 @@ def test_a_link_change_on_a_page_that_is_off_is_refused(signed_in):
     assert response.status_code == 422
     assert not _dialog(response.content).xpath(".//input[@name='handle']")
     assert _current_handle(user) == "ada"
+
+
+def _edit_place_url() -> str:
+    return f"{section_url()}/__panels/place/__actions/edit_place"
+
+
+def _chosen_country(client: Client, **headers: str) -> str:
+    response = client.get(_edit_place_url(), headers={**HTMX, **headers})
+    page = lxml.html.fromstring(response.content)
+    (select,) = page.xpath(".//select[@name='country']")
+    selected = select.xpath(".//option[@selected]/@value")
+    return str(selected[0]) if selected else ""
+
+
+@pytest.mark.parametrize(
+    ("proxy_country", "accept_language", "expected"),
+    [
+        ("NA", "en-ZA", "NA"),
+        ("", "en-ZA", "ZA"),
+        # A proxy code that is not on offer gives way to the browser's.
+        ("QQ", "en-ZA", "ZA"),
+        ("", "en", ""),
+    ],
+)
+def test_the_place_dialog_guesses_a_country_and_stores_nothing(
+    signed_in, settings, proxy_country, accept_language, expected
+):
+    client, user = signed_in
+    settings.VISITOR_COUNTRY_HEADER = "X-Test-Country"
+
+    chosen = _chosen_country(
+        client,
+        **{"X-Test-Country": proxy_country, "Accept-Language": accept_language},
+    )
+
+    assert chosen == expected
+    assert PublicProfile.objects.get(user=user).country == ""
+
+
+def test_the_place_dialog_keeps_a_saved_country_over_any_guess(signed_in):
+    client, user = signed_in
+    PublicProfile.objects.filter(user=user).update(country="KE")
+
+    assert _chosen_country(client, **{"Accept-Language": "en-ZA"}) == "KE"
+
+
+def test_saving_a_place_stores_it(signed_in):
+    client, user = signed_in
+
+    response = client.post(
+        _edit_place_url(),
+        {"country": "ZA", "willing_to_move": "on"},
+        headers=HTMX,
+    )
+
+    profile = PublicProfile.objects.get(user=user)
+    assert response.status_code == 204
+    assert (profile.country, profile.willing_to_move) == ("ZA", True)
+    assert PLACE_CHANGED in response["HX-Trigger"]
+
+
+def test_a_country_that_is_not_on_offer_is_refused(signed_in):
+    client, user = signed_in
+
+    response = client.post(_edit_place_url(), {"country": "QQ"}, headers=HTMX)
+
+    assert response.status_code == 422
+    assert PublicProfile.objects.get(user=user).country == ""

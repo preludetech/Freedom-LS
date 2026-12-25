@@ -31,6 +31,15 @@ nothing else the person wrote or uploaded.
                     <c-chip>Open to work</c-chip>
                 </div>
             {% endif %}
+            {% if place or profile.willing_to_move %}
+                <div class="wrap-break-word" data-testid="public-profile-place">
+                    {% if place %}<span data-testid="public-profile-country">{{ place }}</span>{% endif %}
+                    {% if place and profile.willing_to_move %}<span aria-hidden="true">&middot;</span>{% endif %}
+                    {% if profile.willing_to_move %}
+                        <span data-testid="public-profile-willing-to-move">Willing to move</span>
+                    {% endif %}
+                </div>
+            {% endif %}
             {% if profile.blurb %}
                 <div class="wrap-break-word"
                      data-testid="public-profile-blurb">{{ profile.blurb|linebreaks }}</div>

@@ -66,6 +66,9 @@ class PublicProfile(SiteAwareModel, TimestampedModel):
     is_on = models.BooleanField(default=False)
     blurb = models.TextField(blank=True, validators=[MaxLengthValidator(1000)])
     open_to_work = models.BooleanField(default=False)
+    #: A two-letter code from the bundled country list.
+    country = models.CharField(max_length=2, blank=True)
+    willing_to_move = models.BooleanField(default=False)
     linkedin_url = models.URLField(max_length=500, blank=True)
     github_url = models.URLField(max_length=500, blank=True)
     x_url = models.URLField(max_length=500, blank=True)

@@ -302,6 +302,10 @@ tests = ["tests"]
 glob = "scripts/generate_icon_subset.py"
 tests = ["tests/test_generate_icon_subset.py"]
 
+[[tool.test_tiers.tooling]]
+glob = "scripts/generate_place_data.py"
+tests = ["tests/test_generate_place_data.py"]
+
 # The cost recorder and the ranking script share one test module.
 [[tool.test_tiers.tooling]]
 glob = "scripts/*_test_costs.py"
@@ -474,6 +478,7 @@ fixable = ["ALL"]
 # dev_db CLI tools — allow print() calls (they are CLI tools)
 "dev_db/*.py" = ["T20"]
 "scripts/generate_icon_subset.py" = ["T20"]
+"scripts/generate_place_data.py" = ["T20"]
 # The ranking script prints and runs a subprocess built from sys.executable.
 "scripts/rank_test_costs.py" = ["T20", "S603"]
 # Conftest — allow unused imports (fixtures are imported for side effects)

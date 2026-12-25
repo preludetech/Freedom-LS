@@ -16,14 +16,18 @@ from panel_framework.events import build_hx_trigger
 
 from django import forms
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 
+from freedom_ls.base.analytics_events import visitor_country
+from freedom_ls.base.browser_country import browser_country
 from freedom_ls.public_profiles import site_config
+from freedom_ls.public_profiles.countries import country_codes
 from freedom_ls.public_profiles.forms import (
     AboutForm,
     HandleForm,
     LinksForm,
+    PlaceForm,
     SwitchOnForm,
     handle_unavailable_error,
 )
@@ -39,6 +43,7 @@ from freedom_ls.public_profiles.publishing import (
 
 ABOUT_CHANGED = "publicProfileAboutChanged"
 LINKS_CHANGED = "publicProfileLinksChanged"
+PLACE_CHANGED = "publicProfilePlaceChanged"
 WORK_EXPERIENCE_CHANGED = "publicProfileWorkExperienceChanged"
 PUBLICATION_CHANGED = "publicProfilePublicationChanged"
 
@@ -85,6 +90,39 @@ class EditLinksAction(_InlineEditAction):
             instance=profile,
             success_events=(LINKS_CHANGED,),
         )
+
+
+def _guessed_country(request: HttpRequest) -> str:
+    """Where the visitor seems to be, when that is a country on offer: the
+    proxy's answer first, then the browser's languages."""
+    countries = country_codes()
+    from_proxy = visitor_country(request)
+    if from_proxy in countries:
+        return from_proxy
+    accept_language = request.headers.get("Accept-Language", "")
+    return browser_country(accept_language, countries) or ""
+
+
+class EditPlaceAction(EditAction):
+    """The Place dialog. It suggests a country to a profile that has none, and
+    nothing is stored until the learner saves."""
+
+    action_name = "edit_place"
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+
+    def __init__(self, profile: PublicProfile) -> None:
+        super().__init__(
+            form_class=PlaceForm,
+            form_title="Edit place",
+            instance=profile,
+            success_events=(PLACE_CHANGED,),
+        )
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        kwargs = super().get_form_kwargs(ctx)
+        if not _profile_of(ctx).country:
+            kwargs["initial"] = {"country": _guessed_country(ctx.request)}
+        return kwargs
 
 
 def _profile_of(ctx: PanelContext) -> PublicProfile:

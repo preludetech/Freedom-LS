@@ -7,6 +7,7 @@ from panel_framework.panels import (
     EditableListPanel,
     EditableListSummary,
     FormPanel,
+    InstanceDetailsPanel,
     Panel,
 )
 from panel_framework.views import StatusBadge
@@ -14,6 +15,7 @@ from panel_framework.views import StatusBadge
 from django.db.models import Model, QuerySet
 from django.urls import reverse
 
+from freedom_ls.public_profiles.countries import country_name
 from freedom_ls.public_profiles.forms import WorkExperienceForm
 from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
 
@@ -21,11 +23,13 @@ from .actions import (
     ABOUT_CHANGED,
     CHANGE_OWN_PUBLIC_PROFILE,
     LINKS_CHANGED,
+    PLACE_CHANGED,
     PUBLICATION_CHANGED,
     WORK_EXPERIENCE_CHANGED,
     ChangeLinkAction,
     EditAboutAction,
     EditLinksAction,
+    EditPlaceAction,
     SwitchOffAction,
     SwitchOnAction,
 )
@@ -80,6 +84,25 @@ class AboutPanel(FormPanel):
 
     def get_actions(self) -> list[PanelAction]:
         return [EditAboutAction(cast(PublicProfile, self.instance))]
+
+
+class PlacePanel(InstanceDetailsPanel):
+    title = "Place"
+    model = PublicProfile
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+    refresh_events = (PLACE_CHANGED,)
+    template_name = "public_profiles/panels/place.html"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [EditPlaceAction(cast(PublicProfile, self.instance))]
+
+    def get_rows(self) -> list[dict[str, object]]:
+        profile = cast(PublicProfile, self.instance)
+        country = country_name(profile.country) or self.empty_value_display
+        return [
+            self.detail_row("Country", country),
+            self.detail_row("Willing to move", profile.willing_to_move, "boolean"),
+        ]
 
 
 class WorkExperiencePanel(EditableListPanel):

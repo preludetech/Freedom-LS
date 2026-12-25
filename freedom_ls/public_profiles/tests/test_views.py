@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.public_profiles.countries import country_name
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     PublicProfileFactory,
@@ -168,6 +169,7 @@ def test_an_empty_field_leaves_no_element_behind(mock_site_context, client):
     assert _by_testid(page, "public-profile-open-to-work") is None
     assert _by_testid(page, "public-profile-links") is None
     assert _by_testid(page, "public-profile-work-experience") is None
+    assert _by_testid(page, "public-profile-place") is None
 
 
 @pytest.mark.django_db
@@ -221,6 +223,53 @@ def test_the_page_shows_each_work_experience_entry_in_order(mock_site_context, c
     assert current.find(".//br") is not None
     for text in ("Farm hand", "Family Farm", "Jan 2022 to Feb 2025"):
         assert text in ended.text_content()
+
+
+@pytest.mark.django_db
+def test_a_country_shows_alone_when_the_owner_is_not_willing_to_move(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(country="ZA")
+
+    page = html.fromstring(client.get(_url(handle.handle)).content)
+
+    place = _by_testid(page, "public-profile-place")
+    assert place.text_content().strip() == country_name("ZA")
+    assert _by_testid(page, "public-profile-willing-to-move") is None
+
+
+@pytest.mark.django_db
+def test_willing_to_move_shows_without_a_country(mock_site_context, client):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(willing_to_move=True)
+
+    page = html.fromstring(client.get(_url(handle.handle)).content)
+
+    assert _by_testid(page, "public-profile-willing-to-move") is not None
+    assert _by_testid(page, "public-profile-country") is None
+
+
+@pytest.mark.django_db
+def test_the_blurb_and_the_place_stay_out_of_the_link_preview_tags(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(
+        blurb="private-blurb-words", country="ZA", willing_to_move=True
+    )
+
+    page = html.fromstring(client.get(_url(handle.handle)).content)
+
+    previewed = " ".join(
+        str(meta.get("content"))
+        for meta in page.xpath(
+            ".//meta[@name='description' or starts-with(@property, 'og:')]"
+        )
+    )
+    assert _by_testid(page, "public-profile-country") is not None
+    assert "private-blurb-words" not in previewed
+    assert country_name("ZA") not in previewed
 
 
 def _preview(client: Client) -> html.HtmlElement:
