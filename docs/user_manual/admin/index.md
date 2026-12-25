@@ -12,7 +12,7 @@ Pages for people who set up and look after the learning system: sites, users, co
 ## Reference
 
 - [About educator roles](../reference/about-educator-roles.md): Understand what each staff role lets a person see and do, so you can choose who gets which role.
-- [About messaging settings](../reference/about-messaging-settings.md): Understand what each messaging setting allows, how the levels combine, and what the default shown beside each setting means.
+- [About messaging settings](../reference/about-messaging-settings.md): Understand what each messaging setting allows, how the levels combine, and what the inherited value shown under each setting means.
 - [About custom roles](../reference/about-custom-roles.md): Understand how your site can have roles of its own, what you can decide about each one, and who sets them up.
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
 - [About audit log entries](../reference/about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.

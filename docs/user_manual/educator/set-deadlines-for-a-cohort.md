@@ -144,8 +144,8 @@ dialog counts who will be skipped, and why, before you confirm.
    instead of the dialog.
 
 5. For each item you want to change, choose a **Current setting**. The dialog then shows only
-   the fields that choice needs, so fill them in. Then select **Save deadlines** at the bottom. This example gives Handing Over a
-   Delivery the fixed date 15 January 2027.
+   the fields that choice needs, so fill them in. Then select **Save deadlines** at the bottom. This
+   example gives Handing Over a Delivery the fixed date 15 January 2027.
 
    ![The Edit deadlines dialog. The Handing Over a Delivery row, outlined, has Fixed date chosen with 15 January 2027.](../images/educator-set-deadlines-for-a-cohort-05.png)
 

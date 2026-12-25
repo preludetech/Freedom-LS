@@ -264,8 +264,8 @@ study group across both her cohorts.
     cohort**, choose a **Current setting**. This example chooses **Open**.
 
     A learner in two cohorts can inherit a different value from each, so the list under
-    **Inherited** gives both. Here Spring Intake is open and Evening Class is closed. **Open** on Lerato applies to
-    both.
+    **Inherited** gives both. Here Spring Intake is open and Evening Class is closed. **Open** on
+    Lerato applies to both.
 
     ![Lerato's Messaging settings. Under others in their cohort, the list shows Spring Intake: Open and Evening Class: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
 

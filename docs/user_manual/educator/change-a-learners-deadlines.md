@@ -117,10 +117,10 @@ learner's history.
 
    *As Amara Okafor, on a phone: each card shows the due date and where it comes from.*
 
-3. In the dialog, choose how to **Extend by**. **Number of days** asks for the **Days to add**, and
-   **New date** asks for the date. Add a **Reason** if you want one, then select **Extend
-   deadline**. **Now** and **After**, above the buttons, show how the deadline changes. This
-   example adds **7** days. For the whole course, the dialog asks for days only.
+3. In the dialog, under **Extend by**, choose **Number of days** and type the **Days to add**, or
+   choose **New date** and pick the date. For the whole course, the dialog asks for days only. Add a
+   **Reason** if you want one, then select **Extend deadline**. **Now** and **After**, above the
+   buttons, show the deadline before and after the change. This example adds **7** days.
 
    ![The Extend deadline dialog: 7 days for Loading the Van, from 5 Jan 2027 to 12 Jan 2027. The Extend deadline button is outlined.](../images/educator-change-a-learners-deadlines-03.png)
 
@@ -159,8 +159,8 @@ course, then **Extend deadline** in the quick view.
    *As Amara Okafor, on a phone: the two buttons sit side by side.*
 
 6. Under **Current setting**, choose what the learner should have. The dialog then shows only
-   the fields that choice needs. Fill them in and select **Set deadline**. This example chooses **Fixed date** and 29 January 2027, which
-   gives Daniel Moyo until 23:59 that day.
+   the fields that choice needs. Fill them in and select **Set deadline**. This example chooses
+   **Fixed date** and 29 January 2027, which gives Daniel Moyo until 23:59 that day.
 
    ![The Deadline override dialog. Fixed date is chosen with the date 29 January 2027. Set deadline is outlined.](../images/educator-change-a-learners-deadlines-06.png)
 
@@ -194,8 +194,8 @@ course, then **Extend deadline** in the quick view.
 
    *As Amara Okafor, on a phone: the card holds the same details as the row.*
 
-9. In the dialog, check the date under **After**, which the deadline goes back to, then select **Revoke**. The date may
-   already have passed. The dialog then says the item becomes overdue.
+9. In the dialog, check the date under **After**, which the deadline goes back to, then select
+   **Revoke**. The date may already have passed. The dialog then says the item becomes overdue.
 
    ![The revoke dialog: the deadline goes back from 12 Jan 2027 to 5 Jan 2027. The Revoke button is outlined.](../images/educator-change-a-learners-deadlines-09.png)
 

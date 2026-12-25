@@ -94,7 +94,8 @@ registration's setting means the registration's cohort opened it.
 A learner in two cohorts, or on two courses, can inherit a different value from each. The line
 then reads **Inherited:**, over a list with one entry per cohort or course, such as **Spring
 Intake: Open, from the cohort**. A learner in a cohort also gets an entry for **Organisation and
-site educators** when its value differs, because those educators skip the cohort level. A setting you choose for the learner applies to all of them.
+site educators** when its value differs, because those educators skip the cohort level.
+A setting you choose for the learner applies to all of them.
 
 ## Which educators are offered
 
