@@ -8,6 +8,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.public_profiles.models import (
     City,
     ProfileHandle,
+    ProfileLink,
     PublicProfile,
     PublicProfileConsent,
     SitePublicProfileConfig,
@@ -82,3 +83,14 @@ class WorkExperienceFactory(SiteAwareFactory):
     started_on = date(2022, 1, 1)
     ended_on = date(2024, 6, 1)
     description = factory.Faker("paragraph")
+
+
+class ProfileLinkFactory(SiteAwareFactory):
+    class Meta:
+        model = ProfileLink
+
+    profile = factory.SubFactory(
+        PublicProfileFactory, site=factory.SelfAttribute("..site")
+    )
+    label = factory.Faker("word")
+    url = factory.Faker("url")

@@ -70,6 +70,7 @@ TIMESTAMPED_MODELS = frozenset(
         "freedom_ls_messaging_policy.OrganisationMessagingConfig",
         "freedom_ls_messaging_policy.SiteMessagingConfig",
         "freedom_ls_organisations.Organisation",
+        "freedom_ls_public_profiles.ProfileLink",
         "freedom_ls_public_profiles.PublicProfile",
         "freedom_ls_public_profiles.SitePublicProfileConfig",
         "freedom_ls_public_profiles.WorkExperience",

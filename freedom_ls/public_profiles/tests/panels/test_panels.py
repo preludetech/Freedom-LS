@@ -13,11 +13,16 @@ from freedom_ls.accounts.models import User
 from freedom_ls.public_profiles.factories import (
     CityFactory,
     ProfileHandleFactory,
+    ProfileLinkFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
     WorkExperienceFactory,
 )
-from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
+from freedom_ls.public_profiles.models import (
+    ProfileLink,
+    PublicProfile,
+    WorkExperience,
+)
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
 
 pytestmark = pytest.mark.django_db
@@ -284,21 +289,31 @@ def test_a_removed_work_experience_entry_is_gone(signed_in, client):
 
 @pytest.mark.parametrize("method", ["get", "post"])
 @pytest.mark.parametrize("action", ["edit_entry", "remove_entry"])
-def test_another_learners_work_experience_entry_is_not_found(
-    signed_in, client, action, method
+@pytest.mark.parametrize(
+    ("panel", "factory", "name_field"),
+    [
+        ("work_experience", WorkExperienceFactory, "job_title"),
+        ("other_links", ProfileLinkFactory, "label"),
+    ],
+)
+def test_another_learners_list_entry_is_not_found(
+    signed_in, client, panel, factory, name_field, action, method
 ):
-    theirs = WorkExperienceFactory(job_title="Theirs")
+    theirs = factory(**{name_field: "Theirs"})
+    posted = {**_posted(), "label": "Mine", "url": "example.com"}
 
     response = getattr(client, method)(
-        f"{_experience_url(action)}?entry={theirs.pk}",
-        _posted() if method == "post" else None,
+        f"{section_url()}/__panels/{panel}/__actions/{action}?entry={theirs.pk}",
+        posted if method == "post" else None,
         headers=HTMX,
     )
 
     assert response.status_code == 404
     theirs.refresh_from_db()
-    assert theirs.job_title == "Theirs"
-    assert _listed(_experience_panel(client)) == []
+    assert getattr(theirs, name_field) == "Theirs"
+    page = lxml.html.fromstring(client.get(section_url()).content)
+    (own_panel,) = page.xpath("//section[@data-panel=$panel]", panel=panel)
+    assert _listed(own_panel) == []
 
 
 def test_the_place_panel_shows_the_province_and_the_city_apart(signed_in, client):
@@ -313,3 +328,64 @@ def test_the_place_panel_shows_the_province_and_the_city_apart(signed_in, client
     (panel,) = page.xpath("//section[@data-panel='place']")
     values = [value.text_content().strip() for value in panel.xpath(".//dd")]
     assert values[1:3] == ["Eastern Cape", "Graaff-Reinet"]
+
+
+def _other_links_url(action: str) -> str:
+    return f"{section_url()}/__panels/other_links/__actions/{action}"
+
+
+def _other_links_panel(client: Client) -> lxml.html.HtmlElement:
+    page = lxml.html.fromstring(client.get(section_url()).content)
+    (panel,) = page.xpath("//section[@data-panel='other_links']")
+    return panel
+
+
+def test_an_added_other_link_is_listed_with_its_address(signed_in, client):
+    response = client.post(
+        _other_links_url("add_entry"),
+        {"label": "Portfolio", "url": "example.com/portfolio"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 204
+    panel = _other_links_panel(client)
+    assert _listed(panel) == ["Portfolio"]
+    assert "https://example.com/portfolio" in panel.text_content()
+
+
+def test_an_edit_replaces_the_stored_other_link(signed_in, client):
+    link = ProfileLinkFactory(profile=_profile(signed_in, is_on=False))
+
+    response = client.post(
+        f"{_other_links_url('edit_entry')}?entry={link.pk}",
+        {"label": "Videos", "url": "https://example.com/videos"},
+        headers=HTMX,
+    )
+
+    link.refresh_from_db()
+    assert response.status_code == 204
+    assert (link.label, link.url) == ("Videos", "https://example.com/videos")
+
+
+def test_a_removed_other_link_is_gone(signed_in, client):
+    link = ProfileLinkFactory(profile=_profile(signed_in, is_on=False))
+
+    response = client.post(
+        f"{_other_links_url('remove_entry')}?entry={link.pk}", headers=HTMX
+    )
+
+    assert response.status_code == 204
+    assert not ProfileLink.objects.exists()
+
+
+def test_a_script_address_is_refused_and_stores_nothing(signed_in, client):
+    response = client.post(
+        _other_links_url("add_entry"),
+        {"label": "Portfolio", "url": "javascript:alert(1)"},
+        headers=HTMX,
+    )
+
+    dialog = lxml.html.fromstring(response.content)
+    assert response.status_code == 422
+    assert dialog.xpath(".//input[@aria-invalid='true']/@name") == ["url"]
+    assert not ProfileLink.objects.exists()

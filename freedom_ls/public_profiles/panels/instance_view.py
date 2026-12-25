@@ -8,6 +8,7 @@ from .panels import (
     AboutPanel,
     LinkAndVisibilityPanel,
     LinksPanel,
+    OtherLinksPanel,
     PlacePanel,
     WorkExperiencePanel,
 )
@@ -20,6 +21,7 @@ class PublicProfileStack(PanelStack):
         "place": PlacePanel,
         "work_experience": WorkExperiencePanel,
         "links": LinksPanel,
+        "other_links": OtherLinksPanel,
     }
 
 

@@ -22,6 +22,7 @@ from freedom_ls.public_profiles.factories import CityFactory
 from freedom_ls.public_profiles.models import (
     City,
     ProfileHandle,
+    ProfileLink,
     PublicProfile,
     PublicProfileConsent,
     SitePublicProfileConfig,
@@ -67,6 +68,7 @@ def _row_counts() -> dict[str, int]:
         ProfileHandle,
         PublicProfileConsent,
         WorkExperience,
+        ProfileLink,
         City,
         AuditLogEntry,
     )

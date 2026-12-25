@@ -236,3 +236,24 @@ class WorkExperience(SiteAwareModel, TimestampedModel):
         """The months worked, such as "Mar 2025 to now"."""
         end = date_format(self.ended_on, "M Y") if self.ended_on else "now"
         return f"{date_format(self.started_on, 'M Y')} to {end}"
+
+
+class ProfileLinkQuerySet(models.QuerySet["ProfileLink"]):
+    def in_order(self) -> ProfileLinkQuerySet:
+        """Oldest first, the order they were added."""
+        return self.order_by("created_at", "pk")
+
+
+class ProfileLink(SiteAwareModel, TimestampedModel):
+    """A link on a public profile with a label and address the person makes up."""
+
+    profile = models.ForeignKey(
+        PublicProfile, on_delete=models.CASCADE, related_name="other_links"
+    )
+    label = models.CharField(max_length=50)
+    url = models.URLField(max_length=500)
+
+    objects = SiteAwareManager.from_queryset(ProfileLinkQuerySet)()
+
+    def __str__(self) -> str:
+        return self.label

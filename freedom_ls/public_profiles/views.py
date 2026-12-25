@@ -33,7 +33,10 @@ def _render_profile(
             "display_name": site_config.display_name(profile.site),
             "place": _place_line(profile),
             "work_experience": profile.work_experience.in_order(),
-            "links": filled_links(profile),
+            "links": [
+                *filled_links(profile),
+                *((link.label, link.url) for link in profile.other_links.in_order()),
+            ],
             **preview_context,
         },
     )

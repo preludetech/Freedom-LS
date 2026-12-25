@@ -111,6 +111,16 @@ def _fill_links(page: Page) -> None:
     expect(page.get_by_text("Links saved.")).to_be_visible()
 
 
+def _add_other_link(page: Page) -> None:
+    page.get_by_role("link", name="Add link").click()
+    dialog = page.locator("#app-modal")
+    dialog.get_by_label("Label").fill("Portfolio")
+    dialog.get_by_label("Address").fill("example.com/portfolio")
+    dialog.get_by_role("button", name="Add", exact=True).click()
+    expect(dialog, "the dialog stayed open after the save").to_be_hidden()
+    expect(page.get_by_text("https://example.com/portfolio")).to_be_visible()
+
+
 def _switch_on(page: Page) -> str:
     """Switch the page on and return its link."""
     page.get_by_role("link", name="Switch on").click()
@@ -147,6 +157,7 @@ def test_a_learner_publishes_their_profile_and_takes_it_down(
         _fill_place(page)
         _add_current_job(page)
         _fill_links(page)
+        _add_other_link(page)
         link = _switch_on(page)
 
         assert_canvas_holds_only_boxes(page)
@@ -169,6 +180,11 @@ def test_a_learner_publishes_their_profile_and_takes_it_down(
                 "link", name="LinkedIn"
             )
         ).to_have_attribute("href", "https://linkedin.com/in/ada")
+        expect(
+            visitor.get_by_test_id("public-profile-links").get_by_role(
+                "link", name="Portfolio"
+            )
+        ).to_have_attribute("href", "https://example.com/portfolio")
         _assert_fits_every_viewport(visitor)
 
     with no_console_errors(page):

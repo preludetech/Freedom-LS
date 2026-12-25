@@ -16,13 +16,18 @@ from django.db.models import Model, QuerySet
 from django.urls import reverse
 
 from freedom_ls.public_profiles.countries import country_name
-from freedom_ls.public_profiles.forms import WorkExperienceForm
-from freedom_ls.public_profiles.models import PublicProfile, WorkExperience
+from freedom_ls.public_profiles.forms import ProfileLinkForm, WorkExperienceForm
+from freedom_ls.public_profiles.models import (
+    ProfileLink,
+    PublicProfile,
+    WorkExperience,
+)
 
 from .actions import (
     ABOUT_CHANGED,
     CHANGE_OWN_PUBLIC_PROFILE,
     LINKS_CHANGED,
+    OTHER_LINKS_CHANGED,
     PLACE_CHANGED,
     PUBLICATION_CHANGED,
     WORK_EXPERIENCE_CHANGED,
@@ -142,3 +147,25 @@ class LinksPanel(FormPanel):
 
     def get_actions(self) -> list[PanelAction]:
         return [EditLinksAction(cast(PublicProfile, self.instance))]
+
+
+class OtherLinksPanel(EditableListPanel):
+    title = "Other links"
+    model = PublicProfile
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+    form_class = ProfileLinkForm
+    parent_field = "profile"
+    noun = "link"
+    empty_message = (
+        "No other links yet. Add a portfolio, a video or anything else you want "
+        "to show."
+    )
+    refresh_events = (OTHER_LINKS_CHANGED,)
+
+    def get_entries(self) -> QuerySet[ProfileLink]:
+        profile = cast(PublicProfile, self.instance)
+        return ProfileLink.objects.filter(profile=profile).in_order()
+
+    def get_summary(self, entry: Model) -> EditableListSummary:
+        link = cast(ProfileLink, entry)
+        return EditableListSummary(title=link.label, detail=link.url)

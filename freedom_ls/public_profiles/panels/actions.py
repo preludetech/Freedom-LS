@@ -46,6 +46,7 @@ from freedom_ls.public_profiles.publishing import (
 
 ABOUT_CHANGED = "publicProfileAboutChanged"
 LINKS_CHANGED = "publicProfileLinksChanged"
+OTHER_LINKS_CHANGED = "publicProfileOtherLinksChanged"
 PLACE_CHANGED = "publicProfilePlaceChanged"
 WORK_EXPERIENCE_CHANGED = "publicProfileWorkExperienceChanged"
 PUBLICATION_CHANGED = "publicProfilePublicationChanged"

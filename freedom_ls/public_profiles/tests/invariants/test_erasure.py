@@ -9,6 +9,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.learner_progress.force_delete import force_delete_users
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
+    ProfileLinkFactory,
     PublicProfileConsentFactory,
     PublicProfileFactory,
     WorkExperienceFactory,
@@ -16,6 +17,7 @@ from freedom_ls.public_profiles.factories import (
 from freedom_ls.public_profiles.handles import is_available
 from freedom_ls.public_profiles.models import (
     ProfileHandle,
+    ProfileLink,
     PublicProfile,
     PublicProfileConsent,
     WorkExperience,
@@ -33,6 +35,7 @@ def test_force_delete_removes_the_profile_and_frees_the_handle(mock_site_context
     ProfileHandleFactory(profile=profile, handle="new-name")
     PublicProfileConsentFactory(profile=profile)
     WorkExperienceFactory(profile=profile)
+    ProfileLinkFactory(profile=profile)
 
     force_delete_users(
         [profile.user],
@@ -46,4 +49,5 @@ def test_force_delete_removes_the_profile_and_frees_the_handle(mock_site_context
     assert not ProfileHandle._base_manager.filter(profile_id=profile.pk).exists()
     assert not PublicProfileConsent._base_manager.filter(profile_id=profile.pk).exists()
     assert not WorkExperience._base_manager.filter(profile_id=profile.pk).exists()
+    assert not ProfileLink._base_manager.filter(profile_id=profile.pk).exists()
     assert is_available(PublicProfileFactory(), "old-name")

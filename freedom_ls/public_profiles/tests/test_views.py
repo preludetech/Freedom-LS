@@ -18,6 +18,7 @@ from freedom_ls.public_profiles.countries import country_name
 from freedom_ls.public_profiles.factories import (
     CityFactory,
     ProfileHandleFactory,
+    ProfileLinkFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
     WorkExperienceFactory,
@@ -188,6 +189,32 @@ def test_the_page_lists_only_the_links_that_are_filled_in(mock_site_context, cli
     assert [link.get("href") for link in links] == [
         "https://github.com/ada",
         "https://example.com",
+    ]
+    assert {link.get("rel") for link in links} == {"ugc nofollow noopener"}
+
+
+@pytest.mark.django_db
+def test_the_page_lists_the_other_links_after_the_fixed_ones_oldest_first(
+    mock_site_context, client
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    handle = _public_handle(website_url="https://example.com")
+    ProfileLinkFactory(
+        profile=handle.profile, label="Portfolio", url="https://example.com/p"
+    )
+    ProfileLinkFactory(
+        profile=handle.profile, label="Flight videos", url="https://example.com/v"
+    )
+
+    response = client.get(_url(handle.handle))
+
+    links = _by_testid(
+        html.fromstring(response.content), "public-profile-links"
+    ).findall(".//a")
+    assert [(link.text_content(), link.get("href")) for link in links] == [
+        ("Personal website", "https://example.com"),
+        ("Portfolio", "https://example.com/p"),
+        ("Flight videos", "https://example.com/v"),
     ]
     assert {link.get("rel") for link in links} == {"ugc nofollow noopener"}
 

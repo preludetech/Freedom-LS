@@ -69,10 +69,12 @@ class SocialUrlField(forms.URLField):
     )
     default_validators = [URLValidator(schemes=["http", "https"])]
 
-    def __init__(self, link: SocialLink, *, max_length: int = 500) -> None:
+    def __init__(
+        self, link: SocialLink, *, required: bool = False, max_length: int = 500
+    ) -> None:
         super().__init__(
             label=link.label,
-            required=False,
+            required=required,
             max_length=max_length,
             assume_scheme="https",
         )

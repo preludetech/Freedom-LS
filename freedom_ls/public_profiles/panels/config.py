@@ -17,14 +17,18 @@ from freedom_ls.site_aware_models.models import get_cached_site
 from .actions import CHANGE_OWN_PUBLIC_PROFILE
 from .instance_view import PublicProfileInstanceView
 
-# What a learner may do with their own profile. The work experience list asks
-# for the model's own permission names, about the profile its rows belong to.
+# What a learner may do with their own profile. The work experience and other
+# links lists ask for their model's own permission names, about the profile their
+# rows belong to.
 _OWN_PROFILE_CAPABILITIES = frozenset(
     {
         CHANGE_OWN_PUBLIC_PROFILE,
         "freedom_ls_public_profiles.add_workexperience",
         "freedom_ls_public_profiles.change_workexperience",
         "freedom_ls_public_profiles.delete_workexperience",
+        "freedom_ls_public_profiles.add_profilelink",
+        "freedom_ls_public_profiles.change_profilelink",
+        "freedom_ls_public_profiles.delete_profilelink",
     }
 )
 

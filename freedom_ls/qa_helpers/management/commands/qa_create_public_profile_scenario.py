@@ -34,11 +34,13 @@ from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.factories import (
     CityFactory,
+    ProfileLinkFactory,
     SitePublicProfileConfigFactory,
     WorkExperienceFactory,
 )
 from freedom_ls.public_profiles.models import (
     City,
+    ProfileLink,
     PublicProfile,
     SitePublicProfileConfig,
     WorkExperience,
@@ -126,6 +128,13 @@ PUBLISHED_JOBS: tuple[tuple[str, str, date, date | None, str], ...] = (
 )
 
 
+#: (label, address) of the published page's own links.
+PUBLISHED_OTHER_LINKS: tuple[tuple[str, str], ...] = (
+    ("Portfolio", "https://example.com/portfolio"),
+    ("Flight videos", "https://example.com/videos"),
+)
+
+
 def _ensure_user(email: str, site: Site) -> User:
     """Get or create the user, then set name, flags, password, email and consents."""
     first_name, last_name = PEOPLE_NAMES[email]
@@ -204,6 +213,9 @@ def _ensure_published_page(user: User, site: Site) -> None:
         elif job.description != text:
             job.description = text
             job.save(update_fields=["description", "updated_at"])
+    for label, url in PUBLISHED_OTHER_LINKS:
+        if not ProfileLink.objects.filter(profile=profile, label=label).exists():
+            ProfileLinkFactory(site=site, profile=profile, label=label, url=url)
     consent = consent_text(site_config.display_name(site))
     # Switching on at the old link and then changing it leaves that link held,
     # as it is for a learner who changes theirs.

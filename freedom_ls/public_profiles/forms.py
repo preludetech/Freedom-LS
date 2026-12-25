@@ -17,9 +17,18 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.public_profiles.cities import region_names, search_cities
 from freedom_ls.public_profiles.countries import country_choices
 from freedom_ls.public_profiles.handles import is_available, validate_handle_format
-from freedom_ls.public_profiles.models import City, PublicProfile, WorkExperience
+from freedom_ls.public_profiles.models import (
+    City,
+    ProfileLink,
+    PublicProfile,
+    WorkExperience,
+)
 from freedom_ls.public_profiles.month_year import MonthYearField
-from freedom_ls.public_profiles.social_links import SOCIAL_LINKS, SocialUrlField
+from freedom_ls.public_profiles.social_links import (
+    SOCIAL_LINKS,
+    SocialLink,
+    SocialUrlField,
+)
 
 
 class AboutForm(forms.ModelForm):
@@ -236,6 +245,19 @@ class LinksForm(forms.ModelForm):
         model = PublicProfile
         fields = list(_LINKS_BY_FIELD)
         formfield_callback = _social_url_field
+
+
+# The address of a link the person labels themselves: any host.
+_OTHER_LINK = SocialLink("url", "Address", (), "a web", "example.com")
+
+
+class ProfileLinkForm(forms.ModelForm):
+    url = SocialUrlField(_OTHER_LINK, required=True)
+
+    class Meta:
+        model = ProfileLink
+        fields = ["label", "url"]
+        labels = {"label": "Label"}
 
 
 HANDLE_UNAVAILABLE_MESSAGE = "That link is not available. Try another."
