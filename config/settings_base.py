@@ -138,6 +138,7 @@ INSTALLED_APPS = [
     "freedom_ls.audit_log",
     "freedom_ls.learner_management",
     "freedom_ls.hr_attributes",
+    "freedom_ls.public_profiles",
     "freedom_ls.registration_rules",
     "freedom_ls.learner_progress",
     "freedom_ls.revision",

@@ -127,7 +127,7 @@ order = [
     ["course_recommendations", "learner_progress"],
     ["deadlines", "reports", "revision"],
     ["base_roles", "course_access", "educator_interface"],
-    ["course_applications", "course_interest", "hr_attributes", "messaging_policy"],
+    ["course_applications", "course_interest", "hr_attributes", "messaging_policy", "public_profiles"],
     ["learner_interface", "registration_rules"],
     ["deployment", "dev_tools"],
     "qa_helpers",

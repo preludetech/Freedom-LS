@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Exists, OuterRef, Q
+
+from freedom_ls.accounts.models import display_name_for
+from freedom_ls.site_aware_models.models import (
+    SiteAwareManager,
+    SiteAwareModel,
+    TimestampedModel,
+)
+
+
+class SitePublicProfileConfig(SiteAwareModel, TimestampedModel):
+    """Whether a site has public profiles, and what it calls them. No row means
+    the field defaults."""
+
+    enabled = models.BooleanField(default=False)
+    display_name = models.CharField(max_length=100, default="Public profile")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site"], name="unique_public_profile_config_per_site"
+            ),
+        ]
+        verbose_name = "site public profile config"
+
+    def __str__(self) -> str:
+        return f"{self.site.domain}: {self.display_name}"
+
+
+class PublicProfileQuerySet(models.QuerySet["PublicProfile"]):
+    def public(self) -> PublicProfileQuerySet:
+        """Profiles anyone may open."""
+        # Scoped by the profile's own site, not the request's, so the answer is
+        # the same wherever it is asked.
+        enabled = SitePublicProfileConfig._base_manager.filter(
+            site=OuterRef("site"), enabled=True
+        )
+        has_name = Q(user__first_name__regex=r"\S") | Q(user__last_name__regex=r"\S")
+        return self.filter(has_name, Exists(enabled), is_on=True, user__is_active=True)
+
+
+class PublicProfile(SiteAwareModel, TimestampedModel):
+    """What one user publishes about themselves on one site."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="public_profile",
+    )
+    is_on = models.BooleanField(default=False)
+
+    objects = SiteAwareManager.from_queryset(PublicProfileQuerySet)()
+
+    def __str__(self) -> str:
+        return f"Public profile of user {self.user_id}"
+
+    @property
+    def public_name(self) -> str:
+        """The name the public page shows, empty when the user has none."""
+        # No email is passed, so the name can never fall back to the address.
+        return display_name_for(self.user.first_name, self.user.last_name, "")
+
+
+class ProfileHandle(SiteAwareModel):
+    """The end of a public profile's address. A handle that is no longer current
+    stays reserved for its profile."""
+
+    profile = models.ForeignKey(
+        PublicProfile, on_delete=models.CASCADE, related_name="handles"
+    )
+    #: Stored in lower case.
+    handle = models.CharField(max_length=30)
+    is_current = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site", "handle"], name="unique_profile_handle_per_site"
+            ),
+            models.UniqueConstraint(
+                fields=["profile"],
+                condition=Q(is_current=True),
+                name="unique_current_handle_per_profile",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.handle

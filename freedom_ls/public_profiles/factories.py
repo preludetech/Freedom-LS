@@ -1,0 +1,41 @@
+"""Factories for public_profiles models."""
+
+import factory
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.public_profiles.models import (
+    ProfileHandle,
+    PublicProfile,
+    SitePublicProfileConfig,
+)
+from freedom_ls.site_aware_models.factories import SiteAwareFactory
+
+
+class SitePublicProfileConfigFactory(SiteAwareFactory):
+    class Meta:
+        model = SitePublicProfileConfig
+
+
+class PublicProfileFactory(SiteAwareFactory):
+    """A switched-off profile of a named user on the profile's own site."""
+
+    class Meta:
+        model = PublicProfile
+
+    user = factory.SubFactory(
+        UserFactory,
+        site=factory.SelfAttribute("..site"),
+        first_name=factory.Faker("first_name"),
+        last_name=factory.Faker("last_name"),
+    )
+
+
+class ProfileHandleFactory(SiteAwareFactory):
+    class Meta:
+        model = ProfileHandle
+
+    profile = factory.SubFactory(
+        PublicProfileFactory, site=factory.SelfAttribute("..site")
+    )
+    handle = factory.Sequence(lambda n: f"handle-{n}")
+    is_current = True
