@@ -22,20 +22,25 @@ pytestmark = [
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "course_dir",
-    ["functionality_demo_price_fixed", "functionality_demo_application_gated"],
-)
 def test_the_mixed_grid_article_links_each_demo_course(
-    site, loaded_demo_content, mock_site_context, course_dir
+    site, loaded_demo_content, mock_site_context
 ):
-    course = Course.objects.get(site=site, file_path=f"{course_dir}/course.md")
+    course_paths = [
+        "functionality_demo_price_fixed/course.md",
+        "functionality_demo_application_gated/course.md",
+    ]
+    courses = [Course.objects.get(site=site, file_path=path) for path in course_paths]
     article = Article.objects.get(site=site, slug="getting-started-with-articles")
 
     rendered = article.rendered_content()
 
-    assert course.title in rendered
-    assert (
-        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug})
-        in rendered
-    )
+    missing = [
+        course.file_path
+        for course in courses
+        if course.title not in rendered
+        or reverse(
+            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+        )
+        not in rendered
+    ]
+    assert missing == []

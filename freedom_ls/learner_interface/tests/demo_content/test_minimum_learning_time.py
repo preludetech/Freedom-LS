@@ -104,32 +104,14 @@ def test_demo_course_records_learning_time_and_resolves_each_minimum(
     assert topic_minimum_seconds(_topic("Explicit minimum", site)) == 60
     assert topic_minimum_seconds(_topic("First", site)) is None
     assert part_minimum_seconds(course, _part("Part with a total", site)) == 120
+    # Read's part sets the minimum. Read sets none of its own, so its Next is not
+    # gated; its estimate counts towards the part total, checked when the quiz starts.
+    assert read.minimum_learning_estimated is False
+    assert read.minimum_learning_minutes is None
+    assert topic_minimum_seconds(read) is None
     assert read.estimated_learning_seconds > 0
     assert (
         part_minimum_seconds(course, _part("Part ending in a quiz", site))
         == read.estimated_learning_seconds
     )
     assert quiz_minimum_seconds(Form.objects.get(title="Quiz", site=site)) == 240
-
-
-@pytest.mark.django_db
-def test_read_topic_sets_no_minimum_of_its_own(
-    site: Site,
-    loaded_demo_content: Site,
-    mock_site_context: object,
-) -> None:
-    """Read used to set its own estimated minimum, so it gated its own Next.
-
-    Only its part sets a minimum; Read's estimate feeds that part total, which
-    is checked when the quiz starts.
-    """
-    course = Course.objects.get(title=COURSE_TITLE, site=site)
-    read = _topic("Read", site)
-
-    assert read.minimum_learning_estimated is False
-    assert read.minimum_learning_minutes is None
-    assert topic_minimum_seconds(read) is None
-    assert (
-        part_minimum_seconds(course, _part("Part ending in a quiz", site))
-        == read.estimated_learning_seconds
-    )

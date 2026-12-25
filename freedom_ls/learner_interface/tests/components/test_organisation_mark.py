@@ -38,6 +38,7 @@ def test_profile_logo_wins_over_the_logo(mock_site_context):
 
     assert result.count("<img") == 1
     assert f'src="{organisation.profile_logo.url}"' in result
+    assert 'alt=""' in result
 
 
 @pytest.mark.django_db
@@ -47,6 +48,7 @@ def test_logo_alone_is_drawn(mock_site_context):
     result = _render(organisation)
 
     assert f'src="{organisation.logo.url}"' in result
+    assert 'alt=""' in result
 
 
 @pytest.mark.django_db
@@ -60,6 +62,7 @@ def test_initials_are_hidden_from_assistive_technology_without_a_logo(
     assert "<img" not in result
     assert 'aria-hidden="true"' in result
     assert "AA" in result
+    assert 'data-raised="false"' in result
 
 
 @pytest.mark.django_db
@@ -73,16 +76,7 @@ def test_a_name_with_no_letters_renders_the_unknown_icon(mock_site_context):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field_name", ["logo", "profile_logo"])
-def test_logo_images_are_decorative(mock_site_context, field_name):
-    organisation = OrganisationFactory(**{field_name: _gif("image.gif")})
-
-    assert 'alt=""' in _render(organisation)
-
-
-@pytest.mark.django_db
-def test_only_a_raised_mark_says_it_is_raised(mock_site_context):
+def test_a_raised_mark_says_it_is_raised(mock_site_context):
     organisation = OrganisationFactory(name="Acme Academy")
 
     assert 'data-raised="true"' in _render(organisation, 'raised="true"')
-    assert 'data-raised="false"' in _render(organisation)

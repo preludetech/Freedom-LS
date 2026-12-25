@@ -60,28 +60,36 @@ def test_quiz_result_url_falls_back_to_the_course_when_the_placement_is_gone(
     assert quiz_result_url(sitting) == course_detail_url(course)
 
 
+COURSE_CATEGORY_URL_NAMES = {
+    "course.registered": "learner_interface:course_home",
+    "course.restarted": "learner_interface:course_home",
+    "course.paused": "learner_interface:course_detail",
+    "course.resumed": "learner_interface:course_detail",
+    "deadline.extended": "learner_interface:course_detail",
+    "deadline.revoked": "learner_interface:course_detail",
+    "deadline.approaching": "learner_interface:course_home",
+    "deadline.due_today": "learner_interface:course_home",
+    "deadline.missed": "learner_interface:course_home",
+}
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("category", "url_name"),
-    [
-        ("course.registered", "learner_interface:course_home"),
-        ("course.restarted", "learner_interface:course_home"),
-        ("course.paused", "learner_interface:course_detail"),
-        ("course.resumed", "learner_interface:course_detail"),
-        ("deadline.extended", "learner_interface:course_detail"),
-        ("deadline.revoked", "learner_interface:course_detail"),
-        ("deadline.approaching", "learner_interface:course_home"),
-        ("deadline.due_today", "learner_interface:course_home"),
-        ("deadline.missed", "learner_interface:course_home"),
-    ],
-)
-def test_a_course_notification_links_to_its_categorys_page(
-    mock_site_context, category: str, url_name: str
+def test_each_course_notification_links_to_its_categorys_page(
+    mock_site_context,
 ) -> None:
     course = CourseFactory()
-    notification = NotificationFactory(category=category, target=course, data={})
 
-    assert notification.url == reverse(url_name, kwargs={"course_slug": course.slug})
+    links = {
+        category: NotificationFactory(category=category, target=course, data={}).url
+        for category in COURSE_CATEGORY_URL_NAMES
+    }
+
+    wrong = {
+        category: links[category]
+        for category, url_name in COURSE_CATEGORY_URL_NAMES.items()
+        if links[category] != reverse(url_name, kwargs={"course_slug": course.slug})
+    }
+    assert wrong == {}
 
 
 @pytest.mark.django_db

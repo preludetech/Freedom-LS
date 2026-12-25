@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime
 
 import lxml.html
@@ -54,38 +53,20 @@ def _learner_on_timed_topic(*, spent: int | None, **topic_fields: object):
 
 
 @pytest.mark.django_db
-def test_next_with_a_shortfall_leaves_the_topic_incomplete(mock_site_context) -> None:
-    course, _, row, client = _learner_on_timed_topic(spent=20)
-
-    client.post(_item_url(course, 1), {"mark_complete": ""})
-
-    row.refresh_from_db()
-    assert row.complete_time is None
-
-
-@pytest.mark.django_db
-def test_next_with_a_shortfall_redirects_to_the_same_placement(
+def test_next_with_a_shortfall_returns_to_the_topic_and_leaves_the_next_blocked(
     mock_site_context,
 ) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
+    course, _, row, client = _learner_on_timed_topic(spent=20)
 
     response = client.post(_item_url(course, 1), {"mark_complete": ""})
 
     assert response.status_code == 302
     assert response.url == _item_url(course, 1)
-
-
-@pytest.mark.django_db
-def test_next_with_a_shortfall_leaves_the_next_placement_blocked(
-    mock_site_context,
-) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-    client.post(_item_url(course, 1), {"mark_complete": ""})
-
-    response = client.get(_item_url(course, 2))
-
-    assert response.status_code == 302
-    assert response.url != _item_url(course, 2)
+    row.refresh_from_db()
+    assert row.complete_time is None
+    next_response = client.get(_item_url(course, 2))
+    assert next_response.status_code == 302
+    assert next_response.url != _item_url(course, 2)
 
 
 @pytest.mark.django_db
@@ -124,60 +105,38 @@ def test_a_completed_topic_with_a_null_counter_shows_no_reason_and_next_works(
 
     assert b'data-testid="learning-time-reason"' not in response.content
     assert f'href="{_item_url(course, 2)}"'.encode() in response.content
-
-
-@pytest.mark.django_db
-def test_a_page_with_a_shortfall_has_the_disabled_button_and_its_reason(
-    mock_site_context,
-) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-
-    content = client.get(_item_url(course, 1)).content.decode()
-    tree = lxml.html.fromstring(content)
-    reason = tree.xpath("//*[@id='learning-time-reason']")[0]
-
-    assert 'aria-describedby="learning-time-reason"' in content
-    assert reason.get("data-testid") == "learning-time-reason"
-    assert "sr-only" in reason.get("class").split()
-    assert ">40 seconds</span>" in content
-    assert ">20 seconds</span>" in content
-
-
-@pytest.mark.django_db
-def test_the_footer_shows_the_time_left_beside_the_disabled_next(
-    mock_site_context,
-) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-
-    tree = lxml.html.fromstring(client.get(_item_url(course, 1)).content)
-
-    status = tree.xpath("//*[@data-testid='learning-time-left']")[0]
-    assert "0:40" in status.text_content()
-    assert status.get("aria-hidden") == "true"
-    button = tree.xpath("//button[@id='learning-time-next']")[0]
-    assert status.getparent() is button.getparent().getparent()
-
-
-@pytest.mark.django_db
-def test_a_completed_topic_has_no_time_left_status(mock_site_context) -> None:
-    course, _, row, client = _learner_on_timed_topic(spent=20)
-    TopicProgress.objects.filter(pk=row.pk).update(complete_time=timezone.now())
-
-    response = client.get(_item_url(course, 1))
-
     assert b'data-testid="learning-time-left"' not in response.content
 
 
 @pytest.mark.django_db
-def test_the_disabled_button_is_the_submit_button_of_the_form(
+def test_a_shortfall_page_without_a_presence_rule_disables_next_and_says_what_is_left(
     mock_site_context,
 ) -> None:
     course, _, _, client = _learner_on_timed_topic(spent=20)
 
     content = client.get(_item_url(course, 1)).content.decode()
-    button = content[content.index(' id="learning-time-next"') :].split(">", 1)[0]
 
-    assert "disabled" in button
+    tree = lxml.html.fromstring(content)
+    [button] = tree.xpath("//button[@id='learning-time-next']")
+    assert button.get("disabled") is not None
+    assert button.get("aria-describedby") == "learning-time-reason"
+    [reason] = tree.xpath("//*[@id='learning-time-reason']")
+    assert reason.get("data-testid") == "learning-time-reason"
+    assert "40 seconds" in reason.text_content()
+    assert "20 seconds" in reason.text_content()
+    [time_left] = tree.xpath("//*[@data-testid='learning-time-left']")
+    assert "0:40" in time_left.text_content()
+    assert time_left.get("aria-hidden") == "true"
+    assert time_left.getparent() is button.getparent().getparent()
+    [status] = tree.cssselect('p[role="status"][data-testid="learning-time-status"]')
+    assert (status.text_content(), len(status)) == ("", 0)
+    assert "data-button-label=" in content
+    # The clock runs to record learning time, with no rule to enforce.
+    assert 'data-testid="presence-clock"' in content
+    assert " data-recording" in content
+    assert "data-timeout-seconds" not in content
+    assert 'data-testid="presence-dialog"' not in content
+    assert 'data-learning-cap-seconds="150"' in content
 
 
 @pytest.mark.django_db
@@ -205,20 +164,6 @@ def test_a_re_view_keeps_learning_seconds_updated_behind_the_view(
 
 
 @pytest.mark.django_db
-def test_a_recording_topic_without_a_presence_rule_renders_the_clock_for_recording_only(
-    mock_site_context,
-) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-
-    content = client.get(_item_url(course, 1)).content.decode()
-
-    assert 'data-testid="presence-clock"' in content
-    assert " data-recording" in content
-    assert "data-timeout-seconds" not in content
-    assert 'data-testid="presence-dialog"' not in content
-
-
-@pytest.mark.django_db
 def test_a_ruled_topic_with_a_shortfall_renders_both_sets_of_clock_attributes(
     mock_site_context,
 ) -> None:
@@ -237,17 +182,6 @@ def test_a_ruled_topic_with_a_shortfall_renders_both_sets_of_clock_attributes(
 
 
 @pytest.mark.django_db
-def test_a_shortfall_without_a_rule_caps_the_gap_at_the_credit_cap(
-    mock_site_context,
-) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-
-    content = client.get(_item_url(course, 1)).content.decode()
-
-    assert 'data-learning-cap-seconds="150"' in content
-
-
-@pytest.mark.django_db
 def test_a_non_recording_topic_without_a_rule_renders_no_clock(
     mock_site_context,
 ) -> None:
@@ -261,19 +195,6 @@ def test_a_non_recording_topic_without_a_rule_renders_no_clock(
     content = client.get(_item_url(course, 1)).content.decode()
 
     assert 'data-testid="presence-clock"' not in content
-
-
-@pytest.mark.django_db
-def test_the_status_region_is_present_and_empty_at_load(mock_site_context) -> None:
-    course, _, _, client = _learner_on_timed_topic(spent=20)
-
-    content = client.get(_item_url(course, 1)).content.decode()
-
-    assert re.search(
-        r'<p[^>]*role="status"[^>]*data-testid="learning-time-status"[^>]*></p>',
-        content,
-    )
-    assert "data-button-label=" in content
 
 
 def _learner_on_timed_part(*, spent_on_first: int):

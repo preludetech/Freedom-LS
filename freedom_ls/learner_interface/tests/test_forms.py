@@ -40,11 +40,14 @@ def test_a_whitespace_only_name_is_invalid() -> None:
     assert "typed_name" in form.errors
 
 
-def test_an_unticked_box_is_invalid() -> None:
+def test_an_unticked_box_is_invalid_and_does_not_report_the_declaration_changed() -> (
+    None
+):
     form = _form(agreed="")
 
     assert form.is_valid() is False
     assert "agreed" in form.errors
+    assert form.declaration_changed() is False
 
 
 def test_a_wrong_hash_is_invalid_and_reports_the_declaration_changed() -> None:
@@ -52,13 +55,6 @@ def test_a_wrong_hash_is_invalid_and_reports_the_declaration_changed() -> None:
 
     assert form.is_valid() is False
     assert form.declaration_changed() is True
-
-
-def test_an_unrelated_error_does_not_report_the_declaration_changed() -> None:
-    form = _form(agreed="")
-
-    assert form.is_valid() is False
-    assert form.declaration_changed() is False
 
 
 def test_an_unbound_form_carries_the_current_hash_as_its_initial_value() -> None:

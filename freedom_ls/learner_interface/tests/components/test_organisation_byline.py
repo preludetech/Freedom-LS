@@ -24,25 +24,27 @@ def _render(organisation: object) -> str:
     return Template(processed).render(Context({"organisation": organisation}))
 
 
+def _name_span(html: str) -> str:
+    """The opening tag of the last span, the one holding the name."""
+    return html.split("<span")[-1].split(">", 1)[0]
+
+
 @pytest.mark.django_db
-def test_renders_the_name_beside_the_mark_with_a_title(mock_site_context):
+def test_renders_the_monogram_and_the_titled_name_that_hands_its_click_on(
+    mock_site_context,
+):
     organisation = OrganisationFactory(name="Acme Academy")
 
     result = _render(organisation)
 
     assert "Acme Academy" in result
-    assert 'title="Acme Academy"' in result
     assert 'data-testid="organisation-mark"' in result
-
-
-@pytest.mark.django_db
-def test_renders_the_monogram_when_there_is_no_logo(mock_site_context):
-    organisation = OrganisationFactory(name="Acme Academy")
-
-    result = _render(organisation)
-
+    assert 'data-raised="false"' in result
     assert "<img" not in result
     assert "AA" in result
+    span = _name_span(result)
+    assert 'title="Acme Academy"' in span
+    assert "@click" in span
 
 
 @pytest.mark.django_db
@@ -77,30 +79,14 @@ def _render_overlap(organisation: object) -> str:
 
 
 @pytest.mark.django_db
-def test_only_the_overlap_byline_draws_a_raised_mark(mock_site_context):
+def test_the_overlap_byline_draws_a_raised_mark_and_hands_its_click_on(
+    mock_site_context,
+):
     organisation = OrganisationFactory(name="Acme Academy")
 
-    assert 'data-raised="true"' in _render_overlap(organisation)
-    assert 'data-raised="false"' in _render(organisation)
+    result = _render_overlap(organisation)
 
-
-@pytest.mark.django_db
-def test_overlap_renders_nothing_for_the_default_organisation(mock_site_context):
-    organisation = get_default_organisation(mock_site_context)
-
-    assert _render_overlap(organisation).strip() == ""
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("overlap", ["", "true"])
-def test_the_titled_name_hands_its_click_on(mock_site_context, overlap):
-    organisation = OrganisationFactory(name="Acme Academy")
-    processed = _cotton_compiler.process(
-        f'<c-organisation-byline :organisation="organisation" overlap="{overlap}" />'
-    )
-
-    result = Template(processed).render(Context({"organisation": organisation}))
-    span = result.split("<span")[-1].split(">", 1)[0]
-
+    assert 'data-raised="true"' in result
+    span = _name_span(result)
     assert 'title="Acme Academy"' in span
     assert "@click" in span

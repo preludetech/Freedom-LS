@@ -61,8 +61,11 @@ def _stamp(user: object) -> LastInteraction | None:
 
 
 @pytest.mark.django_db
-def test_a_ping_stamps_the_time_and_the_snapshot(mock_site_context) -> None:
+def test_a_ping_stamps_the_snapshot_and_moves_no_progress_timestamp(
+    mock_site_context,
+) -> None:
     course, placement, user, record, client = _setup(presence_timeout_seconds=150)
+    updated_at = record.updated_at
 
     with time_machine.travel(NOW, tick=False):
         response = client.post(_url(course))
@@ -72,6 +75,8 @@ def test_a_ping_stamps_the_time_and_the_snapshot(mock_site_context) -> None:
     assert stamp is not None
     assert (stamp.last_interaction_at, stamp.collection_item_id) == (NOW, placement.pk)
     assert (stamp.course_progress_id, stamp.timeout_seconds) == (record.pk, 150)
+    record.refresh_from_db()
+    assert record.updated_at == updated_at
 
 
 @pytest.mark.django_db
@@ -103,7 +108,9 @@ def test_a_ping_after_the_write_gap_moves_the_stamp(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_a_ping_for_a_placement_without_a_rule_answers_null(mock_site_context) -> None:
+def test_a_ping_on_a_page_that_records_nothing_answers_null_and_stamps_nothing(
+    mock_site_context,
+) -> None:
     course, _, user, _, client = _setup()
 
     response = client.post(_url(course))
@@ -144,9 +151,10 @@ def test_a_ping_for_a_course_hidden_from_the_learner_is_not_found(
 
 @pytest.mark.django_db
 def test_a_get_ping_is_not_allowed(mock_site_context) -> None:
-    course, *_, client = _setup(presence_timeout_seconds=150)
+    course, _, user, _, client = _setup(presence_timeout_seconds=150)
 
     assert client.get(_url(course)).status_code == 405
+    assert _stamp(user) is None
 
 
 @pytest.mark.django_db
@@ -158,17 +166,6 @@ def test_an_anonymous_ping_redirects_to_login(mock_site_context) -> None:
 
     assert response.status_code == 302
     assert "login" in response["Location"]
-
-
-@pytest.mark.django_db
-def test_a_ping_moves_no_progress_timestamp(mock_site_context) -> None:
-    course, _, _, record, client = _setup(presence_timeout_seconds=150)
-    updated_at = record.updated_at
-
-    client.post(_url(course))
-
-    record.refresh_from_db()
-    assert record.updated_at == updated_at
 
 
 @pytest.mark.django_db
@@ -365,15 +362,6 @@ def test_a_check_when_the_count_reaches_zero_is_not_an_interaction(
     assert check.json()["learning_seconds_left"] == 480
     # An idle learner earns one capped gap, not a second window opened by the check.
     assert row.learning_seconds == 150
-
-
-@pytest.mark.django_db
-def test_a_ping_on_a_non_recording_page_reports_both_null(mock_site_context) -> None:
-    course, *_, client = _setup()
-
-    response = client.post(_url(course))
-
-    assert response.json() == {"seconds_left": None, "learning_seconds_left": None}
 
 
 @pytest.mark.django_db

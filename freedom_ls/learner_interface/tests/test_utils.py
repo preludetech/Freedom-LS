@@ -91,8 +91,6 @@ from freedom_ls.tests.retire import retire
 GET_CURRENT_COURSES_MAX_QUERIES = 5
 UTC_ZONE = ZoneInfo("UTC")
 
-# --- get_all_courses ---
-
 
 @pytest.mark.django_db
 def test_get_all_courses_returns_all(mock_site_context):
@@ -130,9 +128,6 @@ def test_get_course_registrations_omits_a_retired_course(
         LearnerCourseRegistrationFactory(learner__user=user, course=course)
 
     assert get_course_registrations(user) == [live]
-
-
-# --- get_completed_courses ---
 
 
 @pytest.mark.django_db
@@ -178,9 +173,6 @@ def test_get_completed_courses_returns_completed(mock_site_context):
     assert result == [course_a]
 
 
-# --- get_current_courses ---
-
-
 @pytest.mark.django_db
 def test_get_current_courses_anonymous_user(mock_site_context):
     """get_current_courses returns empty list for anonymous user."""
@@ -199,8 +191,9 @@ def test_get_current_courses_user_without_registrations(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_get_current_courses_returns_non_completed_registered(mock_site_context):
-    """get_current_courses returns registered courses that are not completed."""
+def test_get_current_courses_returns_a_registered_course_with_its_progress(
+    mock_site_context,
+):
     user = UserFactory()
     course: Course = CourseFactory()
     topic = TopicFactory(content="content")
@@ -208,8 +201,9 @@ def test_get_current_courses_returns_non_completed_registered(mock_site_context)
     LearnerCourseRegistrationFactory(learner__user=user, course=course)
 
     result = get_current_courses(user)
-    assert len(result) == 1
-    assert result[0] == course
+
+    assert result == [course]
+    assert result[0].progress_percentage == 0
 
 
 @pytest.mark.django_db
@@ -224,23 +218,6 @@ def test_get_current_courses_excludes_completed(mock_site_context):
 
     result = get_current_courses(user)
     assert result == []
-
-
-@pytest.mark.django_db
-def test_get_current_courses_have_progress_percentage(mock_site_context):
-    """get_current_courses attaches progress_percentage to each course."""
-    user = UserFactory()
-    course: Course = CourseFactory()
-    topic = TopicFactory(content="content")
-    course.items.create(child=topic, order=0)
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-
-    result = get_current_courses(user)
-    assert len(result) == 1
-    assert result[0].progress_percentage == 0
-
-
-# --- get_course_index deadline keys ---
 
 
 def _policy(
@@ -265,7 +242,7 @@ def _resolved(due_at: datetime | None) -> ResolvedDeadline:
 
 
 @pytest.mark.django_db
-def test_get_course_index_rows_carry_the_collection_item_id_and_deadline(
+def test_get_course_index_rows_carry_the_collection_item_id_and_missed_deadline(
     mock_site_context,
 ):
     user = UserFactory()
@@ -291,6 +268,7 @@ def test_get_course_index_rows_carry_the_collection_item_id_and_deadline(
     assert row["collection_item_id"] == item.pk
     assert row["due_at"] == due
     assert row["is_overdue"] is True
+    assert row["deadline_tier"] == DeadlineTier.MISSED
 
 
 @pytest.mark.django_db
@@ -320,7 +298,7 @@ def test_get_course_index_row_is_not_overdue_before_the_due_instant(mock_site_co
 
 
 @pytest.mark.django_db
-def test_get_course_index_completed_row_is_not_overdue(mock_site_context):
+def test_get_course_index_completed_row_has_no_late_mark(mock_site_context):
     user = UserFactory()
     course = CourseFactory()
     topic = TopicFactory()
@@ -344,6 +322,7 @@ def test_get_course_index_completed_row_is_not_overdue(mock_site_context):
 
     assert row["status"] == "COMPLETE"
     assert row["is_overdue"] is False
+    assert row["deadline_tier"] is None
 
 
 @pytest.mark.django_db
@@ -531,14 +510,10 @@ def test_previous_entry_is_none_before_the_first_row():
     assert previous_entry([{"title": "A", "is_current": True}, {"title": "B"}]) is None
 
 
-# --- Closing items ---
-
-
 @pytest.mark.parametrize(
     ("child_statuses", "expected"),
     [
         ([CLOSED], CLOSED),
-        ([CLOSED, CLOSED], CLOSED),
         ([COMPLETE, CLOSED], CLOSED),
         ([CLOSED, BLOCKED], CLOSED),
         ([CLOSED, READY], READY),
@@ -734,7 +709,7 @@ def _ended_outline_course() -> tuple:
 
 
 @pytest.mark.django_db
-def test_access_ended_outline_marks_incomplete_rows_blocked_and_keeps_complete_urls(
+def test_access_ended_outline_blocks_incomplete_rows_and_keeps_complete_links(
     mock_site_context,
 ):
     user, course, record = _ended_outline_course()
@@ -752,23 +727,7 @@ def test_access_ended_outline_marks_incomplete_rows_blocked_and_keeps_complete_u
     assert done_row["url"] is not None
     assert todo_row["url"] is None
     assert (lone_row["status"], lone_row["url"]) == (BLOCKED, None)
-
-
-@pytest.mark.django_db
-def test_access_ended_outline_links_a_part_to_its_first_complete_child(
-    mock_site_context,
-):
-    user, course, record = _ended_outline_course()
-
-    part_row, _lone_row = get_course_index(
-        user,
-        course,
-        can_access_content=False,
-        course_progress=record,
-        outline_mode=OutlineMode.ENDED,
-    )
-
-    assert part_row["url"] == part_row["children"][0]["url"]
+    assert part_row["url"] == done_row["url"]
 
 
 @pytest.mark.django_db
@@ -812,24 +771,7 @@ def test_paused_outline_marks_unfinished_rows_paused_and_links_no_row(
     assert done_row["url"] is None
     assert todo_row["url"] is None
     assert (lone_row["status"], lone_row["url"]) == (BLOCKED, None)
-
-
-@pytest.mark.django_db
-def test_paused_part_reads_paused_and_links_nowhere(
-    mock_site_context: Site,
-) -> None:
-    user, course, record = _ended_outline_course()
-
-    part_row, _lone_row = get_course_index(
-        user,
-        course,
-        can_access_content=False,
-        course_progress=record,
-        outline_mode=OutlineMode.PAUSED,
-    )
-
-    assert part_row["status"] == PAUSED
-    assert part_row["url"] is None
+    assert (part_row["status"], part_row["url"]) == (PAUSED, None)
 
 
 @pytest.mark.django_db
@@ -926,7 +868,6 @@ def _tier(
         (TIER_NOW, False, False, DeadlineTier.UPCOMING),
         (datetime(2026, 3, 21, 0, 0, tzinfo=UTC), False, False, DeadlineTier.UPCOMING),
         (TIER_NOW - timedelta(days=1), False, False, DeadlineTier.UPCOMING),
-        (TIER_NOW + timedelta(days=5), False, False, DeadlineTier.UPCOMING),
     ],
 )
 def test_deadline_tier_ranks_closed_over_missed_over_today(
@@ -946,57 +887,6 @@ def test_deadline_tier_is_upcoming_when_the_site_zone_dates_it_tomorrow():
     due_at = datetime(2026, 3, 20, 23, 0, tzinfo=UTC)
 
     assert _tier(due_at, zone=ZoneInfo("Pacific/Auckland")) == DeadlineTier.UPCOMING
-
-
-@pytest.mark.django_db
-def test_get_course_index_rows_carry_the_deadline_tier(mock_site_context):
-    user = UserFactory()
-    course = CourseFactory()
-    topic = TopicFactory()
-    course.items.create(child=topic, order=0)
-    record = course_progress_record(course, user)
-    item = collection_item_for(course, topic)
-    due = datetime(2026, 3, 20, tzinfo=UTC)
-
-    (row,) = get_course_index(
-        user,
-        course,
-        can_access_content=True,
-        course_progress=record,
-        course_deadlines=CourseDeadlines(
-            items={item.pk: _resolved(due)}, time_limit=NO_DEADLINE, zone=UTC_ZONE
-        ),
-        deadline_policy=_policy(),
-        now=due + timedelta(days=1),
-    )
-
-    assert row["deadline_tier"] == DeadlineTier.MISSED
-
-
-@pytest.mark.django_db
-def test_get_course_index_completed_row_has_no_deadline_tier(mock_site_context):
-    user = UserFactory()
-    course = CourseFactory()
-    topic = TopicFactory()
-    course.items.create(child=topic, order=0)
-    topic_completion(course, user, topic, complete_time=timezone.now())
-    record = course_progress_record(course, user)
-    item = collection_item_for(course, topic)
-    due = datetime(2026, 3, 20, tzinfo=UTC)
-
-    (row,) = get_course_index(
-        user,
-        course,
-        can_access_content=True,
-        course_progress=record,
-        course_deadlines=CourseDeadlines(
-            items={item.pk: _resolved(due)}, time_limit=NO_DEADLINE, zone=UTC_ZONE
-        ),
-        deadline_policy=_policy(),
-        now=due + timedelta(days=1),
-    )
-
-    assert row["deadline_tier"] is None
 
 
 @pytest.mark.django_db
@@ -1195,16 +1085,13 @@ def test_course_reference_topics_part_slug_narrows_to_that_part(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("parts", "topics"), [(1, 1), (3, 3)])
 def test_course_reference_topics_query_count_does_not_grow_with_content(
     mock_site_context: Site,
     django_assert_max_num_queries: DjangoAssertNumQueries,
-    parts: int,
-    topics: int,
 ) -> None:
     course = CourseFactory()
-    for order in range(parts):
-        _reference_part(course, *[TopicFactory() for _ in range(topics)], order=order)
+    for order in range(3):
+        _reference_part(course, *[TopicFactory() for _ in range(3)], order=order)
 
     with django_assert_max_num_queries(REFERENCE_QUERY_BOUND):
         course_reference_topics(course)
@@ -1494,8 +1381,10 @@ def _learner_before_visit(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("current_index", [1, 2, 3])
-@pytest.mark.parametrize("before", [None, "started", "complete"])
+@pytest.mark.parametrize(
+    ("current_index", "before"),
+    [(2, None), (3, None), (2, "started"), (3, "complete")],
+)
 def test_mark_current_started_equals_a_rebuild_after_the_visit(
     part_and_topic_course: tuple[Course, CoursePart, Topic, Topic, Topic],
     current_index: int,

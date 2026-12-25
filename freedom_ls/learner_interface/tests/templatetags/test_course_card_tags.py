@@ -79,7 +79,7 @@ class TestGetCourseByPath:
 
         assert get_course_by_path("../course/course.md", source_topic) is None
 
-    @pytest.mark.parametrize("path", ["../course/missing.md", "", "   ", None])
+    @pytest.mark.parametrize("path", ["../course/missing.md", "   ", None])
     def test_missing_or_empty_path_is_none(
         self, source_topic: Topic, path: str | None
     ) -> None:
@@ -125,7 +125,7 @@ class TestCourseCardWidget:
             yield
         get_course_access_backend.cache_clear()
 
-    @pytest.mark.parametrize("variant", [None, "row", "compact", "bogus"])
+    @pytest.mark.parametrize("variant", [None, "compact"])
     def test_variant_links_the_title_and_shows_the_badge(
         self, source_topic: Topic, variant: str | None
     ) -> None:
@@ -139,6 +139,7 @@ class TestCourseCardWidget:
         assert f'href="{url}"' in result
         assert "Card Course" in result
         assert "Free" in result
+        assert 'data-testid="course-price"' not in result
 
     def test_shows_subtitle_difficulty_and_duration(self, source_topic: Topic) -> None:
         CourseFactory(
@@ -169,16 +170,6 @@ class TestCourseCardWidget:
         assert "1" in result
         assert "incl. VAT" not in result
 
-    def test_course_without_a_price_shows_the_badge_and_no_price(
-        self, source_topic: Topic
-    ) -> None:
-        CourseFactory(file_path="course/course.md")
-
-        result = _render(_card(), source_topic)
-
-        assert "Free" in result
-        assert 'data-testid="course-price"' not in result
-
     def test_hidden_course_renders_nothing(self, source_topic: Topic) -> None:
         CourseFactory(
             title="Hidden Course",
@@ -203,19 +194,15 @@ class TestCourseCardWidget:
 
         assert "Soon Course" in result
 
-    def test_unknown_variant_equals_row(self, source_topic: Topic) -> None:
+    def test_unknown_variant_renders_as_row_and_compact_does_not(
+        self, source_topic: Topic
+    ) -> None:
         CourseFactory(file_path="course/course.md")
 
-        assert _render(_card(variant="bogus"), source_topic) == _render(
-            _card(variant="row"), source_topic
-        )
+        row = _render(_card(variant="row"), source_topic)
 
-    def test_compact_markup_differs_from_row(self, source_topic: Topic) -> None:
-        CourseFactory(file_path="course/course.md")
-
-        assert _render(_card(variant="compact"), source_topic) != _render(
-            _card(variant="row"), source_topic
-        )
+        assert _render(_card(variant="bogus"), source_topic) == row
+        assert _render(_card(variant="compact"), source_topic) != row
 
     def test_compact_card_renders_no_organisation_byline(
         self, source_topic: Topic

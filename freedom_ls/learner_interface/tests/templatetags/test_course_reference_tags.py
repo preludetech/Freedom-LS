@@ -53,29 +53,24 @@ def _heading(html: str) -> lxml.html.HtmlElement:
 
 
 @pytest.mark.django_db
-def test_the_heading_links_to_the_reference_listing_when_the_course_has_reference_parts(
+def test_a_page_outside_reference_shows_the_heading_link_and_unlinked_topic_rows(
     mock_site_context: Site,
 ) -> None:
     course = _course_with_reference()
 
     html = TEMPLATE.render(Context({"course": course}))
 
-    assert _heading(html).get("href") == reverse(
+    heading = _heading(html)
+    assert heading.get("href") == reverse(
         "learner_interface:course_reference", kwargs={"course_slug": course.slug}
     )
-
-
-@pytest.mark.django_db
-def test_the_reference_parts_render_as_outline_rows(mock_site_context: Site) -> None:
-    course = _course_with_reference()
-
-    html = TEMPLATE.render(Context({"course": course}))
-
+    assert heading.get("aria-current") is None
     root = lxml.html.fromstring(html)
     [nav] = root.cssselect('nav[aria-label="Reference"]')
     assert len(nav.cssselect('li[x-data="coursePart"]')) == 1
     assert nav.cssselect('svg[data-icon="folder"]')
     assert nav.cssselect(".toc-counter") == []
+    assert _topic_links(html) == []
 
 
 @pytest.mark.django_db
@@ -88,16 +83,13 @@ def test_nothing_renders_for_a_course_without_reference_parts(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("on_reference_page", "expected"), [(True, "page"), (False, None)]
-)
-def test_the_heading_is_current_only_on_the_reference_listing(
-    mock_site_context: Site, on_reference_page: bool, expected: str | None
+def test_the_heading_is_current_on_the_reference_listing(
+    mock_site_context: Site,
 ) -> None:
     course = _course_with_reference()
-    context = Context({"course": course, "on_reference_page": on_reference_page})
+    context = Context({"course": course, "on_reference_page": True})
 
-    assert _heading(TEMPLATE.render(context)).get("aria-current") == expected
+    assert _heading(TEMPLATE.render(context)).get("aria-current") == "page"
 
 
 @pytest.mark.django_db
@@ -137,17 +129,6 @@ def test_topic_rows_link_where_the_page_says_reference_is_linked(
     html = TEMPLATE.render(Context({"course": course, "reference_linked": True}))
 
     assert len(_topic_links(html)) == 1
-
-
-@pytest.mark.django_db
-def test_topic_rows_do_not_link_where_the_page_does_not_say_reference_is_linked(
-    mock_site_context: Site,
-) -> None:
-    course = _course_with_reference()
-
-    html = TEMPLATE.render(Context({"course": course}))
-
-    assert _topic_links(html) == []
 
 
 @pytest.mark.django_db

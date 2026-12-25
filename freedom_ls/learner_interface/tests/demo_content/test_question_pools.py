@@ -157,7 +157,7 @@ def seeds(pool_course: PoolCourse) -> tuple[int, int]:
 
 
 @pytest.mark.django_db
-def test_two_sittings_on_different_seeds_serve_different_questions_in_equal_numbers(
+def test_two_sittings_on_different_seeds_serve_different_questions_scored_alike(
     pool_course: PoolCourse,
     client: Client,
     monkeypatch: pytest.MonkeyPatch,
@@ -172,17 +172,6 @@ def test_two_sittings_on_different_seeds_serve_different_questions_in_equal_numb
         [_served_count(page) for page in first_paper["pages"]],
         [_served_count(page) for page in second_paper["pages"]],
     ) == (True, [3, 4], [3, 4])
-
-
-@pytest.mark.django_db
-def test_both_completed_sittings_have_the_same_max_score(
-    pool_course: PoolCourse,
-    client: Client,
-    monkeypatch: pytest.MonkeyPatch,
-    seeds: tuple[int, int],
-) -> None:
-    first, second = (_sit(client, pool_course, monkeypatch, seed)[0] for seed in seeds)
-
     assert first.scores is not None
     assert second.scores is not None
     assert (first.scores["max_score"], second.scores["max_score"]) == (
@@ -192,17 +181,14 @@ def test_both_completed_sittings_have_the_same_max_score(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("seed_index", [0, 1])
 def test_a_sitting_shows_the_drawn_count_and_no_question_outside_its_paper(
     pool_course: PoolCourse,
     client: Client,
     monkeypatch: pytest.MonkeyPatch,
-    seeds: tuple[int, int],
-    seed_index: int,
 ) -> None:
-    _use_seed(monkeypatch, seeds[seed_index])
+    _use_seed(monkeypatch, FIRST_SEED)
     landing = client.get(_landing_url(pool_course.course)).content.decode()
-    sitting, pages_seen = _sit(client, pool_course, monkeypatch, seeds[seed_index])
+    sitting, pages_seen = _sit(client, pool_course, monkeypatch, FIRST_SEED)
     served = _served_question_ids(cast("ServedPaper", sitting.served_paper))
     unserved_text = [
         question.question

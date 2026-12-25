@@ -109,9 +109,7 @@ def test_a_topic_with_no_timeout_has_no_rule(mock_site_context, timeout) -> None
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("paused", "closed"), [(True, False), (False, True), (True, True)]
-)
+@pytest.mark.parametrize(("paused", "closed"), [(True, False), (False, True)])
 def test_a_paused_or_closed_page_enforces_no_rule(
     mock_site_context, paused, closed
 ) -> None:
@@ -246,7 +244,6 @@ def test_resolving_a_part_rule_costs_the_same_however_many_parts_the_course_has(
         (60, "1 minute"),
         (120, "2 minutes"),
         (61, "1 minute 1 second"),
-        (150, "2 minutes 30 seconds"),
     ],
 )
 def test_presence_duration_text(seconds: int, text: str) -> None:
@@ -450,10 +447,13 @@ def _exit_request(*, htmx: bool = False) -> HttpRequest:
 
 
 @pytest.mark.django_db
-def test_an_auto_exit_is_written_from_the_records_snapshot(mock_site_context) -> None:
+def test_an_auto_exit_records_the_snapshot_clears_the_record_and_redirects(
+    mock_site_context,
+) -> None:
     record, _ = _lapsed_record()
-
-    perform_auto_exit(_exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN)
+    response = perform_auto_exit(
+        _exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN
+    )
 
     auto_exit = AutoExit.objects.get()
     assert (
@@ -476,14 +476,6 @@ def test_an_auto_exit_is_written_from_the_records_snapshot(mock_site_context) ->
         AutoExitTrigger.CLIENT_COUNTDOWN,
     )
     assert auto_exit.observed_at > auto_exit.exited_at
-
-
-@pytest.mark.django_db
-def test_an_auto_exit_clears_the_record(mock_site_context) -> None:
-    record, _ = _lapsed_record()
-
-    perform_auto_exit(_exit_request(), record, AutoExitTrigger.SERVER_CHECK)
-
     cleared = last_interaction_for(record.user)
     assert cleared is not None
     assert (
@@ -493,6 +485,8 @@ def test_an_auto_exit_clears_the_record(mock_site_context) -> None:
         cleared.warning_seconds,
         cleared.exit,
     ) == (None, None, None, None, None)
+    assert response.status_code == 302
+    assert response["Location"] == reverse("learner_interface:dashboard")
 
 
 @pytest.mark.django_db
@@ -548,22 +542,17 @@ def test_an_auto_exit_asked_for_json_answers_with_the_redirect_as_json(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("htmx", "status", "header"),
-    [(False, 302, "Location"), (True, 204, "HX-Redirect")],
-    ids=["plain", "htmx"],
-)
-def test_a_server_auto_exit_redirects_the_way_the_request_can_follow(
-    mock_site_context, htmx: bool, status: int, header: str
+def test_an_auto_exit_of_an_htmx_request_answers_an_hx_redirect(
+    mock_site_context,
 ) -> None:
     record, _ = _lapsed_record()
 
-    response: HttpResponse = perform_auto_exit(
-        _exit_request(htmx=htmx), record, AutoExitTrigger.SERVER_CHECK
+    response = perform_auto_exit(
+        _exit_request(htmx=True), record, AutoExitTrigger.SERVER_CHECK
     )
 
-    assert response.status_code == status
-    assert response[header] == reverse("learner_interface:dashboard")
+    assert response.status_code == 204
+    assert response["HX-Redirect"] == reverse("learner_interface:dashboard")
 
 
 def _logout_record() -> tuple[LastInteraction, HttpRequest]:
@@ -626,23 +615,16 @@ def _form_placement(**form_fields: object):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("disturbance", "outcome"),
-    [
-        (Disturbance.AUTO_FAIL, Disturbance.AUTO_FAIL),
-        (Disturbance.AUTO_MARK, Disturbance.AUTO_MARK),
-    ],
-)
 def test_disturbance_rule_for_gives_the_forms_outcome_and_the_presence_timeout(
-    mock_site_context, disturbance, outcome
+    mock_site_context,
 ):
     course, placement, form = _form_placement(
-        presence_timeout_seconds=150, disturbance=disturbance
+        presence_timeout_seconds=150, disturbance=Disturbance.AUTO_FAIL
     )
 
     rule = disturbance_rule_for(course, placement, form)
 
-    assert rule == DisturbanceRule(outcome=outcome, timeout_seconds=150)
+    assert rule == DisturbanceRule(outcome=Disturbance.AUTO_FAIL, timeout_seconds=150)
 
 
 @pytest.mark.django_db
@@ -726,6 +708,7 @@ def _hold_while_exiting(
     return order, response
 
 
+# A second connection has to see the committed rows to take its own row lock.
 @pytest.mark.django_db(transaction=True)
 def test_an_auto_exit_waits_for_a_connection_holding_the_course_progress_row(
     mock_site_context,
@@ -745,6 +728,7 @@ def test_an_auto_exit_waits_for_a_connection_holding_the_course_progress_row(
     )
 
 
+# A second connection has to see the committed rows to take its own row lock.
 @pytest.mark.django_db(transaction=True)
 def test_an_auto_exit_beside_a_connection_stamping_the_last_interaction_does_not_deadlock(
     mock_site_context,

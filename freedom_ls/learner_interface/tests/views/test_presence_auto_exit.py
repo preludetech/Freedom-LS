@@ -76,7 +76,7 @@ def _stamp(user, record, placement, *, at: datetime) -> LastInteraction:
 
 
 @pytest.mark.django_db
-def test_an_exit_on_time_writes_one_row_and_answers_the_redirect(
+def test_an_exit_on_time_writes_one_row_and_leaves_a_persistent_toast_linking_back(
     mock_site_context,
 ) -> None:
     course, placement, user, record, client = _setup()
@@ -91,6 +91,12 @@ def test_an_exit_on_time_writes_one_row_and_answers_the_redirect(
         "client_countdown",
         placement.pk,
     )
+    [toast] = _toasts(_dashboard(client))
+    assert toast.get("data-persistent") is not None
+    assert toast.cssselect("a")[0].get("href") == reverse(
+        "learner_interface:course_home", kwargs={"course_slug": course.slug}
+    )
+    assert not toast.cssselect('[data-testid="exit-ended-attempt"]')
 
 
 @pytest.mark.django_db
@@ -181,9 +187,10 @@ def test_a_call_after_the_exit_was_recorded_writes_no_second_row(
 
 @pytest.mark.django_db
 def test_a_get_exit_call_is_not_allowed(mock_site_context) -> None:
-    course, *_, client = _setup()
+    course, _, user, _, client = _setup()
 
     assert client.get(_url(course)).status_code == 405
+    assert not LastInteraction._base_manager.filter(user=user).exists()
 
 
 @pytest.mark.django_db
@@ -198,26 +205,10 @@ def test_an_exit_call_for_a_course_hidden_from_the_learner_is_not_found(
     assert client.post(_url(course)).status_code == 404
 
 
-@pytest.mark.django_db
-def test_the_dashboard_after_an_exit_shows_a_callout_linking_back_not_a_toast(
-    mock_site_context,
-) -> None:
-    course, placement, user, record, client = _setup()
-    _stamp(user, record, placement, at=NOW)
-    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
-        client.post(_url(course))
-
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
-
-    toast = _toasts(page)
-    assert len(toast) == 1
-    assert toast[0].get("data-persistent") is not None
-    assert toast[0].cssselect("a")[0].get("href") == reverse(
-        "learner_interface:course_home", kwargs={"course_slug": course.slug}
-    )
-    assert page.cssselect('[data-testid="auto-exit-callout"]') == []
+def _dashboard(client: Client) -> lxml.html.HtmlElement:
+    response = client.get(reverse("learner_interface:dashboard"))
+    page: lxml.html.HtmlElement = lxml.html.fromstring(response.content)
+    return page
 
 
 def _toasts(page: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
@@ -245,10 +236,10 @@ def _logout_stamp(user, record, placement) -> None:
 
 
 @pytest.mark.django_db
-def test_a_logout_exit_answers_the_login_target_and_signs_the_learner_out(
+def test_a_logout_exit_signs_the_learner_out_and_the_login_page_shows_why(
     mock_site_context,
 ) -> None:
-    course, placement, user, record, client = _setup()
+    course, placement, user, record, client = _setup(title="Safety rules")
     _logout_stamp(user, record, placement)
 
     with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
@@ -256,24 +247,10 @@ def test_a_logout_exit_answers_the_login_target_and_signs_the_learner_out(
 
     assert response.json() == {"redirect": _login_target(course)}
     assert "_auth_user_id" not in client.session
-
-
-@pytest.mark.django_db
-def test_the_login_page_after_a_logout_exit_shows_a_persistent_toast(
-    mock_site_context,
-) -> None:
-    course, placement, user, record, client = _setup(title="Safety rules")
-    _logout_stamp(user, record, placement)
-    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
-        client.post(_url(course))
-
     page = lxml.html.fromstring(client.get(_login_target(course)).content)
-
-    toast = _toasts(page)
-    assert len(toast) == 1
-    assert "Safety rules" in toast[0].text_content()
-    assert toast[0].get("data-persistent") is not None
-    assert page.cssselect('[data-testid="auto-exit-callout"]') == []
+    [toast] = _toasts(page)
+    assert "Safety rules" in toast.text_content()
+    assert toast.get("data-persistent") is not None
 
 
 def _quiz_setup(
@@ -313,18 +290,42 @@ def _quiz_setup(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("via_server_check", [False, True], ids=["client", "server"])
-def test_an_exit_from_a_ruled_quiz_completes_the_sitting_at_the_lapse(
-    mock_site_context, via_server_check: bool
+def test_an_exit_from_a_ruled_quiz_ends_the_sitting_at_the_lapse_and_says_so(
+    mock_site_context,
 ) -> None:
-    course, client, sitting = _quiz_setup()
+    """The toast's ended sentence used to run on after the go back link with no full
+    stop; the link now comes last as the call to action."""
+    course, client, sitting = _quiz_setup(title="Safety quiz")
     lapse = NOW + timedelta(seconds=150)
 
     with time_machine.travel(lapse + timedelta(seconds=30), tick=False):
-        if via_server_check:
-            client.get(reverse("learner_interface:dashboard"))
-        else:
-            client.post(_url(course))
+        client.post(_url(course))
+
+    sitting.refresh_from_db()
+    assert (
+        sitting.completion_reason,
+        sitting.disturbance_kind,
+        sitting.disturbed_at,
+    ) == (CompletionReason.DISTURBED_FAIL, DisturbanceKind.AUTO_EXIT, lapse)
+    toast = _toasts(_dashboard(client))[0]
+    home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+    ended, link = toast.cssselect(
+        f'[data-testid="exit-ended-attempt"], a[href="{home}"]'
+    )
+    assert ended.get("data-testid") == "exit-ended-attempt"
+    assert link.get("href") == home
+    assert "Safety quiz" in ended.text_content()
+
+
+@pytest.mark.django_db
+def test_a_server_check_exit_from_a_ruled_quiz_completes_the_sitting_at_the_lapse(
+    mock_site_context,
+) -> None:
+    _, client, sitting = _quiz_setup()
+    lapse = NOW + timedelta(seconds=150)
+
+    with time_machine.travel(lapse + timedelta(seconds=30), tick=False):
+        client.get(reverse("learner_interface:dashboard"))
 
     sitting.refresh_from_db()
     assert (
@@ -348,43 +349,6 @@ def test_a_logout_exit_from_a_ruled_quiz_records_auto_exit_not_logout(
 
 
 @pytest.mark.django_db
-def test_the_toast_after_an_exit_from_a_ruled_quiz_says_the_attempt_ended(
-    mock_site_context,
-) -> None:
-    course, client, _ = _quiz_setup(title="Safety quiz")
-    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
-        client.post(_url(course))
-
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
-
-    callout = _toasts(page)[0]
-    [ended] = callout.cssselect('[data-testid="exit-ended-attempt"]')
-    assert "Safety quiz" in ended.text_content()
-
-
-@pytest.mark.django_db
-def test_the_toast_puts_the_ended_sentence_before_the_go_back_link(
-    mock_site_context,
-) -> None:
-    """The ended sentence used to run on after the link with no full stop; the link
-    now comes last as the call to action."""
-    course, client, _ = _quiz_setup(title="Safety quiz")
-    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
-        client.post(_url(course))
-
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
-
-    callout = _toasts(page)[0]
-    markup = lxml.html.tostring(callout, encoding="unicode")
-    home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
-    assert markup.index("exit-ended-attempt") < markup.index(f'href="{home}"')
-
-
-@pytest.mark.django_db
 def test_the_toast_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
     mock_site_context,
 ) -> None:
@@ -392,9 +356,7 @@ def test_the_toast_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
     with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
         client.post(_url(course))
 
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
+    page = _dashboard(client)
 
     callout = _toasts(page)[0]
     sitting.refresh_from_db()
@@ -402,21 +364,6 @@ def test_the_toast_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
         callout.cssselect('[data-testid="exit-ended-attempt"]'),
         sitting.completed_time,
     ) == ([], None)
-
-
-@pytest.mark.django_db
-def test_an_exit_from_a_topic_leaves_the_toast_as_it_was(mock_site_context) -> None:
-    course, placement, user, record, client = _setup()
-    _stamp(user, record, placement, at=NOW)
-    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
-        client.post(_url(course))
-
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
-
-    callout = _toasts(page)[0]
-    assert not callout.cssselect('[data-testid="exit-ended-attempt"]')
 
 
 @pytest.mark.django_db
@@ -429,9 +376,7 @@ def test_an_exit_from_a_ruled_quiz_with_no_open_sitting_still_records_the_exit(
     with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
         client.post(_url(course))
 
-    page = lxml.html.fromstring(
-        client.get(reverse("learner_interface:dashboard")).content
-    )
+    page = _dashboard(client)
     callout = _toasts(page)[0]
     assert (
         AutoExit.objects.count(),
