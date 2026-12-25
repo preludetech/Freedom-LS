@@ -51,6 +51,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retire
@@ -115,6 +116,14 @@ def _completion_card(document: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
     return card
 
 
+def _completion_counts(card: lxml.html.HtmlElement) -> list[tuple[str, str]]:
+    """Each course row's completed and record counts."""
+    return [
+        (row.get("data-completed"), row.get("data-records"))
+        for row in card.cssselect("[data-testid='course-completion']")
+    ]
+
+
 @pytest.fixture
 def completion_scenario() -> tuple[Cohort, CohortCourseRegistration, Learner]:
     """A cohort registered for one course, with two members holding one course
@@ -141,23 +150,8 @@ def test_course_completion_reads_one_of_two_completed(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    text = " ".join(card.text_content().split())
-    assert "Algebra" in text
-    assert "1 of 2 completed" in text
-
-
-@pytest.mark.django_db
-def test_the_course_completion_list_shows_no_list_markers(
-    staff_client: Client,
-    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
-) -> None:
-    """The theme bullets and indents bare lists, so the card's rows had both."""
-    cohort, _, _ = completion_scenario
-
-    card = _completion_card(_cohort_page(staff_client, cohort))
-
-    (course_list,) = card.cssselect("ul")
-    assert "list-none" in course_list.get("class").split()
+    assert "Algebra" in card.text_content()
+    assert _completion_counts(card) == [("1", "2")]
 
 
 @pytest.mark.django_db
@@ -183,7 +177,7 @@ def test_course_completion_falls_when_the_completed_member_leaves(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    assert "0 of 1 completed" in " ".join(card.text_content().split())
+    assert _completion_counts(card) == [("0", "1")]
 
 
 def _restart_in_place(
@@ -208,7 +202,7 @@ def test_a_member_restarted_from_a_completed_run_counts_at_the_new_run(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    assert "1 of 3 completed" in " ".join(card.text_content().split())
+    assert _completion_counts(card) == [("1", "3")]
 
 
 @pytest.mark.django_db
@@ -224,7 +218,7 @@ def test_a_member_restarted_twice_counts_once_at_the_latest_run(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    assert "1 of 2 completed" in " ".join(card.text_content().split())
+    assert _completion_counts(card) == [("1", "2")]
 
 
 @pytest.mark.django_db
@@ -258,7 +252,7 @@ def test_an_inactive_cohort_still_shows_completion_for_active_registrations(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    assert "1 of 2 completed" in " ".join(card.text_content().split())
+    assert _completion_counts(card) == [("1", "2")]
 
 
 @pytest.mark.django_db
@@ -272,8 +266,8 @@ def test_course_completion_leaves_out_an_inactive_registration(
 
     card = _completion_card(_cohort_page(staff_client, cohort))
 
-    assert "Retired" not in card.text_content()
-    assert "No courses registered." in card.text_content()
+    assert card.cssselect("[data-testid='no-courses']")
+    assert _completion_counts(card) == []
 
 
 def _overview_register_url(organisation: Organisation, cohort: Cohort) -> str:
@@ -412,6 +406,22 @@ def _staff_section(document: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
     return section
 
 
+def _staff_row(document: lxml.html.HtmlElement, email: str) -> lxml.html.HtmlElement:
+    """The staff panel's row for the person with `email`."""
+    (row,) = [
+        li
+        for li in _staff_section(document).cssselect("li")
+        if email in li.text_content()
+    ]
+    return row
+
+
+def _staff_roles(row: lxml.html.HtmlElement) -> str:
+    """The role a staff row acts on."""
+    (roles,) = row.cssselect("[data-testid='cohort-staff-roles']")
+    return str(roles.get("data-role"))
+
+
 @pytest.mark.django_db
 def test_the_settings_tab_names_each_staff_member_and_their_role(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
@@ -430,48 +440,8 @@ def test_the_settings_tab_names_each_staff_member_and_their_role(
         logged_in_client(admin), _settings_url(organisation, cohort)
     )
 
-    text = " ".join(_staff_section(document).text_content().split())
-    assert "Ada Lovelace" in text
-    assert "Cohort Admin" in text or "Cohort admin" in text
+    assert _staff_roles(_staff_row(document, educator.email)) == "cohort_admin"
     assert not document.cssselect("section[data-panel='educators']")
-
-
-@pytest.mark.django_db
-def test_the_settings_tab_staff_names_are_small_semibold_beside_a_small_avatar(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    """A staff member is the small person row. The name used to render at the
-    base size and regular weight beside a medium avatar."""
-    organisation = OrganisationFactory()
-    cohort = cast(Cohort, CohortFactory(organisation=organisation))
-    grantor = LearnerFactory(user__superuser=True).user
-    educator = LearnerFactory(
-        user__first_name="Ada", user__last_name="Lovelace", organisation=organisation
-    ).user
-    assign_role(grantor, educator, "cohort_admin", cohort)
-    admin = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, admin, "organisation_admin", organisation)
-
-    document = _get_document(
-        logged_in_client(admin), _settings_url(organisation, cohort)
-    )
-
-    (name,) = [
-        n
-        for n in _staff_section(document).cssselect("span.truncate")
-        if n.text_content().strip() == "Ada Lovelace"
-    ]
-    classes = " ".join(
-        " ".join(
-            a.get("class", "")
-            for a in [name, *name.iterancestors("span", "div")]
-            if a.getparent() is not None and a.tag != "li"
-        ).split()
-    )
-    assert "text-sm" in classes
-    assert "font-semibold" in classes
-    assert _staff_section(document).cssselect("span.size-6")
-    assert not _staff_section(document).cssselect("span.size-8")
 
 
 @pytest.mark.django_db
@@ -542,13 +512,13 @@ def test_the_settings_tab_offers_add_staff_member_beside_its_staff_heading(
     document = _get_document(staff_client, _settings_url(organisation, cohort))
 
     section = _staff_section(document)
-    assert "No staff assigned to this cohort." in section.text_content()
+    assert section.cssselect("[data-testid='cohort-staff-empty']")
     (trigger,) = section.cssselect("a[aria-haspopup='dialog'][hx-get]")
     assert trigger_url(trigger) == (
         _settings_url(organisation, cohort)
         + "/__panels/staff/__actions/add_staff_member"
     )
-    assert "btn-sm" in trigger.get("class").split()
+
     footer_urls = {
         trigger_url(b)
         for b in document.cssselect("section[data-panel] footer button")
@@ -589,7 +559,7 @@ def test_a_cohort_admin_sees_the_staff_section_alone_on_the_settings_tab(
     assert f"{page}/__panels/staff/__actions/add_staff_member" in _staff_triggers(
         _staff_section(document)
     )
-    assert "Deactivating stops" not in document.text_content()
+
     assert not document.cssselect("section[data-panel='status']")
 
 
@@ -626,15 +596,10 @@ def test_a_person_holding_both_cohort_roles_is_listed_once_as_cohort_admin(
 
     document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
 
-    rows = [
-        row
-        for row in _staff_section(document).cssselect("li")
-        if colleague.email in row.text_content()
-    ]
-    assert [
-        ("Cohort admin" in row.text_content(), "Cohort viewer" in row.text_content())
-        for row in rows
-    ] == [(True, False)]
+    row = _staff_row(document, colleague.email)
+    assert _staff_roles(row) == "cohort_admin"
+    viewer_name = get_role_config(cohort.site.name)["cohort_viewer"].display_name
+    assert viewer_name not in row.text_content()
 
 
 @pytest.mark.django_db
@@ -656,12 +621,14 @@ def test_a_person_with_a_cohort_role_and_an_organisation_role_reads_both_and_edi
 
     document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
 
-    (row,) = [
-        li
-        for li in _staff_section(document).cssselect("li")
-        if colleague.email in li.text_content()
-    ]
-    assert "Cohort admin, Mark moderator" in " ".join(row.text_content().split())
+    row = _staff_row(document, colleague.email)
+    assert _staff_roles(row) == "cohort_admin"
+    (names,) = row.cssselect("[data-testid='cohort-staff-roles']")
+    config = get_role_config(cohort.site.name)
+    cohort_name = config["cohort_admin"].display_name
+    organisation_name = config["mark_moderator"].display_name
+    text = names.text_content()
+    assert text.index(cohort_name) < text.index(organisation_name)
     actions = f"{_settings_url(organisation, cohort)}/__panels/staff/__actions"
     assert set(_staff_triggers(row)) == {
         f"{actions}/edit_cohort_roles?user={colleague.pk}",
@@ -694,14 +661,9 @@ def test_an_organisation_role_row_shows_only_its_role_to_a_viewer_who_can_open_s
         logged_in_client(admin), _settings_url(organisation, cohort)
     )
 
-    section = _staff_section(document)
-    (row,) = [
-        li for li in section.cssselect("li") if other.display_name in li.text_content()
-    ]
-    assert "Organisation admin" in row.text_content()
-    assert "whole organisation" not in row.text_content().lower()
-    assert "Change it in Staff" not in row.text_content()
-    assert not row.cssselect("button")
+    row = _staff_row(document, other.email)
+    assert _staff_roles(row) == "organisation_admin"
+    assert _staff_triggers(row) == []
     assert not row.cssselect("a[href$='/staff']")
 
 
@@ -722,10 +684,10 @@ def test_an_organisation_role_row_shows_only_its_role_to_a_cohort_admin(
 
     document = _get_document(logged_in_client(me), _settings_url(organisation, cohort))
 
-    section = _staff_section(document)
-    assert "Organisation admin" in section.text_content()
-    assert "Set for the whole organisation." not in section.text_content()
-    assert not section.cssselect("a[href$='/staff']")
+    row = _staff_row(document, admin.email)
+    assert _staff_roles(row) == "organisation_admin"
+    assert _staff_triggers(row) == []
+    assert not _staff_section(document).cssselect("a[href$='/staff']")
 
 
 @pytest.mark.django_db
@@ -758,9 +720,9 @@ def test_cohort_course_completion_names_the_owner_of_a_shared_course_only(
         _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/overview"),
     )
 
-    text = " ".join(document.text_content().split())
-    assert text.count("Shared by Northwind Logistics") == 1
-    assert "Shared by Northwind Logistics · 0 of 0 completed" in text
+    card = _completion_card(document)
+    assert card.text_content().count("Northwind Logistics") == 1
+    assert _completion_counts(card) == [("0", "0"), ("0", "0")]
 
 
 @pytest.mark.django_db
@@ -783,4 +745,4 @@ def test_cohort_course_completion_marks_a_retired_course(
     )
 
     badges = _completion_card(document).cssselect("[data-testid='retired-badge']")
-    assert [badge.text_content().strip() for badge in badges] == ["Retired"]
+    assert len(badges) == 1

@@ -17,6 +17,7 @@ from panel_framework.bulk_runs import run_bulk_action
 from panel_framework.models import BulkActionRun, RunStatus
 from pytest_django.fixtures import SettingsWrapper
 
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.test import Client
 from django.utils import timezone
 
@@ -54,17 +55,20 @@ from freedom_ls.educator_interface.events import COHORT_CHANGED, REGISTRATION_CH
 from freedom_ls.educator_interface.panels.cohort import deadline_actions
 from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
     BACKGROUND_LINE,
+    NO_CURRENT_LEARNERS_MESSAGE,
 )
 from freedom_ls.educator_interface.panels.learner.bulk_actions import (
     ExtendDeadlineBulkAction,
 )
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     INHERITED_PLACES,
+    TIME_LIMIT_LABEL,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     _cohort_url,
     _grant,
     _list_items,
+    assert_refusal_dialog,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -224,11 +228,7 @@ def test_the_dialog_lists_each_dated_item_and_the_time_limit_with_its_default(
     rows = dialog.cssselect("[data-testid=cohort-deadline-row]")
     assert [
         row.cssselect("[data-testid=deadline-item]")[0].text_content() for row in rows
-    ] == [
-        "Lift",
-        "Shift",
-        "Time limit",
-    ]
+    ] == ["Lift", "Shift", TIME_LIMIT_LABEL]
     inherited = [
         row.cssselect("[data-testid=deadline-default]")[0].text_content()
         for row in rows
@@ -315,6 +315,9 @@ def test_a_failure_on_the_second_row_saves_none_of_the_rows(
 
     assert response.status_code == 422
     assert len(calls) == 2
+    assert response.context["rows"][1].form.has_error(
+        NON_FIELD_ERRORS, code=DeadlineActionCode.INVALID_OVERRIDE
+    )
     assert response.content.decode().count("That deadline cannot be set.") == 1
     assert not CohortDeadlineOverride.objects.exists()
     assert not _override_entries()
@@ -517,8 +520,10 @@ def test_a_learner_whose_run_was_closed_by_a_restart_is_not_counted(
 
     response = other.open(client)
 
-    assert response.status_code == 422
-    assert "Nothing to change" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        NO_CURRENT_LEARNERS_MESSAGE.format(course=registration.course.title),
+    )
 
 
 def test_with_no_current_learners_the_dialog_refuses_and_a_submit_saves_nothing(
@@ -534,12 +539,9 @@ def test_with_no_current_learners_the_dialog_refuses_and_a_submit_saves_nothing(
     )
 
     for response in (opened, posted):
-        assert response.status_code == 422
-        text = response.content.decode()
-        assert "Nothing to change" in text
-        assert (
-            f"No learners are registered through this cohort for "
-            f"{cohort_course.course.title} yet." in text
+        assert_refusal_dialog(
+            response,
+            NO_CURRENT_LEARNERS_MESSAGE.format(course=cohort_course.course.title),
         )
     assert not CohortDeadlineOverride.objects.exists()
 
@@ -571,15 +573,15 @@ def test_the_courses_tab_reads_course_default_or_how_many_the_cohort_sets(
     )
 
     cells = {
-        title: row.cssselect("[data-testid=cohort-deadlines]")[0].text_content()
+        title: row.cssselect("[data-testid=cohort-deadlines]")[0].get("data-overrides")
         for row in document.cssselect("tbody tr")
         if row.cssselect("[data-testid=cohort-deadlines]")
         for title in (plain.course.title, other.course.title)
         if title in row.text_content()
     }
     assert cells == {
-        plain.course.title: "2 set for this cohort",
-        other.course.title: "Course default",
+        plain.course.title: "2",
+        other.course.title: "0",
     }
 
 
@@ -643,21 +645,16 @@ def test_the_courses_tab_has_no_deadlines_column_without_view_deadlines(
     """A viewer without view_deadlines used to get a Deadlines header over
     empty cells."""
     cohort_course = _cohort_course()
-    client = _client(logged_in_client, "mark_moderator", cohort_course.cohort)
-
-    document = lxml.html.fromstring(
-        client.get(
-            _cohort_url(
-                cohort_course.cohort.organisation,
-                cohort_course.cohort,
-                "/__tabs/courses",
-            )
-        ).content.decode()
+    url = _cohort_url(
+        cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
     )
 
-    headers = [" ".join(th.text_content().split()) for th in document.cssselect("th")]
-    assert "Course" in headers
-    assert "Deadlines" not in headers
+    def column_count(role: str) -> int:
+        client = _client(logged_in_client, role, cohort_course.cohort)
+        document = lxml.html.fromstring(client.get(url).content.decode())
+        return len(document.cssselect("thead th"))
+
+    assert column_count("mark_moderator") == column_count("organisation_admin") - 1
 
 
 def test_a_cohort_admin_of_another_cohort_gets_404_on_edit_deadlines(
@@ -750,12 +747,6 @@ def _confirm_extend(
     return _extend_post(cohort_course, client, confirmed="1", **EXTEND_FIELDS)
 
 
-def _text(response: _MonkeyPatchedWSGIResponse) -> str:
-    return " ".join(
-        lxml.html.fromstring(response.content.decode()).text_content().split()
-    )
-
-
 def _extended_learner_ids() -> set[object]:
     return set(
         DeadlineExtension.objects.values_list("course_progress__learner_id", flat=True)
@@ -797,15 +788,12 @@ def test_extend_for_cohort_previews_who_changes_before_it_runs(
     response = _extend_post(cohort_course, client, **EXTEND_FIELDS)
 
     assert response.status_code == 200
-    text = _text(response)
-    assert (
-        f"Extend {cohort_course.course.title} deadlines by 2 days for 2 learners?"
-        in text
-    )
-    assert len(lxml.html.fromstring(response.content.decode()).cssselect("ul")) == 1
-    items = _list_items(response)
-    assert items[0].startswith("1 ")
-    assert any("2 days" in item for item in items[1:])
+    wording = response.context["wording"]
+    assert cohort_course.course.title in wording.sentence
+    assert "2 days" in wording.sentence
+    assert "2 learners" in wording.sentence
+    # The one learner who has finished the course is skipped.
+    assert [line.split()[:2] for line in wording.skip_lines] == [["1", "is"]]
     assert not DeadlineExtension.objects.exists()
 
 
@@ -837,7 +825,7 @@ def test_an_invalid_extend_for_cohort_re_renders_the_form_with_its_error(
     )
 
     assert response.status_code == 422
-    assert "Give between 1 and" in response.content.decode()
+    assert response.context["form"].has_error("days", code="min_value")
     assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
 
 
@@ -856,7 +844,7 @@ def test_extend_for_cohort_extends_every_active_learner_registered_through_it(
         response = _confirm_extend(cohort_course, client)
 
     assert response.status_code == 200
-    assert "2 learners changed." in _text(response)
+    assert response.context["result"].changed == 2
     trigger = json.loads(response["HX-Trigger"])
     assert trigger[COHORT_CHANGED] == {"ids": [str(cohort_course.cohort.pk)]}
     assert trigger[REGISTRATION_CHANGED] == {
@@ -920,7 +908,7 @@ def test_a_background_extend_for_cohort_is_polled_by_its_requester_only(
 
     polled = client.get(status_url, HTTP_HX_REQUEST="true")
     assert polled.status_code == 200
-    assert "2 learners changed." in _text(polled)
+    assert polled.context["result"].changed == 2
     assert DeadlineExtension.objects.count() == 2
     other = _admin(cohort_course, logged_in_client)
     assert other.get(status_url, HTTP_HX_REQUEST="true").status_code == 404
@@ -936,12 +924,9 @@ def test_extend_for_cohort_with_no_current_learners_refuses(
     confirmed = _confirm_extend(cohort_course, client)
 
     for response in (opened, confirmed):
-        assert response.status_code == 422
-        text = _text(response)
-        assert "Nothing to change" in text
-        assert (
-            "No learners are registered through this cohort for "
-            f"{cohort_course.course.title} yet." in text
+        assert_refusal_dialog(
+            response,
+            NO_CURRENT_LEARNERS_MESSAGE.format(course=cohort_course.course.title),
         )
     assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
 

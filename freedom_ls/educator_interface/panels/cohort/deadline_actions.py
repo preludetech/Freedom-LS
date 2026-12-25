@@ -23,6 +23,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpResponse
@@ -73,6 +74,7 @@ from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 __all__ = [
     "COHORT_COURSES_TABLE_KEY",
+    "NO_CURRENT_LEARNERS_MESSAGE",
     "EditCohortDeadlines",
     "ExtendDeadlinesForCohort",
     "current_learners_through",
@@ -81,6 +83,9 @@ __all__ = [
 TIME_LIMIT_PREFIX = "time_limit"
 #: The cohort Courses tab's table, which files the runs Extend for cohort records.
 COHORT_COURSES_TABLE_KEY = "cohort_courses"
+NO_CURRENT_LEARNERS_MESSAGE = (
+    "No learners are registered through this cohort for {course} yet."
+)
 
 
 def _current_runs(
@@ -160,9 +165,8 @@ class CohortRegistrationDeadlineMixin(PanelAction):
         return refusal_response(
             ctx,
             title="Nothing to change",
-            message=(
-                "No learners are registered through this cohort for "
-                f"{registration.course.title} yet."
+            message=NO_CURRENT_LEARNERS_MESSAGE.format(
+                course=registration.course.title
             ),
         )
 
@@ -327,7 +331,7 @@ class EditCohortDeadlines(
                             reason=ctx.reason,
                         )
         except DeadlineActionError as error:
-            row.form.add_error(None, str(error))
+            row.form.add_error(None, ValidationError(str(error), code=error.code))
             return self._rerender(ctx, rows)
         return changed_response(
             {

@@ -15,7 +15,6 @@ interface.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable
 
 import lxml.html
@@ -100,11 +99,11 @@ def test_success_url_carries_the_organisation_slug(mock_site_context: Site) -> N
 
 
 @pytest.mark.django_db
-def test_duplicate_cohort_name_in_same_organisation_is_rejected_with_a_visible_error(
+def test_duplicate_cohort_name_error_is_attached_to_the_name_field(
     mock_site_context: Site,
 ) -> None:
     """422 so HTMX swaps the form fragment back in rather than redirecting,
-    with the clash named in that fragment."""
+    with the Name input marked invalid and linked to its error."""
     organisation = OrganisationFactory()
     CohortFactory(organisation=organisation, name="Year 10 Science")
     request = RequestFactory().post("/", {"name": "Year 10 Science"})
@@ -114,27 +113,10 @@ def test_duplicate_cohort_name_in_same_organisation_is_rejected_with_a_visible_e
     response = CreateCohortAction().handle_submit(_ctx(request))
 
     assert response.status_code == 422
-    assert "Another cohort already has this name." in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_duplicate_cohort_name_error_is_attached_to_the_name_field(
-    mock_site_context: Site,
-) -> None:
-    """The Name input is marked invalid and the summary counts one field."""
-    organisation = OrganisationFactory()
-    CohortFactory(organisation=organisation, name="Year 10 Science")
-    request = RequestFactory().post("/", {"name": "Year 10 Science"})
-    request.user = UserFactory(staff=True)
-    request.organisation = organisation
-
-    response = CreateCohortAction().handle_submit(_ctx(request))
-
-    html = response.content.decode()
-    name_input = re.search(r'<input[^>]*name="name"[^>]*>', html)
-    assert name_input is not None
-    assert 'aria-invalid="true"' in name_input.group(0)
-    assert "1 field to fix." in html
+    document = lxml.html.fromstring(response.content.decode())
+    (name_input,) = document.cssselect("input[name=name]")
+    assert name_input.get("aria-invalid") == "true"
+    assert document.get_element_by_id(name_input.get("aria-describedby")) is not None
 
 
 @pytest.mark.django_db
@@ -194,7 +176,7 @@ def test_renaming_a_cohort_onto_a_sibling_name_is_rejected(
     form = CohortForm({"name": "Year 10 Science"}, instance=cohort)
 
     assert not form.is_valid()
-    assert form.errors["name"] == ["Another cohort already has this name."]
+    assert form.has_error("name", code="unique")
     assert NON_FIELD_ERRORS not in form.errors
 
 
@@ -214,7 +196,7 @@ def test_an_organisation_admin_with_no_superuser_flag_creates_a_cohort(
             kwargs={"organisation_slug": organisation.slug, "path_string": "cohorts"},
         )
     )
-    assert "Create cohort" in list_response.content.decode()
+    assert _create_url(organisation) in list_response.content.decode()
 
     create_response = client.post(
         reverse(
@@ -251,7 +233,7 @@ def test_the_create_form_fragment_lists_cancel_before_submit_inside_the_form(
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")
     buttons = [b for b in form.cssselect("button") if b.get("hidden") is None]
-    assert buttons[0].text_content().strip() == "Cancel"
+    assert buttons[0].get("type") == "button"
     assert buttons[-1].get("type") == "submit"
 
 
@@ -266,7 +248,7 @@ def _create_url(organisation: Organisation) -> str:
 
 
 @pytest.mark.django_db
-def test_the_create_form_footer_offers_cancel_then_add_and_add_another_then_add(
+def test_the_create_form_footer_offers_add_and_add_another_before_add(
     mock_site_context: Site, logged_in_client: Callable[..., Client]
 ) -> None:
     organisation = OrganisationFactory()
@@ -276,14 +258,11 @@ def test_the_create_form_footer_offers_cancel_then_add_and_add_another_then_add(
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")
-    # A submit button's text runs its label and its hidden loading label
-    # together; the first span is the label.
-    labels = [
-        (button.cssselect("span") or [button])[0].text_content().strip()
-        for button in form.cssselect("button")
-        if button.text_content().strip()
+    submits = [
+        (button.get("name"), button.get("value"))
+        for button in form.cssselect("button[type=submit]:not([hidden])")
     ]
-    assert labels == ["Cancel", "Add and add another", "Add"]
+    assert submits == [("action", "add_another"), (None, None)]
 
 
 @pytest.mark.django_db
@@ -361,7 +340,7 @@ def test_creating_a_cohort_named_after_an_inactive_sibling_answers_422_with_the_
     )
 
     assert response.status_code == 422
-    assert "Another cohort already has this name." in response.content.decode()
+    assert response.context["form"].has_error("name", code="unique")
 
 
 @pytest.mark.django_db

@@ -18,7 +18,7 @@ Courses tab.
                 </span>
                 {% if summary.flags %}
                     <span class="flex flex-col items-start gap-y-1 [&_.chip]:whitespace-normal">
-                        {% for flag in summary.flags %}{% flag_badge flag as badge %}<c-panel-status-badge :badge="badge" />{% endfor %}
+                        {% for flag in summary.flags %}{% flag_badge flag as badge %}<c-panel-status-badge :badge="badge" data-flag="{{ flag.rule_id }}" />{% endfor %}
                     </span>
                 {% endif %}
                 {% course_shared_by summary.course as sharers %}

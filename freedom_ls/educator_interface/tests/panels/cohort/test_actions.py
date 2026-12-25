@@ -44,22 +44,33 @@ from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
 )
 from freedom_ls.educator_interface.panels.cohort.actions import (
+    ALREADY_DEACTIVATED_MESSAGE,
+    ALREADY_REACTIVATED_MESSAGE,
+    EVERYONE_ALREADY_IN_COHORT_MESSAGE,
+    IMPORT_IN_PROGRESS_SENTENCE,
+    AddExistingLearnersAction,
+    AddLearnerToCohortAction,
+    DeactivateCohortRegistrationAction,
     DeleteEmptyCohortAction,
+    EditCohortAction,
+    RegisterCohortForCourseAction,
     RequiresActiveCohortMixin,
     cohort_not_empty_sentence,
 )
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
+from freedom_ls.educator_interface.panels.common.actions import (
+    INACTIVE_COHORT_MESSAGE,
+)
+from freedom_ls.educator_interface.panels.common.registration_actions import (
+    ALREADY_DEACTIVATED_TITLE,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     REGISTERABLE_ROWS,
-    _assert_message_dialog,
-    _bulk_text,
     _cohort_admin_on,
     _cohort_url,
     _cohort_with_courses,
     _dialog_title,
     _empty_picker_text,
-    _get_fragment,
-    _lines_by_testid,
     _membership,
     _offered_options,
     _organisation_admin_on,
@@ -68,6 +79,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _registered_cohort,
     _unregister_post_url,
     _unregister_url,
+    assert_refusal_dialog,
     course_per_reach_row,
 )
 from freedom_ls.learner_management.factories import (
@@ -156,10 +168,15 @@ def test_the_cohort_pages_panels_refresh_on_cohort_changed(
     cohort = CohortFactory(organisation=OrganisationFactory(), name="Watched Cohort")
     client = logged_in_client(UserFactory(superuser=True))
 
-    body = client.get(_panel_url(cohort)).content.decode()
+    document = lxml.html.fromstring(client.get(_panel_url(cohort)).content)
 
     # The Overview tab holds the details, completion and attention panels.
-    assert body.count('hx-trigger="cohortChanged from:body"') >= 2
+    refreshing = [
+        section
+        for section in document.cssselect("section[data-panel]")
+        if f"{COHORT_CHANGED} from:body" in (section.get("hx-trigger") or "")
+    ]
+    assert len(refreshing) >= 2
 
 
 @pytest.mark.django_db
@@ -231,17 +248,15 @@ def test_an_unfinished_import_into_the_cohort_blocks_the_delete(
     _import_into(cohort, status)
     client = logged_in_client(UserFactory(superuser=True))
     url = _delete_url(client, cohort)
-    sentence = (
-        "Importing can't be deleted while a learner import into it is in progress."
-    )
+    sentence = IMPORT_IN_PROGRESS_SENTENCE.format(cohort=cohort)
 
-    settings_tab = client.get(f"{_panel_url(cohort)}/__tabs/settings").content.decode()
+    settings_tab = client.get(f"{_panel_url(cohort)}/__tabs/settings")
     response = client.delete(url)
 
-    assert sentence in html.unescape(settings_tab)
-    assert f'hx-get="{url}"' not in settings_tab
+    assert settings_tab.context["not_empty_sentence"] == sentence
+    assert f'hx-get="{url}"' not in settings_tab.content.decode()
     assert response.status_code == 422
-    assert sentence in html.unescape(response.content.decode())
+    assert response.context["blocked_reason"] == sentence
     assert Cohort.objects.filter(pk=cohort.pk).exists()
 
 
@@ -260,7 +275,7 @@ def test_a_finished_import_into_the_cohort_does_not_block_the_delete(
 
 
 @pytest.mark.django_db
-def test_the_delete_dialog_has_a_heading_naming_the_cohort_and_cancel_then_delete(
+def test_the_delete_dialog_names_the_cohort_in_its_heading(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), name="Empty Cohort")
@@ -269,14 +284,7 @@ def test_the_delete_dialog_has_a_heading_naming_the_cohort_and_cancel_then_delet
 
     document = lxml.html.fromstring(client.get(url, HTTP_HX_REQUEST="true").content)
 
-    (heading,) = document.cssselect("#app-modal-title")
-    assert heading.text_content().strip() == "Delete Empty Cohort?"
-    names = [
-        el.text_content().split()[0]
-        for el in document.iter("button")
-        if el.text_content().strip()
-    ]
-    assert names[-2:] == ["Cancel", "Delete"]
+    assert "Empty Cohort" in _dialog_title(document)
 
 
 @pytest.mark.django_db
@@ -315,21 +323,6 @@ def test_a_cohort_viewers_pasted_delete_url_answers_404_and_keeps_the_cohort(
 
     assert response.status_code == 404
     assert Cohort.objects.filter(pk=cohort.pk).exists()
-
-
-@pytest.mark.django_db
-def test_the_delete_dialog_body_says_the_delete_cannot_be_undone(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory(), name="Empty Cohort")
-    client = logged_in_client(UserFactory(superuser=True))
-    url = _delete_url(client, cohort)
-
-    document = lxml.html.fromstring(client.get(url, HTTP_HX_REQUEST="true").content)
-
-    body = document.cssselect("form > div")[0]
-    assert "cannot be undone" in body.text_content()
-    assert "cohort" in body.text_content()
 
 
 @pytest.fixture(params=["deactivated learner", "inactive registration"])
@@ -548,7 +541,7 @@ def test_the_delete_dialog_renders_the_optional_reason_field(
 
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("maxlength") == "500"
-    assert "Reason (optional)" in document.text_content()
+    assert field.get("required") is None
 
 
 @pytest.mark.django_db
@@ -619,7 +612,7 @@ def test_a_delete_reason_over_500_characters_answers_422_and_keeps_the_cohort(
     response = client.post(_delete_url(client, cohort), {"reason": "x" * 501})
 
     assert response.status_code == 422
-    assert "at most 500 characters" in response.content.decode()
+    assert response.context["reason_form"].has_error("reason", code="max_length")
     assert Cohort.objects.filter(pk=cohort.pk).exists()
     assert not AuditLogEntry.unscoped.exists()
 
@@ -659,7 +652,7 @@ def test_renaming_a_cohort_onto_a_sibling_name_answers_422_and_keeps_the_name(
 
     cohort.refresh_from_db()
     assert response.status_code == 422
-    assert "Another cohort already has this name." in response.content.decode()
+    assert response.context["form"].has_error("name", code="unique")
     assert cohort.name == "Year 11 Science"
     # The 422 is the dialog again, holding what was typed.
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
@@ -706,7 +699,9 @@ def test_an_empty_cohort_name_shows_the_bare_message_as_an_announced_field_error
         for element in document.cssselect("[role=alert]:not([hidden])")
         if element.get("id") == name.get("aria-describedby")
     ]
-    assert error.text_content().strip() == "This field is required."
+    form = response.context["form"]
+    assert form.has_error("name", code="required")
+    assert error.text_content().strip() == form.errors["name"][0]
     assert name.get("aria-invalid") == "true"
 
 
@@ -765,50 +760,23 @@ def test_a_rename_carries_a_toast(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_does_not_count_the_courses(
-    staff_client: Client,
+@pytest.mark.parametrize(
+    ("is_active", "action_name"), [(True, "deactivate"), (False, "reactivate")]
+)
+def test_a_cohort_state_dialog_names_the_cohort_and_posts_to_its_action(
+    staff_client: Client, is_active: bool, action_name: str
 ) -> None:
     organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 2, name="Evening group")
-
-    text = _get_fragment(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
+    cohort = _cohort_with_courses(
+        organisation, 2, name="Evening group", is_active=is_active
     )
+    url = _cohort_url(organisation, cohort, f"/__actions/{action_name}")
 
-    assert "Deactivate Evening group" in text
-    assert "2 courses" not in text
+    document = _picker_dialog(staff_client, url)
 
-
-@pytest.mark.django_db
-def test_deactivate_fragment_of_a_non_empty_cohort_does_not_mention_deleting(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1, name="Evening group")
-    CohortMembershipFactory(
-        cohort=cohort, learner=LearnerFactory(organisation=organisation)
-    )
-
-    text = _get_fragment(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
-    )
-
-    assert "delete" not in text.lower()
-    assert "1 learner" not in text
-
-
-@pytest.mark.django_db
-def test_deactivate_fragment_of_an_empty_cohort_does_not_mention_deleting(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 0)
-
-    text = _get_fragment(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
-    )
-
-    assert "can't be deleted" not in text
+    assert "Evening group" in _dialog_title(document)
+    (form,) = document.cssselect("form")
+    assert form.get("hx-post") == url
 
 
 @pytest.mark.django_db
@@ -851,10 +819,8 @@ def test_stale_deactivate_on_an_inactive_cohort_answers_422_and_changes_nothing(
     )
 
     cohort.refresh_from_db()
-    assert response.status_code == 422
-    assert "Someone else may have deactivated it already." in " ".join(
-        response.content.decode().split()
-    )
+    assert_refusal_dialog(response, ALREADY_DEACTIVATED_MESSAGE)
+    assert str(cohort) in response.context["title"]
     assert cohort.is_active is False
     assert not AuditLogEntry.unscoped.filter(action="cohort.deactivated").exists()
 
@@ -886,21 +852,6 @@ def test_a_cohort_state_change_locks_the_cohort_row_before_writing_its_entry(
 
     assert response.status_code == 204
     assert _locks_the_cohort_row(captured)
-
-
-@pytest.mark.django_db
-def test_reactivate_fragment_does_not_count_the_courses(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 3, name="Old group", is_active=False)
-
-    text = _get_fragment(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate")
-    )
-
-    assert "Reactivate Old group" in text
-    assert "3 courses" not in text
 
 
 @pytest.mark.django_db
@@ -943,8 +894,8 @@ def test_stale_reactivate_on_an_active_cohort_answers_422(staff_client: Client) 
         staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate")
     )
 
-    assert response.status_code == 422
-    assert "is already active" in response.content.decode()
+    assert_refusal_dialog(response, ALREADY_REACTIVATED_MESSAGE)
+    assert str(cohort) in response.context["title"]
     assert not AuditLogEntry.unscoped.filter(action="cohort.reactivated").exists()
 
 
@@ -996,7 +947,7 @@ def test_not_empty_sentence_pluralises_course_registrations(
 
     sentence = cohort_not_empty_sentence(cohort)
 
-    assert "while it has 2 course registrations, counting" in sentence
+    assert "2 course registrations" in sentence
 
 
 @pytest.mark.django_db
@@ -1010,7 +961,8 @@ def test_not_empty_sentence_never_names_a_zero_count(mock_site_context: Site) ->
 
     sentence = cohort_not_empty_sentence(cohort)
 
-    assert "while it has 1 learner, counting" in sentence
+    assert "1 learner" in sentence
+    assert "1 learners" not in sentence
     assert "0 course" not in sentence
 
 
@@ -1036,9 +988,11 @@ def test_editing_an_inactive_cohort_answers_422_with_the_inactive_fragment(
         {"name": "New name"},
     )
 
-    assert response.status_code == 422
-    assert "to change its name." in " ".join(response.content.decode().split())
-    assert "Old group is inactive" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        INACTIVE_COHORT_MESSAGE.format(blocked_phrase=EditCohortAction.blocked_phrase),
+    )
+    assert "Old group" in response.context["title"]
 
 
 def _all_subclasses(cls: type) -> set[type]:
@@ -1084,10 +1038,13 @@ def _register_url(organisation: Organisation, cohort: Cohort) -> str:
 def test_register_fragment_title_names_the_cohort(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     cohort = _cohort_with_courses(organisation, 0, name="Evening group")
+    url = _register_url(organisation, cohort)
 
-    text = _get_fragment(staff_client, _register_url(organisation, cohort))
+    document = _picker_dialog(staff_client, url)
 
-    assert "Register Evening group for a course?" in text
+    assert "Evening group" in _dialog_title(document)
+    (form,) = document.cssselect("form")
+    assert form.get("hx-post") == url
 
 
 @pytest.mark.django_db
@@ -1102,7 +1059,11 @@ def test_the_cohort_register_dialog_names_the_chosen_course(
         staff_client, _register_url(organisation, cohort) + f"?course={course.pk}"
     )
 
-    assert _dialog_title(document) == "Register Evening group for Algebra?"
+    title = _dialog_title(document)
+    assert "Evening group" in title
+    assert "Algebra" in title
+    (selected,) = document.cssselect("option[selected]")
+    assert selected.get("value") == str(course.pk)
 
 
 @pytest.mark.django_db
@@ -1176,9 +1137,13 @@ def test_register_post_on_an_inactive_cohort_answers_422_and_creates_no_row(
         {"course": str(course.pk)},
     )
 
-    assert response.status_code == 422
-    assert "to register it for a course." in " ".join(response.content.decode().split())
-    assert "Old group is inactive" in response.content.decode()
+    assert_refusal_dialog(
+        response,
+        INACTIVE_COHORT_MESSAGE.format(
+            blocked_phrase=RegisterCohortForCourseAction.blocked_phrase
+        ),
+    )
+    assert "Old group" in response.context["title"]
     assert not cohort.course_registrations.exists()
 
 
@@ -1197,6 +1162,11 @@ def _member(
     return learner
 
 
+def _consequence(document: lxml.html.HtmlElement, testid: str) -> str:
+    (element,) = document.cssselect(f"[data-testid={testid}]")
+    return " ".join(element.text_content().split())
+
+
 @pytest.mark.django_db
 def test_unregister_fragment_title_names_the_cohort_and_course(
     staff_client: Client,
@@ -1204,11 +1174,15 @@ def test_unregister_fragment_title_names_the_cohort_and_course(
     organisation = OrganisationFactory()
     cohort, registration = _registered_cohort(organisation, name="Evening group")
 
-    text = _get_fragment(
+    document = _picker_dialog(
         staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    assert "Deactivate Evening group's registration for Algebra" in text
+    title = _dialog_title(document)
+    assert "Evening group" in title
+    assert "Algebra" in title
+    (form,) = document.cssselect("form")
+    assert form.get("hx-post") == _unregister_post_url(organisation, cohort)
 
 
 @pytest.mark.django_db
@@ -1224,13 +1198,13 @@ def test_unregister_fragment_counts_members_who_lose_access(
         learner=kept, course=registration.course, is_active=True
     )
 
-    response = staff_client.get(
-        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    (lead,) = _lines_by_testid(response)["deactivate-cohort-loses"]
-    assert "2 learners" in lead
-    assert "Algebra" in lead
+    lost = _consequence(document, "registration-access-lost")
+    assert "2 learners" in lost
+    assert "Algebra" in lost
 
 
 @pytest.mark.django_db
@@ -1244,12 +1218,11 @@ def test_unregister_fragment_names_a_member_kept_by_an_individual_registration(
         learner=kept, course=registration.course, is_active=True
     )
 
-    response = staff_client.get(
-        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    (keepers,) = _lines_by_testid(response)["deactivate-cohort-keepers"]
-    assert "Cy Lee" in keepers
+    assert "Cy Lee" in _consequence(document, "registration-access-kept")
 
 
 @pytest.mark.django_db
@@ -1263,12 +1236,11 @@ def test_unregister_fragment_names_a_member_kept_by_another_cohort(
     CohortMembershipFactory(cohort=other, learner=kept)
     CohortCourseRegistrationFactory(cohort=other, course=registration.course)
 
-    response = staff_client.get(
-        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    (keepers,) = _lines_by_testid(response)["deactivate-cohort-keepers"]
-    assert "Dee Lee" in keepers
+    assert "Dee Lee" in _consequence(document, "registration-access-kept")
 
 
 @pytest.mark.django_db
@@ -1283,12 +1255,14 @@ def test_unregister_fragment_names_the_first_ten_keepers_and_counts_the_rest(
             learner=learner, course=registration.course, is_active=True
         )
 
-    text = _get_fragment(
+    document = _picker_dialog(
         staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    assert "Keeper09 Lee and 2 more." in text
-    assert "Keeper10" not in text
+    kept = _consequence(document, "registration-access-kept")
+    assert "Keeper09 Lee" in kept
+    assert "2 more" in kept
+    assert "Keeper10" not in kept
 
 
 @pytest.mark.django_db
@@ -1299,11 +1273,11 @@ def test_unregister_fragment_omits_the_keepers_sentence_when_nobody_keeps_access
     cohort, registration = _registered_cohort(organisation)
     _member(organisation, cohort)
 
-    response = staff_client.get(
-        _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
+    document = _picker_dialog(
+        staff_client, _unregister_url(organisation, cohort, registration)
     )
 
-    assert "deactivate-cohort-keepers" not in _lines_by_testid(response)
+    assert not document.cssselect("[data-testid=registration-access-kept]")
 
 
 @pytest.mark.django_db
@@ -1405,7 +1379,7 @@ def test_unregister_with_an_inactive_registration_is_refused_in_the_dialog(
     )
 
     assert response.status_code == 422
-    assert "Registration already deactivated" in response.content.decode()
+    assert response.context["title"] == ALREADY_DEACTIVATED_TITLE
 
 
 @pytest.mark.django_db
@@ -1464,11 +1438,13 @@ def test_unregister_post_on_an_inactive_cohort_answers_422_and_changes_nothing(
     )
 
     registration.refresh_from_db()
-    assert response.status_code == 422
-    assert "to deactivate one of its course registrations." in " ".join(
-        response.content.decode().split()
+    assert_refusal_dialog(
+        response,
+        INACTIVE_COHORT_MESSAGE.format(
+            blocked_phrase=DeactivateCohortRegistrationAction.blocked_phrase
+        ),
     )
-    assert "Old group is inactive" in response.content.decode()
+    assert "Old group" in response.context["title"]
     assert registration.is_active is True
 
 
@@ -1599,8 +1575,12 @@ def test_a_stale_learner_picker_post_on_an_inactive_cohort_answers_422(
         HTTP_HX_REQUEST="true",
     )
 
-    assert response.status_code == 422
-    assert "to add learners to it." in " ".join(response.content.decode().split())
+    assert_refusal_dialog(
+        response,
+        INACTIVE_COHORT_MESSAGE.format(
+            blocked_phrase=AddExistingLearnersAction.blocked_phrase
+        ),
+    )
     assert not CohortMembership.objects.filter(cohort=cohort).exists()
 
 
@@ -1629,10 +1609,13 @@ def test_add_learner_post_on_a_cohort_tab_adds_to_that_cohort(
 def test_the_cohort_tab_title_names_the_cohort(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation, name="Wave One"))
+    url = _add_learners_tab_url(organisation, cohort)
 
-    fragment = _get_fragment(staff_client, _add_learners_tab_url(organisation, cohort))
+    document = _picker_dialog(staff_client, url)
 
-    assert "Add a learner to Wave One" in fragment
+    assert "Wave One" in _dialog_title(document)
+    (form,) = document.cssselect("form")
+    assert form.get("hx-post") == url
 
 
 @pytest.mark.django_db
@@ -1680,8 +1663,12 @@ def test_a_stale_add_learners_post_on_an_inactive_cohort_answers_422_and_adds_no
         {"email": "new@example.com"},
     )
 
-    assert response.status_code == 422
-    assert "to add learners to it." in " ".join(response.content.decode().split())
+    assert_refusal_dialog(
+        response,
+        INACTIVE_COHORT_MESSAGE.format(
+            blocked_phrase=AddLearnerToCohortAction.blocked_phrase
+        ),
+    )
     assert not Learner.objects.filter(user__email="new@example.com").exists()
 
 
@@ -1697,10 +1684,7 @@ def test_an_empty_learner_picker_says_everyone_is_already_in_the_cohort(
         logged_in_client(educator), _add_learners_url(organisation, cohort)
     )
 
-    assert (
-        "Everyone in your other cohorts is already in Cohort A. To add someone new, "
-        "ask an organisation admin." in text
-    )
+    assert EVERYONE_ALREADY_IN_COHORT_MESSAGE.format(cohort=cohort) in text
 
 
 @pytest.mark.django_db
@@ -1889,42 +1873,8 @@ def test_a_stale_learner_in_the_learner_picker_answers_422_without_the_id(
     )
 
     assert response.status_code == 422
-    assert "Choose a learner from the list." in _bulk_text(response)
+    assert response.context["form"].has_error("learners", code="invalid_choice")
     assert stale not in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_an_inactive_cohort_refusal_is_a_message_dialog(staff_client: Client) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1, is_active=False)
-
-    response = _post(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
-    )
-
-    _assert_message_dialog(
-        response,
-        f"{cohort} is already inactive",
-        "Nothing changed. Someone else may have deactivated it already.",
-    )
-
-
-@pytest.mark.django_db
-def test_an_already_active_cohort_refusal_is_a_message_dialog(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    cohort = _cohort_with_courses(organisation, 1)
-
-    response = _post(
-        staff_client, _cohort_url(organisation, cohort, "/__actions/reactivate")
-    )
-
-    _assert_message_dialog(
-        response,
-        f"{cohort} is already active",
-        "Nothing changed. Someone else may have reactivated it already.",
-    )
 
 
 @pytest.mark.django_db

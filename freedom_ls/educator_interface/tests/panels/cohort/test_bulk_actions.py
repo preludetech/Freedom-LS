@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -19,18 +20,19 @@ from django.test import Client
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseVisibility
 from freedom_ls.educator_interface.panels.cohort.bulk_actions import (
+    CohortBulkAction,
     CohortCourseBulkAction,
     DeactivateCohortRegistrationBulkAction,
+    DeactivateCohortsBulkAction,
+    ReactivateCohortsBulkAction,
     RegisterCohortForCourseBulkAction,
 )
 from freedom_ls.educator_interface.tests.helpers import (
-    _bulk_text,
     _cohort_admin_on,
     _cohort_url,
     _course_option_values,
     _get_document,
     _interface_url,
-    _list_items,
     _post,
     _scoped_request,
 )
@@ -81,6 +83,11 @@ def _cohorts_bulk_confirm(
     )
 
 
+def _skip_line(action: CohortBulkAction, reason: str) -> str:
+    """The confirmation's line for one cohort skipped for `reason`."""
+    return action.confirmation_skip_line(BulkCount("skipped", reason, 1))
+
+
 def _bulk_cohort(organisation: Organisation, **fields: object) -> Cohort:
     return cast(Cohort, CohortFactory(organisation=organisation, **fields))
 
@@ -123,8 +130,13 @@ def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
         staff_client, organisation, "deactivate", [*active, inactive]
     )
 
-    assert "Deactivate 2 cohorts?" in _bulk_text(response)
-    assert _list_items(response)[0].startswith("1 ")
+    wording = response.context["wording"]
+    assert re.findall(r"\d+", wording.sentence) == ["2"]
+    assert wording.skip_lines == [
+        _skip_line(
+            DeactivateCohortsBulkAction(), DeactivateCohortsBulkAction.unchanged_reason
+        )
+    ]
 
 
 @pytest.mark.django_db
@@ -139,7 +151,7 @@ def test_bulk_cohort_deactivate_changes_only_active_cohorts(
         staff_client, organisation, "deactivate", [*active, inactive]
     )
 
-    assert "2 cohorts changed." in _bulk_text(response)
+    assert response.context["result"].changed == 2
     assert (
         Cohort.objects.filter(organisation=organisation, is_active=False).count() == 3
     )
@@ -157,10 +169,15 @@ def test_bulk_cohort_reactivate_confirmation_counts_changes_and_skips(
         staff_client, organisation, "reactivate", [inactive, active]
     )
 
-    text = _bulk_text(response)
-    assert "Reactivate 1 cohort?" in text
-    assert "It gives access to its courses again." in text
-    assert "1 is already active and will be skipped." in text
+    wording = response.context["wording"]
+    assert re.findall(r"\d+", wording.sentence) == ["1"]
+    # One cohort reads "It gives", more than one "They give".
+    assert [line.split()[:2] for line in wording.consequences] == [["It", "gives"]]
+    assert wording.skip_lines == [
+        _skip_line(
+            ReactivateCohortsBulkAction(), ReactivateCohortsBulkAction.unchanged_reason
+        )
+    ]
 
 
 @pytest.mark.django_db
@@ -211,10 +228,16 @@ def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
         course=str(course.pk),
     )
 
-    text = _bulk_text(response)
-    assert "Register 1 cohort for Algebra?" in text
-    assert "1 is already registered and will be skipped." in text
-    assert "1 is inactive and will be skipped." in text
+    wording = response.context["wording"]
+    assert re.findall(r"\d+", wording.sentence) == ["1"]
+    assert "Algebra" in wording.sentence
+    action = RegisterCohortForCourseBulkAction()
+    assert sorted(wording.skip_lines) == sorted(
+        [
+            _skip_line(action, action.unchanged_reason),
+            _skip_line(action, action.inactive_reason),
+        ]
+    )
 
 
 @pytest.mark.django_db
@@ -236,7 +259,7 @@ def test_bulk_cohort_register_registers_only_unregistered_active_cohorts(
         course=str(course.pk),
     )
 
-    assert "1 cohort changed." in _bulk_text(response)
+    assert response.context["result"].changed == 1
     assert CohortCourseRegistration.objects.filter(
         cohort=fresh, course=course, is_active=True
     ).exists()
@@ -295,7 +318,8 @@ def test_a_cohort_admin_registers_only_their_own_cohorts(
     educator = _cohort_admin_on(organisation, mine)
     course = CourseFactory()
 
-    outcomes = RegisterCohortForCourseBulkAction().classify_all(
+    action = RegisterCohortForCourseBulkAction()
+    outcomes = action.classify_all(
         _scoped_request(educator, organisation),
         Cohort.objects.filter(pk__in=[mine.pk, theirs.pk]),
         {"course": course},
@@ -303,7 +327,7 @@ def test_a_cohort_admin_registers_only_their_own_cohorts(
 
     assert outcomes == {
         str(mine.pk): BulkOutcome("changed"),
-        str(theirs.pk): BulkOutcome("skipped", "not yours to change"),
+        str(theirs.pk): BulkOutcome("skipped", action.not_permitted_reason()),
     }
 
 
@@ -325,7 +349,7 @@ def test_an_inactive_cohort_the_educator_cannot_change_is_skipped_for_permission
     )
     result = run_apply(action, educator, organisation, queryset, {"course": course})
 
-    not_permitted = "not yours to change"
+    not_permitted = action.not_permitted_reason()
     assert previewed == {str(theirs.pk): BulkOutcome("skipped", not_permitted)}
     assert result.counts == [BulkCount("skipped", not_permitted, 1)]
 
@@ -352,7 +376,9 @@ def test_run_skips_a_cohort_that_was_already_inactive_rather_than_failing_it(
         {"course": CourseFactory()},
     )
 
-    assert result.counts == [BulkCount("skipped", "inactive", 1)]
+    assert result.counts == [
+        BulkCount("skipped", CohortCourseBulkAction.inactive_reason, 1)
+    ]
     assert result.entries == []
 
 
@@ -376,10 +402,16 @@ def test_bulk_cohort_unregister_confirmation_counts_changes_and_skips(
         course=str(course.pk),
     )
 
-    text = _bulk_text(response)
-    assert "Deactivate the Algebra registration for 1 cohort?" in text
-    assert "1 is not registered and will be skipped." in text
-    assert "1 is inactive and will be skipped." in text
+    wording = response.context["wording"]
+    assert re.findall(r"\d+", wording.sentence) == ["1"]
+    assert "Algebra" in wording.sentence
+    action = DeactivateCohortRegistrationBulkAction()
+    assert sorted(wording.skip_lines) == sorted(
+        [
+            _skip_line(action, action.unchanged_reason),
+            _skip_line(action, action.inactive_reason),
+        ]
+    )
 
 
 @pytest.mark.django_db
@@ -405,7 +437,7 @@ def test_bulk_cohort_unregister_deactivates_the_active_registration(
         )
 
     registration.refresh_from_db()
-    assert "1 cohort changed." in _bulk_text(response)
+    assert response.context["result"].changed == 1
     assert registration.is_active is False
     assert [call.args[0] for call in fire.call_args_list] == [
         "cohort_registration.deactivated"
@@ -413,7 +445,7 @@ def test_bulk_cohort_unregister_deactivates_the_active_registration(
 
 
 @pytest.mark.django_db
-def test_the_cohorts_bar_promotes_all_four_actions_and_has_no_more_menu(
+def test_the_cohorts_bar_promotes_all_four_actions(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -421,24 +453,19 @@ def test_the_cohorts_bar_promotes_all_four_actions_and_has_no_more_menu(
 
     document = _get_document(staff_client, _interface_url(organisation.slug, "cohorts"))
 
-    def labels(selector: str) -> list[str]:
+    def actions(selector: str) -> list[str]:
         return [
-            " ".join(element.text_content().split())
-            for element in document.cssselect(selector)
+            button.get("formaction").split("?")[0].rsplit("/", 1)[-1]
+            for button in document.cssselect(selector)
         ]
 
-    assert labels("div[data-total-count] > div > fieldset > button[formaction]") == [
-        "Register for a course",
-        "Deactivate a course registration",
-        "Deactivate",
-        "Reactivate",
+    all_four = [
+        "register",
+        "deactivate_cohort_registration",
+        "deactivate",
+        "reactivate",
     ]
-    # From lg up the menu holds nothing; between md and lg it holds the four
-    # promoted actions, which the bar's own buttons give up at that width.
-    assert labels("[role='menu'] button[formaction]:not(.lg\\:hidden)") == []
-    assert labels("fieldset > span [role='menu'] button[formaction]") == [
-        "Register for a course",
-        "Deactivate a course registration",
-        "Deactivate",
-        "Reactivate",
-    ]
+    assert actions("div[data-total-count] > div > fieldset > button[formaction]") == (
+        all_four
+    )
+    assert actions("fieldset > span [role='menu'] button[formaction]") == all_four

@@ -7,7 +7,7 @@ offers neither trigger, and a coming-soon one no Extend for cohort.
 {% endcomment %}
 {% if can_view_deadlines %}
     <div class="flex flex-wrap items-center gap-2">
-        <span data-testid="cohort-deadlines">{% if object.deadline_override_count %}{{ object.deadline_override_count }} set for this cohort{% else %}Course default{% endif %}</span>
+        <span data-testid="cohort-deadlines" data-overrides="{{ object.deadline_override_count|default:0 }}">{% if object.deadline_override_count %}{{ object.deadline_override_count }} set for this cohort{% else %}Course default{% endif %}</span>
         {% if object.is_active and not object.course.is_retired %}
             {% comment %}The wrapper is left out when it would hold no button, so it adds no gap.{% endcomment %}
             {% if row_action_urls.edit_cohort_deadlines or row_action_urls.extend_deadlines_for_cohort and object.course.visibility != "coming_soon" %}

@@ -74,6 +74,10 @@ from freedom_ls.learner_management.utils import (
 from freedom_ls.role_based_permissions.utils import delete_role_rows_for
 
 __all__ = [
+    "ALREADY_DEACTIVATED_MESSAGE",
+    "ALREADY_REACTIVATED_MESSAGE",
+    "EVERYONE_ALREADY_IN_COHORT_MESSAGE",
+    "IMPORT_IN_PROGRESS_SENTENCE",
     "AddExistingLearnersAction",
     "AddLearnerToCohortAction",
     "CohortStateAction",
@@ -87,6 +91,20 @@ __all__ = [
     "cohort_not_empty_sentence",
     "cohort_state_actions",
 ]
+
+ALREADY_DEACTIVATED_MESSAGE = (
+    "Nothing changed. Someone else may have deactivated it already."
+)
+ALREADY_REACTIVATED_MESSAGE = (
+    "Nothing changed. Someone else may have reactivated it already."
+)
+IMPORT_IN_PROGRESS_SENTENCE = (
+    "{cohort} can't be deleted while a learner import into it is in progress."
+)
+EVERYONE_ALREADY_IN_COHORT_MESSAGE = (
+    "Everyone in your other cohorts is already in {cohort}. "
+    "To add someone new, ask an organisation admin."
+)
 
 
 def cohort_not_empty_sentence(cohort: Cohort) -> str:
@@ -107,9 +125,7 @@ def cohort_not_empty_sentence(cohort: Cohort) -> str:
     if not parts:
         if not importing:
             return ""
-        return (
-            f"{cohort} can't be deleted while a learner import into it is in progress."
-        )
+        return IMPORT_IN_PROGRESS_SENTENCE.format(cohort=cohort)
     sentence = (
         f"{cohort} can't be deleted while it has {join_prose(parts)}, counting "
         "inactive learners and inactive registrations."
@@ -198,7 +214,7 @@ class DeactivateCohortAction(
     def refuse_unchanged(self, ctx: PanelContext, cohort: Cohort) -> HttpResponse:
         return self.refuse(
             ctx,
-            "Nothing changed. Someone else may have deactivated it already.",
+            ALREADY_DEACTIVATED_MESSAGE,
             title=f"{cohort} is already inactive",
         )
 
@@ -222,7 +238,7 @@ class ReactivateCohortAction(CohortStateAction):
     def refuse_unchanged(self, ctx: PanelContext, cohort: Cohort) -> HttpResponse:
         return self.refuse(
             ctx,
-            "Nothing changed. Someone else may have reactivated it already.",
+            ALREADY_REACTIVATED_MESSAGE,
             title=f"{cohort} is already active",
         )
 
@@ -360,8 +376,7 @@ class AddExistingLearnersAction(RequiresActiveCohortMixin, FormPanelAction):
         return _empty_message(
             form,
             "learners",
-            f"Everyone in your other cohorts is already in {ctx.instance}. "
-            "To add someone new, ask an organisation admin.",
+            EVERYONE_ALREADY_IN_COHORT_MESSAGE.format(cohort=ctx.instance),
         )
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:

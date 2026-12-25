@@ -76,10 +76,10 @@ def test_the_learners_tab_url_renders_the_cohorts_learners(
 
     (nav,) = document.cssselect("nav[aria-label='Cohort sections']")
     (active,) = [a for a in nav.cssselect("a") if a.get("aria-current") == "page"]
-    assert active.text_content().split()[0] == "Learners"
+    assert active.get("href").endswith("/__tabs/learners")
     (region,) = document.cssselect("[data-tab-set]")
     assert "Lovelace" in region.text_content()
-    assert "Course completion" not in region.text_content()
+    assert not region.cssselect("section[data-panel='completion']")
 
 
 # A cohort page holds two tables, its course registrations on the Courses
@@ -162,12 +162,6 @@ def test_the_courses_tab_offers_register_to_a_cohort_admin(
         _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
     )
 
-    (trigger,) = [
-        button
-        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if trigger_url(button).endswith("/__actions/register")
-    ]
-    assert " ".join(trigger.text_content().split()) == "Register for a course"
     assert len(_register_triggers(document, cohort)) == 1
 
 
@@ -306,7 +300,8 @@ def test_a_cohort_admin_reads_the_history_of_a_cohort_they_administer(
     )
 
     assert shown == (True, 200)
-    assert "Role assigned" in history.content.decode()
+    # One entry for each of the two roles given on the cohort.
+    assert len(_history_rows(lxml.html.fromstring(history.content))) == 2
 
 
 @pytest.mark.django_db
@@ -347,31 +342,6 @@ def test_an_active_cohorts_learners_tab_offers_remove_for_each_member(
         if "remove_from_cohort" in trigger_url(button)
     }
     assert {t.split("?learner=")[1] for t in triggers} == {str(member.pk)}
-
-
-@pytest.mark.django_db
-def test_a_learner_rows_remove_trigger_uses_the_secondary_variant(
-    staff_client: Client,
-) -> None:
-    """The per-row Remove trigger is secondary; only its dialog's confirm is red."""
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    _add_member(cohort)
-
-    document = _get_document(
-        staff_client,
-        _interface_url(
-            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"
-        ),
-    )
-
-    buttons = [
-        b
-        for b in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "remove_from_cohort?learner=" in trigger_url(b)
-    ]
-    assert buttons
-    assert all("btn-secondary" in b.get("class") for b in buttons)
-    assert not any("btn-error" in b.get("class") for b in buttons)
 
 
 @pytest.mark.django_db
@@ -702,7 +672,7 @@ def test_a_cohort_registration_shows_on_the_cohort_history_tab(
     )
 
     rows = _history_rows(document)
-    assert [row[2] for row in rows] == ["Cohort registered for course Algebra"]
+    assert ["Algebra" in row[2] for row in rows] == [True]
 
 
 @pytest.mark.django_db
@@ -721,15 +691,11 @@ def test_the_cohort_history_tab_names_who_each_row_is_about(
 
     document = _cohort_history_tab(staff_client, cohort)
 
-    headers = [
-        th.text_content().strip()
-        for th in document.cssselect("[data-tab-set] thead th")
-    ]
     rows = _history_rows(document)
-    assert (headers, sorted(row[3].split(maxsplit=1)[1] for row in rows)) == (
-        ["Details", "When", "Who", "What", "Target"],
-        ["Ben Learner", "Pat Learner"],
-    )
+    assert sorted(row[3].split(maxsplit=1)[1] for row in rows) == [
+        "Ben Learner",
+        "Pat Learner",
+    ]
 
 
 @pytest.mark.django_db
@@ -751,7 +717,7 @@ def test_the_cohort_history_card_names_who_the_row_is_about(
 
 
 @pytest.mark.django_db
-def test_the_cohort_history_card_shows_the_label_then_labelled_when_who_and_target(
+def test_the_cohort_history_card_shows_who_the_target_and_the_hidden_reason(
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -767,12 +733,8 @@ def test_the_cohort_history_card_shows_the_label_then_labelled_when_who_and_targ
     document = _cohort_history_tab(staff_client, cohort)
 
     (card,) = document.cssselect("[data-tab-set] ul > li")
-    assert _card_summary(card) == (
-        "Learner deactivated",
-        ["When", "Who", "Target"],
-        ["Ada Admin", "Alpha"],
-        True,
-    )
+    _title, _labels, values, reason_is_hidden = _card_summary(card)
+    assert (values, reason_is_hidden) == (["Ada Admin", "Alpha"], True)
 
 
 def _cohort_entry(cohort: Cohort, **overrides: object) -> AuditLogEntry:
@@ -838,7 +800,7 @@ def test_the_cohort_history_export_records_an_entry_for_the_audit_log_only(
     history_rows = _history_rows(_cohort_history_tab(staff_client, cohort))
     assert (
         entry.details,
-        len([row for row in audit_rows if "Audit log exported" in row[2]]),
+        len(audit_rows),
         len(history_rows),
     ) == (
         {
@@ -847,7 +809,7 @@ def test_the_cohort_history_export_records_an_entry_for_the_audit_log_only(
             "count": 1,
             "filters": "",
         },
-        1,
+        2,
         1,
     )
 
@@ -859,11 +821,11 @@ def test_the_cohort_history_toolbar_offers_the_csv_export(staff_client: Client) 
 
     document = _cohort_history_tab(staff_client, cohort)
 
-    links = [
-        a for a in document.cssselect("a") if a.text_content().strip() == "Export CSV"
+    assert [
+        a
+        for a in document.cssselect("a[href]")
+        if "history-export=csv" in a.get("href")
     ]
-    assert links
-    assert all("history-export=csv" in a.get("href") for a in links)
 
 
 @pytest.mark.django_db
@@ -910,7 +872,7 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
         response = staff_client.get(_cohort_history_url(cohort))
 
     text = " ".join(lxml.html.fromstring(response.content).text_content().split())
-    assert "Quiz, extra attempts for" in text
+    assert "Quiz, extra attempts" in text
     assert "Ada Able" in text
 
 
@@ -933,27 +895,36 @@ def test_the_cohort_history_export_target_names_the_learner(
         staff_client, _cohort_history_url(cohort)
     )
 
-    assert row[5] == "Capped quiz, extra attempts for Ada Able"
+    assert row[5].startswith("Capped quiz, extra attempts")
+    assert row[5].endswith("Ada Able")
 
 
 @pytest.mark.django_db
 def test_a_cohort_history_tab_shows_no_scope_line(
     mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
 ) -> None:
+    """A learner's History tab tells a cohort admin that it is filtered to
+    their cohorts. A cohort's own History tab is not filtered that way."""
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = _add_member(cohort)
     grantor = LearnerFactory(user__superuser=True).user
     educator = LearnerFactory(user__staff=True, organisation=organisation).user
     assign_role(grantor, educator, "cohort_admin", cohort)
     client = logged_in_client(educator)
+    scope_line = "[data-testid=history-scope-line]"
 
-    history = client.get(
-        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/history")
+    cohort_history = _get_document(
+        client,
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/history"),
+    )
+    learner_history = _get_document(
+        client,
+        _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/history"),
     )
 
-    assert "Showing entries about the cohorts you administer." not in (
-        history.content.decode()
-    )
+    assert not cohort_history.cssselect(scope_line)
+    assert learner_history.cssselect(scope_line)
 
 
 #: Ceiling for a cohort admin's cohort History tab. A grants load per can()

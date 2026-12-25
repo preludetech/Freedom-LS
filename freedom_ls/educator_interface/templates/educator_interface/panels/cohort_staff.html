@@ -20,7 +20,7 @@ template (renders_in_header).
             {% for educator in educators %}
                 <li class="grid grid-cols-1 items-start gap-2 md:col-span-3 md:grid-cols-subgrid">
                     <c-panel-person-link size="sm" name="{{ educator.user.display_name }}" user_id="{{ educator.user.pk }}" :picture_url="educator.user.profile_picture_url" secondary="{% if educator.user.first_name or educator.user.last_name %}{{ educator.user.email }}{% endif %}" class="min-w-0" />
-                    <span class="text-sm text-muted">{{ educator.display_name }}</span>
+                    <span class="text-sm text-muted" data-testid="cohort-staff-roles" data-role="{{ educator.role }}">{{ educator.display_name }}</span>
                     <div class="text-sm">
                         {% if educator.target == "cohort" and remove_from_cohort_url and educator.role in grantable %}
                             <c-data-table-actions>
@@ -33,6 +33,6 @@ template (renders_in_header).
             {% endfor %}
         </ul>
     {% else %}
-        <c-panel-empty-state size="compact" message="No staff assigned to this cohort." />
+        <c-panel-empty-state size="compact" message="No staff assigned to this cohort." data-testid="cohort-staff-empty" />
     {% endif %}
 {% endblock panel_body %}

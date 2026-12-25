@@ -51,6 +51,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.at_risk import NoAttemptsLeftRule
 from freedom_ls.tests.retire import retire
 
 # the table hides inactive cohorts only while it offers the toggle
@@ -330,7 +331,7 @@ def test_cohort_list_includes_an_inactive_cohort_with_a_badge_when_asked(
 
     document = lxml.html.fromstring(response.content.decode())
     (row,) = document.xpath("//tr[contains(., 'Retired group')]")
-    assert "Inactive" in row.text_content()
+    assert row.cssselect("[data-tone='muted']")
 
 
 @pytest.mark.django_db
@@ -474,9 +475,8 @@ def test_the_courses_tab_shows_each_registrations_status_badge(
     )
 
     (region,) = document.cssselect("[data-tab-set]")
-    text = " ".join(region.text_content().split())
-    assert "Active" in text
-    assert "Inactive" in text
+    tones = {badge.get("data-tone") for badge in region.cssselect("[data-tone]")}
+    assert tones == {"success", "muted"}
 
 
 @pytest.mark.django_db
@@ -525,7 +525,8 @@ def test_cohorts_list_names_the_owner_under_the_shared_course_only(
     document = _get_document(client, _interface_url(organisation.slug, "cohorts"))
 
     rows = _shared_by_notes_by_row(document)
-    assert _notes_for(rows, "Shared cohort") == ["Shared by Northwind Logistics"]
+    (note,) = _notes_for(rows, "Shared cohort")
+    assert "Northwind Logistics" in note
     assert _notes_for(rows, "Own cohort") == []
 
 
@@ -544,7 +545,7 @@ def test_the_courses_tab_marks_a_retired_course_beside_its_title(
     )
 
     badges = document.cssselect("[data-tab-set] [data-testid='retired-badge']")
-    assert {badge.text_content().strip() for badge in badges} == {"Retired"}
+    assert badges
 
 
 @pytest.mark.django_db
@@ -564,7 +565,7 @@ def test_cohorts_list_marks_a_retired_course_in_the_courses_column(
 
     (row,) = document.xpath("//tr[contains(., 'Retire cohort')]")
     badges = row.cssselect("[data-testid='retired-badge']")
-    assert [badge.text_content().strip() for badge in badges] == ["Retired"]
+    assert len(badges) == 1
 
 
 @pytest.mark.django_db
@@ -601,13 +602,17 @@ def test_the_cohort_learners_tab_badges_the_course_with_a_spent_quiz(
         _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"),
     )
 
-    items = {
-        item.cssselect("span.truncate")[0].text_content(): item.text_content()
+    flags = {
+        item.cssselect("span[title]")[0].get("title"): [
+            flag.text_content()
+            for flag in item.cssselect(f"[data-flag={NoAttemptsLeftRule.id}]")
+        ]
         for item in document.cssselect("td ul li")
-        if item.cssselect("span.truncate")
+        if item.cssselect("span[title]")
     }
-    assert "No attempts left: Spent course quiz" in items["Spent course"]
-    assert "No attempts left" not in items["Other course"]
+    (flag,) = flags["Spent course"]
+    assert "Spent course quiz" in flag
+    assert flags["Other course"] == []
 
 
 @pytest.mark.django_db
@@ -647,7 +652,7 @@ def test_the_cohort_learners_tab_query_count_does_not_grow_with_extra_attempts(
         url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners")
         with CaptureQueriesContext(connection) as captured:
             response = staff_client.get(url)
-        assert "No attempts left" not in response.content.decode()
+        assert f'data-flag="{NoAttemptsLeftRule.id}"' not in response.content.decode()
         return len(captured)
 
     # The first request in a process loads and caches ContentType rows; measure after it.
